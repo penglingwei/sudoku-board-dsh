@@ -64,6 +64,9 @@ window.__ModuleLoader__.load({
       { key: 'l', name: 'lime', hex: SOFT.lime },
     ]
     const DEFAULT_TOOL = 'candidate'
+    /** Four tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色 / R 边界. */
+    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R']]
+    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border' }
     /** Sticky-board tuning (latest card pins its board once scrolled past the top). */
     const PIN_TRIGGER = 8
     const PIN_GAP = 6
@@ -1333,66 +1336,64 @@ window.__ModuleLoader__.load({
       const busy = opts.busy || ''
       const feedback = opts.feedback || { text: '', ok: true }
       const onTag = opts.onTag
+      // Right-sidebar top bar: the internal fingerprint tag is not shown to the
+      // user (it stays in snapshot/insert payloads), the row is a single line
+      // with a fixed-height feedback row (so tag feedback never resizes the
+      // board), and buttons are larger on wide/desktop panes.
+      const hideTag = Boolean(opts.hideTag)
+      const large = Boolean(opts.largeButtons)
       const tagButtons = PURPOSE_KEYS.map((purpose) => {
         const info = PURPOSES[purpose]
         const ref = tagRefFor(model.id, model.state.stateId, purpose)
+        const buttonStyle = hideTag ? {
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          height: large ? '32px' : '24px', padding: large ? '0 14px' : '0 9px',
+          borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)',
+          background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit',
+          fontSize: large ? '13px' : '11.5px', fontWeight: 650, lineHeight: 1,
+          cursor: busy !== '' ? 'default' : 'pointer', whiteSpace: 'nowrap',
+          opacity: busy !== '' && busy !== purpose ? 0.5 : 1, boxSizing: 'border-box', flex: '0 0 auto',
+        } : {
+          padding: '1px 8px', borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)',
+          background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit', fontSize: '11.5px',
+          fontWeight: 650, lineHeight: 1.6, cursor: busy !== '' ? 'default' : 'pointer',
+          opacity: busy !== '' && busy !== purpose ? 0.5 : 1, whiteSpace: 'nowrap',
+        }
         return h('button', {
           key: 'tag-action:' + purpose,
           type: 'button',
           'data-sb-tag-action': purpose,
           disabled: busy !== '',
           onClick: () => onTag(purpose),
-          title: info.hint + ' → ' + ref,
-          'aria-label': info.hint + '，插入 ' + ref,
-          style: {
-            padding: '1px 8px', borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)',
-            background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit', fontSize: '11.5px',
-            fontWeight: 650, lineHeight: 1.6, cursor: busy !== '' ? 'default' : 'pointer',
-            opacity: busy !== '' && busy !== purpose ? 0.5 : 1, whiteSpace: 'nowrap',
-          },
+          title: info.hint + (hideTag ? '' : ' → ' + ref),
+          'aria-label': info.hint + (hideTag ? '' : '，插入 ' + ref),
+          style: buttonStyle,
         }, busy === purpose ? '…' : info.label)
       })
 
-      return h('div', {
-        key: 'meta',
-        'data-sb-meta': '',
-        style: {
-          display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 8px',
-          width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: '5px 8px',
-          borderRadius: '10px', border: '1px solid rgba(16,85,194,.20)', background: 'rgba(16,85,194,.045)',
-          color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: '12px', fontWeight: 500,
-          lineHeight: 1.5, minWidth: 0,
-        },
-      },
-      h('span', {
+      const idChip = h('span', {
         key: 'id',
         'data-sb-id': '',
         title: '题目编号',
         style: {
-          display: 'inline-block', padding: '1px 8px', borderRadius: '999px',
+          display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px',
           background: '#eaf2ff', border: '1px solid rgba(16,85,194,.22)',
-          color: '#0f4fa8', fontSize: '12px', fontWeight: 750, lineHeight: 1.6, whiteSpace: 'nowrap', flex: '0 0 auto',
+          color: '#0f4fa8', fontSize: large ? '13px' : '12px', fontWeight: 750,
+          lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto',
         },
-      }, '编号 ' + model.id),
-      h('span', {
-        key: 'taggroup',
-        'data-sb-tag-group': '',
-        style: {
-          display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px',
-          justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0,
-        },
-      },
-      edited ? h('span', {
+      }, '编号 ' + model.id)
+      const editedChip = edited ? h('span', {
         key: 'edited',
         'data-sb-edited': '',
         title: '盘面已在本卡中修改过；点「恢复原盘」可还原',
         style: {
-          display: 'inline-block', padding: '0 6px', borderRadius: '999px',
-          background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: '11px', fontWeight: 700,
-          lineHeight: 1.7, whiteSpace: 'nowrap', flex: '0 0 auto',
+          display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px',
+          background: 'rgba(16,85,194,.12)', color: '#0f4fa8',
+          fontSize: large ? '12px' : '11px', fontWeight: 700,
+          lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto',
         },
-      }, '已改') : null,
-      h('span', {
+      }, '已改') : null
+      const tagChip = hideTag ? null : h('span', {
         key: 'tag',
         title: '当前盘面的内容指纹；编辑后自动更新。点右侧按钮插入 tag 并保存盘面快照',
         style: {
@@ -1405,14 +1406,43 @@ window.__ModuleLoader__.load({
       h('span', {
         key: 'tagvalue', 'data-sb-tag-value': model.state.tag,
         style: { fontVariantNumeric: 'tabular-nums', letterSpacing: '.1px' },
-      }, model.state.tag)),
-      tagButtons),
+      }, model.state.tag))
+
+      return h('div', {
+        key: 'meta',
+        'data-sb-meta': '',
+        'data-sb-meta-mode': hideTag ? 'sidebar' : 'card',
+        style: {
+          display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: large ? '5px 8px' : '5px 8px',
+          width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: large ? '6px 10px' : '5px 8px',
+          borderRadius: '10px', border: '1px solid rgba(16,85,194,.20)', background: 'rgba(16,85,194,.045)',
+          color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500,
+          lineHeight: 1.5, minWidth: 0,
+        },
+      },
+      idChip,
+      h('span', {
+        key: 'taggroup',
+        'data-sb-tag-group': '',
+        style: hideTag ? {
+          display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px',
+          justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0,
+        } : {
+          display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px',
+          justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0,
+        },
+      }, editedChip, tagChip, tagButtons),
       h('span', {
         key: 'feedback',
         'data-sb-tag-feedback': '',
         role: 'status',
         'aria-live': 'polite',
-        style: {
+        style: hideTag ? {
+          flex: '1 0 100%', height: large ? '18px' : '16px', lineHeight: large ? '18px' : '16px',
+          fontSize: large ? '12px' : '11.5px', minHeight: large ? '18px' : '16px',
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          color: feedback.ok ? '#1c7a4d' : '#b23a30',
+        } : {
           flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0',
           color: feedback.ok ? '#1c7a4d' : '#b23a30',
         },
@@ -1445,12 +1475,13 @@ window.__ModuleLoader__.load({
         selectedText = selected + ' · ' + what
       }
 
-      const tabDefs = [['digit', '填数'], ['candidate', '候选'], ['color', '颜色'], ['border', '边界']]
-      const tabs = tabDefs.map(([key, label]) => h('button', {
+      const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', {
         key: 'tab:' + key,
         type: 'button',
         'data-sb-tool': key,
         'aria-pressed': mode === key,
+        'aria-keyshortcuts': shortcut,
+        title: label + '（快捷键 ' + shortcut + '）',
         onClick: () => onMode(key),
         style: sidebarLayout ? {
           height: rowTabs + 'px', padding: large ? '0 13px' : '0 9px', borderRadius: '999px', fontFamily: 'inherit',
@@ -2419,13 +2450,21 @@ window.__ModuleLoader__.load({
         focusRoot()
       }
 
+      const changeMode = (next) => {
+        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border') return
+        setMode(next)
+        setResetArmed(false)
+      }
+
       const runAction = (action) => {
         if (!selected) return
         setEditor((prev) => applyEditorAction(prev, Object.assign({}, action, { cell: selected })))
         setResetArmed(false)
       }
 
-      // Desktop keyboard parity: with a cell selected and the toolbar active,
+      // Desktop keyboard parity: Q/W/E/R switch 填数/候选/颜色/边界 exactly like
+      // clicking the tabs (whenever the toolbar is active; sidebar toolbar is
+      // always active, so it works before picking a cell). With a cell selected,
       // pressing 1–9 does exactly what clicking that digit option does in the
       // current tool (fill in 填数; toggle candidate in 候选). In color/border
       // modes there are no digit options, so digits are left alone. Backspace/
@@ -2434,7 +2473,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
         const onKeyDown = (event) => {
-          if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+          if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return
           const target = event.target
           if (target && target.nodeType === 1) {
             const tag = String(target.tagName || '').toUpperCase()
@@ -2445,10 +2484,19 @@ window.__ModuleLoader__.load({
             }
             if (editable) return
           }
-          if (!selected) return
           const active = pin ? Boolean(pinEditing) : Boolean(showToolbar)
           if (!active) return
           const key = String(event.key || '')
+          // Q/W/E/R switch the four tool tabs exactly like clicking them (works
+          // even before a cell is picked on the always-on sidebar toolbar).
+          const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
+          if (modeKey) {
+            changeMode(modeKey)
+            if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
+            try { event.stopPropagation() } catch { /* ignore */ }
+            return
+          }
+          if (!selected) return
           const digit = /^[1-9]$/.test(key) ? Number(key) : 0
           const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
           const value = editor.values ? editor.values[selected] : undefined
@@ -2473,7 +2521,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKeyDown, true)
         return () => window.removeEventListener('keydown', onKeyDown, true)
-      }, [selected, mode, pin, pinEditing, showToolbar, editor, runAction])
+      }, [selected, mode, pin, pinEditing, showToolbar, editor, runAction, changeMode])
 
       const handleReset = () => {
         if (!edited && !resetArmed) return
@@ -2675,6 +2723,8 @@ window.__ModuleLoader__.load({
         busy,
         feedback,
         onTag: (purpose) => { handleTag(purpose) },
+        hideTag: sidebarMode,
+        largeButtons: sidebarMode && Boolean(props && props.largeControls),
       })
 
       const board = h('div', {
@@ -2705,7 +2755,7 @@ window.__ModuleLoader__.load({
         edited,
         resetArmed,
         colorOptions: base.colorOptions,
-        onMode: (next) => { setMode(next); setResetArmed(false) },
+        onMode: changeMode,
         onAction: runAction,
         onReset: handleReset,
         sidebarLayout: sidebarMode,
@@ -2771,7 +2821,7 @@ window.__ModuleLoader__.load({
             colorOptions: base.colorOptions,
             editing: pinEditing,
             onSelectCell: selectOverlayCell,
-            onMode: setMode,
+            onMode: changeMode,
             onAction: runAction,
             onReset: handleReset,
             onTag: (purpose) => handleTag(purpose, 'pin'),
@@ -2938,7 +2988,7 @@ window.__ModuleLoader__.load({
           style: { marginTop: '10px', padding: '4px 11px', borderRadius: '8px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '12px', cursor: 'pointer' },
         }, '重试'))
       }
-      const largeControls = paneWidth >= 480 || (typeof window !== 'undefined' && (window.innerWidth || 0) >= 1024)
+      const largeControls = paneWidth >= 480 || (paneWidth >= 400 && typeof window !== 'undefined' && (window.innerWidth || 0) >= 1024)
       return h('div', {
         ref: paneRef,
         'data-sb-sidebar': 'ready',

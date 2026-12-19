@@ -1580,6 +1580,37 @@ function checkInteraction(expected, snapshot, interaction) {
   if (sel.selectionCount !== 1) errors.push('select: expected exactly 1 selection highlight, found ' + String(sel.selectionCount))
   if (sel.defaultOptions !== 10) errors.push('select: candidate mode (default) should expose 9 candidate digits + clear, got ' + String(sel.defaultOptions))
 
+  // 1a. Q/W/E/R switch the four tools exactly like clicking the tabs.
+  const hints = interaction.keyTabHints || []
+  const wantKeys = { digit: 'Q', candidate: 'W', color: 'E', border: 'R' }
+  for (const [tool, key] of Object.entries(wantKeys)) {
+    const h = hints.find((x) => x.key === tool)
+    if (!h) errors.push('tool key hints: missing tab ' + tool)
+    else {
+      if (h.keyshortcuts !== key) errors.push('tool key hints: ' + tool + ' aria-keyshortcuts should be ' + key + ', got ' + JSON.stringify(h.keyshortcuts))
+      if (!String(h.title || '').includes(key)) errors.push('tool key hints: ' + tool + ' title should mention shortcut ' + key + ', got ' + JSON.stringify(h.title))
+    }
+  }
+  const colorOptionsCount = interaction.color && Number.isFinite(interaction.color.options) ? interaction.color.options : 10
+  const modeKeys = [
+    ['q', interaction.modeKeyQ, 'digit', 10],
+    ['w', interaction.modeKeyW, 'candidate', 10],
+    ['e', interaction.modeKeyE, 'color', colorOptionsCount],
+    ['r', interaction.modeKeyR, 'border', 4],
+  ]
+  for (const [key, got, tool, opts] of modeKeys) {
+    if (!got) { errors.push('mode key ' + key.toUpperCase() + ': not captured'); continue }
+    if (got.active !== tool) errors.push('mode key ' + key.toUpperCase() + ' should switch to ' + tool + ' like clicking its tab, got ' + JSON.stringify(got.active))
+    if (got.options !== opts) errors.push('mode key ' + key.toUpperCase() + ' (' + tool + '): expected ' + String(opts) + ' options after switching, got ' + String(got.options))
+    if (got.tabs !== 4) errors.push('mode key ' + key.toUpperCase() + ': 4 tabs should remain, got ' + String(got.tabs))
+    if (got.selectionCount !== 1) errors.push('mode key ' + key.toUpperCase() + ': switching tools should keep the cell selected, got ' + String(got.selectionCount))
+    if (got.tag !== interaction.baseline.tagValue) errors.push('mode key ' + key.toUpperCase() + ': switching tools must not edit the board/tag, got ' + JSON.stringify(got.tag))
+  }
+  const mk = interaction.modeKeysKeptState || {}
+  if (mk.tagUnchanged !== true) errors.push('mode keys: Q/W/E/R must leave the board/tag untouched')
+  const mki = interaction.modeKeyInInput || {}
+  if (mki.active !== 'candidate') errors.push('mode keys: a q/w/e/r key pressed inside a focused text input must NOT switch tools (active became ' + JSON.stringify(mki.active) + ')')
+
   // 1b. desktop keyboard parity: a number key equals clicking that digit option
   const kco = interaction.keyboardCandidateOn || {}
   if (kco.toolbar !== true) errors.push('keyboard candidate: typing 3 should act in the open toolbar (toolbar disappeared)')
@@ -1677,7 +1708,7 @@ function checkInteraction(expected, snapshot, interaction) {
   if (reset.selectionCount !== 0) errors.push('reset: selection should clear after reset')
   if (reset.draftCleared !== true) errors.push('reset: localStorage draft should be cleared after reset')
 
-  notes.push('focus/tap cell → toolbar below board; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag)
+  notes.push('focus/tap cell → toolbar below board; Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag)
   return makeResult('edit', 'focus toolbar + edits + snapshot + reset', errors, notes.join('; '))
 }
 
@@ -1701,8 +1732,17 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (r.hasFigure !== true) errors.push('ready: no [data-sb-card] rendered from /sudoku-board/current-card')
   if (r.pinEligible !== 'false') errors.push('ready: sidebar board must have data-sb-pin-eligible="false", got ' + JSON.stringify(r.pinEligible))
   if (r.title !== expected.title) errors.push('ready: title ' + JSON.stringify(r.title) + ' ≠ ' + JSON.stringify(expected.title))
-  if (r.tag !== expected.tag) errors.push('ready: initial tag ' + JSON.stringify(r.tag) + ' ≠ seed tag ' + expected.tag)
+  if (r.tagVisible !== false) errors.push('ready: the @MaEw#<stateId> fingerprint chip should NOT be shown in the right-sidebar topbar (users should not need to perceive it)')
+  if (r.metaHasTag === true) errors.push('ready: right-sidebar meta/topbar text must not expose @MaEw#...; got ' + JSON.stringify(r.metaText))
   if (r.state !== null) errors.push('ready: status summary line should be hidden in the sidebar card too, got ' + JSON.stringify(r.state))
+  const metaBtns = r.metaButtons || []
+  if (metaBtns.length !== 3) errors.push('ready: sidebar topbar should still have 3 action buttons (记录/分析/提示), got ' + String(metaBtns.length))
+  else {
+    const wantH = width >= 480 ? 32 : 24
+    for (let i = 0; i < metaBtns.length; i += 1) {
+      if (Math.abs((metaBtns[i] && metaBtns[i].height) - wantH) > 1) errors.push('ready: sidebar topbar action button ' + String(i) + ' should be ' + String(wantH) + 'px tall (' + (width >= 480 ? 'large' : 'compact') + '), got ' + JSON.stringify(metaBtns[i]))
+    }
+  }
   if (r.toolbarCount !== 1) errors.push('ready: sidebar toolbar should be always visible without focusing (dedicated editor), got ' + String(r.toolbarCount))
   const rt = r.restToolbar || {}
   if (!rt.exists) errors.push('ready: sidebar toolbar missing at rest (it must stay mounted before any focus/cell selection)')
@@ -1739,6 +1779,14 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (width > 600 && fit.figureRect && fit.figureRect.width <= 600) errors.push(label + ': on a wide sidebar (' + String(width) + 'px) the panel must grow beyond 600px, got ' + r3(fit.figureRect.width))
   }
   checkFit('ready', r.fit, width)
+  const km = sidebar.keyboardModes || {}
+  if (km.e && (km.e.active !== 'color' || km.e.options !== 0 || km.e.selectedCount !== 0)) errors.push('sidebar keys: pressing E before selecting a cell should switch to 颜色 (hint row, 0 options, no selection), got ' + JSON.stringify(km.e))
+  if (km.q && (km.q.active !== 'digit' || km.q.options !== 0)) errors.push('sidebar keys: pressing Q before selecting a cell should switch to 填数 (hint row, 0 options), got ' + JSON.stringify(km.q))
+  if (km.w && (km.w.active !== 'candidate' || km.w.options !== 0 || km.w.selectedCount !== 0)) errors.push('sidebar keys: pressing W should switch back to 候选 (default), got ' + JSON.stringify(km.w))
+  for (const [k, m] of Object.entries(km)) {
+    if (m && rt.height && Math.abs((m.toolbarHeight || 0) - rt.height) > 0.75) errors.push('sidebar keys: switching tools by ' + k.toUpperCase() + ' must keep the fixed toolbar height ' + r3(rt.height) + ', got ' + r3(m.toolbarHeight))
+  }
+  notes.push('sidebar Q/W/E/R switch tool tabs even with no cell selected, keeping toolbar height constant')
   // The board must adapt to the limiting dimension: tall/wide panes fill height,
   // narrower panes fill width (while the other dimension stays inside the box).
   if (r.fit && width > 600 && r.fit.fillsHeight !== true) errors.push('ready: on a wide/short pane (' + String(width) + 'px wide) the board should fill the remaining height; fillsWidth=' + String(r.fit.fillsWidth) + ' fillsHeight=' + String(r.fit.fillsHeight) + ' drawn ' + JSON.stringify(r.fit.drawn) + ' content ' + JSON.stringify(r.fit.content))
@@ -1761,6 +1809,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (sel.toolbar !== true) errors.push('select: toolbar did not appear after clicking a cell in the sidebar')
   checkFit('select', sel.fit, width)
   if (sel.fit && sel.fit.inside !== true) errors.push('select: board must stay inside its box after the toolbar opens')
+  if (r.fit && sel.fit && r.fit.metaRect && sel.fit.metaRect && Math.abs(r.fit.metaRect.height - sel.fit.metaRect.height) > 0.75) errors.push('select: topbar height changed from ' + r3(r.fit.metaRect.height) + ' to ' + r3(sel.fit.metaRect.height) + ' after selecting a cell (fixed feedback row should keep it stable)')
   if (sel.defaultOptions !== 10) errors.push('select: default candidate tool should expose 9 candidates + clear, got ' + String(sel.defaultOptions))
   if (!sel.candidateActive) errors.push('select: candidate tab should be active by default')
   if (sel.optionsBeforeTabs !== true) errors.push('select: options row must be above the function tabs in the sidebar toolbar')
@@ -1823,6 +1872,12 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   }
   const rec = sidebar.record || {}
   if (rec.feedback !== '已插入「记录」tag ✓') errors.push('record: feedback should confirm insertion, got ' + JSON.stringify(rec.feedback))
+  if (rec.tagVisible !== false || rec.metaHasTag === true) errors.push('record: @tag chip must still be hidden in the sidebar topbar after 记录; visible=' + String(rec.tagVisible) + ' metaHasTag=' + String(rec.metaHasTag))
+  checkFit('record', rec.fit, width)
+  if (sel.fit && rec.fit && sel.fit.drawn && rec.fit.drawn && (Math.abs(sel.fit.drawn.width - rec.fit.drawn.width) > 0.75 || Math.abs(sel.fit.drawn.height - rec.fit.drawn.height) > 0.75)) {
+    errors.push('record: clicking 记录 (feedback appears) must NOT resize the board; before ' + JSON.stringify(sel.fit.drawn) + ' after ' + JSON.stringify(rec.fit.drawn))
+  }
+  if (r.fit && rec.fit && r.fit.metaRect && rec.fit.metaRect && Math.abs(r.fit.metaRect.height - rec.fit.metaRect.height) > 0.75) errors.push('record: topbar height changed after 记录 feedback appeared (' + r3(r.fit.metaRect.height) + ' → ' + r3(rec.fit.metaRect.height) + ')')
   if (!/^@MaEw#[0-9a-f]{8}$/.test(rec.tag || '')) errors.push('record: displayed tag invalid: ' + JSON.stringify(rec.tag))
   if (rec.tag === expected.tag) errors.push('record: displayed tag should differ from seed tag after edits')
   const inserted = rec.inserted || []
@@ -1848,8 +1903,10 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (!String(ao.hint || '').includes('点盘面')) errors.push('after outside click: toolbar should fall back to the 点盘面选一格 hint, got ' + JSON.stringify(ao.hint))
   if (ao.options !== 0) errors.push('after outside click: no cell options should remain when selection is cleared, got ' + String(ao.options))
   if (ao.selectedCount !== 0) errors.push('after outside click: selection highlight should clear, got ' + String(ao.selectedCount))
-  if (rec.tag && ao.tag !== rec.tag) errors.push('after outside click: tag should stay ' + JSON.stringify(rec.tag) + ', got ' + JSON.stringify(ao.tag))
+  if (ao.tagVisible !== false || ao.metaHasTag === true) errors.push('after outside click: @tag chip must stay hidden in the sidebar topbar')
   checkFit('after outside click', ao.fit, width)
+  if (sel.fit && ao.fit && sel.fit.drawn && ao.fit.drawn && (Math.abs(sel.fit.drawn.width - ao.fit.drawn.width) > 0.75 || Math.abs(sel.fit.drawn.height - ao.fit.drawn.height) > 0.75)) errors.push('after outside click: board size should stay unchanged')
+  if (r.fit && ao.fit && r.fit.metaRect && ao.fit.metaRect && Math.abs(r.fit.metaRect.height - ao.fit.metaRect.height) > 0.75) errors.push('after outside click: topbar height should stay fixed with the feedback row')
   if (sidebar.pinAfterScroll !== 0) errors.push('pin: sidebar board must never pin; found ' + String(sidebar.pinAfterScroll) + ' overlay(s) after scrolling')
   const err = sidebar.errorFlow || {}
   if (err.errorShown !== true) errors.push('error state: failed current-card fetch should show [data-sb-sidebar="error"]')
@@ -1858,7 +1915,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (err.retryErrorText) errors.push('error state: after retry still showing error: ' + err.retryErrorText)
   for (const e of (sidebar.errors || [])) errors.push('window.__errors: ' + e)
   for (const e of (cdpErrors || [])) errors.push('CDP: ' + e)
-  notes.push('ready card ' + JSON.stringify(expected.tag) + ' in ' + String(width) + 'px pane filling the pane; always-visible toolbar (hint → 10 candidate options); live sync ✓; candidate+purple+record ✓; toolbar persists after outside click; no pin')
+  notes.push('ready card in ' + String(width) + 'px pane filling the pane; @tag hidden in topbar; action buttons ' + (width >= 480 ? '32px large' : '24px compact') + '; topbar/board size stable across selection/tools/feedback; always-visible toolbar; live sync ✓; candidate+purple+record ✓; toolbar persists after outside click; no pin')
   return makeResult('sidebar', 'right-sidebar editor (' + String(width) + 'px)', errors, notes.join('; '))
 }
 
@@ -2257,6 +2314,16 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
   if (es.optionsBeforeTabs !== true) errors.push('desktop edit: options row should sit above tabs in the overlay toolbar')
   if (es.actions !== 3) errors.push('desktop edit: 3 direct tag buttons should remain while editing, got ' + String(es.actions))
   if (es.selectionCount !== 1) errors.push('desktop edit: selected cell should be highlighted once, got ' + String(es.selectionCount))
+  const emk = pin.editModeKeys || {}
+  const wantModes = [['q', 'digit', 10], ['e', 'color', 10], ['r', 'border', 4], ['w', 'candidate', 10]]
+  for (const [k, tool, opts] of wantModes) {
+    const got = emk[k]
+    if (!got) { errors.push('desktop keyboard ' + k.toUpperCase() + ': not captured'); continue }
+    if (got.active !== tool) errors.push('desktop keyboard ' + k.toUpperCase() + ' should switch the overlay tool to ' + tool + ' (same as clicking its tab), got ' + JSON.stringify(got.active))
+    if (got.options !== opts) errors.push('desktop keyboard ' + k.toUpperCase() + ' (' + tool + '): expected ' + String(opts) + ' options, got ' + String(got.options))
+    if (got.scrollStayed !== true) errors.push('desktop keyboard ' + k.toUpperCase() + ': switching tools in the overlay must not scroll/jump')
+    if (got.selectionCount !== 1) errors.push('desktop keyboard ' + k.toUpperCase() + ': switching tools must keep r5c1 selected, got ' + String(got.selectionCount))
+  }
   const ec = pin.editCandidate || {}
   if (ec.pinCount !== 1 || ec.scrollStayed !== true) errors.push('desktop keyboard: typing 4 in the overlay must not scroll/jump')
   if (ec.candidateShown !== true) errors.push('desktop keyboard: pressing 4 in 候选 mode inside the overlay should add candidate 4 (same as clicking candidate:4)')
@@ -2287,7 +2354,7 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
   if (!(back.cardEditedBadge >= 1)) errors.push('desktop final scroll back: card should keep 已改')
   for (const err of (pin.errors || [])) errors.push('window.__errors: ' + err)
   for (const err of (cdpErrors || [])) errors.push('CDP: ' + err)
-  notes.push('button drag (-90,+60) with suppressed click; collapse/expand at same spot; zoom 115%/100%; keyboard 4 = candidate:4; 记录 saves/inserts without jump')
+  notes.push('button drag (-90,+60) with suppressed click; collapse/expand at same spot; zoom 115%/100%; overlay Q/W/E/R switch tools (same as tabs) and 4 = candidate:4; 记录 saves/inserts without jump')
   return makeResult('pin-desktop', 'desktop pin (1400×900)', errors, notes.join('; '))
 }
 

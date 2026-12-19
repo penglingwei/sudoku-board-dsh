@@ -571,6 +571,50 @@ async function runEditFlow(cdp, { expected, editCell }) {
         feedbackBefore: txt('[data-sb-tag-feedback]'),
       };
 
+      // --- Q/W/E/R switch the four tool tabs (same as clicking them) ---
+      const readTool = () => {
+        const ff = fig();
+        const tbx = ff.querySelector('[data-sb-toolbar]');
+        const tabEls = tbx ? Array.from(tbx.querySelectorAll('[data-sb-tool]')) : [];
+        const active = tabEls.find((el) => el.getAttribute('aria-pressed') === 'true');
+        return {
+          active: active ? active.getAttribute('data-sb-tool') : null,
+          options: tbx ? tbx.querySelectorAll('[data-sb-option]').length : 0,
+          tabs: tabEls.length,
+          tag: txt('[data-sb-tag-value]'),
+          selectionCount: ff.querySelectorAll('[data-sb-selection]').length,
+        };
+      };
+      const keyTabHints = Array.from(fig().querySelectorAll('[data-sb-tool]')).map((el) => ({
+        key: el.getAttribute('data-sb-tool'),
+        keyshortcuts: el.getAttribute('aria-keyshortcuts'),
+        title: el.getAttribute('title'),
+        text: el.textContent,
+      }));
+      const tagBeforeModeKeys = txt('[data-sb-tag-value]');
+      await press('q');
+      const modeKeyQ = readTool();
+      await press('e');
+      const modeKeyE = readTool();
+      await press('r');
+      const modeKeyR = readTool();
+      await press('w');
+      const modeKeyW = readTool();
+      const modeKeysKeptState = { tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeModeKeys, selectionCount: readTool().selectionCount };
+      // A focused text input must keep its q/e/r/w keys (never switch tools).
+      const probeInput = document.createElement('input');
+      probeInput.type = 'text';
+      document.body.appendChild(probeInput);
+      probeInput.focus();
+      probeInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true, cancelable: true }));
+      await sleep(70);
+      const modeKeyInInput = readTool();
+      probeInput.remove();
+      // Re-focus/select the cell after the temporary input stole focus.
+      const cellAgain = fig().querySelector('[data-cell="' + cell + '"]');
+      if (cellAgain) cellAgain.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(100);
+
       // --- keyboard parity: digits act like clicking the matching digit option ---
       // default tool = candidate: pressing 3 adds candidate 3, pressing 3 again removes it
       await press('3');
@@ -731,7 +775,7 @@ async function runEditFlow(cdp, { expected, editCell }) {
         selectionCount: f.querySelectorAll('[data-sb-selection]').length,
         draftCleared,
       };
-      return { cell, baseline, select, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, tag, reset };
+      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, tag, reset };
     } catch (e) {
       return { error: String(e && e.stack ? e.stack : e) };
     }
@@ -1342,6 +1386,31 @@ async function runPinDesktopTest(cdp, { spec, width }) {
       actions: editPin1 ? editPin1.querySelectorAll('[data-sb-pin-action]').length : 0,
       selectionCount: editPin1 ? editPin1.querySelectorAll('[data-sb-selection]').length : 0,
     };
+    const overlayMode = () => {
+      const pin = document.querySelector('[data-sb-pin]');
+      const tbx = pin ? pin.querySelector('[data-sb-toolbar]') : null;
+      const tabs = tbx ? Array.from(tbx.querySelectorAll('[data-sb-tool]')) : [];
+      const act = tabs.find((el) => el.getAttribute('aria-pressed') === 'true');
+      return {
+        active: act ? act.getAttribute('data-sb-tool') : null,
+        options: tbx ? tbx.querySelectorAll('[data-sb-option]').length : 0,
+        scrollStayed: sc.scrollTop === scrollBeforeEdit,
+        selectionCount: pin ? pin.querySelectorAll('[data-sb-selection]').length : 0,
+      };
+    };
+    const pressKey = async (k) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true, cancelable: true }));
+      await sleep(120);
+    };
+    await pressKey('q');
+    const keyQ = overlayMode();
+    await pressKey('e');
+    const keyE = overlayMode();
+    await pressKey('r');
+    const keyR = overlayMode();
+    await pressKey('w');
+    const keyW = overlayMode();
+    const editModeKeys = { q: keyQ, e: keyE, r: keyR, w: keyW };
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }));
     await sleep(230);
     const editPin2 = document.querySelector('[data-sb-pin]');
@@ -1379,7 +1448,7 @@ async function runPinDesktopTest(cdp, { spec, width }) {
       cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
       cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
     };
-    return { baseline, pinned, afterDrag, collapsed, expanded, zoomIn, zoomOut, editStart, editCandidate, editRecord, afterBack, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+    return { baseline, pinned, afterDrag, collapsed, expanded, zoomIn, zoomOut, editStart, editModeKeys, editCandidate, editRecord, afterBack, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
   })()`)
   const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
   return { width, desktop: true, ...out, cdpErrors }
@@ -1445,6 +1514,7 @@ async function runSidebarTest(cdp, { card, width }) {
         overflowY: wrap.scrollHeight > wrap.clientHeight + 1,
         figureRect: r(fig),
         shellRect: r(shell),
+        metaRect: r(fig.querySelector('[data-sb-meta]')),
         boardRect: r(boardEl),
         svgRect: sr ? { ...r(svg), width: Math.round(sr.width * 100) / 100, height: Math.round(sr.height * 100) / 100 } : null,
         content,
@@ -1461,7 +1531,11 @@ async function runSidebarTest(cdp, { card, width }) {
       hasFigure: true,
       pinEligible: fig.getAttribute('data-sb-pin-eligible'),
       title: fig.getAttribute('aria-label'),
-      tag: txt('[data-sb-tag-value]'),
+      tagVisible: Boolean(fig.querySelector('[data-sb-tag-value]')),
+      metaText: (() => { const m = fig.querySelector('[data-sb-meta]'); return m ? m.textContent : null })(),
+      metaHasTag: (() => { const m = fig.querySelector('[data-sb-meta]'); return Boolean(m && /@MaEw#/.test(m.textContent)) })(),
+      metaButtons: Array.from(fig.querySelectorAll('[data-sb-tag-action]')).map((el) => r(el)),
+      metaRect: r(fig.querySelector('[data-sb-meta]')),
       state: txt('[data-sb-state]'),
       toolbarCount: fig.querySelectorAll('[data-sb-toolbar]').length,
       restToolbar: (() => {
@@ -1489,6 +1563,30 @@ async function runSidebarTest(cdp, { card, width }) {
       fit: fitInfo(),
       posts: posts0.map(pickPost),
     };
+    // Q/W/E/R switch the sidebar tool tabs even before any cell is selected
+    const pressKey = async (k) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true, cancelable: true }));
+      await sleep(90);
+    };
+    const toolNow = () => {
+      const tbx = fig.querySelector('[data-sb-toolbar]');
+      const tabs = tbx ? Array.from(tbx.querySelectorAll('[data-sb-tool]')) : [];
+      const act = tabs.find((el) => el.getAttribute('aria-pressed') === 'true');
+      return {
+        active: act ? act.getAttribute('data-sb-tool') : null,
+        options: tbx ? tbx.querySelectorAll('[data-sb-option]').length : 0,
+        hint: tbx && tbx.querySelector('[data-sb-tool-hint]') ? tbx.querySelector('[data-sb-tool-hint]').textContent : null,
+        toolbarHeight: tbx ? Math.round(tbx.getBoundingClientRect().height * 100) / 100 : null,
+        selectedCount: fig.querySelectorAll('[data-sb-selection]').length,
+      };
+    };
+    await pressKey('e');
+    const keyE = toolNow();
+    await pressKey('q');
+    const keyQ = toolNow();
+    await pressKey('w');
+    const keyW = toolNow();
+    const keyboardModes = { e: keyE, q: keyQ, w: keyW };
     // click a cell → toolbar appears with default candidate tool; options above tabs
     const cell = fig.querySelector('[data-cell="r5c1"]');
     if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
@@ -1555,11 +1653,18 @@ async function runSidebarTest(cdp, { card, width }) {
     const recordBtn = fig.querySelector('[data-sb-tag-action="record"]');
     if (recordBtn) recordBtn.click();
     await sleep(320);
+    const recInserted = window.__insertedTags.slice();
+    const recSnapshots = window.__snapshots.map((entry) => ({ stateId: entry.stateId, purpose: entry.purpose, snapshot: entry.snapshot }));
+    const recTag = (recInserted[0] && recInserted[0].tag) || (recSnapshots[0] && recSnapshots[0].snapshot && recSnapshots[0].snapshot.tag) || null;
     const record = {
       feedback: txt('[data-sb-tag-feedback]'),
-      tag: txt('[data-sb-tag-value]'),
-      inserted: window.__insertedTags.slice(),
-      snapshots: window.__snapshots.map((entry) => ({ stateId: entry.stateId, purpose: entry.purpose, snapshot: entry.snapshot })),
+      tag: recTag,
+      tagVisible: Boolean(fig.querySelector('[data-sb-tag-value]')),
+      metaText: (() => { const m = fig.querySelector('[data-sb-meta]'); return m ? m.textContent : null })(),
+      metaHasTag: (() => { const m = fig.querySelector('[data-sb-meta]'); return Boolean(m && /@MaEw#/.test(m.textContent)) })(),
+      fit: fitInfo(),
+      inserted: recInserted,
+      snapshots: recSnapshots,
     };
     // clicking outside the sidebar clears selection but the toolbar stays present
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 99, pointerType: 'mouse', button: 0 }));
@@ -1570,14 +1675,15 @@ async function runSidebarTest(cdp, { card, width }) {
       hint: tbOut && tbOut.querySelector('[data-sb-tool-hint]') ? tbOut.querySelector('[data-sb-tool-hint]').textContent : null,
       options: tbOut ? tbOut.querySelectorAll('[data-sb-option]').length : 0,
       selectedCount: fig.querySelectorAll('[data-sb-selection]').length,
-      tag: txt('[data-sb-tag-value]'),
+      tagVisible: Boolean(fig.querySelector('[data-sb-tag-value]')),
+      metaHasTag: (() => { const m = fig.querySelector('[data-sb-meta]'); return Boolean(m && /@MaEw#/.test(m.textContent)) })(),
       fit: fitInfo(),
     };
     // pin disabled even when the sidebar pane scrolls past the board
     if (wrap) wrap.scrollTop = 320;
     await sleep(180);
     const pinAfterScroll = document.querySelectorAll('[data-sb-pin]').length;
-    return { width: ${JSON.stringify(width)}, ready, select, modeSwitch, candidate, color, record, afterOutside, pinAfterScroll, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+    return { width: ${JSON.stringify(width)}, ready, keyboardModes, select, modeSwitch, candidate, color, record, afterOutside, pinAfterScroll, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
   })()`)
   // error → retry flow (re-render with a failing current-card fetch)
   const errRender = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(card) + ', ' + JSON.stringify({ width, height: 760, mode: 'fail' }) + ')')
