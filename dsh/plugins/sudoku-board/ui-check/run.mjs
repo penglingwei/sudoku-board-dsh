@@ -737,6 +737,59 @@ async function runEditFlow(cdp, { expected, editCell }) {
         summary: txt('[data-sb-state]'),
       };
 
+      // candidate mode on a filled cell: buttons stay visible (no hint); 清空 deletes the 填数 digit;
+      // a candidate digit converts the fill into that candidate; Backspace clears candidates.
+      const cell2 = 'r6c4';
+      const cell2El = f.querySelector('[data-cell="' + cell2 + '"]');
+      if (cell2El) cell2El.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(100);
+      await press('q');
+      await press('6');
+      const candOnFilledBefore = (() => {
+        const t2 = f.querySelector('[data-sb-toolbar]');
+        const clearBtn = t2 ? t2.querySelector('[data-sb-option="candidate:clear"]') : null;
+        return {
+          value: txt('[data-sb-value="' + cell2 + '"]'),
+          hint: t2 && t2.querySelector('[data-sb-tool-hint]') ? t2.querySelector('[data-sb-tool-hint]').textContent : null,
+        };
+      })();
+      await press('w');
+      await sleep(80);
+      const candFilledState = (() => {
+        const t2 = f.querySelector('[data-sb-toolbar]');
+        const clearBtn = t2 ? t2.querySelector('[data-sb-option="candidate:clear"]') : null;
+        return {
+          options: t2 ? t2.querySelectorAll('[data-sb-option]').length : 0,
+          hint: t2 && t2.querySelector('[data-sb-tool-hint]') ? t2.querySelector('[data-sb-tool-hint]').textContent : null,
+          clearDisabled: clearBtn ? Boolean(clearBtn.disabled) : null,
+        };
+      })();
+      const candClearBtn = f.querySelector('[data-sb-option="candidate:clear"]');
+      if (candClearBtn) { candClearBtn.click(); await sleep(100); }
+      const candClearFilled = {
+        valueGone: !f.querySelector('[data-sb-value="' + cell2 + '"]'),
+        candidateAbsent: !f.querySelector('[data-sb-candidate="' + cell2 + ':6"]'),
+        clearDisabled: (() => { const b = f.querySelector('[data-sb-option="candidate:clear"]'); return b ? Boolean(b.disabled) : null })(),
+        options: (() => { const t2 = f.querySelector('[data-sb-toolbar]'); return t2 ? t2.querySelectorAll('[data-sb-option]').length : 0 })(),
+      };
+      // refill, then candidate digit on the filled cell converts it to a candidate
+      await press('q');
+      await press('6');
+      await press('w');
+      await sleep(80);
+      const cand5 = f.querySelector('[data-sb-option="candidate:5"]');
+      if (cand5) { cand5.click(); await sleep(100); }
+      const candDigitOnFilled = {
+        valueGone: !f.querySelector('[data-sb-value="' + cell2 + '"]'),
+        candidate5: Boolean(f.querySelector('[data-sb-candidate="' + cell2 + ':5"]')),
+        options: (() => { const t2 = f.querySelector('[data-sb-toolbar]'); return t2 ? t2.querySelectorAll('[data-sb-option]').length : 0 })(),
+      };
+      await press('Backspace');
+      const candClearKey = {
+        candidateGone: !f.querySelector('[data-sb-candidate="' + cell2 + ':5"]'),
+        valueGone: !f.querySelector('[data-sb-value="' + cell2 + '"]'),
+      };
+
       // record tag: the snapshot must carry the edited marks
       window.__insertedTags.length = 0;
       window.__snapshots.length = 0;
@@ -775,7 +828,87 @@ async function runEditFlow(cdp, { expected, editCell }) {
         selectionCount: f.querySelectorAll('[data-sb-selection]').length,
         draftCleared,
       };
-      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, tag, reset };
+
+      // --- multi-select (desktop): Ctrl/Cmd+click toggle, Shift+click rectangle,
+      // mouse long press → multi mode, plain clicks toggle, batch candidate/color,
+      // Escape clears. Runs after reset so earlier expectations are untouched.
+      const selInfo = () => {
+        const el = f.querySelector('[data-sb-selected]');
+        return {
+          cells: Array.from(f.querySelectorAll('[data-sb-selection]')).map((e) => e.getAttribute('data-sb-selection-cell')).filter(Boolean),
+          count: f.querySelectorAll('[data-sb-selection]').length,
+          attr: el ? el.getAttribute('data-sb-selected') : null,
+          text: el ? el.textContent : null,
+          countAttr: el ? el.getAttribute('data-sb-selected-count') : null,
+          multi: el ? el.getAttribute('data-sb-multi-selection') : null,
+          figureMulti: (() => { const c = fig(); return c ? c.getAttribute('data-sb-multi-selection') : null })(),
+        };
+      };
+      const clickCell = async (name, opts) => {
+        const c = f.querySelector('[data-cell="' + name + '"]');
+        if (!c) return false;
+        c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: Boolean(opts && opts.ctrl), metaKey: Boolean(opts && opts.meta), shiftKey: Boolean(opts && opts.shift) }));
+        await sleep(85);
+        return true;
+      };
+      const multi = {};
+      await clickCell('r1c1');
+      multi.single = selInfo();
+      await clickCell('r4c6');
+      await clickCell('r4c7', { ctrl: true });
+      await clickCell('r4c8', { ctrl: true });
+      multi.ctrl = selInfo();
+      multi.ctrlOptions = f.querySelector('[data-sb-toolbar]') ? f.querySelector('[data-sb-toolbar]').querySelectorAll('[data-sb-option]').length : 0;
+      const tagBeforeMulti = txt('[data-sb-tag-value]');
+      await press('4');
+      f = fig();
+      multi.candidates = ['r4c6', 'r4c7', 'r4c8'].map((name) => Boolean(f.querySelector('[data-sb-candidate="' + name + ':4"]')));
+      multi.candidateTagChanged = txt('[data-sb-tag-value]') !== tagBeforeMulti;
+      await press('4');
+      f = fig();
+      multi.candidatesOff = ['r4c6', 'r4c7', 'r4c8'].map((name) => Boolean(f.querySelector('[data-sb-candidate="' + name + ':4"]')));
+      multi.candidateTagRestored = txt('[data-sb-tag-value]') === tagBeforeMulti;
+      await clickCell('r4c6', { shift: true });
+      multi.shift = selInfo();
+      await press('Escape');
+      multi.afterEscape = selInfo();
+      // Mouse long press on r4c6 → multi mode; the trailing click must be suppressed.
+      const lpCell = f.querySelector('[data-cell="r4c6"]');
+      if (lpCell) {
+        const b = lpCell.getBoundingClientRect();
+        const x = b.left + b.width / 2, y = b.top + b.height / 2;
+        lpCell.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 61, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
+        await sleep(640);
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 61, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
+        await sleep(40);
+        lpCell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+        await sleep(85);
+      }
+      multi.longPress = selInfo();
+      await clickCell('r4c7');
+      multi.afterAdd = selInfo();
+      await clickCell('r4c7');
+      multi.afterToggleOff = selInfo();
+      await clickCell('r4c7');
+      multi.afterAddBack = selInfo();
+      const colorTabM = f.querySelector('[data-sb-tool="color"]');
+      if (colorTabM) { colorTabM.click(); await sleep(70); }
+      const swatchesM = Array.from(f.querySelectorAll('[data-sb-option]')).filter((el) => {
+        const k = el.getAttribute('data-sb-option') || '';
+        return k.indexOf('color:') === 0 && k !== 'color:clear';
+      });
+      const curM = f.querySelector('[data-cell="r4c6"]');
+      const curBg = curM ? getComputedStyle(curM).backgroundColor : '';
+      const pickM = swatchesM.find((el) => getComputedStyle(el).backgroundColor !== curBg) || swatchesM[0] || null;
+      const pickedColor = pickM ? pickM.getAttribute('data-sb-option') : null;
+      if (pickM) { pickM.click(); await sleep(90); }
+      f = fig();
+      multi.batchColorKey = pickedColor;
+      multi.batchColors = ['r4c6', 'r4c7'].map((name) => { const c = f.querySelector('[data-cell="' + name + '"]'); return c ? getComputedStyle(c).fill : null; });
+      await press('Escape');
+      multi.afterEscape2 = selInfo();
+
+      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, candOnFilledBefore, candFilledState, candClearFilled, candDigitOnFilled, candClearKey, tag, reset, multi };
     } catch (e) {
       return { error: String(e && e.stack ? e.stack : e) };
     }
@@ -1547,6 +1680,27 @@ async function runSidebarTest(cdp, { card, width }) {
         inside: drawn.width <= content.width + 1 && drawn.height <= content.height + 1,
       };
     };
+    const readOptions = (tb) => {
+      const area = tb ? tb.querySelector('[data-sb-options]') : null;
+      if (!area) return null;
+      const items = Array.from(area.querySelectorAll('[data-sb-option]')).map((el) => {
+        const b = r(el);
+        return { key: el.getAttribute('data-sb-option'), text: el.textContent, top: b.top, bottom: b.bottom, left: b.left, right: b.right, width: b.width, height: b.height };
+      });
+      const rowTops = Array.from(new Set(items.map((it) => Math.round(it.top))));
+      return {
+        cols: area.getAttribute('data-sb-options-cols'),
+        area: r(area),
+        count: items.length,
+        rows: rowTops.length,
+        rowTops,
+        items,
+        minWidth: items.length ? Math.min(...items.map((it) => it.width)) : 0,
+        maxWidth: items.length ? Math.max(...items.map((it) => it.width)) : 0,
+        minHeight: items.length ? Math.min(...items.map((it) => it.height)) : 0,
+        maxHeight: items.length ? Math.max(...items.map((it) => it.height)) : 0,
+      };
+    };
     const posts0 = window.__sidebarState.posts.slice();
     const ready = {
       status: wrap.getAttribute('data-sb-sidebar'),
@@ -1570,6 +1724,7 @@ async function runSidebarTest(cdp, { card, width }) {
           exists: true,
           hint: hint ? hint.textContent : null,
           options: tb.querySelectorAll('[data-sb-option]').length,
+          optionsGrid: readOptions(tb),
           tabs: tabs.length,
           candidateActive: tabs.some((t) => t.key === 'candidate' && t.pressed === 'true'),
           inside: tb.getBoundingClientRect().width > 0 && tb.getBoundingClientRect().height > 0,
@@ -1598,6 +1753,7 @@ async function runSidebarTest(cdp, { card, width }) {
       return {
         active: act ? act.getAttribute('data-sb-tool') : null,
         options: tbx ? tbx.querySelectorAll('[data-sb-option]').length : 0,
+        optionsGrid: readOptions(tbx),
         hint: tbx && tbx.querySelector('[data-sb-tool-hint]') ? tbx.querySelector('[data-sb-tool-hint]').textContent : null,
         toolbarHeight: tbx ? Math.round(tbx.getBoundingClientRect().height * 100) / 100 : null,
         selectedCount: fig.querySelectorAll('[data-sb-selection]').length,
@@ -1630,6 +1786,7 @@ async function runSidebarTest(cdp, { card, width }) {
       toolbarSize: tb ? tb.getAttribute('data-sb-toolbar-size') : null,
       toolbarHeight: tb ? Math.round(tb.getBoundingClientRect().height * 100) / 100 : null,
       optionRect: tb && tb.querySelector('[data-sb-option]') ? r(tb.querySelector('[data-sb-option]')) : null,
+      optionsGrid: readOptions(tb),
       tabRect: tb && tb.querySelector('[data-sb-tool]') ? r(tb.querySelector('[data-sb-tool]')) : null,
       resetRect: tb && tb.querySelector('[data-sb-reset]') ? r(tb.querySelector('[data-sb-reset]')) : null,
       infoRect: tb && tb.querySelector('[data-sb-toolbar-info]') ? r(tb.querySelector('[data-sb-toolbar-info]')) : null,
@@ -1648,6 +1805,7 @@ async function runSidebarTest(cdp, { card, width }) {
         fit: fitInfo(),
         toolbarHeight: tbm ? Math.round(tbm.getBoundingClientRect().height * 100) / 100 : null,
         options: tbm ? tbm.querySelectorAll('[data-sb-option]').length : 0,
+        optionsGrid: readOptions(tbm),
         note: tbm && tbm.querySelector('[data-sb-toolbar-note]') ? tbm.querySelector('[data-sb-toolbar-note]').textContent : null,
         active: tbm && tbm.querySelector('[data-sb-tool="' + m + '"]') ? tbm.querySelector('[data-sb-tool="' + m + '"]').getAttribute('aria-pressed') : null,
       });
@@ -1697,16 +1855,60 @@ async function runSidebarTest(cdp, { card, width }) {
       toolbar: Boolean(tbOut),
       hint: tbOut && tbOut.querySelector('[data-sb-tool-hint]') ? tbOut.querySelector('[data-sb-tool-hint]').textContent : null,
       options: tbOut ? tbOut.querySelectorAll('[data-sb-option]').length : 0,
+      optionsGrid: readOptions(tbOut),
       selectedCount: fig.querySelectorAll('[data-sb-selection]').length,
       tagVisible: Boolean(fig.querySelector('[data-sb-tag-value]')),
       metaHasTag: (() => { const m = fig.querySelector('[data-sb-meta]'); return Boolean(m && /@MaEw#/.test(m.textContent)) })(),
       fit: fitInfo(),
     };
+    // Mobile/touch multi-select: long-press (touch hold 500ms) r4c6 enters multi
+    // mode (trailing click suppressed); tapping r4c7 adds it; candidate 4 toggles
+    // on both; Backspace clears both; outside touch clears the selection.
+    const selSnap = () => {
+      const el = fig.querySelector('[data-sb-selected]');
+      return {
+        cells: Array.from(fig.querySelectorAll('[data-sb-selection]')).map((e) => e.getAttribute('data-sb-selection-cell')).filter(Boolean),
+        count: fig.querySelectorAll('[data-sb-selection]').length,
+        text: el ? el.textContent : null,
+        multi: el ? el.getAttribute('data-sb-multi-selection') : null,
+        figureMulti: fig.getAttribute('data-sb-multi-selection'),
+      };
+    };
+    const tapCell = async (name, modifiers) => {
+      const c = fig.querySelector('[data-cell="' + name + '"]');
+      if (!c) return false;
+      c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: Boolean(modifiers && modifiers.ctrl), shiftKey: Boolean(modifiers && modifiers.shift) }));
+      await sleep(95);
+      return true;
+    };
+    await pressKey('w');
+    const touchSelection = { long: null, added: null, candidates: null, cleared: null, afterOutside: null };
+    const touchLp = fig.querySelector('[data-cell="r4c6"]');
+    if (touchLp) {
+      const b = touchLp.getBoundingClientRect();
+      const x = b.left + b.width / 2, y = b.top + b.height / 2;
+      touchLp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
+      await sleep(640);
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
+      await sleep(40);
+      touchLp.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(95);
+      touchSelection.long = selSnap();
+    }
+    await tapCell('r4c7');
+    touchSelection.added = selSnap();
+    await pressKey('4');
+    touchSelection.candidates = ['r4c6', 'r4c7'].map((name) => Boolean(fig.querySelector('[data-sb-candidate="' + name + ':4"]')));
+    await pressKey('Backspace');
+    touchSelection.cleared = ['r4c6', 'r4c7'].map((name) => !fig.querySelector('[data-sb-candidate="' + name + ':4"]'));
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 78, pointerType: 'touch', button: 0 }));
+    await sleep(110);
+    touchSelection.afterOutside = selSnap();
     // pin disabled even when the sidebar pane scrolls past the board
     if (wrap) wrap.scrollTop = 320;
     await sleep(180);
     const pinAfterScroll = document.querySelectorAll('[data-sb-pin]').length;
-    return { width: ${JSON.stringify(width)}, ready, keyboardModes, select, modeSwitch, candidate, color, record, afterOutside, pinAfterScroll, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+    return { width: ${JSON.stringify(width)}, ready, keyboardModes, select, modeSwitch, candidate, color, record, afterOutside, touchSelection, pinAfterScroll, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
   })()`)
   // error → retry flow (re-render with a failing current-card fetch)
   const errRender = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(card) + ', ' + JSON.stringify({ width, height: 760, mode: 'fail' }) + ')')

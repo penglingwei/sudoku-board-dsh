@@ -750,6 +750,20 @@ window.__ModuleLoader__.load({
       return (Number(m[1]) - 1) * 9 + (Number(m[2]) - 1)
     }
 
+    /** All cells in the axis-aligned rectangle between two cells (row-major, inclusive). */
+    function rangeCells(a, b) {
+      const ia = cellIndexOf(a)
+      const ib = cellIndexOf(b)
+      if (ia < 0 || ib < 0) return []
+      const ra = Math.floor(ia / 9), ca = ia % 9
+      const rb = Math.floor(ib / 9), cb = ib % 9
+      const out = []
+      for (let r = Math.min(ra, rb); r <= Math.max(ra, rb); r += 1) {
+        for (let c = Math.min(ca, cb); c <= Math.max(ca, cb); c += 1) out.push(cellKey(r, c))
+      }
+      return out
+    }
+
     function edgeKeyForCells(aIndex, bIndex) {
       const lo = Math.min(aIndex, bIndex)
       const hi = Math.max(aIndex, bIndex)
@@ -825,7 +839,9 @@ window.__ModuleLoader__.load({
       if (type === 'candidate') {
         const digit = Number(action.digit)
         if (!Number.isInteger(digit) || digit < 1 || digit > 9) return editor
-        if (cell in next.values) return editor
+        // A cell holding a 填数 digit can be switched to candidates directly:
+        // the fill is removed, then the pressed digit toggles as a candidate.
+        if (cell in next.values) { delete next.values[cell]; delete next.fresh[cell] }
         const current = (next.candidates[cell] || []).slice()
         const at = current.indexOf(digit)
         if (at >= 0) current.splice(at, 1)
@@ -835,9 +851,13 @@ window.__ModuleLoader__.load({
         return next
       }
       if (type === 'clearCandidates') {
-        if (!(cell in next.candidates)) return editor
-        delete next.candidates[cell]
-        return next
+        // Candidate-mode clear also removes a 填数 digit in that cell, so users
+        // can delete/clear a filled number without switching to 填数 first.
+        let changed = false
+        if (cell in next.candidates) { delete next.candidates[cell]; changed = true }
+        if (cell in next.values) { delete next.values[cell]; changed = true }
+        if (cell in next.fresh) { delete next.fresh[cell]; changed = true }
+        return changed ? next : editor
       }
       if (type === 'color') {
         const label = typeof action.label === 'string' ? action.label : ''
@@ -1127,7 +1147,11 @@ window.__ModuleLoader__.load({
           }
           if (interactive) {
             props['data-cell'] = cell
-            props.onClick = () => opts.onSelectCell(cell)
+            props.onClick = (event) => opts.onSelectCell(cell, event)
+            if (typeof opts.onCellPointerDown === 'function') {
+              props.onPointerDown = (event) => opts.onCellPointerDown(cell, event)
+              props.onContextMenu = (event) => { try { event.preventDefault() } catch { /* ignore */ } }
+            }
             props.style = { cursor: 'pointer' }
           }
           cells.push(h('rect', props))
@@ -1251,20 +1275,26 @@ window.__ModuleLoader__.load({
         fill: 'none', stroke: '#1f2836', strokeWidth: 3,
       }))
 
-      // selected cell (editor only)
-      if (opts.selectedCell) {
-        const index = cellIndexOf(opts.selectedCell)
-        if (index >= 0) {
-          const r = Math.floor(index / 9)
-          const c = index % 9
-          overlay.push(h('rect', {
-            key: 'selection', 'data-sb-selection': '',
-            x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5,
-            width: CELL - 3, height: CELL - 3, rx: 5,
-            fill: 'none', stroke: ACCENT, strokeWidth: 3.2,
-          }))
-        }
-      }
+      // selected cell(s) (editor only). `selectedCells` supports multi-select:
+      // the last cell is the primary/anchor and gets no fill; extra cells get a
+      // light blue fill so all selected cells are visible.
+      const selectedList = Array.isArray(opts.selectedCells)
+        ? opts.selectedCells
+        : (opts.selectedCell ? [opts.selectedCell] : [])
+      selectedList.forEach((cell, selIndex) => {
+        const index = cellIndexOf(cell)
+        if (index < 0) return
+        const r = Math.floor(index / 9)
+        const c = index % 9
+        const isPrimary = selIndex === selectedList.length - 1
+        overlay.push(h('rect', {
+          key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell,
+          'data-sb-selection-primary': isPrimary ? '' : undefined,
+          x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5,
+          width: CELL - 3, height: CELL - 3, rx: 5,
+          fill: isPrimary ? 'none' : 'rgba(15,85,194,.10)', stroke: ACCENT, strokeWidth: 3.2,
+        }))
+      })
 
       const label = model.alt || model.title || '数独盘面 / Sudoku board'
       return h('svg', {
@@ -1453,22 +1483,38 @@ window.__ModuleLoader__.load({
       const sidebarLayout = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
-      const rowOption = large ? 36 : 28
+      // Mobile (compact) option buttons are bigger and wrap into a fixed
+      // two-row grid: digits/candidates 1-5 / 6-9+清除, colours 5 or 6 per row,
+      // borders 2×2. The grid height is fixed across tools so switching modes
+      // never resizes the board.
+      const rowOption = large ? 36 : 40
+      const optionAreaH = large ? rowOption : rowOption * 2 + 6
       const rowTabs = large ? 32 : 26
       const rowInfo = large ? 32 : 26
       const rowNote = large ? 18 : 16
+      const selCells = Array.isArray(props.selectedCells) ? props.selectedCells : (selected ? [selected] : [])
+      const selCount = selCells.length
+      const multi = selCount > 1
       const index = selected ? cellIndexOf(selected) : -1
       const value = selected ? editor.values[selected] : undefined
       const cands = selected && editor.candidates[selected] ? editor.candidates[selected] : []
       const colorLabel = index >= 0 ? (editor.fills[index] || '') : ''
       const colorName = colorLabel === '' ? '' : ((colorOptions.find((option) => option.key === colorLabel) || {}).name || colorLabel)
+      const colorForCell = (cell) => {
+        const i = cellIndexOf(cell)
+        return i >= 0 ? (editor.fills[i] || '') : ''
+      }
+      const hasValueForCell = (cell) => Boolean(editor.values && editor.values[cell] !== undefined)
+      const hasCandsForCell = (cell) => Boolean(editor.candidates && Array.isArray(editor.candidates[cell]) && editor.candidates[cell].length > 0)
+      const anyValue = selCells.some(hasValueForCell)
+      const anyCands = selCells.some(hasCandsForCell)
       let selectedText = '未选格'
       if (selected) {
         let what = '空'
         if (value !== undefined) what = '= ' + String(value)
         else if (cands.length > 0) what = '候选 ' + cands.join(' ')
         else if (colorName !== '') what = colorName
-        selectedText = selected + ' · ' + what
+        selectedText = multi ? ('已选 ' + String(selCount) + ' 格 · ' + selected) : (selected + ' · ' + what)
       }
 
       const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', {
@@ -1519,10 +1565,11 @@ window.__ModuleLoader__.load({
       }, resetArmed ? '再点一次恢复' : '恢复原盘')
 
       const optionStyle = sidebarLayout ? {
-        flex: '1 1 0', minWidth: 0, maxWidth: large ? '52px' : '40px',
+        flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%',
+        minWidth: 0, maxWidth: large ? '52px' : 'none',
         height: rowOption + 'px', padding: 0, boxSizing: 'border-box',
-        borderRadius: large ? '9px' : '8px', fontFamily: 'inherit',
-        fontSize: large ? '14px' : '12.5px', fontWeight: 650, lineHeight: 1,
+        borderRadius: large ? '9px' : '10px', fontFamily: 'inherit',
+        fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1,
         textAlign: 'center', cursor: 'pointer', background: '#ffffff', color: '#1b2230',
         border: '1px solid rgba(127,127,127,.28)', whiteSpace: 'nowrap', overflow: 'hidden',
       } : {
@@ -1554,7 +1601,7 @@ window.__ModuleLoader__.load({
         disabled: Boolean(disabled),
         onClick,
         style: Object.assign({}, optionStyle, sidebarLayout ? {
-          minWidth: '0', maxWidth: large ? '56px' : '44px', padding: 0, fontSize: large ? '13px' : '11px', fontWeight: 600,
+          minWidth: '0', maxWidth: large ? '56px' : 'none', padding: 0, fontSize: large ? '13px' : '13px', fontWeight: 650,
           color: '#5f6b7c', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer',
         } : {
           minWidth: '0', padding: '4px 6px', fontSize: '11.5px', fontWeight: 600,
@@ -1562,28 +1609,31 @@ window.__ModuleLoader__.load({
         }),
       }, label)
 
+      // The option buttons are ALWAYS shown (even with no selected cell or with
+      // a 填数 digit in the selected cell) — no "点盘面选一格" / "该格已有数字"
+      // hint states. Actions without a selection are simply no-ops; in 候选 mode
+      // 清空 deletes candidates and/or the 填数 digit, and a candidate digit on a
+      // filled cell converts it to that candidate.
       let options = null
       let note = ''
-      if (!selected) {
-        note = '点盘面选一格'
-      } else if (mode === 'digit') {
+      if (mode === 'digit') {
         options = []
         for (let digit = 1; digit <= 9; digit += 1) {
-          options.push(option(String(digit), 'digit:' + String(digit), value === digit, false,
+          const active = multi ? selCells.every((c) => editor.values && editor.values[c] === digit) : value === digit
+          options.push(option(String(digit), 'digit:' + String(digit), active, false,
             () => onAction({ type: 'fill', digit }), '填入 ' + String(digit)))
         }
-        options.push(clearButton('清除', 'digit:clear', value === undefined, () => onAction({ type: 'clearValue' })))
+        options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' })))
       } else if (mode === 'candidate') {
-        if (value !== undefined) {
-          note = '该格已有数字，先在「填数」清除'
-        } else {
-          options = []
-          for (let digit = 1; digit <= 9; digit += 1) {
-            options.push(option(String(digit), 'candidate:' + String(digit), cands.indexOf(digit) >= 0, false,
-              () => onAction({ type: 'candidate', digit }), '切换候选 ' + String(digit)))
-          }
-          options.push(clearButton('清空', 'candidate:clear', cands.length === 0, () => onAction({ type: 'clearCandidates' })))
+        options = []
+        for (let digit = 1; digit <= 9; digit += 1) {
+          const active = multi
+            ? selCells.every((c) => Boolean(editor.candidates && Array.isArray(editor.candidates[c]) && editor.candidates[c].indexOf(digit) >= 0))
+            : cands.indexOf(digit) >= 0
+          options.push(option(String(digit), 'candidate:' + String(digit), active, false,
+            () => onAction({ type: 'candidate', digit }), '切换候选 ' + String(digit)))
         }
+        options.push(clearButton('清空', 'candidate:clear', !selected || (!anyValue && !anyCands), () => onAction({ type: 'clearCandidates' })))
       } else if (mode === 'color') {
         if (colorOptions.length === 0) {
           note = '这张卡没有可用的颜色'
@@ -1592,20 +1642,20 @@ window.__ModuleLoader__.load({
             key: 'opt:color:' + entry.key,
             type: 'button',
             'data-sb-option': 'color:' + entry.key,
-            'aria-pressed': colorLabel === entry.key,
+            'aria-pressed': multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key,
             'aria-label': '填充颜色 ' + entry.name,
             title: '填充颜色 ' + entry.name,
             onClick: () => onAction({ type: 'color', label: entry.key }),
             style: sidebarLayout ? {
-              flex: '1 1 0', minWidth: 0, maxWidth: large ? '40px' : '32px',
-              height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '8px', cursor: 'pointer',
+              flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none',
+              height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer',
               background: entry.hex,
-              border: colorLabel === entry.key ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
+              border: (multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key) ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
               boxSizing: 'border-box',
             } : {
               width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer',
               background: entry.hex,
-              border: colorLabel === entry.key ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
+              border: (multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key) ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
               boxSizing: 'border-box',
             },
           }))
@@ -1615,12 +1665,24 @@ window.__ModuleLoader__.load({
         options = []
         const sides = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']]
         sides.forEach(([side, label]) => {
-          const other = neighborFor(selected, side)
+          const other = selected ? neighborFor(selected, side) : null
           const edgeKey = other === null ? null : edgeKeyForCells(index, cellIndexOf(other))
-          const active = edgeKey !== null && editor.borders.indexOf(edgeKey) >= 0
-          options.push(option(label, 'border:' + side, active, other === null,
+          let active
+          let disabled
+          if (multi) {
+            const withEdge = selCells.filter((c) => neighborFor(c, side) !== null)
+            disabled = withEdge.length === 0
+            active = withEdge.length > 0 && withEdge.every((c) => {
+              const o = neighborFor(c, side)
+              return editor.borders.indexOf(edgeKeyForCells(cellIndexOf(c), cellIndexOf(o))) >= 0
+            })
+          } else {
+            disabled = other === null
+            active = edgeKey !== null && editor.borders.indexOf(edgeKey) >= 0
+          }
+          options.push(option(label, 'border:' + side, active, disabled,
             () => onAction({ type: 'border', side }),
-            other === null ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）'))
+            disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）'))
         })
         note = '选一格，再点方向切换该侧的边界'
       }
@@ -1631,21 +1693,31 @@ window.__ModuleLoader__.load({
         // info + reset, row 4 note. The four rows have constant heights for a
         // given wide/narrow mode, so switching tools or selection never changes
         // the toolbar height — and therefore never resizes the board above it.
+        const optionCols = !large && options !== null
+          ? (options.length <= 4 ? 2 : (options.length > 10 ? 6 : 5))
+          : 0
         const optionRow = h('div', {
           key: 'options',
           'data-sb-options': '',
-          style: {
+          'data-sb-options-cols': options !== null ? String(optionCols) : '0',
+          style: large ? {
             display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden',
-            height: rowOption + 'px', gap: large ? '5px' : '4px', minWidth: 0,
+            height: optionAreaH + 'px', gap: '5px', minWidth: 0,
+          } : {
+            display: options !== null ? 'grid' : 'flex',
+            gridTemplateColumns: options !== null ? 'repeat(' + String(optionCols) + ', minmax(0, 1fr))' : undefined,
+            gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center',
+            justifyItems: 'stretch', overflow: 'hidden',
+            height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0,
           },
         }, options !== null
           ? options
           : h('span', {
             'data-sb-tool-hint': '',
             style: {
-              display: 'block', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap', fontSize: large ? '13px' : '11.5px', lineHeight: rowOption + 'px',
-              color: TEXT_SECONDARY,
+              display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY,
             },
           }, note))
         const tabsRow = h('div', {
@@ -1667,6 +1739,8 @@ window.__ModuleLoader__.load({
         h('span', {
           key: 'selected',
           'data-sb-selected': selected || '',
+          'data-sb-selected-count': String(selCount),
+          'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false',
           style: {
             flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
             whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY,
@@ -1723,6 +1797,8 @@ window.__ModuleLoader__.load({
         h('span', {
           key: 'selected',
           'data-sb-selected': selected || '',
+          'data-sb-selected-count': String(selCount),
+          'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false',
           style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
         }, selectedText),
         reset)
@@ -1883,10 +1959,13 @@ window.__ModuleLoader__.load({
       const feedback = opts.feedback || { text: '', ok: true }
       const busy = opts.busy || ''
       const zoom = clampPinZoom(opts.zoom === undefined ? 1 : opts.zoom)
-      const toolbar = opts.editing && opts.selected
+      const pinSelectedCells = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selected ? [opts.selected] : [])
+      const toolbar = opts.editing && pinSelectedCells.length > 0
         ? renderEditorToolbar({
           editor: opts.editor,
           selected: opts.selected,
+          selectedCells: pinSelectedCells,
+          multiMode: opts.multiMode,
           mode: opts.mode,
           edited: opts.edited,
           resetArmed: opts.resetArmed,
@@ -2013,8 +2092,9 @@ window.__ModuleLoader__.load({
           padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none',
         },
       }, renderBoardSvg(model, {
-        selectedCell: opts.editing ? opts.selected : null,
+        selectedCells: opts.editing ? pinSelectedCells : [],
         onSelectCell: opts.onSelectCell,
+        onCellPointerDown: opts.onCellPointerDown,
       })),
       toolbar,
       tagBar),
@@ -2113,6 +2193,11 @@ window.__ModuleLoader__.load({
       const dragRef = React.useRef(null)
       const suppressClickRef = React.useRef(0)
       const endDragRef = React.useRef(null)
+      const selectedCellsRef = React.useRef([])
+      const selectAnchorRef = React.useRef(null)
+      const multiModeRef = React.useRef(false)
+      const longPressRef = React.useRef(null)
+      const suppressCellClickRef = React.useRef(false)
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
         try {
@@ -2126,7 +2211,14 @@ window.__ModuleLoader__.load({
       const initial = React.useMemo(() => createEditorState(base), [base])
       const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
-      const [selected, setSelected] = React.useState(null)
+      // Multi-select: `selectedCells` is the ordered set of selected cells;
+      // `selected` is the primary (last clicked) cell. Long press (mouse/touch)
+      // enters multi-select; plain taps then toggle membership. Ctrl/Cmd+click
+      // toggles; Shift+click selects the rectangle from the anchor.
+      const [selectedCells, setSelectedCells] = React.useState([])
+      const [multiMode, setMultiMode] = React.useState(false)
+      const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
+      selectedCellsRef.current = selectedCells
       const [focused, setFocused] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
       const [feedback, setFeedback] = React.useState({ text: '', ok: true })
@@ -2145,6 +2237,24 @@ window.__ModuleLoader__.load({
       // Chat cards reveal the toolbar on focus/hover; the right-sidebar editor
       // is a dedicated editing pane, so its toolbar is always present.
       const showToolbar = alwaysShowToolbar || ((focused || hovered) && !pin)
+
+      const clearSelection = () => {
+        selectedCellsRef.current = []
+        selectAnchorRef.current = null
+        multiModeRef.current = false
+        setSelectedCells([])
+        setMultiMode(false)
+      }
+      const setSelectionState = (cells, opts) => {
+        const next = Array.from(new Set((cells || []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
+        selectedCellsRef.current = next
+        if (opts && Object.prototype.hasOwnProperty.call(opts, 'anchor')) selectAnchorRef.current = opts.anchor || null
+        const multi = opts && opts.multi !== undefined ? Boolean(opts.multi) : multiModeRef.current
+        multiModeRef.current = multi
+        setSelectedCells(next)
+        setMultiMode(multi)
+        return next
+      }
 
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
@@ -2185,6 +2295,7 @@ window.__ModuleLoader__.load({
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
         if (resetTimer.current) clearTimeout(resetTimer.current)
+        if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
         if (endDragRef.current) endDragRef.current()
       }, [])
 
@@ -2206,7 +2317,7 @@ window.__ModuleLoader__.load({
           if (inPin) return
           setFocused(false)
           setHovered(false)
-          setSelected(null)
+          clearSelection()
           setPinEditing(false)
           setResetArmed(false)
           try { if (root.contains(document.activeElement)) root.blur() } catch { /* ignore */ }
@@ -2334,7 +2445,7 @@ window.__ModuleLoader__.load({
         if (!pinEnabled) return undefined
         const raf = requestAnimationFrame(() => updatePin())
         return () => cancelAnimationFrame(raf)
-      }, [updatePin, pinEnabled, editor, mode, resetArmed, selected, pin, minimized, pinEditing, pinZoom])
+      }, [updatePin, pinEnabled, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
 
       // Desktop zoom: wheel / trackpad pinch over the expanded panel scales it
       // (the top-right button stays put; the board grows left/down).
@@ -2450,15 +2561,116 @@ window.__ModuleLoader__.load({
         try { inside = Boolean(next && event.currentTarget.contains(next)) } catch { inside = false }
         if (inside) return
         setFocused(false)
-        setSelected(null)
+        clearSelection()
         setResetArmed(false)
       }
 
-      const selectCell = (cell) => {
-        setSelected(cell)
+      // Unified cell selection (card, sidebar and pinned overlay): plain click
+      // = single select; Ctrl/Cmd+click toggles; Shift+click selects the
+      // rectangle from the anchor; while multi-select is active (long press,
+      // Ctrl/Cmd or Shift) plain clicks/taps toggle membership. Escape/outside
+      // click clears everything.
+      const selectCell = (cell, event) => {
+        // A click trailing a long press is suppressed once; subsequent taps work
+        // immediately (the next pointerdown also clears a stale flag).
+        if (suppressCellClickRef.current) { suppressCellClickRef.current = false; return }
+        if (pin && Date.now() - suppressClickRef.current < 320) return
+        if (cellIndexOf(cell) < 0) return
+        const native = event && typeof event === 'object' ? event : {}
+        const shift = Boolean(native.shiftKey)
+        const toggle = Boolean(native.ctrlKey || native.metaKey)
+        const cur = selectedCellsRef.current.slice()
+        const wasMulti = multiModeRef.current
+        let next
+        let anchor = selectAnchorRef.current || cell
+        let multi = wasMulti
+        if (shift) {
+          anchor = selectAnchorRef.current || cell
+          const rect = rangeCells(anchor, cell)
+          next = rect.filter((c) => c !== cell).concat([cell])
+          multi = next.length > 1 || wasMulti
+        } else if (toggle || wasMulti) {
+          if (cur.indexOf(cell) >= 0) {
+            next = cur.filter((c) => c !== cell)
+            if (next.length === 0) {
+              clearSelection()
+              if (pin) setPinEditing(false)
+              setResetArmed(false)
+              return
+            }
+            anchor = next[next.length - 1]
+          } else {
+            next = cur.concat([cell])
+            anchor = cell
+          }
+          multi = wasMulti || next.length > 1
+        } else {
+          next = [cell]
+          anchor = cell
+          multi = false
+        }
+        setSelectionState(next, { anchor, multi })
         setFocused(true)
         setResetArmed(false)
         focusRoot()
+        if (pin) { setPinEditing(true); clearPinFeedback() }
+      }
+
+      // Long press (mouse hold or touch long-press, 500ms, ≤6px movement) enters
+      // multi-select and adds this cell; the following click is suppressed.
+      const handleCellPointerDown = (cell, event) => {
+        if (!event) return
+        if (typeof event.button === 'number' && event.button !== 0) return
+        // A new press is a new gesture: any stale suppression from a previous
+        // long press must not eat this cell's click.
+        suppressCellClickRef.current = false
+        if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
+        const pid = event.pointerId
+        const startX = Number(event.clientX) || 0
+        const startY = Number(event.clientY) || 0
+        const press = { cell, timer: null, done: false }
+        const finish = () => {
+          if (press.timer) { clearTimeout(press.timer); press.timer = null }
+          window.removeEventListener('pointermove', onMove, true)
+          window.removeEventListener('pointerup', onUp, true)
+          window.removeEventListener('pointercancel', onCancel, true)
+          if (longPressRef.current === press) longPressRef.current = null
+          press.done = true
+        }
+        const onMove = (ev) => {
+          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
+          if (Math.hypot((Number(ev.clientX) || 0) - startX, (Number(ev.clientY) || 0) - startY) > 6) finish()
+        }
+        const onUp = (ev) => {
+          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
+          finish()
+        }
+        const onCancel = (ev) => {
+          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
+          finish()
+        }
+        press.timer = setTimeout(() => {
+          press.timer = null
+          if (press.done) return
+          // Suppress only the click that trails this hold; the next pointerdown
+          // resets the flag so a quick follow-up tap is never eaten.
+          suppressCellClickRef.current = true
+          const cur = selectedCellsRef.current.slice()
+          let next
+          if (cur.length === 0) next = [cell]
+          else if (cur.indexOf(cell) >= 0) next = cur
+          else next = cur.concat([cell])
+          setSelectionState(next, { anchor: cell, multi: true })
+          setFocused(true)
+          setResetArmed(false)
+          focusRoot()
+          if (pin) { setPinEditing(true); clearPinFeedback() }
+          press.done = true
+        }, 500)
+        longPressRef.current = press
+        window.addEventListener('pointermove', onMove, true)
+        window.addEventListener('pointerup', onUp, true)
+        window.addEventListener('pointercancel', onCancel, true)
       }
 
       const changeMode = (next) => {
@@ -2468,8 +2680,13 @@ window.__ModuleLoader__.load({
       }
 
       const runAction = (action) => {
-        if (!selected) return
-        setEditor((prev) => applyEditorAction(prev, Object.assign({}, action, { cell: selected })))
+        const cells = selectedCellsRef.current.slice()
+        if (!cells.length) return
+        setEditor((prev) => {
+          let next = prev
+          for (const c of cells) next = applyEditorAction(next, Object.assign({}, action, { cell: c }))
+          return next
+        })
         setResetArmed(false)
       }
 
@@ -2495,9 +2712,17 @@ window.__ModuleLoader__.load({
             }
             if (editable) return
           }
+          const key = String(event.key || '')
+          // Escape clears a single/multi selection wherever the toolbar is open.
+          if (key === 'Escape' && selectedCellsRef.current.length > 0) {
+            clearSelection()
+            if (pin) setPinEditing(false)
+            setResetArmed(false)
+            if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
+            return
+          }
           const active = pin ? Boolean(pinEditing) : Boolean(showToolbar)
           if (!active) return
-          const key = String(event.key || '')
           // Q/W/E/R switch the four tool tabs exactly like clicking them (works
           // even before a cell is picked on the always-on sidebar toolbar).
           const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
@@ -2510,20 +2735,20 @@ window.__ModuleLoader__.load({
           if (!selected) return
           const digit = /^[1-9]$/.test(key) ? Number(key) : 0
           const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
-          const value = editor.values ? editor.values[selected] : undefined
-          const cands = editor.candidates && Array.isArray(editor.candidates[selected]) ? editor.candidates[selected] : []
+          // Multi-select: digit/clear actions apply to every selected cell; the
+          // clear key is considered active if ANY selected cell can be cleared.
+          const cells = selectedCellsRef.current.slice()
+          const anyValue = cells.some((c) => editor.values && editor.values[c] !== undefined)
+          const anyCands = cells.some((c) => editor.candidates && Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
           let handled = false
           if (mode === 'digit') {
             if (digit) { runAction({ type: 'fill', digit }); handled = true }
-            else if (clearKey && value !== undefined) { runAction({ type: 'clearValue' }); handled = true }
+            else if (clearKey && anyValue) { runAction({ type: 'clearValue' }); handled = true }
           } else if (mode === 'candidate') {
-            if (digit) {
-              // The 候选 tool offers no digit options on a cell that already
-              // holds a value (the toolbar shows a hint instead).
-              if (value === undefined) { runAction({ type: 'candidate', digit }); handled = true }
-            } else if (clearKey && value === undefined && cands.length > 0) {
-              runAction({ type: 'clearCandidates' }); handled = true
-            }
+            // Candidate mode also edits cells holding a 填数 digit: a digit key
+            // converts each fill to that candidate, clear removes fill/candidates.
+            if (digit) { runAction({ type: 'candidate', digit }); handled = true }
+            else if (clearKey && (anyValue || anyCands)) { runAction({ type: 'clearCandidates' }); handled = true }
           }
           if (handled) {
             event.preventDefault()
@@ -2532,7 +2757,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKeyDown, true)
         return () => window.removeEventListener('keydown', onKeyDown, true)
-      }, [selected, mode, pin, pinEditing, showToolbar, editor, runAction, changeMode])
+      }, [selected, selectedCells, mode, pin, pinEditing, showToolbar, editor, runAction, changeMode])
 
       const handleReset = () => {
         if (!edited && !resetArmed) return
@@ -2540,7 +2765,7 @@ window.__ModuleLoader__.load({
           if (resetTimer.current) clearTimeout(resetTimer.current)
           setResetArmed(false)
           setEditor(initial)
-          setSelected(null)
+          clearSelection()
           setPinEditing(false)
           clearDraft(base, sessionId, draftScope)
           showFeedback('已恢复卡片原始盘面', true)
@@ -2616,7 +2841,7 @@ window.__ModuleLoader__.load({
         minimizedRef.current = true
         setMinimized(true)
         setFocused(false)
-        setSelected(null)
+        clearSelection()
         setPinEditing(false)
         setResetArmed(false)
         clearPinFeedback()
@@ -2627,15 +2852,6 @@ window.__ModuleLoader__.load({
         minimizedRef.current = false
         setMinimized(false)
         setPinEditing(false)
-        clearPinFeedback()
-      }
-
-      const selectOverlayCell = (cell) => {
-        if (Date.now() - suppressClickRef.current < 320) return
-        setSelected(cell)
-        setFocused(true)
-        setPinEditing(true)
-        setResetArmed(false)
         clearPinFeedback()
       }
 
@@ -2754,14 +2970,17 @@ window.__ModuleLoader__.load({
           } : {}),
         },
       }, renderBoardSvg(displayModel, {
-        selectedCell: showToolbar ? selected : null,
+        selectedCells: showToolbar ? selectedCells : [],
         onSelectCell: selectCell,
+        onCellPointerDown: handleCellPointerDown,
         fit: sidebarMode,
       }))
 
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor,
         selected,
+        selectedCells,
+        multiMode,
         mode,
         edited,
         resetArmed,
@@ -2799,6 +3018,7 @@ window.__ModuleLoader__.load({
         role: 'group',
         'data-sb-card': '',
         'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
+        'data-sb-multi-selection': multiMode ? 'true' : 'false',
         'aria-label': base.title.trim() !== '' ? base.title : 'sudoku-board',
         onPointerDown: onRootPointerDown,
         onFocus: onRootFocus,
@@ -2827,12 +3047,15 @@ window.__ModuleLoader__.load({
             onDragStart: (event) => beginDrag(event, 'panel'),
             editor,
             selected,
+            selectedCells,
+            multiMode,
             mode,
             edited,
             resetArmed,
             colorOptions: base.colorOptions,
             editing: pinEditing,
-            onSelectCell: selectOverlayCell,
+            onSelectCell: selectCell,
+            onCellPointerDown: handleCellPointerDown,
             onMode: changeMode,
             onAction: runAction,
             onReset: handleReset,

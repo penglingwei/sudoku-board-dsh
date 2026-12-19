@@ -1633,6 +1633,29 @@ function checkInteraction(expected, snapshot, interaction) {
   if (kd.tagUnchanged !== true) errors.push('keyboard: typing a digit in 颜色 mode must not change the tag (no digit option exists there)')
   if (kd.candidateAbsent !== true) errors.push('keyboard: typing 2 in 颜色 mode must not add candidate 2')
 
+  // 1c. The two old hint states are gone: a filled cell keeps the candidate
+  // keypad visible; 清空 deletes the 填数 digit; a candidate digit converts the
+  // fill into a candidate; Backspace clears candidates.
+  const cof = interaction.candOnFilledBefore || {}
+  if (cof.value !== '6') errors.push('candidate-on-filled: setup fill r6c4=6 should show value "6", got ' + JSON.stringify(cof.value))
+  if (cof.hint !== null) errors.push('candidate-on-filled: no 该格已有数字 hint state may replace the option buttons, found hint ' + JSON.stringify(cof.hint))
+  const cfs = interaction.candFilledState || {}
+  if (cfs.options !== 10) errors.push('candidate-on-filled: candidate keypad should stay visible on a filled cell (10 buttons), got ' + String(cfs.options))
+  if (cfs.hint !== null) errors.push('candidate-on-filled: no hint row should appear on a filled cell, found ' + JSON.stringify(cfs.hint))
+  if (cfs.clearDisabled !== false) errors.push('candidate-on-filled: 清空 must be enabled on a filled cell so it can delete the 填数 digit')
+  const ccf = interaction.candClearFilled || {}
+  if (ccf.valueGone !== true) errors.push('candidate-on-filled: clicking 清空 in 候选 mode must delete the 填数 digit')
+  if (ccf.candidateAbsent !== true) errors.push('candidate-on-filled: 清空 must leave no candidate behind')
+  if (ccf.clearDisabled !== true) errors.push('candidate-on-filled: 清空 should become disabled once the cell is empty')
+  if (ccf.options !== 10) errors.push('candidate-on-filled: 清空 must not hide the option buttons, got ' + String(ccf.options))
+  const cdf = interaction.candDigitOnFilled || {}
+  if (cdf.valueGone !== true) errors.push('candidate-on-filled: clicking candidate 5 on a filled cell must remove the 填数 digit')
+  if (cdf.candidate5 !== true) errors.push('candidate-on-filled: clicking candidate 5 on a filled cell should convert it to candidate 5')
+  if (cdf.options !== 10) errors.push('candidate-on-filled: option buttons should stay visible after converting fill to candidate')
+  const cck = interaction.candClearKey || {}
+  if (cck.candidateGone !== true) errors.push('candidate-on-filled: Backspace in 候选 mode should clear candidate 5')
+  if (cck.valueGone !== true) errors.push('candidate-on-filled: the converted cell should remain without a value')
+
   // 2. candidate toggle on the empty cell, then digit fill clears it
   const cand = interaction.candidate || {}
   if (cand.error) errors.push('candidate: ' + cand.error)
@@ -1708,7 +1731,29 @@ function checkInteraction(expected, snapshot, interaction) {
   if (reset.selectionCount !== 0) errors.push('reset: selection should clear after reset')
   if (reset.draftCleared !== true) errors.push('reset: localStorage draft should be cleared after reset')
 
-  notes.push('focus/tap cell → toolbar below board; Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag)
+  // 7. multi-select: Ctrl/Cmd+click toggles; Shift+click selects a rectangle;
+  // mouse long press enters multi-select (trailing click suppressed); plain
+  // clicks then toggle; batch candidate/color actions apply to all selected;
+  // Escape clears.
+  const multi = interaction.multi || {}
+  const cellsOf = (snap) => (snap && Array.isArray(snap.cells) ? snap.cells.slice().sort() : [])
+  const sameCells = (snap, want) => JSON.stringify(cellsOf(snap)) === JSON.stringify(want.slice().sort())
+  if (!multi.single || multi.single.count !== 1 || !sameCells(multi.single, ['r1c1']) || multi.single.multi !== 'false') errors.push('multi: plain click should select exactly r1c1 as a single selection, got ' + JSON.stringify(multi.single))
+  if (!multi.ctrl || multi.ctrl.count !== 3 || !sameCells(multi.ctrl, ['r4c6', 'r4c7', 'r4c8'])) errors.push('multi: Ctrl+click should toggle r4c7 and r4c8 into the selection (3 cells), got ' + JSON.stringify(multi.ctrl))
+  if (multi.ctrl && (!String(multi.ctrl.text || '').includes('已选 3 格') || multi.ctrl.multi !== 'true' || multi.ctrl.countAttr !== '3')) errors.push('multi: Ctrl selection should show 已选 3 格 and data-sb-multi-selection=true, got ' + JSON.stringify({ text: multi.ctrl && multi.ctrl.text, multi: multi.ctrl && multi.ctrl.multi, count: multi.ctrl && multi.ctrl.countAttr }))
+  if (multi.ctrlOptions !== 10) errors.push('multi: toolbar should keep the 10 candidate buttons during multi-select, got ' + String(multi.ctrlOptions))
+  if (!Array.isArray(multi.candidates) || multi.candidates.some((v) => v !== true) || multi.candidateTagChanged !== true) errors.push('multi: pressing candidate 4 should toggle candidate 4 on ALL 3 selected cells and update the tag, got ' + JSON.stringify({ candidates: multi.candidates, tagChanged: multi.candidateTagChanged }))
+  if (!Array.isArray(multi.candidatesOff) || multi.candidatesOff.some((v) => v !== false) || multi.candidateTagRestored !== true) errors.push('multi: pressing 4 again should remove candidate 4 from all selected cells and restore the tag, got ' + JSON.stringify({ off: multi.candidatesOff, restored: multi.candidateTagRestored }))
+  if (!multi.shift || multi.shift.count !== 3 || !sameCells(multi.shift, ['r4c6', 'r4c7', 'r4c8']) || multi.shift.multi !== 'true') errors.push('multi: Shift+click from anchor r4c8 to r4c6 should select rectangle r4c6/r4c7/r4c8, got ' + JSON.stringify(multi.shift))
+  if (!multi.afterEscape || multi.afterEscape.count !== 0 || multi.afterEscape.multi !== 'false') errors.push('multi: Escape should clear the selection and leave multi-select mode, got ' + JSON.stringify(multi.afterEscape))
+  if (!multi.longPress || multi.longPress.count !== 1 || !sameCells(multi.longPress, ['r4c6']) || multi.longPress.multi !== 'true') errors.push('multi: mouse long press (hold 500ms) on r4c6 should select it in multi mode and suppress the trailing click, got ' + JSON.stringify(multi.longPress))
+  if (!multi.afterAdd || multi.afterAdd.count !== 2 || !sameCells(multi.afterAdd, ['r4c6', 'r4c7']) || !String(multi.afterAdd.text || '').includes('已选 2 格')) errors.push('multi: plain click on r4c7 while multi-select is active should add it (2 cells, 已选 2 格), got ' + JSON.stringify(multi.afterAdd))
+  if (!multi.afterToggleOff || multi.afterToggleOff.count !== 1 || !sameCells(multi.afterToggleOff, ['r4c6'])) errors.push('multi: clicking selected r4c7 again should toggle it off, got ' + JSON.stringify(multi.afterToggleOff))
+  if (!multi.afterAddBack || multi.afterAddBack.count !== 2 || !sameCells(multi.afterAddBack, ['r4c6', 'r4c7'])) errors.push('multi: clicking r4c7 again should add it back, got ' + JSON.stringify(multi.afterAddBack))
+  if (!Array.isArray(multi.batchColors) || multi.batchColors.some((c) => !c) || multi.batchColors[0] !== multi.batchColors[1]) errors.push('multi: batch colour should paint the same colour on both selected cells, got ' + JSON.stringify(multi.batchColors))
+  if (!multi.afterEscape2 || multi.afterEscape2.count !== 0 || multi.afterEscape2.multi !== 'false') errors.push('multi: Escape should clear the second multi-selection, got ' + JSON.stringify(multi.afterEscape2))
+
+  notes.push('focus/tap cell → toolbar below board; option buttons always shown (no 点盘面选一格/该格已有数字 hints); Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); 候选清空 deletes a 填数 digit and candidate digits convert fills; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag + '; multi-select: Ctrl+click toggle, Shift+click rectangle, mouse long-press multi mode with suppressed click, batch candidate/color on all selected, Escape clears')
   return makeResult('edit', 'focus toolbar + edits + snapshot + reset', errors, notes.join('; '))
 }
 
@@ -1744,15 +1789,23 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     }
   }
   if (r.toolbarCount !== 1) errors.push('ready: sidebar toolbar should be always visible without focusing (dedicated editor), got ' + String(r.toolbarCount))
+  const readyLarge = width >= 480
   const rt = r.restToolbar || {}
   if (!rt.exists) errors.push('ready: sidebar toolbar missing at rest (it must stay mounted before any focus/cell selection)')
   else {
-    if (rt.options !== 0) errors.push('ready: with no cell selected the toolbar should show only the hint (0 options), got ' + String(rt.options))
-    if (!String(rt.hint || '').includes('点盘面')) errors.push('ready: rest toolbar hint should tell the user to pick a cell (点盘面选一格), got ' + JSON.stringify(rt.hint))
+    if (rt.options !== 10) errors.push('ready: option buttons must ALWAYS be visible (no 点盘面选一格 hint state); expected 10 candidate buttons at rest, got ' + String(rt.options))
+    if (rt.hint) errors.push('ready: the 点盘面选一格 hint state should be removed; option buttons should be shown directly, found hint ' + JSON.stringify(rt.hint))
     if (rt.tabs !== 4) errors.push('ready: rest toolbar should still show the 4 tool tabs, got ' + String(rt.tabs))
     if (rt.candidateActive !== true) errors.push('ready: rest toolbar should keep 候选 as the default active tool')
     if (rt.inside !== true) errors.push('ready: rest toolbar should be visible (non-zero rect)')
-    if (rt.size !== (width >= 480 ? 'large' : 'small')) errors.push('ready: toolbar size should be ' + (width >= 480 ? 'large' : 'small') + ' in a ' + String(width) + 'px pane, got ' + JSON.stringify(rt.size))
+    if (rt.size !== (readyLarge ? 'large' : 'small')) errors.push('ready: toolbar size should be ' + (readyLarge ? 'large' : 'small') + ' in a ' + String(width) + 'px pane, got ' + JSON.stringify(rt.size))
+    const rg = rt.optionsGrid || {}
+    if (!rg.area || !Array.isArray(rg.items)) errors.push('ready: missing options grid at rest')
+    else {
+      if (rg.rows !== (readyLarge ? 1 : 2)) errors.push('ready: rest options should be laid out in ' + String(readyLarge ? 1 : 2) + ' row(s), got ' + String(rg.rows))
+      if (!readyLarge && Math.abs(rg.area.height - 86) > 1) errors.push('ready: mobile options area should be 86px tall at rest, got ' + r3(rg.area.height))
+      if (!readyLarge && rg.minWidth < 44) errors.push('ready: mobile option buttons at rest should be ≥44px wide, got ' + r3(rg.minWidth))
+    }
   }
   if (r.pinCount !== 0) errors.push('ready: no pinned overlay at rest, got ' + String(r.pinCount))
   if (r.sidebarActiveMarker !== true) errors.push('ready: visible right-sidebar editor should write a fresh sudoku-board:sidebar-active marker so chat pinning stays off by default')
@@ -1785,13 +1838,20 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   }
   checkFit('ready', r.fit, width)
   const km = sidebar.keyboardModes || {}
-  if (km.e && (km.e.active !== 'color' || km.e.options !== 0 || km.e.selectedCount !== 0)) errors.push('sidebar keys: pressing E before selecting a cell should switch to 颜色 (hint row, 0 options, no selection), got ' + JSON.stringify(km.e))
-  if (km.q && (km.q.active !== 'digit' || km.q.options !== 0)) errors.push('sidebar keys: pressing Q before selecting a cell should switch to 填数 (hint row, 0 options), got ' + JSON.stringify(km.q))
-  if (km.w && (km.w.active !== 'candidate' || km.w.options !== 0 || km.w.selectedCount !== 0)) errors.push('sidebar keys: pressing W should switch back to 候选 (default), got ' + JSON.stringify(km.w))
+  const kmWant = { e: ['color', 10], q: ['digit', 10], w: ['candidate', 10] }
+  for (const [k, [tool, opts]] of Object.entries(kmWant)) {
+    const m = km[k] || {}
+    if (m.active !== tool) errors.push('sidebar keys: pressing ' + k.toUpperCase() + ' should switch to ' + tool + ', got ' + JSON.stringify(m.active))
+    if (m.options !== opts) errors.push('sidebar keys: pressing ' + k.toUpperCase() + ' should still show ' + String(opts) + ' option buttons (no hint state without selection), got ' + String(m.options))
+    if (m.hint !== null) errors.push('sidebar keys: pressing ' + k.toUpperCase() + ' should not show a hint state, found ' + JSON.stringify(m.hint))
+    if (m.selectedCount !== 0) errors.push('sidebar keys: switching tools before selecting a cell must not select anything, got ' + String(m.selectedCount))
+  }
   for (const [k, m] of Object.entries(km)) {
     if (m && rt.height && Math.abs((m.toolbarHeight || 0) - rt.height) > 0.75) errors.push('sidebar keys: switching tools by ' + k.toUpperCase() + ' must keep the fixed toolbar height ' + r3(rt.height) + ', got ' + r3(m.toolbarHeight))
+    const mg = m && m.optionsGrid ? m.optionsGrid : null
+    if (mg && mg.rows !== (readyLarge ? 1 : 2)) errors.push('sidebar keys: ' + k.toUpperCase() + ' options should be in ' + String(readyLarge ? 1 : 2) + ' row(s), got ' + String(mg.rows))
   }
-  notes.push('sidebar Q/W/E/R switch tool tabs even with no cell selected, keeping toolbar height constant')
+  notes.push('sidebar Q/W/E/R switch tool tabs even with no cell selected, keeping toolbar height constant; option buttons always visible (no hint states); mobile 40px tall, 5/6-col two-row grid (border 2×2), ≥44px wide; desktop 1 row')
   // The board must adapt to the limiting dimension: tall/wide panes fill height,
   // narrower panes fill width (while the other dimension stays inside the box).
   if (r.fit && width > 600 && r.fit.fillsHeight !== true) errors.push('ready: on a wide/short pane (' + String(width) + 'px wide) the board should fill the remaining height; fillsWidth=' + String(r.fit.fillsWidth) + ' fillsHeight=' + String(r.fit.fillsHeight) + ' drawn ' + JSON.stringify(r.fit.drawn) + ' content ' + JSON.stringify(r.fit.content))
@@ -1826,8 +1886,30 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (!sel.tabRect || sel.tabRect.height < 30) errors.push('select: large toolbar tabs should be at least 30px tall, got ' + JSON.stringify(sel.tabRect))
     if (!sel.resetRect || sel.resetRect.height < 28) errors.push('select: large toolbar reset should be at least 28px tall, got ' + JSON.stringify(sel.resetRect))
   } else {
-    if (!sel.optionRect || Math.abs(sel.optionRect.height - 28) > 1) errors.push('select: compact toolbar digit buttons should be 28px tall, got ' + JSON.stringify(sel.optionRect && sel.optionRect.height))
+    if (!sel.optionRect || Math.abs(sel.optionRect.height - 40) > 1) errors.push('select: mobile/compact toolbar digit buttons should be 40px tall (bigger tap target), got ' + JSON.stringify(sel.optionRect && sel.optionRect.height))
     if (!sel.tabRect || Math.abs(sel.tabRect.height - 26) > 1) errors.push('select: compact toolbar tabs should be 26px tall, got ' + JSON.stringify(sel.tabRect && sel.tabRect.height))
+  }
+  // Grid/wrap geometry of the option buttons: desktop one row; mobile two rows
+  // with big buttons (digits 5×2, colours 5/6 per row, borders 2×2) inside the
+  // fixed-height options area.
+  const grid = sel.optionsGrid || {}
+  if (!grid.area || !Array.isArray(grid.items)) errors.push('select: missing options grid measurement')
+  else {
+    const wantRows = largeToolbar ? 1 : 2
+    if (grid.rows !== wantRows) errors.push('select: options should be laid out in ' + String(wantRows) + ' row(s), got ' + String(grid.rows) + ' (row tops ' + JSON.stringify(grid.rowTops) + ')')
+    if (!largeToolbar) {
+      if (Math.abs(grid.area.height - 86) > 1) errors.push('select: mobile options area should be 86px tall (2×40px + 6px gap), got ' + r3(grid.area.height))
+      if (grid.minWidth < 44) errors.push('select: mobile digit buttons should be at least ~44px wide (easy to tap), min width ' + r3(grid.minWidth))
+      if (grid.maxHeight > 41) errors.push('select: mobile option buttons exceeded 40px height: ' + r3(grid.maxHeight))
+    } else {
+      if (Math.abs(grid.area.height - 36) > 1) errors.push('select: large options area should be 36px tall, got ' + r3(grid.area.height))
+    }
+    for (const it of grid.items) {
+      if (it.top < grid.area.top - 0.75 || it.bottom > grid.area.bottom + 0.75 || it.left < grid.area.left - 0.75 || it.right > grid.area.right + 0.75) {
+        errors.push('select: option ' + JSON.stringify(it.key) + ' escapes the options area: item ' + JSON.stringify({ top: it.top, bottom: it.bottom, left: it.left, right: it.right }) + ' area ' + JSON.stringify({ top: grid.area.top, bottom: grid.area.bottom, left: grid.area.left, right: grid.area.right }))
+        break
+      }
+    }
   }
   if (!sel.infoRect || sel.infoRect.height < 24) errors.push('select: toolbar selected-info row missing/too small, got ' + JSON.stringify(sel.infoRect))
   // Selecting vs no selection must not resize the board (fixed-height toolbar rows).
@@ -1845,6 +1927,21 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (m.active !== 'true') errors.push('mode switch: tab ' + m.mode + ' should become active after clicking it')
     if (m.options !== expectedOptions[m.mode]) errors.push('mode switch ' + m.mode + ': expected ' + String(expectedOptions[m.mode]) + ' options, got ' + String(m.options))
     if (!m.fit) { errors.push('mode switch ' + m.mode + ': missing fit measurement'); continue }
+    const go = m.optionsGrid || {}
+    if (!largeToolbar) {
+      if (go.rows !== 2) errors.push('mode switch ' + m.mode + ': mobile options should wrap into 2 rows, got ' + String(go.rows) + ' (row tops ' + JSON.stringify(go.rowTops) + ')')
+      if (go.minWidth < 44) errors.push('mode switch ' + m.mode + ': mobile option buttons too narrow (' + r3(go.minWidth) + 'px)')
+      if (go.maxHeight > 41) errors.push('mode switch ' + m.mode + ': mobile option button too short/tall (' + r3(go.maxHeight) + 'px)')
+      if (go.area && Math.abs(go.area.height - 86) > 1) errors.push('mode switch ' + m.mode + ': mobile options area height changed to ' + r3(go.area.height))
+      const wantCols = m.mode === 'border' ? '2' : '5'
+      if (go.cols !== wantCols) errors.push('mode switch ' + m.mode + ': mobile options should use ' + wantCols + ' columns, got ' + JSON.stringify(go.cols))
+    } else {
+      if (go.rows !== 1) errors.push('mode switch ' + m.mode + ': large options should stay on 1 row, got ' + String(go.rows))
+    }
+    if (go.area && Array.isArray(go.items)) {
+      const outside = go.items.find((it) => it.top < go.area.top - 0.75 || it.bottom > go.area.bottom + 0.75 || it.left < go.area.left - 0.75 || it.right > go.area.right + 0.75)
+      if (outside) errors.push('mode switch ' + m.mode + ': option ' + JSON.stringify(outside.key) + ' escapes the options area')
+    }
     if (m.fit.overflowY === true || m.fit.overflowX === true) errors.push('mode switch ' + m.mode + ': sidebar pane overflowed after switching tools')
     if (m.fit.inside !== true) errors.push('mode switch ' + m.mode + ': board escapes its box after switching tools')
     if (!m.fit.fillsWidth && !m.fit.fillsHeight) errors.push('mode switch ' + m.mode + ': board must keep filling a limiting dimension')
@@ -1906,13 +2003,24 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   }
   const ao = sidebar.afterOutside || {}
   if (ao.toolbar !== true) errors.push('after outside click: the sidebar toolbar must remain visible (always-on editor, unlike chat focus/hover), got ' + JSON.stringify(ao.toolbar))
-  if (!String(ao.hint || '').includes('点盘面')) errors.push('after outside click: toolbar should fall back to the 点盘面选一格 hint, got ' + JSON.stringify(ao.hint))
-  if (ao.options !== 0) errors.push('after outside click: no cell options should remain when selection is cleared, got ' + String(ao.options))
+  if (ao.hint) errors.push('after outside click: option buttons should stay visible without any hint state, found hint ' + JSON.stringify(ao.hint))
+  if (ao.options !== 10) errors.push('after outside click: option buttons (current 颜色 tool: 9 swatches + 无色) should remain visible when selection is cleared, got ' + String(ao.options))
   if (ao.selectedCount !== 0) errors.push('after outside click: selection highlight should clear, got ' + String(ao.selectedCount))
+  var aoGrid = ao.optionsGrid || {}
+  if (aoGrid.rows !== (readyLarge ? 1 : 2)) errors.push('after outside click: options should be laid out in ' + String(readyLarge ? 1 : 2) + ' row(s), got ' + String(aoGrid.rows))
   if (ao.tagVisible !== false || ao.metaHasTag === true) errors.push('after outside click: @tag chip must stay hidden in the sidebar topbar')
   checkFit('after outside click', ao.fit, width)
   if (sel.fit && ao.fit && sel.fit.drawn && ao.fit.drawn && (Math.abs(sel.fit.drawn.width - ao.fit.drawn.width) > 0.75 || Math.abs(sel.fit.drawn.height - ao.fit.drawn.height) > 0.75)) errors.push('after outside click: board size should stay unchanged')
   if (r.fit && ao.fit && r.fit.metaRect && ao.fit.metaRect && Math.abs(r.fit.metaRect.height - ao.fit.metaRect.height) > 0.75) errors.push('after outside click: topbar height should stay fixed with the feedback row')
+  // Touch long-press multi-select (mobile): hold 500ms on r4c6, tap r4c7, toggle
+  // candidate 4 on both, Backspace clears both, touching outside clears selection.
+  const ts = sidebar.touchSelection || {}
+  const tsCells = (snap) => (snap && Array.isArray(snap.cells) ? snap.cells.slice().sort() : [])
+  if (!ts.long || ts.long.count !== 1 || JSON.stringify(tsCells(ts.long)) !== JSON.stringify(['r4c6']) || ts.long.multi !== 'true') errors.push('touch multi: long touch on r4c6 should select it in multi mode and suppress the trailing tap, got ' + JSON.stringify(ts.long))
+  if (!ts.added || ts.added.count !== 2 || JSON.stringify(tsCells(ts.added)) !== JSON.stringify(['r4c6', 'r4c7']) || !String(ts.added.text || '').includes('已选 2 格')) errors.push('touch multi: tapping r4c7 after long touch should add it (已选 2 格), got ' + JSON.stringify(ts.added))
+  if (!Array.isArray(ts.candidates) || ts.candidates.some((v) => v !== true)) errors.push('touch multi: pressing 4 should add candidate 4 to both selected cells, got ' + JSON.stringify(ts.candidates))
+  if (!Array.isArray(ts.cleared) || ts.cleared.some((v) => v !== true)) errors.push('touch multi: Backspace should clear candidate 4 from both selected cells, got ' + JSON.stringify(ts.cleared))
+  if (!ts.afterOutside || ts.afterOutside.count !== 0 || ts.afterOutside.multi !== 'false') errors.push('touch multi: touching outside should clear the multi-selection, got ' + JSON.stringify(ts.afterOutside))
   if (sidebar.pinAfterScroll !== 0) errors.push('pin: sidebar board must never pin; found ' + String(sidebar.pinAfterScroll) + ' overlay(s) after scrolling')
   const err = sidebar.errorFlow || {}
   if (err.errorShown !== true) errors.push('error state: failed current-card fetch should show [data-sb-sidebar="error"]')
@@ -1921,7 +2029,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (err.retryErrorText) errors.push('error state: after retry still showing error: ' + err.retryErrorText)
   for (const e of (sidebar.errors || [])) errors.push('window.__errors: ' + e)
   for (const e of (cdpErrors || [])) errors.push('CDP: ' + e)
-  notes.push('ready card in ' + String(width) + 'px pane filling the pane; @tag hidden in topbar; action buttons ' + (width >= 480 ? '32px large' : '24px compact') + '; topbar/board size stable across selection/tools/feedback; always-visible toolbar; live sync ✓; candidate+purple+record ✓; toolbar persists after outside click; no pin')
+  notes.push('ready card in ' + String(width) + 'px pane filling the pane; @tag hidden in topbar; action buttons ' + (width >= 480 ? '32px large' : '24px compact') + '; topbar/board size stable across selection/tools/feedback; always-visible toolbar; live sync ✓; candidate+purple+record ✓; toolbar persists after outside click; touch long-press multi-select + batch keys ✓; no pin')
   return makeResult('sidebar', 'right-sidebar editor (' + String(width) + 'px)', errors, notes.join('; '))
 }
 

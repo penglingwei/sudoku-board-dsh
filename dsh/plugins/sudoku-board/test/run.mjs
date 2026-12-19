@@ -177,8 +177,16 @@ ed = applyEditorAction(ed, { type: 'fill', cell: 'r5c1', digit: 4 })
 assert.equal(ed.values.r5c1, 4)
 assert.notEqual(ed, initial, 'actions return a new state')
 assert.equal(initial.values.r5c1, undefined, 'previous state is not mutated')
+// candidate mode on a filled cell: a candidate digit clears the 填数 value and toggles that candidate
 ed = applyEditorAction(ed, { type: 'candidate', cell: 'r5c1', digit: 2 })
-assert.equal(ed.candidates.r5c1, undefined, 'candidates cannot be added to a cell holding a digit')
+assert.equal(ed.values.r5c1, undefined, 'candidate action on a filled cell clears the fill')
+assert.deepEqual(ed.candidates.r5c1, [2], 'candidate action on a filled cell adds the candidate')
+ed = applyEditorAction(ed, { type: 'candidate', cell: 'r5c1', digit: 2 })
+assert.equal(ed.candidates.r5c1, undefined, 'the candidate toggles off on a second press')
+// candidate clear (清空) on a filled cell deletes the 填数 value too
+ed = applyEditorAction(ed, { type: 'fill', cell: 'r5c1', digit: 4 })
+ed = applyEditorAction(ed, { type: 'clearCandidates', cell: 'r5c1' })
+assert.equal(ed.values.r5c1, undefined, 'clearCandidates removes a 填数 digit in candidate mode')
 ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 7 })
 ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 2 })
 assert.deepEqual(ed.candidates.r1c1, [2, 7])
@@ -448,7 +456,8 @@ const metaClickable = renderMetaRow(model, { edited: false, busy: '', feedback: 
 walk(metaClickable).filter((n) => n.props['data-sb-tag-action']).forEach((n) => n.props.onClick())
 assert.deepEqual(tagCalls, ['record', 'analyze', 'hint'])
 
-// toolbar: tabs + options only when a cell is selected
+// toolbar: tabs + option buttons are ALWAYS shown (even with no selected cell;
+// no "点盘面选一格" hint state)
 const filledEditor = applyEditorAction(initial, { type: 'fill', cell: 'r5c1', digit: 4 })
 const noSelToolbar = renderEditorToolbar({ editor: initial, selected: null, mode: 'digit', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-options'), true, 'option row (digits/directions) is the first toolbar row')
@@ -456,7 +465,19 @@ assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row 
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 4)
-assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 0)
+assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 10, 'digit keypad is shown even without a selected cell')
+assert.equal(walk(noSelToolbar).find((n) => n.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'clear is disabled without a selected cell')
+assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 点盘面选一格 hint replaces the keypad')
+// candidate mode on a filled cell: buttons stay visible; 清空 is enabled to delete the 填数 digit
+const candFilledBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'candidate', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+assert.equal(candFilledBar.filter((n) => n.props['data-sb-option']).length, 10, 'candidate keypad is shown on a filled cell (no 该格已有数字 hint)')
+assert.equal(candFilledBar.find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 该格已有数字 hint replaces the keypad')
+assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:clear').props.disabled, false, 'candidate 清空 is enabled on a filled cell so it can delete the 填数 digit')
+assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:4').props.disabled, false, 'candidate digits are clickable on a filled cell (converts fill to candidate)')
+// border mode without selection: directions are shown but disabled
+const noSelBorder = walk(renderEditorToolbar({ editor: initial, selected: null, mode: 'border', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+assert.equal(noSelBorder.filter((n) => n.props['data-sb-option']).length, 4)
+assert.ok(noSelBorder.filter((n) => n.props['data-sb-option']).every((n) => n.props.disabled === true), 'border directions are disabled without a selected cell')
 const selToolbar = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'digit', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
 const selNodes = walk(selToolbar)
 assert.equal(selNodes.filter((n) => n.props['data-sb-option']).length, 10, '9 digits + clear')
