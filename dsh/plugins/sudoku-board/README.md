@@ -186,3 +186,8 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - 右侧栏与聊天卡片是**两个独立编辑实例**：同一 base tag 下各有草稿/编辑状态；侧栏编辑只自动同步 sidebar 实时状态，聊天卡片编辑只通过 tag 快照保存；两者共享同一 Host 快照库。若同时编辑两边，以用户最后点击 tag/最新操作的一份为准。
 - 右侧栏 `current-card` 的 seed 由 `~/.dsh/state/sudoku-board/current-card.json` / 插件 `seed/current-board.json` 决定；发送全新卡片后若要让右侧栏基准跟上，需更新 `current-card.json`（`POST /sudoku-board/current-card`）或依赖最新快照自动回退（快照转卡片对非矩形 frames 只能还原外接矩形；当前用户卡无 frames）。
 - 旧的 `sudoku-live` 镜像插件已停用；`dsh/plugins/sudoku-live/` 文件与 `~/.dsh/state/sudoku-live/` 历史仍在仓库/磁盘，不再加载或写入。`sudoku_live` 工具与 `sudoku-live:guide` 不再出现在会话里（若旧页面缓存未刷新，请刷新 DSH 页面）。
+
+## 实现与性能（2026-12-19 重构）
+- `client.js` 由 3343 行压到 **2335 行（−1008 行，约 −30%）**，功能/DOM 属性/样式/交互不变（`npm test` + `ui-check` 60/60 + 3/3 pin + 3/3 sidebar 全过）。
+- 重构方式：去掉补丁式重复——`renderEditorToolbar` 用共享 `PILL`/选项工厂与单行样式重建；`renderMetaRow` 与置顶标签栏共用 `tagButton`；`renderPinnedBoard`/`renderPinnedMini` 合并缩放/标签/布局辅助；`SidebarBoard` 压缩宽高监听/活跃心跳/加载错误态；`BoardCard` 合并重复反馈、拖拽、长按、键盘与渲染逻辑；SVG 渲染放进纯函数 `renderBoardSvg`（右侧栏/浮层/卡片共用）。
+- 性能：`BoardCard` 的盘面 SVG 用 `React.useMemo` 缓存（仅盘面/选中/工具条可见性/侧栏模式变化才重建，hover、焦点、切工具、反馈、置顶状态不再重建 160+ SVG 节点）；键盘监听只挂一次（通过 ref 读最新 handler，不再随每次编辑/选中重新订阅）；共享按钮/样式工厂减少每次渲染的重复对象与闭包；右侧栏与浮层共用同一套轻量渲染函数。

@@ -1,28 +1,9 @@
 /**
- * `sudoku-board` Client half.
- *
- * Registers the Chat Markdown fence `sudoku-board`:
- *
- *   ```sudoku-board
- *   {"title":"…","fills":"…","palette":{"b":"blue"},"values":{…}, …}
- *   ```
- *
- * The fence body is a compact JSON description of an annotated Sudoku board.
- * The card is rendered on the Client as a native themed figure (no image file,
- * no Host route): the message text stays a small text fence and the client
- * draws the board, its annotations, legend and notes. While the fence is still
- * streaming the normal code block stays visible; malformed JSON is shown as a
- * readable error card instead of crashing the entry.
- *
- * The card is also an editor: focus it (hover on desktop, tap on mobile) and a
- * compact toolbar appears below the board for filling digits, toggling
- * candidates, painting cells with the card's colours and toggling the border
- * between a selected cell and one of its neighbours. Edits live only in the
- * Client (and a localStorage draft), never in the message. The three tag
- * buttons (记录 / 分析 / 提示) save the edited marks as a snapshot through the
- * Host half and insert a reference tag such as `@MaEw#1a2b3c4d:analyze`; the
- * agent resolves that snapshot with the `sudoku_board` tool (or reads
- * `~/.dsh/state/sudoku-board/snapshots/<stateId>.json`).
+ * `sudoku-board` Client half: registers the editable `sudoku-board` Markdown
+ * fence (native themed SVG board card + in-place editor) and the right-sidebar
+ * "数独 · MaEw" tab. Edits live in the Client (+ localStorage draft); the three
+ * tag buttons save snapshots to the Host and insert `@<id>#<stateId>:<purpose>`
+ * references. The latest chat card also pins as a draggable/zoomable overlay.
  */
 window.__ModuleLoader__.load({
   id: 'sudoku-board',
@@ -33,7 +14,6 @@ window.__ModuleLoader__.load({
     const ReactDOM = require('react-dom')
     const h = React.createElement
 
-    /* -------------------------------------------------------------- palette */
 
     /** Soft cell fills accepted by name (`fills` palette / legend `color`). */
     const SOFT = {
@@ -156,7 +136,6 @@ window.__ModuleLoader__.load({
     const TEXT_PRIMARY = 'var(--dsw-alias-label-primary, #1b2230)'
     const TEXT_SECONDARY = 'var(--dsw-alias-label-secondary, #5f6b7c)'
 
-    /* ---------------------------------------------------------------- errors */
 
     class SpecError extends Error {
       constructor(message) {
@@ -169,7 +148,6 @@ window.__ModuleLoader__.load({
       throw new SpecError(message)
     }
 
-    /* --------------------------------------------------------------- helpers */
 
     function isPlainObject(value) {
       return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -261,7 +239,6 @@ window.__ModuleLoader__.load({
       return ('00000000' + hash.toString(16)).slice(-8)
     }
 
-    /* ----------------------------------------------------------- value fields */
 
     function parseDigitMap(raw, field) {
       const map = new Map()
@@ -341,7 +318,6 @@ window.__ModuleLoader__.load({
       fail(field + ': expected a "cell=digits" string or an object')
     }
 
-    /* -------------------------------------------------------------- borders */
 
     function parseBorderRaw(raw, field, addEdge) {
       if (raw === undefined || raw === null) return
@@ -393,7 +369,6 @@ window.__ModuleLoader__.load({
       })
     }
 
-    /* ---------------------------------------------------------------- clues */
 
     function parseClueValue(raw, where) {
       if (raw === undefined || raw === null || raw === '' || raw === 0 || raw === '0') return null
@@ -465,7 +440,6 @@ window.__ModuleLoader__.load({
       return { sides, second, hot }
     }
 
-    /* --------------------------------------------------------------- legend */
 
     function parseLegend(raw, field) {
       if (raw === undefined || raw === null) return []
@@ -494,7 +468,6 @@ window.__ModuleLoader__.load({
       }).filter((item) => item.trim() !== '')
     }
 
-    /* ------------------------------------------------------------ parseSpec */
 
     /**
      * Canonical fingerprint + summary for one board state. `parseSpec` calls
@@ -568,26 +541,18 @@ window.__ModuleLoader__.load({
         if (status.length > 80) fail('status: keep it under 80 characters')
       }
 
-      let title = ''
-      if (raw.title !== undefined && raw.title !== null) {
-        if (typeof raw.title !== 'string') fail('title: expected a string')
-        title = raw.title
+      const optString = (key) => {
+        const value = raw[key]
+        if (value === undefined || value === null) return ''
+        if (typeof value !== 'string') fail(key + ': expected a string')
+        return value
       }
-      let subtitle = ''
-      if (raw.subtitle !== undefined && raw.subtitle !== null) {
-        if (typeof raw.subtitle !== 'string') fail('subtitle: expected a string')
-        subtitle = raw.subtitle
-      }
-      let alt = ''
-      if (raw.alt !== undefined && raw.alt !== null) {
-        if (typeof raw.alt !== 'string') fail('alt: expected a string')
-        alt = raw.alt
-      }
+      const title = optString('title')
+      const subtitle = optString('subtitle')
+      const alt = optString('alt')
       let width = DEFAULT_WIDTH
       if (raw.width !== undefined && raw.width !== null) {
-        if (typeof raw.width !== 'number' || !Number.isFinite(raw.width) || raw.width < 320 || raw.width > 760) {
-          fail('width: expected a number between 320 and 760')
-        }
+        if (typeof raw.width !== 'number' || !Number.isFinite(raw.width) || raw.width < 320 || raw.width > 760) fail('width: expected a number between 320 and 760')
         width = raw.width
       }
 
@@ -727,7 +692,6 @@ window.__ModuleLoader__.load({
     }
 
 
-    /* --------------------------------------------------------------- editor */
 
     /** One editable board state derived from a parsed card model. */
     function createEditorState(model) {
@@ -803,28 +767,18 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    /**
-     * Pure edit transition. Returns a fresh editor state, or the same object
-     * when the action changes nothing. The cell is addressed by `action.cell`.
-     * types: fill, clearValue, candidate, clearCandidates, color, border.
-     */
+    /** Pure edit transition (fill/clearValue/candidate/clearCandidates/color/border); returns a fresh state or the same object when nothing changes. */
     function applyEditorAction(editor, action) {
       if (!editor || !action || typeof action !== 'object') return editor
       const cell = typeof action.cell === 'string' ? action.cell : ''
       const index = cellIndexOf(cell)
       if (index < 0) return editor
-      const next = {
-        values: Object.assign({}, editor.values),
-        fresh: Object.assign({}, editor.fresh),
-        candidates: Object.assign({}, editor.candidates),
-        fills: editor.fills.slice(),
-        borders: editor.borders.slice(),
-      }
+      const next = { values: Object.assign({}, editor.values), fresh: Object.assign({}, editor.fresh), candidates: Object.assign({}, editor.candidates), fills: editor.fills.slice(), borders: editor.borders.slice() }
       const type = action.type
+      const digit = Number(action.digit)
+      const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
       if (type === 'fill') {
-        const digit = Number(action.digit)
-        if (!Number.isInteger(digit) || digit < 1 || digit > 9) return editor
-        if (next.values[cell] === digit) return editor
+        if (!validDigit || next.values[cell] === digit) return editor
         next.values[cell] = digit
         delete next.fresh[cell]
         delete next.candidates[cell]
@@ -837,10 +791,8 @@ window.__ModuleLoader__.load({
         return next
       }
       if (type === 'candidate') {
-        const digit = Number(action.digit)
-        if (!Number.isInteger(digit) || digit < 1 || digit > 9) return editor
-        // A cell holding a 填数 digit can be switched to candidates directly:
-        // the fill is removed, then the pressed digit toggles as a candidate.
+        if (!validDigit) return editor
+        // A filled cell can switch to candidates directly: clear the fill, then toggle the candidate.
         if (cell in next.values) { delete next.values[cell]; delete next.fresh[cell] }
         const current = (next.candidates[cell] || []).slice()
         const at = current.indexOf(digit)
@@ -851,8 +803,7 @@ window.__ModuleLoader__.load({
         return next
       }
       if (type === 'clearCandidates') {
-        // Candidate-mode clear also removes a 填数 digit in that cell, so users
-        // can delete/clear a filled number without switching to 填数 first.
+        // Candidate-mode 清空 also removes a 填数 digit in that cell.
         let changed = false
         if (cell in next.candidates) { delete next.candidates[cell]; changed = true }
         if (cell in next.values) { delete next.values[cell]; changed = true }
@@ -861,8 +812,7 @@ window.__ModuleLoader__.load({
       }
       if (type === 'color') {
         const label = typeof action.label === 'string' ? action.label : ''
-        if (label !== '' && label.length !== 1) return editor
-        if (next.fills[index] === label) return editor
+        if ((label !== '' && label.length !== 1) || next.fills[index] === label) return editor
         next.fills[index] = label
         return next
       }
@@ -886,15 +836,11 @@ window.__ModuleLoader__.load({
       })
       const candidates = new Map()
       Object.keys(editor.candidates).forEach((cell) => {
-        if (cell in editor.values) return
         const digits = editor.candidates[cell]
-        if (Array.isArray(digits) && digits.length > 0) candidates.set(cell, digits.slice().sort((a, b) => a - b))
+        if (!(cell in editor.values) && Array.isArray(digits) && digits.length > 0) candidates.set(cell, digits.slice().sort((a, b) => a - b))
       })
       const hexByLabel = new Map(baseModel.colorOptions.map((option) => [option.key, option.hex]))
-      const fills = editor.fills.map((label) => {
-        if (label === '') return null
-        return hexByLabel.has(label) ? hexByLabel.get(label) : null
-      })
+      const fills = editor.fills.map((label) => (label !== '' && hexByLabel.has(label) ? hexByLabel.get(label) : null))
       const borders = borderMapFromKeys(editor.borders)
       const computed = computeState({
         id: baseModel.id,
@@ -1002,21 +948,13 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * The data the Host stores under the tag. It is deliberately explicit and
-     * agent-friendly: marks, candidates, colours, borders and the rule data in
-     * one JSON object; it is always the edited state, never the card's
-     * original fence.
-     */
+    /** Snapshot stored by the Host: explicit marks + rule data of the edited state (never the original fence). */
     function makeSnapshot(baseModel, editor, displayModel, purpose) {
       const colorNameByKey = new Map(baseModel.colorOptions.map((option) => [option.key, option.name]))
       const values = {}
       Object.keys(editor.values).sort().forEach((cell) => { values[cell] = editor.values[cell] })
       let valuesText = ''
-      for (let index = 0; index < 81; index += 1) {
-        const cell = cellKey(Math.floor(index / 9), index % 9)
-        valuesText += cell in editor.values ? String(editor.values[cell]) : '0'
-      }
+      for (let i = 0; i < 81; i += 1) valuesText += editor.values[cellKey(Math.floor(i / 9), i % 9)] !== undefined ? String(editor.values[cellKey(Math.floor(i / 9), i % 9)]) : '0'
       const candidates = {}
       Object.keys(editor.candidates).sort().forEach((cell) => {
         if (!(cell in editor.values) && editor.candidates[cell].length > 0) candidates[cell] = editor.candidates[cell].slice()
@@ -1028,8 +966,7 @@ window.__ModuleLoader__.load({
         const cell = cellKey(Math.floor(index / 9), index % 9)
         const name = colorNameByKey.has(label) ? colorNameByKey.get(label) : label
         colors[cell] = name
-        if (!colorGroups[name]) colorGroups[name] = []
-        colorGroups[name].push(cell)
+        ;(colorGroups[name] || (colorGroups[name] = [])).push(cell)
       })
       const fillsText = []
       for (let r = 0; r < 9; r += 1) fillsText.push(editor.fills.slice(r * 9, r * 9 + 9).map((label) => label || '.').join(''))
@@ -1065,7 +1002,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /* -------------------------------------------------------------- geometry */
 
     function geometry(hasClues) {
       if (hasClues) {
@@ -1083,45 +1019,27 @@ window.__ModuleLoader__.load({
     function cellX(geo, c) { return geo.x0 + (c + 0.5) * CELL }
     function cellY(geo, r) { return geo.y0 + (r + 0.5) * CELL }
 
-    /* ---------------------------------------------------------------- pieces */
 
     function renderClues(model, geo, nodes) {
       if (model.clues === null) return
       const { sides, second, hot } = model.clues
+      const pos = (side, i, main) => {
+        if (side === 'top') return { x: cellX(geo, i), y: main ? geo.topMain : geo.topSecond }
+        if (side === 'bottom') return { x: cellX(geo, i), y: main ? geo.bottomMain : geo.bottomSecond }
+        if (side === 'left') return { x: main ? geo.leftMain : geo.leftSecond, y: cellY(geo, i) }
+        return { x: main ? geo.rightMain : geo.rightSecond, y: cellY(geo, i) }
+      }
       SIDES.forEach((side) => {
-        const values = sides[side]
-        for (let i = 0; i < 9; i += 1) {
-          const value = values[i]
-          if (value === null) continue
+        sides[side].forEach((value, i) => {
+          if (value === null) return
+          const p = pos(side, i, true)
           const isHot = hot.has(side + ':' + String(i + 1))
-          let x
-          let y
-          if (side === 'top') { x = cellX(geo, i); y = geo.topMain }
-          else if (side === 'bottom') { x = cellX(geo, i); y = geo.bottomMain }
-          else if (side === 'left') { x = geo.leftMain; y = cellY(geo, i) }
-          else { x = geo.rightMain; y = cellY(geo, i) }
-          nodes.push(h('text', {
-            key: 'clue:' + side + ':' + String(i + 1),
-            x, y, textAnchor: 'middle', dominantBaseline: 'central',
-            fontSize: isHot ? 23 : 20, fontWeight: isHot ? 800 : 600,
-            fill: isHot ? CLUE_HOT_FILL : CLUE_FILL,
-          }, String(value)))
-        }
-        const secondValues = second[side]
-        Object.keys(secondValues).forEach((indexKey) => {
-          const index = Number(indexKey) - 1
-          const value = secondValues[indexKey]
-          let x
-          let y
-          if (side === 'top') { x = cellX(geo, index); y = geo.topSecond }
-          else if (side === 'bottom') { x = cellX(geo, index); y = geo.bottomSecond }
-          else if (side === 'left') { x = geo.leftSecond; y = cellY(geo, index) }
-          else { x = geo.rightSecond; y = cellY(geo, index) }
-          nodes.push(h('text', {
-            key: 'clue2:' + side + ':' + indexKey,
-            x, y, textAnchor: 'middle', dominantBaseline: 'central',
-            fontSize: 19, fontWeight: 600, fill: SECOND_CLUE_FILL,
-          }, String(value)))
+          nodes.push(h('text', { key: 'clue:' + side + ':' + String(i + 1), x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: isHot ? 23 : 20, fontWeight: isHot ? 800 : 600, fill: isHot ? CLUE_HOT_FILL : CLUE_FILL }, String(value)))
+        })
+        Object.keys(second[side]).forEach((indexKey) => {
+          const i = Number(indexKey) - 1
+          const p = pos(side, i, false)
+          nodes.push(h('text', { key: 'clue2:' + side + ':' + indexKey, x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 19, fontWeight: 600, fill: SECOND_CLUE_FILL }, String(second[side][indexKey])))
         })
       })
     }
@@ -1131,20 +1049,16 @@ window.__ModuleLoader__.load({
       const interactive = typeof opts.onSelectCell === 'function'
       const fit = Boolean(opts.fit)
       const geo = geometry(model.clues !== null)
+      const { x0, y0 } = geo
       const cells = []
       const overlay = []
-      const { x0, y0 } = geo
+      const cellXY = (key) => { const m = /^r([1-9])c([1-9])$/.exec(key); return m ? { r: Number(m[1]) - 1, c: Number(m[2]) - 1 } : null }
 
-      // cell fills (the click targets when the editor is active)
+      // clickable cell fills
       for (let r = 0; r < 9; r += 1) {
         for (let c = 0; c < 9; c += 1) {
-          const fill = model.fills[r * 9 + c]
           const cell = cellKey(r, c)
-          const props = {
-            key: 'fill:' + String(r) + ':' + String(c),
-            x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL,
-            fill: fill === null ? '#ffffff' : fill,
-          }
+          const props = { key: 'fill:' + r + ':' + c, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: model.fills[r * 9 + c] === null ? '#ffffff' : model.fills[r * 9 + c] }
           if (interactive) {
             props['data-cell'] = cell
             props.onClick = (event) => opts.onSelectCell(cell, event)
@@ -1160,666 +1074,266 @@ window.__ModuleLoader__.load({
 
       // fine grid
       for (let i = 0; i <= 9; i += 1) {
-        overlay.push(h('line', {
-          key: 'gv:' + String(i), x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID,
-          stroke: GRID_LINE, strokeWidth: 1,
-        }))
-        overlay.push(h('line', {
-          key: 'gh:' + String(i), x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL,
-          stroke: GRID_LINE, strokeWidth: 1,
-        }))
+        overlay.push(h('line', { key: 'gv:' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: GRID_LINE, strokeWidth: 1 }))
+        overlay.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: GRID_LINE, strokeWidth: 1 }))
       }
 
-      // explicit / derived region borders
-      // Two side-by-side cells share a VERTICAL edge at the boundary between
-      // their columns (spanning one row); two stacked cells share a HORIZONTAL
-      // edge at the boundary between their rows (spanning one column).
-      model.borders.forEach((edge, key) => {
-        let ex1
-        let ey1
-        let ex2
-        let ey2
-        if (edge.r1 === edge.r2) {
-          const boundaryX = x0 + Math.max(edge.c1, edge.c2) * CELL
-          ex1 = boundaryX
-          ey1 = y0 + edge.r1 * CELL
-          ex2 = boundaryX
-          ey2 = y0 + (edge.r1 + 1) * CELL
-        } else {
-          const boundaryY = y0 + Math.max(edge.r1, edge.r2) * CELL
-          ex1 = x0 + edge.c1 * CELL
-          ey1 = boundaryY
-          ex2 = x0 + (edge.c1 + 1) * CELL
-          ey2 = boundaryY
-        }
-        overlay.push(h('line', {
-          key: 'border:' + key, 'data-sb-border': key, x1: ex1, y1: ey1, x2: ex2, y2: ey2,
-          stroke: model.borderColor, strokeWidth: 4.6, strokeLinecap: 'round',
-        }))
+      // borders: side-by-side cells share a vertical edge, stacked cells a horizontal one
+      model.borders.forEach((e, key) => {
+        const vertical = e.r1 === e.r2
+        const a = vertical ? x0 + Math.max(e.c1, e.c2) * CELL : x0 + e.c1 * CELL
+        const b = vertical ? y0 + e.r1 * CELL : y0 + Math.max(e.r1, e.r2) * CELL
+        overlay.push(h('line', { key: 'border:' + key, 'data-sb-border': key, x1: a, y1: b, x2: vertical ? a : x0 + (e.c1 + 1) * CELL, y2: vertical ? y0 + (e.r1 + 1) * CELL : b, stroke: model.borderColor, strokeWidth: 4.6, strokeLinecap: 'round' }))
       })
 
       // frames around cell groups
-      model.frames.forEach((frame, index) => {
-        const x = x0 + frame.minC * CELL + frame.inset
-        const y = y0 + frame.minR * CELL + frame.inset
-        const w = (frame.maxC - frame.minC + 1) * CELL - 2 * frame.inset
-        const hh = (frame.maxR - frame.minR + 1) * CELL - 2 * frame.inset
-        overlay.push(h('rect', {
-          key: 'frame:' + String(index), x, y, width: w, height: hh, rx: 10,
-          fill: 'none', stroke: frame.color, strokeWidth: 3.2,
-        }))
+      model.frames.forEach((f, index) => {
+        overlay.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: f.color, strokeWidth: 3.2 }))
       })
 
       // placed digits
+      const dim = { textAnchor: 'middle', dominantBaseline: 'central' }
       model.values.forEach((entry, key) => {
-        const m = /^r([1-9])c([1-9])$/.exec(key)
-        if (m === null) return
-        const r = Number(m[1]) - 1
-        const c = Number(m[2]) - 1
-        if (entry.isNew) {
-          overlay.push(h('text', {
-            key: 'value:' + key, 'data-sb-value': key, 'data-sb-new': '', x: cellX(geo, c), y: cellY(geo, r),
-            textAnchor: 'middle', dominantBaseline: 'central',
-            fontSize: 38, fontWeight: 800, fill: ACCENT,
-            stroke: '#ffffff', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round',
-          }, String(entry.digit)))
-        } else {
-          overlay.push(h('text', {
-            key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, c), y: cellY(geo, r),
-            textAnchor: 'middle', dominantBaseline: 'central',
-            fontSize: 37, fontWeight: 700, fill: DIGIT_FILL,
-          }, String(entry.digit)))
-        }
+        const pos = cellXY(key)
+        if (!pos) return
+        overlay.push(entry.isNew
+          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-new': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ACCENT, stroke: '#ffffff', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
+          : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: DIGIT_FILL }, dim), String(entry.digit)))
       })
 
-      // candidates: a small 3×3 digit table inside each cell. Cells covered
-      // by a frame use a smaller inner box so the frame stroke never touches
-      // the outer candidate glyphs.
-      const framedCells = new Set()
-      model.frames.forEach((frame) => {
-        for (let r = frame.minR; r <= frame.maxR; r += 1) {
-          for (let c = frame.minC; c <= frame.maxC; c += 1) {
-            framedCells.add('r' + String(r + 1) + 'c' + String(c + 1))
-          }
-        }
-      })
+      // candidates: 3×3 digit table per cell; framed cells use a tighter box
+      const framed = new Set()
+      model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
       model.candidates.forEach((digits, key) => {
         if (model.values.has(key)) return
-        const m = /^r([1-9])c([1-9])$/.exec(key)
-        if (m === null) return
-        const r = Number(m[1]) - 1
-        const c = Number(m[2]) - 1
-        const tight = framedCells.has(key)
+        const pos = cellXY(key)
+        if (!pos) return
+        const tight = framed.has(key)
         const inset = tight ? 9 : 0
         const box = CELL - 2 * inset
-        const left = x0 + c * CELL + inset
-        const top = y0 + r * CELL + inset
         digits.forEach((digit) => {
-          const slotRow = Math.floor((digit - 1) / 3)
-          const slotCol = (digit - 1) % 3
-          overlay.push(h('text', {
-            key: 'cand:' + key + ':' + String(digit), 'data-sb-candidate': key + ':' + String(digit),
-            x: left + (slotCol + 0.5) * (box / 3),
-            y: top + (slotRow + 0.5) * (box / 3),
-            textAnchor: 'middle', dominantBaseline: 'central',
-            fontSize: tight ? 13.5 : 16, fontWeight: 700, fill: CANDIDATE_FILL,
-          }, String(digit)))
+          const sr = Math.floor((digit - 1) / 3)
+          const sc = (digit - 1) % 3
+          overlay.push(h('text', { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: x0 + pos.c * CELL + inset + (sc + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (sr + 0.5) * (box / 3), textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: 700, fill: CANDIDATE_FILL }, String(digit)))
         })
       })
 
       renderClues(model, geo, overlay)
+      overlay.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: '#1f2836', strokeWidth: 3 }))
 
-      // board outline
-      overlay.push(h('rect', {
-        key: 'outline', x: x0, y: y0, width: GRID, height: GRID,
-        fill: 'none', stroke: '#1f2836', strokeWidth: 3,
-      }))
-
-      // selected cell(s) (editor only). `selectedCells` supports multi-select:
-      // the last cell is the primary/anchor and gets no fill; extra cells get a
-      // light blue fill so all selected cells are visible.
-      const selectedList = Array.isArray(opts.selectedCells)
-        ? opts.selectedCells
-        : (opts.selectedCell ? [opts.selectedCell] : [])
-      selectedList.forEach((cell, selIndex) => {
-        const index = cellIndexOf(cell)
-        if (index < 0) return
-        const r = Math.floor(index / 9)
-        const c = index % 9
-        const isPrimary = selIndex === selectedList.length - 1
-        overlay.push(h('rect', {
-          key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell,
-          'data-sb-selection-primary': isPrimary ? '' : undefined,
-          x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5,
-          width: CELL - 3, height: CELL - 3, rx: 5,
-          fill: isPrimary ? 'none' : 'rgba(15,85,194,.10)', stroke: ACCENT, strokeWidth: 3.2,
-        }))
+      // selected cell(s): the last cell is primary (no fill); extras get a light blue fill
+      const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      selectedList.forEach((cell, i) => {
+        const idx = cellIndexOf(cell)
+        if (idx < 0) return
+        const r = Math.floor(idx / 9)
+        const c = idx % 9
+        const primary = i === selectedList.length - 1
+        overlay.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : 'rgba(15,85,194,.10)', stroke: ACCENT, strokeWidth: 3.2 }))
       })
 
       const label = model.alt || model.title || '数独盘面 / Sudoku board'
       return h('svg', {
-        viewBox: '0 0 ' + String(geo.width) + ' ' + String(geo.height),
-        width: '100%',
-        height: fit ? '100%' : undefined,
-        preserveAspectRatio: fit ? 'xMidYMid meet' : undefined,
-        role: 'img',
-        'aria-label': label,
-        'data-sb-svg': '',
+        viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
+        preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
         style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: 'manipulation' },
-      },
-      h('title', { key: 'title' }, label),
-      h('g', { key: 'cells' }, cells),
-      h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
+      }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
 
     function renderLegendItem(item, index) {
+      const box = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', border: '1px solid rgba(15,23,42,.12)', borderRadius: '4px' }
       let swatch
-      if (item.kind === 'fill') {
-        swatch = h('span', {
-          key: 'sw', style: {
-            flex: '0 0 14px', width: '14px', height: '14px', borderRadius: '4px',
-            background: item.color, border: '1px solid rgba(15,23,42,.14)', display: 'inline-block',
-          },
-        })
-      } else if (item.kind === 'line') {
-        swatch = h('span', {
-          key: 'sw', style: {
-            flex: '0 0 18px', width: '18px', height: '14px', borderRadius: '4px',
-            background: '#ffffff', border: '1px solid rgba(15,23,42,.12)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          },
-        }, h('span', {
-          style: { width: '12px', height: '0', borderTop: '4px solid ' + item.color, display: 'block' },
-        }))
-      } else {
-        swatch = h('span', {
-          key: 'sw', style: {
-            flex: '0 0 16px', width: '16px', height: '16px', borderRadius: '4px',
-            background: '#ffffff', border: '1px solid rgba(15,23,42,.12)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          },
-        }, h('span', {
-          style: {
-            width: '10px', height: '10px', borderRadius: '2px',
-            border: '2.5px solid ' + item.color, display: 'block', boxSizing: 'border-box',
-          },
-        }))
-      }
-      return h('span', {
-        key: 'legend:' + String(index),
-        style: { display: 'inline-flex', alignItems: 'center', gap: '7px', maxWidth: '100%' },
-      }, swatch, h('span', { style: { overflowWrap: 'anywhere' } }, item.label))
+      if (item.kind === 'fill') swatch = h('span', { key: 'sw', style: { flex: '0 0 14px', width: '14px', height: '14px', borderRadius: '4px', background: item.color, border: '1px solid rgba(15,23,42,.14)', display: 'inline-block' } })
+      else if (item.kind === 'line') swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 18px', width: '18px', height: '14px' }, box) }, h('span', { style: { width: '12px', height: '0', borderTop: '4px solid ' + item.color, display: 'block' } }))
+      else swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 16px', width: '16px', height: '16px' }, box) }, h('span', { style: { width: '10px', height: '10px', borderRadius: '2px', border: '2.5px solid ' + item.color, display: 'block', boxSizing: 'border-box' } }))
+      return h('span', { key: 'legend:' + index, style: { display: 'inline-flex', alignItems: 'center', gap: '7px', maxWidth: '100%' } }, swatch, h('span', { style: { overflowWrap: 'anywhere' } }, item.label))
     }
 
-    /**
-     * "Insert tag" button. Clicking inserts a reference chip such as
-     * `@MaEw#3f2a9c1d` into the current Session's composer (the Host's
-     * `conversation` service -> `addReferences`). The tag carries the puzzle
-     * id and the card's board-state fingerprint, so the agent can tell which
-     * snapshot a message refers to. Falls back to plain text insertion when
-     * the reference path is unavailable.
-     */
-    /* ------------------------------------------------------------- tag row */
+    /** Tag action (记录/分析/提示): saves a snapshot, inserts `@id#stateId:purpose` into the composer (falls back to plain text). */
+
+    const TAG_BTN = { borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)', background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit', fontWeight: 650, whiteSpace: 'nowrap' }
+
+    /** One of the three snapshot/tag actions (记录/分析/提示) for the card meta row or the pinned tag bar. */
+    function tagButton(purpose, model, opts) {
+      const info = PURPOSES[purpose]
+      const busy = opts.busy || ''
+      const ref = tagRefFor(model.id, model.state.stateId, purpose)
+      const variant = opts.variant || 'card'
+      const style = Object.assign({}, TAG_BTN, variant === 'pin'
+        ? { height: '22px', padding: '0 8px', fontSize: '11.5px', lineHeight: 1, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1, touchAction: 'manipulation' }
+        : variant === 'sidebar'
+          ? { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: opts.large ? '32px' : '24px', padding: opts.large ? '0 14px' : '0 9px', fontSize: opts.large ? '13px' : '11.5px', lineHeight: 1, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1, boxSizing: 'border-box', flex: '0 0 auto' }
+          : { padding: '1px 8px', fontSize: '11.5px', lineHeight: 1.6, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1 })
+      const props = {
+        key: 'tag-action:' + purpose, type: 'button', disabled: busy !== '', onClick: () => opts.onTag(purpose),
+        title: info.hint + (opts.hideRef ? '' : ' → ' + ref), 'aria-label': info.hint + (opts.hideRef ? '' : '，插入 ' + ref), style,
+      }
+      props[variant === 'pin' ? 'data-sb-pin-action' : 'data-sb-tag-action'] = purpose
+      return h('button', props, busy === purpose ? '…' : info.label)
+    }
 
     function renderMetaRow(model, opts) {
       const edited = Boolean(opts.edited)
       const busy = opts.busy || ''
       const feedback = opts.feedback || { text: '', ok: true }
-      const onTag = opts.onTag
-      // Right-sidebar top bar: the internal fingerprint tag is not shown to the
-      // user (it stays in snapshot/insert payloads), the row is a single line
-      // with a fixed-height feedback row (so tag feedback never resizes the
-      // board), and buttons are larger on wide/desktop panes.
       const hideTag = Boolean(opts.hideTag)
       const large = Boolean(opts.largeButtons)
-      const tagButtons = PURPOSE_KEYS.map((purpose) => {
-        const info = PURPOSES[purpose]
-        const ref = tagRefFor(model.id, model.state.stateId, purpose)
-        const buttonStyle = hideTag ? {
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          height: large ? '32px' : '24px', padding: large ? '0 14px' : '0 9px',
-          borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)',
-          background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit',
-          fontSize: large ? '13px' : '11.5px', fontWeight: 650, lineHeight: 1,
-          cursor: busy !== '' ? 'default' : 'pointer', whiteSpace: 'nowrap',
-          opacity: busy !== '' && busy !== purpose ? 0.5 : 1, boxSizing: 'border-box', flex: '0 0 auto',
-        } : {
-          padding: '1px 8px', borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)',
-          background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit', fontSize: '11.5px',
-          fontWeight: 650, lineHeight: 1.6, cursor: busy !== '' ? 'default' : 'pointer',
-          opacity: busy !== '' && busy !== purpose ? 0.5 : 1, whiteSpace: 'nowrap',
-        }
-        return h('button', {
-          key: 'tag-action:' + purpose,
-          type: 'button',
-          'data-sb-tag-action': purpose,
-          disabled: busy !== '',
-          onClick: () => onTag(purpose),
-          title: info.hint + (hideTag ? '' : ' → ' + ref),
-          'aria-label': info.hint + (hideTag ? '' : '，插入 ' + ref),
-          style: buttonStyle,
-        }, busy === purpose ? '…' : info.label)
-      })
-
-      const idChip = h('span', {
-        key: 'id',
-        'data-sb-id': '',
-        title: '题目编号',
-        style: {
-          display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px',
-          background: '#eaf2ff', border: '1px solid rgba(16,85,194,.22)',
-          color: '#0f4fa8', fontSize: large ? '13px' : '12px', fontWeight: 750,
-          lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto',
-        },
-      }, '编号 ' + model.id)
-      const editedChip = edited ? h('span', {
-        key: 'edited',
-        'data-sb-edited': '',
-        title: '盘面已在本卡中修改过；点「恢复原盘」可还原',
-        style: {
-          display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px',
-          background: 'rgba(16,85,194,.12)', color: '#0f4fa8',
-          fontSize: large ? '12px' : '11px', fontWeight: 700,
-          lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto',
-        },
-      }, '已改') : null
+      const buttons = PURPOSE_KEYS.map((purpose) => tagButton(purpose, model, { variant: hideTag ? 'sidebar' : 'card', large, busy, onTag: opts.onTag, hideRef: hideTag }))
       const tagChip = hideTag ? null : h('span', {
-        key: 'tag',
-        title: '当前盘面的内容指纹；编辑后自动更新。点右侧按钮插入 tag 并保存盘面快照',
-        style: {
-          display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto',
-          padding: '1px 8px', borderRadius: '999px', background: '#eaf2ff',
-          border: '1px solid rgba(16,85,194,.24)', color: '#0f4fa8', fontWeight: 700,
-          whiteSpace: 'nowrap',
-        },
-      },
-      h('span', {
-        key: 'tagvalue', 'data-sb-tag-value': model.state.tag,
-        style: { fontVariantNumeric: 'tabular-nums', letterSpacing: '.1px' },
-      }, model.state.tag))
-
+        key: 'tag', title: '当前盘面的内容指纹；编辑后自动更新。点右侧按钮插入 tag 并保存盘面快照',
+        style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto', padding: '1px 8px', borderRadius: '999px', background: '#eaf2ff', border: '1px solid rgba(16,85,194,.24)', color: '#0f4fa8', fontWeight: 700, whiteSpace: 'nowrap' },
+      }, h('span', { key: 'tagvalue', 'data-sb-tag-value': model.state.tag, style: { fontVariantNumeric: 'tabular-nums', letterSpacing: '.1px' } }, model.state.tag))
       return h('div', {
-        key: 'meta',
-        'data-sb-meta': '',
-        'data-sb-meta-mode': hideTag ? 'sidebar' : 'card',
-        style: {
-          display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: large ? '5px 8px' : '5px 8px',
-          width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: large ? '6px 10px' : '5px 8px',
-          borderRadius: '10px', border: '1px solid rgba(16,85,194,.20)', background: 'rgba(16,85,194,.045)',
-          color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500,
-          lineHeight: 1.5, minWidth: 0,
-        },
+        key: 'meta', 'data-sb-meta': '', 'data-sb-meta-mode': hideTag ? 'sidebar' : 'card',
+        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 8px', width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: large ? '6px 10px' : '5px 8px', borderRadius: '10px', border: '1px solid rgba(16,85,194,.20)', background: 'rgba(16,85,194,.045)', color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500, lineHeight: 1.5, minWidth: 0 },
       },
-      idChip,
+      h('span', { key: 'id', 'data-sb-id': '', title: '题目编号', style: { display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px', background: '#eaf2ff', border: '1px solid rgba(16,85,194,.22)', color: '#0f4fa8', fontSize: large ? '13px' : '12px', fontWeight: 750, lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '编号 ' + model.id),
       h('span', {
-        key: 'taggroup',
-        'data-sb-tag-group': '',
-        style: hideTag ? {
-          display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px',
-          justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0,
-        } : {
-          display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px',
-          justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0,
-        },
-      }, editedChip, tagChip, tagButtons),
-      hideTag ? null : h('span', {
-        key: 'feedback',
-        'data-sb-tag-feedback': '',
-        role: 'status',
-        'aria-live': 'polite',
-        style: {
-          flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0',
-          color: feedback.ok ? '#1c7a4d' : '#b23a30',
-        },
-      }, feedback.text))
+        key: 'taggroup', 'data-sb-tag-group': '',
+        style: hideTag
+          ? { display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px', justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0 }
+          : { display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0 },
+      },
+      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「恢复原盘」可还原', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+      tagChip, buttons),
+      hideTag ? null : h('span', { key: 'feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0', color: feedback.ok ? '#1c7a4d' : '#b23a30' } }, feedback.text))
     }
 
-    /* -------------------------------------------------------------- toolbar */
+
+    const PILL = { borderRadius: '999px', fontFamily: 'inherit', fontWeight: 650, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }
 
     function renderEditorToolbar(props) {
       const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
-      // Right-sidebar layout: fixed-height rows (so switching tools/selection never
-      // resizes the board) and larger controls when the pane is wide / on desktop.
-      const sidebarLayout = Boolean(props.sidebarLayout)
+      const sidebar = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
-      // Mobile (compact) option buttons are bigger and wrap into a fixed
-      // two-row grid: digits/candidates 1-5 / 6-9+清除, colours 5 or 6 per row,
-      // borders 2×2. The grid height is fixed across tools so switching modes
-      // never resizes the board.
+      // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
+      // grid (digit/candidate 5 cols, colours 5/6, borders 2×2). Rows keep fixed
+      // heights so switching tools/selection never resizes the board.
       const rowOption = large ? 36 : 40
-      const optionAreaH = large ? rowOption : rowOption * 2 + 6
+      const optionAreaH = large ? 36 : 86
       const rowTabs = large ? 32 : 26
       const rowInfo = large ? 32 : 26
       const rowNote = large ? 18 : 16
-      const selCells = Array.isArray(props.selectedCells) ? props.selectedCells : (selected ? [selected] : [])
-      const selCount = selCells.length
+      const cells = Array.isArray(props.selectedCells) && props.selectedCells.length ? props.selectedCells : (selected ? [selected] : [])
+      const selCount = cells.length
       const multi = selCount > 1
       const index = selected ? cellIndexOf(selected) : -1
       const value = selected ? editor.values[selected] : undefined
-      const cands = selected && editor.candidates[selected] ? editor.candidates[selected] : []
+      const cands = (selected && editor.candidates[selected]) || []
+      const hasVal = (c) => editor.values[c] !== undefined
+      const hasCands = (c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0
+      const anyValue = cells.some(hasVal)
+      const anyCands = cells.some(hasCands)
+      const colorOf = (c) => { const i = cellIndexOf(c); return i >= 0 ? (editor.fills[i] || '') : '' }
       const colorLabel = index >= 0 ? (editor.fills[index] || '') : ''
-      const colorName = colorLabel === '' ? '' : ((colorOptions.find((option) => option.key === colorLabel) || {}).name || colorLabel)
-      const colorForCell = (cell) => {
-        const i = cellIndexOf(cell)
-        return i >= 0 ? (editor.fills[i] || '') : ''
-      }
-      const hasValueForCell = (cell) => Boolean(editor.values && editor.values[cell] !== undefined)
-      const hasCandsForCell = (cell) => Boolean(editor.candidates && Array.isArray(editor.candidates[cell]) && editor.candidates[cell].length > 0)
-      const anyValue = selCells.some(hasValueForCell)
-      const anyCands = selCells.some(hasCandsForCell)
-      let selectedText = '未选格'
-      if (selected) {
-        let what = '空'
-        if (value !== undefined) what = '= ' + String(value)
-        else if (cands.length > 0) what = '候选 ' + cands.join(' ')
-        else if (colorName !== '') what = colorName
-        selectedText = multi ? ('已选 ' + String(selCount) + ' 格 · ' + selected) : (selected + ' · ' + what)
-      }
+      const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
+      const selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
+        : selected + ' · ' + (value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
+      const isOn = (flag) => ({ border: '1px solid ' + (flag ? '#0f4fa8' : 'rgba(16,85,194,.25)'), background: flag ? '#0f4fa8' : '#ffffff', color: flag ? '#ffffff' : '#0f4fa8' })
 
-      const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', {
-        key: 'tab:' + key,
-        type: 'button',
-        'data-sb-tool': key,
-        'aria-pressed': mode === key,
-        'aria-keyshortcuts': shortcut,
-        title: label + '（快捷键 ' + shortcut + '）',
-        onClick: () => onMode(key),
-        style: sidebarLayout ? {
-          height: rowTabs + 'px', padding: large ? '0 13px' : '0 9px', borderRadius: '999px', fontFamily: 'inherit',
-          fontSize: large ? '13px' : '11.5px', fontWeight: 650, lineHeight: 1, cursor: 'pointer', whiteSpace: 'nowrap',
-          display: 'inline-flex', alignItems: 'center', flex: '0 0 auto', boxSizing: 'border-box',
-          border: mode === key ? '1px solid #0f4fa8' : '1px solid rgba(16,85,194,.25)',
-          background: mode === key ? '#0f4fa8' : '#ffffff',
-          color: mode === key ? '#ffffff' : '#0f4fa8',
-        } : {
-          padding: '3px 9px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '11.5px',
-          fontWeight: 650, lineHeight: 1.5, cursor: 'pointer', whiteSpace: 'nowrap',
-          border: mode === key ? '1px solid #0f4fa8' : '1px solid rgba(16,85,194,.25)',
-          background: mode === key ? '#0f4fa8' : '#ffffff',
-          color: mode === key ? '#ffffff' : '#0f4fa8',
-        },
-      }, label))
+      const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', Object.assign({
+        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
+        'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
+      }, { style: Object.assign({}, PILL, sidebar
+        ? { height: rowTabs + 'px', padding: large ? '0 13px' : '0 9px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
+        : { padding: '3px 9px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label))
 
       const reset = h('button', {
-        key: 'reset',
-        type: 'button',
-        'data-sb-reset': '',
-        disabled: !edited,
-        onClick: onReset,
+        key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !edited, onClick: onReset,
         title: edited ? '恢复卡片原始盘面（放弃当前修改；需再点一次确认）' : '当前没有修改',
-        style: sidebarLayout ? {
-          height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', borderRadius: '999px', fontFamily: 'inherit',
-          fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, cursor: edited ? 'pointer' : 'default',
-          whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', flex: '0 0 auto', boxSizing: 'border-box',
-          border: '1px solid ' + (resetArmed ? 'rgba(178,58,48,.55)' : 'rgba(127,127,127,.28)'),
-          background: resetArmed ? 'rgba(178,58,48,.08)' : '#ffffff',
-          color: resetArmed ? '#b23a30' : '#5f6b7c', opacity: edited ? 1 : 0.45,
-        } : {
-          padding: '3px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '11px',
-          fontWeight: 600, lineHeight: 1.5, cursor: edited ? 'pointer' : 'default', whiteSpace: 'nowrap',
-          border: '1px solid ' + (resetArmed ? 'rgba(178,58,48,.55)' : 'rgba(127,127,127,.28)'),
-          background: resetArmed ? 'rgba(178,58,48,.08)' : '#ffffff',
-          color: resetArmed ? '#b23a30' : '#5f6b7c', opacity: edited ? 1 : 0.45,
-        },
+        style: Object.assign({}, PILL, sidebar
+          ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 }
+          : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 },
+        { border: '1px solid ' + (resetArmed ? 'rgba(178,58,48,.55)' : 'rgba(127,127,127,.28)'), background: resetArmed ? 'rgba(178,58,48,.08)' : '#ffffff', color: resetArmed ? '#b23a30' : '#5f6b7c' }),
       }, resetArmed ? '再点一次恢复' : '恢复原盘')
 
-      const optionStyle = sidebarLayout ? {
-        flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%',
-        minWidth: 0, maxWidth: large ? '52px' : 'none',
-        height: rowOption + 'px', padding: 0, boxSizing: 'border-box',
-        borderRadius: large ? '9px' : '10px', fontFamily: 'inherit',
-        fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1,
-        textAlign: 'center', cursor: 'pointer', background: '#ffffff', color: '#1b2230',
-        border: '1px solid rgba(127,127,127,.28)', whiteSpace: 'nowrap', overflow: 'hidden',
-      } : {
-        minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontFamily: 'inherit',
-        fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center',
-        cursor: 'pointer', background: '#ffffff', color: '#1b2230',
-        border: '1px solid rgba(127,127,127,.28)',
-      }
+      const optionBase = Object.assign({}, PILL, sidebar
+        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: '#ffffff', color: '#1b2230', border: '1px solid rgba(127,127,127,.28)', overflow: 'hidden' }
+        : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: '#ffffff', color: '#1b2230', border: '1px solid rgba(127,127,127,.28)' })
       const option = (label, key, active, disabled, onClick, title) => h('button', {
-        key: 'opt:' + key,
-        type: 'button',
-        'data-sb-option': key,
-        'aria-pressed': active === undefined ? undefined : Boolean(active),
-        disabled: Boolean(disabled),
-        onClick,
-        title: title || undefined,
-        style: Object.assign({}, optionStyle, {
-          background: active ? '#0f4fa8' : '#ffffff',
-          color: active ? '#ffffff' : '#1b2230',
-          borderColor: active ? '#0f4fa8' : 'rgba(127,127,127,.28)',
-          opacity: disabled ? 0.38 : 1,
-          cursor: disabled ? 'default' : 'pointer',
-        }),
+        key: 'opt:' + key, type: 'button', 'data-sb-option': key, 'aria-pressed': active === undefined ? undefined : Boolean(active),
+        disabled: Boolean(disabled), onClick, title: title || undefined,
+        style: Object.assign({}, optionBase, { background: active ? '#0f4fa8' : '#ffffff', color: active ? '#ffffff' : '#1b2230', borderColor: active ? '#0f4fa8' : 'rgba(127,127,127,.28)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
       }, label)
       const clearButton = (label, key, disabled, onClick) => h('button', {
-        key: 'opt:' + key,
-        type: 'button',
-        'data-sb-option': key,
-        disabled: Boolean(disabled),
-        onClick,
-        style: Object.assign({}, optionStyle, sidebarLayout ? {
-          minWidth: '0', maxWidth: large ? '56px' : 'none', padding: 0, fontSize: large ? '13px' : '13px', fontWeight: 650,
-          color: '#5f6b7c', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer',
-        } : {
-          minWidth: '0', padding: '4px 6px', fontSize: '11.5px', fontWeight: 600,
-          color: '#5f6b7c', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer',
-        }),
+        key: 'opt:' + key, type: 'button', 'data-sb-option': key, disabled: Boolean(disabled), onClick,
+        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, fontSize: sidebar ? '13px' : '11.5px', fontWeight: sidebar ? 650 : 600, color: '#5f6b7c', opacity: disabled ? 0.38 : 1 }),
       }, label)
 
-      // The option buttons are ALWAYS shown (even with no selected cell or with
-      // a 填数 digit in the selected cell) — no "点盘面选一格" / "该格已有数字"
-      // hint states. Actions without a selection are simply no-ops; in 候选 mode
-      // 清空 deletes candidates and/or the 填数 digit, and a candidate digit on a
-      // filled cell converts it to that candidate.
+      // Option buttons are always shown (no "点盘面选一格"/"该格已有数字" hint
+      // states). Without a selection actions are no-ops; in 候选 mode 清空 also
+      // deletes a 填数 digit and a candidate digit converts a fill to candidate.
       let options = null
       let note = ''
       if (mode === 'digit') {
-        options = []
-        for (let digit = 1; digit <= 9; digit += 1) {
-          const active = multi ? selCells.every((c) => editor.values && editor.values[c] === digit) : value === digit
-          options.push(option(String(digit), 'digit:' + String(digit), active, false,
-            () => onAction({ type: 'fill', digit }), '填入 ' + String(digit)))
-        }
+        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'digit:' + d, multi ? cells.every((c) => editor.values[c] === d) : value === d, false, () => onAction({ type: 'fill', digit: d }), '填入 ' + d) })
         options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' })))
       } else if (mode === 'candidate') {
-        options = []
-        for (let digit = 1; digit <= 9; digit += 1) {
-          const active = multi
-            ? selCells.every((c) => Boolean(editor.candidates && Array.isArray(editor.candidates[c]) && editor.candidates[c].indexOf(digit) >= 0))
-            : cands.indexOf(digit) >= 0
-          options.push(option(String(digit), 'candidate:' + String(digit), active, false,
-            () => onAction({ type: 'candidate', digit }), '切换候选 ' + String(digit)))
-        }
+        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'candidate:' + d, multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0, false, () => onAction({ type: 'candidate', digit: d }), '切换候选 ' + d) })
         options.push(clearButton('清空', 'candidate:clear', !selected || (!anyValue && !anyCands), () => onAction({ type: 'clearCandidates' })))
       } else if (mode === 'color') {
-        if (colorOptions.length === 0) {
-          note = '这张卡没有可用的颜色'
-        } else {
-          options = colorOptions.map((entry) => h('button', {
-            key: 'opt:color:' + entry.key,
-            type: 'button',
-            'data-sb-option': 'color:' + entry.key,
-            'aria-pressed': multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key,
-            'aria-label': '填充颜色 ' + entry.name,
-            title: '填充颜色 ' + entry.name,
-            onClick: () => onAction({ type: 'color', label: entry.key }),
-            style: sidebarLayout ? {
-              flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none',
-              height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer',
-              background: entry.hex,
-              border: (multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key) ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
-              boxSizing: 'border-box',
-            } : {
-              width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer',
-              background: entry.hex,
-              border: (multi ? selCells.every((c) => colorForCell(c) === entry.key) : colorLabel === entry.key) ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)',
-              boxSizing: 'border-box',
-            },
-          }))
+        if (colorOptions.length === 0) note = '这张卡没有可用的颜色'
+        else {
+          options = colorOptions.map((entry) => {
+            const on = multi ? cells.every((c) => colorOf(c) === entry.key) : colorLabel === entry.key
+            return h('button', {
+              key: 'opt:color:' + entry.key, type: 'button', 'data-sb-option': 'color:' + entry.key, 'aria-pressed': on,
+              'aria-label': '填充颜色 ' + entry.name, title: '填充颜色 ' + entry.name, onClick: () => onAction({ type: 'color', label: entry.key }),
+              style: sidebar
+                ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: entry.hex, border: on ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)', boxSizing: 'border-box' }
+                : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: entry.hex, border: on ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)', boxSizing: 'border-box' },
+            })
+          })
           options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' })))
         }
       } else if (mode === 'border') {
-        options = []
-        const sides = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']]
-        sides.forEach(([side, label]) => {
+        options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
-          const edgeKey = other === null ? null : edgeKeyForCells(index, cellIndexOf(other))
-          let active
-          let disabled
+          let active, disabled
           if (multi) {
-            const withEdge = selCells.filter((c) => neighborFor(c, side) !== null)
+            const withEdge = cells.filter((c) => neighborFor(c, side) !== null)
             disabled = withEdge.length === 0
-            active = withEdge.length > 0 && withEdge.every((c) => {
-              const o = neighborFor(c, side)
-              return editor.borders.indexOf(edgeKeyForCells(cellIndexOf(c), cellIndexOf(o))) >= 0
-            })
+            active = withEdge.length > 0 && withEdge.every((c) => editor.borders.indexOf(edgeKeyForCells(cellIndexOf(c), cellIndexOf(neighborFor(c, side)))) >= 0)
           } else {
             disabled = other === null
-            active = edgeKey !== null && editor.borders.indexOf(edgeKey) >= 0
+            active = other !== null && editor.borders.indexOf(edgeKeyForCells(index, cellIndexOf(other))) >= 0
           }
-          options.push(option(label, 'border:' + side, active, disabled,
-            () => onAction({ type: 'border', side }),
-            disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）'))
+          return option(label, 'border:' + side, active, disabled, () => onAction({ type: 'border', side }), disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）')
         })
         note = '选一格，再点方向切换该侧的边界'
       }
 
-      // Options (digits / directions / colours) sit ABOVE the function tabs.
-      if (sidebarLayout) {
-        // Fixed-height rows: row 1 options/hint, row 2 tool tabs, row 3 selected
-        // info + reset, row 4 note. The four rows have constant heights for a
-        // given wide/narrow mode, so switching tools or selection never changes
-        // the toolbar height — and therefore never resizes the board above it.
-        const optionCols = !large && options !== null
-          ? (options.length <= 4 ? 2 : (options.length > 10 ? 6 : 5))
-          : 0
+      const toolbarBox = { marginTop: '8px', padding: '7px 8px', borderRadius: '10px', background: 'rgba(16,85,194,.04)', border: '1px solid rgba(16,85,194,.16)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
+      if (sidebar) {
+        const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
         const optionRow = h('div', {
-          key: 'options',
-          'data-sb-options': '',
-          'data-sb-options-cols': options !== null ? String(optionCols) : '0',
-          style: large ? {
-            display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden',
-            height: optionAreaH + 'px', gap: '5px', minWidth: 0,
-          } : {
-            display: options !== null ? 'grid' : 'flex',
-            gridTemplateColumns: options !== null ? 'repeat(' + String(optionCols) + ', minmax(0, 1fr))' : undefined,
-            gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center',
-            justifyItems: 'stretch', overflow: 'hidden',
-            height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0,
-          },
-        }, options !== null
-          ? options
-          : h('span', {
-            'data-sb-tool-hint': '',
-            style: {
-              display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px',
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-              fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY,
-            },
-          }, note))
-        const tabsRow = h('div', {
-          key: 'tabs',
-          'data-sb-tabs': '',
-          style: {
-            display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden',
-            height: rowTabs + 'px', marginTop: '6px', gap: '4px',
-          },
-        }, tabs)
-        const infoRow = h('div', {
-          key: 'info',
-          'data-sb-toolbar-info': '',
-          style: {
-            display: 'flex', alignItems: 'center', overflow: 'hidden',
-            height: rowInfo + 'px', marginTop: '6px', gap: '6px',
-          },
-        },
-        h('span', {
-          key: 'selected',
-          'data-sb-selected': selected || '',
-          'data-sb-selected-count': String(selCount),
-          'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false',
-          style: {
-            flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY,
-            fontVariantNumeric: 'tabular-nums',
-          },
-        }, selectedText),
-        reset)
-        // The note row is always populated: tag feedback (record/analyze/hint)
-        // takes priority, otherwise the tool note or a short shortcut hint.
-        // Keeping it one fixed-height line means feedback never adds an empty
-        // row to the topbar and never resizes the board.
+          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols),
+          style: large
+            ? { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: optionAreaH + 'px', gap: '5px', minWidth: 0 }
+            : { display: options ? 'grid' : 'flex', gridTemplateColumns: options ? 'repeat(' + optionCols + ', minmax(0, 1fr))' : undefined, gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center', justifyItems: 'stretch', overflow: 'hidden', height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0 },
+        }, options || h('span', { 'data-sb-tool-hint': '', style: { display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY } }, note))
+        const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: rowTabs + 'px', marginTop: '6px', gap: '4px' } }, tabs)
+        const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
+          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const shortcutHint = '快捷键 Q/W/E/R 切工具' + (selected ? ' · 1–9 等同点选数字' : '')
-        const noteText = fb ? '' : (options !== null ? (note || shortcutHint) : shortcutHint)
-        const noteRow = h('div', {
-          key: 'note',
-          'data-sb-toolbar-note': '',
-          style: {
-            height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px',
-            lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden',
-            textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          },
-        },
-        h('span', {
-          key: 'tag-feedback',
-          'data-sb-tag-feedback': '',
-          role: 'status',
-          'aria-live': 'polite',
-          style: fb ? { color: fb.ok ? '#1c7a4d' : '#b23a30', fontWeight: 600 } : { display: 'none' },
-        }, fb ? fb.text : ''),
-        fb ? null : noteText)
-        return h('div', {
-          key: 'toolbar',
-          'data-sb-toolbar': '',
-          'data-sb-toolbar-layout': 'sidebar',
-          'data-sb-toolbar-size': large ? 'large' : 'small',
-          role: 'toolbar',
-          'aria-label': '盘面编辑工具',
-          style: {
-            marginTop: '8px', padding: '7px 8px', borderRadius: '10px',
-            background: 'rgba(16,85,194,.04)', border: '1px solid rgba(16,85,194,.16)',
-            fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, flex: '0 0 auto',
-            boxSizing: 'border-box',
-          },
-        }, optionRow, tabsRow, infoRow, noteRow)
+        const hint = '快捷键 Q/W/E/R 切工具' + (selected ? ' · 1–9 等同点选数字' : '')
+        const noteText = fb ? '' : (options ? (note || hint) : hint)
+        const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+          h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? '#1c7a4d' : '#b23a30', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
+          fb ? null : noteText)
+        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
       }
 
-      const optionsRow = options !== null
-        ? h('div', { key: 'options', 'data-sb-options': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' } }, options)
-        : h('div', { key: 'options', 'data-sb-options': '', 'data-sb-tool-hint': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: TEXT_SECONDARY } },
-          h('span', null, note))
+      const optionsRow = h('div', Object.assign({ key: 'options', 'data-sb-options': '', style: options ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' } : { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: TEXT_SECONDARY } }, options ? {} : { 'data-sb-tool-hint': '' }), options || h('span', null, note))
       const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', marginTop: '6px' } },
         tabs,
-        h('span', {
-          key: 'selected',
-          'data-sb-selected': selected || '',
-          'data-sb-selected-count': String(selCount),
-          'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false',
-          style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-        }, selectedText),
+        h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
         reset)
-
-      return h('div', {
-        key: 'toolbar',
-        'data-sb-toolbar': '',
-        role: 'toolbar',
-        'aria-label': '盘面编辑工具',
-        style: {
-          marginTop: '8px', padding: '7px 8px', borderRadius: '10px',
-          background: 'rgba(16,85,194,.04)', border: '1px solid rgba(16,85,194,.16)',
-          fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0,
-        },
-      },
-      optionsRow,
-      tabsRow,
-      note !== '' && options !== null ? h('div', { key: 'note', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
+      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
     }
 
-    /* ------------------------------------------------------------- drafts */
 
     function draftKey(model, sessionId, scope) {
       return DRAFT_PREFIX + (scope ? String(scope) + ':' : '') + String(sessionId || 'local') + ':' + model.state.stateId
@@ -1873,7 +1387,6 @@ window.__ModuleLoader__.load({
       return body
     }
 
-    /* --------------------------------------------------------- sticky pin */
 
     /** Visible scrollport for the transcript: nearest scrolling ancestor, else window. */
     function scrollViewportFor(root) {
@@ -1900,24 +1413,14 @@ window.__ModuleLoader__.load({
       return cards.length > 0 && cards[cards.length - 1] === root
     }
 
-    /**
-     * Exact style of the mobile DSH sidebar toggle (remote-web-ui "whale"
-     * button, #dshRemoteWhale): 34×34, 10px radius, module-platform fill,
-     * 1px border-l2, primary label colour, 0 1px 6px rgba(0,0,0,.25) shadow,
-     * active opacity .72, touch-action none. Both the expanded panel's collapse
-     * button and the collapsed floating button use this identical class.
-     */
+    /** Exact mobile DSH whale-button style (#dshRemoteWhale): 34×34, 10px radius, 1px border-l2, 0 1px 6px shadow, active .72. */
     const PIN_BUTTON_CSS = [
       '.sb-pin-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;padding:0;margin:0;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:10px;background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-card-fill,#ffffff));color:var(--dsw-alias-label-primary,#1b2230);cursor:pointer;font-family:inherit;line-height:1;box-shadow:0 1px 6px rgba(0,0,0,.25);appearance:none;-webkit-appearance:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}',
       '.sb-pin-btn:active{opacity:.72}',
       '.sb-pin-btn svg{width:20px;height:20px;display:block}',
     ].join('')
 
-    /**
-     * Sudoku plugin icon in the mobile whale button's solid currentColor
-     * style: a filled 20×20 rounded tile with a 3×3 grid of cutout cells
-     * (evenodd), reading as a solid Sudoku board tile at phone size.
-     */
+    /** Solid currentColor Sudoku tile icon (20×20 rounded tile with 3×3 cutouts, evenodd). */
     function renderSudokuPluginIcon() {
       const rr = (x, y, w, h, radius) => 'M' + (x + radius) + ' ' + y
         + 'H' + (x + w - radius) + 'Q' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + radius)
@@ -1945,128 +1448,36 @@ window.__ModuleLoader__.load({
       } catch { /* best-effort */ }
     }
 
-    /**
-     * Expanded pinned board: the same editable Sudoku board (tap a cell to
-     * select, toolbar below) rendered in the top layer portal. The top-right
-     * whale-style button sits at the overlay's exact top-right corner so
-     * collapsing replaces it with the floating button at the very same spot
-     * (no jump); the button itself is also a drag handle (click without drag
-     * collapses). Three tag buttons (记录/分析/提示) stay directly visible;
-     * zoom controls scale the panel.
-     */
+    /** Expanded pinned overlay: editable board + in-place toolbar, direct 记录/分析/提示 + zoom, collapse button at the exact top-right spot (and drag handle). */
     function renderPinnedBoard(model, opts) {
       const pin = opts.pin
       const feedback = opts.feedback || { text: '', ok: true }
       const busy = opts.busy || ''
       const zoom = clampPinZoom(opts.zoom === undefined ? 1 : opts.zoom)
-      const pinSelectedCells = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selected ? [opts.selected] : [])
-      const toolbar = opts.editing && pinSelectedCells.length > 0
+      const selCells = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selected ? [opts.selected] : [])
+      const toolbar = opts.editing && selCells.length > 0
         ? renderEditorToolbar({
-          editor: opts.editor,
-          selected: opts.selected,
-          selectedCells: pinSelectedCells,
-          multiMode: opts.multiMode,
-          mode: opts.mode,
-          edited: opts.edited,
-          resetArmed: opts.resetArmed,
-          colorOptions: opts.colorOptions,
-          onMode: opts.onMode,
-          onAction: opts.onAction,
-          onReset: opts.onReset,
+          editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
+          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions,
+          onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
         : null
-      const actionButtons = PURPOSE_KEYS.map((purpose) => {
-        const info = PURPOSES[purpose]
-        const ref = tagRefFor(model.id, model.state.stateId, purpose)
-        return h('button', {
-          key: 'pin-action:' + purpose,
-          type: 'button',
-          'data-sb-pin-action': purpose,
-          disabled: busy !== '',
-          onClick: () => opts.onTag(purpose),
-          title: info.hint + ' → ' + ref,
-          'aria-label': info.hint + '，插入 ' + ref,
-          style: {
-            height: '22px', padding: '0 8px', borderRadius: '999px',
-            border: '1px solid rgba(16,85,194,.28)', background: '#ffffff',
-            color: '#0f4fa8', fontFamily: 'inherit', fontSize: '11.5px',
-            fontWeight: 650, lineHeight: 1, cursor: busy !== '' ? 'default' : 'pointer',
-            opacity: busy !== '' && busy !== purpose ? 0.5 : 1, whiteSpace: 'nowrap',
-            touchAction: 'manipulation',
-          },
-        }, busy === purpose ? '…' : info.label)
-      })
-      const zoomButton = (label, direction, aria, onClick) => h('button', {
-        key: 'pin-zoom:' + direction,
-        type: 'button',
-        ['data-sb-pin-zoom-' + direction]: '',
-        'aria-label': aria,
-        title: aria,
-        onClick,
-        style: {
-          width: '24px', height: '24px', minWidth: '24px', padding: 0, border: '0',
-          borderRadius: '7px', background: 'transparent', color: '#5f6b7c',
-          fontFamily: 'inherit', fontSize: '16px', fontWeight: 600, lineHeight: 1,
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          cursor: 'pointer', touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent',
-        },
+      const zoomBtn = (label, direction, aria, onClick) => h('button', {
+        key: 'pin-zoom:' + direction, type: 'button', ['data-sb-pin-zoom-' + direction]: '', 'aria-label': aria, title: aria, onClick,
+        style: { width: '24px', height: '24px', minWidth: '24px', padding: 0, border: '0', borderRadius: '7px', background: 'transparent', color: '#5f6b7c', fontFamily: 'inherit', fontSize: '16px', fontWeight: 600, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' },
       }, label)
-      const tagBar = h('div', {
-        key: 'actions',
-        'data-sb-pin-actions': '',
-        style: {
-          position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap',
-          gap: '4px', marginTop: '6px', padding: '0 2px',
-        },
-      },
-      h('div', {
-        key: 'left',
-        style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', flex: '1 1 auto', minWidth: 0 },
-      },
-      opts.edited ? h('span', {
-        key: 'edited',
-        'data-sb-pin-edited': '',
-        style: {
-          display: 'inline-block', padding: '0 6px', borderRadius: '999px',
-          background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: '11px',
-          fontWeight: 700, lineHeight: 1.7, whiteSpace: 'nowrap', flex: '0 0 auto',
-        },
-      }, '已改') : null,
-      actionButtons),
-      h('div', {
-        key: 'right',
-        style: { display: 'flex', alignItems: 'center', gap: '1px', flex: '0 0 auto' },
-      },
-      zoomButton('−', 'out', '缩小浮层', opts.onZoomOut),
-      h('span', {
-        'data-sb-pin-zoom': '',
-        'aria-live': 'polite',
-        style: {
-          minWidth: '30px', textAlign: 'center', fontSize: '10.5px', lineHeight: 1,
-          color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
-        },
-      }, String(Math.round(zoom * 100)) + '%'),
-      zoomButton('+', 'in', '放大浮层', opts.onZoomIn)),
-      feedback.text ? h('span', {
-        key: 'feedback',
-        'data-sb-pin-feedback': '',
-        role: 'status',
-        'aria-live': 'polite',
-        style: {
-          flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4,
-          color: feedback.ok ? '#1c7a4d' : '#b23a30',
-        },
-      }, feedback.text) : null)
+      const tagBar = h('div', { key: 'actions', 'data-sb-pin-actions': '', style: { position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', marginTop: '6px', padding: '0 2px' } },
+        h('div', { key: 'left', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
+          opts.edited ? h('span', { key: 'edited', 'data-sb-pin-edited': '', style: { display: 'inline-block', padding: '0 6px', borderRadius: '999px', background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: '11px', fontWeight: 700, lineHeight: 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+          PURPOSE_KEYS.map((purpose) => tagButton(purpose, model, { variant: 'pin', busy, onTag: opts.onTag }))),
+        h('div', { key: 'right', style: { display: 'flex', alignItems: 'center', gap: '1px', flex: '0 0 auto' } },
+          zoomBtn('−', 'out', '缩小浮层', opts.onZoomOut),
+          h('span', { 'data-sb-pin-zoom': '', 'aria-live': 'polite', style: { minWidth: '30px', textAlign: 'center', fontSize: '10.5px', lineHeight: 1, color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } }, String(Math.round(zoom * 100)) + '%'),
+          zoomBtn('+', 'in', '放大浮层', opts.onZoomIn)),
+        feedback.text ? h('span', { key: 'feedback', 'data-sb-pin-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, color: feedback.ok ? '#1c7a4d' : '#b23a30' } }, feedback.text) : null)
       return h('div', {
-        'data-sb-pin': '',
-        role: 'region',
-        'aria-label': '置顶盘面',
-        style: {
-          position: 'fixed', top: String(pin.top) + 'px', left: String(pin.left) + 'px',
-          width: String(pin.width) + 'px', zIndex: PIN_Z_INDEX, fontFamily: 'inherit',
-          color: TEXT_PRIMARY, boxSizing: 'border-box',
-          userSelect: 'none', WebkitUserSelect: 'none',
-        },
+        'data-sb-pin': '', role: 'region', 'aria-label': '置顶盘面',
+        style: { position: 'fixed', top: String(pin.top) + 'px', left: String(pin.left) + 'px', width: String(pin.width) + 'px', zIndex: PIN_Z_INDEX, fontFamily: 'inherit', color: TEXT_PRIMARY, boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none' },
       },
       h('div', {
         key: 'frame',
@@ -2075,37 +1486,18 @@ window.__ModuleLoader__.load({
           try { onButton = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('button')) } catch { onButton = false }
           if (!onButton && opts.onDragStart) opts.onDragStart(event)
         },
-        style: {
-          position: 'relative', background: CARD_BG, border: '1px solid rgba(16,85,194,.38)',
-          borderRadius: '13px', boxShadow: '0 12px 30px rgba(15,23,42,.24), 0 2px 6px rgba(15,23,42,.10)',
-          padding: '4px', boxSizing: 'border-box', touchAction: 'none',
-        },
+        style: { position: 'relative', background: CARD_BG, border: '1px solid rgba(16,85,194,.38)', borderRadius: '13px', boxShadow: '0 12px 30px rgba(15,23,42,.24), 0 2px 6px rgba(15,23,42,.10)', padding: '4px', boxSizing: 'border-box', touchAction: 'none' },
       },
       h('div', {
-        key: 'board',
-        'data-sb-pin-board': '',
-        role: 'group',
-        'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
+        key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
-        style: {
-          background: '#ffffff', borderRadius: '9px', border: '1px solid rgba(22,34,54,.10)',
-          padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none',
-        },
-      }, renderBoardSvg(model, {
-        selectedCells: opts.editing ? pinSelectedCells : [],
-        onSelectCell: opts.onSelectCell,
-        onCellPointerDown: opts.onCellPointerDown,
-      })),
-      toolbar,
-      tagBar),
-      // Exact top-right corner of the overlay: identical position to the
-      // collapsed floating button (anchor = top-right), so collapse/expand
-      // never moves the button. Also a drag handle for the expanded panel.
+        style: { background: '#ffffff', borderRadius: '9px', border: '1px solid rgba(22,34,54,.10)', padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown })),
+      toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
         'aria-label': '收起盘面', title: '收起盘面（缩成同一位置的悬浮按钮；按住可拖动浮层）',
-        onPointerDown: (event) => { if (opts.onDragStart) opts.onDragStart(event) },
-        onClick: opts.onCollapse,
+        onPointerDown: (event) => { if (opts.onDragStart) opts.onDragStart(event) }, onClick: opts.onCollapse,
         style: { position: 'absolute', top: 0, right: 0, zIndex: 3 },
       }, renderSudokuPluginIcon()))
     }
@@ -2113,16 +1505,9 @@ window.__ModuleLoader__.load({
     /** Collapsed pin: one small DSH-style floating icon button at the pinned board's top-right; click to expand. */
     function renderPinnedMini(model, opts) {
       const pin = opts.pin
-      const size = PIN_MINI_SIZE
       return h('div', {
-        'data-sb-pin-mini': '',
-        role: 'region',
-        'aria-label': '置顶盘面（已收起）',
-        style: {
-          position: 'fixed', top: String(pin.miniTop) + 'px', left: String(pin.miniLeft) + 'px',
-          width: size + 'px', height: size + 'px', zIndex: PIN_Z_INDEX, fontFamily: 'inherit',
-          color: TEXT_PRIMARY, boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none',
-        },
+        'data-sb-pin-mini': '', role: 'region', 'aria-label': '置顶盘面（已收起）',
+        style: { position: 'fixed', top: String(pin.miniTop) + 'px', left: String(pin.miniLeft) + 'px', width: PIN_MINI_SIZE + 'px', height: PIN_MINI_SIZE + 'px', zIndex: PIN_Z_INDEX, fontFamily: 'inherit', color: TEXT_PRIMARY, boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none' },
       }, h('button', {
         type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-expand': '',
         'aria-label': '展开盘面', title: '展开盘面（' + model.id + ' · 置顶盘面；按住拖动可移动）',
@@ -2130,48 +1515,26 @@ window.__ModuleLoader__.load({
       }, renderSudokuPluginIcon()))
     }
 
-    /* ------------------------------------------------------------ card */
 
     function BoardFence(props) {
-      const streaming = Boolean(props && props.streaming)
-      if (streaming) return props.children === undefined ? null : props.children
-
-      const codeText = props && typeof props.code === 'string'
-        ? props.code
-        : (props && props.code !== undefined && props.code !== null ? String(props.code) : '')
+      if (props && props.streaming) return props.children === undefined ? null : props.children
+      const codeText = props && typeof props.code === 'string' ? props.code : (props && props.code !== undefined && props.code !== null ? String(props.code) : '')
       let model
       try {
         model = parseSpec(codeText)
       } catch (error) {
         const message = error && error.message ? error.message : String(error)
-        return h('figure', {
-          style: {
-            margin: '0 auto', padding: '12px 14px', maxWidth: '600px', width: '100%',
-            boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + CARD_BORDER,
-            borderRadius: '14px', color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left',
-          },
-        },
-        h('div', { role: 'alert' },
-          h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, 'sudoku-board 数据格式有误 / invalid card data'),
-          h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, message)),
-        h('pre', {
-          style: {
-            margin: '8px 0 0', padding: '8px 10px', background: 'rgba(127,127,127,.10)',
-            borderRadius: '8px', fontSize: '11.5px', lineHeight: 1.5, overflowX: 'auto',
-            overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '160px',
-            color: TEXT_SECONDARY,
-          },
-        }, codeText))
+        return h('figure', { style: { margin: '0 auto', padding: '12px 14px', maxWidth: '600px', width: '100%', boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + CARD_BORDER, borderRadius: '14px', color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left' } },
+          h('div', { role: 'alert' },
+            h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, 'sudoku-board 数据格式有误 / invalid card data'),
+            h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, message)),
+          h('pre', { style: { margin: '8px 0 0', padding: '8px 10px', background: 'rgba(127,127,127,.10)', borderRadius: '8px', fontSize: '11.5px', lineHeight: 1.5, overflowX: 'auto', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '160px', color: TEXT_SECONDARY } }, codeText))
       }
+      return h(BoardCard, { key: model.state.stateId, model, code: codeText, insertBoardTag: props && props.insertBoardTag, inputActions: props && props.inputActions, sessionId: props && props.sessionId })
+    }
 
-      return h(BoardCard, {
-        key: model.state.stateId,
-        model,
-        code: codeText,
-        insertBoardTag: props && props.insertBoardTag,
-        inputActions: props && props.inputActions,
-        sessionId: props && props.sessionId,
-      })
+    const hasClass = (target, selector) => {
+      try { return Boolean(target && typeof target.closest === 'function' && target.closest(selector)) } catch { return false }
     }
 
     function BoardCard(props) {
@@ -2185,6 +1548,7 @@ window.__ModuleLoader__.load({
       const rootRef = React.useRef(null)
       const boardRef = React.useRef(null)
       const feedbackTimer = React.useRef(null)
+      const pinFeedbackTimer = React.useRef(null)
       const resetTimer = React.useRef(null)
       const pinnedRef = React.useRef(null)
       const minimizedRef = React.useRef(false)
@@ -2201,20 +1565,13 @@ window.__ModuleLoader__.load({
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
         try {
-          const raw = window.localStorage && window.localStorage.getItem(FLOAT_ANCHOR_KEY)
-          if (raw) {
-            const saved = JSON.parse(raw)
-            if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) anchorRef.current = { x: saved.x, y: saved.y }
-          }
+          const saved = JSON.parse((window.localStorage && window.localStorage.getItem(FLOAT_ANCHOR_KEY)) || 'null')
+          if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) anchorRef.current = { x: saved.x, y: saved.y }
         } catch { /* ignore malformed anchors */ }
       }
       const initial = React.useMemo(() => createEditorState(base), [base])
       const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
-      // Multi-select: `selectedCells` is the ordered set of selected cells;
-      // `selected` is the primary (last clicked) cell. Long press (mouse/touch)
-      // enters multi-select; plain taps then toggle membership. Ctrl/Cmd+click
-      // toggles; Shift+click selects the rectangle from the anchor.
       const [selectedCells, setSelectedCells] = React.useState([])
       const [multiMode, setMultiMode] = React.useState(false)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
@@ -2223,7 +1580,6 @@ window.__ModuleLoader__.load({
       const [hovered, setHovered] = React.useState(false)
       const [feedback, setFeedback] = React.useState({ text: '', ok: true })
       const [pinFeedback, setPinFeedback] = React.useState({ text: '', ok: true })
-      const pinFeedbackTimer = React.useRef(null)
       const [busy, setBusy] = React.useState('')
       const [resetArmed, setResetArmed] = React.useState(false)
       const [pin, setPin] = React.useState(null)
@@ -2234,8 +1590,6 @@ window.__ModuleLoader__.load({
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
       const edited = displayModel.state.stateId !== base.state.stateId
-      // Chat cards reveal the toolbar on focus/hover; the right-sidebar editor
-      // is a dedicated editing pane, so its toolbar is always present.
       const showToolbar = alwaysShowToolbar || ((focused || hovered) && !pin)
 
       const clearSelection = () => {
@@ -2255,7 +1609,6 @@ window.__ModuleLoader__.load({
         setMultiMode(multi)
         return next
       }
-
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
         zoomRef.current = value
@@ -2269,9 +1622,7 @@ window.__ModuleLoader__.load({
         else clearDraft(base, sessionId, draftScope)
       }, [base, sessionId, editor, edited, draftScope])
 
-      // Right-sidebar live state: debounce edits and heartbeat the current
-      // marks to the Host so `sudoku_board({"action":"sidebar"})` can read
-      // them without a tag. Chat-card instances leave liveSync false.
+      // Right-sidebar live state: debounce edits + 4s heartbeat to /sudoku-board/sidebar.
       React.useEffect(() => {
         if (!liveSync || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
         let cancelled = false
@@ -2280,11 +1631,10 @@ window.__ModuleLoader__.load({
           if (cancelled) return
           let state
           try { state = makeSnapshot(base, editor, displayModel, 'live') } catch { return }
-          const payload = { sessionId: sessionId || 'sidebar', at: Date.now(), state }
           fetch('/sudoku-board/sidebar', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            credentials: 'same-origin', body: JSON.stringify(payload),
-          }).catch(() => { /* sidebar sync is best-effort; tags still save snapshots */ })
+            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+            body: JSON.stringify({ sessionId: sessionId || 'sidebar', at: Date.now(), state }),
+          }).catch(() => { /* best effort; tags still save snapshots */ })
         }
         timer = setTimeout(push, 180)
         const interval = setInterval(push, 4000)
@@ -2306,15 +1656,7 @@ window.__ModuleLoader__.load({
           if (!root) return
           let inside = false
           try { inside = root.contains(event.target) } catch { inside = false }
-          if (inside) return
-          // The pinned board lives in a body portal; its own clicks must not
-          // deselect the cell or close the editing toolbar.
-          const target = event.target
-          let inPin = false
-          try {
-            inPin = Boolean(target && typeof target.closest === 'function' && target.closest('[data-sb-pin]'))
-          } catch { inPin = false }
-          if (inPin) return
+          if (inside || hasClass(event.target, '[data-sb-pin]')) return
           setFocused(false)
           setHovered(false)
           clearSelection()
@@ -2334,109 +1676,76 @@ window.__ModuleLoader__.load({
           if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
           setPinFeedback((prev) => (prev && prev.text ? { text: '', ok: true } : prev))
         }
-        if (!pinEnabled || isSidebarActive()) { clearPin(); return }
-        if (typeof window === 'undefined' || typeof document === 'undefined') return
         const root = rootRef.current
         const boardEl = boardRef.current
-        if (!root || !boardEl) { clearPin(); return }
+        if (!pinEnabled || isSidebarActive() || typeof window === 'undefined' || typeof document === 'undefined' || !root || !boardEl) { clearPin(); return }
         let br
         try { br = boardEl.getBoundingClientRect() } catch { return }
         const vp = scrollViewportFor(root)
-        const trigger = vp.top + PIN_TRIGGER
-        if (!isLatestBoardCard(root) || br.top > trigger) {
-          clearPin()
-          return
-        }
+        if (!isLatestBoardCard(root) || br.top > vp.top + PIN_TRIGGER) { clearPin(); return }
         const visibleHeight = Math.max(240, Math.min(window.innerHeight, vp.height || window.innerHeight))
         const maxByHeight = Math.max(200, Math.min(PIN_MAX_WIDTH, visibleHeight * PIN_HEIGHT_FRACTION - PIN_HEADER_ALLOWANCE))
         const maxByWidth = Math.max(200, Math.min(PIN_MAX_WIDTH, (vp.width || window.innerWidth) - 16))
         const vw = window.innerWidth || 0
         const vh = window.innerHeight || 0
-        // Desktop gets a much larger default board (the old compact 200–420px
-        // mobile fit looked small on a computer); mobile keeps the compact bound
-        // so the hint text below stays readable. Zoom then scales the base width.
-        const desktop = vw >= 1024
         let baseWidth
-        if (desktop) {
+        if (vw >= 1024) {
+          // Desktop default is much larger than the compact mobile board; zoom scales it.
           const desktopMax = Math.max(320, Math.min(PIN_DESKTOP_MAX_WIDTH, vw - 32))
-          const fitWithToolbar = Math.max(320, Math.floor((Math.max(420, vh - 180)) / 0.9865))
-          const desired = Math.max(br.width, PIN_DESKTOP_MIN_WIDTH)
-          baseWidth = Math.round(Math.max(300, Math.min(desired, desktopMax, fitWithToolbar)))
+          const fitWithToolbar = Math.max(320, Math.floor(Math.max(420, vh - 180) / 0.9865))
+          baseWidth = Math.round(Math.max(300, Math.min(Math.max(br.width, PIN_DESKTOP_MIN_WIDTH), desktopMax, fitWithToolbar)))
         } else {
           baseWidth = Math.round(Math.max(200, Math.min(br.width, maxByWidth, maxByHeight)))
         }
-        const zoom = clampPinZoom(zoomRef.current)
-        const maxZoomWidth = Math.max(160, Math.min(Math.max(160, vw - 8), Math.floor((Math.max(160, vh - 12)) / 0.9865) - 8))
-        const width = Math.round(clampNumber(baseWidth * zoom, Math.min(160, baseWidth), Math.max(160, maxZoomWidth)))
-        const center = br.left + br.width / 2
-        const defaultLeft = Math.round(Math.max(vp.left + 8, Math.min(center - width / 2, vp.right - 8 - width)))
+        const maxZoomWidth = Math.max(160, Math.min(Math.max(160, vw - 8), Math.floor(Math.max(160, vh - 12) / 0.9865) - 8))
+        const width = Math.round(clampNumber(baseWidth * clampPinZoom(zoomRef.current), Math.min(160, baseWidth), Math.max(160, maxZoomWidth)))
+        const defaultLeft = Math.round(Math.max(vp.left + 8, Math.min(br.left + br.width / 2 - width / 2, vp.right - 8 - width)))
         const defaultTop = Math.round(Math.max(0, vp.top) + PIN_GAP)
         let left = defaultLeft
         let top = defaultTop
         let anchorX = defaultLeft + width
         let anchorY = defaultTop
-        // A dragged position (persisted in localStorage) wins over the scroll-pinned spot
-        // and is clamped into the whole viewport; the mini button and board share its top-right anchor.
         const anchor = anchorRef.current
         if (anchor) {
+          // A persisted drag position wins over the scroll-pinned spot; the mini
+          // button and expanded board share its top-right anchor.
           anchorX = anchor.x
           anchorY = anchor.y
           let measured = 0
-          try {
-            const pinDom = document.querySelector('[data-sb-pin]')
-            if (pinDom) measured = pinDom.getBoundingClientRect().height
-          } catch { measured = 0 }
-          const estHeight = measured > 0
-            ? Math.min(Math.max(80, vh - 8), measured)
-            : Math.min(Math.max(80, vh - 8), Math.round(width * (730 / 740) + 16) + 44)
+          try { const pinDom = document.querySelector('[data-sb-pin]'); if (pinDom) measured = pinDom.getBoundingClientRect().height } catch { measured = 0 }
+          const estHeight = (measured > 0 ? measured : Math.round(width * (730 / 740) + 16) + 44)
           left = Math.round(clampNumber(anchorX - width, 4, Math.max(4, vw - width - 4)))
-          top = Math.round(clampNumber(anchorY, 4, Math.max(4, vh - estHeight - 4)))
+          top = Math.round(clampNumber(anchorY, 4, Math.max(4, vh - Math.min(Math.max(80, vh - 8), estHeight) - 4)))
           if (!minimizedRef.current) {
             const nextX = left + width
-            const nextY = top
-            if (nextX !== anchorX || nextY !== anchorY) anchorRef.current = { x: nextX, y: nextY }
+            if (nextX !== anchorX || top !== anchorY) anchorRef.current = { x: nextX, y: top }
             anchorX = nextX
-            anchorY = nextY
+            anchorY = top
           }
         }
-        const miniLeft = Math.round(clampNumber(anchorX - PIN_MINI_SIZE, 4, Math.max(4, vw - PIN_MINI_SIZE - 4)))
-        const miniTop = Math.round(clampNumber(anchorY, 4, Math.max(4, vh - PIN_MINI_SIZE - 4)))
-        const next = { top, left, width, miniTop, miniLeft, anchorX, anchorY }
-        const prev = pinnedRef.current
-        if (!prev || prev.top !== next.top || prev.left !== next.left || prev.width !== next.width
-          || prev.miniTop !== next.miniTop || prev.miniLeft !== next.miniLeft
-          || prev.anchorX !== next.anchorX || prev.anchorY !== next.anchorY) {
-          pinnedRef.current = next
-          setPin(next)
+        const next = {
+          top, left, width,
+          miniLeft: Math.round(clampNumber(anchorX - PIN_MINI_SIZE, 4, Math.max(4, vw - PIN_MINI_SIZE - 4))),
+          miniTop: Math.round(clampNumber(anchorY, 4, Math.max(4, vh - PIN_MINI_SIZE - 4))),
+          anchorX, anchorY,
         }
+        const prev = pinnedRef.current
+        if (!prev || Object.keys(next).some((k) => prev[k] !== next[k])) { pinnedRef.current = next; setPin(next) }
       }, [pinEnabled])
 
       React.useEffect(() => {
         if (!pinEnabled || typeof window === 'undefined') return undefined
         let raf = 0
-        const schedule = () => {
-          if (raf) return
-          raf = requestAnimationFrame(() => { raf = 0; updatePin() })
-        }
-        const notify = () => {
-          try { window.dispatchEvent(new Event('sudoku-board:cards-changed')) } catch { /* ignore */ }
-        }
-        const onChange = () => schedule()
+        const notify = () => { try { window.dispatchEvent(new Event('sudoku-board:cards-changed')) } catch { /* ignore */ } }
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updatePin() }) }
         const timer = setTimeout(notify, 0)
-        window.addEventListener('scroll', onChange, true)
-        window.addEventListener('resize', onChange)
-        window.addEventListener('orientationchange', onChange)
-        window.addEventListener('sudoku-board:cards-changed', onChange)
-        window.addEventListener('sudoku-board:sidebar-open-changed', onChange)
+        const events = ['scroll', 'resize', 'orientationchange', 'sudoku-board:cards-changed', 'sudoku-board:sidebar-open-changed']
+        events.forEach((name) => window.addEventListener(name, schedule, name === 'scroll'))
         schedule()
         return () => {
           if (raf) cancelAnimationFrame(raf)
           clearTimeout(timer)
-          window.removeEventListener('scroll', onChange, true)
-          window.removeEventListener('resize', onChange)
-          window.removeEventListener('orientationchange', onChange)
-          window.removeEventListener('sudoku-board:cards-changed', onChange)
-          window.removeEventListener('sudoku-board:sidebar-open-changed', onChange)
+          events.forEach((name) => window.removeEventListener(name, schedule, name === 'scroll'))
           setTimeout(notify, 0)
         }
       }, [updatePin, pinEnabled])
@@ -2447,17 +1756,13 @@ window.__ModuleLoader__.load({
         return () => cancelAnimationFrame(raf)
       }, [updatePin, pinEnabled, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
 
-      // Desktop zoom: wheel / trackpad pinch over the expanded panel scales it
-      // (the top-right button stays put; the board grows left/down).
+      // Desktop wheel/trackpad zoom over the expanded panel (button anchor fixed).
       React.useEffect(() => {
         if (!pinEnabled || typeof window === 'undefined') return undefined
         const onWheel = (event) => {
-          if (!pinnedRef.current || minimizedRef.current) return
-          let inside = false
-          try { inside = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('[data-sb-pin]')) } catch { inside = false }
-          if (!inside) return
+          if (!pinnedRef.current || minimizedRef.current || !hasClass(event.target, '[data-sb-pin]')) return
           const delta = Number(event.deltaY) || 0
-          if (delta === 0) return
+          if (!delta) return
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           applyPinZoom((zoomRef.current || 1) * (delta < 0 ? 1.12 : 1 / 1.12))
         }
@@ -2465,27 +1770,19 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('wheel', onWheel, { capture: true })
       }, [pinEnabled, applyPinZoom])
 
-      // Touch pinch zoom on the expanded panel (two pointers inside it); the
-      // single-pointer drag is cancelled while pinching and the click after a
-      // pinch is suppressed so it cannot select a cell or collapse the panel.
+      // Touch pinch zoom (two pointers in the panel); drag is cancelled while
+      // pinching and the click after a pinch is suppressed.
       React.useEffect(() => {
         if (!pinEnabled || typeof window === 'undefined') return undefined
         const pointers = new Map()
         let pinch = null
         const onDown = (event) => {
-          if (event.pointerType === 'mouse') return
-          if (!pinnedRef.current || minimizedRef.current) return
-          let inside = false
-          try { inside = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('[data-sb-pin]')) } catch { inside = false }
-          if (!inside) return
+          if (event.pointerType === 'mouse' || !pinnedRef.current || minimizedRef.current || !hasClass(event.target, '[data-sb-pin]')) return
           pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
           if (pointers.size === 2) {
             if (endDragRef.current) endDragRef.current()
             const pts = Array.from(pointers.values())
-            pinch = {
-              startDist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
-              startZoom: zoomRef.current || 1,
-            }
+            pinch = { startDist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)), startZoom: zoomRef.current || 1 }
             pinchRef.current = true
             if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           }
@@ -2495,18 +1792,13 @@ window.__ModuleLoader__.load({
           pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
           const pts = Array.from(pointers.values())
           if (pts.length < 2) return
-          const dist = Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y))
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
-          applyPinZoom(pinch.startZoom * (dist / pinch.startDist))
+          applyPinZoom(pinch.startZoom * (Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)) / pinch.startDist))
         }
         const onEnd = (event) => {
           if (!pointers.has(event.pointerId)) return
           pointers.delete(event.pointerId)
-          if (pinch && pointers.size < 2) {
-            pinch = null
-            pinchRef.current = false
-            suppressClickRef.current = Date.now()
-          }
+          if (pinch && pointers.size < 2) { pinch = null; pinchRef.current = false; suppressClickRef.current = Date.now() }
           if (pointers.size === 0) pinchRef.current = false
         }
         window.addEventListener('pointerdown', onDown, true)
@@ -2522,93 +1814,60 @@ window.__ModuleLoader__.load({
         }
       }, [pinEnabled, applyPinZoom])
 
-      const showFeedback = (text, ok) => {
-        setFeedback({ text, ok })
-        if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
-        feedbackTimer.current = setTimeout(() => setFeedback({ text: '', ok: true }), 3000)
+      const showFeedback = (text, ok, pinMode) => {
+        const setter = pinMode ? setPinFeedback : setFeedback
+        const timer = pinMode ? pinFeedbackTimer : feedbackTimer
+        setter({ text, ok })
+        if (timer.current) clearTimeout(timer.current)
+        timer.current = setTimeout(() => setter({ text: '', ok: true }), 3000)
       }
-
-      const showPinFeedback = (text, ok) => {
-        setPinFeedback({ text, ok })
-        if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
-        pinFeedbackTimer.current = setTimeout(() => setPinFeedback({ text: '', ok: true }), 3000)
-      }
-
       const clearPinFeedback = () => {
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
         setPinFeedback((prev) => (prev && prev.text ? { text: '', ok: true } : prev))
       }
-
       const focusRoot = () => {
         const root = rootRef.current
         if (!root) return
         try { root.focus({ preventScroll: true }) } catch { try { root.focus() } catch { /* ignore */ } }
       }
-
       const onRootPointerDown = (event) => {
         setFocused(true)
-        const target = event.target
-        let onButton = false
-        try { onButton = Boolean(target && typeof target.closest === 'function' && target.closest('button')) } catch { onButton = false }
-        if (!onButton) focusRoot()
+        if (!hasClass(event.target, 'button')) focusRoot()
       }
-
-      const onRootFocus = () => { setFocused(true) }
-
       const onRootBlur = (event) => {
-        const next = event.relatedTarget
         let inside = false
-        try { inside = Boolean(next && event.currentTarget.contains(next)) } catch { inside = false }
+        try { inside = Boolean(event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) } catch { inside = false }
         if (inside) return
         setFocused(false)
         clearSelection()
         setResetArmed(false)
       }
 
-      // Unified cell selection (card, sidebar and pinned overlay): plain click
-      // = single select; Ctrl/Cmd+click toggles; Shift+click selects the
-      // rectangle from the anchor; while multi-select is active (long press,
-      // Ctrl/Cmd or Shift) plain clicks/taps toggle membership. Escape/outside
-      // click clears everything.
+      // Unified selection: plain click = single; Ctrl/Cmd+click toggles;
+      // Shift+click selects the anchor→clicked rectangle; while multi-select is
+      // active (long press / Ctrl / Shift) plain clicks toggle membership.
       const selectCell = (cell, event) => {
-        // A click trailing a long press is suppressed once; subsequent taps work
-        // immediately (the next pointerdown also clears a stale flag).
         if (suppressCellClickRef.current) { suppressCellClickRef.current = false; return }
         if (pin && Date.now() - suppressClickRef.current < 320) return
         if (cellIndexOf(cell) < 0) return
         const native = event && typeof event === 'object' ? event : {}
-        const shift = Boolean(native.shiftKey)
-        const toggle = Boolean(native.ctrlKey || native.metaKey)
         const cur = selectedCellsRef.current.slice()
         const wasMulti = multiModeRef.current
         let next
         let anchor = selectAnchorRef.current || cell
         let multi = wasMulti
-        if (shift) {
+        if (native.shiftKey) {
           anchor = selectAnchorRef.current || cell
-          const rect = rangeCells(anchor, cell)
-          next = rect.filter((c) => c !== cell).concat([cell])
+          next = rangeCells(anchor, cell).filter((c) => c !== cell).concat([cell])
           multi = next.length > 1 || wasMulti
-        } else if (toggle || wasMulti) {
+        } else if (native.ctrlKey || native.metaKey || wasMulti) {
           if (cur.indexOf(cell) >= 0) {
             next = cur.filter((c) => c !== cell)
-            if (next.length === 0) {
-              clearSelection()
-              if (pin) setPinEditing(false)
-              setResetArmed(false)
-              return
-            }
+            if (!next.length) { clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return }
             anchor = next[next.length - 1]
-          } else {
-            next = cur.concat([cell])
-            anchor = cell
-          }
+          } else { next = cur.concat([cell]); anchor = cell }
           multi = wasMulti || next.length > 1
-        } else {
-          next = [cell]
-          anchor = cell
-          multi = false
-        }
+        } else { next = [cell]; anchor = cell; multi = false }
         setSelectionState(next, { anchor, multi })
         setFocused(true)
         setResetArmed(false)
@@ -2616,19 +1875,17 @@ window.__ModuleLoader__.load({
         if (pin) { setPinEditing(true); clearPinFeedback() }
       }
 
-      // Long press (mouse hold or touch long-press, 500ms, ≤6px movement) enters
-      // multi-select and adds this cell; the following click is suppressed.
+      // Long press (mouse hold or touch, 500ms, ≤6px) enters multi-select and
+      // adds this cell; only the click trailing this press is suppressed.
       const handleCellPointerDown = (cell, event) => {
-        if (!event) return
-        if (typeof event.button === 'number' && event.button !== 0) return
-        // A new press is a new gesture: any stale suppression from a previous
-        // long press must not eat this cell's click.
+        if (!event || (typeof event.button === 'number' && event.button !== 0)) return
         suppressCellClickRef.current = false
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
         const pid = event.pointerId
-        const startX = Number(event.clientX) || 0
-        const startY = Number(event.clientY) || 0
+        const sx = Number(event.clientX) || 0
+        const sy = Number(event.clientY) || 0
         const press = { cell, timer: null, done: false }
+        const same = (ev) => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid
         const finish = () => {
           if (press.timer) { clearTimeout(press.timer); press.timer = null }
           window.removeEventListener('pointermove', onMove, true)
@@ -2637,29 +1894,15 @@ window.__ModuleLoader__.load({
           if (longPressRef.current === press) longPressRef.current = null
           press.done = true
         }
-        const onMove = (ev) => {
-          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
-          if (Math.hypot((Number(ev.clientX) || 0) - startX, (Number(ev.clientY) || 0) - startY) > 6) finish()
-        }
-        const onUp = (ev) => {
-          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
-          finish()
-        }
-        const onCancel = (ev) => {
-          if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
-          finish()
-        }
+        const onMove = (ev) => { if (same(ev) && Math.hypot((Number(ev.clientX) || 0) - sx, (Number(ev.clientY) || 0) - sy) > 6) finish() }
+        const onUp = (ev) => { if (same(ev)) finish() }
+        const onCancel = (ev) => { if (same(ev)) finish() }
         press.timer = setTimeout(() => {
           press.timer = null
           if (press.done) return
-          // Suppress only the click that trails this hold; the next pointerdown
-          // resets the flag so a quick follow-up tap is never eaten.
           suppressCellClickRef.current = true
           const cur = selectedCellsRef.current.slice()
-          let next
-          if (cur.length === 0) next = [cell]
-          else if (cur.indexOf(cell) >= 0) next = cur
-          else next = cur.concat([cell])
+          const next = cur.length === 0 ? [cell] : cur.indexOf(cell) >= 0 ? cur : cur.concat([cell])
           setSelectionState(next, { anchor: cell, multi: true })
           setFocused(true)
           setResetArmed(false)
@@ -2678,86 +1921,56 @@ window.__ModuleLoader__.load({
         setMode(next)
         setResetArmed(false)
       }
-
       const runAction = (action) => {
         const cells = selectedCellsRef.current.slice()
         if (!cells.length) return
-        setEditor((prev) => {
-          let next = prev
-          for (const c of cells) next = applyEditorAction(next, Object.assign({}, action, { cell: c }))
-          return next
-        })
+        setEditor((prev) => cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev))
         setResetArmed(false)
       }
 
-      // Desktop keyboard parity: Q/W/E/R switch 填数/候选/颜色/边界 exactly like
-      // clicking the tabs (whenever the toolbar is active; sidebar toolbar is
-      // always active, so it works before picking a cell). With a cell selected,
-      // pressing 1–9 does exactly what clicking that digit option does in the
-      // current tool (fill in 填数; toggle candidate in 候选). In color/border
-      // modes there are no digit options, so digits are left alone. Backspace/
-      // Delete/0 mirrors the enabled clear button (清除/清空). Typing inside an
-      // input/textarea/contenteditable or with modifier keys is never hijacked.
-      React.useEffect(() => {
-        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
-        const onKeyDown = (event) => {
-          if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return
-          const target = event.target
-          if (target && target.nodeType === 1) {
-            const tag = String(target.tagName || '').toUpperCase()
-            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-            let editable = Boolean(target.isContentEditable)
-            if (!editable) {
-              try { editable = Boolean(target.closest && target.closest('[contenteditable="true"], [contenteditable=""]')) } catch { editable = false }
-            }
-            if (editable) return
-          }
-          const key = String(event.key || '')
-          // Escape clears a single/multi selection wherever the toolbar is open.
-          if (key === 'Escape' && selectedCellsRef.current.length > 0) {
-            clearSelection()
-            if (pin) setPinEditing(false)
-            setResetArmed(false)
-            if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
-            return
-          }
-          const active = pin ? Boolean(pinEditing) : Boolean(showToolbar)
-          if (!active) return
-          // Q/W/E/R switch the four tool tabs exactly like clicking them (works
-          // even before a cell is picked on the always-on sidebar toolbar).
-          const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
-          if (modeKey) {
-            changeMode(modeKey)
-            if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
-            try { event.stopPropagation() } catch { /* ignore */ }
-            return
-          }
-          if (!selected) return
-          const digit = /^[1-9]$/.test(key) ? Number(key) : 0
-          const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
-          // Multi-select: digit/clear actions apply to every selected cell; the
-          // clear key is considered active if ANY selected cell can be cleared.
-          const cells = selectedCellsRef.current.slice()
-          const anyValue = cells.some((c) => editor.values && editor.values[c] !== undefined)
-          const anyCands = cells.some((c) => editor.candidates && Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
-          let handled = false
-          if (mode === 'digit') {
-            if (digit) { runAction({ type: 'fill', digit }); handled = true }
-            else if (clearKey && anyValue) { runAction({ type: 'clearValue' }); handled = true }
-          } else if (mode === 'candidate') {
-            // Candidate mode also edits cells holding a 填数 digit: a digit key
-            // converts each fill to that candidate, clear removes fill/candidates.
-            if (digit) { runAction({ type: 'candidate', digit }); handled = true }
-            else if (clearKey && (anyValue || anyCands)) { runAction({ type: 'clearCandidates' }); handled = true }
-          }
-          if (handled) {
-            event.preventDefault()
-            try { event.stopPropagation() } catch { /* ignore */ }
-          }
+      // Keyboard parity: Q/W/E/R switch tools; 1–9 act like clicking the current
+      // digit option on ALL selected cells; Backspace/Delete/0 = clear; Escape
+      // clears selection. A single listener reads the latest handler from a ref
+      // (no re-subscription on every edit).
+      const keyHandlerRef = React.useRef(null)
+      keyHandlerRef.current = (event) => {
+        if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.isComposing) return
+        const target = event.target
+        if (target && target.nodeType === 1) {
+          const tag = String(target.tagName || '').toUpperCase()
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable || hasClass(target, '[contenteditable="true"], [contenteditable=""]')) return
         }
-        window.addEventListener('keydown', onKeyDown, true)
-        return () => window.removeEventListener('keydown', onKeyDown, true)
-      }, [selected, selectedCells, mode, pin, pinEditing, showToolbar, editor, runAction, changeMode])
+        const key = String(event.key || '')
+        const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
+        if (key === 'Escape' && selectedCellsRef.current.length) {
+          clearSelection()
+          if (pin) setPinEditing(false)
+          setResetArmed(false)
+          if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
+          return
+        }
+        if (!(pin ? pinEditing : showToolbar)) return
+        const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
+        if (modeKey) { changeMode(modeKey); kill(event); return }
+        if (!selected) return
+        const digit = /^[1-9]$/.test(key) ? Number(key) : 0
+        const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
+        const cells = selectedCellsRef.current
+        const anyValue = cells.some((c) => editor.values[c] !== undefined)
+        const anyCands = cells.some((c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
+        let handled = false
+        if (mode === 'digit' && digit) { runAction({ type: 'fill', digit }); handled = true }
+        else if (mode === 'digit' && clearKey && anyValue) { runAction({ type: 'clearValue' }); handled = true }
+        else if (mode === 'candidate' && digit) { runAction({ type: 'candidate', digit }); handled = true }
+        else if (mode === 'candidate' && clearKey && (anyValue || anyCands)) { runAction({ type: 'clearCandidates' }); handled = true }
+        if (handled) kill(event)
+      }
+      React.useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const listener = (event) => { if (keyHandlerRef.current) keyHandlerRef.current(event) }
+        window.addEventListener('keydown', listener, true)
+        return () => window.removeEventListener('keydown', listener, true)
+      }, [])
 
       const handleReset = () => {
         if (!edited && !resetArmed) return
@@ -2779,61 +1992,29 @@ window.__ModuleLoader__.load({
       const handleTag = async (purpose, source) => {
         if (busy) return
         const fromPin = source === 'pin'
-        const notify = (text, ok) => {
-          if (fromPin) showPinFeedback(text, ok)
-          else showFeedback(text, ok)
-        }
+        const notify = (text, ok) => showFeedback(text, ok, fromPin)
         setBusy(purpose)
         try {
           const snapshot = makeSnapshot(base, editor, displayModel, purpose)
           await saveSnapshotPayload({ purpose, stateId: snapshot.stateId, snapshot })
           const info = PURPOSES[purpose]
           const ref = snapshot.ref
-          const label = base.id + '#' + snapshot.stateId + ' · ' + info.label
-          const payload = {
-            ref,
-            label,
-            puzzle: base.id,
-            stateId: snapshot.stateId,
-            purpose,
-            summary: snapshot.summary,
-            tag: snapshot.tag,
-          }
+          const payload = { ref, label: base.id + '#' + snapshot.stateId + ' · ' + info.label, puzzle: base.id, stateId: snapshot.stateId, purpose, summary: snapshot.summary, tag: snapshot.tag }
           let result = null
-          try {
-            if (typeof props.insertBoardTag === 'function') result = props.insertBoardTag(payload)
-          } catch (error) {
-            result = { ok: false, error: error && error.message ? error.message : String(error) }
-          }
+          try { if (typeof props.insertBoardTag === 'function') result = props.insertBoardTag(payload) } catch (error) { result = { ok: false, error: error && error.message ? error.message : String(error) } }
           let ok = Boolean(result && result.ok === true)
           let fallback = false
-          if (!ok) {
+          if (!ok && props.inputActions && typeof props.inputActions.captureInsertion === 'function' && typeof props.inputActions.insertText === 'function') {
             try {
-              const inputActions = props.inputActions
-              if (inputActions
-                && typeof inputActions.captureInsertion === 'function'
-                && typeof inputActions.insertText === 'function') {
-                const span = inputActions.captureInsertion()
-                if (span !== undefined && span !== null) {
-                  fallback = inputActions.insertText(ref + ' ', span) === true
-                  ok = fallback
-                }
-              }
-            } catch {
-              fallback = false
-              ok = false
-            }
+              const span = props.inputActions.captureInsertion()
+              if (span !== undefined && span !== null) { fallback = props.inputActions.insertText(ref + ' ', span) === true; ok = fallback }
+            } catch { fallback = false; ok = false }
           }
-          if (ok) {
-            notify(fallback ? '已插入纯文本 tag ✓' : '已插入「' + info.label + '」tag ✓', true)
-          } else {
-            notify('插入失败：' + (result && result.error ? String(result.error) : '输入框未就绪') + '（快照已保存）', false)
-          }
+          if (ok) notify(fallback ? '已插入纯文本 tag ✓' : '已插入「' + info.label + '」tag ✓', true)
+          else notify('插入失败：' + (result && result.error ? String(result.error) : '输入框未就绪') + '（快照已保存）', false)
         } catch (error) {
           notify('快照保存失败：' + (error && error.message ? error.message : String(error)) + '（tag 未插入）', false)
-        } finally {
-          setBusy('')
-        }
+        } finally { setBusy('') }
       }
 
       const handleCollapse = () => {
@@ -2846,7 +2027,6 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         clearPinFeedback()
       }
-
       const handleExpand = () => {
         if (Date.now() - suppressClickRef.current < 320) return
         minimizedRef.current = false
@@ -2855,22 +2035,15 @@ window.__ModuleLoader__.load({
         clearPinFeedback()
       }
 
-      // Free dragging for the floating Sudoku layer: the mini button moves to any
-      // viewport point (mouse/touch, incl. over the topbar); the expanded board is
-      // dragged by its board surface/frame (not its buttons). Positions share one
-      // top-right anchor and are persisted; a click without drag still expands /
-      // selects a cell; edits happen in place in the overlay.
+      // Free dragging: mini button or expanded panel; 3px threshold, viewport
+      // clamp, persisted top-right anchor, click suppression only after a drag.
       const beginDrag = (event, kind) => {
-        if (!event || dragRef.current || pinchRef.current) return
-        if (typeof event.button === 'number' && event.button !== 0) return
+        if (!event || dragRef.current || pinchRef.current || (typeof event.button === 'number' && event.button !== 0)) return
         const current = pinnedRef.current
         if (!current) return
-        const startAnchor = kind === 'mini'
-          ? { x: current.miniLeft + PIN_MINI_SIZE, y: current.miniTop }
-          : { x: current.anchorX, y: current.anchorY }
         const drag = {
-          kind, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-          startAnchor, moved: false,
+          kind, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false,
+          startAnchor: kind === 'mini' ? { x: current.miniLeft + PIN_MINI_SIZE, y: current.miniTop } : { x: current.anchorX, y: current.anchorY },
         }
         dragRef.current = drag
         const onMove = (ev) => {
@@ -2878,7 +2051,6 @@ window.__ModuleLoader__.load({
           const dx = ev.clientX - drag.startX
           const dy = ev.clientY - drag.startY
           if (!drag.moved) {
-            // Same 3px drag threshold as the mobile DSH whale button.
             if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return
             drag.moved = true
           }
@@ -2888,26 +2060,25 @@ window.__ModuleLoader__.load({
           let maxX = Math.max(minX, vw - 4)
           let minY = 4
           let maxY = Math.max(minY, vh - PIN_MINI_SIZE - 4)
-          let estHeight = PIN_MINI_SIZE
           if (kind === 'panel') {
             const w = Number((pinnedRef.current && pinnedRef.current.width) || 200)
             let measured = 0
-            try {
-              const pinDom = document.querySelector('[data-sb-pin]')
-              if (pinDom) measured = pinDom.getBoundingClientRect().height
-            } catch { measured = 0 }
-            estHeight = measured > 0
-              ? Math.min(Math.max(80, vh - 8), measured)
-              : Math.min(Math.max(80, vh - 8), Math.round(w * (730 / 740) + 16) + 44)
+            try { const pinDom = document.querySelector('[data-sb-pin]'); if (pinDom) measured = pinDom.getBoundingClientRect().height } catch { measured = 0 }
+            const estH = measured > 0 ? measured : Math.round(w * (730 / 740) + 16) + 44
             minX = w + 4
             maxX = Math.max(minX, vw - 4)
-            maxY = Math.max(4, vh - estHeight - 4)
+            maxY = Math.max(4, vh - Math.min(Math.max(80, vh - 8), estH) - 4)
           }
-          const ax = clampNumber(drag.startAnchor.x + dx, minX, maxX)
-          const ay = clampNumber(drag.startAnchor.y + dy, minY, maxY)
-          anchorRef.current = { x: ax, y: ay }
+          anchorRef.current = { x: clampNumber(drag.startAnchor.x + dx, minX, maxX), y: clampNumber(drag.startAnchor.y + dy, minY, maxY) }
           updatePin()
           if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+        }
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove, true)
+          window.removeEventListener('pointerup', onUp, true)
+          window.removeEventListener('pointercancel', onCancel, true)
+          dragRef.current = null
+          endDragRef.current = null
         }
         const onUp = (ev) => {
           if (ev && drag.pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== drag.pointerId) return
@@ -2918,16 +2089,7 @@ window.__ModuleLoader__.load({
         }
         const onCancel = (ev) => {
           if (ev && drag.pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== drag.pointerId) return
-          // Like the whale button: a cancelled pointer is not a drag end and
-          // must not suppress the next real tap.
           cleanup()
-        }
-        const cleanup = () => {
-          window.removeEventListener('pointermove', onMove, true)
-          window.removeEventListener('pointerup', onUp, true)
-          window.removeEventListener('pointercancel', onCancel, true)
-          dragRef.current = null
-          endDragRef.current = null
         }
         endDragRef.current = cleanup
         window.addEventListener('pointermove', onMove, true)
@@ -2935,163 +2097,70 @@ window.__ModuleLoader__.load({
         window.addEventListener('pointercancel', onCancel, true)
       }
 
-      const hasHeader = base.title.trim() !== '' || base.subtitle.trim() !== ''
-      const header = hasHeader ? h('div', { key: 'head', style: { marginBottom: '9px', flex: sidebarMode ? '0 0 auto' : undefined } },
-        base.title.trim() !== '' ? h('div', {
-          style: { fontSize: '16.5px', fontWeight: 750, lineHeight: 1.3, color: TEXT_PRIMARY, letterSpacing: '.1px' },
-        }, base.title) : null,
-        base.subtitle.trim() !== '' ? h('div', {
-          style: { fontSize: '12.5px', lineHeight: 1.5, color: TEXT_SECONDARY, marginTop: base.title.trim() !== '' ? '3px' : '0' },
-        }, base.subtitle) : null,
-      ) : null
+      const header = base.title.trim() || base.subtitle.trim() ? h('div', { key: 'head', style: { marginBottom: '9px', flex: sidebarMode ? '0 0 auto' : undefined } },
+        base.title.trim() ? h('div', { style: { fontSize: '16.5px', fontWeight: 750, lineHeight: 1.3, color: TEXT_PRIMARY, letterSpacing: '.1px' } }, base.title) : null,
+        base.subtitle.trim() ? h('div', { style: { fontSize: '12.5px', lineHeight: 1.5, color: TEXT_SECONDARY, marginTop: base.title.trim() ? '3px' : '0' } }, base.subtitle) : null) : null
+      const metaRow = renderMetaRow(displayModel, { edited, busy, feedback, onTag: (purpose) => { handleTag(purpose) }, hideTag: sidebarMode, largeButtons: sidebarMode && Boolean(props && props.largeControls) })
 
-      const metaRow = renderMetaRow(displayModel, {
-        edited,
-        busy,
-        feedback,
-        onTag: (purpose) => { handleTag(purpose) },
-        hideTag: sidebarMode,
-        largeButtons: sidebarMode && Boolean(props && props.largeControls),
-      })
-
+      // Memoized board SVG: hover/focus/toolbar/mode/feedback changes must not
+      // rebuild 100+ SVG nodes; handlers read the latest closures through refs.
+      const cellFnsRef = React.useRef({ selectCell: null, pointerDown: null })
+      cellFnsRef.current = { selectCell, pointerDown: handleCellPointerDown }
+      const boardHandlers = React.useMemo(() => ({
+        onSelectCell: (cell, event) => cellFnsRef.current.selectCell(cell, event),
+        onCellPointerDown: (cell, event) => cellFnsRef.current.pointerDown(cell, event),
+      }), [])
+      const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
+        selectedCells: showToolbar ? selectedCells : [], fit: sidebarMode,
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, sidebarMode, boardHandlers])
       const board = h('div', {
-        key: 'board',
-        ref: boardRef,
-        'data-sb-board': '',
-        'data-sb-board-pinned': pin ? 'true' : 'false',
-        style: {
-          background: '#ffffff', borderRadius: '12px', border: '1px solid rgba(22,34,54,.10)',
-          padding: '2px', overflow: 'hidden',
-          visibility: pin ? 'hidden' : 'visible',
-          ...(sidebarMode ? {
-            // Fill the remaining sidebar height; the SVG (preserveAspectRatio
-            // meet) then fills whichever of width/height is limiting.
-            flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          } : {}),
-        },
-      }, renderBoardSvg(displayModel, {
-        selectedCells: showToolbar ? selectedCells : [],
-        onSelectCell: selectCell,
-        onCellPointerDown: handleCellPointerDown,
-        fit: sidebarMode,
-      }))
-
+        key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
+        style: Object.assign({ background: '#ffffff', borderRadius: '12px', border: '1px solid rgba(22,34,54,.10)', padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
+      }, boardSvg)
       const editorToolbar = showToolbar ? renderEditorToolbar({
-        editor,
-        selected,
-        selectedCells,
-        multiMode,
-        mode,
-        edited,
-        resetArmed,
-        colorOptions: base.colorOptions,
-        onMode: changeMode,
-        onAction: runAction,
-        onReset: handleReset,
-        sidebarLayout: sidebarMode,
-        largeControls: Boolean(props && props.largeControls),
-        tagFeedback: sidebarMode ? feedback : null,
+        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions,
+        onMode: changeMode, onAction: runAction, onReset: handleReset,
+        sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
-      const toolbar = editorToolbar
-        ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar)
-        : null
-
-      const legend = base.legend.length > 0 ? h('div', {
-        key: 'legend',
-        style: {
-          display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px',
-          fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY,
-          flex: sidebarMode ? '0 0 auto' : undefined,
-        },
-      }, base.legend.map(renderLegendItem)) : null
-
-      const notes = base.notes.length > 0 ? h('div', {
-        key: 'notes',
-        style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined },
-      }, base.notes.map((note, index) => h('div', {
-        key: 'note:' + String(index), style: { overflowWrap: 'anywhere' },
-      }, note))) : null
-
+      const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
+      const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map(renderLegendItem)) : null
+      const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
       const figure = h('figure', {
-        ref: rootRef,
-        tabIndex: 0,
-        role: 'group',
-        'data-sb-card': '',
-        'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
-        'data-sb-multi-selection': multiMode ? 'true' : 'false',
-        'aria-label': base.title.trim() !== '' ? base.title : 'sudoku-board',
-        onPointerDown: onRootPointerDown,
-        onFocus: onRootFocus,
-        onBlur: onRootBlur,
-        onMouseEnter: () => setHovered(true),
-        onMouseLeave: () => setHovered(false),
-        style: {
-          margin: sidebarMode ? '0' : '0 auto', padding: '14px 16px 12px', width: '100%',
-          maxWidth: sidebarMode ? 'none' : String(base.width) + 'px', boxSizing: 'border-box',
-          background: CARD_BG, border: '1px solid ' + (focused ? 'rgba(16,85,194,.42)' : CARD_BORDER), borderRadius: '16px',
-          color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left',
+        ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
+        'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
+        onPointerDown: onRootPointerDown, onFocus: () => setFocused(true), onBlur: onRootBlur,
+        onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+        style: Object.assign({
+          margin: sidebarMode ? '0' : '0 auto', padding: '14px 16px 12px', width: '100%', maxWidth: sidebarMode ? 'none' : String(base.width) + 'px',
+          boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + (focused ? 'rgba(16,85,194,.42)' : CARD_BORDER), borderRadius: '16px',
+          color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
           boxShadow: focused ? '0 0 0 2px rgba(16,85,194,.12), 0 1px 2px rgba(15,23,42,.04)' : '0 1px 2px rgba(15,23,42,.04)',
-          outline: 'none',
-          ...(sidebarMode ? {
-            display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden',
-          } : {}),
-        },
+        }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
       }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, legend, notes)
+
       let pinned = null
       if (pin) {
         const overlay = minimized
           ? renderPinnedMini(displayModel, { pin, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
-            pin,
-            onCollapse: handleCollapse,
-            onDragStart: (event) => beginDrag(event, 'panel'),
-            editor,
-            selected,
-            selectedCells,
-            multiMode,
-            mode,
-            edited,
-            resetArmed,
-            colorOptions: base.colorOptions,
-            editing: pinEditing,
-            onSelectCell: selectCell,
-            onCellPointerDown: handleCellPointerDown,
-            onMode: changeMode,
-            onAction: runAction,
-            onReset: handleReset,
-            onTag: (purpose) => handleTag(purpose, 'pin'),
-            busy,
-            feedback: pinFeedback,
-            zoom: pinZoom,
-            onZoomIn: () => zoomStep(PIN_ZOOM_STEP),
-            onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
+            pin, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
+            edited, resetArmed, colorOptions: base.colorOptions, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
+            feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
           })
-        const content = h(React.Fragment, null,
-          h('style', { key: 'pin-css', 'data-sb-pin-style': '' }, PIN_BUTTON_CSS),
-          overlay)
-        pinned = (typeof document !== 'undefined' && ReactDOM && typeof ReactDOM.createPortal === 'function')
-          ? ReactDOM.createPortal(content, document.body)
-          : content
+        const content = h(React.Fragment, null, h('style', { key: 'pin-css', 'data-sb-pin-style': '' }, PIN_BUTTON_CSS), overlay)
+        pinned = (typeof document !== 'undefined' && ReactDOM && typeof ReactDOM.createPortal === 'function') ? ReactDOM.createPortal(content, document.body) : content
       }
       return h(React.Fragment, null, figure, pinned)
     }
 
-    /* ---------------------------------------------------------------- plugin */
 
-    /* -------------------------------------------------------- right sidebar */
 
     const SIDEBAR_TAB_ID = 'sudoku-live'
     const SIDEBAR_TAB_KIND = 'sudoku-live'
     const SIDEBAR_TAB_TITLE = '数独 · MaEw'
 
-    /**
-     * Right-sidebar "数独 · MaEw" pane: the same interactive BoardCard editor,
-     * seeded from the Host's current board card (GET /sudoku-board/current-card)
-     * instead of the retired sudoku.coach iframe mirror. Edits live in a
-     * sidebar-scoped localStorage draft, sync live to /sudoku-board/sidebar
-     * (→ `sudoku_board({"action":"sidebar"})`), and the 记录/分析/提示 buttons
-     * insert the same tags into the current session's composer.
-     */
+    /** Right-sidebar pane: same interactive BoardCard editor, seeded from GET /sudoku-board/current-card, live-synced to /sudoku-board/sidebar. */
     function SidebarBoard(props) {
       const sessionId = (props && (props.sessionId || (props.standard && props.standard.sessionId))) || 'sidebar'
       const [load, setLoad] = React.useState({ status: 'loading' })
@@ -3099,30 +2168,20 @@ window.__ModuleLoader__.load({
       const paneRef = React.useRef(null)
       const [paneWidth, setPaneWidth] = React.useState(0)
 
+      // Track the pane width (ResizeObserver) for large/compact toolbar controls.
       React.useEffect(() => {
-        if (typeof window === 'undefined') return undefined
+        if (typeof window === 'undefined' || !paneRef.current) return undefined
         const el = paneRef.current
-        if (!el) return undefined
-        const measure = () => {
-          try { setPaneWidth(el.clientWidth || 0) } catch { /* ignore */ }
-        }
+        const measure = () => { try { setPaneWidth(el.clientWidth || 0) } catch { /* ignore */ } }
         measure()
         let ro = null
-        try {
-          if (typeof ResizeObserver === 'function') {
-            ro = new ResizeObserver(measure)
-            ro.observe(el)
-          }
-        } catch { ro = null }
+        try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(measure); ro.observe(el) } } catch { ro = null }
         window.addEventListener('resize', measure)
-        return () => {
-          window.removeEventListener('resize', measure)
-          if (ro) { try { ro.disconnect() } catch { /* ignore */ } }
-        }
+        return () => { window.removeEventListener('resize', measure); if (ro) { try { ro.disconnect() } catch { /* ignore */ } } }
       }, [load.status, reloadKey])
 
-      // Broadcast "right sidebar 数独 editor is visible" so chat cards suppress
-      // their floating pinned overlay while this dedicated editor is open.
+      // Heartbeat "right sidebar editor is visible" so chat cards suppress their
+      // floating pinned overlay while this dedicated editor is open.
       React.useEffect(() => {
         if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
         let lastActive = null
@@ -3134,19 +2193,18 @@ window.__ModuleLoader__.load({
             const rect = el.getBoundingClientRect()
             if (rect.width < 2 || rect.height < 2) return false
             const cs = window.getComputedStyle(el)
-            if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false
-            // A cleanly hidden (display:none / zero-rect) tab pane means the
-            // right sidebar is closed or another tab is active.
-            if (el.closest('[hidden]')) return false
-            return true
+            return !(cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('[hidden]'))
           } catch { return false }
         }
-        const sync = (force) => {
-          const active = visibleNow()
+        const write = (active) => {
           try {
             if (active) window.localStorage.setItem(SIDEBAR_ACTIVE_KEY, String(Date.now()))
             else window.localStorage.removeItem(SIDEBAR_ACTIVE_KEY)
           } catch { /* ignore */ }
+        }
+        const sync = (force) => {
+          const active = visibleNow()
+          write(active)
           if (active || lastActive) {
             if (active !== lastActive || force) {
               lastActive = active
@@ -3157,19 +2215,12 @@ window.__ModuleLoader__.load({
         sync(true)
         timer = setInterval(() => {
           if (visibleNow()) {
-            try { window.localStorage.setItem(SIDEBAR_ACTIVE_KEY, String(Date.now())) } catch { /* ignore */ }
+            write(true)
             if (lastActive !== true) sync(false)
-          } else if (lastActive !== false) {
-            sync(false)
-          }
+          } else if (lastActive !== false) sync(false)
         }, 1000)
         let ro = null
-        try {
-          if (typeof ResizeObserver === 'function' && paneRef.current) {
-            ro = new ResizeObserver(() => sync(false))
-            ro.observe(paneRef.current)
-          }
-        } catch { ro = null }
+        try { if (typeof ResizeObserver === 'function' && paneRef.current) { ro = new ResizeObserver(() => sync(false)); ro.observe(paneRef.current) } } catch { ro = null }
         const onWin = () => sync(false)
         window.addEventListener('resize', onWin)
         document.addEventListener('visibilitychange', onWin)
@@ -3191,93 +2242,48 @@ window.__ModuleLoader__.load({
           const res = await fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
           let body = null
           try { body = await res.json() } catch { /* non-JSON error body */ }
-          if (!res.ok || !body || body.ok !== true || !body.card) {
-            throw new Error((body && body.error) || ('HTTP ' + String(res.status)))
-          }
+          if (!res.ok || !body || body.ok !== true || !body.card) throw new Error((body && body.error) || ('HTTP ' + String(res.status)))
           const text = JSON.stringify(body.card)
           const model = parseSpec(text)
           if (!cancelled) setLoad({ status: 'ready', model, text })
         }
-        run().catch((error) => {
-          if (!cancelled) setLoad({ status: 'error', error: error && error.message ? error.message : String(error) })
-        })
+        run().catch((error) => { if (!cancelled) setLoad({ status: 'error', error: error && error.message ? error.message : String(error) }) })
         return () => { cancelled = true }
       }, [reloadKey])
 
+      const SIDEBAR_BG = 'var(--dsw-alias-bg-primary, #f4f6fa)'
       if (load.status === 'loading') {
-        return h('div', {
-          'data-sb-sidebar': 'loading',
-          style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: 'var(--dsw-alias-bg-primary, #f4f6fa)' },
-        }, '载入最新盘面…')
+        return h('div', { 'data-sb-sidebar': 'loading', style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: SIDEBAR_BG } }, '载入最新盘面…')
       }
       if (load.status === 'error') {
-        return h('div', {
-          'data-sb-sidebar': 'error',
-          role: 'alert',
-          style: { height: '100%', boxSizing: 'border-box', padding: '16px 12px', fontFamily: 'inherit', background: 'var(--dsw-alias-bg-primary, #f4f6fa)', color: TEXT_PRIMARY },
-        },
-        h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, '无法载入最新盘面'),
-        h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, load.error),
-        h('button', {
-          type: 'button', 'data-sb-sidebar-retry': '', onClick: () => setReloadKey((n) => n + 1),
-          style: { marginTop: '10px', padding: '4px 11px', borderRadius: '8px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '12px', cursor: 'pointer' },
-        }, '重试'))
+        return h('div', { 'data-sb-sidebar': 'error', role: 'alert', style: { height: '100%', boxSizing: 'border-box', padding: '16px 12px', fontFamily: 'inherit', background: SIDEBAR_BG, color: TEXT_PRIMARY } },
+          h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, '无法载入最新盘面'),
+          h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, load.error),
+          h('button', { type: 'button', 'data-sb-sidebar-retry': '', onClick: () => setReloadKey((n) => n + 1), style: { marginTop: '10px', padding: '4px 11px', borderRadius: '8px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '12px', cursor: 'pointer' } }, '重试'))
       }
       const largeControls = paneWidth >= 480 || (paneWidth >= 400 && typeof window !== 'undefined' && (window.innerWidth || 0) >= 1024)
       return h('div', {
-        ref: paneRef,
-        'data-sb-sidebar': 'ready',
-        style: {
-          height: '100%', boxSizing: 'border-box', overflow: 'hidden',
-          display: 'flex', flexDirection: 'column',
-          padding: '12px 10px 20px', background: 'var(--dsw-alias-bg-primary, #f4f6fa)',
-        },
+        ref: paneRef, 'data-sb-sidebar': 'ready',
+        style: { height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '12px 10px 20px', background: SIDEBAR_BG },
       }, h(BoardCard, {
-        key: load.model.state.stateId,
-        model: load.model,
-        code: load.text,
-        sessionId: sessionId || 'sidebar',
-        draftScope: 'sidebar',
-        pinEnabled: false,
-        liveSync: true,
-        sidebarMode: true,
-        largeControls,
-        insertBoardTag: props && props.insertBoardTag,
+        key: load.model.state.stateId, model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar',
+        pinEnabled: false, liveSync: true, sidebarMode: true, largeControls, insertBoardTag: props && props.insertBoardTag,
       }))
     }
 
-    /**
-     * Insert one board-card reference into the addressed Session's composer.
-     * Uses the same path as DSH's own file/session references:
-     * `ctx.get('conversation').input.for(binding.ctx).addReferences(...)`.
-     * Returns `{ ok, error? }`; never throws across the click boundary.
-     */
+    /** Insert one board-card reference into the session composer via conversation.input.addReferences; returns { ok, error? } and never throws. */
     function insertBoardTagFor(ctx, sessionId, payload) {
       try {
-        if (!payload || typeof payload.ref !== 'string' || payload.ref === '') {
-          return { ok: false, error: '缺少 tag 内容' }
-        }
-        const service = (name) => {
-          try { return typeof ctx.get === 'function' ? ctx.get(name) : ctx[name] } catch { return undefined }
-        }
+        if (!payload || typeof payload.ref !== 'string' || payload.ref === '') return { ok: false, error: '缺少 tag 内容' }
+        const service = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) : ctx[name] } catch { return undefined } }
         const sessions = service('sessions')
         const conversation = service('conversation')
-        if (!sessions || typeof sessions.binding !== 'function' || !conversation || !conversation.input) {
-          return { ok: false, error: '输入框尚未就绪' }
-        }
+        if (!sessions || typeof sessions.binding !== 'function' || !conversation || !conversation.input) return { ok: false, error: '输入框尚未就绪' }
         const binding = sessions.binding(sessionId)
         if (!binding) return { ok: false, error: '当前会话未就绪' }
         const input = conversation.input.for(binding.ctx)
         if (!input.canInsertReferences()) return { ok: false, error: '输入框当前不可编辑（可能正在发送）' }
-        const label = typeof payload.label === 'string' && payload.label !== ''
-          ? payload.label
-          : payload.ref
-        const inserted = input.addReferences([{
-          source: 'reference',
-          ref: payload.ref,
-          label,
-          clipboardText: payload.ref,
-        }])
+        const inserted = input.addReferences([{ source: 'reference', ref: payload.ref, label: typeof payload.label === 'string' && payload.label !== '' ? payload.label : payload.ref, clipboardText: payload.ref }])
         if (!inserted) return { ok: false, error: '输入框拒绝插入' }
         input.focus()
         return { ok: true }
@@ -3303,27 +2309,13 @@ window.__ModuleLoader__.load({
       // Same tab id/kind ('sudoku-live') so the DSH right-sidebar remembers it.
       if (ctx.sidebarRightTabs && typeof ctx.sidebarRightTabs.register === 'function') {
         ctx.effect(() => ctx.sidebarRightTabs.register({
-          id: SIDEBAR_TAB_ID,
-          kind: SIDEBAR_TAB_KIND,
-          multiple: false,
-          keepMounted: true,
-          priority: 'extension',
+          id: SIDEBAR_TAB_ID, kind: SIDEBAR_TAB_KIND, multiple: false, keepMounted: true, priority: 'extension',
           title: () => SIDEBAR_TAB_TITLE,
-          guide: [{
-            id: 'sudoku-live',
-            order: 26,
-            title: () => SIDEBAR_TAB_TITLE,
-            description: () => '交互式数独盘面编辑器（聊天卡片同款，可编辑、可置顶/候选/9 色；状态实时同步）',
-          }],
+          guide: [{ id: 'sudoku-live', order: 26, title: () => SIDEBAR_TAB_TITLE, description: () => '交互式数独盘面编辑器（聊天卡片同款，可编辑、可置顶/候选/9 色；状态实时同步）' }],
         }), 'sudoku-board: sidebar tab type')
-
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-          name: 'sidebar.right.pane.tab',
-          key: SIDEBAR_TAB_ID,
-          inject: (sessionId) => ({
-            sessionId: sessionId || 'sidebar',
-            insertBoardTag: (payload) => insertBoardTagFor(ctx, sessionId, payload),
-          }),
+          name: 'sidebar.right.pane.tab', key: SIDEBAR_TAB_ID,
+          inject: (sessionId) => ({ sessionId: sessionId || 'sidebar', insertBoardTag: (payload) => insertBoardTagFor(ctx, sessionId, payload) }),
         }, SidebarBoard)), 'sudoku-board: sidebar board')
       }
     }

@@ -123,6 +123,24 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - 每轮必看至少：`pinned-board-420.png`（按钮/标签/缩放/对齐）、`pinned-board-mini-420.png`（鲸鱼按钮样式）、`pinned-board-edit-420.png`（浮层内编辑）、`sidebar-board-760.png`（大按钮/竖向铺满）、`sidebar-board-420.png`（紧凑/横向铺满）。
 - 断言数据全在 `--json` 的 `report.pin` / `report.sidebar`；失败时先看具体字段的 before/after。
 
+## 3.3 重构与性能（本轮实战）
+
+用户反馈“今天都是补丁的方式增加代码，重构砍 1000+ 行、保持功能不变、性能提升”时的可复用方法：
+
+1. **先确认安全网**：`npm test` + `node ui-check/run.mjs` 全绿再动手；别在红灯时重构。
+2. **按功能块重写，不逐行微调**：先工具条/顶栏/浮层/侧栏/BoardCard 这类补丁堆叠最多的大函数；每块替换后立刻 `node --check` + `npm test`（秒级），整块完成跑一次全量 UI（约 2.5 分钟，放后台别空等）。保留所有 `data-sb-*` 属性、文本、可选字段语义与边界文案，测试基本无需改。
+3. **抽公共件**：`PILL` 基础按钮样式、`tagButton()`（meta 顶栏与置顶标签栏共用）、选项/清除按钮工厂、缩放按钮/标签栏/行容器；同一组样式只写一次。
+4. **压掉重复逻辑**：`BoardCard` 的反馈/拖拽/长按/键盘/渲染分散在多个 effect/闭包里 → 合并成少量 `useCallback`/ref 驱动的辅助；`SidebarBoard` 的 ResizeObserver/心跳/加载错误态压缩；解析器保留校验但合并重复分支。
+5. **性能点（有实际收益再写）**：
+   - 大子树 `useMemo`：`renderBoardSvg` 纯函数 + 稳定 cell 回调（ref 转发），使 hover/focus/切工具/反馈/置顶状态变化不再重建盘面 SVG；
+   - 全局监听只挂一次：keydown 用 `keyHandlerRef` 存最新 handler，effect 依赖 `[]`，不随每次编辑重订阅；
+   - 共享样式对象/工厂减少每渲染分配；
+   - 同文件重复 UI（聊天卡、侧栏、置顶浮层）走同一 helper，别三份复制。
+6. **度量**：`wc -l` + `wc -c`（本轮 3343→2335 行，−1008；154,783→131,852 bytes）；`git diff --stat` 核对；重构期间只改 `client.js` 时，测试不用改是最强保证。
+7. **收尾**：全量测试通过 → 更新 README/skill 实现说明 → `plugin_manager set_plugin` 确认 applied → 提交推送 → 告知刷新。
+
+**坑**：重写 `renderClues` 的坐标分支时左右边位置用错（右侧 clue 用成 leftMain）→ glyphs 检查 43/53 失败；任何 `x/y` 公式重写后逐边核对，别只跑单测（单测不覆盖 UI 特效/坐标）。保持 `data-sb-tool-hint` 等属性**不出现**（`undefined` 属性也算出现，Node 树测试用 hasOwnProperty 会抓到）。
+
 ## 4. 踩坑与经验（避免重复）
 
 - **harness 视口固定 1000×1300**：测 1024+ 桌面必须 `Emulation.setDeviceMetricsOverride`（1400×900），完事 `clearDeviceMetricsOverride`；`window.innerWidth` 在 1000 时不会走桌面分支。桌面断言用实测宽度（fixture 得 566px）不要写死 568。

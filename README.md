@@ -292,3 +292,6 @@ python3 analysis/solve_regions.py
 - 颜色仅支持 9 个有效区域色（+白）；不能给 >9 个互不同区组同时唯一着色。
 - 边界线是 quickDraw 装饰线（默认蓝色），不是真实 thickBorder；站点本身不校验；颜色/边界都只是解题者自用标注。
 - 网站版本/语言变化可能使 `#jX...` id 或菜单文案失效；脚本按当前 zh-cn 版本实现，变更时按 `references/static-analysis.md` 更新选择器。
+
+## 重构（2026-12-19）
+- `dsh/plugins/sudoku-board/client.js` 3343 → 2335 行（−1008）：重写工具条/顶栏/置顶浮层/侧栏/BoardCard，抽出公共按钮/样式/行工厂，去掉补丁堆叠；盘面 SVG 用 `useMemo` 缓存、键盘监听只挂一次；全部 `npm test` 与 `ui-check`（60/60、3/3 pin、3/3 sidebar）保持通过。
