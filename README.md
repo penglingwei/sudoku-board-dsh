@@ -295,3 +295,6 @@ python3 analysis/solve_regions.py
 
 ## 重构（2026-12-19）
 - `dsh/plugins/sudoku-board/client.js` 3343 → 2335 行（−1008）：重写工具条/顶栏/置顶浮层/侧栏/BoardCard，抽出公共按钮/样式/行工厂，去掉补丁堆叠；盘面 SVG 用 `useMemo` 缓存、键盘监听只挂一次；全部 `npm test` 与 `ui-check`（60/60、3/3 pin、3/3 sidebar）保持通过。
+
+## 黑夜模式（2026-12-20）
+- 棋盘/卡片/工具条/右侧栏/置顶浮层跟随 DSH 深浅色主题（`body[data-ds-dark-theme]`）；重新挑选 9 色浅/深配色提升对比与可辨性；`ui-check` 新增 `dark-mode-760.png` 暗色检测，`npm test` 增加配色对比/深色 SVG 单测。

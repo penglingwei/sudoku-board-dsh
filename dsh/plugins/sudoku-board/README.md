@@ -191,3 +191,13 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - `client.js` 由 3343 行压到 **2335 行（−1008 行，约 −30%）**，功能/DOM 属性/样式/交互不变（`npm test` + `ui-check` 60/60 + 3/3 pin + 3/3 sidebar 全过）。
 - 重构方式：去掉补丁式重复——`renderEditorToolbar` 用共享 `PILL`/选项工厂与单行样式重建；`renderMetaRow` 与置顶标签栏共用 `tagButton`；`renderPinnedBoard`/`renderPinnedMini` 合并缩放/标签/布局辅助；`SidebarBoard` 压缩宽高监听/活跃心跳/加载错误态；`BoardCard` 合并重复反馈、拖拽、长按、键盘与渲染逻辑；SVG 渲染放进纯函数 `renderBoardSvg`（右侧栏/浮层/卡片共用）。
 - 性能：`BoardCard` 的盘面 SVG 用 `React.useMemo` 缓存（仅盘面/选中/工具条可见性/侧栏模式变化才重建，hover、焦点、切工具、反馈、置顶状态不再重建 160+ SVG 节点）；键盘监听只挂一次（通过 ref 读最新 handler，不再随每次编辑/选中重新订阅）；共享按钮/样式工厂减少每次渲染的重复对象与闭包；右侧栏与浮层共用同一套轻量渲染函数。
+
+## 深浅色主题与配色（2026-12-20）
+- **黑夜模式**：棋盘/卡片/工具条/右侧栏/置顶浮层跟随 DSH 主题（`body[data-ds-dark-theme]` / `html color-scheme`，无宿主时回退 `prefers-color-scheme`）；`BoardCard` 用 `useDarkTheme()` 监听切换，SVG 用 JS 主题对象重绘，chrome 用 `THEME_CSS` 的 `--sb-*` CSS 变量即时换肤。手动验证可给 `body` 加 `data-ds-dark-theme`。
+- **重新挑选的 9 色填充**（浅/深各一套，深浅互映；`fills`/快照仍存颜色名，不影响语义）：
+  - 浅色：blue `#86c2f6`、magenta `#f2a0d2`、green `#89d4ac`、orange `#f7b96b`、yellow `#f1dd7d`、red `#f09088`、purple `#b59bf0`、grey `#c5ced9`、lime `#b2de78`；
+  - 深色：blue `#244f86`、magenta `#7a3470`、green `#24664a`、orange `#9f4f1c`、yellow `#7d6a14`、red `#8c3a3d`、purple `#583a9c`、grey `#48525f`、lime `#4a7526`；
+  - 白/自定义色：深色下白色映射为空格底色，自定义浅色自动压暗；若填充仍偏亮（自定义），单元格文字自动切深色墨。
+- **对比度**：浅色填充对数字最低约 7:1；深色填充对浅色粗体数字最低约 4.86:1（≥4.5），候选对空盘 10.9:1，提示对深色板底 9.85:1；深色网格 `#334253`、外框 `#d9e1ea`、边界默认提亮为 `#ff9186`，框架/线条/强色统一用 `strongForTheme()` 提亮；`R/G` 色与 `yellow/lime` 在深色下分别偏橙/橄榄以保持可辨。
+- **注意**：配色 hex 参与 `stateId` 指纹（`fills`/borderColor/frames 都是 mark 的一部分），换色后同一盘面的 `stateId` 会变化；旧快照按老 stateId 仍可读取，新点击/记录生成新 tag。
+- **检测器**：`ui-check` 新增 `dark @ 760px`：切 `body[data-ds-dark-theme]` + 暗色 DSH token fixture，断言 81 格填充、数字/候选/提示/网格/边界/外框颜色、卡片/工具条/按钮深色底与对比度，并输出 `artifacts/ui-card/dark-mode-760.png`；`npm test` 新增主题映射、自定义色压暗、双向对比度与深色 SVG 单测。

@@ -21,7 +21,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { expectedFromRaw, checkAll, checkPin, checkPinDesktop, checkSidebar, runSelfTests } from './checks.mjs'
+import { expectedFromRaw, checkAll, checkPin, checkPinDesktop, checkSidebar, runSelfTests, DARK_THEME, darkFillFor } from './checks.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -303,6 +303,18 @@ function buildHarness({ deps, tmpRoot, clientPath, uiDir }) {
     --dsw-alias-bg-module-platform: #ffffff;
     --dsw-alias-border-l2: rgba(0,0,0,.12);
   }
+  body[data-ds-dark-theme] {
+    --dsw-alias-card-fill: #19212c;
+    --dsw-alias-border-l3: rgba(190,205,225,.24);
+    --dsw-alias-label-primary: #eef3f9;
+    --dsw-alias-label-secondary: #aebacb;
+    --dsw-alias-bg-module-platform: #202a37;
+    --dsw-alias-border-l2: rgba(190,205,225,.24);
+    --dsw-alias-bg-primary: #0d1218;
+    background: #0d1218;
+    color: #eef3f9;
+  }
+  body[data-ds-dark-theme] .chat { background: #0f151d; box-shadow: 0 0 0 1px #26303d; }
   html, body { margin: 0; padding: 0; }
   body {
     background: #f4f5f7;
@@ -2051,6 +2063,126 @@ async function captureSidebarShowcase(cdp, { card, width, outPath }) {
   return { path: outPath, bytes: png.length, info }
 }
 
+/* -------------------------------------------------------------- dark theme */
+
+function relLum(hex) {
+  let h = String(hex || '').replace('#', '')
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+  if (!/^[0-9a-f]{6}$/i.test(h)) return NaN
+  const lin = [0, 2, 4].map((i) => { const x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) })
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+}
+function contrastRatio(a, b) {
+  const la = relLum(a)
+  const lb = relLum(b)
+  if (!Number.isFinite(la) || !Number.isFinite(lb)) return 0
+  const hi = Math.max(la, lb)
+  const lo = Math.min(la, lb)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/**
+ * Dark-theme check: with body[data-ds-dark-theme] the board, text, clues,
+ * borders and chrome switch to the dark palette, retain good contrast, and the
+ * card surfaces use the dark DSH tokens. Also writes dark-mode-760.png.
+ */
+async function runDarkCheck(cdp, { spec, outPath }) {
+  const rendered = await evalAsync(cdp, `(async () => {
+    document.body.setAttribute('data-ds-dark-theme', '');
+    document.documentElement.style.colorScheme = 'dark';
+    try { window.scrollTo(0, 0) } catch {}
+    const r = await window.__renderCard(${JSON.stringify(spec.text)}, 760);
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    return r;
+  })()`)
+  if (!rendered || !rendered.ok) return { errors: ['dark render failed: ' + JSON.stringify(rendered)], notes: [] }
+  const actual = await evalAsync(cdp, `(async () => {
+    const cs = (el) => { if (!el) return null; const s = getComputedStyle(el); return { bg: s.backgroundColor, color: s.color } }
+    const figure = document.querySelector('.chat figure')
+    const svg = figure ? figure.querySelector('[data-sb-svg]') : null
+    if (!svg || !figure) return { error: 'missing svg/figure' }
+    // Focus/click a cell so the toolbar (options) mounts and can be inspected too.
+    const pick = svg.querySelector('[data-cell="r5c1"]') || svg.querySelector('[data-cell]')
+    if (pick && !figure.querySelector('[data-sb-option]')) {
+      pick.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+      await new Promise((resolve) => setTimeout(resolve, 160))
+    }
+    const cellFills = {}
+    Array.from(svg.querySelectorAll('[data-cell]')).forEach((el) => { cellFills[el.getAttribute('data-cell')] = el.getAttribute('fill') })
+    const values = Array.from(svg.querySelectorAll('text[data-sb-value]')).map((el) => ({ cell: el.getAttribute('data-sb-value'), fill: el.getAttribute('fill'), stroke: el.getAttribute('stroke'), isNew: el.hasAttribute('data-sb-new') }))
+    const cands = Array.from(svg.querySelectorAll('text[data-sb-candidate]')).map((el) => el.getAttribute('fill'))
+    const lines = Array.from(svg.querySelectorAll('line'))
+    const gridStrokes = [...new Set(lines.filter((el) => !el.hasAttribute('data-sb-border')).map((el) => el.getAttribute('stroke')))]
+    const borderStrokes = [...new Set(lines.filter((el) => el.hasAttribute('data-sb-border')).map((el) => el.getAttribute('stroke')))]
+    const texts = Array.from(svg.querySelectorAll('text'))
+    const clueFills = [...new Set(texts.filter((el) => !el.hasAttribute('data-sb-value') && !el.hasAttribute('data-sb-candidate')).map((el) => el.getAttribute('fill')))]
+    const outlineStrokes = [...new Set(Array.from(svg.querySelectorAll('rect')).filter((el) => el.getAttribute('fill') === 'none' && Math.abs(Number(el.getAttribute('width')) - 558) < 0.01).map((el) => el.getAttribute('stroke')))]
+    return {
+      cellFills, values, cands, gridStrokes, borderStrokes, clueFills, outlineStrokes,
+      board: cs(figure.querySelector('[data-sb-board]')), figure: cs(figure), option: cs(figure.querySelector('[data-sb-option]')), tagBtn: cs(figure.querySelector('[data-sb-tag-action]')),
+      darkAttr: document.body.hasAttribute('data-ds-dark-theme'),
+    }
+  })()`)
+  await evalAsync(cdp, `(async () => { try { window.scrollTo(0, 0) } catch {} ; return true })()`)
+  let screenshot = null
+  try {
+    const shotRes = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1000, height: Math.max(600, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 } })
+    const png = Buffer.from(shotRes.data, 'base64')
+    fs.writeFileSync(outPath, png)
+    screenshot = { path: outPath, bytes: png.length }
+  } catch { /* best effort */ }
+  await evalAsync(cdp, `document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = ''; true`).catch(() => {})
+
+  const errors = []
+  const notes = []
+  if (actual.error) return { errors: [actual.error], notes: [], screenshot }
+  const expected = expectedFromRaw(spec.raw)
+  if (actual.darkAttr !== true) errors.push('dark toggle: body[data-ds-dark-theme] was not active during render')
+  // 1) 81 cell fills follow the dark palette
+  let fillChecked = 0
+  let minDigitContrast = 99
+  for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
+    const key = 'r' + String(r + 1) + 'c' + String(c + 1)
+    const light = expected.fills[r * 9 + c]
+    let want = DARK_THEME.blank
+    if (light !== null) {
+      want = darkFillFor(light)
+      if (!want) continue
+    }
+    const got = actual.cellFills[key]
+    if (String(got).toLowerCase() !== String(want).toLowerCase()) errors.push('dark fill ' + key + ': expected ' + want + ', got ' + got)
+    else fillChecked += 1
+    const ratio = contrastRatio(DARK_THEME.digit, want)
+    if (ratio < minDigitContrast) minDigitContrast = ratio
+    if (want !== DARK_THEME.blank && ratio < 4.5) errors.push('dark contrast: digit vs fill ' + want + ' is only ' + ratio.toFixed(2) + ':1')
+  }
+  if (fillChecked !== 81) errors.push('dark fills: expected all 81 cells mapped, got ' + String(fillChecked))
+  // 2) digits / candidates / clues / grid / outline / borders
+  for (const v of actual.values || []) {
+    if (v.isNew) {
+      if (String(v.fill).toLowerCase() !== DARK_THEME.accent || String(v.stroke).toLowerCase() !== DARK_THEME.newStroke) errors.push('dark new digit ' + v.cell + ': expected ' + DARK_THEME.accent + ' / stroke ' + DARK_THEME.newStroke + ', got ' + v.fill + ' / ' + v.stroke)
+    } else if (String(v.fill).toLowerCase() !== DARK_THEME.digit) errors.push('dark digit ' + v.cell + ': expected ' + DARK_THEME.digit + ', got ' + v.fill)
+  }
+  if ((actual.cands || []).some((f) => String(f).toLowerCase() !== DARK_THEME.candidate)) errors.push('dark candidates: expected fill ' + DARK_THEME.candidate + ', got ' + JSON.stringify([...new Set(actual.cands)]))
+  const clueSet = new Set((actual.clueFills || []).map((f) => String(f).toLowerCase()))
+  if (clueSet.has(DARK_THEME.clue) !== true || clueSet.has(DARK_THEME.clueHot) !== true || [...clueSet].some((f) => f !== DARK_THEME.clue && f !== DARK_THEME.clueHot && f !== DARK_THEME.secondClue)) errors.push('dark clues: expected cold ' + DARK_THEME.clue + ' / hot ' + DARK_THEME.clueHot + ', got ' + JSON.stringify([...clueSet]))
+  if (JSON.stringify(actual.gridStrokes) !== JSON.stringify([DARK_THEME.grid])) errors.push('dark grid: expected ' + DARK_THEME.grid + ', got ' + JSON.stringify(actual.gridStrokes))
+  if ((actual.borderStrokes || []).some((s) => String(s).toLowerCase() !== DARK_THEME.border)) errors.push('dark borders: expected ' + DARK_THEME.border + ', got ' + JSON.stringify(actual.borderStrokes))
+  if (!(actual.outlineStrokes || []).some((s) => String(s).toLowerCase() === DARK_THEME.outline)) errors.push('dark outline: expected ' + DARK_THEME.outline + ', got ' + JSON.stringify(actual.outlineStrokes))
+  // 3) surfaces follow the dark DSH token fixture
+  if (!actual.board || actual.board.bg !== 'rgb(15, 21, 29)') errors.push('dark board background: expected rgb(15, 21, 29), got ' + JSON.stringify(actual.board && actual.board.bg))
+  if (!actual.figure || actual.figure.bg !== 'rgb(25, 33, 44)') errors.push('dark card background: expected rgb(25, 33, 44), got ' + JSON.stringify(actual.figure && actual.figure.bg))
+  if (!actual.option || actual.option.bg !== 'rgb(32, 42, 55)') errors.push('dark toolbar option background: expected rgb(32, 42, 55), got ' + JSON.stringify(actual.option && actual.option.bg))
+  if (!actual.tagBtn || actual.tagBtn.bg !== 'rgb(32, 42, 55)') errors.push('dark tag button background: expected rgb(32, 42, 55), got ' + JSON.stringify(actual.tagBtn && actual.tagBtn.bg))
+  // 4) contrast summary
+  const clueRatio = contrastRatio(DARK_THEME.clue, '#0f151d')
+  const candRatio = contrastRatio(DARK_THEME.candidate, DARK_THEME.blank)
+  if (clueRatio < 4.5) errors.push('dark contrast: clue text vs board is only ' + clueRatio.toFixed(2) + ':1')
+  if (candRatio < 7) errors.push('dark contrast: candidate text vs blank is only ' + candRatio.toFixed(2) + ':1')
+  notes.push('81/81 fills dark palette; min digit/fill contrast ' + minDigitContrast.toFixed(2) + ':1; candidates ' + candRatio.toFixed(2) + ':1; clues ' + clueRatio.toFixed(2) + ':1; card/toolbar surfaces dark')
+  return { errors, notes, info: { fills: fillChecked, minDigitContrast: Number(minDigitContrast.toFixed(2)), grid: actual.gridStrokes, borders: actual.borderStrokes }, screenshot }
+}
+
 /* ------------------------------------------------------------------- main */
 
 async function main() {
@@ -2132,7 +2264,7 @@ async function main() {
     ok: false, generatedAt: new Date().toISOString(), outDir, widths,
     specs: specs.map((s) => ({ name: s.name, path: s.path })),
     selfTest: { ok: selfTest.ok, cases: selfTest.cases },
-    chrome: null, runs: [], showcase: [], pin: [], sidebar: [], failures: [],
+    chrome: null, runs: [], showcase: [], pin: [], sidebar: [], dark: null, failures: [],
   }
   for (const c of selfTest.cases) {
     if (!c.ok) {
@@ -2425,7 +2557,31 @@ async function main() {
       }
     }
 
-    const allChecksPass = report.runs.every((r) => r.ok && r.checks.every((c) => c.ok)) && pinChecksPass && sidebarChecksPass
+    // Dark-theme check: same board under body[data-ds-dark-theme], with a dark screenshot.
+    let darkChecksPass = true
+    if (hintH) {
+      try {
+        const darkPath = path.join(outDir, 'dark-mode-760.png')
+        const dark = await runDarkCheck(cdp, { spec: hintH, outPath: darkPath })
+        report.dark = dark
+        if (dark.errors.length) {
+          darkChecksPass = false
+          report.failures.push('dark @ 760px / theme: ' + dark.errors[0])
+          log('[FAIL] dark @ 760px / theme — ' + dark.errors.length + ' problem(s)')
+          dark.errors.slice(0, 16).forEach((e) => log('       ' + e))
+        } else {
+          log('[PASS] dark @ 760px / theme — ' + (dark.notes || []).join('; '))
+        }
+        if (dark.screenshot) log('       screenshot: ' + darkPath + ' (' + String(Math.round(dark.screenshot.bytes / 1024)) + ' KB)')
+      } catch (err) {
+        darkChecksPass = false
+        const msg = err && err.message ? err.message : String(err)
+        report.failures.push('dark @ 760px: ' + msg)
+        log('[FAIL] dark @ 760px — ' + msg)
+      }
+    }
+
+    const allChecksPass = report.runs.every((r) => r.ok && r.checks.every((c) => c.ok)) && pinChecksPass && sidebarChecksPass && darkChecksPass
     exitCode = selfTest.ok && allChecksPass && report.runs.length > 0 ? 0 : 1
     report.ok = exitCode === 0
 

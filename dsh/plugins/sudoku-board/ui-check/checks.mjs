@@ -11,14 +11,14 @@
 export const CELL = 62
 export const GRID = CELL * 9
 
-const ACCENT = '#1055c2'
-const DIGIT_FILL = '#1b2230'
-const CANDIDATE_FILL = '#5c6879'
-const GRID_LINE = '#c5ccd6'
-const CLUE_FILL = '#6b7686'
-const CLUE_HOT_FILL = '#0f55c0'
-const SECOND_CLUE_FILL = '#6b7686'
-const OUTLINE_COLOR = '#1f2836'
+const ACCENT = '#0b4fbd'
+const DIGIT_FILL = '#16202c'
+const CANDIDATE_FILL = '#445063'
+const GRID_LINE = '#bcc7d4'
+const CLUE_FILL = '#4f5d6f'
+const CLUE_HOT_FILL = '#0b4fbd'
+const SECOND_CLUE_FILL = '#5e6b7d'
+const OUTLINE_COLOR = '#1a2330'
 const OUTLINE_WIDTH = 3
 const FRAME_WIDTH = 3.2
 const BORDER_WIDTH = 4.6
@@ -28,20 +28,40 @@ const DEFAULT_WIDTH = 600
 const SIDES = ['top', 'right', 'bottom', 'left']
 
 const SOFT = {
-  blue: '#d3e9fb', magenta: '#f7dcf5', green: '#d2efd9', orange: '#fce6ca',
-  yellow: '#fbf5bd', red: '#f9dada', purple: '#e5dcf8', grey: '#e4e8ec',
-  gray: '#e4e8ec', lime: '#e6f6c8', white: '#ffffff',
+  blue: '#86c2f6', magenta: '#f2a0d2', green: '#89d4ac', orange: '#f7b96b',
+  yellow: '#f1dd7d', red: '#f09088', purple: '#b59bf0', grey: '#c5ced9',
+  gray: '#c5ced9', lime: '#b2de78', white: '#ffffff',
 }
 const SHORT_SOFT = {
   b: 'blue', m: 'magenta', g: 'green', o: 'orange', y: 'yellow',
   r: 'red', p: 'purple', e: 'grey', l: 'lime', w: 'white',
 }
+/** Expected dark-theme palette (mirrors client.js; tests assert the board actually switches). */
+export const DARK_SOFT = {
+  blue: '#244f86', magenta: '#7a3470', green: '#24664a', orange: '#9f4f1c',
+  yellow: '#7d6a14', red: '#8c3a3d', purple: '#583a9c', grey: '#48525f',
+  gray: '#48525f', lime: '#4a7526', white: '#1a2430',
+}
+export const DARK_THEME = {
+  blank: '#121922', boardBg: '#0f151d', grid: '#334253', outline: '#d9e1ea',
+  digit: '#f1f5fa', candidate: '#c2ccda', clue: '#b3bfd0', clueHot: '#8cc2ff',
+  secondClue: '#98a6b9', accent: '#86c1ff', newStroke: '#0f151d', border: '#ff9186',
+}
+/** Map a light soft fill (stored in cards) to the dark-theme fill, or null for unknown custom hex. */
+export function darkFillFor(hex) {
+  const low = String(hex || '').trim().toLowerCase()
+  if (low === '#ffffff' || low === '#fff') return DARK_THEME.blank
+  for (const [name, value] of Object.entries(SOFT)) {
+    if (value.toLowerCase() === low) return DARK_SOFT[name] || (DARK_SOFT[name === 'gray' ? 'grey' : name] || null)
+  }
+  return null
+}
 const REGION_SOFT = {
-  A: '#cfe8fb', B: '#e3dcf8', C: '#f7dcf5', D: '#d2efd9', E: '#e7e9ec',
-  F: '#f9dada', G: '#e6f6c8', H: '#fbf5bd', I: '#fce6ca',
+  A: SOFT.blue, B: SOFT.purple, C: SOFT.magenta, D: SOFT.green,
+  E: SOFT.grey, F: SOFT.red, G: SOFT.lime, H: SOFT.yellow, I: SOFT.orange,
 }
 const STRONG = {
-  red: '#b23a30', blue: '#1055c2', green: '#1c8a57', orange: '#c47a16',
+  red: '#b23a30', blue: '#0b4fbd', green: '#1c8a57', orange: '#c47a16',
   purple: '#6a46c4', grey: '#6b7686', gray: '#6b7686', black: '#1f2836',
 }
 const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
@@ -2682,8 +2702,8 @@ export function runSelfTests({ hintHRaw } = {}) {
       tag: h.tag,
       summary: h.summary,
     }
-    const hOk = expectOk(hCheck.errors) && hCounts.edges === 22 && hV === 14 && hH === 8 && hCounts.values === 5 && hCounts.candidates === 8 && hCounts.mainClues === 36 && hCounts.secondClues === 4 && hCounts.framed === 1 && h.tag === '@MaEw#acb42510' && h.summary === '进行中 · 5/81 格（新填 2） · 候选 2 格 · 边界 22 条 · 标注框 1' && hGeo.width === 740 && hGeo.height === 730
-    add('hint-H expectations: 22 borders = 14V + 8H, 5 values, 8 candidate digits, 36+4 clues, 1 frame, tag @MaEw#acb42510', hOk, JSON.stringify(hCounts), hCheck.errors)
+    const hOk = expectOk(hCheck.errors) && hCounts.edges === 22 && hV === 14 && hH === 8 && hCounts.values === 5 && hCounts.candidates === 8 && hCounts.mainClues === 36 && hCounts.secondClues === 4 && hCounts.framed === 1 && h.tag === '@MaEw#24ac54dd' && h.summary === '进行中 · 5/81 格（新填 2） · 候选 2 格 · 边界 22 条 · 标注框 1' && hGeo.width === 740 && hGeo.height === 730
+    add('hint-H expectations: 22 borders = 14V + 8H, 5 values, 8 candidate digits, 36+4 clues, 1 frame, tag @MaEw#24ac54dd', hOk, JSON.stringify(hCounts), hCheck.errors)
     const hRot = []
     for (const [, edge] of h.borders) {
       if (edge.r1 === edge.r2) {

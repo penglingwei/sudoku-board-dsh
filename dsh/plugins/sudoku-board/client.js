@@ -17,9 +17,15 @@ window.__ModuleLoader__.load({
 
     /** Soft cell fills accepted by name (`fills` palette / legend `color`). */
     const SOFT = {
-      blue: '#d3e9fb', magenta: '#f7dcf5', green: '#d2efd9', orange: '#fce6ca',
-      yellow: '#fbf5bd', red: '#f9dada', purple: '#e5dcf8', grey: '#e4e8ec',
-      gray: '#e4e8ec', lime: '#e6f6c8', white: '#ffffff',
+      blue: '#86c2f6', magenta: '#f2a0d2', green: '#89d4ac', orange: '#f7b96b',
+      yellow: '#f1dd7d', red: '#f09088', purple: '#b59bf0', grey: '#c5ced9',
+      gray: '#c5ced9', lime: '#b2de78', white: '#ffffff',
+    }
+    /** Dark-theme versions of the nine soft fills (kept low-luminance so light ink stays readable). */
+    const SOFT_DARK = {
+      blue: '#244f86', magenta: '#7a3470', green: '#24664a', orange: '#9f4f1c',
+      yellow: '#7d6a14', red: '#8c3a3d', purple: '#583a9c', grey: '#48525f',
+      gray: '#48525f', lime: '#4a7526', white: '#1a2430',
     }
     /** One-letter aliases for `fills` when no `palette` maps that label. */
     const SHORT_SOFT = {
@@ -102,18 +108,28 @@ window.__ModuleLoader__.load({
     }
     /** Built-in region colours for labels A..I when no `palette` overrides them. */
     const REGION_SOFT = {
-      A: '#cfe8fb', B: '#e3dcf8', C: '#f7dcf5', D: '#d2efd9', E: '#e7e9ec',
-      F: '#f9dada', G: '#e6f6c8', H: '#fbf5bd', I: '#fce6ca',
+      A: SOFT.blue, B: SOFT.purple, C: SOFT.magenta, D: SOFT.green,
+      E: SOFT.grey, F: SOFT.red, G: SOFT.lime, H: SOFT.yellow, I: SOFT.orange,
+    }
+    const REGION_DARK = {
+      A: SOFT_DARK.blue, B: SOFT_DARK.purple, C: SOFT_DARK.magenta, D: SOFT_DARK.green,
+      E: SOFT_DARK.grey, F: SOFT_DARK.red, G: SOFT_DARK.lime, H: SOFT_DARK.yellow, I: SOFT_DARK.orange,
     }
     /** Strong colours accepted by name for borders, frames and legend lines. */
     const STRONG = {
-      red: '#b23a30', blue: '#1055c2', green: '#1c8a57', orange: '#c47a16',
+      red: '#b23a30', blue: '#0b4fbd', green: '#1c8a57', orange: '#c47a16',
       purple: '#6a46c4', grey: '#6b7686', gray: '#6b7686', black: '#1f2836',
+    }
+    /** Brightened strong colours for dark mode (borders/frames/legend lines). */
+    const STRONG_DARK = {
+      red: '#ff9186', blue: '#86c1ff', green: '#67d9a0', orange: '#f6b45e',
+      purple: '#c0a8ff', grey: '#aebaca', gray: '#aebaca', black: '#e8eff7',
     }
     const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
-    const ACCENT = '#1055c2'
+    const ACCENT = '#0b4fbd'
     const DEFAULT_BORDER = '#b23a30'
+    const DEFAULT_BORDER_DARK = '#ff9186'
     const DEFAULT_ID = 'MaEw'
     const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
     const PURPOSES = {
@@ -127,16 +143,158 @@ window.__ModuleLoader__.load({
     const CELL = 62
     const GRID = CELL * 9
     const SIDES = ['top', 'right', 'bottom', 'left']
-    const DIGIT_FILL = '#1b2230'
-    const CANDIDATE_FILL = '#5c6879'
-    const GRID_LINE = '#c5ccd6'
-    const CLUE_FILL = '#6b7686'
-    const CLUE_HOT_FILL = '#0f55c0'
-    const SECOND_CLUE_FILL = '#6b7686'
     const CARD_BG = 'var(--dsw-alias-card-fill, #ffffff)'
     const CARD_BORDER = 'var(--dsw-alias-border-l3, rgba(127,127,127,.28))'
     const TEXT_PRIMARY = 'var(--dsw-alias-label-primary, #1b2230)'
     const TEXT_SECONDARY = 'var(--dsw-alias-label-secondary, #5f6b7c)'
+
+    /** Theme-dependent board canvas colours (the chrome adapts through CSS vars below). */
+    const LIGHT_THEME = {
+      dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
+      grid: '#bcc7d4', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
+      clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
+      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
+    }
+    const DARK_THEME = {
+      dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
+      grid: '#334253', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
+      clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
+      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
+    }
+    const SOFT_DARK_BY_LIGHT = {}
+    Object.keys(SOFT).forEach((name) => {
+      if (SOFT_DARK[name]) SOFT_DARK_BY_LIGHT[SOFT[name].toLowerCase()] = SOFT_DARK[name]
+    })
+    Object.keys(REGION_SOFT).forEach((letter) => {
+      SOFT_DARK_BY_LIGHT[REGION_SOFT[letter].toLowerCase()] = REGION_DARK[letter]
+    })
+    const STRONG_DARK_BY_LIGHT = {}
+    Object.keys(STRONG).forEach((name) => {
+      if (STRONG_DARK[name]) STRONG_DARK_BY_LIGHT[STRONG[name].toLowerCase()] = STRONG_DARK[name]
+    })
+
+    function parseRgb(hex) {
+      let h = String(hex || '').trim().replace(/^#/, '')
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+      if (!/^[0-9a-f]{6}$/i.test(h)) return null
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+    }
+
+    function rgbHex(rgb) {
+      return '#' + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')
+    }
+
+    function mixHex(a, b, amount) {
+      const ca = parseRgb(a)
+      const cb = parseRgb(b)
+      if (!ca || !cb) return a
+      const t = Math.max(0, Math.min(1, Number(amount) || 0))
+      return rgbHex([ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t])
+    }
+
+    function luminanceOf(hex) {
+      const rgb = parseRgb(hex)
+      if (!rgb) return 0
+      const lin = rgb.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) })
+      return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    }
+
+    /** Map a stored (light) soft fill hex to the active theme's fill colour. */
+    function fillForTheme(hex, dark) {
+      if (!dark) return hex
+      const key = String(hex || '').trim().toLowerCase()
+      if (key === '#ffffff' || key === '#fff') return DARK_THEME.blank
+      if (SOFT_DARK_BY_LIGHT[key]) return SOFT_DARK_BY_LIGHT[key]
+      // Custom palette colour: derive a dark tint so light ink stays readable.
+      return mixHex(hex, '#0f151d', 0.66)
+    }
+
+    /** Map a stored (light) strong colour hex (borders/frames/legend lines). */
+    function strongForTheme(hex, dark) {
+      if (!dark) return hex
+      const key = String(hex || '').trim().toLowerCase()
+      if (STRONG_DARK_BY_LIGHT[key]) return STRONG_DARK_BY_LIGHT[key]
+      if (key === DEFAULT_BORDER) return DEFAULT_BORDER_DARK
+      return mixHex(hex, '#ffffff', 0.34)
+    }
+
+    /** Pick readable ink for a cell fill (custom light fills in dark mode get dark ink). */
+    function inkForFill(fill, theme) {
+      if (theme && theme.dark && fill && luminanceOf(fill) > 0.42) {
+        return { digit: '#16202c', candidate: '#3d4858', accent: '#0b4fbd', newStroke: '#ffffff' }
+      }
+      return { digit: theme.digit, candidate: theme.candidate, accent: theme.accent, newStroke: theme.newStroke }
+    }
+
+    function detectDarkTheme() {
+      try {
+        if (typeof document !== 'undefined') {
+          if (document.body && document.body.hasAttribute('data-ds-dark-theme')) return true
+          const de = document.documentElement
+          if (de) {
+            const cs = String(de.style.colorScheme || '').toLowerCase()
+            if (cs === 'dark') return true
+            if (cs === 'light') return false
+          }
+          const computed = de ? getComputedStyle(de).colorScheme : ''
+          if (String(computed).toLowerCase() === 'dark') return true
+          if (String(computed).toLowerCase() === 'light') return false
+        }
+      } catch { /* fall through to media query */ }
+      try { return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches } catch { return false }
+    }
+
+    /** Follow the DSH host theme (body[data-ds-dark-theme] / html color-scheme) and OS fallback. */
+    function useDarkTheme() {
+      const [dark, setDark] = React.useState(() => detectDarkTheme())
+      React.useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const update = () => setDark((prev) => { const next = detectDarkTheme(); return next === prev ? prev : next })
+        let mo = null
+        try {
+          if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+            mo = new MutationObserver(update)
+            if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style', 'class'] })
+            mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-ds-dark-theme', 'data-ds-theme-source'] })
+          }
+        } catch { mo = null }
+        let mq = null
+        try {
+          mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
+          if (mq && mq.addEventListener) mq.addEventListener('change', update)
+          else if (mq && mq.addListener) mq.addListener(update)
+        } catch { mq = null }
+        update()
+        return () => {
+          try { if (mo) mo.disconnect() } catch { /* ignore */ }
+          try { if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', update); else if (mq.removeListener) mq.removeListener(update) } } catch { /* ignore */ }
+        }
+      }, [])
+      return dark
+    }
+
+    const THEME_CSS = [
+      ':root{',
+      '--sb-accent:#0b4fbd;--sb-active-bg:#0b4fbd;--sb-active-text:#ffffff;--sb-chip-bg:#e8f1ff;--sb-chip-border:rgba(11,79,189,.26);--sb-chip-text:#0b4a9e;',
+      '--sb-control-bg:#ffffff;--sb-control-text:#16202c;--sb-control-border:rgba(127,127,127,.34);--sb-toolbar-bg:rgba(11,79,189,.05);--sb-toolbar-border:rgba(11,79,189,.18);',
+      '--sb-tag-bg:#ffffff;--sb-tag-border:rgba(11,79,189,.30);--sb-tag-text:#0b4a9e;',
+      '--sb-muted:#526074;--sb-feedback-ok:#177a4c;--sb-feedback-err:#b23a30;',
+      '--sb-reset-border:rgba(127,127,127,.32);--sb-reset-armed-border:rgba(178,58,48,.6);--sb-reset-armed-bg:rgba(178,58,48,.09);--sb-reset-armed-text:#b23a30;',
+      '--sb-focus-border:rgba(11,79,189,.48);--sb-swatch-border:rgba(15,23,42,.16);',
+      '--sb-pin-border:rgba(11,79,189,.38);--sb-pin-shadow:0 12px 30px rgba(15,23,42,.24),0 2px 6px rgba(15,23,42,.10);',
+      '--sb-card-shadow:0 1px 2px rgba(15,23,42,.04);--sb-card-focus-shadow:0 0 0 2px rgba(11,79,189,.14),0 1px 2px rgba(15,23,42,.04);',
+      '}',
+      'body[data-ds-dark-theme]{',
+      '--sb-accent:#86c1ff;--sb-active-bg:#2f6ad0;--sb-active-text:#ffffff;--sb-chip-bg:#1a3152;--sb-chip-border:rgba(134,193,255,.38);--sb-chip-text:#a9d3ff;',
+      '--sb-control-bg:#202a37;--sb-control-text:#eef3f9;--sb-control-border:rgba(180,196,215,.32);--sb-toolbar-bg:rgba(134,193,255,.08);--sb-toolbar-border:rgba(134,193,255,.24);',
+      '--sb-tag-bg:#202a37;--sb-tag-border:rgba(134,193,255,.42);--sb-tag-text:#a9d3ff;',
+      '--sb-muted:#aebacb;--sb-feedback-ok:#74d69c;--sb-feedback-err:#ff988d;',
+      '--sb-reset-border:rgba(180,196,215,.32);--sb-reset-armed-border:rgba(255,152,141,.65);--sb-reset-armed-bg:rgba(255,152,141,.12);--sb-reset-armed-text:#ff988d;',
+      '--sb-focus-border:rgba(134,193,255,.62);--sb-swatch-border:rgba(190,205,225,.26);',
+      '--sb-pin-border:rgba(134,193,255,.5);--sb-pin-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);',
+      '--sb-card-shadow:0 1px 3px rgba(0,0,0,.35);--sb-card-focus-shadow:0 0 0 2px rgba(134,193,255,.22),0 1px 3px rgba(0,0,0,.35);',
+      '}',
+    ].join('')
 
 
     class SpecError extends Error {
@@ -1022,8 +1180,9 @@ window.__ModuleLoader__.load({
     function cellY(geo, r) { return geo.y0 + (r + 0.5) * CELL }
 
 
-    function renderClues(model, geo, nodes) {
+    function renderClues(model, geo, nodes, theme) {
       if (model.clues === null) return
+      const t = theme || LIGHT_THEME
       const { sides, second, hot } = model.clues
       const pos = (side, i, main) => {
         if (side === 'top') return { x: cellX(geo, i), y: main ? geo.topMain : geo.topSecond }
@@ -1036,18 +1195,20 @@ window.__ModuleLoader__.load({
           if (value === null) return
           const p = pos(side, i, true)
           const isHot = hot.has(side + ':' + String(i + 1))
-          nodes.push(h('text', { key: 'clue:' + side + ':' + String(i + 1), x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: isHot ? 23 : 20, fontWeight: isHot ? 800 : 600, fill: isHot ? CLUE_HOT_FILL : CLUE_FILL }, String(value)))
+          nodes.push(h('text', { key: 'clue:' + side + ':' + String(i + 1), x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: isHot ? 23 : 20, fontWeight: isHot ? 800 : 600, fill: isHot ? t.clueHot : t.clue }, String(value)))
         })
         Object.keys(second[side]).forEach((indexKey) => {
           const i = Number(indexKey) - 1
           const p = pos(side, i, false)
-          nodes.push(h('text', { key: 'clue2:' + side + ':' + indexKey, x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 19, fontWeight: 600, fill: SECOND_CLUE_FILL }, String(second[side][indexKey])))
+          nodes.push(h('text', { key: 'clue2:' + side + ':' + indexKey, x: p.x, y: p.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 19, fontWeight: 600, fill: t.secondClue }, String(second[side][indexKey])))
         })
       })
     }
 
     function renderBoardSvg(model, options) {
       const opts = options || {}
+      const theme = opts.theme || (opts.dark ? DARK_THEME : LIGHT_THEME)
+      const dark = Boolean(theme.dark)
       const interactive = typeof opts.onSelectCell === 'function'
       const fit = Boolean(opts.fit)
       const geo = geometry(model.clues !== null)
@@ -1055,12 +1216,18 @@ window.__ModuleLoader__.load({
       const cells = []
       const overlay = []
       const cellXY = (key) => { const m = /^r([1-9])c([1-9])$/.exec(key); return m ? { r: Number(m[1]) - 1, c: Number(m[2]) - 1 } : null }
+      const cellFills = new Array(81)
+      const cellInks = new Array(81)
+      for (let i = 0; i < 81; i += 1) {
+        cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
+        cellInks[i] = inkForFill(cellFills[i], theme)
+      }
 
       // clickable cell fills
       for (let r = 0; r < 9; r += 1) {
         for (let c = 0; c < 9; c += 1) {
           const cell = cellKey(r, c)
-          const props = { key: 'fill:' + r + ':' + c, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: model.fills[r * 9 + c] === null ? '#ffffff' : model.fills[r * 9 + c] }
+          const props = { key: 'fill:' + r + ':' + c, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: cellFills[r * 9 + c] }
           if (interactive) {
             props['data-cell'] = cell
             props.onClick = (event) => opts.onSelectCell(cell, event)
@@ -1076,21 +1243,22 @@ window.__ModuleLoader__.load({
 
       // fine grid
       for (let i = 0; i <= 9; i += 1) {
-        overlay.push(h('line', { key: 'gv:' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: GRID_LINE, strokeWidth: 1 }))
-        overlay.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: GRID_LINE, strokeWidth: 1 }))
+        overlay.push(h('line', { key: 'gv:' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: theme.grid, strokeWidth: 1 }))
+        overlay.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: theme.grid, strokeWidth: 1 }))
       }
 
       // borders: side-by-side cells share a vertical edge, stacked cells a horizontal one
+      const borderStroke = strongForTheme(model.borderColor, dark)
       model.borders.forEach((e, key) => {
         const vertical = e.r1 === e.r2
         const a = vertical ? x0 + Math.max(e.c1, e.c2) * CELL : x0 + e.c1 * CELL
         const b = vertical ? y0 + e.r1 * CELL : y0 + Math.max(e.r1, e.r2) * CELL
-        overlay.push(h('line', { key: 'border:' + key, 'data-sb-border': key, x1: a, y1: b, x2: vertical ? a : x0 + (e.c1 + 1) * CELL, y2: vertical ? y0 + (e.r1 + 1) * CELL : b, stroke: model.borderColor, strokeWidth: 4.6, strokeLinecap: 'round' }))
+        overlay.push(h('line', { key: 'border:' + key, 'data-sb-border': key, x1: a, y1: b, x2: vertical ? a : x0 + (e.c1 + 1) * CELL, y2: vertical ? y0 + (e.r1 + 1) * CELL : b, stroke: borderStroke, strokeWidth: 4.6, strokeLinecap: 'round' }))
       })
 
       // frames around cell groups
       model.frames.forEach((f, index) => {
-        overlay.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: f.color, strokeWidth: 3.2 }))
+        overlay.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: strongForTheme(f.color, dark), strokeWidth: 3.2 }))
       })
 
       // placed digits
@@ -1098,9 +1266,10 @@ window.__ModuleLoader__.load({
       model.values.forEach((entry, key) => {
         const pos = cellXY(key)
         if (!pos) return
+        const ink = cellInks[pos.r * 9 + pos.c]
         overlay.push(entry.isNew
-          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-new': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ACCENT, stroke: '#ffffff', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
-          : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: DIGIT_FILL }, dim), String(entry.digit)))
+          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-new': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
+          : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: ink.digit }, dim), String(entry.digit)))
       })
 
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
@@ -1110,20 +1279,21 @@ window.__ModuleLoader__.load({
         if (model.values.has(key)) return
         const pos = cellXY(key)
         if (!pos) return
+        const ink = cellInks[pos.r * 9 + pos.c]
         const tight = framed.has(key)
         const inset = tight ? 9 : 0
         const box = CELL - 2 * inset
         digits.forEach((digit) => {
           const sr = Math.floor((digit - 1) / 3)
           const sc = (digit - 1) % 3
-          overlay.push(h('text', { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: x0 + pos.c * CELL + inset + (sc + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (sr + 0.5) * (box / 3), textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: 700, fill: CANDIDATE_FILL }, String(digit)))
+          overlay.push(h('text', { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: x0 + pos.c * CELL + inset + (sc + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (sr + 0.5) * (box / 3), textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: 700, fill: ink.candidate }, String(digit)))
         })
       })
 
-      renderClues(model, geo, overlay)
-      overlay.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: '#1f2836', strokeWidth: 3 }))
+      renderClues(model, geo, overlay, theme)
+      overlay.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
 
-      // selected cell(s): the last cell is primary (no fill); extras get a light blue fill
+      // selected cell(s): the last cell is primary (no fill); extras get a light accent fill
       const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
       selectedList.forEach((cell, i) => {
         const idx = cellIndexOf(cell)
@@ -1131,7 +1301,7 @@ window.__ModuleLoader__.load({
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        overlay.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : 'rgba(15,85,194,.10)', stroke: ACCENT, strokeWidth: 3.2 }))
+        overlay.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : theme.selectionFill, stroke: theme.accent, strokeWidth: 3.2 }))
       })
 
       const label = model.alt || model.title || '数独盘面 / Sudoku board'
@@ -1142,18 +1312,20 @@ window.__ModuleLoader__.load({
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
 
-    function renderLegendItem(item, index) {
-      const box = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', border: '1px solid rgba(15,23,42,.12)', borderRadius: '4px' }
+    function renderLegendItem(item, index, theme) {
+      const t = theme || LIGHT_THEME
+      const dark = Boolean(t.dark)
+      const box = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--sb-control-bg, #ffffff)', border: '1px solid var(--sb-swatch-border)', borderRadius: '4px' }
       let swatch
-      if (item.kind === 'fill') swatch = h('span', { key: 'sw', style: { flex: '0 0 14px', width: '14px', height: '14px', borderRadius: '4px', background: item.color, border: '1px solid rgba(15,23,42,.14)', display: 'inline-block' } })
-      else if (item.kind === 'line') swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 18px', width: '18px', height: '14px' }, box) }, h('span', { style: { width: '12px', height: '0', borderTop: '4px solid ' + item.color, display: 'block' } }))
-      else swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 16px', width: '16px', height: '16px' }, box) }, h('span', { style: { width: '10px', height: '10px', borderRadius: '2px', border: '2.5px solid ' + item.color, display: 'block', boxSizing: 'border-box' } }))
+      if (item.kind === 'fill') swatch = h('span', { key: 'sw', style: { flex: '0 0 14px', width: '14px', height: '14px', borderRadius: '4px', background: fillForTheme(item.color, dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block' } })
+      else if (item.kind === 'line') swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 18px', width: '18px', height: '14px' }, box) }, h('span', { style: { width: '12px', height: '0', borderTop: '4px solid ' + strongForTheme(item.color, dark), display: 'block' } }))
+      else swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 16px', width: '16px', height: '16px' }, box) }, h('span', { style: { width: '10px', height: '10px', borderRadius: '2px', border: '2.5px solid ' + strongForTheme(item.color, dark), display: 'block', boxSizing: 'border-box' } }))
       return h('span', { key: 'legend:' + index, style: { display: 'inline-flex', alignItems: 'center', gap: '7px', maxWidth: '100%' } }, swatch, h('span', { style: { overflowWrap: 'anywhere' } }, item.label))
     }
 
     /** Tag action (记录/分析/提示): saves a snapshot, inserts `@id#stateId:purpose` into the composer (falls back to plain text). */
 
-    const TAG_BTN = { borderRadius: '999px', border: '1px solid rgba(16,85,194,.28)', background: '#ffffff', color: '#0f4fa8', fontFamily: 'inherit', fontWeight: 650, whiteSpace: 'nowrap' }
+    const TAG_BTN = { borderRadius: '999px', border: '1px solid var(--sb-tag-border)', background: 'var(--sb-tag-bg)', color: 'var(--sb-tag-text)', fontFamily: 'inherit', fontWeight: 650, whiteSpace: 'nowrap' }
 
     /** One of the three snapshot/tag actions (记录/分析/提示) for the card meta row or the pinned tag bar. */
     function tagButton(purpose, model, opts) {
@@ -1183,22 +1355,22 @@ window.__ModuleLoader__.load({
       const buttons = PURPOSE_KEYS.map((purpose) => tagButton(purpose, model, { variant: hideTag ? 'sidebar' : 'card', large, busy, onTag: opts.onTag, hideRef: hideTag }))
       const tagChip = hideTag ? null : h('span', {
         key: 'tag', title: '当前盘面的内容指纹；编辑后自动更新。点右侧按钮插入 tag 并保存盘面快照',
-        style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto', padding: '1px 8px', borderRadius: '999px', background: '#eaf2ff', border: '1px solid rgba(16,85,194,.24)', color: '#0f4fa8', fontWeight: 700, whiteSpace: 'nowrap' },
+        style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto', padding: '1px 8px', borderRadius: '999px', background: 'var(--sb-chip-bg)', border: '1px solid var(--sb-chip-border)', color: 'var(--sb-chip-text)', fontWeight: 700, whiteSpace: 'nowrap' },
       }, h('span', { key: 'tagvalue', 'data-sb-tag-value': model.state.tag, style: { fontVariantNumeric: 'tabular-nums', letterSpacing: '.1px' } }, model.state.tag))
       return h('div', {
         key: 'meta', 'data-sb-meta': '', 'data-sb-meta-mode': hideTag ? 'sidebar' : 'card',
-        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 8px', width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: large ? '6px 10px' : '5px 8px', borderRadius: '10px', border: '1px solid rgba(16,85,194,.20)', background: 'rgba(16,85,194,.045)', color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500, lineHeight: 1.5, minWidth: 0 },
+        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 8px', width: '100%', boxSizing: 'border-box', margin: '0 0 9px', padding: large ? '6px 10px' : '5px 8px', borderRadius: '10px', border: '1px solid var(--sb-toolbar-border)', background: 'var(--sb-toolbar-bg)', color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500, lineHeight: 1.5, minWidth: 0 },
       },
-      h('span', { key: 'id', 'data-sb-id': '', title: '题目编号', style: { display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px', background: '#eaf2ff', border: '1px solid rgba(16,85,194,.22)', color: '#0f4fa8', fontSize: large ? '13px' : '12px', fontWeight: 750, lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '编号 ' + model.id),
+      h('span', { key: 'id', 'data-sb-id': '', title: '题目编号', style: { display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px', background: 'var(--sb-chip-bg)', border: '1px solid var(--sb-chip-border)', color: 'var(--sb-chip-text)', fontSize: large ? '13px' : '12px', fontWeight: 750, lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '编号 ' + model.id),
       h('span', {
         key: 'taggroup', 'data-sb-tag-group': '',
         style: hideTag
           ? { display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px', justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0 }
           : { display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0 },
       },
-      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「恢复原盘」可还原', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「恢复原盘」可还原', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'var(--sb-chip-bg)', color: 'var(--sb-chip-text)', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
       tagChip, buttons),
-      hideTag ? null : h('span', { key: 'feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0', color: feedback.ok ? '#1c7a4d' : '#b23a30' } }, feedback.text))
+      hideTag ? null : h('span', { key: 'feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0', color: feedback.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)' } }, feedback.text))
     }
 
 
@@ -1206,6 +1378,7 @@ window.__ModuleLoader__.load({
 
     function renderEditorToolbar(props) {
       const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
+      const dark = Boolean(props.dark)
       const sidebar = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
@@ -1232,7 +1405,7 @@ window.__ModuleLoader__.load({
       const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
       const selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
         : selected + ' · ' + (value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
-      const isOn = (flag) => ({ border: '1px solid ' + (flag ? '#0f4fa8' : 'rgba(16,85,194,.25)'), background: flag ? '#0f4fa8' : '#ffffff', color: flag ? '#ffffff' : '#0f4fa8' })
+      const isOn = (flag) => ({ border: '1px solid ' + (flag ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: flag ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: flag ? 'var(--sb-active-text)' : 'var(--sb-chip-text)' })
 
       const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', Object.assign({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
@@ -1247,20 +1420,20 @@ window.__ModuleLoader__.load({
         style: Object.assign({}, PILL, sidebar
           ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 }
           : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 },
-        { border: '1px solid ' + (resetArmed ? 'rgba(178,58,48,.55)' : 'rgba(127,127,127,.28)'), background: resetArmed ? 'rgba(178,58,48,.08)' : '#ffffff', color: resetArmed ? '#b23a30' : '#5f6b7c' }),
+        { border: '1px solid ' + (resetArmed ? 'var(--sb-reset-armed-border)' : 'var(--sb-reset-border)'), background: resetArmed ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)', color: resetArmed ? 'var(--sb-reset-armed-text)' : 'var(--sb-muted)' }),
       }, resetArmed ? '再点一次恢复' : '恢复原盘')
 
       const optionBase = Object.assign({}, PILL, sidebar
-        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: '#ffffff', color: '#1b2230', border: '1px solid rgba(127,127,127,.28)', overflow: 'hidden' }
-        : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: '#ffffff', color: '#1b2230', border: '1px solid rgba(127,127,127,.28)' })
+        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
+        : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)' })
       const option = (label, key, active, disabled, onClick, title) => h('button', {
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, 'aria-pressed': active === undefined ? undefined : Boolean(active),
         disabled: Boolean(disabled), onClick, title: title || undefined,
-        style: Object.assign({}, optionBase, { background: active ? '#0f4fa8' : '#ffffff', color: active ? '#ffffff' : '#1b2230', borderColor: active ? '#0f4fa8' : 'rgba(127,127,127,.28)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
+        style: Object.assign({}, optionBase, { background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', borderColor: active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
       }, label)
       const clearButton = (label, key, disabled, onClick) => h('button', {
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, disabled: Boolean(disabled), onClick,
-        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, fontSize: sidebar ? '13px' : '11.5px', fontWeight: sidebar ? 650 : 600, color: '#5f6b7c', opacity: disabled ? 0.38 : 1 }),
+        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, fontSize: sidebar ? '13px' : '11.5px', fontWeight: sidebar ? 650 : 600, color: 'var(--sb-muted)', opacity: disabled ? 0.38 : 1 }),
       }, label)
 
       // Option buttons are always shown (no "点盘面选一格"/"该格已有数字" hint
@@ -1283,8 +1456,8 @@ window.__ModuleLoader__.load({
               key: 'opt:color:' + entry.key, type: 'button', 'data-sb-option': 'color:' + entry.key, 'aria-pressed': on,
               'aria-label': '填充颜色 ' + entry.name, title: '填充颜色 ' + entry.name, onClick: () => onAction({ type: 'color', label: entry.key }),
               style: sidebar
-                ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: entry.hex, border: on ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)', boxSizing: 'border-box' }
-                : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: entry.hex, border: on ? '2.5px solid #0f4fa8' : '1px solid rgba(127,127,127,.35)', boxSizing: 'border-box' },
+                ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
+                : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
             })
           })
           options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' })))
@@ -1306,7 +1479,7 @@ window.__ModuleLoader__.load({
         note = '选一格，再点方向切换该侧的边界'
       }
 
-      const toolbarBox = { marginTop: '8px', padding: '7px 8px', borderRadius: '10px', background: 'rgba(16,85,194,.04)', border: '1px solid rgba(16,85,194,.16)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      const toolbarBox = { marginTop: '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -1323,7 +1496,7 @@ window.__ModuleLoader__.load({
         const hint = '快捷键 Q/W/E/R 切工具' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? (note || hint) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-          h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? '#1c7a4d' : '#b23a30', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
+          h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
           fb ? null : noteText)
         return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
       }
@@ -1453,6 +1626,8 @@ window.__ModuleLoader__.load({
     /** Expanded pinned overlay: editable board + in-place toolbar, direct 记录/分析/提示 + zoom, collapse button at the exact top-right spot (and drag handle). */
     function renderPinnedBoard(model, opts) {
       const pin = opts.pin
+      const theme = opts.theme || LIGHT_THEME
+      const dark = Boolean(theme.dark)
       const feedback = opts.feedback || { text: '', ok: true }
       const busy = opts.busy || ''
       const zoom = clampPinZoom(opts.zoom === undefined ? 1 : opts.zoom)
@@ -1460,23 +1635,23 @@ window.__ModuleLoader__.load({
       const toolbar = opts.editing && selCells.length > 0
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
-          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions,
+          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, dark,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
         : null
       const zoomBtn = (label, direction, aria, onClick) => h('button', {
         key: 'pin-zoom:' + direction, type: 'button', ['data-sb-pin-zoom-' + direction]: '', 'aria-label': aria, title: aria, onClick,
-        style: { width: '24px', height: '24px', minWidth: '24px', padding: 0, border: '0', borderRadius: '7px', background: 'transparent', color: '#5f6b7c', fontFamily: 'inherit', fontSize: '16px', fontWeight: 600, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' },
+        style: { width: '24px', height: '24px', minWidth: '24px', padding: 0, border: '0', borderRadius: '7px', background: 'transparent', color: 'var(--sb-muted)', fontFamily: 'inherit', fontSize: '16px', fontWeight: 600, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' },
       }, label)
       const tagBar = h('div', { key: 'actions', 'data-sb-pin-actions': '', style: { position: 'relative', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', marginTop: '6px', padding: '0 2px' } },
         h('div', { key: 'left', style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', flex: '1 1 auto', minWidth: 0 } },
-          opts.edited ? h('span', { key: 'edited', 'data-sb-pin-edited': '', style: { display: 'inline-block', padding: '0 6px', borderRadius: '999px', background: 'rgba(16,85,194,.12)', color: '#0f4fa8', fontSize: '11px', fontWeight: 700, lineHeight: 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+          opts.edited ? h('span', { key: 'edited', 'data-sb-pin-edited': '', style: { display: 'inline-block', padding: '0 6px', borderRadius: '999px', background: 'var(--sb-chip-bg)', color: 'var(--sb-chip-text)', fontSize: '11px', fontWeight: 700, lineHeight: 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
           PURPOSE_KEYS.map((purpose) => tagButton(purpose, model, { variant: 'pin', busy, onTag: opts.onTag }))),
         h('div', { key: 'right', style: { display: 'flex', alignItems: 'center', gap: '1px', flex: '0 0 auto' } },
           zoomBtn('−', 'out', '缩小浮层', opts.onZoomOut),
           h('span', { 'data-sb-pin-zoom': '', 'aria-live': 'polite', style: { minWidth: '30px', textAlign: 'center', fontSize: '10.5px', lineHeight: 1, color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } }, String(Math.round(zoom * 100)) + '%'),
           zoomBtn('+', 'in', '放大浮层', opts.onZoomIn)),
-        feedback.text ? h('span', { key: 'feedback', 'data-sb-pin-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, color: feedback.ok ? '#1c7a4d' : '#b23a30' } }, feedback.text) : null)
+        feedback.text ? h('span', { key: 'feedback', 'data-sb-pin-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, color: feedback.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)' } }, feedback.text) : null)
       return h('div', {
         'data-sb-pin': '', role: 'region', 'aria-label': '置顶盘面',
         style: { position: 'fixed', top: String(pin.top) + 'px', left: String(pin.left) + 'px', width: String(pin.width) + 'px', zIndex: PIN_Z_INDEX, fontFamily: 'inherit', color: TEXT_PRIMARY, boxSizing: 'border-box', userSelect: 'none', WebkitUserSelect: 'none' },
@@ -1488,13 +1663,13 @@ window.__ModuleLoader__.load({
           try { onButton = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('button')) } catch { onButton = false }
           if (!onButton && opts.onDragStart) opts.onDragStart(event)
         },
-        style: { position: 'relative', background: CARD_BG, border: '1px solid rgba(16,85,194,.38)', borderRadius: '13px', boxShadow: '0 12px 30px rgba(15,23,42,.24), 0 2px 6px rgba(15,23,42,.10)', padding: '4px', boxSizing: 'border-box', touchAction: 'none' },
+        style: { position: 'relative', background: CARD_BG, border: '1px solid var(--sb-pin-border)', borderRadius: '13px', boxShadow: 'var(--sb-pin-shadow)', padding: '4px', boxSizing: 'border-box', touchAction: 'none' },
       },
       h('div', {
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
-        style: { background: '#ffffff', borderRadius: '9px', border: '1px solid rgba(22,34,54,.10)', padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown })),
+        style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -1530,7 +1705,7 @@ window.__ModuleLoader__.load({
           h('div', { role: 'alert' },
             h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, 'sudoku-board 数据格式有误 / invalid card data'),
             h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, message)),
-          h('pre', { style: { margin: '8px 0 0', padding: '8px 10px', background: 'rgba(127,127,127,.10)', borderRadius: '8px', fontSize: '11.5px', lineHeight: 1.5, overflowX: 'auto', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '160px', color: TEXT_SECONDARY } }, codeText))
+          h('pre', { style: { margin: '8px 0 0', padding: '8px 10px', background: 'var(--sb-toolbar-bg, rgba(127,127,127,.10))', borderRadius: '8px', fontSize: '11.5px', lineHeight: 1.5, overflowX: 'auto', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '160px', color: TEXT_SECONDARY } }, codeText))
       }
       return h(BoardCard, { key: model.state.stateId, model, code: codeText, insertBoardTag: props && props.insertBoardTag, inputActions: props && props.inputActions, sessionId: props && props.sessionId })
     }
@@ -1547,6 +1722,8 @@ window.__ModuleLoader__.load({
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
+      const dark = useDarkTheme()
+      const theme = dark ? DARK_THEME : LIGHT_THEME
       const rootRef = React.useRef(null)
       const boardRef = React.useRef(null)
       const feedbackTimer = React.useRef(null)
@@ -2114,19 +2291,19 @@ window.__ModuleLoader__.load({
         onCellPointerDown: (cell, event) => cellFnsRef.current.pointerDown(cell, event),
       }), [])
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], fit: sidebarMode,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, sidebarMode, boardHandlers])
+        selectedCells: showToolbar ? selectedCells : [], fit: sidebarMode, theme, dark,
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
-        style: Object.assign({ background: '#ffffff', borderRadius: '12px', border: '1px solid rgba(22,34,54,.10)', padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
+        style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions,
-        onMode: changeMode, onAction: runAction, onReset: handleReset,
+        onMode: changeMode, onAction: runAction, onReset: handleReset, dark,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
       const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
-      const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map(renderLegendItem)) : null
+      const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map((item, index) => renderLegendItem(item, index, theme))) : null
       const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
@@ -2135,18 +2312,18 @@ window.__ModuleLoader__.load({
         onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
         style: Object.assign({
           margin: sidebarMode ? '0' : '0 auto', padding: '14px 16px 12px', width: '100%', maxWidth: sidebarMode ? 'none' : String(base.width) + 'px',
-          boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + (focused ? 'rgba(16,85,194,.42)' : CARD_BORDER), borderRadius: '16px',
+          boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + (focused ? 'var(--sb-focus-border)' : CARD_BORDER), borderRadius: '16px',
           color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
-          boxShadow: focused ? '0 0 0 2px rgba(16,85,194,.12), 0 1px 2px rgba(15,23,42,.04)' : '0 1px 2px rgba(15,23,42,.04)',
+          boxShadow: focused ? 'var(--sb-card-focus-shadow)' : 'var(--sb-card-shadow)',
         }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
       }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, legend, notes)
 
       let pinned = null
       if (pin) {
         const overlay = minimized
-          ? renderPinnedMini(displayModel, { pin, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
+          ? renderPinnedMini(displayModel, { pin, theme, dark, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
-            pin, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
+            pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
@@ -2154,7 +2331,7 @@ window.__ModuleLoader__.load({
         const content = h(React.Fragment, null, h('style', { key: 'pin-css', 'data-sb-pin-style': '' }, PIN_BUTTON_CSS), overlay)
         pinned = (typeof document !== 'undefined' && ReactDOM && typeof ReactDOM.createPortal === 'function') ? ReactDOM.createPortal(content, document.body) : content
       }
-      return h(React.Fragment, null, figure, pinned)
+      return h(React.Fragment, null, h('style', { key: 'sb-theme-css', 'data-sb-theme-css': '' }, THEME_CSS), figure, pinned)
     }
 
 
@@ -2336,6 +2513,7 @@ window.__ModuleLoader__.load({
         createEditorState, applyEditorAction, editorToModel, makeSnapshot,
         normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
+        LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
       },
     }
   },
