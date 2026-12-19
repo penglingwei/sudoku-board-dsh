@@ -1432,17 +1432,12 @@ window.__ModuleLoader__.load({
           justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0,
         },
       }, editedChip, tagChip, tagButtons),
-      h('span', {
+      hideTag ? null : h('span', {
         key: 'feedback',
         'data-sb-tag-feedback': '',
         role: 'status',
         'aria-live': 'polite',
-        style: hideTag ? {
-          flex: '1 0 100%', height: large ? '18px' : '16px', lineHeight: large ? '18px' : '16px',
-          fontSize: large ? '12px' : '11.5px', minHeight: large ? '18px' : '16px',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          color: feedback.ok ? '#1c7a4d' : '#b23a30',
-        } : {
+        style: {
           flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0',
           color: feedback.ok ? '#1c7a4d' : '#b23a30',
         },
@@ -1457,6 +1452,7 @@ window.__ModuleLoader__.load({
       // resizes the board) and larger controls when the pane is wide / on desktop.
       const sidebarLayout = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
+      const tagFeedback = props.tagFeedback || null
       const rowOption = large ? 36 : 28
       const rowTabs = large ? 32 : 26
       const rowInfo = large ? 32 : 26
@@ -1678,6 +1674,13 @@ window.__ModuleLoader__.load({
           },
         }, selectedText),
         reset)
+        // The note row is always populated: tag feedback (record/analyze/hint)
+        // takes priority, otherwise the tool note or a short shortcut hint.
+        // Keeping it one fixed-height line means feedback never adds an empty
+        // row to the topbar and never resizes the board.
+        const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
+        const shortcutHint = '快捷键 Q/W/E/R 切工具' + (selected ? ' · 1–9 等同点选数字' : '')
+        const noteText = fb ? '' : (options !== null ? (note || shortcutHint) : shortcutHint)
         const noteRow = h('div', {
           key: 'note',
           'data-sb-toolbar-note': '',
@@ -1686,7 +1689,15 @@ window.__ModuleLoader__.load({
             lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden',
             textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           },
-        }, options !== null ? note : '')
+        },
+        h('span', {
+          key: 'tag-feedback',
+          'data-sb-tag-feedback': '',
+          role: 'status',
+          'aria-live': 'polite',
+          style: fb ? { color: fb.ok ? '#1c7a4d' : '#b23a30', fontWeight: 600 } : { display: 'none' },
+        }, fb ? fb.text : ''),
+        fb ? null : noteText)
         return h('div', {
           key: 'toolbar',
           'data-sb-toolbar': '',
@@ -2760,6 +2771,7 @@ window.__ModuleLoader__.load({
         onReset: handleReset,
         sidebarLayout: sidebarMode,
         largeControls: Boolean(props && props.largeControls),
+        tagFeedback: sidebarMode ? feedback : null,
       }) : null
       const toolbar = editorToolbar
         ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar)

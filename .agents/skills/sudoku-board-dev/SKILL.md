@@ -20,6 +20,7 @@ description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡�
 | 7 | **多模态等价（键鼠/触摸同效）** | “电脑端功能面板要监听键盘，输入数字键和鼠标点击数字一样” | 键盘与指针走同一 action 映射；守卫输入框/可编辑区/修饰键/重复键/未激活态；断言结果字段一致 | 卡片+浮层+侧栏共用 keydown：`1–9` = 点击当前工具的数字选项；`Backspace/Delete/0` = 当前可用清除；颜色/边界模式数字不生效；测试键盘切候选/填数/颜色忽略 |
 | 8 | **拖动/点击共存的物理直觉** | “展开情况下点击按钮无法拖动，需要点击面板才能拖动，不符合常识” | 用户认为可抓的表面都能拖；拖动必须与点击共存：阈值、post-drag click 抑制、`pointercancel`、边界 clamp、位置持久化 | 收起按钮加 `onPointerDown` 面板拖动；3px 阈值 + 320ms 抑制 + `pointercancel` 不吞点击；测试拖动按钮 (-60,+40) 后模拟 click 被抑制、浮层仍展开 |
 | 9 | **原地编辑，不跳转** | “悬浮窗也要支持编辑功能，而不是跳转” | 浮层与卡片共用同一份 editor 状态；工具条/标签动作在浮层内完成；不 `scrollIntoView`；滚动位置不变 | 浮层内嵌同一 `renderEditorToolbar`；反馈独立 `pinFeedback` 不挤动卡片元信息行（避免 scroll anchoring 位移）；记录 tag 直接存快照/插入；测试全程 `scrollStayed` |
+| 10c | **空行/空白块也是 bug** | “topbar 除了一排按钮，还有一个空行” | 为防布局抖动而预留的反馈/提示行不能以空块形式留在视觉上；要么复用已有固定行（工具条 note）填上提示/反馈，要么绝对定位覆盖；并加通用空块审计 | 顶栏固定反馈行造成空行 → 反馈移到工具条固定 note 行，空时显示快捷键提示；新增 `blankBlocks` 排版审计扫描顶栏/note 行的可见空叶子块并断言为 0 |
 | 10b | **不要向用户暴露内部标识** | “@MaEw#bb1f99ec 没必要让用户感知到” | 指纹/tag 是给 agent/快照用的内部标识，纯编辑界面只展示人类可读信息（编号/已改/动作）；但插入 payload/快照/插入文本必须保留 | 右侧栏 topbar 隐藏 `[data-sb-tag-value]`、title/aria 不带 ref；聊天卡片保留 tag 显示；测试断言 DOM/文本无 `@MaEw#` 而 payload 里 ref/stateId 完整 |
 | 10 | **不同上下文的显示策略不同** | “侧边栏工具按钮一直存在，不需要 focus 再出现，和聊天界面逻辑不一样” | 聊天卡片：极简静息 + focus/hover 弹工具条；右侧栏：专用编辑器工具条常驻；浮层：点格才弹（查看态/编辑态分离） | `BoardCard` 增加 `sidebarMode`/`alwaysShowToolbar`；侧栏 `showToolbar` 恒 true；浮层 `pinEditing` 控制 |
 | 11 | **视觉没变≠体验没问题** | “电脑端也要支持拖动，同时支持放大缩小，电脑端看起来有点小” | 功能可用之外还要检查：默认尺寸、密度、缩放手段、手柄可发现性、断点 | 浮层加 `− 100% +`、滚轮/Ctrl+滚轮、双指捏合；桌面默认更大；按钮本身可拖；按钮位置与收起态对齐 |
@@ -49,7 +50,8 @@ description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡�
 - 凡是**同一数据有多个入口** → 共享 source of truth 或显式互斥；测可见/隐藏切换、陈旧标记、恢复默认。
 - 凡是**用户说“简单/一个按钮”** → 优先保持直排直达；若真想折叠进菜单，先说明层级成本或做可切换方案，不要默认做二级菜单。
 - 凡是**桌面/手机不同** → 用断点/容器宽度测试两套密度（大按钮 ≥34/30/28，紧凑 28/26）；`window.innerWidth>=1024` 也常作为桌面信号。
-- 凡是**反馈/保存/异步** → 检查是否会挤动布局（scroll anchoring）、失败/超时/重试、计时器清理、重复点击 busy 守卫。
+- 凡是**反馈/保存/异步** → 检查是否会挤动布局（scroll anchoring）、失败/超时/重试、计时器清理、重复点击 busy 守卫；预留的反馈行必须有内容或改用已有固定行，不能留空行/空块。
+- 凡是**“固定高度防抖动”** → 顺手检查该行空态是否可见；优先复用已有行/绝对定位；在 ui-check 里加空块审计（当前 `blankBlocks` 覆盖右侧栏 topbar+note 行）与“反馈不在 topbar”断言。
 - 凡是**改文档/测试数量** → 一并更新 README、ui-check README、root README、skill、截图清单、pin/sidebar 计数；不做“代码已改、文档还说没有/不支持”。
 
 ## 2. 闭环开发测试流程（本项目管理方式）
@@ -88,7 +90,7 @@ description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡�
 | `dsh/plugins/sudoku-board/client.js` | 全部 UI/逻辑（纯 CJS factory，可 `require('react-dom')`） | `BoardCard` 编辑/置顶/键盘/侧栏模式；`renderPinnedBoard/Mini`；`renderEditorToolbar`（card 紧凑 vs sidebar 固定 4 行）；`SidebarBoard`（自适应/常驻工具条/大按钮/活跃标记）；`renderBoardSvg` 的 `fit` 可选 |
 | `dsh/plugins/sudoku-board/index.js` | Host 路由/工具/guide | guide 说明侧栏/浮层互斥与浮层内编辑 |
 | `dsh/plugins/sudoku-board/ui-check/run.mjs` | 浏览器流程与截图 | `runEditFlow`（键盘等价）、`runPinTest`（760/420：按钮对齐/拖拽/缩放/浮层编辑/侧栏抑制）、`runPinDesktopTest`（1400×900）、`runSidebarTest`（760/420/360：自适应/固定行高/大按钮/常驻工具条）、`Emulation` 桌面段 |
-| `ui-check/checks.mjs` | 断言 | `checkEdit` 键盘段；`checkPin` 新增 zoom/tag 直排/按钮拖动/no-jump/侧栏抑制；`checkPinDesktop`；`checkSidebar` 自适应/固定尺寸/按钮尺寸/常驻工具条/标记 |
+| `ui-check/checks.mjs` | 断言 | `checkEdit` 键盘段；`checkPin` 新增 zoom/tag 直排/按钮拖动/no-jump/侧栏抑制；`checkPinDesktop`；`checkSidebar` 自适应/固定尺寸/按钮尺寸/常驻工具条/标记/隐藏 @tag/单行顶栏/`blankBlocks` 空块审计/反馈在 note 行 |
 | `ui-check/harness-entry.js` | 真实 React harness | fake topbar z=2147482999；pin fixture 带 keyed scroller；`__renderSidebar` width；`sidebar-active` 标记由真实 `SidebarBoard` 写入 |
 | `README.md` / `ui-check/README.md` / root `README.md` | 使用/测试/设计文档 | 同步按钮样式、浮层拖/缩/编辑、侧栏自适应/常驻/互斥、3/3 计数、截图 |
 | `.agents/skills/sudoku-coach/SKILL.md` | 运行期 agent 指南 | 浮层/侧栏/键盘/互斥说明 |

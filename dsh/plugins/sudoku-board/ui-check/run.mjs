@@ -1509,7 +1509,30 @@ async function runSidebarTest(cdp, { card, width }) {
       // Draw a board svg in a 0..740 x 0..730 viewBox with preserveAspectRatio meet.
       const scale = Math.min(content.width / 740, content.height / 730);
       const drawn = { width: Math.round(740 * scale * 100) / 100, height: Math.round(730 * scale * 100) / 100 };
+      // Generic UI layout audit: visible empty leaf blocks inside the topbar row
+      // or the toolbar note row are "blank lines" — flag them. (Color swatch
+      // option buttons are intentionally textless but live in the options row.)
+      const blankBlocks = [];
+      for (const sel of ['[data-sb-meta]', '[data-sb-toolbar-note]']) {
+        const rootEl = fig.querySelector(sel);
+        if (!rootEl) continue;
+        rootEl.querySelectorAll('*').forEach((el) => {
+          if (el.children.length > 0) return;
+          if (el.matches('svg, img, input, textarea')) return;
+          const cs = getComputedStyle(el);
+          const b = el.getBoundingClientRect();
+          if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return;
+          if (b.width < 2 || b.height < 6) return;
+          if (String(el.textContent || '').trim() === '') {
+            blankBlocks.push({ parent: sel, tag: el.tagName, data: Array.from(el.attributes).filter((a) => a.name.indexOf('data-') === 0).map((a) => a.name).join(','), height: Math.round(b.height * 100) / 100 });
+          }
+        });
+      }
+      const noteEl = fig.querySelector('[data-sb-toolbar-note]');
       return {
+        blankBlocks,
+        metaFeedbackInside: Boolean(fig.querySelector('[data-sb-meta] [data-sb-tag-feedback]')),
+        noteText: noteEl ? noteEl.textContent : null,
         overflowX: wrap.scrollWidth > wrap.clientWidth + 1,
         overflowY: wrap.scrollHeight > wrap.clientHeight + 1,
         figureRect: r(fig),

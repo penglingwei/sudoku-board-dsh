@@ -124,7 +124,7 @@ K none=r1c1
 
 右侧栏「数独 · MaEw」已改为**与聊天卡片同款的可编辑 `BoardCard`**（不是 `sudoku.coach` 官网镜像；旧 `sudoku-live` 插件与 `sudoku_live` 工具已停用）。它从 `GET /sudoku-board/current-card` 载入当前基准盘（seed 为 `@MaEw#262cd200`），编辑自动防抖/心跳 POST `/sudoku-board/sidebar`。优先顺序：
 - 消息里有卡片 tag（`@MaEw#<stateId>:record|analyze|hint`）→ **以 tag 快照为准**（`sudoku_board latest/snapshot` 或快照文件），不要用侧栏状态覆盖。
-- 右侧栏「数独 · MaEw」与聊天浮层是同一功能的两个入口：**侧栏可见时聊天浮层默认关闭**；侧栏工具条常驻（不需 focus/hover），固定行高不随工具切换/记录反馈改变盘面大小；侧栏顶栏隐藏 `@MaEw#<stateId>` 指纹（只显示 编号/已改/记录/分析/提示；大号按钮 32px）；面板铺满侧栏并自适应（宽/高先到极限者），桌面/宽侧栏用大号按钮；侧栏内键盘数字同样生效。
+- 右侧栏「数独 · MaEw」与聊天浮层是同一功能的两个入口：**侧栏可见时聊天浮层默认关闭**；侧栏工具条常驻（不需 focus/hover），固定行高不随工具切换/记录反馈改变盘面大小；侧栏顶栏隐藏 `@MaEw#<stateId>` 指纹（只显示 编号/已改/记录/分析/提示；单行无空行；大号按钮 32px；tag 反馈显示在工具条固定 note 行）；面板铺满侧栏并自适应（宽/高先到极限者），桌面/宽侧栏用大号按钮；侧栏内键盘数字同样生效。
 - 消息里**没有** tag、但用户问当前盘面/卡住/下一步 → 先 `sudoku_board({"action":"sidebar"})`（别名 `live`；文件 `~/.dsh/state/sudoku-board/sidebar.json`、`sidebar-<sessionId>.json`）。返回 `{ok, source:'sidebar', sessionId, at, ageMs, state}`；`state` 是实时 marks（`purpose:'live'`、`stateId/tag/ref/originalTag/edited/values/valuesText/candidates/colors/colorGroups/fills/borders/clues/summary`，形状同 tag 快照里除 clues 外的大多数字段；`originalTag` 是侧栏基准卡 tag）。若返回 `ok:false`/无状态，让用户打开右侧栏标签「数独 · MaEw」再问。
 - 侧栏的 `记录/分析/提示` 按钮也会保存 tag 快照并插 tag 到输入框；用户点过的 tag 优先。
 - 侧栏与聊天卡片是两个独立编辑实例（各有草稿；侧栏不参与聊天置顶/最新卡判定）；两者不一致时以用户最后操作/点击的 tag 为准，并在回答里说明依据的是哪一份（tag stateId 或 sidebar stateId）。

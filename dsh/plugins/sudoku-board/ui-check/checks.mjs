@@ -1756,6 +1756,8 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   }
   if (r.pinCount !== 0) errors.push('ready: no pinned overlay at rest, got ' + String(r.pinCount))
   if (r.sidebarActiveMarker !== true) errors.push('ready: visible right-sidebar editor should write a fresh sudoku-board:sidebar-active marker so chat pinning stays off by default')
+  if (r.metaRect && r.fit && r.fit.metaRect && Math.abs(r.metaRect.height - r.fit.metaRect.height) > 0.5) errors.push('ready: meta rect mismatch')
+  if (r.fit && !String(r.fit.noteText || '').includes('Q/W/E/R')) errors.push('ready: toolbar note row should show the shortcut hint when there is no note (otherwise it looks like an empty line), got ' + JSON.stringify(r.fit && r.fit.noteText))
   if (!(r.gets >= 1)) errors.push('ready: should GET /sudoku-board/current-card at least once, got ' + String(r.gets))
   if (!(r.shellRect && r.figureRect) || r.figureRect.left < r.shellRect.left - 0.5 || r.figureRect.right > r.shellRect.right + 0.5) {
     errors.push('ready: board escapes the sidebar pane horizontally: figure ' + JSON.stringify(r.figureRect) + ' vs shell ' + JSON.stringify(r.shellRect))
@@ -1772,6 +1774,9 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (fit.overflowX === true) errors.push(label + ': sidebar pane overflows horizontally')
     if (fit.overflowY === true) errors.push(label + ': sidebar pane overflows vertically — the card must fit the pane (no screen overflow)')
     if (fit.inside !== true) errors.push(label + ': board drawing escapes the board box (drawn ' + JSON.stringify(fit.drawn) + ' vs content ' + JSON.stringify(fit.content) + ')')
+    if (Array.isArray(fit.blankBlocks) && fit.blankBlocks.length > 0) errors.push(label + ': UI layout lint — visible empty block(s)/blank line(s) in topbar/note rows: ' + JSON.stringify(fit.blankBlocks))
+    if (fit.metaFeedbackInside === true) errors.push(label + ': tag feedback must NOT sit inside the right-sidebar topbar (it caused an empty row); it belongs in the fixed toolbar note row')
+    if (!String(fit.noteText || '').trim()) errors.push(label + ': toolbar note row is blank; it should show tag feedback, a tool note or a shortcut hint so there is no empty line')
     if (!fit.fillsWidth && !fit.fillsHeight) errors.push(label + ': board must fill either the pane width or the remaining height (adaptive fit); drawn ' + JSON.stringify(fit.drawn) + ' vs content ' + JSON.stringify(fit.content))
     if (!fit.figureRect || !fit.shellRect || fit.figureRect.top < fit.shellRect.top - 0.5 || fit.figureRect.bottom > fit.shellRect.bottom + 0.5) errors.push(label + ': card must fit inside the sidebar pane vertically; figure ' + JSON.stringify(fit.figureRect) + ' vs shell ' + JSON.stringify(fit.shellRect))
     if (fit.figureRect && fit.shellRect && fit.figureRect.height < fit.shellRect.height - 40) errors.push(label + ': card should fill the sidebar height (figure height ' + r3(fit.figureRect.height) + ' vs shell ' + r3(fit.shellRect.height) + ')')
@@ -1873,6 +1878,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   const rec = sidebar.record || {}
   if (rec.feedback !== '已插入「记录」tag ✓') errors.push('record: feedback should confirm insertion, got ' + JSON.stringify(rec.feedback))
   if (rec.tagVisible !== false || rec.metaHasTag === true) errors.push('record: @tag chip must still be hidden in the sidebar topbar after 记录; visible=' + String(rec.tagVisible) + ' metaHasTag=' + String(rec.metaHasTag))
+  if (rec.fit && !String(rec.fit.noteText || '').includes('已插入')) errors.push('record: tag feedback should appear in the fixed toolbar note row (no empty topbar row), got note text ' + JSON.stringify(rec.fit && rec.fit.noteText))
   checkFit('record', rec.fit, width)
   if (sel.fit && rec.fit && sel.fit.drawn && rec.fit.drawn && (Math.abs(sel.fit.drawn.width - rec.fit.drawn.width) > 0.75 || Math.abs(sel.fit.drawn.height - rec.fit.drawn.height) > 0.75)) {
     errors.push('record: clicking 记录 (feedback appears) must NOT resize the board; before ' + JSON.stringify(sel.fit.drawn) + ' after ' + JSON.stringify(rec.fit.drawn))
