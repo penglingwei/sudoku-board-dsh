@@ -1,0 +1,177 @@
+{
+  "step": 1,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T11:40:17+08:00",
+  "artifact": {
+    "path": "solver/steps/step-001.json",
+    "sha256": "c36210eb41d4b7c10c953cbb109f34b171b3803d85575793a22bdf73070c7af4"
+  },
+  "based_on_check": {
+    "declared": {
+      "state_version": 1,
+      "accepted_steps": 0
+    },
+    "verified_initial_state": {
+      "source": "python3 solver/rule_engine.py init --state solver/audits/probe_states/state_v1.json",
+      "version": 1,
+      "values": "81 zeros",
+      "accepted_steps": [],
+      "borders": [],
+      "same_region": []
+    },
+    "verified_post_apply_state": {
+      "path": "solver/state.json",
+      "version": 2,
+      "accepted_steps": [
+        1
+      ],
+      "values": "r7c1=1 only",
+      "borders": [
+        [
+          "r7c1",
+          "r7c2"
+        ]
+      ],
+      "different_region": [
+        [
+          "r7c1",
+          "r7c2"
+        ]
+      ],
+      "same_region": []
+    },
+    "matches": true,
+    "status": "Verified: rule_engine init produced state_version=1 with an all-zero, no-accepted-steps state, which matches step-001's based_on {state_version:1, accepted_steps:0}. rule-engine then applied step-001, producing state v2 (accepted_steps=[1], r7c1=1, border r7c1|r7c2). No metadata sync was needed. (At the first audit pass, 11:40, state.json/rule_engine.py had not landed yet; this section was re-verified after they appeared.)"
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "digit",
+      "cell": "r7c1",
+      "value": 1,
+      "valid": true,
+      "status": "entailed",
+      "reason": "Independent local proof. The left-edge primary clue for row 7 is 1 (PROTOCOL left array index 7 = 1; independently re-parsed from .browser/puzzle-def.json coordinate (-0.5, 6.5) = left r7; left r6=17 is the only second-layer clue on the left, so r7 is primary). By definition the primary clue is the sum of the consecutive cells starting at r7c1, moving right, up to (and including) the last cell before the first region border. Every digit is an integer in 1..9, hence every summand is >= 1. A sum of k such positive integers equals 1 iff k=1 and the summand is 1. Therefore the run is exactly {r7c1} and r7c1 = 1. This holds in every model of the stated rules regardless of Latin-square, region size/connectivity, the other 39 clues, or the published answer. Z3 check on the isolated clue semantics: state AND clue AND (r7c1 != 1) is UNSAT (solver/audits/audit_step001.py); brute force over run length/digit prefix gives the unique satisfying pair (k=1, prefix=(1,))."
+    },
+    {
+      "index": 1,
+      "kind": "border",
+      "cells": [
+        "r7c1",
+        "r7c2"
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "Follows from the same run-length result. The clue sum counts the cells from r7c1 up to the first region border; the run has exactly one cell (r7c1), so the first border lies between r7c1 and the next cell r7c2, i.e. region(r7c1) != region(r7c2), which is exactly the meaning of `border r7c1|r7c2` (PROTOCOL: border is equivalent to adjacent different_region). Equivalently: if r7c1 and r7c2 were in the same region, the run would contain at least two cells and its sum would be >= 1+1 = 2 > 1, contradicting clue 1. Z3 check: clue semantics AND (region(r7c1) == region(r7c2)) is UNSAT. The border is a genuine new relational fact, not a restatement of the digit; it needs the boundary reading of the clue, not just digit=1."
+    }
+  ],
+  "entailment": {
+    "kind": "unconditional local entailment from a single primary clue",
+    "premises_used": [
+      "Every cell holds an integer in 1..9 (positive; PROTOCOL 题目事实).",
+      "Primary clue semantics: sum from the adjacent edge cell inward up to the first region border, starting cell included, cell after the border excluded (PROTOCOL 题目事实 + author description in .browser/puzzle.json).",
+      "left r7 = 1 is a primary clue, not a second clue (second on left is r6=17)."
+    ],
+    "premises_NOT_used": [
+      "Latin square / row-column all-different",
+      "region size 9 / connectivity / region digit content 1-9",
+      "the other 39 clues, the second-clue cumulative semantics",
+      "API solution / published answer / lead's region partition"
+    ],
+    "oracle_used": false,
+    "independent_methods": [
+      "hand proof (positive-integer sum = 1 => exactly one cell = 1; run stops before r7c2)",
+      "Z3 on local clue semantics only (solver/audits/audit_step001.py): negations of both claims UNSAT, base SAT (non-vacuous)",
+      "solver-free enumeration of (run length, digit prefix) with sum 1: only (1,(1,))"
+    ],
+    "not_merely_consistent": "The deductions are UNSAT-based entailments (not just consistent-with-state), and the local premise set already entails both claims, so no hidden global assumption (uniqueness, connectivity, oracle) can be silently carrying them."
+  },
+  "advances": true,
+  "progress": "Initial state has 0 fixed digits and 0 known borders. This step adds: digit r7c1=1 (a fixed cell value; removes 8 candidate values there and, under the row/column Latin rules, eliminates 1 from the other cells of row 7 and column 1 as a derivable consequence) and border r7c1|r7c2 (equivalently different_region(r7c1,r7c2); new region-boundary information). Both are strictly new: neither value nor border existed in the all-empty initial state, and the step is not a restatement. It is a direct reading of the clue whose value is 1, but that is a legitimate forced entry point and the claims are not previously derivable from the initial state without the clue's boundary semantics. (The digit is the first fixed digit of the puzzle; the border is the first known boundary. Neither comes from the answer.)",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": [
+      "F r7c1=1",
+      "B r7c1|r7c2"
+    ],
+    "grammar_ok": true,
+    "grammar_notes": "F <cell>=<digit> and B <edge> follow the PROTOCOL minimal command set; edge uses canonical 'a|b' adjacent pair syntax matching the PROTOCOL example 'B r1c1|r1c2'. Both cells are orthogonally adjacent (row 7, col 1-2).",
+    "covers_claims": {
+      "digit": 1,
+      "border": 1
+    },
+    "missing_ui_for_claims": [],
+    "redundant_ops": [],
+    "consistent_with_claims": true
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit, not a premise.",
+    "r7c1": 1,
+    "r7c2": 3,
+    "region_r7c1": "D",
+    "region_r7c2": "H",
+    "digit_matches": true,
+    "border_matches": true
+  },
+  "reasoning_audit": {
+    "hidden_premises": "None found. The reasoning only invokes (i) digits are positive integers 1..9 and (ii) the primary clue definition. It explicitly notes it does not use region shape, other clues or answer information; the text is consistent with that.",
+    "circularity": "None. No claim is used to prove itself; the border claim is derived from the run-length=1 fact, not assumed.",
+    "case_exhaustion": "Exhaustive: sum=1 with positive integer summands splits into k=1 & value>=2 (impossible: sum>=2), k=1 & value=1 (the only case), k>=2 (impossible: sum>=2). The text states both exclusions.",
+    "second_clue_semantics": "Not used and not confused: left r7 is primary; left's second-layer clue is r6=17 and is untouched.",
+    "region_vs_adjacency": "Used correctly: 'border r7c1|r7c2' is an adjacent-cell boundary claim; the reasoning says same-region through r7c2 would extend the run, which is the correct adjacency/boundary relation.",
+    "api_solution_mention": "The reasoning mentions answer information only to state it is NOT used; no solution digit or region label appears as a premise.",
+    "strict_advance_argument": "Claimed and true: new digit + new border over the all-empty initial state; the reasoning's step (4) correctly states no conflict/repetition with previous accepted steps (accepted_steps=0)."
+  },
+  "notes": [
+    "based_on verified after rule_engine.py/state.json landed: init state was version 1 all-zero; applying step-001 gave state v2; no sync needed. Original audit pass (11:40) predated state.json; claims are independent of metadata.",
+    "The claims are entailed locally, so this audit does NOT rely on the global uniqueness of the full puzzle or on the API solution. (Full-puzzle uniqueness was independently re-checked in solver/audits/audit_full.py; see solver/reports/audit.md.)",
+    "The step is small but genuine; it is acceptable as the first accepted step.",
+    "rule_engine's default check decides both claims via its sound local clue rule (clue<=2 => single cell); the independent Z3 check agrees."
+  ],
+  "updated_at": "2026-12-19T12:08:00+08:00",
+  "rule_engine_cross_check": {
+    "engine_sha256_at_cross_check": "efc34561fe4a839727a131400f648d470838045e140bac3548f9b9ed063436b9",
+    "default_check_vs_v1": {
+      "cmd": "python3 solver/rule_engine.py check solver/steps/step-001.json --state solver/audits/probe_states/state_v1.json",
+      "ok": true,
+      "entailed": true,
+      "claims": [
+        "digit entailed (local-clue: 左 r7 primary clue 1 forces first run = single cell)",
+        "border entailed (local-clue: border r7c1|r7c2 is forced by clue arithmetic)"
+      ],
+      "ui_ops_ok": true,
+      "advances": true,
+      "based_on_ok": true,
+      "time_s": "~0.3"
+    },
+    "deep_plus_oracle_vs_v1": {
+      "cmd": "python3 solver/rule_engine.py check solver/steps/step-001.json --state solver/audits/probe_states/state_v1.json --deep --oracle",
+      "ok": true,
+      "entailed": true,
+      "base_status": "sat",
+      "base_unique": true,
+      "base_model_equals_published_grid_and_partition": true,
+      "claims_z3": [
+        "entailed (state AND not-claim UNSAT)",
+        "entailed (state AND not-claim UNSAT)"
+      ],
+      "oracle_truth": [
+        true,
+        true
+      ],
+      "oracle_consistent": [
+        true,
+        true
+      ],
+      "time_s": 17.69
+    },
+    "apply_gate_checks": {
+      "reject_audit_refused": true,
+      "dry_run_on_v1_reproduces_state_v2_identically": true,
+      "stale_reapply_on_v2_refused_by_based_on": true
+    },
+    "note": "Deep check reproduces the published grid and the lead partition as the Z3 base model (derived from rules, not from puzzle.json); oracle block is separate and does not change statuses. The local-clue entailment was independently confirmed by the auditor's own Z3 check (audit_step001.py) and by the reduced-premise reasoning."
+  }
+}

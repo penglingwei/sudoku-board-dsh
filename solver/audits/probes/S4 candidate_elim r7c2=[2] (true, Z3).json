@@ -1,0 +1,19 @@
+{
+ "step": 924,
+ "title": "S4 candidate_elim r7c2=[2] (true, Z3)",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "candidate_elim",
+   "cell": "r7c2",
+   "digits": [
+    2
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": []
+}

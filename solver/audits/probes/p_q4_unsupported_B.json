@@ -1,0 +1,24 @@
+{
+ "step": 904,
+ "title": "p_q4_unsupported_B",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "border",
+   "cells": [
+    "r7c1",
+    "r7c2"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "B",
+   "script": "r7c1|r7c2 r5c1|r5c2"
+  }
+ ]
+}

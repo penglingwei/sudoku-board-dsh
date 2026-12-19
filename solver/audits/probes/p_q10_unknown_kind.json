@@ -1,0 +1,16 @@
+{
+ "step": 910,
+ "title": "p_q10_unknown_kind",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "foo",
+   "cell": "r1c1"
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": []
+}

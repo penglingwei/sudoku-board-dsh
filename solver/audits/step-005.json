@@ -1,0 +1,157 @@
+{
+  "step": 5,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:18:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-005.json",
+    "sha256": "bfa06a5aa0e70f49025b879de29793fab55386f4d6cdba978bc371acc01f0674"
+  },
+  "based_on_check": {
+    "declared": {
+      "state_version": 5,
+      "accepted_steps": 4
+    },
+    "actual_state": {
+      "path": "solver/state.json",
+      "version": 5,
+      "accepted_steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "values": "r1c3=3, r7c1=1",
+      "borders": [
+        [
+          "r1c2",
+          "r1c3"
+        ],
+        [
+          "r1c3",
+          "r2c3"
+        ],
+        [
+          "r7c1",
+          "r7c2"
+        ]
+      ],
+      "same_region": "28 pairs = chains: A group 8 cells (step-002 + step-004), and the other 8 step-002 groups; G0 8 cells are one chain",
+      "regions": {}
+    },
+    "matches": true,
+    "evidence": "rule_engine.py check step-005 --state solver/state.json -> based_on.ok=true, issues=[]; replaying apply(step-001..004) from init reproduces state v5 (step-004 added the pair r2c4-r2c3, 27->28 pairs)."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "same_region",
+      "cells": [
+        "r5c7",
+        "r6c7",
+        "r7c7",
+        "r8c7",
+        "r9c7",
+        "r9c8",
+        "r8c8",
+        "r8c9",
+        "r9c9"
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "Independent line-by-line verification of the contradiction/equations (see reasoning_audit). Let G0={r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9} (accepted step-002 group), G the region containing G0, |G|=9, digits 1..9 sum 45; z = the unique cell of G outside G0 (= its digit). CONNECTIVITY (explicitly declared and valid under the puzzle rules): z must be 4-adjacent to G0; the outside 4-neighbours of G0 are exactly {r5c7,r6c6,r6c8,r7c6,r7c8,r7c9,r8c6,r9c6}. Exclusions with 'primary clue >9 => first run >=2 cells => first two cells same region' (single digit <=9): right r6=14 gives r6c9,r6c8 same region; if z=r6c8 then r6c9 in G, but r6c9 not in G0 and r6c9 != z, so r6c9 not in G=G0 u {z}: contradiction => z != r6c8. right r7=11 gives r7c9,r7c8 same region; z=r7c8 => r7c9 in G (contradiction); z=r7c9 => r7c8 in G (contradiction) => z not in {r7c8,r7c9}. bottom c6=17 gives r9c6,r8c6 same region; z=r8c6 => r9c6 in G (contradiction); z=r9c6 => r8c6 in G (contradiction) => z not in {r8c6,r9c6}. Hence z in {r5c7,r6c6,r7c6}, and r7c8,r7c9,r8c6,r9c6 are not in G; so the following first runs are exactly: bottom c8=11: {r9c8,r8c8} => g+d=11; bottom c9=9: {r9c9,r8c9} => h+e=9; right r8=19: {r8c9,r8c8,r8c7} => e+d+c=19; right r9=16: {r9c9,r9c8,r9c7} => h+g+f=16; bottom c7=25: {r9c7,r8c7,r7c7,r6c7} plus r5c7 iff z=r5c7 (if z=r5c7 the next cell r4c7 is not in G=G0 u {r5c7}); so f+c+b+a+z*[z=r5c7]=25. Algebra: d+e+g+h=(g+d)+(h+e)=20; c+f=(e+d+c)+(h+g+f)-(d+e+g+h)=35-20=15; G0 sum=(a+b)+(c+f)+(d+e+g+h)=(a+b)+35=45-z => a+b=10-z. Plug into bottom c7: (10-z)+15+z*[z=r5c7]=25 => z*[z=r5c7]=z; z is a digit in 1..9 so z>0 => [z=r5c7]=1 => z=r5c7. Therefore G=G0 u {r5c7} and the 9 claimed cells are all in one region. Checked by rule_engine Z3 on state v5: state AND not-claim UNSAT (5.47s). The reduced-premise Z3 script solver/audits/audit_step005.py (Latin + 9 regions connected/size 9/1-9 + G0 + 8 primary clues only, no other groups/clues/answer) re-checks the claim and the branches; see notes for run status."
+    }
+  ],
+  "entailment": {
+    "kind": "local proof by connectedness case enumeration + linear equations; uses connectivity explicitly",
+    "premises_used": [
+      "Connectivity (4-adjacency) of each region — used ONLY in step (1): the 9th cell z must be adjacent to G0. Explicitly declared in the reasoning.",
+      "Region rules: G has exactly 9 cells and contains 1..9 once (so sum 45; z is a digit 1..9 and z>0).",
+      "Primary clue definition and 8 primary clue values: right r6=14, right r7=11, bottom c6=17, bottom c8=11, bottom c9=9, right r8=19, right r9=16, bottom c7=25.",
+      "Accepted step-002 fact: G0 = {r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9} are in one region."
+    ],
+    "premises_NOT_used": [
+      "API solution / published partition",
+      "the digit 3 / r1c3 facts and the A group (except that they are compatible with the state; not used in the proof)",
+      "the other accepted groups C, C2, B2, E1, E2, L1, I1, A",
+      "all 4 second clues; the other 28 primary clues",
+      "regional digit distinctness beyond 'G has 1..9' (in fact the proof only uses: z>0, z in 1..9, sum 45 and the run-sum equations; Latin distinctness is not needed)"
+    ],
+    "oracle_used": false,
+    "connectivity_disclosure": "The step explicitly states at the top of reasoning: '本步显式使用连通性（PROTOCOL/题设：9 个连通 9 格区域，4-邻接；不假设连通时区域划分不唯一）'. This matches the auditor's independent no-connectivity counterexamples (solver/audits/no_connectivity_counterexamples.json, no_connectivity_alt_solution.json). The only use is the 4-adjacency of z to G0; no other connectivity fact is used.",
+    "not_merely_consistent": "The claim is UNSAT-entailed by state v5 (rule_engine Z3: state AND not-claim UNSAT, 5.47s) and has the independent local proof above.",
+    "reduced_premise_z3": {
+      "premise_and_r5c7_not_in_G": "UNSAT 136.7s (audit_step005.py)",
+      "non_vacuity": "constructive: published model satisfies premise (r5c7 in G)",
+      "other_branches": "not run (slow); verified by hand + rule_engine state-v5 Z3"
+    }
+  },
+  "reasoning_audit": {
+    "step_1_connectivity_and_candidates": "G0 is 4-connected itself; z must touch G0. Outside neighbours of all G0 cells: r6c7->{r5c7,r6c6,r6c8}; r7c7->{r7c6,r7c8}; r8c7->{r8c6}; r8c8->{r7c8}; r8c9->{r7c9}; r9c7->{r9c6}. Union = {r5c7,r6c6,r6c8,r7c6,r7c8,r7c9,r8c6,r9c6}, exactly as written. Sound.",
+    "step_2_exclusions": "right r6=14: r6c9,r6c8 same region (14>9). z=r6c8 => r6c9 in G; r6c9 not in G0 and != z => r6c9 not in G; contradiction. right r7=11: r7c9,r7c8 same region; both not in G0; either being z puts the other in G; contradiction. bottom c6=17: r9c6,r8c6 same region; both not in G0; same argument. The three clue pairs are all primary clues (right r7=11 is primary; its second clue 16 is not needed). All excluded cells are distinct from the candidate and outside G0. Sound; 5 candidates eliminated, leaving {r5c7,r6c6,r7c6}.",
+    "step_3_run_equations": "Verified each run against the region map with r7c8,r7c9,r8c6,r9c6 not in G: bottom c8=11 run {r9c8,r8c8}; bottom c9=9 run {r9c9,r8c9}; right r8=19 run {r8c9,r8c8,r8c7}; right r9=16 run {r9c9,r9c8,r9c7}; bottom c7=25 run {r9c7,r8c7,r7c7,r6c7} plus r5c7 iff z=r5c7 (when z=r5c7, r4c7 not in G because G has only G0+z, so the run stops after r5c7). The [z=r5c7] term is correct: it adds the digit of r5c7 (=z) exactly in the branch z=r5c7. Sound.",
+    "step_4_algebra": "d+e+g+h=(g+d)+(h+e)=11+9=20; c+f=(19+16)-(d+e+g+h)=35-20=15; G0 sum=(a+b)+(c+f)+(d+e+g+h)=(a+b)+15+20=(a+b)+35 and also 45-z => a+b=10-z. Sound.",
+    "step_5_final": "(a+b)+(c+f)+z[z=r5c7] = (10-z)+15+z[z=r5c7] = 25-z+z[z=r5c7] = 25 => z[z=r5c7]=z => z([z=r5c7]-1)=0. z is a digit in 1..9, so z>0 and z != 0; hence [z=r5c7]=1, z=r5c7. This rules out z=r6c6 and z=r7c6 (where the indicator is 0 and the expression would be -z != 0). Sound.",
+    "step_6_conclusion": "G=G0 u {r5c7} has 9 cells and is the region of G0; G0 u {r5c7} is connected (r5c7 adjacent to r6c7 in G0); hence the claimed 9 cells are one complete region. Sound.",
+    "branch_exhaustion": "z is one of the 8 neighbours; 5 are excluded; the 3 remaining are covered by the single equation z=r5c7 (z=r6c6, r7c6 impossible). Exhaustive.",
+    "no_hidden_assumptions": "No use of the answer; no use of other groups; no 'unknown region cannot contain digit' claim; the only number-theoretic facts are z in 1..9 and sum 45. No Latin rule is needed. Connectivity is used only for adjacency of z to G0 and is declared.",
+    "title_vs_claim": "'G 成为完整 9 格区域' is the consequence of the claim (9 proven same-region cells = size of a region). The claim itself is only same_region on the 9 cells; the complete-region record is a state/UI bookkeeping consequence (rule_engine apply records regions.orange when a K colour group has 9 connected cells in one proven-same component). This is sound: 9 proven same-region cells must be exactly the region (regions have 9 cells)."
+  },
+  "advances": true,
+  "progress": "State v5 has G0 (8 cells, orange) as one same-region group but no 9th cell; r5c7's region is unknown. This step adds r5c7 to the G group: 8 -> 9 proven same-region cells (one new same_region relation; 8 new chain pairs from the claim; on apply the 9-cell chain adds the pair r5c7-r6c7, 28 -> 29 pairs), and thereby establishes G as a complete 9-cell region (recorded as regions.orange by apply). It is new information, not a restatement of step-002/004; the equations additionally pin r5c7's region, which was not known. Consistent with state v5: r5c7 is in no accepted border/different_region pair; it is not in any accepted same-region group; its digit is not fixed in state.",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": [
+      "K orange=r5c7,r6c7,r7c7,r8c7,r9c7,r9c8,r8c8,r8c9,r9c9"
+    ],
+    "syntax": "K <color>=<cells>; 'orange' is a legal palette name; 9 cells = claim cells exactly (as a set); adjacent chain order (r5c7-r6c7-r7c7-r8c7-r9c7-r9c8-r8c8-r8c9-r9c9).",
+    "covers_claim": true,
+    "color_semantics": "orange now = the 9 proven same-region cells (= complete region G); previously orange was G0 (8 cells). The single K op sets orange exactly on the 9 cells, adding r5c7 and leaving the other 8 colour groups untouched. Because 9 connected proven-same cells fill a region, 'orange = region G' is now justified. Other cells are not painted and not asserted different/non-orange.",
+    "non_misleading": "No other proven-same group uses orange; no colour collision; no uncoloured cell is claimed different; other colour groups unchanged.",
+    "rule_engine_check": "ui_ops.ok=true, errors=[]; normalized = ['K orange=r5c7,r6c7,r7c7,r8c7,r9c7,r9c8,r8c8,r8c9,r9c9']."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-005.json --state solver/state.json (v5)",
+    "result": {
+      "ok": true,
+      "entailed": true,
+      "violations": [],
+      "warnings": [],
+      "claim": "0 same_region -> entailed (Z3: state AND not-claim UNSAT)",
+      "ui_ops_ok": true,
+      "advances": {
+        "new_same_region": 1
+      },
+      "based_on_ok": true,
+      "time_s": 5.47
+    },
+    "apply_dry_run": "pending until solver/audits/step-005.json exists (audit gate): expected new_version=6 and regions={'orange': [9 cells]} because K orange has 9 connected cells in one proven-same component. Audited below in notes."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "r5c7": 6,
+    "region_r5c7": "G",
+    "G0_regions": [
+      "G"
+    ],
+    "G_region_published": [
+      "r5c7",
+      "r6c7",
+      "r7c7",
+      "r8c7",
+      "r8c8",
+      "r8c9",
+      "r9c7",
+      "r9c8",
+      "r9c9"
+    ],
+    "claim_matches_published_partition": true
+  },
+  "notes": [
+    "Connectivity is used only for 'z adjacent to G0'; all other steps are arithmetic/run-length facts. The no-connectivity alternative solution also happens to put r5c7 with G0, but that does not free this proof from declaring connectivity (the proof does declare it).",
+    "Reduced-premise Z3 (solver/audits/audit_step005.py; log audit_step005_output.txt): premise AND r5c7-not-in-G UNSAT (136.7s). The SAT non-vacuity query timed out (unknown after 240s) — non-vacuity is instead shown constructively: the published solution + partition satisfies the reduced premise and has r5c7 in G (direct check). Other branch checks were not run (too slow); branch correctness rests on the line-checked proof + rule_engine state-v5 Z3 (state AND not-claim UNSAT, 5.47s).",
+    "Later step-006 (G's 11 borders) becomes a local/complete-region consequence once G is recorded complete; not part of this audit."
+  ],
+  "updated_at": "2026-12-19T12:28:00+08:00"
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "数独 · MaEw 实时面板",
+    "description": "在 DSH 右侧栏打开 sudoku.coach MaEw 做题页的本地离线镜像，并通过只读工具 sudoku_live 把用户当前盘面同步给 agent。个人离线副本；不联网保存。"
+  }
+}

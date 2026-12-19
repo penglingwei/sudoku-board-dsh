@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sudoku · MaEw live panel",
+    "description": "Opens a local offline mirror of the sudoku.coach MaEw play page in DSH's right sidebar and syncs the user's current board marks to the agent through the read-only sudoku_live tool. Personal offline snapshot; no online saves."
+  }
+}

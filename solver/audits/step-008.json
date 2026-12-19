@@ -1,0 +1,454 @@
+{
+  "step": 8,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:30:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-008.json",
+    "sha256": "147e3595077efcdd72b665e827d0835035cfd309e9feecb88d0f9ace670776a7"
+  },
+  "based_on_check": {
+    "declared": {
+      "state_version": 8,
+      "accepted_steps": 7
+    },
+    "actual_state": {
+      "path": "solver/state.json",
+      "version": 8,
+      "accepted_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "values": "r1c3=3, r7c1=1, r7c7=5",
+      "borders": "14 borders",
+      "same_region": "29 pairs",
+      "candidates": {},
+      "eliminated": {},
+      "regions": {
+        "orange": [
+          "r5c7",
+          "r6c7",
+          "r7c7",
+          "r8c7",
+          "r8c8",
+          "r8c9",
+          "r9c7",
+          "r9c8",
+          "r9c9"
+        ]
+      }
+    },
+    "matches": true,
+    "evidence": "rule_engine.py check step-008 --state solver/state.json -> based_on.ok=true, issues=[]; state v8 = v7 + applied step-007 (r7c7=5)."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "candidate_elim",
+      "cell": "r5c7",
+      "digits": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r5c7 is in pair P1={r5c7,r6c7} with sum 5. Independent exhaustive pairing enumeration of {1,2,3,4,6,7,8,9} into sums {P1=5,P2=9,P3=11,P4=15} gives exactly 3 matchings: (i) P1={1,4},P2={2,7},P3={3,8},P4={6,9}; (ii) P1={1,4},P2={3,6},P3={2,9},P4={7,8}; (iii) P1={2,3},P2={1,8},P3={4,7},P4={6,9}. P1's union = {1,2,3,4}; so 5,6,7,8,9 are impossible for r5c7 in every model of state v8. rule_engine Z3: state AND (r5c7 in {5,6,7,8,9}) UNSAT (8/8 candidate_elim entailed, 4.19s)."
+    },
+    {
+      "index": 1,
+      "kind": "candidate_elim",
+      "cell": "r6c7",
+      "digits": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r6c7 in P1={r5c7,r6c7}, sum 5; P1's union over the 3 matchings is {1,2,3,4}; digits 5..9 impossible. Same verification as claim 0."
+    },
+    {
+      "index": 2,
+      "kind": "candidate_elim",
+      "cell": "r8c7",
+      "digits": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r8c7 in P4={r8c7,r9c7}, sum 15. P4 is {6,9} in (i)/(iii) and {7,8} in (ii); union = {6,7,8,9}; digits 1,2,3,4,5 impossible. Verified by independent matching enumeration + rule_engine Z3."
+    },
+    {
+      "index": 3,
+      "kind": "candidate_elim",
+      "cell": "r9c7",
+      "digits": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r9c7 in P4={r8c7,r9c7}, sum 15; union {6,7,8,9}; digits 1..5 impossible. Same verification as claim 2."
+    },
+    {
+      "index": 4,
+      "kind": "candidate_elim",
+      "cell": "r8c9",
+      "digits": [
+        4,
+        5,
+        9
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r8c9 in P2={r8c9,r9c9}, sum 9. P2 is {2,7} in (i), {3,6} in (ii), {1,8} in (iii); union = {1,2,3,6,7,8}; digits 4,5,9 impossible. Verified by independent matching enumeration + rule_engine Z3."
+    },
+    {
+      "index": 5,
+      "kind": "candidate_elim",
+      "cell": "r9c9",
+      "digits": [
+        4,
+        5,
+        9
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r9c9 in P2={r8c9,r9c9}, sum 9; union {1,2,3,6,7,8}; digits 4,5,9 impossible. Same verification as claim 4."
+    },
+    {
+      "index": 6,
+      "kind": "candidate_elim",
+      "cell": "r8c8",
+      "digits": [
+        1,
+        5,
+        6
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r8c8 in P3={r8c8,r9c8}, sum 11. P3 is {3,8} in (i), {2,9} in (ii), {4,7} in (iii); union = {2,3,4,7,8,9}; digits 1,5,6 impossible. Verified by independent matching enumeration + rule_engine Z3."
+    },
+    {
+      "index": 7,
+      "kind": "candidate_elim",
+      "cell": "r9c8",
+      "digits": [
+        1,
+        5,
+        6
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r9c8 in P3={r8c8,r9c8}, sum 11; union {2,3,4,7,8,9}; digits 1,5,6 impossible. Same verification as claim 6."
+    },
+    {
+      "index": 8,
+      "kind": "candidate_mark",
+      "cell": "r5c7",
+      "digits": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate display, NOT a logical claim. Mark = P1's union {1,2,3,4} = complement of this cell's eliminated digits {5,6,7,8,9}; no eliminated digit is marked back. Every marked digit is locally possible in state v8 (cell empty; row 5 has no fixed digit; column 7's only fixed digit is 5 and G-component has fixed 5, neither in {1,2,3,4}; eliminated set empty at state v8). C op sets exactly 1234."
+    },
+    {
+      "index": 9,
+      "kind": "candidate_mark",
+      "cell": "r6c7",
+      "digits": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P1 union {1,2,3,4}, disjoint from eliminations {5,6,7,8,9}; locally possible in state v8; C op = 1234."
+    },
+    {
+      "index": 10,
+      "kind": "candidate_mark",
+      "cell": "r8c7",
+      "digits": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P4 union {6,7,8,9}, disjoint from eliminations {1,2,3,4,5}; locally possible (no fixed digit in row 8; G/col 7 fixed digit 5 not in mark); C op = 6789."
+    },
+    {
+      "index": 11,
+      "kind": "candidate_mark",
+      "cell": "r9c7",
+      "digits": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P4 union {6,7,8,9}, disjoint from eliminations {1,2,3,4,5}; locally possible; C op = 6789."
+    },
+    {
+      "index": 12,
+      "kind": "candidate_mark",
+      "cell": "r8c9",
+      "digits": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P2 union {1,2,3,6,7,8}, disjoint from eliminations {4,5,9}; locally possible (no fixed digit in row 8 / column 9; 5 in G-component excluded and not in mark); C op = 123678."
+    },
+    {
+      "index": 13,
+      "kind": "candidate_mark",
+      "cell": "r9c9",
+      "digits": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P2 union {1,2,3,6,7,8}, disjoint from eliminations {4,5,9}; locally possible; C op = 123678."
+    },
+    {
+      "index": 14,
+      "kind": "candidate_mark",
+      "cell": "r8c8",
+      "digits": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P3 union {2,3,4,7,8,9}, disjoint from eliminations {1,5,6}; locally possible (no fixed digit in row 8 / column 8; G-component fixed 5 not in mark); C op = 234789."
+    },
+    {
+      "index": 15,
+      "kind": "candidate_mark",
+      "cell": "r9c8",
+      "digits": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        9
+      ],
+      "valid": true,
+      "status": "consistent",
+      "reason": "UI working candidate; mark = P3 union {2,3,4,7,8,9}, disjoint from eliminations {1,5,6}; locally possible; C op = 234789."
+    }
+  ],
+  "entailment": {
+    "kind": "local arithmetic consequence of accepted state facts + 5 primary clues (candidate_elim); candidate_mark is UI-only and not counted as logical entailment",
+    "pair_sums_derivation": [
+      "G is the complete region regions.orange (accepted step-005/apply) = {r5c7,r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9}; its 9 digits are 1..9 once (sum 45); r7c7=5 (accepted step-007).",
+      "bottom c7=25: first run from r9c7 upward = {r9c7,r8c7,r7c7,r6c7,r5c7} (all in G; r4c7 not in G -> border r4c7|r5c7) => r9c7+r8c7+r7c7+r6c7+r5c7=25 => with r7c7=5: r9c7+r8c7+r6c7+r5c7=20.",
+      "bottom c8=11: first run {r9c8,r8c8} (r7c8 not in G) => r9c8+r8c8=11.",
+      "bottom c9=9: first run {r9c9,r8c9} (r7c9 not in G) => r9c9+r8c9=9.",
+      "right r8=19: first run {r8c9,r8c8,r8c7} (r8c6 not in G) => r8c9+r8c8+r8c7=19.",
+      "right r9=16: first run {r9c9,r9c8,r9c7} (r9c6 not in G) => r9c9+r9c8+r9c7=16.",
+      "Add right r8 + right r9: 35 = (r8c9+r9c9)+(r8c8+r9c8)+(r8c7+r9c7) = 9+11+(r8c7+r9c7) => r8c7+r9c7=15.",
+      "Substitute into bottom c7: 15+(r6c7+r5c7)=20 => r5c7+r6c7=5.",
+      "The 4 pairs P1={r5c7,r6c7} sum5, P2={r8c9,r9c9} sum9, P3={r8c8,r9c8} sum11, P4={r8c7,r9c7} sum15 are disjoint and cover the 8 cells of G other than r7c7; G's remaining digits are exactly {1,2,3,4,6,7,8,9}."
+    ],
+    "pairing_enumeration": {
+      "options": {
+        "P1_sum5": [
+          "{1,4}",
+          "{2,3}"
+        ],
+        "P2_sum9": [
+          "{1,8}",
+          "{2,7}",
+          "{3,6}"
+        ],
+        "P3_sum11": [
+          "{3,8}",
+          "{4,7}",
+          "{2,9}"
+        ],
+        "P4_sum15": [
+          "{6,9}",
+          "{7,8}"
+        ]
+      },
+      "complete_matchings": [
+        "(i) P1={1,4}, P2={2,7}, P3={3,8}, P4={6,9}",
+        "(ii) P1={1,4}, P2={3,6}, P3={2,9}, P4={7,8}",
+        "(iii) P1={2,3}, P2={1,8}, P3={4,7}, P4={6,9}"
+      ],
+      "exhaustive": true,
+      "checked_by": "auditor's independent recursive matching enumeration on {1,2,3,4,6,7,8,9} with sums {5,9,11,15}: exactly 3 complete matchings (same as the reasoning).",
+      "unions": {
+        "P1": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "P2": [
+          1,
+          2,
+          3,
+          6,
+          7,
+          8
+        ],
+        "P3": [
+          2,
+          3,
+          4,
+          7,
+          8,
+          9
+        ],
+        "P4": [
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "claims_equal_complements": true,
+      "marks_equal_unions": true
+    },
+    "candidate_elim": "Each eliminated digit is outside the union of the 3 matchings, so in every model of state v8 the cell cannot take it => entailed. Verified by rule_engine Z3: state v8 AND claim UNSAT for all 8 (4.19s). Pure local proof uses only G complete + r7c7=5 + the 5 primary clue runs + region digits 1-9.",
+    "candidate_mark": "UI working candidates only, never logical entailment. Marks = the possible sets (complements of eliminations) = every digit appearing in some pairing. They are consistent with local possibility in state v8 and contain no eliminated digit. They are NOT claimed to be all realizable in the unique global solution (the published solution picks one digit per cell); per PROTOCOL/rule_engine.md §5.3 candidate_mark is a working display and does not assert necessity or global feasibility. The reasoning states this honestly ('不断言剩余数字都必然可行').",
+    "premises_NOT_used": [
+      "connectivity in this step (G complete is accepted step-005 state; this step does not re-derive it)",
+      "other primary clues (top/left; right except r8,r9; bottom except c7,c8,c9)",
+      "the 4 second clues",
+      "other accepted groups (A, C, ...)",
+      "API solution / published partition"
+    ],
+    "oracle_used": false,
+    "not_merely_consistent": "All 8 candidate_elim are UNSAT-entailed; the 8 candidate_mark are UI-only and explicitly not counted as logical claims."
+  },
+  "reasoning_audit": {
+    "run_positions": "Verified against G and its borders: bottom c7 run r9c7,r8c7,r7c7,r6c7,r5c7 then r4c7 out; bottom c8 run r9c8,r8c8 then r7c8 out; bottom c9 run r9c9,r8c9 then r7c9 out; right r8 run r8c9,r8c8,r8c7 then r8c6 out; right r9 run r9c9,r9c8,r9c7 then r9c6 out. All run cells are in G; all next cells are outside G (G complete).",
+    "algebra": "right r8 + right r9 = 35 = (P2)+(P3)+(P4) = 9+11+P4 => P4=15; bottom c7 gives P4+P1=20 => P1=5. Elementary; verified.",
+    "enumeration_exhaustive": "Yes: P1 has 2 options; with P1={1,4} (remaining {2,3,6,7,8,9}) P2 can be {2,7} (then P3={3,8}, P4={6,9}) or {3,6} (then P3={2,9}, P4={7,8}); with P1={2,3} (remaining {1,4,6,7,8,9}) P2 can only be {1,8} (then P3={4,7}, P4={6,9}). No other P1/P2 options; auditor's recursive enumeration finds exactly these 3.",
+    "candidate_claim_semantics": "The 8 candidate_mark entries are UI working marks (status consistent / ui-only); the logical content of the step is exactly the 8 candidate_elim claims. C in ui_ops is display; it is not asserted as logical necessity. The reasoning says marks do not assert remaining digits are necessarily feasible. Honest.",
+    "no_answer_no_connectivity": "No use of the published solution; G's completeness is accepted step-005 state; no new connectivity argument; no other groups/clues."
+  },
+  "advances": true,
+  "progress": "State v8 has G complete, r7c7=5, 14 borders, eliminated={} and candidates={}. This step adds 32 logical eliminations (8 cells x their impossible digit sets) and 8 UI candidate marks (working candidate sets). None of the eliminations were recorded in state v8 (eliminated was empty); it narrows each of the 8 cells from 8 local candidates to 4/4/6/6 and is not a restatement of step-007. No conflict: the 8 cells are unfilled; no eliminated digit is a state value; marks exclude fixed 5 and no marked digit equals r7c1=1/r1c3=3 in these rows/cols; all eliminations are entailed.",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": [
+      "C r5c7=1234 r6c7=1234 r8c7=6789 r9c7=6789 r8c9=123678 r9c9=123678 r8c8=234789 r9c8=234789"
+    ],
+    "syntax": "C <cell>=<digits> (ascending digits, 8 assignments); matches PROTOCOL and lead's sudoku-coach skill; all 8 cells are unfilled (r7c7=5 is not targeted).",
+    "coverage": {
+      "candidate_mark_claims": 8,
+      "C_assignments": 8,
+      "C_equals_marks_per_cell": true,
+      "candidate_elim_claims": 8,
+      "C_overlap_with_eliminated_digits": {
+        "r5c7": [],
+        "r6c7": [],
+        "r8c7": [],
+        "r9c7": [],
+        "r8c9": [],
+        "r9c9": [],
+        "r8c8": [],
+        "r9c8": []
+      },
+      "missing": [],
+      "extra": []
+    },
+    "semantics": "C sets exact candidate sets; each equals the step's candidate_mark digits and excludes all candidate_elim digits. C is a working candidate display only (not a logical claim); the eliminated digits are removed by the candidate_elim claims.",
+    "rule_engine_check": "ui_ops.ok=true, errors=[]; normalized = ['C r5c7=1234 r6c7=1234 r8c7=6789 r9c7=6789 r8c9=123678 r9c9=123678 r8c8=234789 r9c8=234789']."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-008.json --state solver/state.json (v8)",
+    "result": {
+      "ok": true,
+      "entailed": true,
+      "applicable": true,
+      "violations": [],
+      "warnings": [],
+      "claims": "8/8 candidate_elim entailed (Z3: state AND claim UNSAT); 8/8 candidate_mark consistent (ui-only, local)",
+      "ui_ops_ok": true,
+      "advances": {
+        "new_eliminations": 32,
+        "candidate_ui_changes": 8
+      },
+      "based_on_ok": true,
+      "time_s": 4.19
+    },
+    "note": "Z3 used only for candidate_elim entailment; candidate_mark judged locally per the documented UI convention."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "published_G_values": {
+      "r5c7": 1,
+      "r6c7": 4,
+      "r7c7": 5,
+      "r8c7": 9,
+      "r9c7": 6,
+      "r8c8": 3,
+      "r9c8": 8,
+      "r8c9": 7,
+      "r9c9": 2
+    },
+    "pair_sums": {
+      "P1 r5c7+r6c7": "1+4=5",
+      "P2 r8c9+r9c9": "7+2=9",
+      "P3 r8c8+r9c8": "3+8=11",
+      "P4 r8c7+r9c7": "9+6=15"
+    },
+    "actual_values_inside_marks": true,
+    "actual_values_avoid_all_eliminated": true,
+    "matches": true
+  },
+  "notes": [
+    "candidate_mark marks are the pair-analysis possible sets, not all globally realizable digits (the published solution picks one per cell); they are UI working marks per PROTOCOL and rule_engine.md §5.3 and they exclude every eliminated digit. Do not read C as claiming any remaining digit is necessarily feasible.",
+    "The logical content is the 8 candidate_elim claims; they are proven from G complete + r7c7=5 + 5 primary clue runs + region digits 1..9, with no new connectivity and no answer.",
+    "G complete is inherited from accepted step-005 (which used connectivity); this step does not re-use connectivity.",
+    "After apply, state eliminated = the 32 entries and candidates = the 8 marks; C and candidate_mark match exactly."
+  ]
+}

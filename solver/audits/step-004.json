@@ -1,0 +1,144 @@
+{
+  "step": 4,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:11:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-004.json",
+    "sha256": "acbae6b2f65e40f4b28f5a00f3dd7e44aae95f4c7092d79692ba3e2feec229a6"
+  },
+  "based_on_check": {
+    "declared": {
+      "state_version": 4,
+      "accepted_steps": 3
+    },
+    "actual_state": {
+      "path": "solver/state.json",
+      "version": 4,
+      "accepted_steps": [
+        1,
+        2,
+        3
+      ],
+      "values": "r1c3=3, r7c1=1",
+      "borders": [
+        [
+          "r1c2",
+          "r1c3"
+        ],
+        [
+          "r1c3",
+          "r2c3"
+        ],
+        [
+          "r7c1",
+          "r7c2"
+        ]
+      ],
+      "same_region": "27 pairs = chains of the 9 step-002 groups",
+      "regions": {}
+    },
+    "matches": true,
+    "evidence": "rule_engine.py check step-004 --state solver/state.json -> based_on.ok=true, issues=[]; replaying apply(step-001)+apply(step-002)+apply(step-003) from the init state reproduces the current state v4 exactly."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "same_region",
+      "cells": [
+        "r2c4",
+        "r2c3",
+        "r2c2",
+        "r1c2",
+        "r1c1",
+        "r2c1",
+        "r3c1",
+        "r3c2"
+      ],
+      "valid": true,
+      "status": "entailed",
+      "reason": "Independent verification of the contradiction proof (r2c4 not in A => contradiction) + Z3 on the proof's reduced premise set. Let A be the region containing the accepted step-002 A group {r1c1,r1c2,r2c1,r2c2,r2c3,r3c1,r3c2}; |A|=9 and its digits are 1..9 (sum 45, distinct). Accepted step-003 gives r1c3 not in A (state has border r1c2|r1c3, r1c2 in A). Assume r2c4 not in A. (1) left r2=23: run = {r2c1,r2c2,r2c3} because r2c4 not in A, so r2c1+r2c2+r2c3=23; three distinct digits from 1..9 summing to 23 must be {6,8,9} (with 9 the other two sum 14 and distinct <=8 => 8+6; without 9 max 8+7+6=21), hence r2c1+r2c2 <= 23-6 = 17. (2) left r1=11: run = {r1c1,r1c2} because r1c1,r1c2 in A and r1c3 not in A => r1c1+r1c2=11. (3) the 9 cells of A are the 7-cell group plus two cells u,v; the group sums 11 + 23 + U = 34+U with U=r3c1+r3c2, so u+v = 45-(34+U) = 11-U. (4) left r3=11: run starts r3c1,r3c2 in A. If r3c3 not in A, run = {r3c1,r3c2}, U=11 => u+v=0, impossible since u,v are digits >=1. If r3c3 in A and r3c4 not in A, run = {r3c1,r3c2,r3c3}, U+r3c3=11 => u+v=11-U=r3c3; but r3c3 is one of {u,v} and the other cell w has digit >=1, so u+v = r3c3+w > r3c3, contradiction. Hence r3c3 in A and r3c4 in A; since A has only two cells outside the group, {u,v}={r3c3,r3c4}; A is full (9 cells) and left r3's run is {r3c1,r3c2,r3c3,r3c4} with sum U+r3c3+r3c4=11. (5) A full => r4c1,r4c2 not in A; top c1=20 and top c2=19 give r1c1+r2c1+r3c1=20 and r1c2+r2c2+r3c2=19. (6) 20+19 = (r1c1+r1c2)+(r2c1+r2c2)+(r3c1+r3c2) = 11+(r2c1+r2c2)+U => U = 28-(r2c1+r2c2). (7) from (4) full case, r3c3+r3c4 = 11-U = (r2c1+r2c2)-17 <= 17-17 = 0 by (1), contradicting r3c3,r3c4 >= 1. (8) Hence r2c4 in A, i.e. the 8 claimed cells are all in A. Independently Z3-checked on the reduced premise set (Latin + 9 regions of size 9 / digits 1-9 + A group + r1c3 not in A [from border r1c2|r1c3] + ONLY the 5 primary clues: left r2=23, left r1=11, left r3=11, top c1=20, top c2=19; no connectivity, no other groups, no other clues, no answer): r2c4-not-in-A is UNSAT (28.0s), and the three r3c3/r3c4 branches are each UNSAT (3.7s, 1.3s, 1.0s), and premise AND r2c4 in A is SAT (16.0s, non-vacuous). See solver/audits/audit_step004.py."
+    }
+  ],
+  "entailment": {
+    "kind": "local proof by contradiction (exhaustive case analysis), independently re-checked by Z3 on the proof's reduced premise set",
+    "premises_used": [
+      "Latin rows/columns: distinct digits on a row/column (used for {r2c1,r2c2,r2c3} distinct and the sum-17 bound; r2c1,r2c2 distinct).",
+      "Region rules: A has 9 cells, digits 1..9 exactly once => distinct, sum 45.",
+      "Primary clue definition and 5 clue values: left r2=23, left r1=11, left r3=11, top c1=20, top c2=19.",
+      "Accepted step-002: the 7 A-group cells share a region.",
+      "Accepted step-003: r1c3 is not in A (state border r1c2|r1c3 with r1c2 in the A group)."
+    ],
+    "premises_NOT_used": [
+      "connectivity — not used",
+      "the digit value r1c3=3 and the borders r1c3|r2c3, r7c1|r7c2 (only r1c3 not in A is used)",
+      "other 8 accepted same-region groups and the 5 omitted groups",
+      "the other 31 primary clues and all 4 second clues",
+      "API solution / published partition"
+    ],
+    "oracle_used": false,
+    "reduced_premise_z3": {
+      "script": "solver/audits/audit_step004.py",
+      "assumption_r2c4_not_in_A": "UNSAT (28.0s)",
+      "branch_r3c3_not_in_A": "UNSAT (3.7s)",
+      "branch_r3c3_in_A_r3c4_not_in_A": "UNSAT (1.3s)",
+      "branch_r3c3_in_A_r3c4_in_A": "UNSAT (1.0s)",
+      "r2c1_plus_r2c2_gt_17_under_assumption": "UNSAT (0.0s)",
+      "r2c3_lt_6_under_assumption": "UNSAT (0.6s) [consistent with {6,8,9}]",
+      "premise_AND_r2c4_in_A": "SAT (16.0s) -> non-vacuous; the claim is consistent and indeed verified against the published model",
+      "non_vacuous_direct": "published solution + partition satisfies the reduced premise set, puts the A group and r2c4 in region A and r1c3 outside A."
+    },
+    "not_merely_consistent": "Both the hand proof and the reduced-premise Z3 checks give UNSAT for the negation; the proof's case split (r3c3 in A / not, then r3c4 in A / not) was checked branch by branch."
+  },
+  "reasoning_audit": {
+    "counts_correct": "Verified: group sum = (r1c1+r1c2)+(r2c1+r2c2+r2c3)+(r3c1+r3c2) = 11+23+U = 34+U; A's other two cells u,v satisfy u+v = 45-(34+U) = 11-U. A has exactly 9 cells: 7-group + u + v, and r1c3 is NOT one of them (r1c3 not in A). Left r1=11 is exactly r1c1+r1c2=11 and does not include r1c3 because r1c3 not in A.",
+    "cases_exhaustive": "Yes: (a) r3c3 not in A (covers also r3c3 not in A & r3c4 in A), (b) r3c3 in A & r3c4 not in A, (c) r3c3 in A & r3c4 in A. Cases (a),(b) contradiction; case (c) leads to A full and the final contradiction. The w>0 (other cell is a digit >=1) constraint is used in case (b): u+v = r3c3 + w > r3c3.",
+    "hidden_assumptions": "None found: no 'unknown region cannot contain digit d' claim; only A's own 9 cells/1-9/45 and row/column distinctness; no connectivity; no answer; no use of other accepted groups beyond A and r1c3 not in A.",
+    "case_c_full": "In case (c), u,v = r3c3,r3c4, A full => r4c1,r4c2,r3c5 not in A; left r3 run = r3c1..r3c4; top c1/c2 runs are 3 cells; the resulting r3c3+r3c4 = (r2c1+r2c2)-17 <= 0 contradicts positivity. Sound.",
+    "d1_note": "Step (1)'s assertion {r2c1,r2c2,r2c3}={6,8,9} is only used via r2c1+r2c2 <= 17; both are valid (distinct row-2 digits)."
+  },
+  "advances": true,
+  "progress": "State v4 knows the 7-cell A group (same_region) and r1c3 not in A, but not r2c4's region. This step adds r2c4 to the proven same-region group: A group 7 -> 8 cells (36 -> 37 cells covered by proven same-region relations; 8 new same-region pairs via the chain pending apply: r2c4 is linked to the A component). It is new relational information (not in state, not derivable from step-001/002/003 alone without the new contradiction) and not a restatement. No digit/border changes; consistent with state v4 (r2c4 is in no accepted same_region group's different side, in no border/different_region pair).",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": [
+      "K blue=r2c4,r2c3,r2c2,r1c2,r1c1,r2c1,r3c1,r3c2"
+    ],
+    "syntax": "K <color>=<cells>; 'blue' is a legal palette name in the lead's sudoku-coach skill/script; 8 cells match the claim set exactly.",
+    "covers_claim": true,
+    "color_semantics": "blue = the proven-same group (8 cells of A). Compared with the previous UI state (blue on the 7 A cells from step-002), this single K op sets blue exactly on the 8 cells, i.e. adds r2c4 to blue and leaves the other 8 colour groups untouched (exact single-colour set semantics; no other cell is blue). It does not claim the 8 cells are the whole region A (A may contain one more cell, r2c5, not yet proved) and does not claim uncoloured cells are different.",
+    "non_misleading": "No colour is reused for another proven-same group; the other groups keep their own colours; uncoloured cells are not asserted different. The claim's cell order is an adjacent chain (r2c4-r2c3-r2c2-r1c2-r1c1-r2c1-r3c1-r3c2), so apply records a connected chain of same_region pairs.",
+    "rule_engine_check": "ui_ops.ok=true, errors=[]; normalized = ['K blue=r2c4,r2c3,r2c2,r1c2,r1c1,r2c1,r3c1,r3c2']."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-004.json --state solver/state.json (v4)",
+    "result": {
+      "ok": true,
+      "entailed": true,
+      "violations": [],
+      "warnings": [],
+      "claim": "0 same_region -> entailed (Z3: state AND not-claim UNSAT)",
+      "ui_ops_ok": true,
+      "advances": {
+        "new_same_region": 1
+      },
+      "based_on_ok": true,
+      "time_s": 5.87
+    },
+    "note": "rule_engine has no local rule for this step; it uses the Z3 fallback (5.87s). Auditor's independent proof and reduced-premise Z3 checks stand on their own."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "r2c4": 2,
+    "region_r2c4": "A",
+    "region_r1c3": "B",
+    "claim_matches_published_partition": true,
+    "note_on_A": "The 8 proven cells are a subset of the published A region; the remaining A cell (r2c5) is not claimed here."
+  },
+  "notes": [
+    "The proof is robust: reduced-premise Z3 checks use only 5 clues, the A group, r1c3 not in A, and no connectivity.",
+    "The step title says 'A 组扩为 8 格'; this is a statement about the proven same-region group, not a claim that A has exactly 8 cells; the reasoning explicitly says A is 9 cells (7 group + u + v).",
+    "Later steps that want the full A region still need the 9th cell; no issue here."
+  ]
+}

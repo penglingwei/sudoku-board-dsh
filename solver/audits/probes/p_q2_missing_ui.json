@@ -1,0 +1,17 @@
+{
+ "step": 902,
+ "title": "p_q2_missing_ui",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "digit",
+   "cell": "r7c1",
+   "value": 1
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": []
+}

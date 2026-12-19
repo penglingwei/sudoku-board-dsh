@@ -1,0 +1,193 @@
+{
+  "step": 2,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:01:02+08:00",
+  "artifact": {
+    "path": "solver/steps/step-002.json",
+    "sha256": "30f873eaa5d3669baf84033ec32b6f61be26979f998fe66a3af68c1bc774bb35",
+    "note": "Audited the revised version (mtime 11:59): 9 same_region claims + 9 legal K colours. The earlier 14-claim / 14-label draft was NOT accepted (K labels C2/B2/E1/E2/L1/I1/I2*/D1/D2 are not executable by the lead's sudoku.mjs and 14 groups exceed the 10-colour palette); it was superseded before this audit was written."
+  },
+  "based_on_check": {
+    "declared": {"state_version": 2, "accepted_steps": 1},
+    "actual_state": {"path": "solver/state.json", "version": 2, "accepted_steps": [1], "values": "r7c1=1 only", "borders": [["r7c1", "r7c2"]], "different_region": [["r7c1", "r7c2"]], "same_region": [], "regions": {}},
+    "matches": true,
+    "evidence": "rule_engine.py check step-002 --state solver/state.json -> based_on.ok=true, issues=[]."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r2c3", "r2c2", "r1c2", "r1c1", "r2c1", "r3c1", "r3c2"],
+      "group": "A (7 cells)",
+      "reason": "Independent local proof (no Z3/solution/connectivity). Lemma: first-run cells are pairwise distinct (same row/column, Latin), so k distinct 1..9 digits sum to at most 9, 17, 24, 30 for k=1..4; hence S>9 => run>=2 cells (first two same-region), S>17 => run>=3 (first three same-region), S>24 => run>=4 (first four same-region). For large clues: top c1=20>17 => r1c1,r2c1,r3c1 same; top c2=19>17 => r1c2,r2c2,r3c2 same; left r1=11>9 => r1c1,r1c2 same; left r2=23>17 => r2c1,r2c2,r2c3 same; left r3=11>9 => r3c1,r3c2 same. The same-region relation is equality of region labels, hence an equivalence relation: transitive closure = {r1c1,r1c2,r2c1,r2c2,r2c3,r3c1,r3c2} = exactly the claimed 7 cells. My independent closure (solver/audits/audit_step002.py) reproduces this exact component."
+    },
+    {
+      "index": 1,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r3c9", "r2c9", "r2c8", "r1c8", "r1c9"],
+      "group": "C (5 cells)",
+      "reason": "top c9=20>17 => r1c9,r2c9,r3c9 same; right r1=12>9 => r1c9,r1c8 same; right r2=17>9 => r2c9,r2c8 same; top c8=13>9 => r1c8,r2c8 same. Closure = {r1c8,r1c9,r2c8,r2c9,r3c9} = claimed 5 cells; exact closure component. Entailed by Latin + primary clue definition only."
+    },
+    {
+      "index": 2,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r1c7", "r2c7"],
+      "group": "C2 (2 cells)",
+      "reason": "top c7=12>9 => first run length >=2 => r1c7,r2c7 same region. Exact closure component (pair). No other clue needed."
+    },
+    {
+      "index": 3,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r1c6", "r2c6"],
+      "group": "B2 (2 cells)",
+      "reason": "top c6=11>9 => first run length >=2 => r1c6,r2c6 same region. Note top c6 also has the second clue 28; the second clue is NOT used (primary 11 alone gives the first-run bound). Exact closure component (pair)."
+    },
+    {
+      "index": 4,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r6c8", "r6c9"],
+      "group": "E1 (2 cells)",
+      "reason": "right r6 primary=14>9 => first run from r6c9 leftward has >=2 cells => r6c9,r6c8 same region. Exact closure component (pair)."
+    },
+    {
+      "index": 5,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r7c8", "r7c9"],
+      "group": "E2 (2 cells)",
+      "reason": "right r7 primary=11>9 => first run from r7c9 leftward has >=2 cells => r7c9,r7c8 same region. right r7 also carries the second clue 16; only the primary 11 is used. Exact closure component (pair)."
+    },
+    {
+      "index": 6,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r6c7", "r7c7", "r8c7", "r9c7", "r9c8", "r8c8", "r8c9", "r9c9"],
+      "group": "G (8 cells)",
+      "reason": "bottom c7=25>24 => run>=4 from r9c7 upward => r9c7,r8c7,r7c7,r6c7 same; right r8=19>17 => run>=3 from r8c9 leftward => r8c9,r8c8,r8c7 same; right r9=16>9 => r9c9,r9c8 same; bottom c8=11>9 => r9c8,r8c8 same. These four chains share r8c7/r8c8/r9c8, so the closure = {r6c7,r7c7,r8c7,r9c7,r8c8,r8c9,r9c8,r9c9} = claimed 8 cells; exact closure component. (Naming it G does not assert it is the final region G; no connectivity/9-cell assumption is used.)"
+    },
+    {
+      "index": 7,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r8c1", "r8c2", "r9c2", "r9c1"],
+      "group": "L1 (4 cells)",
+      "reason": "bottom c1=10>9 => r9c1,r8c1 same; left r8=13>9 => r8c1,r8c2 same; left r9=14>9 => r9c1,r9c2 same. Closure = {r8c1,r8c2,r9c1,r9c2} = claimed 4 cells; exact closure component. (bottom c1 also carries the second clue 25; not used.)"
+    },
+    {
+      "index": 8,
+      "kind": "same_region",
+      "valid": true,
+      "status": "entailed",
+      "cells": ["r6c3", "r7c3", "r8c3", "r9c3"],
+      "group": "I1 (4 cells)",
+      "reason": "bottom c3=26>24 => run>=4 from r9c3 upward => r9c3,r8c3,r7c3,r6c3 same region. Exact closure component (4-chain)."
+    }
+  ],
+  "entailment": {
+    "kind": "unconditional local entailment (single lemma + transitivity)",
+    "lemma": "First-run cells lie in one row/column and in one region, so by Latin they are pairwise distinct digits 1..9. Sum of k distinct digits from 1..9 <= 9+8+...+(10-k): k=1 -> 9, k=2 -> 17, k=3 -> 24, k=4 -> 30. Therefore primary sum S>9 => first run >=2 cells => first 2 cells same region; S>17 => >=3; S>24 => >=4. Verified independently in solver/audits/audit_step002.py.",
+    "premises_used": [
+      "Latin square: each row/column contains 1..9 once (so cells on the same line have distinct digits).",
+      "Primary clue definition: first run from the edge cell inward up to the first region border (start included, cell after border excluded); sum of the run digits = primary clue.",
+      "First run is entirely inside the edge cell's region; 'same region' is equality of region labels hence transitive."
+    ],
+    "premises_NOT_used": [
+      "connectivity of regions (no step in this proof needs 4-adjacency of a region beyond the line runs themselves)",
+      "region size 9 or region digit set 1..9 / sum 45",
+      "the 4 second-layer clues (top c6=28, right r7=16, bottom c1=25, left r6=17) — lines carrying a second clue appear, but only their primary sums 11/11/10/10 are used",
+      "other accepted steps, API solution, lead's region partition"
+    ],
+    "oracle_used": false,
+    "independent_methods": [
+      "hand proof of the lemma + manual check of all 26 S>9 primary clues",
+      "solver/audits/audit_step002.py: independently derives all 26 forced first-k same-region facts from the 36 primary clues, computes the closure components with union-find, and checks the 9 claims are exactly 9 of the 14 components (and the 5 omitted components are exactly D1,D2,I2a,I2b,I2c)",
+      "rule_engine.py check step-002: 9/9 claims `entailed` via Z3 (state AND not-claim UNSAT), 6.94s (cross-check only; not the basis of this audit)"
+    ],
+    "not_merely_consistent": "Every claimed group is a closure component of forced same-region relations; each is an UNSAT entailment AND has a solver-free proof."
+  },
+  "completeness": {
+    "primary_clues_with_S_gt_9": 26,
+    "forced_same_region_closure_components": 14,
+    "written_claims": 9,
+    "claimed_cells": 36,
+    "omitted_components": {
+      "D1": ["r4c1", "r4c2"],
+      "D2": ["r6c1", "r6c2"],
+      "I2a": ["r8c4", "r9c4"],
+      "I2b": ["r8c5", "r9c5"],
+      "I2c": ["r8c6", "r9c6"]
+    },
+    "check": "No missing/extra/merged claimed group: claims are exactly 9 of the 14 closure components; no claim is a proper subset of a component; all 9 groups disjoint (36 distinct cells); the 5 omitted components are exactly those named in the reasoning and are NOT claimed different from anything.",
+    "all_36_primaries_covered_by_lemma": "All primary clues with S>9 were enumerated in reasoning and independently re-derived: top c1,c2,c6,c7,c8,c9; right r1,r2,r6,r7,r8,r9; bottom c1,c3,c4,c5,c6,c7,c8; left r1,r2,r3,r4,r6,r8,r9. Primaries with S<=9 (e.g. top c3=3,c4=8,c5=7; right r3=8,r4=5,r5=9; bottom c2=9,c9=9; left r5=9, left r7=1) yield only the trivial run>=1 and are correctly not used.",
+    "oracle_tightness_only": "Against the published grid+partition (sanity only): actual first-run length k1 >= the lemma lower bound for all 26 primaries; e.g. top c6 S=11 kmin=2 actual 3, bottom c3 S=26 kmin=4 actual 4, bottom c7 S=25 kmin=4 actual 5. The bound is sound (not claimed tight)."
+  },
+  "advances": true,
+  "progress": "State v2 only has r7c1=1 and border r7c1|r7c2 (no same_region relations, no regions). This step adds 9 proven same-region groups covering 36 cells (36 previously unrecorded pairwise same-region consequences; 9 new claim groups), i.e. new relational region information that was not in the state before; it is not a restatement of step-001 and not derivable from step-001 alone. It does not add a digit or a border, but 'same_region' is first-class logical information that later steps use (e.g. A for r1c3=3, G/E1/E2 for the G-region argument).",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": ["K blue=...", "K magenta=...", "K purple=...", "K green=...", "K grey=...", "K lime=...", "K orange=...", "K yellow=...", "K red=..."],
+    "syntax": "K <color>=<cells> matches the lead's sudoku-coach SKILL/script; all 9 labels are in the script's COLOR_MAP (blue/purple/magenta/green/grey/red/lime/yellow/orange/white); no region-letter or custom-label tokens.",
+    "legal_and_distinct": {
+      "color_indices": {"blue": 0, "magenta": 2, "purple": 1, "green": 3, "grey": 4, "lime": 6, "orange": 8, "yellow": 7, "red": 5},
+      "distinct_count": 9,
+      "palette_size": 10,
+      "duplicate_colors": []
+    },
+    "coverage": {
+      "claims": 9,
+      "K_ops": 9,
+      "every_claim_covered_by_K": true,
+      "every_K_group_equals_a_claim": true,
+      "K_group_order_matches_claim_order": true,
+      "unclaimed_K_groups": [],
+      "C_or_F_or_B_needed": false,
+      "note": "Only K ops are needed; there are no digit/border/candidate claims in this step."
+    },
+    "non_misleading": {
+      "same_color_means": "proven same region (each colour group = exactly one same_region claim)",
+      "different_colors": "only means 'not proven same in this step'; the step does NOT claim different regions, does not paint the 5 omitted groups, and does not claim they are different.",
+      "r7c1_r7c2": "neither is painted; the existing border r7c1|r7c2 is untouched and consistent."
+    },
+    "rule_engine_check": "rule_engine.py check step-002 -> ui_ops.ok=true, errors=[]; normalized ops preserve the 9 K assignments. NOTE: rule_engine's K-token validation is permissive (accepts arbitrary labels), so its ui_ops.ok alone would not have caught the earlier invalid labels; this audit checks the palette/coverage independently against the lead's sudoku.mjs. See solver/reports/audit.md issue R-1."
+  },
+  "reasoning_audit": {
+    "lemma_valid": true,
+    "case_complete": "The lemma's bound is by distinctness on a line; thresholds 9/17/24/30 are exact maxima, so S>9/17/24 force run length >=2/3/4. No case is missed: a run length below the bound would make the sum at most the corresponding maximum, contradicting S.",
+    "no_hidden_premises": "No connectivity, no region size/1-9 sum, no second clues, no answer, no other step. The only structural fact used beyond Latin+primary-clue definition is that a run's cells all lie in the edge cell's region (definitional) and that same-region is transitive (equality of labels).",
+    "second_clues": "Not used. Lines that carry second clues (top c6, right r7, bottom c1, left r6) are used via their primary clue values only (11, 11, 10, 10).",
+    "omitted_5_groups_honest": "Yes. Reasoning explicitly lists D1,D2,I2a,I2b,I2c as also implied by the lemma, states they are NOT written as claims and NOT coloured in this step, and explicitly says this does not mean they are in different regions. My independent closure confirms exactly these 5 components are the omitted ones (no other component is omitted, no omitted cell is claimed different).",
+    "group_labels": "A/C/C2/B2/E1/E2/G/L1/I1 are display/group tags only; the reasoning says same-colour = proven same region and does not assert the tags equal final region labels (and indeed C2 is a subset of the C region in the unique solution)."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; never a premise.",
+    "all_9_groups_inside_one_published_region": true,
+    "published_region_for_each_claim": {"A": "A", "C": "C", "C2": "C", "B2": "B", "E1": "E", "E2": "E", "G": "G", "L1": "H", "I1": "H"},
+    "matches_unique_solution": true
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-002.json",
+    "state": "solver/state.json (version 2, accepted_steps [1])",
+    "result": {"ok": true, "entailed": true, "violations": [], "warnings": [], "claims": "9/9 entailed (Z3: state AND not-claim UNSAT)", "ui_ops_ok": true, "advances": true, "based_on_ok": true, "time_s": 6.94},
+    "note": "rule_engine has no local rule for the S>9/17/24 lemma, so it uses the Z3 fallback; that is a cross-check only. The auditor's own proof is the solver-free lemma above. Suggest (optional, non-blocking) adding the lemma to rule_engine local analysis so check is Z3-free."
+  },
+  "notes": [
+    "The 5 omitted groups (D1,D2,I2a,I2b,I2c) are not in the state after this step; later steps that need them must re-derive or state them then (the deduction.md draft for step-004 re-derives I2c from bottom c6=17 locally, so it does not depend on the omitted claim).",
+    "deduction.md section 2 still described the earlier 14-claim/14-colour draft at audit time; it should be updated to the revised 9-claim version (bookkeeping only).",
+    "K colours are only a display of proven same-region groups; no claim in this step asserts any region boundary or different-region pair, and none conflicts with state v2."
+  ]
+}

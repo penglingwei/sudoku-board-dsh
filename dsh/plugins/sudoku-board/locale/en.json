@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sudoku board card",
+    "description": "Renders an annotated Sudoku board as a chat card from a compact sudoku-board Markdown fence: outer clues, region colours and borders, placed and new digits, candidates, cell frames, legend and notes. Display-only; no image files, network or session data."
+  }
+}

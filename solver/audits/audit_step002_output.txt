@@ -1,0 +1,111 @@
+== Lemma derivation from 36 primary clues ==
+max sums: k=1..4 -> [9, 17, 24, 30]
+kmin thresholds: S>9 -> k>=2; S>17 -> k>=3; S>24 -> k>=4
+forced same-region facts (S>9 primaries): 26
+  top    [1] S=20 -> k>=3: r1c1,r2c1,r3c1
+  top    [2] S=19 -> k>=3: r1c2,r2c2,r3c2
+  top    [6] S=11 -> k>=2: r1c6,r2c6
+  top    [7] S=12 -> k>=2: r1c7,r2c7
+  top    [8] S=13 -> k>=2: r1c8,r2c8
+  top    [9] S=20 -> k>=3: r1c9,r2c9,r3c9
+  right  [1] S=12 -> k>=2: r1c9,r1c8
+  right  [2] S=17 -> k>=2: r2c9,r2c8
+  right  [6] S=14 -> k>=2: r6c9,r6c8
+  right  [7] S=11 -> k>=2: r7c9,r7c8
+  right  [8] S=19 -> k>=3: r8c9,r8c8,r8c7
+  right  [9] S=16 -> k>=2: r9c9,r9c8
+  bottom [1] S=10 -> k>=2: r9c1,r8c1
+  bottom [3] S=26 -> k>=4: r9c3,r8c3,r7c3,r6c3
+  bottom [4] S=17 -> k>=2: r9c4,r8c4
+  bottom [5] S=11 -> k>=2: r9c5,r8c5
+  bottom [6] S=17 -> k>=2: r9c6,r8c6
+  bottom [7] S=25 -> k>=4: r9c7,r8c7,r7c7,r6c7
+  bottom [8] S=11 -> k>=2: r9c8,r8c8
+  left   [1] S=11 -> k>=2: r1c1,r1c2
+  left   [2] S=23 -> k>=3: r2c1,r2c2,r2c3
+  left   [3] S=11 -> k>=2: r3c1,r3c2
+  left   [4] S=14 -> k>=2: r4c1,r4c2
+  left   [6] S=10 -> k>=2: r6c1,r6c2
+  left   [8] S=13 -> k>=2: r8c1,r8c2
+  left   [9] S=14 -> k>=2: r9c1,r9c2
+DSU components with >=2 cells: 14
+   ['r1c1', 'r1c2', 'r2c1', 'r2c2', 'r2c3', 'r3c1', 'r3c2']
+   ['r1c6', 'r2c6']
+   ['r1c7', 'r2c7']
+   ['r1c8', 'r1c9', 'r2c8', 'r2c9', 'r3c9']
+   ['r4c1', 'r4c2']
+   ['r6c1', 'r6c2']
+   ['r6c3', 'r7c3', 'r8c3', 'r9c3']
+   ['r6c7', 'r7c7', 'r8c7', 'r8c8', 'r8c9', 'r9c7', 'r9c8', 'r9c9']
+   ['r6c8', 'r6c9']
+   ['r7c8', 'r7c9']
+   ['r8c1', 'r8c2', 'r9c1', 'r9c2']
+   ['r8c4', 'r9c4']
+   ['r8c5', 'r9c5']
+   ['r8c6', 'r9c6']
+
+== Compare claims against independently derived closure ==
+  claim[ 0] n=7 connected_chain=True exact_component=True cells=['r2c3', 'r2c2', 'r1c2', 'r1c1', 'r2c1', 'r3c1', 'r3c2']
+  claim[ 1] n=5 connected_chain=True exact_component=True cells=['r3c9', 'r2c9', 'r2c8', 'r1c8', 'r1c9']
+  claim[ 2] n=2 connected_chain=True exact_component=True cells=['r1c7', 'r2c7']
+  claim[ 3] n=2 connected_chain=True exact_component=True cells=['r1c6', 'r2c6']
+  claim[ 4] n=2 connected_chain=True exact_component=True cells=['r6c8', 'r6c9']
+  claim[ 5] n=2 connected_chain=True exact_component=True cells=['r7c8', 'r7c9']
+  claim[ 6] n=8 connected_chain=True exact_component=True cells=['r6c7', 'r7c7', 'r8c7', 'r9c7', 'r9c8', 'r8c8', 'r8c9', 'r9c9']
+  claim[ 7] n=4 connected_chain=True exact_component=True cells=['r8c1', 'r8c2', 'r9c2', 'r9c1']
+  claim[ 8] n=4 connected_chain=True exact_component=True cells=['r6c3', 'r7c3', 'r8c3', 'r9c3']
+  claims = 9 closure components; total claimed cells = 36 ; omitted closure components = 5
+   omitted: ['r4c1', 'r4c2']
+   omitted: ['r6c1', 'r6c2']
+   omitted: ['r8c4', 'r9c4']
+   omitted: ['r8c5', 'r9c5']
+   omitted: ['r8c6', 'r9c6']
+  each cell appears in at most one claimed group: True
+
+== ui_ops: lead-script color mapping and claim coverage ==
+  K blue     -> color index 0  cells=['r1c1', 'r1c2', 'r2c1', 'r2c2', 'r2c3', 'r3c1', 'r3c2']
+  K magenta  -> color index 2  cells=['r1c8', 'r1c9', 'r2c8', 'r2c9', 'r3c9']
+  K purple   -> color index 1  cells=['r1c7', 'r2c7']
+  K green    -> color index 3  cells=['r1c6', 'r2c6']
+  K grey     -> color index 4  cells=['r6c8', 'r6c9']
+  K lime     -> color index 6  cells=['r7c8', 'r7c9']
+  K orange   -> color index 8  cells=['r6c7', 'r7c7', 'r8c7', 'r8c8', 'r8c9', 'r9c7', 'r9c8', 'r9c9']
+  K yellow   -> color index 7  cells=['r8c1', 'r8c2', 'r9c1', 'r9c2']
+  K red      -> color index 5  cells=['r6c3', 'r7c3', 'r8c3', 'r9c3']
+  all 9 K colors legal & distinct (indices: [0, 1, 2, 3, 4, 5, 6, 7, 8] )
+  every claim covered by exactly its K op; no unclaimed K group: OK
+  omitted groups are NOT painted and NOT claimed different: OK
+  each cell appears in at most one claimed group: OK; total cells = 36
+
+== Second-clue lines touched by primary facts ==
+  (primary clue alone suffices; second clues not used): [('top', 6, 11), ('right', 7, 11), ('bottom', 1, 10), ('left', 6, 10)]
+
+== ORACLE sanity only (published grid + lead partition; NOT a premise) ==
+  claimed groups all inside one published region: True []
+  oracle actual first-run length vs lemma lower bound:
+    ('top', 1, 20, 'kmin', 3, 'oracle_k1', 3, 'ok', True)
+    ('top', 2, 19, 'kmin', 3, 'oracle_k1', 3, 'ok', True)
+    ('top', 6, 11, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('top', 7, 12, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('top', 8, 13, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('top', 9, 20, 'kmin', 3, 'oracle_k1', 4, 'ok', True)
+    ('right', 1, 12, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('right', 2, 17, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('right', 6, 14, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('right', 7, 11, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('right', 8, 19, 'kmin', 3, 'oracle_k1', 3, 'ok', True)
+    ('right', 9, 16, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('bottom', 1, 10, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('bottom', 3, 26, 'kmin', 4, 'oracle_k1', 4, 'ok', True)
+    ('bottom', 4, 17, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('bottom', 5, 11, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('bottom', 6, 17, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('bottom', 7, 25, 'kmin', 4, 'oracle_k1', 5, 'ok', True)
+    ('bottom', 8, 11, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('left', 1, 11, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('left', 2, 23, 'kmin', 3, 'oracle_k1', 5, 'ok', True)
+    ('left', 3, 11, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('left', 4, 14, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('left', 6, 10, 'kmin', 2, 'oracle_k1', 2, 'ok', True)
+    ('left', 8, 13, 'kmin', 2, 'oracle_k1', 3, 'ok', True)
+    ('left', 9, 14, 'kmin', 2, 'oracle_k1', 3, 'ok', True)

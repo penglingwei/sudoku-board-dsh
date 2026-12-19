@@ -1,0 +1,187 @@
+# sudoku-board
+
+在聊天里把带标注的数独盘面渲染成一张**原生、可编辑的卡片**：消息正文只是一个 `sudoku-board` Markdown 围栏和一小段 JSON，Client 端把它画成主题自适应（浅/深色）的 SVG 盘面。卡片**静息时保持极简**（标题/副标题 + 一行元信息 + 盘面，无工具栏、无图例）；**focus / hover / 点盘面**时才在盘面下方弹出编辑工具条。工具条固定两行：**上排是选项键（数字 1–9 / 上下左右方向 / 颜色九色），下排才是功能键（填数·候选·颜色·边界 + 选中信息 + 恢复原盘）**；**默认选中「候选」**，点空格后直接按上排 1–9 开关候选。支持：
+
+1. **填数**（1–9 / 清除）；
+2. **候选**（**默认工具**；1–9 开关 / 清空）；
+3. **格子颜色**（**始终 9 色**：blue/magenta/green/orange/yellow/red/purple/grey/lime，另加无色；复用卡片 palette/fills 的标签）；
+4. **画边界**（选中格后按 上/右/下/左 切换与邻格之间的边界）。
+
+**最新一张盘面卡还会自动「置顶」**：当它随聊天上滑到盘面顶部越过聊天区顶端时，盘面会以可编辑浮层固定在聊天区顶部（不遮住下方提示，手机上可同时看提示和盘面）；旧卡片不置顶。**右侧栏「数独 · MaEw」打开并可见时，聊天浮层默认关闭**（同一功能的两个入口互斥；侧栏关闭后恢复置顶）。浮层右上角的收起按钮/收起后的悬浮按钮**与手机端 DSH 侧边栏开关（`@linxin666/dsh-remote-web-ui` 的 whale 按钮）完全同款**：34×34、10px 圆角、平台底色、1px 边框、`0 1px 6px rgba(0,0,0,.25)` 阴影、active 透明度 .72、20px 实心 `currentColor` 数独块图标；**按钮放在浮层精确的右上角，收起/展开是同一位置的同一枚按钮（不跳）**，点它收起/展开，**按住按钮本身也能拖动浮层**；按钮与展开盘面都可拖到整个界面任意位置（含 topbar 上方；`position: fixed` + `document.body` portal，`z-index: 2147483000` 高于 topbar/鲸鱼按钮/弹窗/toast），位置写入 `localStorage`。**点在浮层里直接编辑**：点格子选中 → 浮层下方弹出同一套工具条（选项在上、默认候选、九色、边界、恢复原盘），改动实时更新卡片 tag/`已改`；电脑端数字键 `1–9` 等价于点击当前工具对应数字（候选切换/填数），`Backspace/Delete/0` 等价于可用的清除按钮；浮层底部直接放 `记录 / 分析 / 提示` 三个按钮（**没有二级菜单**），可存快照并插入 tag。**浮层支持放大缩小**：`− / +` 按钮、鼠标滚轮/触控板（Ctrl+滚轮缩放）、触摸双指捏合；放大缩小以右上角按钮为锚点；电脑端默认盘面更大（520–640px，随视口自适应）。滚回原卡片自动取消置顶，再滑过时按记住的位置重新置顶。
+编辑后，元信息行不显示状态摘要（该行已取消）；8 位指纹 tag 实时更新；点 **记录 / 分析 / 提示** 三个按钮之一，会把**改后的盘面**作为快照 POST 到 Host（`~/.dsh/state/sudoku-board/`）并往输入框插入三类 tag 之一：
+
+```
+@MaEw#c4447320:record    # 历史信息记录（只归档）
+@MaEw#c4447320:analyze   # 盘面分析（检查是否有不符合逻辑的推导）
+@MaEw#c4447320:hint      # 给提示（按当前盘面推下一步）
+```
+
+agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapshots/<stateId>.json`）取回**改后**的 marks。
+
+**DSH 右侧栏「数独 · MaEw」也已改成同款交互编辑器**（不再加载官网镜像/iframe）：右侧栏与聊天卡片共用同一个 `BoardCard` 组件（候选默认、选项在上、9 色、三类 tag），只是以 `pinEnabled:false` 渲染、没有置顶，初始盘面从 Host 的当前卡片（`GET /sudoku-board/current-card`）读取；编辑自动实时 POST 到 `/sudoku-board/sidebar`（`~/.dsh/state/sudoku-board/sidebar.json` / `sidebar-<sessionId>.json`），agent 在没有卡片 tag 时用 `sudoku_board({"action":"sidebar"})` 读取当前盘面。旧的 `sudoku-live` 官网镜像插件已停用（`include:sudoku-live: false`），`sudoku_live` 工具不再加载。
+
+## 安装 / 更新
+
+- 插件目录 `dsh/plugins/sudoku-board`；Client 半 `client.js` 注册 `conversation.chat.markdown.fence` 的 `sudoku-board` 围栏；Host 半 `index.js` 提供 `/sudoku-board/snapshot`、`/sudoku-board/health`、`sudoku_board` 工具与 `sudoku-board:guide` 系统提示。
+- 在 DSH 里重载插件即可更新 Host（本仓库会话用 `plugin_manager set_plugin` → `include:sudoku-board`，返回 `application: applied`）；**新 Client 代码需要刷新一次 DSH 页面**。
+- Host 状态目录：`~/.dsh/state/sudoku-board/`（可用环境变量 `SUDOKU_BOARD_STATE_DIR` 覆盖，测试用）：
+  - `snapshots/<stateId>.json`：每个指纹一份快照（`stateId` 是改后 marks 的内容哈希）；
+  - `latest.json`：最近一次 tag 点击的快照；
+  - `history.jsonl`：每次点击一行（`at/stateId/purpose/ref/summary/...`），追加式。
+
+## 右侧栏同款编辑器（`SidebarBoard`）
+
+- **同款组件**：右侧栏标签「数独 · MaEw」（tab id/kind 仍为 `sudoku-live`，方便 DSH 恢复原标签）由 `sudoku-board/client.js` 注册（`sidebarRightTabs` + `sidebar.right.pane.tab` slot），渲染 `SidebarBoard` → 读取 `GET /sudoku-board/current-card` → `BoardCard`（`draftScope:'sidebar'`、`pinEnabled:false`、`liveSync:true`）。旧的 `dsh/plugins/sudoku-live/` 不再加载（源站镜像/iframe/bridge 已停用）。
+- **初始盘面**：`GET /sudoku-board/current-card` 的来源优先级：`~/.dsh/state/sudoku-board/current-card.json`（`{updatedAt, card}`，由 `POST /sudoku-board/current-card` 更新；当前写入的是 `@MaEw#262cd200` 卡）→ 若最新 tag 快照比它更新则把快照转回卡片（含 values/new/candidates/fills/borders/clues/矩形 frames）→ 插件 `seed/current-board.json` 兜底。当前最新卡与 seed 都是 `@MaEw#262cd200`（已应用 row1 两条提示；12 格、候选 28、边界 24、palette 9 色）。
+- **实时同步**：`BoardCard` 在 `liveSync` 时把 `makeSnapshot(..., 'live')`（`purpose:'live'`、`ref:@id#stateId:live`、`stateId/values/valuesText/candidates/colors/colorGroups/fills/borders/...`）防抖 180ms POST 到 `POST /sudoku-board/sidebar`（`{sessionId, at, state}`），并每 4s 心跳续期；Host 写 `sidebar.json`（最新）与 `sidebar-<sessionId>.json`。右侧栏的 `记录/分析/提示` 按钮同样保存快照并插入 tag；置顶/收起/拖动在侧栏不启用（`pinEnabled:false`，也不参与聊天卡片的「最新卡」判定 `data-sb-pin-eligible="false"`）。
+- **铺满 + 自适应 + 工具按钮常驻**：侧栏卡片横向/纵向都铺满右边栏（无 600px 上限），棋盘用 `preserveAspectRatio="xMidYMid meet"` 填充「宽度或剩余高度」中先到极限的那一边（高侧栏竖向铺满、窄侧栏横向铺满），另一个方向自动缩小、不超出侧栏/屏幕；侧栏不出现纵向/横向滚动。**工具条在右侧栏常驻**（不需要 focus/hover，和聊天卡片的极简静息逻辑不同）；工具条固定为 4 行（选项/提示行、页签行、选中信息+恢复行、说明行）并固定行高，**切换工具或有无选格都不会改变工具条高度，因此不会改变盘面尺寸**；侧栏较宽或桌面端按钮更大（选项/色块 36px 高、页签 32px、恢复 32px；窄侧栏紧凑为 28/26/26）。测试在 760/420/360 宽度下逐项断言：选择前后、digit/color/border/candidate 四工具切换时工具条高度与棋盘绘制尺寸不变；760px 时按钮为大号、420/360px 为紧凑号。
+- **与聊天浮层互斥**：`SidebarBoard` 可见时写 `localStorage['sudoku-board:sidebar-active']` 心跳（TTL 3.5s，每秒刷新）并广播 `sudoku-board:sidebar-open-changed`；聊天卡片置顶逻辑检测到该标记就默认不显示浮层/悬浮按钮（正在显示的会收起）；侧栏隐藏/关闭/切到别的 tab 时清标记并广播，聊天再按滚动位置恢复置顶。侧栏自身 `pinEnabled:false`，始终不置顶。
+- **草稿**：右侧栏草稿 key 带 `sidebar` scope（`sudoku-board:edit:v1:sidebar:<sessionId>:<baseStateId>`），与聊天卡片草稿互不覆盖；刷新后同一 base 会恢复侧栏草稿。
+- **agent 读取**：消息带卡片 tag → 以 tag 快照为准；消息**没有** tag 但用户问当前盘面/卡住/下一步 → 先 `sudoku_board({"action":"sidebar"})`（别名 `live`；无状态则让用户打开右侧栏「数独 · MaEw」）；返回 `{ok, source:'sidebar', sessionId, at, ageMs, state, note}`，`state` 是实时 marks（`purpose:'live'`，非 tag 快照）。文件兜底同路径。旧 `sudoku_live`/`~/.dsh/state/sudoku-live/` 不再使用。
+
+## 界面设计（简约前提）
+
+- **静息态**：`标题/副标题` → `元信息行` → `盘面`。没有常驻工具条、没有弹窗、没有图例/notes（字段仍可选，自定义配色才用）。元信息行**不显示状态摘要**（`进行中 · x/81 格 · 候选 … · 边界 …` 这行字已取消；快照/Host 的 `summary` 字段仍保留给 agent），第一行是 `编号`（编辑后有 `已改` 标记），第二行右对齐是 `@tag` + `记录` `分析` `提示` 三枚小按钮。
+- **工具栏只在 focus / hover 时出现**：桌面鼠标移入卡片（或键盘 Tab 聚焦）即出现；手机点一下盘面/格子即聚焦出现；点卡片外部失焦后工具栏和选中高亮一起收起，回到极简静息态。
+- **工具栏在盘面下方**（不遮挡盘面、不引起盘面跳动），两行固定顺序：
+  - **上排：选项键**——数字模式 `1–9` + `清除`；候选模式 `1–9` + `清空`；边界模式 `上/右/下/左`；颜色模式 9 个色块 + `无色`。
+  - **下排：功能键**——`填数` `候选` `颜色` `边界` 四个页签 + 选中格信息（如 `r5c1 · 候选 4` / `r5c1 · = 4`）+ `恢复原盘`。
+  - 打开工具条/选中空格时**默认「候选」**；点一格后直接点上面的 1–9 即可开关候选（`1` 的候选键在 1–9 行，不切模式）。
+- **单格选择**：点盘面任一格即选中（蓝框高亮），工具栏显示该格当前值/候选/颜色；点其他格直接切换。不需要先点“编辑”按钮。
+- **四种工具**：
+  - `填数`：数字 1–9 直接填入（再点 `清除` 清掉；清掉 `new` 格会同时去掉蓝字“新填”标记并减少新填计数）；填数会自动清空该格候选。
+  - `候选`：空格的 1–9 开关；`清空`；有数字的格会提示先在“填数”清除。**不会自动清理同行/列/区的旧候选**，方便用“分析”tag 检查失效候选。
+  - `颜色`：**始终九色** `blue / magenta / green / orange / yellow / red / purple / grey / lime`（不包含白色；`无色` 清掉）。九色按标准顺序排列；卡片 `palette`/`fills` 里已有的颜色标签会被复用（如 `d`=green、`H`=yellow），其余标准色用 `b m g o y r p e l` 补齐；自定义 palette 颜色（如 `k:#fde2c8`）作为第 10 个附加在末尾。着色后 `fills`/快照 `colors` 使用对应标签/名称。
+  - `边界`：选中格后出现 `上/右/下/左` 四个方向按钮，分别切换与相邻格之间的边界；出界方向禁用；激活方向高亮。边界条数实时变化（快照 summary 同步更新；UI 不显示状态摘要）。
+- **已改 / 恢复**：编辑后元信息行出现 `已改`；工具条右侧有 `恢复原盘`，点击一次变为 `再点一次恢复`（2.5 秒内再点才真正还原，防误触），还原后 tag 回到卡片原值并清掉本地草稿（状态摘要行本就已取消）。
+- **草稿自动保存**：编辑结果按 `(sessionId, 原卡 tag)` 存在本机 `localStorage`（`sudoku-board:edit:v1:…`）；刷新页面后同一张卡会恢复未完成的编辑。只有点三个 tag 按钮才会把当前盘面写入 Host 快照；点 `恢复原盘` 或清掉草稿则回到原卡。
+- **最新盘面自动置顶 + 收起/展开 + 自由拖动 + 浮层内直接编辑**：只对聊天区 DOM 里**最后一张** `[data-sb-card][data-sb-pin-eligible="true"]` 生效（右侧栏的 `BoardCard` 是 `data-sb-pin-eligible="false"`，不参与）。监听滚动（最近的可滚动祖先，如 `.scroll`，否则 window）：当最新盘面的**顶部越过聊天可视区顶端**（自然位置上移出视口）时，渲染一个 `position: fixed` 的浮层，原位盘面 `visibility:hidden` 占位、工具条隐藏；旧卡片即使被滚过也不置顶。
+  - **顶层**：浮层通过 `ReactDOM.createPortal` 挂到 `document.body`，`z-index: 2147483000`，高于手机端 DSH 的 topbar/远程 UI（whale 侧栏按钮 `#dshRemoteWhale` 为 `2147482999`）、DSH Modal 1000、Toast/Tooltip 1100，因此也能拖到/展开在 topbar 上方并被命中。
+  - **按钮风格 = 手机端 DSH 侧边栏开关（whale 按钮）原样**：参考 `@linxin666/dsh-remote-web-ui/src/client/mobile-adapt.ts` 的 `#dshRemoteWhale` 规则：34×34（`min-width:34px`）、`border-radius:10px`、`background: var(--dsw-alias-bg-module-platform)`、`border:1px solid var(--dsw-alias-border-l2)`、`color: var(--dsw-alias-label-primary)`、`box-shadow:0 1px 6px rgba(0,0,0,.25)`、`:active{opacity:.72}`、`touch-action:none`、`appearance:none`；图标 20px，实心 `currentColor`：一块圆角数独板挖出 3×3 九宫格（`fill-rule="evenodd"`），对应 whale 的实心剪影风格。浮层右上角收起按钮与收起态悬浮按钮共用同一 `.sb-pin-btn` class，测试逐项断言尺寸(34×34)/圆角(10px)/背景/边框(1px l2)/阴影/颜色/图标(20×20) 一致。`icon.svg` 同步换成同主题 DSH 蓝渐变数独块图标（36×36）。
+  - **收起/展开（同一按钮、不跳）**：展开时按钮绝对定位在浮层 wrapper 的 `top:0; right:0`（即盘面右上角精确点），悬浮按钮是 34px 锚点左上角 = `anchor - 34`；二者共享右上角锚点，所以收起/展开时按钮位置**逐像素一致**（`collapsed.rect == toggleRectBefore`、`expanded.toggleRect == mini.rect`；贴边夹紧导致面板平移的极端位置除外，测试还覆盖了默认位置和拖动后位置的无跳动）。点浮层右上角图标 → 盘面收起，变成同一位置的悬浮 Sudoku 按钮（`[data-sb-pin-mini]`，`aria-label="展开盘面"` / 浮层按钮 `aria-label="收起盘面"`）；再点悬浮按钮 → 盘面在原锚点展开。没有“取消固定”文字或动作。
+  - **按钮也能拖浮层**：展开态的右上角按钮本身是拖动手柄（`onPointerDown` 走 panel drag），按住它拖 ≥3px 移动整个浮层；拖动后的 click 被 320ms 抑制，不会误触收起；短按（不拖）仍收起。工具栏/标签/缩放按钮不触发拖动。
+  - **放大缩小**：浮层底部右侧 `− 100% +`（`[data-sb-pin-zoom-out]/[data-sb-pin-zoom-in]/[data-sb-pin-zoom]`）；点击每次 ×/÷1.15（0.5–3 倍，百分比显示）；展开时在浮层上滚轮/触控板（含 Ctrl 捏合）每次 ×1.12 或 ÷1.12；触摸双指捏合按距离比例缩放。缩放只改变盘面宽度（向左/下扩展），右上角按钮锚点不动；倍率存 `localStorage['sudoku-board:pin-zoom:v1']`；宽度同时受视口宽高夹紧。移动端默认沿用紧凑尺寸（≤420px、高度约可视区 46%）；**电脑端（窗口宽 ≥1024px）默认更大**：基础宽度 `max(原卡盘宽, 520)` 但 ≤640px，并按 `(innerHeight - 180)` 留出工具条/提示高度，拖到任意处后同样夹在视口内。
+  - **电脑端键盘**：选格且工具条处于活动态（卡片 focus/hover；浮层内正在编辑）时，数字键 `1–9` 与点击当前工具的数字选项完全等价（**填数**→填入该数字；**候选**→切换该候选；颜色/边界模式没有数字选项，按键不生效）；`Backspace/Delete/0` 与当前可用清除按钮等价（填数→清除数字；候选→清空候选）；带 Ctrl/Cmd/Alt、输入框/可编辑区、长按 repeat、浮层未进入编辑态时不拦截。浮层与卡片共用同一套键盘监听。
+  - **拖动**：悬浮按钮与展开的盘面都可按住拖动（Pointer Events；鼠标/触摸；`touch-action:none`）；**与 whale 按钮一致**：3px 拖动阈值（`|dx|>3 || |dy|>3` 才算拖动，否则按点击处理）、按钮位置夹在 `4..innerWidth-38` × `4..innerHeight-38`、`pointercancel` 不误吞下一次点击、松手后 320ms 内抑制误触 click；可拖到整个视口任意处（含 topbar 上方）。两者共享一个“右上角锚点”：悬浮按钮即锚点，展开后盘面右上角对齐锚点；拖动展开盘面时更新锚点，收起后悬浮按钮出现在盘面右上角。锚点持久化到 `localStorage`（`sudoku-board:float-anchor:v1`），跨滚动/收起展开/刷新保持；`updatePin` 时若为默认锚点则跟随滚动区顶（`top = 滚动区顶 + 6px`，宽 ≤420px、高约 ≤可视高度 46%，手机约 300–360px）。
+  - **浮层内直接编辑（不跳转）**：展开的浮层盘面不是只读——点格子即选中（蓝色选框），浮层下方出现与卡片相同的 `renderEditorToolbar`（**选项行在功能页签上方**、默认 **候选**、9 色+无色、填数/边界/恢复原盘）；点候选/数字/颜色/边界直接改同一份 `editor` 状态，浮层盘面、卡片 `edited`/tag 实时更新，草稿照常写 `localStorage`。浮层底部常驻 `记录 / 分析 / 提示` 三个小按钮（`[data-sb-pin-action]`）：点击用当前编辑状态保存快照、插入 tag（引用失败同样走纯文本兜底），反馈显示在浮层底部（`[data-sb-pin-feedback]`，不挤动卡片元信息行），**不再 `scrollIntoView` 跳回原卡片**。点浮层外（聊天内容）清除选中/工具条；点浮层内的按钮/格子/工具条不会误清选中（文档 pointerdown 忽略 `[data-sb-pin]` 内部）。拖动盘面/空白处与点格靠 3px 阈值区分，拖动后的 click 被抑制；`记录/分析/提示` 与工具栏按钮不触发拖动。收起再展开回到只读视图态（工具条关闭），编辑内容/tag 保留；滚回原卡后卡片显示编辑后的盘面/tag/`已改`。
+  - **取消置顶**：滚回盘面回到自然位置（`board.top > 滚动区顶 + 8px`）时浮层/悬浮按钮消失、原盘恢复可见；收起态与浮层编辑态重置，再滑过时按保存的锚点重新以展开态置顶。不再有“轻点盘面回原卡”的跳转行为。
+
+## 三类 tag 与快照
+
+- tag 格式：`@<id>#<stateId>:<purpose>`，`purpose ∈ record | analyze | hint`。`stateId` 由**改后**的 `id + values（含 isNew）+ candidates + fills/colors + borders + borderColor + frames + clues` 做 FNV-1a 得到 8 位 hex；任何盘面编辑都会变，`title/subtitle/legend/notes/status` 不变。未编辑时点击得到 `@MaEw#<原指纹>:record` 等；编辑后才点击则显示改后的指纹。
+- **点击不是只插 tag**：Client 先 `POST /sudoku-board/snapshot`（`{purpose, stateId, snapshot}`），Host 校验 `stateId`、`purpose` 与 `snapshot.ref` 一致后落盘，返回 `{ok:true}`；**快照保存成功后才尝试插入 tag**。因此：
+  - 快照失败 → 显示 `快照保存失败：…（tag 未插入）`，不插任何 tag；
+  - 快照成功但引用通道不可用 → 降级纯文本插入 `ref + ' '`，显示 `已插入纯文本 tag ✓`（快照已存）；
+  - 两者都失败 → `插入失败：…（快照已保存）`，可重点击重试（重复快照幂等，`history.jsonl` 再记一行）。
+- 引用 chip：走 DSH 的 `conversation.input.addReferences([{source:'reference', ref, label, clipboardText}])`；label 如 `MaEw#c4447320 · 分析`；发出去模型收到 `@MaEw#c4447320:analyze`。
+- 快照内容（`schema: 'sudoku-board/snapshot@1'`）：`puzzle`、`stateId`、`tag`（无后缀）、`ref`（带后缀）、`purpose`、`summary`、`originalTag`、`edited`、`newCells`、`values`、`valuesText`（81 位 0=空）、`candidates`、`colors`、`colorGroups`、`fills`、`borders`（cell 对）、`frames`、`clues`（40 主 + 二层 + hot）、`borderColor`、`title`/`subtitle`、`savedAt`。Host 另加 `receivedAt`、`purposes`（同指纹被点过哪些类型）。
+- **agent 行为（`sudoku-board:guide` 已注入系统提示）**：
+  - 消息里出现 `@…:record|analyze|hint` → 调 `sudoku_board({"action":"latest"})` 或 `{"action":"snapshot","id":"<stateId>"}`（或读文件）；**不要**用原围栏或 `sudoku_live` 覆盖；找不到快照就请用户再点一次。
+  - `record`：纯历史记录（Host 已记 `history.jsonl`），可同步工作区当前盘面文件；只确认，不主动分析/提示。
+  - `analyze`：检查用户 marks/推导是否自洽（行列区重复、与 40 和值/二层和值冲突、候选含已填同行列区数字/失效候选、边界是否规范区域边界、颜色是否跨区；若用户写了推导则逐步核对）；只报有效/无效，不泄露答案。
+  - `hint`：按快照当前盘面推下一步；用工作区规则/求解器/`sudoku-coach` 技能；不念存储的解；说明依据的 tag/stateId。
+- **右侧栏 `sudoku_live` 是独立、可选的数据源**；`sudoku-live` 的系统提示已改为：带卡片 tag/snapshot 时用 `sudoku_board`，仅在用户用右栏镜像做题且没有卡片 tag 时才用 `sudoku_live`。
+
+## 用法（围栏）
+
+````markdown
+```sudoku-board
+{"id":"MaEw","title":"黄区 H · 关键一对","new":{"r7c2":3,"r7c3":8}}
+```
+````
+
+- 流式输出期间显示普通代码块；结束后变成卡片。
+- JSON 写错不会拖垮槽位：卡片位置显示可读错误与原始围栏文本。
+- 完整示例见 [`examples/hint-H.json`](examples/hint-H.json)（无图例/无 notes；靠标题/副标题 + 蓝框蓝字 + 色块/粗边界 explain itself）。当前用户盘面示例在仓库 `.browser/current-board-card.json`。
+- 卡片编辑不会写回围栏；如需把某次编辑固化进新卡片，由 agent 按快照重生一张新的 `sudoku-board` 围栏。
+
+## JSON 字段
+
+所有字段都可省略（`{"title":"空盘"}` 或 `{}` 都能渲染）；未知字段忽略。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `id` | string | **题目编号**，如 `"MaEw"`；1–32 个 `A-Za-z0-9_-` 字符，默认 `MaEw` |
+| `status` | string | 可选状态文字（≤80 字，如 `"卡住：黄区 H 待定"`）；不写时按盘面自动给 `空盘 / 进行中 / 已完成`；文字不计入指纹，但编辑后仍保留（若写了 `status`） |
+| `title` / `subtitle` | string | 卡片头部标题 / 副标题（静态） |
+| `alt` | string | SVG 的无障碍说明（默认取 `title`） |
+| `width` | number | 卡片最大宽度，320–760，默认 600 |
+| `values` | object 或 string | 已填数字（黑字）；对象 `{"r6c3":7}`，或 `"r6c3=7 r7c1=1"` / 81 格盘面。编辑后成为当前盘面的数字 |
+| `new` | object 或 string | 本步新填数字（蓝字 + 白描边）；编辑该格后转为普通数字并减少新填计数 |
+| `candidates` | object 或 string | 候选，`{"r5c7":"1234"}` 或 `"r5c7=1234"`；编辑后成为当前盘面候选 |
+| `fills` | string | 9 行 × 9 列 `/` 分隔的底色格；`.` 为空；编辑后成为当前颜色 |
+| `palette` | object | `fills` 单字符 → 颜色名或 `#hex`；同时决定工具条的颜色选项（按写入顺序）。不写时：`A–I` 内置区域色，短标签 `b m g o y r p e l w` 对应 blue/magenta/green/orange/yellow/red/purple/grey/lime/white |
+| `borders` | string / array | 显式粗边界，`"r7c1|r7c2 r6c2|r7c2"`；只接受正交相邻两格（同排相邻 → 竖线；同列相邻 → 横线）；编辑后可增删 |
+| `borderColor` | string | 粗边界颜色，默认 `#b23a30`；**编辑只改边集合，不改颜色**（当前只支持单一 `borderColor`；原卡片若用多种线色（如蓝/红），快照的 `borders` 保留全部边但卡片统一按 `borderColor` 绘制） |
+| `regions` | string | 可选 9×9 区域字母网格；相邻异区自动加边界；**初始**视觉与 `borders` 合并；编辑时按合并后的边集合增删（快照/显示不回写 `regions`） |
+| `frames` | array | 关键框，`[{"cells":"r7c2,r7c3","color":"#1055c2"}]`；画在外接圆角矩形上，`inset` 0–24 默认 5；框住候选格时候选自动缩进；**静态标注，不随编辑移动**，也不计入编辑后的快照 `frames` 之外的内容变化（计入指纹） |
+| `clues` | object | 外围提示：`top/right/bottom/left` 各 9 个（0/null 为空）；`second` 第二层提示如 `{"top":{"6":28}}`；`hot` 为蓝色强调的主提示名；静态 |
+| `legend` | array | **可选**图例（默认不放）：`color`/`line`/`outline` 之一 + `label`；只在自定义配色/非标准符号时用 |
+| `notes` | string / array | **可选**底部小字注释；默认不加 |
+
+### 颜色
+
+- 底色：`blue #d3e9fb`、`magenta #f7dcf5`、`green #d2efd9`、`orange #fce6ca`、`yellow #fbf5bd`、`red #f9dada`、`purple #e5dcf8`、`grey #e4e8ec`、`lime #e6f6c8`、`white #ffffff`，或任意 `#rgb`/`#rrggbb`。
+- 强色：`red #b23a30`、`blue #1055c2`、`green #1c8a57`、`orange #c47a16`、`purple #6a46c4`、`grey #6b7686`、`black #1f2836`，或任意 `#hex`。
+- 卡片外框/标题/元信息文字用 DSH 主题 token；盘面固定白底；工具条用浅蓝底 + 主题文字，深色主题下也跟随文字/卡片 token（工具条底色为固定淡蓝透明，若深色主题对比不佳可再调 `rgba`）。
+
+### 格名
+
+- `r7c2` = 第 7 行第 2 列；也可写 `b7`（列字母 a–i + 行号）。
+- `borders` 两端必须正交相邻；`frames` 可框任意一组格（取外接矩形）。
+
+## Host 半（`index.js`）
+
+- `POST /sudoku-board/snapshot`：同源校验；body ≤1MB；校验 `purpose`、`stateId`（8 位小写 hex）、`snapshot.stateId/puzzle/ref`；写 `snapshots/<id>.json`、`latest.json`，追加 `history.jsonl`；返回 `{ok, stateId, purpose, tag, ref, stored}`；错误 400/403/500 JSON。
+- `GET /sudoku-board/current-card`：返回 `{ok, card, source:'state'|'snapshot'|'seed', updatedAt}`，供右侧栏加载（状态文件优先；最新 tag 快照比它新则用快照转卡片；否则 seed）。`POST /sudoku-board/current-card` `{card}` 同源写 `{updatedAt, card}` 到 `current-card.json`（agent/维护者更新侧栏基准盘面用）。
+- `POST /sudoku-board/sidebar`：同源；body `{sessionId, at, state}`；校验 `state.stateId`(8hex)、`purpose==='live'`、`values`、`valuesText` 81 位；写 `sidebar.json` 与 `sidebar-<sessionId>.json`；返回 `{ok, stateId, summary, at}`。`GET /sudoku-board/health` 追加 `currentCardSource` 与 `sidebar` 摘要（present/sessionId/at/ageMs/stateId/summary/edited）。
+- 工具 `sudoku_board`：`action = latest | snapshot(id) | sidebar（别名 live） | history(limit) | status`；`id` 可为 `c4447320` 或整段 tag `@MaEw#c4447320:analyze`；返回 `{ok:true, snapshot|state|history|...}` JSON 字符串；无快照/无侧栏状态时返回 `{ok:false,error:…}`。`sidebar` 按 `exec.agent.session.id` 优先读 `sidebar-<session>.json`，否则 `sidebar.json`。
+- 系统提示 `sudoku-board:guide`（order 2440）描述 tag 语义、三类行为与右侧栏同款编辑器（带 tag 用快照；无 tag 问当前盘面先用 `sidebar`；`sudoku_live` 已退役）。
+- 文件 fallback：`~/.dsh/state/sudoku-board/snapshots/<stateId>.json`、`latest.json`、`history.jsonl`、`sidebar.json`、`sidebar-<sessionId>.json`、`current-card.json`、插件 `seed/current-board.json`（agent 读文件即可，不依赖工具是否可见）。
+
+## 示例 / 当前盘面
+
+- `examples/hint-H.json`：黄区 H 一步提示卡，`@MaEw#acb42510`；无图例/notes。
+- `.browser/current-board-card.json`：用户当前盘面（2026-12-19 重新发给用户的最新卡；12 格、H 完整、候选 28 格、边界 24 条；已应用 row1 提示 `r1c1` 去 2、`r1c2` 去 9；tag `@MaEw#262cd200`；palette 9 色）。Host 里此前快照 `884f3abf`（当前盘面）、`6fe0888e`（补 5）、`377b9b8d`（补候选/红组/row7）仍在；`.browser/current-board.json` / `.browser/user-state.json` 是对应 12 格前的历史记录。
+
+## 检测与验证
+
+```bash
+# 纯 Node 单测（client + host + lint；不建浏览器）
+cd dsh/plugins/sudoku-board && npm test
+# 或分别：
+node test/run.mjs          # parse / editor 纯函数 / snapshot / 3 类 tag / 工具栏与元信息树 / 边框几何 / 错误回退
+node test/host.test.mjs    # /snapshot 路由、落盘、幂等 purposes、history、校验、工具、guide、health
+node test/lint.test.mjs    # 盘面文本 lint
+
+# 盘面文本 lint（默认无参数 = H 示例；可从仓库根用插件相对路径）
+node lint.mjs examples/hint-H.json --verbose
+node lint.mjs ../../../.browser/current-board-card.json --json
+
+# 真浏览器 UI 检测器（React 19 + esbuild + headless Chrome；首次自动装依赖到 ~/.cache/sudoku-board-ui）
+node ui-check/run.mjs               # 6 runs × 10 checks = 60 checks + 3/3 置顶检查（760/420 + 1400×900 桌面）+ 3/3 右侧栏检查（760/420/360）+ 6 张静息截图 + 2 张交互截图 + 2 张置顶截图 + 2 张收起态截图 + 浮层编辑/桌面/右侧栏截图
+node ui-check/run.mjs --self-test   # 18/18 纯几何自测（含旧“横竖颠倒”边界必须被拒绝）
+node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 760
+```
+
+- **UI 检测器本轮覆盖**：布局/无横向溢出（760/420/360）、fills、20 网格线 + 外框、**边界方向/端点独立几何**、frames、数字/候选/提示文本与位置/颜色、元信息行（编号/状态/tag/三按钮/标题/无工具栏静息态）、**三类 tag 点击**（record/analyze/hint 各自 reference payload + 快照 POST + 反馈；纯文本兜底；插入失败；快照失败；3 秒清除）、**编辑交互**（点格聚焦 → 工具条在盘面下方、**选项行在功能页签上方** → **默认候选**（候选 1–9+清空）→ 开候选 `candidate:3` → 切填数填 `5` 清候选 → 颜色模式 **9 色 + 无色** 并改色 → 边界切换 → 状态/tag 实时更新 → 记录 tag 快照含编辑 → 两步恢复原盘并清草稿）、**置顶交互**（2 张卡放在 620px 可滚动 transcript + 56px 假 topbar/whale 层 z2147482999：滚过最新盘面顶 → 仅最新卡在 body portal（z2147483000 > 顶栏层）显示可编辑浮层，压在顶栏上方；原盘/工具条隐藏；浮层底部 3 个直排 tag 按钮（无二级菜单）+ 缩放 `− 100% +`；whale 同款 34×34/10px/1px 边框/阴影/实心数独块图标按钮位于浮层精确右上角；点右上角图标 → 同位置同尺寸悬浮按钮（no-jump 断言）→ 拖到 (64,8) 覆盖顶栏 → 最上层命中、锚点持久化；点它展开（右上角按钮在顶栏上方可命中）；拖动盘面 (+120,+140) 与拖动按钮 (-60,+40) 都能移动浮层、拖动后 click 被抑制；**缩放按钮 115%/100%、滚轮 112%/100% 改变盘宽且右上角按钮不动**；**浮层内点 r5c1 → 工具条（10 选项、默认候选、选项在页签上）→ 点 candidate:4 → 已改/tag 更新 → 直点 记录 → 保存含候选 4 的 edited 快照、插入 `@MaEw#<id>:record`、反馈在浮层、全程不滚动不跳转**；滚回 → 浮层消失、卡片保留编辑；再滚过 → 按拖动位置重新置顶且编辑保留；收起/展开在拖动后的位置仍同一按钮不跳；滚回取消；右侧栏激活标记存在时浮层/悬浮按钮保持关闭、清标记后恢复置顶）、**桌面置顶交互**（`Emulation 1400×900`：默认盘面 520–640px 且不出视口、压在顶栏上方；拖动按钮 (-90,+60) 移动且 click 抑制；收起/展开按钮同位置；缩放 115%/100% 按钮固定；浮层内键盘 `4` = 点 candidate:4、直点 记录不跳转）、**右侧栏交互**（`SidebarBoard` 在 760/420/360 宽侧栏内加载 seed 卡 → 同一 `BoardCard`、`data-sb-pin-eligible="false"`、**工具条常驻**（未选格显示提示，选格后 10 候选选项）→ **卡片铺满侧栏、棋盘按宽度/剩余高度自适应铺满且不溢出**（760 竖向铺满、420/360 横向铺满）→ **选格前后与 digit/color/border/candidate 切换时工具条高度、棋盘绘制尺寸不变**；760 大号按钮 (36/32/32) vs 420/360 紧凑 (28/26)；点 `r5c1` 候选 4、涂 purple → 每次编辑 POST `purpose:'live'` → 记录 tag 快照+reference → 点击侧栏外工具条仍在、选中清除；侧栏可见写 `sidebar-active` 标记 → 滚侧栏/滚动不出现置顶浮层；失败状态错误+重试恢复）、页面异常。
+- **本轮实跑**：`npm test`（`test/run.mjs` + `test/host.test.mjs` + `test/lint.test.mjs`）全过；`lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose` 0 error/0 warning；`ui-check` `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks` + 2 张 `interactive-toolbar-*.png` + 2 张 `pinned-board-*.png` + 2 张 `pinned-board-mini-*.png` + 1 张 `pinned-board-edit-420.png` + 2 张 `sidebar-board-760/420.png`；`--self-test` 18/18。截图在 `artifacts/ui-card/`。
+- **未验证/边界**：真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、右侧栏 slot 实际宽度/高度与真实 `fetch` 路由（本环境无法控制用户页面做真实点击；已由真实 React 19 + Chrome harness 与 fake DSH services 覆盖组件/侧栏/置顶/快照/插入参数，真实 Host 路由/侧栏落盘/sidebar 工具以 fake req/res 单测 + DSH `set_plugin` applied 验证）；刷新页面后请打开右侧栏「数独 · MaEw」确认同款编辑器出现，并依次点一下盘面格、切 4 个工具、点三次 tag 确认。
+
+## 限制
+
+- 编辑是浏览器侧工作副本：不写回消息围栏、不改Host 盘面；保存快照的唯一方式是点 `记录/分析/提示`；未点前只有本机 `localStorage` 草稿（同一浏览器/同一卡片）。
+- 一次只能选一格；不支持多格拖拽、撤销栈、重做；键盘支持 `1–9`（等价点击当前工具数字）与 `Backspace/Delete/0`（等价清除按钮），不支持方向键移动选中格/快捷键切工具；`恢复原盘` 是两步确认的整卡回退，不是逐步撤销。
+- `frames` / `clues` / `title` / `subtitle` / `legend` / `notes` 静态；编辑只影响 `values/new/candidates/fills/borders`。
+- 填数/候选/颜色/边界不阻止用户做出“错误”标记（和真实做题一样）；一致性由 `analyze` tag 或 lint 检查。
+- 边界只支持单一 `borderColor`；原卡多色边界（如蓝/红）会在卡片里同色显示。
+- 浮层与悬浮按钮是 body portal + `position: fixed`、`z-index: 2147483000`，会覆盖 topbar/鲸鱼按钮/弹窗/聊天内容；拖到任意处后固定在视口坐标（不再跟随滚动）；`localStorage` 锚点按浏览器持久化（清站点数据/换浏览器重置）；默认（未拖动）时 `top = 滚动视口顶 + 6px`。只有聊天里最新一张 `sudoku-board` 卡会置顶，旧卡不置顶。
+- 浮层内编辑使用与卡片**同一份 editor 状态**（不是独立副本）：浮层里改的候选/数字/颜色/边界/记录 tag 会立刻反映到那张卡片和草稿；收起/滚回后保留。浮层内没有 `编号`/`已改` 元信息行（只有底部 3 个 tag 按钮 + 编辑时出现的 已改 小徽章），底部 tag 反馈与卡片元信息行反馈是分开的（避免浮层操作挤动聊天滚动位置）；点击浮层外会取消选中并关闭浮层内工具条；重新置顶/收起展开默认是查看态，需再点格才弹出工具条。展开浮层带工具条时高度会增加（可能超过 62% 滚动区），但仍固定在最上层、可拖动/收起。
+- 拖动阈值 3px（与 whale 按钮一致）；拖动松手后 320ms 内的 click 被抑制，防止误触选格/展开/收起；拖动/按钮用 Pointer Events（现代手机/桌面浏览器支持）；不支持键盘拖动（键盘仍可 Enter/Space 展开、收起）。`pointercancel` 不吞下一次点击；触摸长按/系统手势下的手感未在真机验证。
+- 右侧栏 `BoardCard` 的置顶禁用（不渲染浮层/悬浮按钮）；侧栏可见时聊天浮层也会默认关闭（`sudoku-board:sidebar-active` 心跳标记，TTL 3.5s；若浏览器/宿主让侧栏 DOM 不可见但未卸载，心跳仍按可见性判断；侧栏关闭/隐藏后聊天恢复置顶）。`BoardCard` 在侧栏的键盘数字同样生效（工具条常驻 + 选格即可）。侧栏工具条固定 4 行，切换工具不会改变行高/盘面；但侧栏容器极矮/极窄时（如高度 < ~380px）盘面会被压得很小；760px 宽时按钮为大号，420/360 为紧凑号；桌面上 `window.innerWidth >= 1024` 也让按钮按大号渲染。
+- 浮层缩放：触摸双指捏合/滚轮/按钮已实现并有按钮+滚轮自动化断言，双指捏合与 Ctrl+滚轮真实手感未真机验证；缩放上限受当前视口宽高夹紧（`PIN_ZOOM_MAX=3` 仅为倍率上限）；带工具条编辑时放大到接近视口上限可能让浮层底部超出视口，需缩小/收起。右侧栏激活标记/缩放倍率/锚点都存在 `localStorage`（清站点数据重置；换标签页/设备不共享）。
+- 极窄宽度（<360px）下盘面会缩得较小；候选约 7px；数字键可能换行；置顶盘面在手机约 300–330px 宽（受视口高度约束）；浮层内工具条在 268px 窄浮层里选项会换行，浮层变高，可拖动/收起；右侧栏在 360px 下 10 个选项按钮压缩到约 25px 宽，`清空` 等两字标签略紧但不会溢出（flex 1 1 0 + 固定行高）。
+- 默认工具是「候选」；要填数字需点「填数」页签（本轮按用户要求调整）；有数字的格在候选模式会提示先清除数字。
+- 右侧栏与聊天卡片是**两个独立编辑实例**：同一 base tag 下各有草稿/编辑状态；侧栏编辑只自动同步 sidebar 实时状态，聊天卡片编辑只通过 tag 快照保存；两者共享同一 Host 快照库。若同时编辑两边，以用户最后点击 tag/最新操作的一份为准。
+- 右侧栏 `current-card` 的 seed 由 `~/.dsh/state/sudoku-board/current-card.json` / 插件 `seed/current-board.json` 决定；发送全新卡片后若要让右侧栏基准跟上，需更新 `current-card.json`（`POST /sudoku-board/current-card`）或依赖最新快照自动回退（快照转卡片对非矩形 frames 只能还原外接矩形；当前用户卡无 frames）。
+- 旧的 `sudoku-live` 镜像插件已停用；`dsh/plugins/sudoku-live/` 文件与 `~/.dsh/state/sudoku-live/` 历史仍在仓库/磁盘，不再加载或写入。`sudoku_live` 工具与 `sudoku-live:guide` 不再出现在会话里（若旧页面缓存未刷新，请刷新 DSH 页面）。

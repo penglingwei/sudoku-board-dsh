@@ -1,0 +1,2121 @@
+#!/usr/bin/env node
+/**
+ * sudoku-board real-browser UI detector.
+ *
+ * Renders the REAL `BoardFence` from `client.js` with real React 19 in
+ * headless Chrome, then checks layout, fills, grid/outline, borders (orientation
+ * derived from the drawn lines), frames, digits/candidates/clues, the metadata
+ * tag row and its click/feedback modes, and console/page errors.
+ *
+ * Usage:
+ *   node dsh/plugins/sudoku-board/ui-check/run.mjs [--spec <file>]... [--width <px>]...
+ *        [--out <dir>] [--json] [--keep] [--self-test] [--chrome <path>]
+ *
+ * Dependencies (react@19, react-dom@19, esbuild@0.28.2) are auto-installed into
+ * ~/.cache/sudoku-board-ui (override: SUDOKU_UI_DEPS=<dir>).
+ */
+import fs from 'node:fs'
+import os from 'node:os'
+import net from 'node:net'
+import path from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { expectedFromRaw, checkAll, checkPin, checkPinDesktop, checkSidebar, runSelfTests } from './checks.mjs'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+const PLUGIN_ROOT = path.resolve(__dirname, '..')
+const WORKSPACE_ROOT = path.resolve(PLUGIN_ROOT, '..', '..', '..')
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const JSON_OUT = process.argv.includes('--json')
+
+function log(line) {
+  if (!JSON_OUT) console.log(line)
+}
+function logErr(line) {
+  process.stderr.write(line + '\n')
+}
+
+/* ------------------------------------------------------------------- args */
+
+function usage() {
+  return [
+    'Usage: node dsh/plugins/sudoku-board/ui-check/run.mjs [options]',
+    '',
+    'Options:',
+    '  --spec <file>      Render + check this fence JSON file (repeatable).',
+    '                     Default: examples/hint-H.json + ui-check/fixtures/*.json',
+    '  --width <px>       Chat column width(s) to test (repeatable / comma list). Default: 760,420',
+    '  --out <dir>        Screenshot directory. Default: <workspace>/artifacts/ui-card',
+    '  --json             Print a single JSON report to stdout (no PASS/FAIL lines).',
+    '  --keep             Keep the temporary harness dir + Chrome profile for debugging.',
+    '  --self-test        Run only the pure border-checker self-tests (no browser).',
+    '  --chrome <path>    Chrome/Chromium binary (also: CHROME_PATH env).',
+    '  --help             Show this help.',
+  ].join('\n')
+}
+
+function parseArgs(argv) {
+  const opts = {
+    specs: [], widths: [], out: null, json: false, keep: false, selfTest: false, chrome: null, help: false,
+  }
+  let widthGiven = false
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    const next = () => {
+      if (i + 1 >= argv.length) throw new Error('missing value for ' + arg)
+      i += 1
+      return argv[i]
+    }
+    if (arg === '--spec') opts.specs.push(next())
+    else if (arg === '--width') {
+      widthGiven = true
+      for (const part of next().split(',')) {
+        const n = Number(part.trim())
+        if (!Number.isFinite(n) || n < 280 || n > 1400) throw new Error('--width must be 280..1400, got ' + JSON.stringify(part))
+        opts.widths.push(Math.round(n))
+      }
+    } else if (arg === '--out') opts.out = next()
+    else if (arg === '--json') opts.json = true
+    else if (arg === '--keep') opts.keep = true
+    else if (arg === '--self-test' || arg === '--self-test-borders') opts.selfTest = true
+    else if (arg === '--chrome') opts.chrome = next()
+    else if (arg === '--help' || arg === '-h') opts.help = true
+    else throw new Error('unknown option ' + JSON.stringify(arg))
+  }
+  if (!widthGiven) opts.widths = [760, 420]
+  if (opts.widths.length === 0) opts.widths = [760, 420]
+  return opts
+}
+
+/* ------------------------------------------------------------------- deps */
+
+function ensureDeps() {
+  const depsRoot = process.env.SUDOKU_UI_DEPS
+    ? path.resolve(process.env.SUDOKU_UI_DEPS)
+    : path.join(os.homedir(), '.cache', 'sudoku-board-ui')
+  const nodeModules = path.join(depsRoot, 'node_modules')
+  const missing = ['react', 'react-dom', 'esbuild'].filter((pkg) => !fs.existsSync(path.join(nodeModules, pkg, 'package.json')))
+  if (missing.length > 0) {
+    logErr('[deps] installing react@19 react-dom@19 esbuild@0.28.2 into ' + depsRoot + ' …')
+    fs.mkdirSync(depsRoot, { recursive: true })
+    const pkgPath = path.join(depsRoot, 'package.json')
+    if (!fs.existsSync(pkgPath)) {
+      fs.writeFileSync(pkgPath, JSON.stringify({ name: 'sudoku-board-ui-deps', private: true, version: '1.0.0' }, null, 2) + '\n')
+    }
+    const res = spawnSync('npm', ['install', '--no-audit', '--no-fund', '--no-save', 'react@19', 'react-dom@19', 'esbuild@0.28.2'], {
+      cwd: depsRoot, encoding: 'utf8', timeout: 240000,
+    })
+    if (res.error) throw new Error('npm install failed to start: ' + res.error.message)
+    if (res.status !== 0) throw new Error('npm install exited ' + String(res.status) + ': ' + String(res.stderr || res.stdout || '').slice(-800))
+    const stillMissing = ['react', 'react-dom', 'esbuild'].filter((pkg) => !fs.existsSync(path.join(nodeModules, pkg, 'package.json')))
+    if (stillMissing.length > 0) throw new Error('npm install did not provide: ' + stillMissing.join(', '))
+  }
+  return { depsRoot, nodeModules }
+}
+
+/* ----------------------------------------------------------------- chrome */
+
+function whichSync(name) {
+  const res = spawnSync('which', [name], { encoding: 'utf8' })
+  if (res.status === 0 && res.stdout.trim() !== '') return res.stdout.trim()
+  return null
+}
+
+function findChrome(explicit) {
+  const candidates = []
+  if (explicit) candidates.push(explicit)
+  if (process.env.CHROME_PATH) candidates.push(process.env.CHROME_PATH)
+  if (process.platform === 'darwin') {
+    candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    candidates.push('/Applications/Chromium.app/Contents/MacOS/Chromium')
+    candidates.push('/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary')
+    candidates.push('/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')
+  }
+  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright')
+  try {
+    for (const entry of fs.readdirSync(pwCache).sort()) {
+      if (entry.startsWith('chromium_headless_shell-')) {
+        candidates.push(path.join(pwCache, entry, 'chrome-headless-shell'))
+        candidates.push(path.join(pwCache, entry, 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell'))
+        candidates.push(path.join(pwCache, entry, 'chrome-headless-shell-mac-x64', 'chrome-headless-shell'))
+        candidates.push(path.join(pwCache, entry, 'chrome-headless-shell-linux64', 'chrome-headless-shell'))
+      }
+      if (entry.startsWith('chromium-')) {
+        candidates.push(path.join(pwCache, entry, 'chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'))
+        candidates.push(path.join(pwCache, entry, 'chrome-mac-arm64', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'))
+        candidates.push(path.join(pwCache, entry, 'chrome-linux', 'chrome'))
+        candidates.push(path.join(pwCache, entry, 'chrome-linux64', 'chrome'))
+      }
+    }
+  } catch {}
+  for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome']) {
+    const found = whichSync(name)
+    if (found) candidates.push(found)
+  }
+  for (const c of candidates) {
+    try {
+      if (c && fs.existsSync(c) && fs.statSync(c).isFile()) return c
+    } catch {}
+  }
+  throw new Error('No Chrome/Chromium binary found. Set CHROME_PATH or pass --chrome <path>. Tried: ' + candidates.join(', '))
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    let attempts = 0
+    const tryOnce = () => {
+      attempts += 1
+      const srv = net.createServer()
+      srv.unref()
+      srv.once('error', (err) => {
+        if (attempts < 12) tryOnce()
+        else reject(err)
+      })
+      srv.listen(0, '127.0.0.1', () => {
+        const port = srv.address().port
+        srv.close(() => {
+          // Never touch the ports other agents use (9350: lead's browser, 9222: scripts/browser.mjs).
+          if (port === 9350 || port === 9222) tryOnce()
+          else resolve(port)
+        })
+      })
+    }
+    tryOnce()
+  })
+}
+
+function parsePng(buf) {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  const validPng = buf.length > 24 && sig.every((b, i) => buf[i] === b)
+  let pngWidth = 0
+  let pngHeight = 0
+  if (validPng) {
+    pngWidth = buf.readUInt32BE(16)
+    pngHeight = buf.readUInt32BE(20)
+  }
+  return { validPng, pngWidth, pngHeight, bytes: buf.length }
+}
+
+/* -------------------------------------------------------------------- CDP */
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws
+    this.nextId = 1
+    this.pending = new Map()
+    this.errorEvents = []
+    ws.addEventListener('message', (ev) => {
+      let msg
+      try {
+        msg = JSON.parse(ev.data)
+      } catch {
+        return
+      }
+      if (msg.id) {
+        const p = this.pending.get(msg.id)
+        if (!p) return
+        this.pending.delete(msg.id)
+        if (msg.error) p.reject(new Error(String(msg.error.code) + ': ' + String(msg.error.message)))
+        else p.resolve(msg.result)
+        return
+      }
+      this.onEvent(msg.method, msg.params || {})
+    })
+    ws.addEventListener('close', () => {
+      for (const p of this.pending.values()) p.reject(new Error('CDP websocket closed'))
+      this.pending.clear()
+    })
+  }
+  pushError(source, text) {
+    this.errorEvents.push({ source, text: String(text || '').slice(0, 1200) })
+  }
+  onEvent(method, params) {
+    if (method === 'Runtime.exceptionThrown') {
+      const d = params.exceptionDetails || {}
+      const desc = (d.exception && (d.exception.description || d.exception.value)) || d.text || 'unknown exception'
+      this.pushError('exception', String(desc))
+    } else if (method === 'Runtime.consoleAPICalled') {
+      if (params.type === 'error' || params.type === 'assert') {
+        const text = (params.args || []).map((a) => (a.value !== undefined ? String(a.value) : (a.description || a.type || ''))).join(' ')
+        this.pushError('console.' + params.type, text)
+      }
+    } else if (method === 'Log.entryAdded') {
+      const entry = params.entry || {}
+      if (entry.level === 'error') {
+        const text = String(entry.text || '') + (entry.url ? ' (' + entry.url + ')' : '')
+        if (!/favicon\.ico/i.test(text)) this.pushError('log', text)
+      }
+    }
+  }
+  send(method, params = {}) {
+    const id = this.nextId
+    this.nextId += 1
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }))
+      } catch (err) {
+        this.pending.delete(id)
+        reject(err)
+      }
+    })
+  }
+}
+
+async function evalAsync(cdp, expression) {
+  const res = await cdp.send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+    userGesture: true,
+  })
+  if (res.exceptionDetails) {
+    const d = res.exceptionDetails
+    const detail = (d.exception && (d.exception.description || d.exception.value)) || d.text || 'unknown'
+    throw new Error('page JS exception: ' + String(detail).split('\n').slice(0, 4).join(' | '))
+  }
+  return res.result ? res.result.value : undefined
+}
+
+/* ------------------------------------------------------------------ harness */
+
+function buildHarness({ deps, tmpRoot, clientPath, uiDir }) {
+  const entryPath = path.join(tmpRoot, 'entry.js')
+  const template = fs.readFileSync(path.join(uiDir, 'harness-entry.js'), 'utf8')
+  const entry = template.replace("'__SUDOKU_CLIENT_MODULE__'", JSON.stringify(clientPath))
+  if (entry === template) throw new Error('harness-entry.js placeholder not found')
+  fs.writeFileSync(entryPath, entry)
+
+  const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>sudoku-board ui-check harness</title>
+<style>
+  :root {
+    --dsw-alias-card-fill: #ffffff;
+    --dsw-alias-border-l3: rgba(127,127,127,.28);
+    --dsw-alias-label-primary: #1b2230;
+    --dsw-alias-label-secondary: #5f6b7c;
+    --dsw-alias-bg-module-platform: #ffffff;
+    --dsw-alias-border-l2: rgba(0,0,0,.12);
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #f4f5f7;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #page { padding: 20px 0 28px; }
+  .chat {
+    margin: 0 auto;
+    background: #ffffff;
+    box-sizing: border-box;
+    padding: 16px;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px #e2e6eb;
+  }
+</style>
+<script>
+  window.__errors = [];
+  window.addEventListener('error', function (e) {
+    window.__errors.push('error: ' + (e.message || (e.error && e.error.message) || String(e.error || 'unknown')) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : ''));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__errors.push('unhandledrejection: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+  });
+  window.__ModuleLoader__ = { load: function (def) { window.__sudokuDef = def; } };
+</script>
+</head>
+<body>
+<div id="page"><div id="root"></div></div>
+<script src="bundle.js"></script>
+</body>
+</html>
+`
+  fs.writeFileSync(path.join(tmpRoot, 'index.html'), html)
+
+  const requireDeps = createRequire(path.join(deps.depsRoot, 'package.json'))
+  const esbuild = requireDeps('esbuild')
+  return esbuild.build({
+    entryPoints: [entryPath],
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['chrome100'],
+    outfile: path.join(tmpRoot, 'bundle.js'),
+    nodePaths: [deps.nodeModules],
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+    absWorkingDir: tmpRoot,
+  }).then(() => ({ htmlPath: path.join(tmpRoot, 'index.html'), bundleBytes: fs.statSync(path.join(tmpRoot, 'bundle.js')).size }))
+}
+
+async function launchChrome(chromePath, port, profileDir, extraArgs) {
+  const args = [
+    '--headless=new',
+    '--disable-gpu',
+    '--hide-scrollbars',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-extensions',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-sync',
+    '--disable-default-apps',
+    '--mute-audio',
+    '--hide-crash-restore-bubble',
+    '--window-size=1000,1300',
+    '--force-device-scale-factor=1',
+    '--remote-debugging-port=' + String(port),
+    '--remote-allow-origins=*',
+    '--user-data-dir=' + profileDir,
+  ]
+  if (typeof process.getuid === 'function' && process.getuid() === 0) args.push('--no-sandbox')
+  if (extraArgs && extraArgs.length) args.push(...extraArgs)
+  args.push('about:blank')
+  const child = spawn(chromePath, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: true })
+  let stderr = ''
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + String(chunk)).slice(-4000)
+  })
+  child.on('error', () => {})
+  return { child, getStderr: () => stderr }
+}
+
+async function waitForCdp(port, child, getStderr, timeoutMs = 20000) {
+  const start = Date.now()
+  let last = ''
+  while (Date.now() - start < timeoutMs) {
+    if (child.exitCode !== null) throw new Error('Chrome exited before CDP was ready (code ' + String(child.exitCode) + '): ' + getStderr().slice(-600))
+    try {
+      const res = await fetch('http://127.0.0.1:' + String(port) + '/json/version')
+      if (res.ok) return await res.json()
+    } catch (err) {
+      last = err && err.message ? err.message : String(err)
+    }
+    await sleep(100)
+  }
+  throw new Error('Chrome did not expose CDP on port ' + String(port) + ' within ' + String(timeoutMs) + 'ms (' + last + '): ' + getStderr().slice(-600))
+}
+
+async function findPageTarget(port) {
+  for (let i = 0; i < 40; i += 1) {
+    try {
+      const list = await (await fetch('http://127.0.0.1:' + String(port) + '/json/list')).json()
+      const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
+      if (page) return page
+    } catch {}
+    await sleep(100)
+  }
+  try {
+    const res = await fetch('http://127.0.0.1:' + String(port) + '/json/new?about:blank', { method: 'PUT' })
+    if (res.ok) return await res.json()
+  } catch {}
+  throw new Error('Chrome exposed no page target on port ' + String(port))
+}
+
+async function waitForHarness(cdp, timeoutMs = 15000) {
+  const start = Date.now()
+  let lastErr = null
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const ready = await evalAsync(cdp, 'typeof window.__renderCard === "function" && window.__cardReady === true')
+      if (ready === true) return
+    } catch (err) {
+      lastErr = err
+    }
+    await sleep(80)
+  }
+  throw new Error('harness did not become ready within ' + String(timeoutMs) + 'ms' + (lastErr ? ' (' + lastErr.message + ')' : ''))
+}
+
+/* ---------------------------------------------------------------- run page */
+
+async function renderAndCheck({ cdp, probeSrc, spec, expected, width, outPath, doReset, clientPath }) {
+  const errMark = cdp.errorEvents.length
+  const renderRes = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ')')
+  if (!renderRes || !renderRes.ok) throw new Error('__renderCard failed: ' + JSON.stringify(renderRes))
+  if (!renderRes.hasFigure) {
+    throw new Error('no <figure> card rendered (alert: ' + JSON.stringify(renderRes.alert) + ')')
+  }
+  const snapshot = await evalAsync(cdp, probeSrc)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  const screenshot = { path: outPath, ...parsePng(png) }
+
+  const clicks = await runClicks(cdp, { expected, doReset })
+  const editCell = !expected.values.has('r5c1') ? 'r5c1' : 'r1c1'
+  const interaction = await runEditFlow(cdp, { expected, editCell })
+  // give any async page error a tick to land
+  await sleep(60)
+  const cdpErrors = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
+  const results = checkAll({ expected, snapshot, screenshot, clicks, cdpErrors, interaction })
+  return { results, renderRes, screenshot, snapshot }
+}
+
+async function pageContentSize(cdp) {
+  const metrics = await cdp.send('Page.getLayoutMetrics')
+  return metrics.cssContentSize || metrics.contentSize || { width: 1000, height: 1300 }
+}
+
+async function runClicks(cdp, { expected, doReset }) {
+  const clickJs = (tagMode, action, snapshotMode) => `(async () => {
+    const btn = document.querySelector('[data-sb-tag-action="' + ${JSON.stringify(action)} + '"]');
+    if (!btn) return { error: 'no [data-sb-tag-action="' + ${JSON.stringify(action)} + '"]' };
+    window.__insertedTags.length = 0;
+    window.__snapshots.length = 0;
+    window.__tagMode = ${JSON.stringify(tagMode)};
+    window.__snapshotMode = ${JSON.stringify(snapshotMode)};
+    btn.scrollIntoView({ block: 'center', inline: 'center' });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const r = btn.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const hitInside = !!(hit && (hit === btn || btn.contains(hit)));
+    const hitTag = hit ? String(hit.tagName) : null;
+    btn.click();
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const fb = document.querySelector('[data-sb-tag-feedback]');
+    return {
+      action: ${JSON.stringify(action)},
+      hitInside,
+      hitTag,
+      inserted: window.__insertedTags.map((x) => ({ ...x })),
+      snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))),
+      feedback: fb ? fb.textContent : null,
+      feedbackColor: fb ? getComputedStyle(fb).color : null,
+      mode: window.__tagMode,
+      snapshotMode: window.__snapshotMode,
+    };
+  })()`
+
+  const ok = await evalAsync(cdp, clickJs('ok', 'record', 'ok'))
+  const tags = []
+  for (const purpose of ['analyze', 'hint']) {
+    tags.push(await evalAsync(cdp, clickJs('ok', purpose, 'ok')))
+  }
+  const fallback = await evalAsync(cdp, clickJs('fallback', 'record', 'ok'))
+  const fail = await evalAsync(cdp, clickJs('fail', 'hint', 'ok'))
+  const snapshotFail = await evalAsync(cdp, clickJs('ok', 'analyze', 'fail'))
+  let reset = null
+  if (doReset) {
+    const waitMs = 3300
+    const before = await evalAsync(cdp, clickJs('ok', 'record', 'ok'))
+    await sleep(waitMs)
+    const after = await evalAsync(cdp, `(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const fb = document.querySelector('[data-sb-tag-feedback]');
+      return { feedback: fb ? fb.textContent : null, inserted: window.__insertedTags.map((x) => ({ ...x })) };
+    })()`)
+    reset = { waitMs, feedback: before.feedback, feedbackAfter: after.feedback, inserted: after.inserted }
+  }
+  await evalAsync(cdp, `window.__tagMode = 'ok'; window.__snapshotMode = 'ok'; window.__insertedTags.length = 0; window.__snapshots.length = 0; true`)
+  return { ok, tags, fallback, fail, snapshotFail, reset }
+}
+
+async function runEditFlow(cdp, { expected, editCell }) {
+  const script = `(async () => {
+    const cell = ${JSON.stringify(editCell)};
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fig = () => document.querySelector('figure');
+    const txt = (sel) => { const el = document.querySelector(sel); return el ? el.textContent : null; };
+    const press = async (key) => {
+      const code = /^[0-9]$/.test(key) ? 'Digit' + key : key;
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }));
+      await sleep(90);
+    };
+    const rect = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left * 100) / 100, top: Math.round(r.top * 100) / 100, right: Math.round(r.right * 100) / 100, bottom: Math.round(r.bottom * 100) / 100, width: Math.round(r.width * 1000) / 1000, height: Math.round(r.height * 1000) / 1000 };
+    };
+    try {
+      const f0 = fig();
+      if (!f0) return { error: 'no figure' };
+      const baseline = {
+        toolbarCount: f0.querySelectorAll('[data-sb-toolbar]').length,
+        selectionCount: f0.querySelectorAll('[data-sb-selection]').length,
+        cellCount: f0.querySelectorAll('[data-cell]').length,
+        tagValue: txt('[data-sb-tag-value]'),
+      };
+      const cellEl = f0.querySelector('[data-cell="' + cell + '"]');
+      if (!cellEl) return { error: 'no cell ' + cell };
+      cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(90);
+      let f = fig();
+      let tb = f.querySelector('[data-sb-toolbar]');
+      const selectedEl = tb ? tb.querySelector('[data-sb-selected]') : null;
+      const select = {
+        toolbar: tb ? {
+          rect: rect(tb),
+          style: (() => { const cs = getComputedStyle(tb); return { display: cs.display, visibility: cs.visibility, opacity: cs.opacity }; })(),
+          scrollWidth: tb.scrollWidth, clientWidth: tb.clientWidth,
+          tabs: Array.from(tb.querySelectorAll('[data-sb-tool]')).map((el) => ({ key: el.getAttribute('data-sb-tool'), pressed: el.getAttribute('aria-pressed') })),
+        } : null,
+        figure: { rect: rect(f) },
+        board: { rect: rect(f.querySelector('[data-sb-board]')) },
+        viewport: { width: window.innerWidth },
+        selected: selectedEl ? selectedEl.getAttribute('data-sb-selected') : null,
+        selectedText: selectedEl ? selectedEl.textContent : null,
+        selectionCount: f.querySelectorAll('[data-sb-selection]').length,
+        defaultOptions: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+        optionsRect: tb && tb.querySelector('[data-sb-options]') ? rect(tb.querySelector('[data-sb-options]')) : null,
+        tabsRect: tb && tb.querySelector('[data-sb-tabs]') ? rect(tb.querySelector('[data-sb-tabs]')) : null,
+        feedbackBefore: txt('[data-sb-tag-feedback]'),
+      };
+
+      // --- keyboard parity: digits act like clicking the matching digit option ---
+      // default tool = candidate: pressing 3 adds candidate 3, pressing 3 again removes it
+      await press('3');
+      const kcOnFig = fig();
+      const keyboardCandidateOn = {
+        toolbar: Boolean(kcOnFig.querySelector('[data-sb-toolbar]')),
+        candidateShown: Boolean(kcOnFig.querySelector('[data-sb-candidate="' + cell + ':3"]')),
+        tag: txt('[data-sb-tag-value]'),
+        tagChanged: txt('[data-sb-tag-value]') !== baseline.tagValue,
+        editedBadge: kcOnFig.querySelectorAll('[data-sb-edited]').length,
+        selectionCount: kcOnFig.querySelectorAll('[data-sb-selection]').length,
+      };
+      await press('3');
+      const kcOffFig = fig();
+      const keyboardCandidateOff = {
+        candidateShown: Boolean(kcOffFig.querySelector('[data-sb-candidate="' + cell + ':3"]')),
+        tag: txt('[data-sb-tag-value]'),
+        tagRestored: txt('[data-sb-tag-value]') === baseline.tagValue,
+        editedBadge: kcOffFig.querySelectorAll('[data-sb-edited]').length,
+        toolbar: Boolean(kcOffFig.querySelector('[data-sb-toolbar]')),
+      };
+
+      // candidate toggle on the empty cell
+      tb = f.querySelector('[data-sb-toolbar]');
+      const candTab = tb ? tb.querySelector('[data-sb-tool="candidate"]') : null;
+      if (candTab) candTab.click();
+      await sleep(60);
+      tb = f.querySelector('[data-sb-toolbar]');
+      const candOptions = tb ? tb.querySelectorAll('[data-sb-option]').length : 0;
+      let candBtn = tb ? tb.querySelector('[data-sb-option="candidate:3"]') : null;
+      let candShown = false;
+      if (candBtn) { candBtn.click(); await sleep(70); }
+      candShown = Boolean(f.querySelector('[data-sb-candidate="' + cell + ':3"]'));
+      const candidate = { options: candOptions, shown: candShown, candidateBeforeFill: candShown };
+
+      // fill digit 5 (clears candidate in the same cell)
+      tb = f.querySelector('[data-sb-toolbar]');
+      const digitTab = tb ? tb.querySelector('[data-sb-tool="digit"]') : null;
+      if (digitTab) digitTab.click();
+      await sleep(60);
+      tb = f.querySelector('[data-sb-toolbar]');
+      const tagBefore = txt('[data-sb-tag-value]');
+      const summaryBefore = txt('[data-sb-state]');
+      // keyboard parity in 填数 mode: pressing 4 fills 4 (same as clicking digit:4)
+      await press('4');
+      const kfFig = fig();
+      const keyboardFill = {
+        value: txt('[data-sb-value="' + cell + '"]'),
+        valueElText: kfFig.querySelector('[data-sb-value="' + cell + '"]') ? kfFig.querySelector('[data-sb-value="' + cell + '"]').textContent : null,
+        candidateAfter: Boolean(kfFig.querySelector('[data-sb-candidate="' + cell + ':3"]')),
+        tagChanged: txt('[data-sb-tag-value]') !== tagBefore,
+        editedBadge: kfFig.querySelectorAll('[data-sb-edited]').length,
+      };
+      const fillBtn = tb ? tb.querySelector('[data-sb-option="digit:5"]') : null;
+      if (fillBtn) { fillBtn.click(); await sleep(80); }
+      const valEl = f.querySelector('[data-sb-value="' + cell + '"]');
+      const fill = {
+        value: valEl ? valEl.textContent : null,
+        candidateAfterFill: Boolean(f.querySelector('[data-sb-candidate="' + cell + ':3"]')),
+        tag: txt('[data-sb-tag-value]'),
+        summary: txt('[data-sb-state]'),
+        tagChanged: txt('[data-sb-tag-value]') !== tagBefore,
+        summaryChanged: txt('[data-sb-state]') !== summaryBefore,
+        editedBadge: f.querySelectorAll('[data-sb-edited]').length,
+      };
+
+      // colour paint
+      tb = f.querySelector('[data-sb-toolbar]');
+      const colorTab = tb ? tb.querySelector('[data-sb-tool="color"]') : null;
+      if (colorTab) colorTab.click();
+      await sleep(60);
+      tb = f.querySelector('[data-sb-toolbar]');
+      const colorOptions = tb ? tb.querySelectorAll('[data-sb-option]').length : 0;
+      const tagBeforeColorDigit = txt('[data-sb-tag-value]');
+      await press('2');
+      const colorDigitIgnored = {
+        valueStill: txt('[data-sb-value="' + cell + '"]'),
+        tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeColorDigit,
+        candidateAbsent: !f.querySelector('[data-sb-candidate="' + cell + ':2"]'),
+      };
+      const fillRectBefore = f.querySelector('[data-cell="' + cell + '"]');
+      const beforeFill = fillRectBefore ? fillRectBefore.getAttribute('fill') : null;
+      const beforeComputed = fillRectBefore ? getComputedStyle(fillRectBefore).fill : null;
+      const swatches = tb ? Array.from(tb.querySelectorAll('[data-sb-option]')).filter((el) => {
+        const key = el.getAttribute('data-sb-option') || '';
+        return key.indexOf('color:') === 0 && key !== 'color:clear';
+      }) : [];
+      let swatch = null;
+      for (const candidateSwatch of swatches) {
+        if (getComputedStyle(candidateSwatch).backgroundColor !== beforeComputed) { swatch = candidateSwatch; break; }
+      }
+      if (!swatch && swatches.length > 0) swatch = swatches[swatches.length - 1];
+      if (swatch) { swatch.click(); await sleep(70); }
+      const fillRectAfter = f.querySelector('[data-cell="' + cell + '"]');
+      const color = {
+        options: colorOptions,
+        swatches: swatches.length,
+        swatch: swatch ? swatch.getAttribute('data-sb-option') : null,
+        beforeFill,
+        afterFill: fillRectAfter ? fillRectAfter.getAttribute('fill') : null,
+        changed: Boolean(fillRectAfter && beforeFill !== fillRectAfter.getAttribute('fill')),
+      };
+
+      // border toggle (right of the selected cell; falls back to the first enabled side)
+      tb = f.querySelector('[data-sb-toolbar]');
+      const borderTab = tb ? tb.querySelector('[data-sb-tool="border"]') : null;
+      if (borderTab) borderTab.click();
+      await sleep(60);
+      tb = f.querySelector('[data-sb-toolbar]');
+      const bordersBefore = f.querySelectorAll('[data-sb-border]').length;
+      const rightBtn = tb ? tb.querySelector('[data-sb-option="border:right"]') : null;
+      let borderBtn = rightBtn && !rightBtn.disabled ? rightBtn : null;
+      if (!borderBtn && tb) borderBtn = Array.from(tb.querySelectorAll('[data-sb-option]')).find((el) => !el.disabled) || null;
+      const side = borderBtn ? (borderBtn.getAttribute('data-sb-option') || '').replace('border:', '') : null;
+      if (borderBtn) { borderBtn.click(); await sleep(70); }
+      const border = {
+        side,
+        before: bordersBefore,
+        after: f.querySelectorAll('[data-sb-border]').length,
+        summary: txt('[data-sb-state]'),
+      };
+
+      // record tag: the snapshot must carry the edited marks
+      window.__insertedTags.length = 0;
+      window.__snapshots.length = 0;
+      window.__tagMode = 'ok';
+      window.__snapshotMode = 'ok';
+      const recordBtn = f.querySelector('[data-sb-tag-action="record"]');
+      if (recordBtn) recordBtn.click();
+      await sleep(160);
+      const tag = {
+        tagValue: txt('[data-sb-tag-value]'),
+        summary: txt('[data-sb-state]'),
+        inserted: window.__insertedTags.map((x) => ({ ...x })),
+        snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))),
+        feedback: txt('[data-sb-tag-feedback]'),
+      };
+
+      // two-step reset restores the card
+      const resetBtn = f.querySelector('[data-sb-reset]');
+      let armedText = null;
+      if (resetBtn) {
+        resetBtn.click();
+        await sleep(70);
+        const armed = f.querySelector('[data-sb-reset]');
+        armedText = armed ? armed.textContent : null;
+        if (armed) { armed.click(); await sleep(120); }
+      }
+      f = fig();
+      let draftCleared = false;
+      try { draftCleared = !Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:') === 0); } catch (e) { draftCleared = false; }
+      const reset = {
+        armedText,
+        tagValue: txt('[data-sb-tag-value]'),
+        summary: txt('[data-sb-state]'),
+        valuePresent: Boolean(f.querySelector('[data-sb-value="' + cell + '"]')),
+        editedBadge: f.querySelectorAll('[data-sb-edited]').length,
+        selectionCount: f.querySelectorAll('[data-sb-selection]').length,
+        draftCleared,
+      };
+      return { cell, baseline, select, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, tag, reset };
+    } catch (e) {
+      return { error: String(e && e.stack ? e.stack : e) };
+    }
+  })()`
+  return evalAsync(cdp, script)
+}
+
+async function captureShowcase(cdp, { spec, width, outPath, cell }) {
+  const rr = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ')')
+  if (!rr || !rr.ok || !rr.hasFigure) throw new Error('showcase render failed: ' + JSON.stringify(rr))
+  const info = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cellEl = document.querySelector('[data-cell="' + ${JSON.stringify(cell)} + '"]');
+    if (!cellEl) return { error: 'no cell' };
+    cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(90);
+    const cand = document.querySelector('[data-sb-option="candidate:4"]');
+    if (cand) { cand.click(); await sleep(90); }
+    const toolbar = document.querySelector('[data-sb-toolbar]');
+    const selected = document.querySelector('[data-sb-selected]');
+    const activeTab = Array.from(document.querySelectorAll('[data-sb-tool]')).filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.getAttribute('data-sb-tool'));
+    const swatches = document.querySelectorAll('[data-sb-option^="color:"]').length;
+    return {
+      toolbar: Boolean(toolbar),
+      selected: selected ? selected.textContent : null,
+      tag: (document.querySelector('[data-sb-tag-value]') || {}).textContent || null,
+      summary: (document.querySelector('[data-sb-state]') || {}).textContent || null,
+      activeTab,
+      colorSwatches: swatches,
+    };
+  })()`)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, bytes: png.length, info }
+}
+
+/**
+ * Sticky pin flow: two cards in a 620px scrollable transcript under a fake
+ * 56px topbar/whale layer (z-index 2147482999). Scroll past the latest board →
+ * one fixed editable board overlay (latest only) in a body portal at z-index
+ * 2147483000, with the DSH whale-style 34×34 Sudoku button pinned to its exact
+ * top-right corner. Collapse → the identical floating button appears at that
+ * exact same spot (no jump); drag it to (64,8) over the topbar → stays
+ * topmost and persisted; click → board expands with the button still at
+ * (64,8) (no jump); drag the board (+120,+140); zoom in/out by buttons and
+ * wheel (button stays put); edit in place (cell → toolbar → candidate 4 →
+ * single Tag button → 记录 in menu) without scrolling/jumping; scroll back →
+ * card keeps edits; scroll past → re-pins at the dragged spot; drag the
+ * expanded panel by its top-right button (moved, and the post-drag click does
+ * not collapse it); collapse → floating button at the same spot again; expand;
+ * scroll back → unpins. Returns measurements for checks.checkPin.
+ */
+async function runPinTest(cdp, { spec, width }) {
+  const mark = cdp.errorEvents.length
+  const rendered = await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ', { cards: 2, topbar: true })')
+  if (!rendered || !rendered.ok) return { error: 'pin render failed: ' + JSON.stringify(rendered), width, cards: rendered && rendered.cards }
+  await sleep(180)
+  const out = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top * 100) / 100, bottom: Math.round(b.bottom * 100) / 100, left: Math.round(b.left * 100) / 100, right: Math.round(b.right * 100) / 100, width: Math.round(b.width * 100) / 100, height: Math.round(b.height * 100) / 100 }; };
+    const styleOf = (el) => { const cs = getComputedStyle(el); return { borderRadius: cs.borderRadius, backgroundColor: cs.backgroundColor, borderTopColor: cs.borderTopColor, borderTopWidth: cs.borderTopWidth, boxShadow: cs.boxShadow, color: cs.color, zIndex: cs.zIndex }; };
+    const hitInfo = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { tag: hit ? hit.tagName : null, inside: Boolean(hit && (hit === el || el.contains(hit))) }; };
+    const dragPointer = async (startEl, dx, dy, pid) => {
+      const b = startEl.getBoundingClientRect();
+      const x0 = b.left + b.width / 2, y0 = b.top + b.height / 2;
+      const mk = (type, x, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: pid, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y });
+      startEl.dispatchEvent(mk('pointerdown', x0, y0));
+      window.dispatchEvent(mk('pointermove', x0 + dx, y0 + dy));
+      await sleep(60);
+      window.dispatchEvent(mk('pointerup', x0 + dx, y0 + dy));
+      await sleep(60);
+    };
+    const wheelOn = async (deltaY) => {
+      const pin = document.querySelector('[data-sb-pin]');
+      const target = pin ? (pin.querySelector('[data-sb-pin-board]') || pin) : null;
+      if (target) target.dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
+      await sleep(260);
+    };
+    const sc = document.getElementById('pin-scroller');
+    if (!sc) return { error: 'no #pin-scroller' };
+    const topbarEl = document.querySelector('[data-sb-test-topbar]');
+    const topbarRect = topbarEl ? r(topbarEl) : null;
+    const cardEls = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const boards = cardEls.map((c) => c.querySelector('[data-sb-board]'));
+    const latest = cardEls[cardEls.length - 1];
+    const older = cardEls[0];
+    const latestBoard = boards[boards.length - 1];
+    const olderBoard = boards[0];
+    if (!latest || !latestBoard || !olderBoard) return { error: 'missing cards/boards' };
+    const cardTag = () => { const el = latest.querySelector('[data-sb-tag-value]'); return el ? el.textContent : null; };
+    const zoomInfo = () => {
+      const pin = document.querySelector('[data-sb-pin]');
+      return {
+        rect: pin ? r(pin) : null,
+        toggleRect: pin && pin.querySelector('[data-sb-pin-toggle]') ? r(pin.querySelector('[data-sb-pin-toggle]')) : null,
+        percent: pin && pin.querySelector('[data-sb-pin-zoom]') ? pin.querySelector('[data-sb-pin-zoom]').textContent : null,
+        stored: (() => { try { return window.localStorage.getItem('sudoku-board:pin-zoom:v1') } catch { return null } })(),
+      };
+    };
+    const baseline = {
+      pins: document.querySelectorAll('[data-sb-pin]').length,
+      minis: document.querySelectorAll('[data-sb-pin-mini]').length,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      olderVisibility: getComputedStyle(olderBoard).visibility,
+      topbar: Boolean(topbarEl),
+      topbarZ: topbarEl ? Number(getComputedStyle(topbarEl).zIndex) : null,
+    };
+    const scRect0 = sc.getBoundingClientRect();
+    const boardTopInContent = latestBoard.getBoundingClientRect().top - scRect0.top + sc.scrollTop;
+    const scrollPast = () => { sc.scrollTop = boardTopInContent + 90 };
+    scrollPast();
+    await sleep(240);
+    const scrollAtPast = sc.scrollTop;
+    const pinEls = Array.from(document.querySelectorAll('[data-sb-pin]'));
+    const pinEl = pinEls[0] || null;
+    const scRect = sc.getBoundingClientRect();
+    const pinRect = pinEl ? r(pinEl) : null;
+    const toggleEl = pinEl ? pinEl.querySelector('[data-sb-pin-toggle]') : null;
+    const toggleSvg = toggleEl ? toggleEl.querySelector('svg') : null;
+    const pinBoardEl = pinEl ? pinEl.querySelector('[data-sb-pin-board]') : null;
+    const pinned = {
+      count: pinEls.length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: pinRect,
+      scroller: r(sc),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      topbar: topbarRect,
+      overlapsTopbar: Boolean(pinRect && topbarRect && pinRect.top < topbarRect.bottom && pinRect.bottom > topbarRect.top),
+      ariaLabel: pinEl ? pinEl.getAttribute('aria-label') : null,
+      text: pinEl ? pinEl.textContent : null,
+      svgCount: pinBoardEl ? pinBoardEl.querySelectorAll('svg').length : 0,
+      hasUnpin: Boolean(pinEl && pinEl.querySelector('[data-sb-unpin]')),
+      parentTag: pinEl && pinEl.parentElement ? pinEl.parentElement.tagName : null,
+      parentIsBody: Boolean(pinEl && pinEl.parentElement === document.body),
+      zIndex: pinEl ? Number(getComputedStyle(pinEl).zIndex) : null,
+      hasToggle: Boolean(toggleEl),
+      toggleLabel: toggleEl ? (toggleEl.getAttribute('aria-label') || toggleEl.getAttribute('title') || '') : null,
+      toggleText: toggleEl ? toggleEl.textContent : null,
+      toggleIconSvgCount: toggleEl ? toggleEl.querySelectorAll('svg').length : 0,
+      toggleRect: toggleEl ? r(toggleEl) : null,
+      toggleStyle: toggleEl ? styleOf(toggleEl) : null,
+      toggleIconRect: toggleSvg ? r(toggleSvg) : null,
+      actions: pinEl ? pinEl.querySelectorAll('[data-sb-pin-action]').length : 0,
+      zoomControls: pinEl ? pinEl.querySelectorAll('[data-sb-pin-zoom-in], [data-sb-pin-zoom-out]').length : 0,
+      zoomPercent: pinEl && pinEl.querySelector('[data-sb-pin-zoom]') ? pinEl.querySelector('[data-sb-pin-zoom]').textContent : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      olderVisibility: getComputedStyle(olderBoard).visibility,
+      toolbarCount: latest.querySelectorAll('[data-sb-toolbar]').length,
+      pinInCards: cardEls.some((c) => c.contains(pinEl)),
+    };
+    // collapse: click the top-right icon → floating button at the exact same rect
+    if (toggleEl) toggleEl.click();
+    await sleep(240);
+    const miniEls = Array.from(document.querySelectorAll('[data-sb-pin-mini]'));
+    const miniEl = miniEls[0] || null;
+    const miniBtn = miniEl ? miniEl.querySelector('[data-sb-pin-toggle]') : null;
+    const miniSvg = miniBtn ? miniBtn.querySelector('svg') : null;
+    const collapsed = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: miniEls.length,
+      rect: miniEl ? r(miniEl) : null,
+      toggleRectBefore: pinned.toggleRect,
+      buttonRect: miniBtn ? r(miniBtn) : null,
+      ariaLabel: miniEl ? miniEl.getAttribute('aria-label') : null,
+      text: miniEl ? miniEl.textContent : null,
+      buttonLabel: miniBtn ? (miniBtn.getAttribute('aria-label') || miniBtn.getAttribute('title') || '') : null,
+      iconSvgCount: miniBtn ? miniBtn.querySelectorAll('svg').length : 0,
+      buttonStyle: miniBtn ? styleOf(miniBtn) : null,
+      iconRect: miniSvg ? r(miniSvg) : null,
+      parentIsBody: Boolean(miniBtn && miniEl && miniEl.parentElement === document.body),
+      zIndex: miniEl ? Number(getComputedStyle(miniEl).zIndex) : null,
+      hit: hitInfo(miniBtn),
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      olderVisibility: getComputedStyle(olderBoard).visibility,
+      toolbarCount: latest.querySelectorAll('[data-sb-toolbar]').length,
+      miniInCards: cardEls.some((c) => c.contains(miniEl)),
+    };
+    // free drag: move the floating button over the fake topbar to (64, 8)
+    const targetLeft = 64, targetTop = 8;
+    const miniStart = miniEl ? miniEl.getBoundingClientRect() : null;
+    if (miniBtn && miniStart) await dragPointer(miniBtn, targetLeft - miniStart.left, targetTop - miniStart.top, 41);
+    await sleep(360);
+    const miniAfter = document.querySelector('[data-sb-pin-mini]');
+    const miniAfterBtn = miniAfter ? miniAfter.querySelector('[data-sb-pin-toggle]') : null;
+    let savedAfterMini = null;
+    try { savedAfterMini = JSON.parse(window.localStorage.getItem('sudoku-board:float-anchor:v1') || 'null'); } catch { savedAfterMini = null; }
+    const dragMini = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: miniAfter ? r(miniAfter) : null,
+      buttonRect: miniAfterBtn ? r(miniAfterBtn) : null,
+      topbar: topbarRect,
+      overlapsTopbar: Boolean(miniAfter && topbarRect && miniAfter.getBoundingClientRect().top < topbarRect.bottom),
+      hit: hitInfo(miniAfterBtn),
+      parentIsBody: Boolean(miniAfter && miniAfter.parentElement === document.body),
+      zIndex: miniAfter ? Number(getComputedStyle(miniAfter).zIndex) : null,
+      savedAnchor: savedAfterMini,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      olderVisibility: getComputedStyle(olderBoard).visibility,
+    };
+    // click the dragged button → board expands with the button still at (64, 8)
+    if (miniAfterBtn) miniAfterBtn.click();
+    await sleep(260);
+    const pinFromMini = document.querySelector('[data-sb-pin]');
+    const toggleFromMini = pinFromMini ? pinFromMini.querySelector('[data-sb-pin-toggle]') : null;
+    const expandedFromMini = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: pinFromMini ? r(pinFromMini) : null,
+      toggleRect: toggleFromMini ? r(toggleFromMini) : null,
+      topbar: topbarRect,
+      overlapsTopbar: Boolean(pinFromMini && topbarRect && pinFromMini.getBoundingClientRect().top < topbarRect.bottom),
+      hitAtToggle: hitInfo(toggleFromMini),
+      parentIsBody: Boolean(pinFromMini && pinFromMini.parentElement === document.body),
+      zIndex: pinFromMini ? Number(getComputedStyle(pinFromMini).zIndex) : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // drag the expanded board by its surface: +120 x, +140 y
+    const boardFromMini = pinFromMini ? pinFromMini.querySelector('[data-sb-pin-board]') : null;
+    const panelStart = pinFromMini ? r(pinFromMini) : null;
+    const dragDx = 120, dragDy = 140;
+    if (boardFromMini) await dragPointer(boardFromMini, dragDx, dragDy, 42);
+    await sleep(360);
+    const panelAfter = document.querySelector('[data-sb-pin]');
+    const boardAfter = panelAfter ? panelAfter.querySelector('[data-sb-pin-board]') : null;
+    let savedAfterPanel = null;
+    try { savedAfterPanel = JSON.parse(window.localStorage.getItem('sudoku-board:float-anchor:v1') || 'null'); } catch { savedAfterPanel = null; }
+    const panelDragged = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      startRect: panelStart,
+      expected: panelStart ? { left: panelStart.left + dragDx, top: panelStart.top + dragDy } : null,
+      rect: panelAfter ? r(panelAfter) : null,
+      hitAtCenter: hitInfo(boardAfter),
+      parentIsBody: Boolean(panelAfter && panelAfter.parentElement === document.body),
+      zIndex: panelAfter ? Number(getComputedStyle(panelAfter).zIndex) : null,
+      savedAnchor: savedAfterPanel,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      olderVisibility: getComputedStyle(olderBoard).visibility,
+    };
+    // --- zoom: buttons and wheel (button stays at the same top-right spot) ---
+    const zoomBefore = zoomInfo();
+    const zin = panelAfter ? panelAfter.querySelector('[data-sb-pin-zoom-in]') : null;
+    if (zin) zin.click();
+    await sleep(260);
+    const zoomIn = { before: zoomBefore, ...zoomInfo(), scrollStayed: sc.scrollTop === scrollAtPast };
+    const zout = document.querySelector('[data-sb-pin] [data-sb-pin-zoom-out]');
+    if (zout) zout.click();
+    await sleep(260);
+    const zoomOut = zoomInfo();
+    await wheelOn(-100);
+    const zoomWheelIn = zoomInfo();
+    await wheelOn(100);
+    const zoomWheelOut = zoomInfo();
+    // --- edit INSIDE the floating board (no jump / no scroll) -----------------
+    const scrollBeforeEdit = sc.scrollTop;
+    const editPin0 = document.querySelector('[data-sb-pin]');
+    const editBoard0 = editPin0 ? editPin0.querySelector('[data-sb-pin-board]') : null;
+    const tagBeforeEdit = cardTag();
+    const cellEl = editBoard0 ? editBoard0.querySelector('[data-cell="r5c1"]') : null;
+    if (cellEl) cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(170);
+    const editPin1 = document.querySelector('[data-sb-pin]');
+    const tb = editPin1 ? editPin1.querySelector('[data-sb-toolbar]') : null;
+    const optsRow = tb ? tb.querySelector('[data-sb-options]') : null;
+    const tabsRow = tb ? tb.querySelector('[data-sb-tabs]') : null;
+    const tabEls = tb ? Array.from(tb.querySelectorAll('[data-sb-tool]')).map((el) => ({ key: el.getAttribute('data-sb-tool'), pressed: el.getAttribute('aria-pressed') })) : [];
+    const selEl = tb ? tb.querySelector('[data-sb-selected]') : null;
+    const editStart = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      samePin: Boolean(editPin1 && editPin0),
+      toolbar: Boolean(tb),
+      options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+      candidateActive: tabEls.some((t) => t.key === 'candidate' && t.pressed === 'true'),
+      optionsBeforeTabs: optsRow && tabsRow ? r(optsRow).bottom <= r(tabsRow).top + 1.5 : false,
+      selectedText: selEl ? selEl.textContent : null,
+      selectionCount: editPin1 ? editPin1.querySelectorAll('[data-sb-selection]').length : 0,
+      actions: editPin1 ? editPin1.querySelectorAll('[data-sb-pin-action]').length : 0,
+      zoomPercent: editPin1 && editPin1.querySelector('[data-sb-pin-zoom]') ? editPin1.querySelector('[data-sb-pin-zoom]').textContent : null,
+      cardTag: tagBeforeEdit,
+      inCards: cardEls.some((c) => editPin1 && c.contains(editPin1)),
+    };
+    // toggle candidate 4 in the floating editor
+    const candBtn = editPin1 ? editPin1.querySelector('[data-sb-option="candidate:4"]') : null;
+    if (candBtn) candBtn.click();
+    await sleep(240);
+    const editPin2 = document.querySelector('[data-sb-pin]');
+    const tagAfterCand = cardTag();
+    const editCandidate = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      candidateShown: Boolean(editPin2 && editPin2.querySelector('[data-sb-candidate="r5c1:4"]')),
+      editedBadge: editPin2 ? editPin2.querySelectorAll('[data-sb-pin-edited]').length : 0,
+      cardTag: tagAfterCand,
+      tagChanged: tagAfterCand !== tagBeforeEdit,
+      selectedText: editPin2 && editPin2.querySelector('[data-sb-selected]') ? editPin2.querySelector('[data-sb-selected]').textContent : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // 记录 tag directly from the overlay's three buttons → snapshot + reference
+    const recordBtn = editPin2 ? editPin2.querySelector('[data-sb-pin-action="record"]') : null;
+    if (recordBtn) recordBtn.click();
+    await sleep(320);
+    const editPin3 = document.querySelector('[data-sb-pin]');
+    const tagAfterRecord = cardTag();
+    const editRecord = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      feedback: editPin3 && editPin3.querySelector('[data-sb-pin-feedback]') ? editPin3.querySelector('[data-sb-pin-feedback]').textContent : null,
+      cardTag: tagAfterRecord,
+      inserted: window.__insertedTags.map((x) => ({ ...x })),
+      snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))),
+      toolbarStillOpen: Boolean(editPin3 && editPin3.querySelector('[data-sb-toolbar]')),
+      actions: editPin3 ? editPin3.querySelectorAll('[data-sb-pin-action]').length : 0,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // scroll back to the card: pin disappears, the card shows the edits
+    sc.scrollTop = 0;
+    await sleep(240);
+    const afterUp = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      cardTag: cardTag(),
+      cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
+      cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
+    };
+    // scroll past again: re-pins at the dragged spot, edits/tag kept, toolbar closed
+    scrollPast();
+    await sleep(240);
+    const repin = document.querySelector('[data-sb-pin]');
+    const afterRepin = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: repin ? r(repin) : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      cardTag: cardTag(),
+      pinEdited: Boolean(repin && repin.querySelector('[data-sb-pin-edited]')),
+      pinCandidate: Boolean(repin && repin.querySelector('[data-sb-candidate="r5c1:4"]')),
+      toolbarCount: repin ? repin.querySelectorAll('[data-sb-toolbar]').length : 0,
+      actions: repin ? repin.querySelectorAll('[data-sb-pin-action]').length : 0,
+    };
+    // --- drag the expanded panel by its top-right button ---------------------
+    const dragStartPin = document.querySelector('[data-sb-pin]');
+    const dragStartToggle = dragStartPin ? dragStartPin.querySelector('[data-sb-pin-toggle]') : null;
+    const dragStartRect = dragStartPin ? r(dragStartPin) : null;
+    if (dragStartToggle) await dragPointer(dragStartToggle, -60, 40, 43);
+    // The browser fires click right after pointerup; it must be suppressed.
+    const postDragToggle = document.querySelector('[data-sb-pin] [data-sb-pin-toggle]');
+    if (postDragToggle) postDragToggle.click();
+    await sleep(50);
+    const suppressedPin = document.querySelectorAll('[data-sb-pin]').length;
+    const suppressedMini = document.querySelectorAll('[data-sb-pin-mini]').length;
+    await sleep(380);
+    const movedPin = document.querySelector('[data-sb-pin]');
+    const movedToggle = movedPin ? movedPin.querySelector('[data-sb-pin-toggle]') : null;
+    const afterButtonDrag = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      suppressedPinCount: suppressedPin,
+      suppressedMiniCount: suppressedMini,
+      startRect: dragStartRect,
+      expected: dragStartRect ? { left: dragStartRect.left - 60, top: dragStartRect.top + 40 } : null,
+      rect: movedPin ? r(movedPin) : null,
+      toggleRect: movedToggle ? r(movedToggle) : null,
+      parentIsBody: Boolean(movedPin && movedPin.parentElement === document.body),
+      zIndex: movedPin ? Number(getComputedStyle(movedPin).zIndex) : null,
+      actions: movedPin ? movedPin.querySelectorAll('[data-sb-pin-action]').length : 0,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // real click on the button (after suppression) collapses → same spot
+    if (movedToggle) movedToggle.click();
+    await sleep(280);
+    const miniAfterCollapse = document.querySelector('[data-sb-pin-mini]');
+    const collapsedAfterDrag = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: miniAfterCollapse ? r(miniAfterCollapse) : null,
+      toggleRectBefore: afterButtonDrag.toggleRect,
+      buttonLabel: miniAfterCollapse && miniAfterCollapse.querySelector('button') ? miniAfterCollapse.querySelector('button').getAttribute('aria-label') : null,
+      hit: hitInfo(miniAfterCollapse ? miniAfterCollapse.querySelector('button') : null),
+    };
+    const miniBtnAfter2 = miniAfterCollapse ? miniAfterCollapse.querySelector('button') : null;
+    if (miniBtnAfter2) miniBtnAfter2.click();
+    await sleep(280);
+    const expandedAfterDragPin = document.querySelector('[data-sb-pin]');
+    const expandedAfterDrag = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: expandedAfterDragPin ? r(expandedAfterDragPin) : null,
+      toggleRect: expandedAfterDragPin && expandedAfterDragPin.querySelector('[data-sb-pin-toggle]') ? r(expandedAfterDragPin.querySelector('[data-sb-pin-toggle]')) : null,
+      toolbarCount: expandedAfterDragPin ? expandedAfterDragPin.querySelectorAll('[data-sb-toolbar]').length : 0,
+      edited: Boolean(expandedAfterDragPin && expandedAfterDragPin.querySelector('[data-sb-pin-edited]')),
+      candidate: Boolean(expandedAfterDragPin && expandedAfterDragPin.querySelector('[data-sb-candidate="r5c1:4"]')),
+      actions: expandedAfterDragPin ? expandedAfterDragPin.querySelectorAll('[data-sb-pin-action]').length : 0,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // scroll back once more: final unpin; the card keeps the edits
+    sc.scrollTop = 0;
+    await sleep(240);
+    const afterBack = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      cardTag: cardTag(),
+      cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
+      cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
+    };
+    // --- right-sidebar open → chat floating overlay is suppressed by default ---
+    try { window.localStorage.setItem('sudoku-board:sidebar-active', String(Date.now())); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed'));
+    scrollPast();
+    await sleep(300);
+    const sidebarSuppressed = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      markerFresh: (() => { try { const ts = Number(window.localStorage.getItem('sudoku-board:sidebar-active') || 0); return ts > 0 && Date.now() - ts < 3500 } catch { return false } })(),
+    };
+    try { window.localStorage.removeItem('sudoku-board:sidebar-active'); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed'));
+    await sleep(300);
+    const resumedPin = document.querySelector('[data-sb-pin]');
+    const sidebarResumed = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: resumedPin ? r(resumedPin) : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    sc.scrollTop = 0;
+    await sleep(140);
+    return { cards: cardEls.length, baseline, pinned, collapsed, dragMini, expandedFromMini, panelDragged, zoomIn, zoomOut, zoomWheelIn, zoomWheelOut, editStart, editCandidate, editRecord, afterUp, afterRepin, afterButtonDrag, collapsedAfterDrag, expandedAfterDrag, afterBack, sidebarSuppressed, sidebarResumed, width: window.innerWidth, height: window.innerHeight, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+  })()`)
+  const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
+  const outWidth = out && out.width
+  const outHeight = out && out.height
+  return { ...out, width, viewport: { width: outWidth, height: outHeight }, cdpErrors }
+}
+
+/**
+ * Desktop pin flow (emulated 1400×900 viewport): the pinned overlay defaults
+ * larger (board >= 520px, bounded to the viewport), stays topmost over the
+ * fake topbar/whale layer, and can be dragged by its top-right button too;
+ * collapsing keeps the floating button at the exact same spot; zoom −/+ works
+ * while the button stays fixed; editing in place works with the keyboard (4
+ * toggles candidate 4 like clicking candidate:4) and the three direct tag
+ * buttons (记录 saves/inserts without scrolling).
+ */
+async function runPinDesktopTest(cdp, { spec, width }) {
+  const mark = cdp.errorEvents.length
+  const rendered = await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ', { cards: 2, topbar: true })')
+  if (!rendered || !rendered.ok) return { error: 'desktop pin render failed: ' + JSON.stringify(rendered), width, cdpErrors: [] }
+  await sleep(200)
+  const out = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top * 100) / 100, bottom: Math.round(b.bottom * 100) / 100, left: Math.round(b.left * 100) / 100, right: Math.round(b.right * 100) / 100, width: Math.round(b.width * 100) / 100, height: Math.round(b.height * 100) / 100 }; };
+    const hitInfo = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { tag: hit ? hit.tagName : null, inside: Boolean(hit && (hit === el || el.contains(hit))) }; };
+    const dragPointer = async (startEl, dx, dy, pid) => {
+      const b = startEl.getBoundingClientRect();
+      const x0 = b.left + b.width / 2, y0 = b.top + b.height / 2;
+      const mk = (type, x, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: pid, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y });
+      startEl.dispatchEvent(mk('pointerdown', x0, y0));
+      window.dispatchEvent(mk('pointermove', x0 + dx, y0 + dy));
+      await sleep(60);
+      window.dispatchEvent(mk('pointerup', x0 + dx, y0 + dy));
+      await sleep(60);
+    };
+    const sc = document.getElementById('pin-scroller');
+    if (!sc) return { error: 'no #pin-scroller' };
+    const topbarEl = document.querySelector('[data-sb-test-topbar]');
+    const topbarRect = topbarEl ? r(topbarEl) : null;
+    const cardEls = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const latest = cardEls[cardEls.length - 1];
+    const boards = cardEls.map((c) => c.querySelector('[data-sb-board]'));
+    const latestBoard = boards[boards.length - 1];
+    const cardTag = () => { const el = latest.querySelector('[data-sb-tag-value]'); return el ? el.textContent : null; };
+    const zoomInfo = () => {
+      const pin = document.querySelector('[data-sb-pin]');
+      const toggle = pin ? pin.querySelector('[data-sb-pin-toggle]') : null;
+      return {
+        rect: pin ? r(pin) : null,
+        toggleRect: toggle ? r(toggle) : null,
+        percent: pin && pin.querySelector('[data-sb-pin-zoom]') ? pin.querySelector('[data-sb-pin-zoom]').textContent : null,
+        stored: (() => { try { return window.localStorage.getItem('sudoku-board:pin-zoom:v1') } catch { return null } })(),
+      };
+    };
+    const baseline = {
+      pins: document.querySelectorAll('[data-sb-pin]').length,
+      minis: document.querySelectorAll('[data-sb-pin-mini]').length,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      desktop: window.innerWidth >= 1024,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    const scRect0 = sc.getBoundingClientRect();
+    const boardTopInContent = latestBoard.getBoundingClientRect().top - scRect0.top + sc.scrollTop;
+    const scrollPast = () => { sc.scrollTop = boardTopInContent + 90 };
+    scrollPast();
+    await sleep(260);
+    const pinEl = document.querySelector('[data-sb-pin]');
+    const pinRect = pinEl ? r(pinEl) : null;
+    const toggleEl = pinEl ? pinEl.querySelector('[data-sb-pin-toggle]') : null;
+    const pinned = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: pinRect,
+      width: pinRect ? pinRect.width : null,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      topbarRect,
+      overlapsTopbar: Boolean(pinRect && topbarRect && pinRect.top < topbarRect.bottom && pinRect.bottom > topbarRect.top),
+      parentIsBody: Boolean(pinEl && pinEl.parentElement === document.body),
+      zIndex: pinEl ? Number(getComputedStyle(pinEl).zIndex) : null,
+      actions: pinEl ? pinEl.querySelectorAll('[data-sb-pin-action]').length : 0,
+      actionLabels: pinEl ? Array.from(pinEl.querySelectorAll('[data-sb-pin-action]')).map((el) => el.textContent) : [],
+      toggleRect: toggleEl ? r(toggleEl) : null,
+      toggleText: toggleEl ? toggleEl.textContent : null,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      scroller: r(sc),
+    };
+    // drag the expanded panel by its top-right button (-90, +60)
+    const dragStartPin = document.querySelector('[data-sb-pin]');
+    const dragStartToggle = dragStartPin ? dragStartPin.querySelector('[data-sb-pin-toggle]') : null;
+    const dragStartRect = dragStartPin ? r(dragStartPin) : null;
+    const dragStartToggleRect = dragStartToggle ? r(dragStartToggle) : null;
+    if (dragStartToggle) await dragPointer(dragStartToggle, -90, 60, 51);
+    const postDragToggle = document.querySelector('[data-sb-pin] [data-sb-pin-toggle]');
+    if (postDragToggle) postDragToggle.click();
+    await sleep(50);
+    const suppressed = { pinCount: document.querySelectorAll('[data-sb-pin]').length, miniCount: document.querySelectorAll('[data-sb-pin-mini]').length };
+    await sleep(380);
+    const movedPin = document.querySelector('[data-sb-pin]');
+    const movedToggle = movedPin ? movedPin.querySelector('[data-sb-pin-toggle]') : null;
+    const afterDrag = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      suppressedPinCount: suppressed.pinCount,
+      suppressedMiniCount: suppressed.miniCount,
+      startRect: dragStartRect,
+      startToggleRect: dragStartToggleRect,
+      expected: dragStartRect ? { left: dragStartRect.left - 90, top: dragStartRect.top + 60 } : null,
+      rect: movedPin ? r(movedPin) : null,
+      toggleRect: movedToggle ? r(movedToggle) : null,
+      parentIsBody: Boolean(movedPin && movedPin.parentElement === document.body),
+      zIndex: movedPin ? Number(getComputedStyle(movedPin).zIndex) : null,
+      actions: movedPin ? movedPin.querySelectorAll('[data-sb-pin-action]').length : 0,
+      hitAtToggle: hitInfo(movedToggle),
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+    };
+    // collapse → floating button at the exact same spot; expand → button back at that spot
+    const toggleBeforeCollapse = document.querySelector('[data-sb-pin] [data-sb-pin-toggle]');
+    const toggleRectBefore = toggleBeforeCollapse ? r(toggleBeforeCollapse) : null;
+    if (toggleBeforeCollapse) toggleBeforeCollapse.click();
+    await sleep(280);
+    const miniEl = document.querySelector('[data-sb-pin-mini]');
+    const miniBtn = miniEl ? miniEl.querySelector('button') : null;
+    const collapsed = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: miniEl ? r(miniEl) : null,
+      toggleRectBefore,
+      buttonRect: miniBtn ? r(miniBtn) : null,
+      hit: hitInfo(miniBtn),
+      label: miniBtn ? miniBtn.getAttribute('aria-label') : null,
+    };
+    if (miniBtn) miniBtn.click();
+    await sleep(280);
+    const expandedPin = document.querySelector('[data-sb-pin]');
+    const expandedToggle = expandedPin ? expandedPin.querySelector('[data-sb-pin-toggle]') : null;
+    const expanded = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      rect: expandedPin ? r(expandedPin) : null,
+      toggleRect: expandedToggle ? r(expandedToggle) : null,
+      actions: expandedPin ? expandedPin.querySelectorAll('[data-sb-pin-action]').length : 0,
+      toolbarCount: expandedPin ? expandedPin.querySelectorAll('[data-sb-toolbar]').length : 0,
+    };
+    // zoom −/+: board grows left/down, button stays at the anchor
+    const zBefore = zoomInfo();
+    const zin = expandedPin ? expandedPin.querySelector('[data-sb-pin-zoom-in]') : null;
+    if (zin) zin.click();
+    await sleep(260);
+    const zoomIn = { before: zBefore, ...zoomInfo() };
+    const zout = document.querySelector('[data-sb-pin] [data-sb-pin-zoom-out]');
+    if (zout) zout.click();
+    await sleep(260);
+    const zoomOut = zoomInfo();
+    // edit in place: click r5c1 → toolbar inside overlay; keyboard 4 toggles candidate 4
+    const scrollBeforeEdit = sc.scrollTop;
+    const editPin = document.querySelector('[data-sb-pin]');
+    const cell = editPin ? editPin.querySelector('[data-cell="r5c1"]') : null;
+    const tagBeforeEdit = cardTag();
+    if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(190);
+    const editPin1 = document.querySelector('[data-sb-pin]');
+    const tb = editPin1 ? editPin1.querySelector('[data-sb-toolbar]') : null;
+    const optsRow = tb ? tb.querySelector('[data-sb-options]') : null;
+    const tabsRow = tb ? tb.querySelector('[data-sb-tabs]') : null;
+    const editStart = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      toolbar: Boolean(tb),
+      options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+      candidateActive: Boolean(tb && tb.querySelector('[data-sb-tool="candidate"][aria-pressed="true"]')),
+      optionsBeforeTabs: optsRow && tabsRow ? r(optsRow).bottom <= r(tabsRow).top + 1.5 : false,
+      actions: editPin1 ? editPin1.querySelectorAll('[data-sb-pin-action]').length : 0,
+      selectionCount: editPin1 ? editPin1.querySelectorAll('[data-sb-selection]').length : 0,
+    };
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }));
+    await sleep(230);
+    const editPin2 = document.querySelector('[data-sb-pin]');
+    const tagAfterCand = cardTag();
+    const editCandidate = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      candidateShown: Boolean(editPin2 && editPin2.querySelector('[data-sb-candidate="r5c1:4"]')),
+      editedBadge: editPin2 ? editPin2.querySelectorAll('[data-sb-pin-edited]').length : 0,
+      tagChanged: tagAfterCand !== tagBeforeEdit,
+      cardTag: tagAfterCand,
+      actions: editPin2 ? editPin2.querySelectorAll('[data-sb-pin-action]').length : 0,
+    };
+    const recordBtn = editPin2 ? editPin2.querySelector('[data-sb-pin-action="record"]') : null;
+    if (recordBtn) recordBtn.click();
+    await sleep(320);
+    const editPin3 = document.querySelector('[data-sb-pin]');
+    const editRecord = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      scrollStayed: sc.scrollTop === scrollBeforeEdit,
+      feedback: editPin3 && editPin3.querySelector('[data-sb-pin-feedback]') ? editPin3.querySelector('[data-sb-pin-feedback]').textContent : null,
+      actions: editPin3 ? editPin3.querySelectorAll('[data-sb-pin-action]').length : 0,
+      cardTag: cardTag(),
+      inserted: window.__insertedTags.map((x) => ({ ...x })),
+      snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))),
+      toolbarStillOpen: Boolean(editPin3 && editPin3.querySelector('[data-sb-toolbar]')),
+    };
+    sc.scrollTop = 0;
+    await sleep(240);
+    const afterBack = {
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+      latestVisibility: getComputedStyle(latestBoard).visibility,
+      cardTag: cardTag(),
+      cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
+      cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
+    };
+    return { baseline, pinned, afterDrag, collapsed, expanded, zoomIn, zoomOut, editStart, editCandidate, editRecord, afterBack, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+  })()`)
+  const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
+  return { width, desktop: true, ...out, cdpErrors }
+}
+
+async function capturePinShowcase(cdp, { spec, width, outPath }) {
+  const rendered = await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ', { cards: 2 })')
+  if (!rendered || !rendered.ok) throw new Error('pin showcase render failed: ' + JSON.stringify(rendered))
+  await sleep(200)
+  const info = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sc = document.getElementById('pin-scroller');
+    const cards = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const board = cards[cards.length - 1].querySelector('[data-sb-board]');
+    const scRect = sc.getBoundingClientRect();
+    sc.scrollTop = board.getBoundingClientRect().top - scRect.top + sc.scrollTop + 90;
+    await sleep(240);
+    const pin = document.querySelector('[data-sb-pin]');
+    return { pinned: Boolean(pin), text: pin ? pin.innerText : null };
+  })()`)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, bytes: png.length, info }
+}
+
+/**
+ * Right-sidebar flow: render SidebarBoard in a fixed-width pane with a stubbed
+ * /sudoku-board/current-card + /sudoku-board/sidebar, verify default candidate
+ * tool/options order/nine colours, candidate + purple edits pushing live state,
+ * 记录 tag inserting + saving an edited snapshot, pin disabled, and the
+ * error→retry recovery.
+ */
+async function runSidebarTest(cdp, { card, width }) {
+  const mark = cdp.errorEvents.length
+  const rendered = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(card) + ', ' + JSON.stringify({ width, height: 760 }) + ')')
+  if (!rendered || !rendered.ok) return { error: 'sidebar render failed: ' + JSON.stringify(rendered), width, cdpErrors: [] }
+  const out = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const r = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top * 100) / 100, bottom: Math.round(b.bottom * 100) / 100, left: Math.round(b.left * 100) / 100, right: Math.round(b.right * 100) / 100, width: Math.round(b.width * 100) / 100, height: Math.round(b.height * 100) / 100 }; };
+    const txt = (sel) => { const el = document.querySelector(sel); return el ? el.textContent : null; };
+    const pickPost = (p) => p ? { sessionId: p.sessionId, state: p.state } : null;
+    const shell = document.getElementById('sidebar-shell');
+    const fig = document.querySelector('[data-sb-card]');
+    const wrap = document.querySelector('[data-sb-sidebar]');
+    if (!shell || !fig || !wrap) return { error: 'missing sidebar shell/card/wrapper', body: document.body.innerText.slice(0, 240) };
+    const boardEl = fig.querySelector('[data-sb-board]');
+    const fitInfo = () => {
+      if (!boardEl) return null;
+      const svg = boardEl.querySelector('[data-sb-svg]');
+      const br = boardEl.getBoundingClientRect();
+      const sr = svg ? svg.getBoundingClientRect() : null;
+      // board wrapper: 1px border + 2px padding each side → content box = rect - 6
+      const content = { width: Math.round((br.width - 6) * 100) / 100, height: Math.round((br.height - 6) * 100) / 100 };
+      // Draw a board svg in a 0..740 x 0..730 viewBox with preserveAspectRatio meet.
+      const scale = Math.min(content.width / 740, content.height / 730);
+      const drawn = { width: Math.round(740 * scale * 100) / 100, height: Math.round(730 * scale * 100) / 100 };
+      return {
+        overflowX: wrap.scrollWidth > wrap.clientWidth + 1,
+        overflowY: wrap.scrollHeight > wrap.clientHeight + 1,
+        figureRect: r(fig),
+        shellRect: r(shell),
+        boardRect: r(boardEl),
+        svgRect: sr ? { ...r(svg), width: Math.round(sr.width * 100) / 100, height: Math.round(sr.height * 100) / 100 } : null,
+        content,
+        drawn,
+        fillsWidth: Math.abs(drawn.width - content.width) <= 1.5,
+        fillsHeight: Math.abs(drawn.height - content.height) <= 1.5,
+        inside: drawn.width <= content.width + 1 && drawn.height <= content.height + 1,
+      };
+    };
+    const posts0 = window.__sidebarState.posts.slice();
+    const ready = {
+      status: wrap.getAttribute('data-sb-sidebar'),
+      gets: window.__sidebarState.gets,
+      hasFigure: true,
+      pinEligible: fig.getAttribute('data-sb-pin-eligible'),
+      title: fig.getAttribute('aria-label'),
+      tag: txt('[data-sb-tag-value]'),
+      state: txt('[data-sb-state]'),
+      toolbarCount: fig.querySelectorAll('[data-sb-toolbar]').length,
+      restToolbar: (() => {
+        const tb = fig.querySelector('[data-sb-toolbar]');
+        if (!tb) return null;
+        const hint = tb.querySelector('[data-sb-tool-hint]');
+        const tabs = Array.from(tb.querySelectorAll('[data-sb-tool]')).map((el) => ({ key: el.getAttribute('data-sb-tool'), pressed: el.getAttribute('aria-pressed') }));
+        return {
+          exists: true,
+          hint: hint ? hint.textContent : null,
+          options: tb.querySelectorAll('[data-sb-option]').length,
+          tabs: tabs.length,
+          candidateActive: tabs.some((t) => t.key === 'candidate' && t.pressed === 'true'),
+          inside: tb.getBoundingClientRect().width > 0 && tb.getBoundingClientRect().height > 0,
+          size: tb.getAttribute('data-sb-toolbar-size'),
+          height: Math.round(tb.getBoundingClientRect().height * 100) / 100,
+        };
+      })(),
+      pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      sidebarActiveMarker: (() => { try { const ts = Number(window.localStorage.getItem('sudoku-board:sidebar-active') || 0); return ts > 0 && Date.now() - ts < 3500 } catch { return false } })(),
+      shellRect: r(shell),
+      figureRect: r(fig),
+      boardOverflow: boardEl ? boardEl.scrollWidth > boardEl.clientWidth + 1 : null,
+      sidebarOverflow: wrap.scrollWidth > wrap.clientWidth + 1,
+      fit: fitInfo(),
+      posts: posts0.map(pickPost),
+    };
+    // click a cell → toolbar appears with default candidate tool; options above tabs
+    const cell = fig.querySelector('[data-cell="r5c1"]');
+    if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(110);
+    const tb = fig.querySelector('[data-sb-toolbar]');
+    const optsRow = tb ? tb.querySelector('[data-sb-options]') : null;
+    const tabsRow = tb ? tb.querySelector('[data-sb-tabs]') : null;
+    const tabEls = tb ? Array.from(tb.querySelectorAll('[data-sb-tool]')).map((el) => ({ key: el.getAttribute('data-sb-tool'), pressed: el.getAttribute('aria-pressed') })) : [];
+    const selEl = tb ? tb.querySelector('[data-sb-selected]') : null;
+    const select = {
+      toolbar: Boolean(tb),
+      defaultOptions: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+      candidateActive: tabEls.some((t) => t.key === 'candidate' && t.pressed === 'true'),
+      optionsBeforeTabs: optsRow && tabsRow ? r(optsRow).bottom <= r(tabsRow).top + 1.5 : false,
+      selectedText: selEl ? selEl.textContent : null,
+      fit: fitInfo(),
+      figureRect: r(fig),
+      toolbarSize: tb ? tb.getAttribute('data-sb-toolbar-size') : null,
+      toolbarHeight: tb ? Math.round(tb.getBoundingClientRect().height * 100) / 100 : null,
+      optionRect: tb && tb.querySelector('[data-sb-option]') ? r(tb.querySelector('[data-sb-option]')) : null,
+      tabRect: tb && tb.querySelector('[data-sb-tool]') ? r(tb.querySelector('[data-sb-tool]')) : null,
+      resetRect: tb && tb.querySelector('[data-sb-reset]') ? r(tb.querySelector('[data-sb-reset]')) : null,
+      infoRect: tb && tb.querySelector('[data-sb-toolbar-info]') ? r(tb.querySelector('[data-sb-toolbar-info]')) : null,
+    };
+    // Switching tools (and no selection vs selection) must NOT resize the board:
+    // the sidebar toolbar has fixed-height rows, so every mode keeps the same
+    // toolbar height and the same drawn board size.
+    const modeSwitch = [];
+    for (const m of ['digit', 'color', 'border', 'candidate']) {
+      const tab = fig.querySelector('[data-sb-tool="' + m + '"]');
+      if (tab) tab.click();
+      await sleep(85);
+      const tbm = fig.querySelector('[data-sb-toolbar]');
+      modeSwitch.push({
+        mode: m,
+        fit: fitInfo(),
+        toolbarHeight: tbm ? Math.round(tbm.getBoundingClientRect().height * 100) / 100 : null,
+        options: tbm ? tbm.querySelectorAll('[data-sb-option]').length : 0,
+        note: tbm && tbm.querySelector('[data-sb-toolbar-note]') ? tbm.querySelector('[data-sb-toolbar-note]').textContent : null,
+        active: tbm && tbm.querySelector('[data-sb-tool="' + m + '"]') ? tbm.querySelector('[data-sb-tool="' + m + '"]').getAttribute('aria-pressed') : null,
+      });
+    }
+    // default candidate: toggle candidate 4 at r5c1 → live sync push
+    const tbCand = fig.querySelector('[data-sb-toolbar]');
+    const candBtn = tbCand ? tbCand.querySelector('[data-sb-option="candidate:4"]') : null;
+    if (candBtn) candBtn.click();
+    await sleep(330);
+    const candPosts = window.__sidebarState.posts.slice();
+    const candidate = { post: pickPost(candPosts[candPosts.length - 1]) };
+    // colour tab → nine swatches + 无色; paint purple → live sync push
+    const colorTab = fig.querySelector('[data-sb-tool="color"]');
+    if (colorTab) colorTab.click();
+    await sleep(100);
+    const tb2 = fig.querySelector('[data-sb-toolbar]');
+    const optionEls = tb2 ? Array.from(tb2.querySelectorAll('[data-sb-option]')) : [];
+    const swatches = optionEls.map((el) => el.getAttribute('data-sb-option')).filter((k) => k && k.indexOf('color:') === 0 && k !== 'color:clear');
+    const color = { options: optionEls.length, swatches };
+    const purple = tb2 ? tb2.querySelector('[data-sb-option="color:p"]') : null;
+    if (purple) purple.click();
+    await sleep(330);
+    const colorPosts = window.__sidebarState.posts.slice();
+    color.post = pickPost(colorPosts[colorPosts.length - 1]);
+    // 记录 tag → snapshot + insert
+    const recordBtn = fig.querySelector('[data-sb-tag-action="record"]');
+    if (recordBtn) recordBtn.click();
+    await sleep(320);
+    const record = {
+      feedback: txt('[data-sb-tag-feedback]'),
+      tag: txt('[data-sb-tag-value]'),
+      inserted: window.__insertedTags.slice(),
+      snapshots: window.__snapshots.map((entry) => ({ stateId: entry.stateId, purpose: entry.purpose, snapshot: entry.snapshot })),
+    };
+    // clicking outside the sidebar clears selection but the toolbar stays present
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 99, pointerType: 'mouse', button: 0 }));
+    await sleep(110);
+    const tbOut = fig.querySelector('[data-sb-toolbar]');
+    const afterOutside = {
+      toolbar: Boolean(tbOut),
+      hint: tbOut && tbOut.querySelector('[data-sb-tool-hint]') ? tbOut.querySelector('[data-sb-tool-hint]').textContent : null,
+      options: tbOut ? tbOut.querySelectorAll('[data-sb-option]').length : 0,
+      selectedCount: fig.querySelectorAll('[data-sb-selection]').length,
+      tag: txt('[data-sb-tag-value]'),
+      fit: fitInfo(),
+    };
+    // pin disabled even when the sidebar pane scrolls past the board
+    if (wrap) wrap.scrollTop = 320;
+    await sleep(180);
+    const pinAfterScroll = document.querySelectorAll('[data-sb-pin]').length;
+    return { width: ${JSON.stringify(width)}, ready, select, modeSwitch, candidate, color, record, afterOutside, pinAfterScroll, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+  })()`)
+  // error → retry flow (re-render with a failing current-card fetch)
+  const errRender = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(card) + ', ' + JSON.stringify({ width, height: 760, mode: 'fail' }) + ')')
+  await sleep(140)
+  const errorFlow = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const el = document.querySelector('[data-sb-sidebar="error"]');
+    const hasRetry = Boolean(document.querySelector('[data-sb-sidebar-retry]'));
+    const errorText = el ? el.textContent.slice(0, 140) : null;
+    window.__sidebarState.mode = 'ok';
+    const btn = document.querySelector('[data-sb-sidebar-retry]');
+    if (btn) btn.click();
+    await sleep(430);
+    const wrap = document.querySelector('[data-sb-sidebar]');
+    return {
+      errorShown: Boolean(el),
+      errorText,
+      hasRetry,
+      readyAfterRetry: wrap ? wrap.getAttribute('data-sb-sidebar') : null,
+      retryErrorText: wrap && wrap.getAttribute('data-sb-sidebar') === 'error' ? wrap.textContent.slice(0, 140) : null,
+    };
+  })()`)
+  const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
+  return { width, rendered, ...out, errorFlow, cdpErrors }
+}
+
+async function capturePinEditShowcase(cdp, { spec, width, outPath }) {
+  const rendered = await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ', { cards: 2 })')
+  if (!rendered || !rendered.ok) throw new Error('pin edit showcase render failed: ' + JSON.stringify(rendered))
+  await sleep(200)
+  const info = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sc = document.getElementById('pin-scroller');
+    const cards = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const board = cards[cards.length - 1].querySelector('[data-sb-board]');
+    const scRect = sc.getBoundingClientRect();
+    sc.scrollTop = board.getBoundingClientRect().top - scRect.top + sc.scrollTop + 90;
+    await sleep(240);
+    const pin = document.querySelector('[data-sb-pin]');
+    const cell = pin ? pin.querySelector('[data-cell="r5c1"]') : null;
+    if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(180);
+    const opt = document.querySelector('[data-sb-pin] [data-sb-option="candidate:4"]');
+    if (opt) opt.click();
+    await sleep(260);
+    const now = document.querySelector('[data-sb-pin]');
+    return {
+      pinned: Boolean(now),
+      toolbar: Boolean(now && now.querySelector('[data-sb-toolbar]')),
+      selected: now && now.querySelector('[data-sb-selected]') ? now.querySelector('[data-sb-selected]').textContent : null,
+      candidate4: Boolean(now && now.querySelector('[data-sb-candidate="r5c1:4"]')),
+      edited: Boolean(now && now.querySelector('[data-sb-pin-edited]')),
+      actions: now ? now.querySelectorAll('[data-sb-pin-action]').length : 0,
+    };
+  })()`)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, bytes: png.length, info }
+}
+
+async function capturePinMiniShowcase(cdp, { spec, width, outPath }) {
+  const rendered = await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(spec.text) + ', ' + String(width) + ', { cards: 2 })')
+  if (!rendered || !rendered.ok) throw new Error('pin mini showcase render failed: ' + JSON.stringify(rendered))
+  await sleep(200)
+  const info = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const sc = document.getElementById('pin-scroller');
+    const cards = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const board = cards[cards.length - 1].querySelector('[data-sb-board]');
+    const scRect = sc.getBoundingClientRect();
+    sc.scrollTop = board.getBoundingClientRect().top - scRect.top + sc.scrollTop + 90;
+    await sleep(240);
+    const collapse = document.querySelector('[data-sb-pin] [data-sb-pin-collapse]');
+    if (collapse) collapse.click();
+    await sleep(260);
+    const mini = document.querySelector('[data-sb-pin-mini]');
+    return { pinned: false, mini: Boolean(mini), label: mini ? (mini.querySelector('button') || {}).getAttribute?.('aria-label') : null };
+  })()`)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, bytes: png.length, info }
+}
+
+async function captureSidebarShowcase(cdp, { card, width, outPath }) {
+  const rendered = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(card) + ', ' + JSON.stringify({ width, height: 760 }) + ')')
+  if (!rendered || !rendered.ok) throw new Error('sidebar showcase render failed: ' + JSON.stringify(rendered))
+  const info = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const cell = document.querySelector('[data-sb-card] [data-cell="r5c1"]');
+    if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(120);
+    const cand = document.querySelector('[data-sb-option="candidate:4"]');
+    if (cand) cand.click();
+    await sleep(340);
+    const toolbar = document.querySelector('[data-sb-toolbar]');
+    const selected = document.querySelector('[data-sb-selected]');
+    return {
+      toolbar: Boolean(toolbar),
+      selected: selected ? selected.textContent : null,
+      tag: (document.querySelector('[data-sb-tag-value]') || {}).textContent || null,
+      summary: (document.querySelector('[data-sb-state]') || {}).textContent || null,
+      posts: window.__sidebarState.posts.length,
+    };
+  })()`)
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil((await pageContentSize(cdp)).width)), height: Math.max(400, Math.ceil((await pageContentSize(cdp)).height)), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, bytes: png.length, info }
+}
+
+/* ------------------------------------------------------------------- main */
+
+async function main() {
+  let opts
+  try {
+    opts = parseArgs(process.argv.slice(2))
+  } catch (err) {
+    logErr('[FAIL] arguments: ' + err.message)
+    logErr(usage())
+    return 2
+  }
+  if (opts.help) {
+    console.log(usage())
+    return 0
+  }
+
+  const uiDir = __dirname
+  const clientPath = path.join(PLUGIN_ROOT, 'client.js')
+  if (!fs.existsSync(clientPath)) throw new Error('plugin client not found: ' + clientPath)
+
+  // Specs
+  let specPaths
+  if (opts.specs.length > 0) {
+    specPaths = opts.specs.map((p) => path.resolve(process.cwd(), p))
+  } else {
+    specPaths = [path.join(PLUGIN_ROOT, 'examples', 'hint-H.json')]
+    const fixturesDir = path.join(uiDir, 'fixtures')
+    if (fs.existsSync(fixturesDir)) {
+      for (const name of fs.readdirSync(fixturesDir).sort()) {
+        if (name.endsWith('.json')) specPaths.push(path.join(fixturesDir, name))
+      }
+    }
+  }
+  const specs = []
+  const seenNames = new Map()
+  for (const specPath of specPaths) {
+    if (!fs.existsSync(specPath)) throw new Error('spec file not found: ' + specPath)
+    const text = fs.readFileSync(specPath, 'utf8')
+    let raw
+    try {
+      raw = JSON.parse(text)
+    } catch (err) {
+      throw new Error('bad JSON in ' + specPath + ': ' + err.message)
+    }
+    let name = path.basename(specPath, path.extname(specPath))
+    if (seenNames.has(name)) {
+      const n = seenNames.get(name) + 1
+      seenNames.set(name, n)
+      name = name + '-' + String(n)
+    } else {
+      seenNames.set(name, 1)
+    }
+    specs.push({ path: specPath, name, text, raw })
+  }
+
+  const outDir = opts.out ? path.resolve(process.cwd(), opts.out) : path.join(WORKSPACE_ROOT, 'artifacts', 'ui-card')
+  fs.mkdirSync(outDir, { recursive: true })
+  const widths = opts.widths
+  const hintH = specs.find((s) => s.name === 'hint-H')
+
+  // Pure self-tests (always run in normal mode too)
+  const selfTest = runSelfTests({ hintHRaw: hintH ? hintH.raw : undefined })
+  if (opts.selfTest) {
+    let failed = 0
+    for (const c of selfTest.cases) {
+      if (c.ok) log('[PASS] self-test / ' + c.name + (c.detail ? ' — ' + c.detail : ''))
+      else {
+        failed += 1
+        log('[FAIL] self-test / ' + c.name)
+        c.errors.slice(0, 12).forEach((e) => log('       ' + e))
+      }
+    }
+    log('Self-test: ' + String(selfTest.cases.length) + ' cases, ' + String(failed) + ' failed')
+    if (JSON_OUT) console.log(JSON.stringify({ ok: selfTest.ok, cases: selfTest.cases }, null, 2))
+    return failed === 0 ? 0 : 1
+  }
+
+  const report = {
+    ok: false, generatedAt: new Date().toISOString(), outDir, widths,
+    specs: specs.map((s) => ({ name: s.name, path: s.path })),
+    selfTest: { ok: selfTest.ok, cases: selfTest.cases },
+    chrome: null, runs: [], showcase: [], pin: [], sidebar: [], failures: [],
+  }
+  for (const c of selfTest.cases) {
+    if (!c.ok) {
+      const line = 'self-test / ' + c.name + (c.errors.length ? ': ' + c.errors[0] : '')
+      report.failures.push(line)
+    }
+  }
+
+  let deps = null
+  let tmpRoot = null
+  let profileDir = null
+  let child = null
+  let cdp = null
+  let exitCode = 1
+
+  const cleanup = async () => {
+    if (cdp) {
+      try {
+        await Promise.race([cdp.send('Browser.close'), sleep(900)])
+      } catch {}
+      try {
+        cdp.ws.close()
+      } catch {}
+      cdp = null
+    }
+    if (child) {
+      await sleep(250)
+      if (child.exitCode === null) {
+        try {
+          process.kill(-child.pid, 'SIGTERM')
+        } catch {
+          try { child.kill('SIGTERM') } catch {}
+        }
+        for (let i = 0; i < 25 && child.exitCode === null; i += 1) await sleep(100)
+        if (child.exitCode === null) {
+          try {
+            process.kill(-child.pid, 'SIGKILL')
+          } catch {
+            try { child.kill('SIGKILL') } catch {}
+          }
+        }
+      }
+      child = null
+    }
+    if (!opts.keep) {
+      await sleep(150)
+      for (const dir of [tmpRoot, profileDir]) {
+        if (!dir) continue
+        try {
+          fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 })
+        } catch {}
+      }
+      tmpRoot = null
+      profileDir = null
+    }
+  }
+
+  try {
+    // self-test failure still runs the browser, but the final exit is 1
+    deps = ensureDeps()
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sudoku-ui-harness-'))
+    profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sudoku-ui-profile-'))
+    const built = await buildHarness({ deps, tmpRoot, clientPath, uiDir })
+    const chromePath = findChrome(opts.chrome || null)
+
+    const port = await getFreePort()
+    const launched = await launchChrome(chromePath, port, profileDir)
+    child = launched.child
+    const version = await waitForCdp(port, child, launched.getStderr)
+    report.chrome = { path: chromePath, port, browser: version.Browser || null }
+    log('sudoku-board ui-check')
+    log('  chrome : ' + chromePath + (version.Browser ? ' (' + version.Browser + ')' : '') + ' on port ' + String(port))
+    log('  deps   : ' + deps.depsRoot)
+    log('  build  : bundle ' + String(Math.round(built.bundleBytes / 1024)) + ' KB in ' + tmpRoot)
+    log('  out    : ' + outDir)
+    log('  specs  : ' + specs.map((s) => s.name).join(', '))
+    log('  widths : ' + widths.join('px, ') + 'px')
+    log('')
+    for (const c of selfTest.cases) {
+      if (c.ok) log('[PASS] self-test / ' + c.name + (c.detail ? ' — ' + c.detail : ''))
+      else {
+        log('[FAIL] self-test / ' + c.name + (c.errors.length ? ': ' + c.errors[0] : ''))
+        c.errors.slice(0, 8).forEach((e) => log('       ' + e))
+      }
+    }
+    log('')
+
+    const pageTarget = await findPageTarget(port)
+    const ws = new WebSocket(pageTarget.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true })
+      ws.addEventListener('error', () => reject(new Error('CDP websocket failed to open')), { once: true })
+    })
+    cdp = new CDP(ws)
+    await cdp.send('Page.enable')
+    await cdp.send('Runtime.enable')
+    await cdp.send('Log.enable')
+    const probeSrc = fs.readFileSync(path.join(uiDir, 'probe.js'), 'utf8')
+    const url = pathToFileURL(built.htmlPath).href
+    const nav = await cdp.send('Page.navigate', { url })
+    if (nav && nav.errorText) throw new Error('Page.navigate failed: ' + nav.errorText)
+    try {
+      await waitForHarness(cdp)
+    } catch (err) {
+      const loadErrors = cdp.errorEvents.map((e) => e.source + ': ' + e.text)
+      throw new Error(err.message + (loadErrors.length ? ' — page errors: ' + loadErrors.join(' | ') : ''))
+    }
+    await sleep(120)
+
+    // Always verify the H expectations on the built client too (self-test above
+    // already covers synthetic + H geometry; this catches a different H file).
+    for (const spec of specs) {
+      let expected
+      try {
+        expected = expectedFromRaw(spec.raw)
+      } catch (err) {
+        report.failures.push(spec.name + ' / expectation: ' + err.message)
+        log('[FAIL] ' + spec.name + ' / expectation — ' + err.message)
+        continue
+      }
+      for (let wi = 0; wi < widths.length; wi += 1) {
+        const width = widths[wi]
+        expected.__requestedWidth = width
+        const label = spec.name + ' @ ' + String(width) + 'px'
+        const shotPath = path.join(outDir, spec.name + '-' + String(width) + '.png')
+        const run = { label, spec: spec.name, width, screenshot: null, checks: [], ok: false }
+        try {
+          const doReset = wi === 0
+          const { results, screenshot, snapshot } = await renderAndCheck({
+            cdp, probeSrc, spec, expected, width, outPath: shotPath, doReset, clientPath,
+          })
+          run.screenshot = { path: shotPath, ...screenshot }
+          run.checks = results
+          run.ok = results.every((r) => r.ok)
+          run.stats = {
+            figure: snapshot.figure ? { width: snapshot.figure.rect.width, height: snapshot.figure.rect.height } : null,
+            svg: snapshot.svg && snapshot.svg.rect ? { width: snapshot.svg.rect.width, height: snapshot.svg.rect.height } : null,
+            texts: snapshot.texts ? snapshot.texts.length : 0,
+            lines: snapshot.lines ? snapshot.lines.length : 0,
+            borders: expected.borders.size,
+          }
+          for (const r of results) {
+            if (r.ok) {
+              log('[PASS] ' + label + ' / ' + r.id + (r.detail ? ' — ' + r.detail : ''))
+            } else {
+              const first = r.errors[0] || ''
+              report.failures.push(label + ' / ' + r.id + ': ' + first)
+              log('[FAIL] ' + label + ' / ' + r.id + ' — ' + (r.detail || '') + (r.detail ? '; ' : '') + r.errors.length + ' problem(s)')
+              const show = r.errors.slice(0, 16)
+              show.forEach((e) => log('       ' + e))
+              if (r.errors.length > show.length) log('       … ' + String(r.errors.length - show.length) + ' more (see --json)')
+            }
+          }
+          log('       screenshot: ' + shotPath + ' (' + String(Math.round(screenshot.bytes / 1024)) + ' KB, ' + String(screenshot.pngWidth) + '×' + String(screenshot.pngHeight) + ')')
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err)
+          run.error = msg
+          report.failures.push(label + ' / run: ' + msg)
+          log('[FAIL] ' + label + ' / run — ' + msg)
+          try {
+            run.pageErrors = cdp.errorEvents.slice(-10)
+          } catch {}
+        }
+        report.runs.push(run)
+      }
+    }
+
+    // Optional showcase screenshots: selection + toolbar + one edit on the H example.
+    if (hintH) {
+      for (const width of [760, 420]) {
+        const shotPath = path.join(outDir, 'interactive-toolbar-' + String(width) + '.png')
+        try {
+          const shot = await captureShowcase(cdp, { spec: hintH, width, outPath: shotPath, cell: 'r5c1' })
+          report.showcase.push({ width, ...shot })
+          log('[shot] interactive-toolbar @ ' + String(width) + 'px — ' + JSON.stringify(shot.info))
+        } catch (err) {
+          log('[warn] showcase @ ' + String(width) + 'px — ' + (err && err.message ? err.message : String(err)))
+        }
+      }
+    }
+
+    // Sticky pin checks: latest card pins above the scrollport top, older card
+    // does not, and scroll back / 取消固定 / tap-board-to-return all behave.
+    let pinChecksPass = true
+    if (hintH) {
+      for (const width of [760, 420]) {
+        const expected = expectedFromRaw(hintH.raw)
+        const pin = await runPinTest(cdp, { spec: hintH, width })
+        const result = checkPin({ expected, pin, cdpErrors: pin.cdpErrors || [] })
+        report.pin.push({ width, result })
+        if (result.ok) {
+          log('[PASS] pin @ ' + String(width) + 'px / ' + result.id + (result.detail ? ' — ' + result.detail : ''))
+        } else {
+          pinChecksPass = false
+          report.failures.push('pin @ ' + String(width) + 'px / ' + result.id + ': ' + (result.errors[0] || ''))
+          log('[FAIL] pin @ ' + String(width) + 'px / ' + result.id + ' — ' + (result.detail || '') + '; ' + result.errors.length + ' problem(s)')
+          result.errors.slice(0, 16).forEach((e) => log('       ' + e))
+        }
+      }
+      // Desktop (emulated 1400×900): larger default panel, button drag, zoom, keyboard edit.
+      try {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false })
+        await sleep(240)
+        const expectedD = expectedFromRaw(hintH.raw)
+        const pinD = await runPinDesktopTest(cdp, { spec: hintH, width: 760 })
+        const resultD = checkPinDesktop({ expected: expectedD, pin: pinD, cdpErrors: pinD.cdpErrors || [] })
+        report.pin.push({ width: 'desktop', result: resultD })
+        if (resultD.ok) {
+          log('[PASS] pin @ desktop 1400×900 / ' + resultD.id + (resultD.detail ? ' — ' + resultD.detail : ''))
+        } else {
+          pinChecksPass = false
+          report.failures.push('pin @ desktop / ' + resultD.id + ': ' + (resultD.errors[0] || ''))
+          log('[FAIL] pin @ desktop 1400×900 / ' + resultD.id + ' — ' + (resultD.detail || '') + '; ' + resultD.errors.length + ' problem(s)')
+          resultD.errors.slice(0, 16).forEach((e) => log('       ' + e))
+        }
+      } catch (err) {
+        pinChecksPass = false
+        const msg = err && err.message ? err.message : String(err)
+        report.failures.push('pin @ desktop: ' + msg)
+        log('[FAIL] pin @ desktop 1400×900 — ' + msg)
+      } finally {
+        try { await cdp.send('Emulation.clearDeviceMetricsOverride') } catch { /* ignore */ }
+        await sleep(240)
+      }
+    }
+
+    // Right-sidebar editor checks: same interactive board component, narrow
+    // sidebar pane, live sync to /sudoku-board/sidebar, tags + error retry.
+    let sidebarChecksPass = true
+    try {
+      const seedCard = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'seed', 'current-board.json'), 'utf8'))
+      const seedExpected = expectedFromRaw(seedCard)
+      for (const width of [760, 420, 360]) {
+        const sb = await runSidebarTest(cdp, { card: seedCard, expected: seedExpected, width })
+        const result = checkSidebar({ expected: seedExpected, sidebar: sb, cdpErrors: sb.cdpErrors || [] })
+        report.sidebar.push({ width, result })
+        if (result.ok) {
+          log('[PASS] sidebar @ ' + String(width) + 'px / ' + result.id + (result.detail ? ' — ' + result.detail : ''))
+        } else {
+          sidebarChecksPass = false
+          report.failures.push('sidebar @ ' + String(width) + 'px / ' + result.id + ': ' + (result.errors[0] || ''))
+          log('[FAIL] sidebar @ ' + String(width) + 'px / ' + result.id + ' — ' + (result.detail || '') + '; ' + result.errors.length + ' problem(s)')
+          result.errors.slice(0, 16).forEach((e) => log('       ' + e))
+        }
+      }
+      for (const width of [760, 420]) {
+        try {
+          const shotPath = path.join(outDir, 'sidebar-board-' + String(width) + '.png')
+          const shot = await captureSidebarShowcase(cdp, { card: seedCard, width, outPath: shotPath })
+          report.showcase.push({ kind: 'sidebar', width, ...shot })
+          log('[shot] sidebar-board @ ' + String(width) + 'px — ' + JSON.stringify(shot.info))
+        } catch (err) {
+          log('[warn] sidebar showcase @ ' + String(width) + 'px — ' + (err && err.message ? err.message : String(err)))
+        }
+      }
+    } catch (err) {
+      sidebarChecksPass = false
+      report.failures.push('sidebar checks: ' + (err && err.message ? err.message : String(err)))
+      log('[FAIL] sidebar checks — ' + (err && err.message ? err.message : String(err)))
+    }
+
+    if (hintH) {
+      for (const width of [760, 420]) {
+        const shotPath = path.join(outDir, 'pinned-board-' + String(width) + '.png')
+        try {
+          const shot = await capturePinShowcase(cdp, { spec: hintH, width, outPath: shotPath })
+          report.showcase.push({ kind: 'pin', width, ...shot })
+          log('[shot] pinned-board @ ' + String(width) + 'px — ' + JSON.stringify(shot.info))
+        } catch (err) {
+          log('[warn] pin showcase @ ' + String(width) + 'px — ' + (err && err.message ? err.message : String(err)))
+        }
+        try {
+          const miniPath = path.join(outDir, 'pinned-board-mini-' + String(width) + '.png')
+          const miniShot = await capturePinMiniShowcase(cdp, { spec: hintH, width, outPath: miniPath })
+          report.showcase.push({ kind: 'pin-mini', width, ...miniShot })
+          log('[shot] pinned-board-mini @ ' + String(width) + 'px — ' + JSON.stringify(miniShot.info))
+        } catch (err) {
+          log('[warn] pin mini showcase @ ' + String(width) + 'px — ' + (err && err.message ? err.message : String(err)))
+        }
+        if (width === 420) {
+          try {
+            const editPath = path.join(outDir, 'pinned-board-edit-' + String(width) + '.png')
+            const editShot = await capturePinEditShowcase(cdp, { spec: hintH, width, outPath: editPath })
+            report.showcase.push({ kind: 'pin-edit', width, ...editShot })
+            log('[shot] pinned-board-edit @ ' + String(width) + 'px — ' + JSON.stringify(editShot.info))
+          } catch (err) {
+            log('[warn] pin edit showcase @ ' + String(width) + 'px — ' + (err && err.message ? err.message : String(err)))
+          }
+        }
+      }
+    }
+
+    const allChecksPass = report.runs.every((r) => r.ok && r.checks.every((c) => c.ok)) && pinChecksPass && sidebarChecksPass
+    exitCode = selfTest.ok && allChecksPass && report.runs.length > 0 ? 0 : 1
+    report.ok = exitCode === 0
+
+    log('')
+    const checkCount = report.runs.reduce((n, r) => n + r.checks.length, 0)
+    const passCount = report.runs.reduce((n, r) => n + r.checks.filter((c) => c.ok).length, 0)
+    const shotCount = report.runs.filter((r) => r.screenshot).length
+    const pinPass = report.pin.filter((x) => x.result && x.result.ok).length
+    const pinTotal = report.pin.length
+    const sidebarPass = report.sidebar.filter((x) => x.result && x.result.ok).length
+    const sidebarTotal = report.sidebar.length
+    if (exitCode === 0) {
+      log('PASS: ' + String(report.runs.length) + ' runs, ' + String(checkCount) + ' checks, ' + String(shotCount) + ' screenshots, ' + String(pinPass) + '/' + String(pinTotal) + ' pin checks, ' + String(sidebarPass) + '/' + String(sidebarTotal) + ' sidebar checks → ' + outDir)
+    } else {
+      log('FAIL: ' + String(report.failures.length) + ' failure(s) across ' + String(report.runs.length) + ' runs (' + String(passCount) + '/' + String(checkCount) + ' checks passed, ' + String(pinPass) + '/' + String(pinTotal) + ' pin checks, ' + String(sidebarPass) + '/' + String(sidebarTotal) + ' sidebar checks); screenshots → ' + outDir)
+      report.failures.slice(0, 30).forEach((f) => log('[FAIL] ' + f))
+    }
+  } catch (err) {
+    const msg = err && err.message ? err.message : String(err)
+    report.failures.push('setup: ' + msg)
+    report.ok = false
+    log('[FAIL] setup: ' + msg)
+    exitCode = 1
+  } finally {
+    await cleanup()
+    if (opts.keep) {
+      const kept = []
+      if (tmpRoot) kept.push('harness=' + tmpRoot)
+      if (profileDir) kept.push('profile=' + profileDir)
+      if (kept.length) log('[keep] ' + kept.join('  '))
+    }
+  }
+
+  if (JSON_OUT) {
+    console.log(JSON.stringify(report, null, 2))
+  }
+  return exitCode
+}
+
+main().then((code) => {
+  process.exitCode = typeof code === 'number' ? code : 1
+}).catch((err) => {
+  console.error('[FAIL] uncaught: ' + (err && err.stack ? err.stack : String(err)))
+  process.exitCode = 1
+})

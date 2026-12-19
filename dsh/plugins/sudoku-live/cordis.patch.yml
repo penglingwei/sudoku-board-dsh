@@ -1,0 +1,8 @@
+# DEPRECATED / disabled: the right sidebar is now the interactive sudoku-board
+# editor via sudoku-board's client. Kept for reference only; do not enable while
+# sudoku-board registers the same 'sudoku-live' tab id/kind.
+# Host half served the local sudoku.coach mirror + state bridge + read-only
+# sudoku_live tool; the Client half registered the right-sidebar tab.
+- insert:
+    - id: sudoku-live
+      name: sudoku-live

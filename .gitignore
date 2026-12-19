@@ -1,0 +1,10 @@
+# local browser/session state
+.browser/
+# deps / caches
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+# retired sudoku-live static site mirror (third-party assets; source/plugin docs stay)
+dsh/plugins/sudoku-live/public/

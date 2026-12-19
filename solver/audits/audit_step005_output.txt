@@ -1,0 +1,15 @@
+solver/audits/audit_step005.py -- observed run log (2026-12-19 12:24-12:36, engine c42801f2)
+Reduced premise: Latin + 9 regions of 9 cells each containing 1..9 once, 4-connected
+(rank encoding) + accepted G0 8-cell group as region 0 + 8 primary clues only
+(right r6=14, right r7=11, bottom c6=17, bottom c8=11, bottom c9=9, right r8=19,
+right r9=16, bottom c7=25).  No other groups, clues, second clues, or answer.
+
+  (i)   premise AND r5c7 not in G   -> unsat   (136.65s)   [main claim: UNSAT]
+  (ii)  premise AND r5c7 in G        -> unknown (240.46s; Z3 model search timed out;
+                                        non-vacuity shown constructively: published
+                                        solution+partition satisfies the premise)
+  branches (iii)-(ix) not run: too slow; branch analysis verified by hand
+  (audit JSON) + rule_engine Z3 on state v5 (state AND not-claim UNSAT, 5.47s).
+
+Conclusion: the reduced-premise Z3 check confirms the claim (i); verdict also rests
+on the line-checked proof + rule_engine's state-v5 Z3 check, not only on this script.

@@ -1,0 +1,126 @@
+{
+  "step": 3,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:07:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-003.json",
+    "sha256": "517cbf19bad9c479e188cfe47064d3379c4e2a400d3b7096462f06cabeb50bec"
+  },
+  "based_on_check": {
+    "declared": {"state_version": 3, "accepted_steps": 2},
+    "actual_state": {"path": "solver/state.json", "version": 3, "accepted_steps": [1, 2], "values": "r7c1=1 only", "borders": [["r7c1", "r7c2"]], "same_region": "27 pairs = chains of the 9 accepted step-002 groups (DSU closure = 9 groups, 36 cells)", "regions": {}},
+    "matches": true,
+    "evidence": "rule_engine.py check step-003 --state solver/state.json -> based_on.ok=true, issues=[]; state v3 is exactly apply(step-001)+apply(step-002) (auditor dry-run reproduction identical)."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "digit",
+      "cell": "r1c3",
+      "value": 3,
+      "valid": true,
+      "status": "entailed",
+      "reason": "Independent verification of the contradiction proof + Z3 on the proof's reduced premise set. Assume r1c3 in A. (1) top c3=3: r1c3,r2c3 in A; if r3c3 in A the run has >=3 A-cells, distinct positive digits, sum >= 1+2+3 = 6 > 3; so r3c3 not in A and run={r1c3,r2c3}, r1c3+r2c3=3, {r1c3,r2c3}={1,2}. (2) left r3=11 with r3c1,r3c2 in A and r3c3 not in A gives r3c1+r3c2=11. (3) A has 9 cells and digits 1..9 sum 45; the 8 known A-cells (7 group + r1c3) sum 45-z where z is the unique 9th cell. (4) left r1=11: run contains r1c1,r1c2,r1c3; it continues into r1c4 iff r1c4 in A iff z=r1c4 (r1c4 not among the 8 and only z is extra); if z=r1c4 then r1c5 not in A (A full) so the run is exactly 4 cells. Hence r1c1+r1c2+r1c3 = 11 - z*[z=r1c4]. Identically left r2=23 gives r2c1+r2c2+r2c3 = 23 - z*[z=r2c4]. (5) 8-cell sum = 45 - z*([z=r1c4]+[z=r2c4]); comparing with 45-z and z != 0 gives 1 = [z=r1c4]+[z=r2c4], i.e. z is exactly one of r1c4, r2c4. (6) top c1=20 and top c2=19: since z is r1c4 or r2c4, r4c1 and r4c2 are not in A, so runs are 3 cells each: r1c1+r2c1+r3c1=20, r1c2+r2c2+r3c2=19. (7) 8-cell sum = 20+19+(r1c3+r2c3=3) = 42 = 45-z, so z=3. (8) If z=r1c4: r2c4 not in A, so top c4=8's run is only {r1c4}, whose digit is z=3 != 8, contradiction. (9) If z=r2c4: A is full so r2c5 not in A; left r2 run is r2c1..r2c4, sum 23; r2c4=3 and r2c3 in {1,2}, so r2c1+r2c2 = 20-r2c3 in {18,19}, but two distinct row-2 digits sum to at most 9+8=17, contradiction. (10) Both z-cases impossible, so r1c3 not in A. Then top c3=3's run: r2c3 in A, r1c3 not in A, adjacent => border r1c3|r2c3, run is only {r1c3}, so r1c3=3. Independently Z3-checked on the reduced premise set (Latin + 9 regions of size 9 / digits 1-9 + A group + ONLY the 7 primary clues the proof uses: top c3=3, left r3=11, left r1=11, left r2=23, top c1=20, top c2=19, top c4=8; no connectivity, no other group, no other clue, no answer): premise AND (r1c3 != 3) is UNSAT (5.7s). See solver/audits/audit_step003.py."
+    },
+    {
+      "index": 1,
+      "kind": "border",
+      "cells": ["r1c2", "r1c3"],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r1c2 belongs to the accepted A group (step-002), r1c3 is proved not in A (and not in the A region). r1c2 and r1c3 are adjacent (same row); two adjacent cells in different regions are separated by a region border, hence border r1c2|r1c3. Z3 on the reduced premise set: premise AND (region(r1c2)==region(r1c3)) is UNSAT (8.8s). No connectivity/oracle used."
+    },
+    {
+      "index": 2,
+      "kind": "border",
+      "cells": ["r1c3", "r2c3"],
+      "valid": true,
+      "status": "entailed",
+      "reason": "r2c3 belongs to the accepted A group; r1c3 is not in A; they are vertically adjacent => border r1c3|r2c3. Also this is exactly why the top c3=3 first run stops after one cell. Z3 on the reduced premise set: premise AND (region(r1c3)==region(r2c3)) is UNSAT (6.0s)."
+    }
+  ],
+  "entailment": {
+    "kind": "local proof by contradiction (complete case analysis), independently re-checked by Z3 on the proof's reduced premise set",
+    "premises_used": [
+      "Latin square: rows/columns have distinct digits (used for: r1c3,r2c3,r3c3 distinct in (1); r2c1,r2c2 distinct in (9); the sum bounds 1+2+3 and 9+8).",
+      "Region rules: 9 regions of 9 cells, each containing 1-9 once => A has exactly 9 cells, its digits are 1..9, sum 45, distinct.",
+      "Primary clue definition (first run from edge to first border, start included, cell after border excluded) and the 7 clue values: top c3=3, left r3=11, left r1=11, left r2=23, top c1=20, top c2=19, top c4=8.",
+      "Accepted step-002 fact: the 7 cells of group A are in one region."
+    ],
+    "premises_NOT_used": [
+      "connectivity (4-adjacency) of regions — NOT used anywhere",
+      "the other 8 accepted same-region groups (C, C2, B2, E1, E2, G, L1, I1) and the 5 derived-but-unwritten groups",
+      "the other 29 primary clues and all 4 second clues",
+      "API solution / published region partition"
+    ],
+    "oracle_used": false,
+    "reduced-premise Z3 check": {
+      "script": "solver/audits/audit_step003.py",
+      "model": "Latin rows/cols + 9 regions (size 9, digits 1-9 each) + A group 7 cells = region label 0 + 7 primary clues only; no connectivity; no other group; no other clue; no solution",
+      "results": {
+        "premise AND r1c3 in A": "unsat (13.2s)",
+        "premise AND r1c3 != 3": "unsat (5.7s)",
+        "premise AND R(r1c2)==R(r1c3)": "unsat (8.8s)",
+        "premise AND R(r1c3)==R(r2c3)": "unsat (6.0s)",
+        "premise AND r1c3 in A AND r3c3 in A": "unsat (0.8s) [step (1)]",
+        "premise AND r1c3 in A AND r1c3+r2c3 != 3": "unsat (0.0s) [step (1)]",
+        "premise AND r1c3 in A AND r3c1+r3c2 != 11": "unsat (0.0s) [step (2)]",
+        "premise AND r1c3 in A AND r1c1+r2c1+r3c1 != 20": "unsat (4.1s) [step (6)]"
+      },
+      "non_vacuous": "The reduced premise set is satisfiable: the published solution + published partition satisfies all 7 clues and puts the A group in region A (direct check in audit_step003.py), and r1c3 not in A is consistent with it. So the UNSATs prove entailment, not an inconsistent premise."
+    },
+    "not_merely_consistent": "Every claim is UNSAT-entailed both by the hand proof and on the reduced premise set; the proof's arithmetic is independently reproduced step by step."
+  },
+  "reasoning_audit": {
+    "step_by_step": [
+      "Step (1): if r3c3 in A, r1c3,r2c3,r3c3 are three distinct positive digits on one line in one region => run >=3 cells, sum >= 6 > 3. Hence r3c3 not in A, run = {r1c3,r2c3}, sum 3, {r1c3,r2c3}={1,2}. Sound.",
+      "Step (2): left r3 run = {r3c1,r3c2} because r3c1,r3c2 in A and r3c3 not in A; sum 11. Sound.",
+      "Step (3): A has 9 cells and digits 1-9 sum 45; the 8 cells (7 A-group + r1c3) are 8 distinct cells of A; let z be the 9th cell; their digit sum is 45-z. Sound.",
+      "Step (4): left r1=11 run contains r1c1,r1c2,r1c3; it reaches r1c4 iff r1c4 in A; since the 8 known cells are rows 1-3 cols 1-3 and the only extra A-cell is z, r1c4 in A iff z=r1c4 (r1c4 is not among the 8). If z=r1c4, A is full so r1c5 not in A and the run is exactly 4 cells; the step writes r1c1+r1c2+r1c3 = 11 - z*[z=r1c4]. This biconditional is valid and needs nothing else about r1c4. Same for left r2=23 (r2c4 not among the 8; r2c5 not in A when z=r2c4). Sound; checked by Z3 (i)/(ii).",
+      "Step (5): 8-cell sum = [11 - z I(z=r1c4)] + [23 - z I(z=r2c4)] + 11 = 45 - z(I1+I2); equal to 45-z => 1 = I1+I2 (z != 0) => exactly one of z=r1c4, z=r2c4. Sound (z is a cell; indicators are mutually exclusive since r1c4 != r2c4).",
+      "Step (6): z in {r1c4, r2c4} => r4c1 and r4c2 are not in A (they are not among the 8 cells nor z), so top c1/c2 runs stop after 3 cells: sums 20 and 19. Sound.",
+      "Step (7): 8-cell sum = (r1c1+r2c1+r3c1)+(r1c2+r2c2+r3c2)+(r1c3+r2c3) = 20+19+3 = 42 = 45-z => z=3. Sound.",
+      "Step (8): z=r1c4 => digit(r1c4)=z=3 and r2c4 not in A; top c4=8 run is {r1c4}, sum 3 != 8. Sound.",
+      "Step (9): z=r2c4 => digit(r2c4)=3, A full => r2c5 not in A; left r2 run = r2c1..r2c4 sums 23; r2c3 in {1,2}; r2c1+r2c2 = 23-3-r2c3 in {18,19}; two distinct row-2 digits sum <= 9+8 = 17. Contradiction. Sound.",
+      "Step (10): both z-cases impossible => r1c3 not in A. Sound and exhaustive (only two z-cases after (5)).",
+      "Conclusion: r2c3 in A, r1c3 not in A, adjacent => border r1c3|r2c3 => top c3=3 run is {r1c3} => r1c3=3; and r1c2 in A, r1c3 not in A, adjacent => border r1c2|r1c3. Sound."
+    ],
+    "hidden_premises": "None found. In particular no use of 'an unknown region cannot contain digit d' (the only digit-set constraints used are A's own 1-9/45 and row/column distinctness); no use of connectivity; no use of the unique answer; no use of other accepted groups or clues.",
+    "circularity": "None: the proof assumes only r1c3 in A for contradiction and derives contradiction from clues/rules; no claim is used to prove itself.",
+    "branch_exhaustion": "After step (5) z is exactly one of r1c4 or r2c4; steps (8) and (9) refute both. The earlier run-length branches (r3c3 in A or not; r1c4 in A or not; r2c4 in A or not) are all resolved by iff reasoning. Exhaustive.",
+    "z_notation": "The step reuses z for both the 9th cell and its digit value; because z is a cell with digit z, expressions like 'r1c4 in A iff z=r1c4' and '45-z' are consistent. No ambiguity affects validity.",
+    "uses_only_accepted_step002_facts": "Yes for the accepted state part: only the A group (7 cells). Step-002's other 8 groups are not needed; the 5 omitted groups are not needed."
+  },
+  "advances": true,
+  "progress": "State v3 has r7c1=1, border r7c1|r7c2, and the 9 step-002 same-region groups; r1c3 is unfixed and none of the two borders exists. This step adds: digit r1c3=3 (new fixed digit; with Latin it also excludes 3 from row 1 / column 3 for later steps) and two new borders r1c2|r1c3, r1c3|r2c3 (equivalently different_region pairs). Both are new facts not present/derivable from step-001 alone and not restatements of step-002; strictly advances. No conflict with state v3: r1c3 is in none of the 9 accepted same-region groups, r1c2 and r2c3 are in the A group while r1c3 is proved outside it; the borders are disjoint from and consistent with the accepted r7c1|r7c2 border and all accepted same-region relations.",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": ["F r1c3=3", "B r1c2|r1c3 r1c3|r2c3"],
+    "syntax": "F <cell>=<digit> and B <edge> ... valid per PROTOCOL and the lead's sudoku-coach SKILL; both edges connect orthogonally adjacent cells (r1c2-r1c3 same row; r1c3-r2c3 same column).",
+    "coverage": {"digit_claims": 1, "digit_ops": 1, "border_claims": 2, "border_ops": 2, "missing": [], "extra": []},
+    "consistent_with_claims": true,
+    "rule_engine_check": "rule_engine.py check step-003 -> ui_ops.ok=true, errors=[], normalized ops = ['F r1c3=3', 'B r1c2|r1c3 r1c3|r2c3']."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-003.json --state solver/state.json (v3)",
+    "result": {"ok": true, "entailed": true, "violations": [], "warnings": [], "claims": "3/3 entailed (Z3: state AND not-claim UNSAT)", "ui_ops_ok": true, "advances": {"new_values": [["r1c3", 3]], "new_borders": [["r1c2", "r1c3"], ["r1c3", "r2c3"]]}, "based_on_ok": true, "time_s": 5.79},
+    "note": "rule_engine has no local rule for this contradiction; it uses the Z3 fallback. The auditor's independent proof and reduced-premise Z3 checks stand on their own."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "r1c3": 3,
+    "regions": {"r1c2": "A", "r1c3": "B", "r2c3": "A"},
+    "digit_matches": true,
+    "border_r1c2_r1c3_matches": true,
+    "border_r1c3_r2c3_matches": true,
+    "matches_unique_solution": true,
+    "note_on_A": "In the unique partition the A group is a subset of the A region; the proof's 'region A' is the region containing the group; the conclusion r1c3 not in A is consistent with r1c3 being in region B."
+  },
+  "notes": [
+    "The proof is unusually robust: verified UNSAT on a reduced premise set with only 7 of 40 clues, only the A group, and no connectivity.",
+    "All three claims are independent of the 4 second clues and of the 5 step-002 groups that were not written as claims.",
+    "No conflict with the 3x3-box-free Latin rule; no reliance on the published answer."
+  ]
+}

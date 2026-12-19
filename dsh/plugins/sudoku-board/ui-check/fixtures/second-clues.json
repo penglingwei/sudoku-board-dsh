@@ -1,0 +1,139 @@
+{
+  "id": "Demo_2",
+  "title": "第二层提示 · 热区主提示",
+  "subtitle": "覆盖 clues 第二层提示、hot 主提示、regions 自动边界 + 显式边界叠加，以及 640px 卡片宽度",
+  "alt": "Demo_2 提示盘面示例：四周主提示与第二层提示，regions 3×3 区域边界叠加显式边界",
+  "width": 640,
+  "fills": "........p/........p/........p/.......ee/.......ee/........./yy......./yy......./y........",
+  "values": {
+    "r1c1": 5,
+    "r2c4": 3,
+    "r3c8": 7,
+    "r4c2": 9,
+    "r5c5": 1,
+    "r6c9": 4
+  },
+  "new": {
+    "r7c3": 8,
+    "r8c6": 2
+  },
+  "candidates": {
+    "r2c2": "12",
+    "r3c3": "3469",
+    "r4c6": "357",
+    "r5c7": "29",
+    "r6c5": "268",
+    "r8c9": "17"
+  },
+  "regions": "AAABBBCCC/AAABBBCCC/AAABBBCCC/DDDEEEFFF/DDDEEEFFF/DDDEEEFFF/GGGHHHIII/GGGHHHIII/GGGHHHIII",
+  "borders": "r1c1|r1c2 r1c1|r2c1 r5c4|r5c5 r5c5|r6c5",
+  "borderColor": "green",
+  "frames": [
+    {
+      "cells": "r2c2,r2c3,r3c2,r3c3",
+      "color": "#6a46c4",
+      "inset": 6
+    },
+    {
+      "cells": "r6c4,r6c5",
+      "color": "blue"
+    }
+  ],
+  "clues": {
+    "top": [
+      12,
+      19,
+      28,
+      7,
+      15,
+      9,
+      21,
+      3,
+      18
+    ],
+    "right": [
+      0,
+      14,
+      6,
+      22,
+      11,
+      19,
+      5,
+      16,
+      8
+    ],
+    "bottom": [
+      9,
+      17,
+      0,
+      13,
+      24,
+      6,
+      11,
+      20,
+      4
+    ],
+    "left": [
+      8,
+      21,
+      14,
+      0,
+      10,
+      17,
+      23,
+      5,
+      12
+    ],
+    "second": {
+      "top": {
+        "2": 12,
+        "8": 33
+      },
+      "right": {
+        "3": 19
+      },
+      "bottom": {
+        "9": 4,
+        "4": 27
+      },
+      "left": {
+        "6": 17,
+        "1": 9
+      }
+    },
+    "hot": [
+      "top3",
+      "top8",
+      "right3",
+      "bottom9",
+      "left1",
+      "left6"
+    ]
+  },
+  "legend": [
+    {
+      "color": "#e5dcf8",
+      "label": "紫 = C 区色块"
+    },
+    {
+      "color": "#e4e8ec",
+      "label": "灰 = F 区色块"
+    },
+    {
+      "color": "#fbf5bd",
+      "label": "黄 = G 区色块"
+    },
+    {
+      "line": "#1c8a57",
+      "label": "绿粗线 = regions 自动边界 + 显式边界"
+    },
+    {
+      "outline": "#6a46c4",
+      "label": "紫框 = 关键候选区（inset 6）"
+    }
+  ],
+  "notes": [
+    "验证第二层提示、hot 主提示、regions 自动边界与显式边界叠加。",
+    "0/null 的主提示不绘制；second 第二层提示不参与 hot 着色。"
+  ]
+}

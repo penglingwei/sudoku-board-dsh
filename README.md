@@ -1,0 +1,294 @@
+# MaEw《Double-Stuffed Crust #1》研究：规则 + 极简操作 skill
+
+对象：<https://sudoku.coach/zh-cn/s/MaEw>（作者 Kaylee，难度 5/10，混沌数独）。
+本仓库同时交付两条线：
+
+1. **逻辑线**：规则机器 + 单步推演 + 独立审计三角色；规则形式化、40 个外圈提示核对、区域划分/唯一性；8 步初始推演全部独立审计通过（state v9）。
+2. **交互线**：一个可加载的 skill `sudoku-coach` + 4 个核心命令（`F` 填数、`C` 填候选、`K` 画格子颜色、`B` 画边界），把整盘落盘/着色/画 55 条区域边界压成几行命令；已在真实页面完整跑通。
+
+演示效果：![MaEw final board](artifacts/MaEw-final.png)（`artifacts/MaEw-final.png`）
+
+---
+
+## 0. 一句话结论
+
+- **网站只校验拉丁方阵**（行/列 1–9；无 3×3 宫）。本题盘面**没有任何预填数**；外圈 40 个数字是 `cosmeticText` 装饰文本，网站不校验区域、不校验和值。真正的规则（9 个 4-连通 9 格区域各含 1–9 + 外圈和值）要解题者自己推、自己画。
+- 外圈主提示 = 从边缘相邻格到**第一道区域边界**的连续格之和；4 个第二提示 = 到**第二道边界**的累计和（=第一段+第二段），不是只算第二段。
+- 在「固定 API 解 + 区域连通」下，区域划分唯一（A–I）；若**不要求连通**，区域划分不唯一，所以连通性是关键约定（题目文字只说 "irregular 9 celled regions"，未显式写 connected）。
+- 初始状态即可严格推出的第一步：left r7 主提示 = 1 ⇒ `r7c1=1` 且 `r7c1|r7c2` 是区域边界（step-001，auditor 独立 accept）。
+- 到收尾时：**step-001..008 全部经 logic-auditor 独立 accept 并由规则机 apply**（state v9）：3 个确定数字、14 条已证边界、9 个同区组、G 完整区域、G 内 8 格 32 项候选删除 + 8 格工作候选；每步都有局部证明（step-005 显式声明连通性），不拿答案当前提。
+- 4 个核心命令 + 网格/区域图写法：整盘填解、81 格着色、55 条区域边界各 1 条命令；完整演示约 280 字符命令。页面细节（cookie/开始/多面板/toggle/双击/拖拽）全部封装在脚本里。
+
+> 两线已打通：accepted step 的 `ui_ops`（`F/C/K/B`）与 skill 命令同语法；已把 step-001..008 的 `ui_ops` 依次在真实页面执行并读回校验（`artifacts/MaEw-accepted-steps.png`）。
+
+---
+
+## 1. 逻辑线
+
+### 1.1 规则形式化
+
+| 项 | 规则 | 网站是否强制 |
+|---|---|---|
+| 拉丁方阵 | 每行、每列 1–9 各一次；**无 3×3 宫**（`regions: []`） | ✅ 强制（基础规则只显示「拉丁方阵」；无预填数） |
+| 区域 | 9 个区域，每区 9 格，每区 1–9 各一次；区域布局未知；标准约定 4-连通 | ❌ 不编码/不校验（`regions` 为空） |
+| 外圈主提示 | 从边缘相邻格沿行/列向内，到第一道区域边界的连续格和（含起点，不含边界后） | ❌ 仅 `cosmeticText` 绘制，不校验 |
+| 第二提示（仅 4 个） | 从同一相邻格累计到第二道边界的和（第一段+第二段） | ❌ 同上 |
+
+- 外圈提示数组：top `[20,19,3,8,7,11,12,13,20]`（第二 c6=28）；right `[12,17,8,5,9,14,11,19,16]`（第二 r7=16）；bottom `[10,9,26,17,11,17,25,11,9]`（第二 c1=25）；left `[11,23,11,14,9,10,1,13,14]`（第二 r6=17）。
+- 第二提示语义排他核对：top c6=28=11+16（只算第二段 17≠28，多含一格 34≠28）；其余 3 个同理。
+- 关键引理（step-002）：首段在同一行/列，数字互异 ⇒ k 格最大和 9/17/24/30；故主提示 >9 ⇒ 首段≥2 格；>17 ⇒ ≥3；>24 ⇒ ≥4。这给出不依赖答案的初始强推进入口。
+
+### 1.2 区域与解（固定 API 解时）
+
+区域唯一划分（A–I）：
+
+```
+A A B B B B C C C
+A A A A A B C C C
+A A D D B B C E C
+D D D B B F E E C
+D F F F F F G E E
+D D H F F F G E E
+D H H I I I G E E
+H H H I I I G G G
+H H H I I I G G G
+```
+
+解：
+
+```
+563874291
+891235746
+746592318
+374619825
+925487163
+287361459
+138926574
+652148937
+419753682
+```
+
+40 个提示逐条核对（首段长/数字和、第二提示到第二边界长度）见 `.agents/skills/sudoku-coach/references/MaEw-rules.md`。已知解仅作 oracle/sanity check，逻辑推演不得以它为前提；规则机默认模式不读它，`--oracle` 独立输出。
+
+### 1.3 唯一性现状
+
+- **oracle 层（固定已知解）**：固定解 + 连通时区域划分唯一（`analysis/solve_regions.py`；auditor 独立 Z3/精确覆盖复核；`rule_engine --deep` base_unique=true）；固定给定划分时数字解唯一（`auditor/fixed_region_digits.py`）；去掉连通时至少 5 个不同划分（`solver/audits/no_connectivity_counterexamples.json`）⇒ 连通性是关键前提。**这一层不能当作初始推演前提。**
+- **初始状态层（不用答案，auditor `audit_full.py` 独立全模型 + rule_engine v1/v2 `--deep`）**：拉丁 + 9 个 4-连通区域 + 40 提示下，**整题解唯一** `(X,R) = (已知解, 给定划分)`；去掉连通则不唯一：存在另一组成立解，22 格数字不同（`solver/audits/no_connectivity_alt_solution.json`）。连通性约定与反例已在 `solver/reports/audit.md` 披露。
+
+### 1.4 三角色与已接受推演
+
+| 角色 | 文件 | 职责 |
+|---|---|---|
+| **rule-engine**（规则机器） | `solver/rule_engine.py`、`solver/state.json`、`solver/reports/rule-engine.md` | `init` / `validate-state` / `check <step>` / `apply`；默认局部证明→Z3 fallback，`--deep` 完整模型，`--oracle` 只做已知解对照；校验 40 提示/区域/同区/边界/候选/UI ops |
+| **deduction-agent**（逻辑推演） | `solver/steps/step-NNN.json`、`solver/reports/deduction.md` | 一次一步；claims（digit/same_region/different_region/border/candidate_elim/candidate_mark）+ reasoning + ui_ops；不用答案作前提 |
+| **logic-auditor**（逻辑校验） | `solver/audits/step-NNN.json`、`solver/reports/audit.md` | 独立证明/反例；判 entailed/valid、advances、是否循环/偷用答案；审规则机实现 |
+
+**全部 8 步均已 `auditor verdict=accept` + rule-engine `apply`（state v9 / accepted=[1..8]）**：
+
+| step | 结论 | ui_ops（已落页面） | 依赖/备注 |
+|---|---|---|---|
+| 001 | `r7c1=1`；`border r7c1\|r7c2` | `F r7c1=1`；`B r7c1\|r7c2` | left r7=1 ⇒ 首段单格 1。无连通/无答案。 |
+| 002 | 9 组同区：A(7)=blue、C(5)=magenta、C2(2)=purple、B2(2)=green、E1(2)=grey、E2(2)=lime、G(8)=orange、L1(4)=yellow、I1(4)=red | `K <color>=<9 组>` | 首段互异上界引理（>9⇒≥2 格、>17⇒≥3、>24⇒≥4）。另 5 组 D1/D2/I2a/I2b/I2c 同理由引理成立，但 9 色已满，本步不写 claims/不着色（≠异区）。 |
+| 003 | `r1c3=3`；`border r1c2\|r1c3`、`border r1c3\|r2c3` | `F r1c3=3`；`B r1c2\|r1c3 r1c3\|r2c3` | 反证 r1c3∈A + A 组 7 格/区域和 45/首段边界。无连通/无答案。 |
+| 004 | A 扩为 8 格（+`r2c4`）同区 | `K blue=r2c4,r2c3,r2c2,r1c2,r1c1,r2c1,r3c1,r3c2` | 反证 r2c4∉A；A 满 9 格（+r3c3,r3c4? 见 step reasoning）。无连通/无答案。 |
+| 005 | G 完整 9 格区域：`r5c7,r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9` | `K orange=r5c7,...` | **显式使用连通性**（第 9 格必须 4-邻接 G0）+ 提示和方程。state `regions.orange`。 |
+| 006 | G 的 11 条外边界（总边界 3→14） | 一条 `B r4c7\|r5c7 r5c6\|r5c7 ... r9c6\|r9c7` | 完整区域直接推出；rule-engine `local-region` entailed，无需 Z3。 |
+| 007 | `r7c7=5` | `F r7c7=5` | 右 r7 主 11（E2 首段 2 格）+ 第二 16（G 内 r7c7 单格第二段）⇒ 16−11=5。 |
+| 008 | 8 条 `candidate_elim`（32 格-数字）+ 8 条 `candidate_mark`（UI 工作候选） | `C r5c7=1234 r6c7=1234 r8c7=6789 r9c7=6789 r8c9=123678 r9c9=123678 r8c8=234789 r9c8=234789` | G 内 4 配对和 5/9/11/15 ⇒ 仅 3 种配对；candidate_elim 由 Z3 entailed；C/mark 是 UI-only，不宣称必然。 |
+
+> 颜色限制说明：页面只有 9 个有效区域色（+白）。为避免「同色 = 同区」被误读，step-002 没给全部 14 组着色，而是 9 组 ≤9 色、其余仅逻辑说明。若需要全 14 组 claims，可放宽 rule-engine 的 ui_ops coverage（当前要求每条 same_region 有 K 覆盖；见 `solver/reports/rule-engine.md`）。
+>
+> 后续可继续（尚未落盘，deduction 已探针 entailed、留作报告）：A 完整 9 格 + `r1c4=8`/`r1c5=7` 等；B/C/D/E/F/H/I 各区域等。
+
+---
+
+## 2. 交互线：skill 与命令
+
+### 2.1 Skill 位置
+
+- `.agents/skills/sudoku-coach/SKILL.md`（已进入本会话 skill 目录，可用 `skill` 工具加载）
+- 脚本：`.agents/skills/sudoku-coach/scripts/sudoku.mjs`
+- 参考：`references/interaction.md`（实现/状态/坑）、`references/static-analysis.md`（源码级静态逆向）、`references/MaEw-rules.md`（规则/区域/提示核对）
+- 示例：`examples/MaEw.commands`、`examples/MaEw.sh`
+- 产物：`artifacts/MaEw-final.png`、`artifacts/MaEw-state.json`
+
+### 2.2 四个核心命令 + 三个辅助
+
+```bash
+S=.agents/skills/sudoku-coach/scripts/sudoku.mjs
+node $S I            # 初始化/接管页面：cookie、欢迎、开始、切多面板；幂等
+node $S R            # 读盘：D 9行 / C 候选 / K 颜色 / B 边界数
+node $S F r7c1=1     # 填数（也支持整盘 grid）
+node $S C r1c1=129   # 填候选（exact set；空=清除）
+node $S K blue=r1c1  # 格子颜色（exact 单色；A..I 区域色别名）
+node $S B r7c1|r7c2  # 画边界（两相邻格的公共边）
+node $S X            # 清盘（出数/候选/颜色/线）
+```
+
+- 单字母 = 全称：`F=fill`、`C=cand`、`K=color`、`B=border`、`I=init`、`R=read`、`X=clear`。
+- 格坐标：`r1c1`..`r9c9` 或短写 `a1`..`i9`（`a`=第 1 列，`1`=第 1 行；`a1`=左上格）。
+- `F` 还支持整盘 grid：`F 563874291/891235746/...`（`.`/`0` 空）。
+- `K` 还支持区域图：`K AABBBBCCC/...`（`A..I` 映射到 9 色，`.`/`0` 清；整盘 exact）。
+- `B` 还支持区域图：`B AABBBBCCC/...`（自动算所有内部异区边，exact replace；MaEw=55 条）；`B clear` 清全部线。显式边为增量/幂等。
+- 所有命令 set 语义：先读状态，只对需变化的格/边动作；重跑安全。
+
+### 2.3 Token 简化（实测字符数）
+
+| 任务 | 传统逐格写法 | 本命令 | 字符数 |
+|---|---|---|---|
+| 整盘 81 格填解 | 81 × `rXcY=d` ≈ 650 字符 | `F 563.../891.../...` | ~91 |
+| 整盘 81 格区域着色 | 81 × 赋值或 9 组 cells ≈ 500+ | `K AAB.../...` | ~91 |
+| 55 条区域内部边界 | 55 × `rXcY\|rXcY` ≈ 660 字符 | `B AAB.../...` | ~91 |
+| 完整演示 | 数百次 UI 操作/长脚本 | `I`+`X`+`F`+`K`+`B`+`R` | **~280 字符** |
+| 单步：r7c1=1 + 边界 | 选格/面板/拖拽说明 | `F r7c1=1` + `B r7c1\|r7c2` | 8 + 11 |
+
+整盘演示（真实页面已跑通，输出见 `artifacts/`）：
+
+```bash
+node $S I
+node $S X
+node $S F 563874291/891235746/746592318/374619825/925487163/287361459/138926574/652148937/419753682
+node $S K AABBBBCCC/AAAAABCCC/AADDBBCEC/DDDBBFEEC/DFFFFFGEE/DDHFFFGEE/DHHIIIGEE/HHHIIIGGG/HHHIIIGGG
+node $S B AABBBBCCC/AAAAABCCC/AADDBBCEC/DDDBBFEEC/DFFFFFGEE/DDHFFFGEE/DHHIIIGEE/HHHIIIGGG/HHHIIIGGG
+node $S R
+# 输出：ok fill 81 / ok color 81 cells / ok border 55 edges / D 9行解、C:-、K: 81 cells（9色各9）、B: 55
+```
+
+### 2.4 交互实现要点（详见 references/interaction.md）
+
+- 盘面是 SVG；状态在 `window.jX3`（`jX3.jXs.jX4.jX4p`：cells / candidates `jX4z` / user colors `jX63` / lines `jXu4`）。坐标 = `.jX3r5` rect + `jX8c` + `jXkh`，每次命令实时读。
+- 选格必须真实鼠标事件；Shift+单击多选；面板按钮用 DOM click。快捷方式：
+  - `F` = 选格 → 点 `#jX14q` 对应数字（不用键盘数字路由，避开 `jXze` 歧义）；
+  - `C` = 选格 → 点 `#jX11o` 数字（exact set：按当前差集删/加；有出数报错）；
+  - `K` = 选格 → 清色按钮（索引 11）→ 目标色块；精确单色；
+  - `B` = 点 `#jX2sb` 第 2 个工具（lineCorners）→ 每段真实拖拽 → Escape；map 形式先「清空所有线」再画；同色 toggle 已用状态差分规避。
+- `multiPadLayout` 默认 false：必须菜单「切换到更多面板布局」；点「更多控制面板」只改 expandedControlGroups，不显示面板（已踩坑）。
+- `X` 走菜单「清空所有单元格」：清出数/候选/颜色/线，可撤销；不是重置计时/历史。
+- 颜色清色按钮（索引 11）有 <300ms 双击 → 清全盘颜色的坑：脚本只在选中格确有旧色时清色，且两次清色至少间隔 360ms；同格 300ms 内重击也做了 guard。
+- 网站不校验区域/提示：填完拉丁方阵/页面无报错≠规则通过；用逻辑线/审计校验。
+- 页面版本依赖：用 `jX3` 状态与 `#jX14q/#jX11o/#jX1cz/#jX2sb` 等 id；站点大改版可能失效，脚本会 `ERR:` 报错；`references/static-analysis.md` 记录源码依据。
+
+### 2.5 聊天可编辑卡片 + 三类 tag 快照 `sudoku-board`（DSH Web 插件）
+
+带标注的盘面不必以 PNG 或图片链接出现在回复里：`dsh/plugins/sudoku-board/` 把 `sudoku-board` Markdown 围栏里的紧凑 JSON 画成聊天里的原生盘面卡片；现在卡片**可直接在聊天里编辑**（填数 / 候选 / 颜色 / 边界），并可以把改后的盘面存成 Host 快照、插入三类 tag（记录 / 分析 / 提示）。消息正文仍是普通文本围栏；Client 半注册 `conversation.chat.markdown.fence`，Host 半提供快照存储、`sudoku_board` 工具与系统提示。
+
+**界面设计（保持简约）**
+- 静息态：`标题/副标题` → `元信息行`（`编号` + 可选 `已改` / `@tag` + `记录` `分析` `提示`；**状态摘要那行字已取消**，`summary` 仍保留在快照/Host/工具返回里）→ `盘面`；**没有常驻工具栏、弹窗、图例、notes**。
+- 工具栏只在 **focus / hover** 时出现（桌面移入或 Tab 聚焦；手机点盘面/格子）；失焦即收起、选中高亮一起消失。工具栏显示在**盘面下方**（不遮挡、不跳盘面），两行固定顺序：**上排是选项键（数字 1–9 / 上下左右方向 / 颜色九色），下排是功能键**（页签 `填数/候选/颜色/边界` + 选中格信息 + `恢复原盘`）。**默认工具是「候选」**，点空格后直接按上排 1–9 开关候选。
+- 单格选择：点格即选中（蓝框）；填数 1–9 / 清除；候选 1–9 开关 / 清空；颜色**始终九色** `blue/magenta/green/orange/yellow/red/purple/grey/lime` + `无色`（复用卡片 palette/fills 标签，自定义色作为第 10 个附加；不含白色）；边界选格后按 `上/右/下/左` 切换与邻格的边。填数清该格候选；`new` 格编辑后转普通数字；**不自动清理同行列区旧候选**（留给分析 tag 检查）。
+- **最新盘面自动置顶 + 收起/展开 + 拖动 + 缩放 + 浮层内直接编辑**：只有聊天 DOM 里最新一张 `[data-sb-card][data-sb-pin-eligible="true"]`，当盘面顶边随上滑越过聊天滚动区顶边时，以 `ReactDOM.createPortal(..., document.body)` + `position: fixed` + `z-index:2147483000` 挂到顶层（高于手机端 DSH whale 侧栏按钮 2147482999 / topbar / Modal 1000 / Toast 1100）；原位盘面隐藏占位、工具条隐藏。**右上角「数独 · MaEw」侧栏打开并可见时，聊天浮层默认关闭**（`localStorage['sudoku-board:sidebar-active']` 心跳 TTL 3.5s + `sudoku-board:sidebar-open-changed` 广播；侧栏关闭/隐藏后恢复置顶）；侧栏自己永不置顶。浮层右上角收起按钮/收起后的悬浮按钮**与手机端 DSH 侧边栏开关（`dsh-remote-web-ui` 的 whale 按钮）同款**：34×34、10px 圆角、平台底色、1px border-l2、`0 1px 6px rgba(0,0,0,.25)` 阴影、active 透明度 .72、20px 实心 `currentColor` 3×3 数独块图标（`icon.svg` 同步换成同主题 DSH 蓝渐变数独块 36×36）；**按钮放在浮层 wrapper 的精确 `top:0;right:0`，收起/展开是同一位置的同一枚按钮（位置逐像素相同，不跳）**；两按钮共用同一 class，测试逐项断言尺寸/圆角/背景/边框/阴影/颜色/图标一致。**收起按钮本身也能拖浮层**（拖动后 320ms 内 click 被抑制不误触收起）；**按钮和展开盘面都可按住自由拖动**到整个界面任意处（含 topbar 上方；与 whale 一致 3px 阈值、按钮夹在 4..vw-38/4..vh-38、Pointer Events、`touch-action:none`、`pointercancel` 不吞点击、松手 320ms 防误触）；两者共享右上角锚点并写入 `localStorage`（`sudoku-board:float-anchor:v1`）。**放大缩小**：底部 `− 100% +` 按钮（×/÷1.15）、滚轮/触控板 Ctrl 滚轮（×/÷1.12）、触摸双指捏合；以右上角按钮为锚点，倍率存 `sudoku-board:pin-zoom:v1`；手机默认紧凑（≤420px、高约可视区 46%），**电脑端（窗口宽 ≥1024）默认更大**（`max(原盘宽, 520)` 至 640px，并留出工具条高度）。**展开的浮层盘面可直接编辑，不再跳回原卡**：点格子 → 浮层内下方弹出同一工具条（选项在功能页签上方、默认候选、9 色+无色、边界、恢复原盘），改动更新同一 editor / 卡片 tag / 已改并写草稿；浮层底部直接放 `记录 / 分析 / 提示` 三个按钮（**无二级菜单**），可直接存快照并插入 tag（反馈显示在浮层内，不挤动滚动位置、不 `scrollIntoView`）。**电脑端键盘**：选格且工具条活动时 `1–9` = 点击当前工具对应数字（填数/候选），`Backspace/Delete/0` = 当前可用的清除按钮；颜色/边界模式数字不生效；输入框/可编辑区/带修饰键/长按重复不拦截。点浮层外清除选中；拖动与点格靠 3px 阈值区分。滚回原卡自动取消置顶/收起/浮层编辑态，再滑过按保存的锚点重新展开置顶；旧卡片被滚过不置顶。
+- 每次编辑实时重算 8 位 tag（`@MaEw#c4447320`），并出现 `已改`（状态摘要行不显示；快照 `summary` 仍更新）；`恢复原盘` 需点两次（`再点一次恢复`）防误触。编辑草稿按 `(sessionId, 原卡 tag)` 存 `localStorage`，刷新后同一张卡可恢复；不改原消息围栏。置顶浮层里的编辑与卡片共用同一份状态（点格 → 浮层内工具条；浮层底部 记录/分析/提示 直接存快照/插入 tag，不跳回原卡）。
+- 三个 tag 按钮一次点击 = **先 POST 快照成功，再插入 tag**：`@<id>#<stateId>:record|analyze|hint`（chip label `MaEw#<stateId> · 记录/分析/提示`）。快照失败不插 tag 并提示；引用通道不可用则纯文本兜底；插入失败但快照已保存会提示可重试。新增/编辑标签不再有“整行一个大按钮”。
+
+**Host 快照与 agent**
+- `POST /sudoku-board/snapshot` 同源校验、校验 `purpose/stateId/ref/puzzle` 后写 `~/.dsh/state/sudoku-board/snapshots/<stateId>.json`、`latest.json`、`history.jsonl`；`GET /sudoku-board/health` 返回计数（含 `currentCardSource`/`sidebar`）。快照含 `values/valuesText/candidates/colors/colorGroups/fills/borders/frames/clues/summary/edited/originalTag/...`，是**改后**盘面的权威数据（不是原围栏、不是右侧栏实时状态）。
+- 工具 `sudoku_board`：`latest`（默认）/`snapshot {id}`（接受 stateId 或整段 tag）/`sidebar`（别名 `live`；右侧栏实时状态）/`history {limit}`/`status`；文件 fallback 同路径。系统提示 `sudoku-board:guide`（order 2440）规定：带卡片 tag 时快照为准；无 tag 问当前盘面/卡住时先 `sidebar`；`:record` 只归档/确认；`:analyze` 查行列区重复、和值/二层和值冲突、失效候选、非规范边界、跨区颜色并逐步核对用户推导（不泄露答案）；`:hint` 按当前快照推下一步（不念存储解）。
+- **右侧栏「数独 · MaEw」改为同款交互编辑器**：`sudoku-board/client.js` 注册右侧栏 tab（`sidebarRightTabs` + `sidebar.right.pane.tab`，tab id/kind 仍为 `sudoku-live` 以保留原标签位置），渲染 `SidebarBoard` → `GET /sudoku-board/current-card`（`current-card.json` → 最新快照转卡片 → `seed/current-board.json`；当前 seed 为 `@MaEw#262cd200`）→ 同一个 `BoardCard`（`pinEnabled:false`、`liveSync:true`、`draftScope:'sidebar'`、`sidebarMode:true`；默认候选、选项在上、9 色、三类 tag）。**侧栏面板铺满右边栏（去掉 600px 上限）并自适应**：棋盘 SVG 用 `preserveAspectRatio="xMidYMid meet"` 填充「宽度或剩余高度」中先到极限的一边（760px 宽侧栏竖向铺满、420/360 窄侧栏横向铺满），另一个方向自动缩小，不出现横向/纵向溢出或滚动。**工具条在侧栏常驻**（不需要 focus/hover），固定 4 行（选项/提示行、页签行、选中信息+恢复行、说明行）且行高固定，**切换工具/有无选格不会改变工具条高度，也不会改变棋盘大小**；侧栏较宽/桌面端按钮更大（760px：选项/色块 36px 高、页签 32px、恢复 32px；420/360px：28/26/26）；`window.innerWidth>=1024` 也按大号渲染。**侧栏可见时写 `sudoku-board:sidebar-active` 心跳（TTL 3.5s）并广播事件，聊天卡片据此默认关闭悬浮窗**；侧栏隐藏/关闭时清标记并广播，聊天恢复置顶；侧栏自身不置顶、不参与聊天「最新卡」判定（`data-sb-pin-eligible="false"`）。编辑防抖 180ms + 4s 心跳 POST `/sudoku-board/sidebar`（写 `sidebar.json` / `sidebar-<sessionId>.json`；`purpose:'live'`）；右侧栏 tag 按钮同样保存快照并插入 composer；侧栏草稿与聊天卡片草稿分开。`POST /sudoku-board/current-card` 可更新侧栏基准卡。**旧 `sudoku-live` 镜像插件已停用（`include:sudoku-live: false`），`sudoku_live` 工具与 `sudoku-live:guide` 不再加载。**
+
+**其它（保留）**
+- 图例/注释精简：卡片默认不带 `legend`/`notes`，靠标题/副标题、蓝字+蓝框、色块与粗边界 explain itself；字段仍可选。`examples/hint-H.json` 无图例/notes。
+- 用户盘面记录（2026-12-19 更新）：从用户新粘贴的 `SCv7_32_...` 解码并更新：`12` 格已填（H 区 9 格填满 `1–9`，另 `r1c3=3`）、`22` 格候选、`24` 条边界（22 红 + 2 蓝：`r1c2|r1c3`、`r1c3|r2c3`，均为规范区域边界）、色块 40 格（G/H 完整）。H 区相关和值 `top c3=3、bottom c1=10、c2=9、c3=26、left r7=1、r8=13、r9=14` 全部验算通过；候选 `r1c1` 含 `3/4/6`、`r1c2` 含 `3` 是未自动清理的失效旧候选（与已填 `r1c3=3`、`r8c1=6`、`r9c1=4` 冲突）。最新记录：`.browser/user-state.json`（原始 marks，保留失效候选）、`.browser/current-board.json`（校验摘要 + 清理后候选）、`.browser/current-board-card.json`（当前盘面卡片，无图例/notes，tag `@MaEw#884f3abf`）、`.browser/user-state-scv7.txt`（原始串）、`.browser/user-state.before-scv7-update.json`（更新前备份）。
+- 修复盘面边框错乱（2026-12-19）：`renderBoardSvg` 曾把同排相邻格画成横线、同列相邻格画成竖线；现同排→竖线、同列→横线，`test/run.mjs` 逐条断言端点、`ui-check` 独立复算；H 卡 22 条边界与原始 line segments/参考图一致。
+- 盘面文本 lint：`dsh/plugins/sudoku-board/lint.mjs`（+ `reference/MaEw.json`，不含解答）。读 JSON/Markdown 围栏，先跑真实 `parseSpec`，再查未知字段、MaEw 40 主和值/二层和值/hot、行列区重复、候选与已填冲突、边界是否规范、色块是否跨区、框矩形/同区、已确定和值验算；打印 `id/state/tag`。`node dsh/plugins/sudoku-board/lint.mjs examples/hint-H.json`，`--json` 机读；单测 `test/lint.test.mjs`。
+- UI 检测器：`dsh/plugins/sudoku-board/ui-check/run.mjs`。真实 React 19 + `react-dom` portal + esbuild + headless Chrome，760/420 宽度渲染 `BoardFence`（示例 + 合成 fixture），核对布局不溢出、fills、20 网格线+外框、边界方向/端点（独立几何）、frames、数字/候选/提示文本与样式、**元信息行（编号/状态摘要已取消/tag/三按钮/无工具栏静息态）**、**三类 tag 点击（reference 插入 + 快照 POST + 反馈 + 兜底/失败）**、**编辑交互（点格聚焦→工具栏在盘面下→选项在页签上→默认候选→填数→颜色九色→边界→记录带编辑的快照→两步恢复并清草稿）**、**置顶交互（620px 滚动 transcript + 56px 假 topbar/whale 层 z2147482999：body portal z2147483000、默认压顶栏、whale 同款 34×34/10px/阴影/实心数独块按钮；右上角按钮收起/展开同一位置不跳；拖悬浮按钮到 (64,8) 覆盖顶栏、从该处展开、拖动盘面 (+120,+140) 与拖动按钮 (-60,+40) 均移动且 post-drag click 抑制；缩放按钮 115%/100% 与滚轮 112%/100%、右上角按钮不动；浮层内点 r5c1 → 工具条/默认候选/选项在页签上 → candidate:4 → 已改/tag 更新 → 直点 记录保存快照+插入 tag+浮层反馈，全程不滚动不跳转；滚回后卡片保留编辑/已改/tag、再滚过按拖动位置重新置顶且编辑保留、再滚回取消置顶；侧栏激活标记存在时浮层关闭、清标记恢复）**、**桌面置顶（Emulation 1400×900：默认盘宽 520–640 且不出视口、按钮拖动/抑制、收起展开同位置、缩放、浮层内键盘 4=candidate:4、记录不跳转）**、**右侧栏交互（760/420/360 宽：面板铺满侧栏、棋盘按宽度/剩余高度自适应且不溢出；工具条常驻；选格前后与 digit/color/border/candidate 切换时工具条高度/棋盘尺寸不变；760 大按钮 vs 420/360 紧凑按钮；实时同步 `sidebar`、候选/9 色/记录 tag、点击外部工具条仍在、侧栏激活标记、不置顶、错误重试）**、页面异常；静息截图 6 张 + 交互截图 `interactive-toolbar-760/420.png` + 置顶/收起截图 `pinned-board-760/420.png`、`pinned-board-mini-760/420.png` + 浮层内编辑截图 `pinned-board-edit-420.png` + 右侧栏截图 `sidebar-board-760/420.png`，均在 `artifacts/ui-card/`。首次自动装依赖到 `~/.cache/sudoku-board-ui`；`CHROME_PATH` 可覆盖。
+- 示例：`dsh/plugins/sudoku-board/examples/hint-H.json`（黄区 H 一步提示卡，`@MaEw#acb42510`）；当前盘面卡 `.browser/current-board-card.json` / `dsh/plugins/sudoku-board/seed/current-board.json`（`@MaEw#262cd200`）。字段/设计/快照 schema/右侧栏/限制见 `dsh/plugins/sudoku-board/README.md`。
+- 单测：`node dsh/plugins/sudoku-board/test/run.mjs`（解析/编辑器纯函数/snapshot/三类 tag 引用/元信息与工具栏树/边框几何/错误回退）、`test/host.test.mjs`（snapshot 路由/落盘/purposes/history/校验/工具/guide/health）、`test/lint.test.mjs`；`npm test` 一并跑。
+- 验证状态：`npm test` 全过；lint H 卡与最新卡 0 error/0 warning；`ui-check` **6 runs × 10 checks = 60 全 PASS** + **3/3 置顶检查（760/420 + 1400×900 桌面）** + **3/3 右侧栏检查（760/420/360）** + `--self-test` 18/18 + 2 张交互截图 + 2 张置顶截图 + 2 张收起态截图 + 1 张浮层编辑截图 + 2 张右侧栏截图；`plugin_manager set_plugin`：`include:sudoku-board` 重新加载 `applied`、`include:sudoku-live` 停用 `applied`；系统提示已更新。真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、真实右侧栏 slot 尺寸/真实 `fetch`、真实 `.scroll` 上的置顶效果仍待刷新页面后确认（本环境不能控制用户页面做真实点击；组件/侧栏/置顶/快照/插入/实时同步已由真实浏览器 harness + fake services 覆盖，Host 路由/落盘/sidebar 工具/当前卡由 fake req/res 单测覆盖）。
+- 已安装本地链接；若聊天里还是旧卡片（整行大按钮/无编辑），**刷新当前 DSH 页面**加载新 Client 即可。
+
+### 2.6 右侧栏「数独 · MaEw」改为同款交互编辑器（原 `sudoku-live` 镜像已停用）
+
+- **现状（2026-12-19 晚）**：按用户要求「右边栏里数独插件改成这个版本，不要源码网站版本」——右侧栏 tab 由 `sudoku-board` 插件接管，内容为与聊天卡片相同的可编辑 `BoardCard`（见 2.5 节右侧栏说明）：默认候选、选项在上、9 色、置顶仅聊天最新卡、三类 tag、实时同步 `sudoku_board({"action":"sidebar"})`。基准盘面 `POST/GET /sudoku-board/current-card`，seed/current 为 `@MaEw#262cd200`；`sidebar.json` / `sidebar-<sessionId>.json` 保存实时 marks。
+- **停用旧插件**：`include:sudoku-live` 已 `enabled:false`；不再注册 iframe tab、`/sudoku-live/*` 镜像路由、`/sudoku-live/state` 桥接、`open-tab` SSE、`sudoku_live` 工具或 `sudoku-live:guide`。`dsh/plugins/sudoku-live/` 的镜像源码（`public/sudoku-coach/`、`client.js`、`index.js`、`bridge.js`）与 `~/.dsh/state/sudoku-live/` 历史仅留档，不再加载/写入；`scripts/mirror_sudoku.py`、`scripts/mirror_server.mjs` 等生成/探针脚本也仅历史保留。
+- **限制/回退**：重新启用旧插件需同时停用 `sudoku-board` 的右侧栏注册（同一 tab id/kind `sudoku-live` 会冲突），并将旧插件 `client.js` 重新启用；当前不需要。原镜像的离线适配/简化样式说明保留在 `dsh/plugins/sudoku-live/README.md` 顶部。
+
+---
+
+## 3. 文件地图
+
+```
+README.md                                本文件（总览）
+artifacts/
+  MaEw-final.png                         完整演示截图（解+区域色+55 边界）
+  MaEw-accepted-steps.png                accepted step-001..008 ui_ops 落页面截图
+  MaEw-state.json                        演示后页面状态（R --json）
+  MaEw-accepted-steps-state.json         accepted steps 落页面后 R --json（与 solver state v9 核对）
+  MaEw-solver-state-v9.json              solver/state.json v9 副本
+  hint-H.png                             基于用户 SCv7 存档的「黄区 H 一步提示」标注图（scripts/render_hint.py 生成）
+scripts/render_hint.py                   生成 hint-H.png 的 HTML/SVG 渲染脚本（开发期）
+dsh/plugins/sudoku-board/                DSH Web 插件：可编辑盘面卡片 + 右侧栏同款编辑器（编辑器/置顶/9 色/三类 tag 快照 + Host 存储/current-card/sidebar 实时同步/工具/guide + lint + UI 检测器 + 测试 + seed）
+dsh/plugins/sudoku-board/lint.mjs        盘面文本 lint（JSON/Markdown 围栏 → 结构+MaEw 规则校验）
+dsh/plugins/sudoku-board/reference/      MaEw 规范和值/区域参考（不含解答）
+dsh/plugins/sudoku-board/ui-check/       卡片 UI 检测器（真实 React + headless Chrome，静息/点击/编辑交互断言 + 截图）
+dsh/plugins/sudoku-live/                 【已停用留档】原右侧栏离线 sudoku.coach 做题页 + 盘面同步 + sudoku_live 工具（被 sudoku-board 右侧栏取代）
+scripts/mirror_sudoku.py                 生成 sudoku-live 离线镜像（历史；停用）
+scripts/mirror_server.mjs                镜像/桥接的本地测试服务器（历史；停用）
+examples/
+  MaEw.commands / MaEw.sh                完整演示命令
+  MaEw-accepted-steps.commands / .sh     按 accepted step-001..008 重放 ui_ops
+.agents/skills/sudoku-coach/
+  SKILL.md                               可加载 skill（命令速查/坑/与 solver 对接）
+  scripts/sudoku.mjs                     I/R/X/F/C/K/B 驱动
+  references/
+    interaction.md                       实现/状态/坐标/坑
+    static-analysis.md                   ux-analyst 源码级静态逆向（655 行）
+    MaEw-rules.md                        规则/提示表/区域/解/唯一性
+solver/
+  PROTOCOL.md                            三角色 + state + step + audit + ui_ops 协议
+  state.json                             规则机状态（v9 / accepted [1..8]：values、14 borders、29 same pairs、regions.orange、8 格 candidates/eliminated）
+  rule_engine.py                         规则机 CLI
+  steps/step-001..008.json               8 个单步推演（claims + reasoning + ui_ops）
+  audits/step-001..008.json              逐步独立审计（均 verdict=accept）；另有独立模型/探针/反例脚本（audit_full.py、no_connectivity_*.json、rule_engine_probe_results.json 等）
+  reports/rule-engine.md                 规则机报告（规则/40 提示/FullModel/entailment/UI 规范/R-2..R-5 修复）
+  reports/deduction.md                   推演报告（8 步结论、证明、未写入的后续方向）
+  reports/audit.md                       独立审计总报告（含 §10/§11 封版更新、修复复核、最终 state 摘要）
+analysis/
+  solve_regions.py                       已知解固定时区域唯一性（Z3）
+  logic/                                 全题唯一性/独立验证脚本
+  ux/interaction-map.md                  交互静态分析原稿
+.browser/                                做题时抓的页面数据（puzzle.json、puzzle-def.json、js、zh-cn.json、shots）
+scripts/browser.mjs                      开发期 CDP 小工具（截图/求值/拖拽）；skill 运行时不需要
+```
+
+---
+
+## 4. 复现与验证
+
+```bash
+# 1) 交互（会在 9333 启动/接管 headless Chromium；Node >= 22）
+node .agents/skills/sudoku-coach/scripts/sudoku.mjs I
+bash examples/MaEw.sh
+# 期望：ok fill 81 / ok color 81 cells / ok border 55 edges / D 9行解 / C:- / K: 81 cells (9色各9) / B: 55
+
+# 2) 逻辑规则机
+python3 solver/rule_engine.py validate-state
+python3 solver/rule_engine.py check solver/steps/step-001.json
+python3 solver/rule_engine.py check solver/steps/step-002.json
+python3 solver/rule_engine.py check solver/steps/step-001.json --deep   # 完整 Z3，~16s
+python3 solver/rule_engine.py check solver/steps/step-001.json --oracle # 仅 sanity，不改 status
+
+# 3) 已知解固定时的区域唯一性
+python3 analysis/solve_regions.py
+```
+
+验证记录：
+- 交互：完整管线在 fresh headless profile（自动启动 Chromium）与已运行 profile 上均通过；`R --json` 核对 81 数字/81 颜色/55 边；重复 `F`/`K`/`B map` 幂等；显式 `B` 幂等；`C` exact-set/清空；`X` 清盘；单字母 alias；`K` 9 色名/`A..I` 别名；`F r7c1=1` + `B r7c1|r7c2` 单步与 8 步 ui_ops 链均已落页面验证。
+- **两线一致性核对（实测）**：在空盘上按 step-001..008 顺序执行 `ui_ops` 后，`R --json` 读回与 `solver/state.json` v9 逐项相等：3 个出数（r7c1=1、r1c3=3、r7c7=5）、8 格候选、14 条边界（角点 key 一一对应）、9 个同区组（同区 29 对传递闭包恰好等于 9 个颜色类，blue 8/orange 9/magenta 5/red 4/yellow 4/green 2/grey 2/lime 2/purple 2=38 格，无多无色）；产物 `artifacts/MaEw-accepted-steps-state.json`、`artifacts/MaEw-solver-state-v9.json`。
+- 逻辑：`solver/state.json` v9 / accepted=[1..8]，`solver/audits/step-001..008.json` 全部 `verdict=accept`、`advances=true`、`issues=[]`；每一步都有不依赖答案的局部证明（step-005 显式声明连通性）；rule-engine 判定（局部 / Z3 fallback / `--deep`）与 auditor 独立编码一致。
+- rule-engine 终态复跑：`validate-state --deep` ok（deep sat 约 11–16s）；step-001..008 在各自 `based_on` 快照 v1..v8 上全部 `ok=true / entailed=true / applicable=true / ui_ops ok / violations=[]`；claim 合计 44 条 = 36 logical entailed（local-clue 3 + local-region 11 + Z3 22）+ 8 `candidate_mark` consistent；0 contradiction/unproven。
+- 规则机自身审计：默认模式不读答案、oracle 隔离；发现并修复 R-2（同调色板别名给不同同区组 → error）、R-3（apply 前强制完整模型 base 一致性检查）、R-4/R-5（`applicable = ok && entailed && based_on.ok && advances`）、D-1/D-2 文档数值示例（auditor 复核通过）。
+- 审计要点复核：40 提示坐标与语义（数据排他验证）、第二提示「累计到第二道边界」唯一解释、网站只校验拉丁方阵、连通性反例（12 划分反例 + 整题另一解 22 格不同）、固定解区域唯一/固定划分数字唯一、初始状态层整题唯一（auditor `audit_full.py` 独立全模型）。
+
+---
+
+## 5. 限制与未决
+
+- **连通性约定**：题面文字只说 “nine irregular 9 celled regions”，未逐字写 connected；4-连通是标准混沌/锯齿数独约定，且是整题唯一与后续 step-005 的必要前提。去掉连通：至少 5 个区域划分；整题还有另一组成立解（22 格数字不同，5 区非连通）。`solver/reports/audit.md` 已披露。
+- **candidate_mark / `C` 的语义**：step-008 的 8 格 `C` 候选是“配对并集”的工作候选（UI-only，consistent 不等于 entailed），不是“这些数都必然可行”；逻辑删除由 8 条 `candidate_elim`（32 格-数字，Z3 entailed）承担。演示/引用时不要读成逻辑必然。
+- **step-005 的连通性使用**：仅用「第 9 格必须 4-邻接 G0」；其余步骤不依赖连通性。
+- **审计局限**：依赖 Z3 5.3.1 正确性；为降低单编码风险，唯一性/蕴含由多套独立编码（auditor 的、lead 的、rule-engine 的）交叉；step-005 的缩减前提 Z3 查询部分分支 timeout，由手证 + 已发表模型/rule-engine state-v5 Z3 支撑，audit.md 已注明。
+- **未写的后续推演**：A 完整 9 格 + `r1c4=8`/`r1c5=7` 等、其他区域形状、完整数字解——deduction 报告仅列为探针 entailed 的后续方向，未写入/未审计，不要当已接受结论。
+- **展示限制**：step-002 的 5 个未着色同区组（D1/D2/I2a/I2b/I2c）是 9 色调色板限制，非逻辑否定；要全 14 组 claims 需放宽 rule-engine coverage 或分步着色。
+- 颜色仅支持 9 个有效区域色（+白）；不能给 >9 个互不同区组同时唯一着色。
+- 边界线是 quickDraw 装饰线（默认蓝色），不是真实 thickBorder；站点本身不校验；颜色/边界都只是解题者自用标注。
+- 网站版本/语言变化可能使 `#jX...` id 或菜单文案失效；脚本按当前 zh-cn 版本实现，变更时按 `references/static-analysis.md` 更新选择器。

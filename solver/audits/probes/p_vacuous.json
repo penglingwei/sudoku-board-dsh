@@ -1,0 +1,22 @@
+{
+ "step": 990,
+ "title": "vacuous entailment probe",
+ "based_on": {
+  "state_version": 3,
+  "accepted_steps": 2
+ },
+ "claims": [
+  {
+   "kind": "digit",
+   "cell": "r7c1",
+   "value": 1
+  }
+ ],
+ "reasoning": "auditor probe",
+ "ui_ops": [
+  {
+   "cmd": "F",
+   "script": "r7c1=1"
+  }
+ ]
+}

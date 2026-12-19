@@ -1,0 +1,31 @@
+{
+ "step": 908,
+ "title": "p_q8_mark_only",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "candidate_mark",
+   "cell": "r7c2",
+   "digits": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "C",
+   "script": "r7c2=23456789"
+  }
+ ]
+}

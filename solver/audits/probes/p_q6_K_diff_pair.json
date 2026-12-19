@@ -1,0 +1,28 @@
+{
+ "step": 906,
+ "title": "p_q6_K_diff_pair",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "border",
+   "cells": [
+    "r7c1",
+    "r7c2"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "B",
+   "script": "r7c1|r7c2"
+  },
+  {
+   "cmd": "K",
+   "script": "X=r7c1,r7c2"
+  }
+ ]
+}

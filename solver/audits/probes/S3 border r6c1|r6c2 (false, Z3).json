@@ -1,0 +1,24 @@
+{
+ "step": 923,
+ "title": "S3 border r6c1|r6c2 (false, Z3)",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "border",
+   "cells": [
+    "r6c1",
+    "r6c2"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "B",
+   "script": "r6c1|r6c2"
+  }
+ ]
+}

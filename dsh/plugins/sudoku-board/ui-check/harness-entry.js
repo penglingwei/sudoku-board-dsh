@@ -1,0 +1,234 @@
+// Browser entry for the sudoku-board UI detector.
+// run.mjs replaces the placeholder import below with the absolute path of the
+// real plugin client, then esbuild-bundles this file with React 19.
+import React from 'react'
+import * as ReactDOM from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import '__SUDOKU_CLIENT_MODULE__'
+
+const def = window.__sudokuDef
+if (!def || typeof def.factory !== 'function') throw new Error('sudoku-board client did not register via window.__ModuleLoader__')
+const mod = def.factory((name) => {
+  if (name === 'react') return React
+  if (name === 'react-dom') return ReactDOM
+  throw new Error('sudoku-board client requested unknown module "' + String(name) + '"')
+})
+const { BoardFence, SidebarBoard } = mod.__test
+
+const state = { render: 0 }
+window.__insertedTags = []
+window.__tagMode = 'ok'
+window.__snapshots = []
+window.__snapshotMode = 'ok'
+window.__cardReady = false
+
+// Stub the Host snapshot endpoint (the UI harness has no /sudoku-board route).
+// `__snapshotMode = 'fail'` simulates a storage error; `__snapshots` records
+// every payload the card sent.
+window.__sudokuBoardSaveSnapshot = async function saveSnapshot(payload) {
+  if (window.__snapshotMode === 'fail') return { ok: false, error: 'disk full' }
+  window.__snapshots.push(JSON.parse(JSON.stringify(payload)))
+  return { ok: true }
+}
+
+// Fetch stub for the right-sidebar board: GET /sudoku-board/current-card
+// returns the test card; POST /sudoku-board/sidebar records live-sync payloads.
+// Anything else falls through to the native fetch.
+const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null
+window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok' }
+function fakeJson(body, ok = true, status = 200) {
+  return Promise.resolve({ ok, status, json: async () => body })
+}
+window.fetch = function stubbedFetch(url, init) {
+  const u = typeof url === 'string' ? url : (url && url.url) || ''
+  if (u === '/sudoku-board/current-card') {
+    window.__sidebarState.gets += 1
+    if (window.__sidebarState.mode === 'fail') return fakeJson({ ok: false, error: 'test load failure' }, false, 500)
+    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test' })
+  }
+  if (u === '/sudoku-board/sidebar' && init && String(init.method || '').toUpperCase() === 'POST') {
+    let payload = null
+    try { payload = JSON.parse(init.body) } catch { payload = null }
+    window.__sidebarState.posts.push(payload)
+    return fakeJson({ ok: true })
+  }
+  if (nativeFetch) return nativeFetch(url, init)
+  return Promise.reject(new Error('unexpected fetch ' + u))
+}
+
+// Stub insertBoardTag / inputActions, driven by window.__tagMode:
+//   'ok'       -> insertBoardTag records the payload and returns {ok:true}
+//   'fallback' -> insertBoardTag fails; inputActions.insertText records and returns true
+//   'fail'     -> both fail
+function insertBoardTag(payload) {
+  const mode = window.__tagMode
+  if (mode !== 'ok') return { ok: false, error: 'locked' }
+  window.__insertedTags.push({ via: 'reference', ...payload })
+  return { ok: true }
+}
+const inputActions = {
+  captureInsertion: () => ({ span: 'stub' }),
+  insertText: (text) => {
+    if (window.__tagMode !== 'fallback') return false
+    window.__insertedTags.push({ via: 'text', text })
+    return true
+  },
+}
+
+const root = createRoot(document.getElementById('root'))
+
+async function settle() {
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready
+  } catch {}
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+window.__renderCard = async function renderCard(spec, width) {
+  const text = typeof spec === 'string' ? spec : JSON.stringify(spec)
+  const w = Number(width) > 0 ? Number(width) : 760
+  state.render += 1
+  state.spec = text
+  state.width = w
+  window.__insertedTags = []
+  window.__tagMode = 'ok'
+  window.__snapshots = []
+  window.__snapshotMode = 'ok'
+  try { window.localStorage.clear() } catch {}
+  if (Array.isArray(window.__errors)) window.__errors.length = 0
+  try { window.scrollTo(0, 0) } catch {}
+  root.render(
+    React.createElement(
+      'div',
+      { className: 'chat', style: { width: w + 'px' } },
+      React.createElement(BoardFence, {
+        key: 'card-' + String(state.render),
+        code: text,
+        streaming: false,
+        insertBoardTag,
+        inputActions,
+      }),
+    ),
+  )
+  await settle()
+  const chat = document.querySelector('.chat')
+  const figure = chat ? chat.querySelector('figure') : null
+  return {
+    ok: Boolean(chat),
+    render: state.render,
+    width: w,
+    chatWidth: chat ? chat.clientWidth : 0,
+    hasFigure: Boolean(figure),
+    textCount: figure ? figure.querySelectorAll('svg text').length : 0,
+    alert: figure && figure.querySelector('[role="alert"]') ? figure.querySelector('[role="alert"]').textContent : null,
+  }
+}
+
+// Right-sidebar harness: render SidebarBoard in a fixed-width shell. It fetches
+// the test card, renders the same interactive BoardCard (pin disabled), and
+// auto-syncs live marks to the stubbed /sudoku-board/sidebar endpoint.
+window.__renderSidebar = async function renderSidebar(card, opts) {
+  const width = opts && Number(opts.width) > 0 ? Number(opts.width) : 420
+  const height = opts && Number(opts.height) > 0 ? Number(opts.height) : 760
+  state.render += 1
+  window.__insertedTags = []
+  window.__tagMode = 'ok'
+  window.__snapshots = []
+  window.__snapshotMode = 'ok'
+  try { window.localStorage.clear() } catch {}
+  if (Array.isArray(window.__errors)) window.__errors.length = 0
+  window.__sidebarState.currentCard = card
+  window.__sidebarState.gets = 0
+  window.__sidebarState.posts = []
+  window.__sidebarState.mode = opts && opts.mode === 'fail' ? 'fail' : 'ok'
+  root.render(React.createElement('div', {
+    id: 'sidebar-shell',
+    style: {
+      width: width + 'px', height: height + 'px', overflow: 'hidden', margin: '20px auto',
+      border: '1px solid #ccd', borderRadius: '10px', background: '#f4f6fa',
+    },
+  }, React.createElement('div', { style: { height: '100%' } }, React.createElement(SidebarBoard, {
+    key: 'sidebar-' + String(state.render),
+    sessionId: 'sess-ui',
+    insertBoardTag,
+    inputActions,
+  }))))
+  await settle()
+  await new Promise((resolve) => setTimeout(resolve, 340))
+  await settle()
+  const shell = document.getElementById('sidebar-shell')
+  return { ok: Boolean(shell), width, height, gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length }
+}
+
+// Sticky-board harness: two board cards inside a scrollable transcript with
+// content above and below, so the latest card can pin its board when scrolled
+// past the top while earlier cards must not pin. `opts.topbar` adds a fixed
+// fake DSH topbar (z-index 100) so tests can prove the floating Sudoku layer
+// paints above it and can be dragged/expanded over it.
+window.__renderPinnedCard = async function renderPinnedCard(spec, width, opts) {
+  const text = typeof spec === 'string' ? spec : JSON.stringify(spec)
+  const w = Number(width) > 0 ? Number(width) : 760
+  const cardCount = opts && Number(opts.cards) > 0 ? Number(opts.cards) : 2
+  const topbar = Boolean(opts && opts.topbar === true)
+  state.render += 1
+  window.__insertedTags = []
+  window.__tagMode = 'ok'
+  window.__snapshots = []
+  window.__snapshotMode = 'ok'
+  try { window.localStorage.clear() } catch {}
+  if (Array.isArray(window.__errors)) window.__errors.length = 0
+  try { window.scrollTo(0, 0) } catch {}
+  const cards = []
+  for (let i = 0; i < cardCount; i += 1) {
+    if (i > 0) {
+      cards.push(React.createElement('div', {
+        key: 'between-' + String(i),
+        style: { height: '72px', display: 'flex', alignItems: 'center', padding: '0 12px', color: '#667', fontSize: '12px' },
+      }, '（中间消息）'))
+    }
+    cards.push(React.createElement('div', {
+      key: 'chat-' + String(i),
+      className: 'chat',
+      style: { width: w + 'px', margin: '0 auto' },
+    }, React.createElement(BoardFence, {
+      key: 'pin-card-' + String(i),
+      code: text,
+      streaming: false,
+      insertBoardTag,
+      inputActions,
+    })))
+  }
+  const scroller = React.createElement('div', {
+    key: 'pin-scroller-run-' + String(state.render),
+    id: 'pin-scroller',
+    style: {
+      height: '620px', width: 'min(100%, 960px)', overflowY: 'auto', margin: '20px auto',
+      border: '1px solid #bbc', borderRadius: '10px', background: '#f4f5f7',
+    },
+  },
+  React.createElement('div', {
+    style: { height: '260px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', color: '#667', fontSize: '12px', paddingBottom: '8px' },
+  }, '（更早的消息）'),
+  cards,
+  React.createElement('div', {
+    style: { minHeight: '900px', padding: '16px 24px', color: '#334', fontSize: '14px', lineHeight: 1.7 },
+  }, '下面是很长的提示/分析文字，用来验证盘面置顶后仍能与提示同时可见。'))
+  const fakeTopbar = topbar
+    ? React.createElement('div', {
+      key: 'fake-topbar',
+      'data-sb-test-topbar': '',
+      style: {
+        position: 'fixed', top: 0, left: 0, right: 0, height: '56px', zIndex: 2147482999,
+        background: 'linear-gradient(180deg,#1f2c4d,#16213c)', color: '#ffffff',
+        display: 'flex', alignItems: 'center', padding: '0 14px', fontSize: '12px',
+        fontFamily: 'system-ui, sans-serif', boxSizing: 'border-box',
+      },
+    }, 'DSH topbar/whale layer (test, z-index 2147482999, 56px)')
+    : null
+  root.render(React.createElement(React.Fragment, null, fakeTopbar, scroller))
+  await settle()
+  return { ok: Boolean(document.getElementById('pin-scroller')), cards: cardCount, width: w, topbar }
+}
+
+window.__cardReady = true

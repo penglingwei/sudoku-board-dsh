@@ -1,0 +1,101 @@
+{
+  "step": 6,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:26:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-006.json",
+    "sha256": "0bbc1bb96ec2e51f9c473a3e568d22ad4a5a328f33ddca6ed4987a1f1a6c7082"
+  },
+  "based_on_check": {
+    "declared": {"state_version": 6, "accepted_steps": 5},
+    "actual_state": {"path": "solver/state.json", "version": 6, "accepted_steps": [1, 2, 3, 4, 5], "values": "r1c3=3, r7c1=1", "borders": [["r1c2", "r1c3"], ["r1c3", "r2c3"], ["r7c1", "r7c2"]], "same_region": "29 pairs (A group 8, G group 9, other 7 step-002 groups)", "regions": {"orange": ["r5c7", "r6c7", "r7c7", "r8c7", "r8c8", "r8c9", "r9c7", "r9c8", "r9c9"]}},
+    "matches": true,
+    "evidence": "rule_engine.py check step-006 --state solver/state.json -> based_on.ok=true, issues=[]; state v6 has regions.orange = exactly G (9 cells, connected, complete region recorded when step-005 was applied)."
+  },
+  "checks": [
+    {"index": 0, "kind": "border", "cells": ["r4c7", "r5c7"], "valid": true, "status": "entailed", "reason": "r5c7 in G; r4c7 is a 4-neighbour of r5c7 and not in G; G is the complete region (state v6 regions.orange), so r4c7 belongs to another region => border r4c7|r5c7. Independently recomputed as one of the 11 external edges of G."},
+    {"index": 1, "kind": "border", "cells": ["r5c6", "r5c7"], "valid": true, "status": "entailed", "reason": "r5c6 is a 4-neighbour of r5c7, not in G => border. External edge verified."},
+    {"index": 2, "kind": "border", "cells": ["r5c7", "r5c8"], "valid": true, "status": "entailed", "reason": "r5c8 is a 4-neighbour of r5c7, not in G => border. External edge verified."},
+    {"index": 3, "kind": "border", "cells": ["r6c6", "r6c7"], "valid": true, "status": "entailed", "reason": "r6c6 is a 4-neighbour of r6c7, not in G => border. External edge verified."},
+    {"index": 4, "kind": "border", "cells": ["r6c7", "r6c8"], "valid": true, "status": "entailed", "reason": "r6c8 is a 4-neighbour of r6c7, not in G => border. External edge verified."},
+    {"index": 5, "kind": "border", "cells": ["r7c6", "r7c7"], "valid": true, "status": "entailed", "reason": "r7c6 is a 4-neighbour of r7c7, not in G => border. External edge verified."},
+    {"index": 6, "kind": "border", "cells": ["r7c7", "r7c8"], "valid": true, "status": "entailed", "reason": "r7c8 is a 4-neighbour of r7c7, not in G => border. External edge verified."},
+    {"index": 7, "kind": "border", "cells": ["r7c8", "r8c8"], "valid": true, "status": "entailed", "reason": "r7c8 is a 4-neighbour of r8c8, not in G => border. External edge verified."},
+    {"index": 8, "kind": "border", "cells": ["r8c6", "r8c7"], "valid": true, "status": "entailed", "reason": "r8c6 is a 4-neighbour of r8c7, not in G => border. External edge verified."},
+    {"index": 9, "kind": "border", "cells": ["r7c9", "r8c9"], "valid": true, "status": "entailed", "reason": "r7c9 is a 4-neighbour of r8c9, not in G => border. External edge verified."},
+    {"index": 10, "kind": "border", "cells": ["r9c6", "r9c7"], "valid": true, "status": "entailed", "reason": "r9c6 is a 4-neighbour of r9c7, not in G => border. External edge verified."}
+  ],
+  "boundary_completeness": {
+    "G": ["r5c7", "r6c7", "r7c7", "r8c7", "r8c8", "r8c9", "r9c7", "r9c8", "r9c9"],
+    "external_neighbors_per_G_cell": {
+      "r5c7": ["r4c7", "r5c8", "r5c6"],
+      "r6c7": ["r6c8", "r6c6"],
+      "r7c7": ["r7c8", "r7c6"],
+      "r8c7": ["r8c6"],
+      "r8c8": ["r7c8"],
+      "r8c9": ["r7c9"],
+      "r9c7": ["r9c6"],
+      "r9c8": [],
+      "r9c9": []
+    },
+    "computed_external_edges": 11,
+    "claims": 11,
+    "claims_equal_computed_edges": true,
+    "missing": [],
+    "extra": [],
+    "duplicates": [],
+    "all_claims_adjacent": true,
+    "each_edge_has_exactly_one_G_endpoint": true,
+    "every_G_cell_neighbour_list_matches_reasoning": true,
+    "note": "Independently recomputed from G: for every cell of G, list its 4-neighbours; keep those outside G; canonicalise each edge; the resulting set has exactly 11 edges and equals the 11 claims and the 11 B-op edges."
+  },
+  "entailment": {
+    "kind": "direct consequence of a complete region (no digits, no connectivity re-use, no answer)",
+    "premises_used": [
+      "G (state v6 regions.orange) is a complete region of exactly those 9 cells: every cell of G is in that region and every cell outside G is not.",
+      "Each cell lies in exactly one region; adjacent cells in different regions have a region border between them."
+    ],
+    "premises_NOT_used": [
+      "digit values, Latin rule, 40 clues (no arithmetic here)",
+      "connectivity of regions (already used in step-005 to establish G; this step only uses that G is complete)",
+      "API solution / published partition"
+    ],
+    "oracle_used": false,
+    "not_merely_consistent": "Each border is UNSAT-entailed by the complete-region fact; rule_engine's local `forced_different` (known complete region excludes every outside cell) decides all 11 as entailed without Z3 (0.01s)."
+  },
+  "reasoning_audit": {
+    "per_cell_lists": "Verified: r5c7 ext {r4c7,r5c6,r5c8}; r6c7 ext {r6c6,r6c8}; r7c7 ext {r7c6,r7c8}; r8c7 ext {r8c6}; r8c8 ext {r7c8}; r8c9 ext {r7c9}; r9c7 ext {r9c6}; r9c8 ext {}; r9c9 ext {}. Matches the step's lists exactly.",
+    "dedup": "11 distinct edges after dedup (r7c8 appears as neighbour of both r8c8 and r7c7 but the edge r7c8|r8c8 is counted once; the step lists it once).",
+    "no_extra": "No edge between two G cells is claimed; no interior edge of G; no edge outside G's neighbourhood.",
+    "no_hidden_assumptions": "Only completeness of G (from accepted step-005 and its apply) is used; no digit/answer/connectivity; the proof does not rely on the gaps between non-G cells."
+  },
+  "advances": true,
+  "progress": "State v6 has border list only r1c2|r1c3, r1c3|r2c3, r7c1|r7c2 (3 borders) and regions.orange=G. This step adds 11 new region borders (all external edges of the complete region G): border/different_region pairs 3 -> 14 (11 new). It is new relational boundary information not present in state v6 and not a restatement of earlier steps; it strictly advances (and directly produces the visible outline of region G).",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": ["B r4c7|r5c7 r5c6|r5c7 r5c7|r5c8 r6c6|r6c7 r6c7|r6c8 r7c6|r7c7 r7c7|r7c8 r7c8|r8c8 r8c6|r8c7 r7c9|r8c9 r9c6|r9c7"],
+    "syntax": "B <edge> ... with adjacent cell pairs in rNcM|rNcM form; matches the lead's sudoku-coach SKILL and PROTOCOL; all 11 pairs are orthogonally adjacent (verified).",
+    "coverage": {"border_claims": 11, "B_edges": 11, "b_equals_claims": true, "missing": [], "extra": [], "duplicates": []},
+    "semantics": "B is idempotent additive for explicit edges: adds the 11 edges without clearing existing borders (r1c2|r1c3, r1c3|r2c3, r7c1|r7c2 remain); draws exactly the outline of region G plus the three existing edges.",
+    "non_misleading": "Each drawn edge is a proven region border; no B edge lacks a claim; no extra edge is drawn.",
+    "rule_engine_check": "ui_ops.ok=true, errors=[]; normalized keeps the same 11 edges; rule_engine's B consistency accepts them because an.forced_different returns true via the known complete region (regions.orange) — all 11 claims entailed with proof_method=local-region."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-006.json --state solver/state.json (v6)",
+    "result": {"ok": true, "entailed": true, "violations": [], "warnings": [], "claims": "11/11 entailed via local-region (no Z3)", "ui_ops_ok": true, "advances": {"new_borders": 11}, "based_on_ok": true, "applicable": true, "time_s": 0.01},
+    "note": "All 11 claims decided by the local complete-region rule; independent edge-set recomputation agrees (see boundary_completeness)."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "published_region_G": ["r5c7", "r6c7", "r7c7", "r8c7", "r8c8", "r8c9", "r9c7", "r9c8", "r9c9"],
+    "published_borders_of_G_at_least": "all 11 claimed edges are external edges of the published G region; the published partition's external edges of G = the same 11",
+    "matches": true
+  },
+  "notes": [
+    "The 11 edges are exactly the cut boundary of G; no internal G edge and no unrelated edge is claimed.",
+    "The reasoning lists no external edge for r9c8/r9c9 (all their neighbours are in G) and correctly lists r8c7/r8c8/r8c9/r9c7 neighbours; verified programmatically.",
+    "No Z3/time cost; step-006 is the mechanical completion of step-005."
+  ]
+}

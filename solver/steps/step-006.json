@@ -1,0 +1,94 @@
+{
+  "step": 6,
+  "title": "完整区域 G（9 格）⇒ 其 11 条外侧邻边均为区域边界（B）",
+  "based_on": {
+    "state_version": 6,
+    "accepted_steps": 5
+  },
+  "claims": [
+    {
+      "kind": "border",
+      "cells": [
+        "r4c7",
+        "r5c7"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r5c6",
+        "r5c7"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r5c7",
+        "r5c8"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r6c6",
+        "r6c7"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r6c7",
+        "r6c8"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r7c6",
+        "r7c7"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r7c7",
+        "r7c8"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r7c8",
+        "r8c8"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r8c6",
+        "r8c7"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r7c9",
+        "r8c9"
+      ]
+    },
+    {
+      "kind": "border",
+      "cells": [
+        "r9c6",
+        "r9c7"
+      ]
+    }
+  ],
+  "reasoning": "【依据】step-005 已接受：G = {r5c7,r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9} 是一个完整的 9 格区域（该区域恰有这 9 格，不多不少）。规则：每个格恰属一个区域；若两相邻格分属不同区域，则它们之间是区域边界。\n\n【结论】G 的每条外侧邻边（G 内格与 G 外相邻格之间的公共边）都是区域边界，共 11 条：\nr4c7|r5c7、r5c6|r5c7、r5c7|r5c8、r6c6|r6c7、r6c7|r6c8、r7c6|r7c7、r7c7|r7c8、r7c8|r8c8、r8c6|r8c7、r7c9|r8c9、r9c6|r9c7。\n\n【证明】逐格列出 G 内 9 格的 4-邻格，去掉仍在 G 内的邻格，剩下的外侧邻格与对应边为：\n- r5c7 的邻格 r4c7, r5c6, r5c8, r6c7；其中 r6c7∈G，故边界 r4c7|r5c7、r5c6|r5c7、r5c7|r5c8。\n- r6c7 的邻格 r5c7, r6c6, r6c8, r7c7；其中 r5c7,r7c7∈G，故边界 r6c6|r6c7、r6c7|r6c8。\n- r7c7 的邻格 r6c7, r7c6, r7c8, r8c7；其中 r6c7,r8c7∈G，故边界 r7c6|r7c7、r7c7|r7c8。\n- r8c7 的邻格 r7c7, r8c6, r8c8, r9c7；其中 r7c7,r8c8,r9c7∈G，故边界 r8c6|r8c7。\n- r8c8 的邻格 r7c8, r8c7, r8c9, r9c8；其中 r8c7,r8c9,r9c8∈G，故边界 r7c8|r8c8。\n- r8c9 的邻格 r7c9, r8c8, r9c9；其中 r8c8,r9c9∈G，故边界 r7c9|r8c9。\n- r9c7 的邻格 r8c7, r9c6, r9c8；其中 r8c7,r9c8∈G，故边界 r9c6|r9c7。\n- r9c8 的邻格 r8c8, r9c7, r9c9；全在 G 内，无外侧边。\n- r9c9 的邻格 r8c9, r9c8；全在 G 内，无外侧边。\n去重共 11 条边。每条边的 G 外端格都不在 G 这 9 格中；由于 G 已是完整区域（恰 9 格），G 外格必属其它区域，故每条边两端异区，即区域边界。∎\n\n【一致性/推进】11 条均为新边界（现有 borders 仅 r7c1|r7c2），且不与任何已证明同区对冲突（外侧格均不在 G，未与 G 内格同区）；不涉及数字/K/F/C。",
+  "ui_ops": [
+    {
+      "cmd": "B",
+      "script": "r4c7|r5c7 r5c6|r5c7 r5c7|r5c8 r6c6|r6c7 r6c7|r6c8 r7c6|r7c7 r7c7|r7c8 r7c8|r8c8 r8c6|r8c7 r7c9|r8c9 r9c6|r9c7"
+    }
+  ]
+}

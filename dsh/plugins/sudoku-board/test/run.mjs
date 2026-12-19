@@ -1,0 +1,566 @@
+/**
+ * Node unit tests for the sudoku-board Client half.
+ *
+ * Loads client.js with a fake window.__ModuleLoader__ and a minimal
+ * createElement, then exercises parsing, registration, the pure editor
+ * transitions (digits / candidates / colours / borders), snapshot + tag
+ * generation, tag reference insertion and the static rendering tree.
+ * Real-DOM rendering, focus toolbar and click flows are covered by ui-check.
+ */
+import assert from 'node:assert'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+
+const root = new URL('../', import.meta.url)
+const source = fs.readFileSync(fileURLToPath(new URL('client.js', root)), 'utf8')
+const example = JSON.parse(fs.readFileSync(fileURLToPath(new URL('examples/hint-H.json', root)), 'utf8'))
+
+let definition = null
+const window = {
+  __ModuleLoader__: {
+    load(def) { definition = def },
+  },
+}
+vm.runInNewContext(source, { window, console })
+
+assert.ok(definition, 'client.js registered a module')
+assert.equal(definition.id, 'sudoku-board')
+
+function h(type, props, ...children) {
+  return { type, props: props || {}, children: children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false) }
+}
+const react = { createElement: h }
+const mod = definition.factory((name) => {
+  if (name === 'react') return react
+  if (name === 'react-dom') return { createPortal: (children) => children }
+  throw new Error('unexpected require: ' + name)
+})
+
+assert.equal(typeof mod.apply, 'function')
+assert.deepEqual(Array.from(mod.inject), ['slots', 'sidebarRightTabs'])
+
+// --- registration through the fence slot + right-sidebar tab ---------------
+const injected = []
+const registrations = []
+const sidebarTabs = []
+const effects = []
+const ctx = {
+  effect(callback) {
+    const dispose = callback()
+    effects.push(dispose)
+  },
+  slots: {
+    inject(name, callback) {
+      injected.push(name)
+      return callback()
+    },
+    register(options, component) {
+      registrations.push({ options, component })
+      return () => {}
+    },
+  },
+  sidebarRightTabs: {
+    register(options) {
+      sidebarTabs.push(options)
+      return () => {}
+    },
+  },
+}
+mod.apply(ctx)
+assert.deepEqual(injected, ['conversation.chat.markdown.fence', 'sidebar.right.pane.tab'])
+assert.equal(registrations.length, 2)
+assert.equal(registrations[0].options.name, 'conversation.chat.markdown.fence')
+assert.equal(registrations[0].options.key, 'sudoku-board')
+assert.equal(registrations[0].options.id, 'sudoku-board/fence/board')
+assert.equal(typeof registrations[0].options.inject, 'function', 'fence registration injects the tag-insertion callback')
+assert.equal(typeof registrations[0].options.inject('s-1').insertBoardTag, 'function')
+assert.equal(registrations[0].component, mod.__test.BoardFence)
+assert.equal(registrations[1].options.name, 'sidebar.right.pane.tab')
+assert.equal(registrations[1].options.key, 'sudoku-live', 'right-sidebar tab keeps the old tab key so DSH restores it')
+assert.equal(typeof registrations[1].options.inject('s-2').insertBoardTag, 'function', 'sidebar registration injects insertBoardTag')
+assert.equal(registrations[1].component, mod.__test.SidebarBoard)
+assert.equal(sidebarTabs.length, 1)
+assert.equal(sidebarTabs[0].id, 'sudoku-live')
+assert.equal(sidebarTabs[0].kind, 'sudoku-live')
+assert.equal(sidebarTabs[0].title(), '数独 · MaEw')
+assert.equal(sidebarTabs[0].keepMounted, true)
+assert.match(sidebarTabs[0].guide[0].description(), /交互式数独/)
+assert.equal(effects.length, 3)
+assert.equal(typeof effects[0], 'function', 'apply registers disposers with ctx.effect')
+effects.forEach((dispose) => dispose())
+
+const T = mod.__test
+const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL } = T
+const code = JSON.stringify(example)
+
+// --- example spec: normalized model ----------------------------------------
+const model = parseSpec(code)
+assert.equal(model.values.size, 5)
+assert.deepEqual(model.values.get('r6c3'), { digit: 7, isNew: false })
+assert.deepEqual(model.values.get('r7c1'), { digit: 1, isNew: false })
+assert.deepEqual(model.values.get('r7c7'), { digit: 5, isNew: false })
+assert.deepEqual(model.values.get('r7c2'), { digit: 3, isNew: true })
+assert.deepEqual(model.values.get('r7c3'), { digit: 8, isNew: true })
+assert.equal(model.borders.size, 22)
+assert.equal(model.edgeKeys.length, 22)
+assert.ok(model.edgeKeys.includes('r7c1|r7c2'))
+assert.equal(model.fills[0], '#d3e9fb')
+assert.equal(model.fills[9 * 5 + 6], '#fce6ca')
+assert.equal(model.fills[9 * 6 + 2], '#fbf5bd')
+assert.equal(model.fills[1], '#d3e9fb')
+assert.equal(model.fills[9 * 3 + 3], null)
+assert.deepEqual(model.candidates.get('r5c7'), [1, 2, 3, 4])
+assert.deepEqual(model.candidates.get('r6c7'), [1, 2, 3, 4])
+assert.equal(model.frames.length, 1)
+assert.deepEqual(
+  { minR: model.frames[0].minR, maxR: model.frames[0].maxR, minC: model.frames[0].minC, maxC: model.frames[0].maxC },
+  { minR: 6, maxR: 6, minC: 1, maxC: 2 },
+)
+assert.equal(model.clues.hot.size, 5)
+assert.deepEqual([...model.clues.hot].sort(), ['bottom:1', 'bottom:2', 'bottom:3', 'left:8', 'left:9'])
+assert.equal(model.clues.sides.left[7], 13)
+assert.equal(model.clues.sides.bottom[2], 26)
+assert.equal(model.clues.second.top[6], 28)
+assert.equal(model.clues.second.left[6], 17)
+assert.equal(model.legend.length, 0, 'the hint card is self-explanatory: no legend')
+assert.equal(model.notes.length, 0, 'the hint card is self-explanatory: no notes')
+assert.equal(model.borderColor, '#b23a30')
+assert.equal(model.width, 600)
+assert.equal(model.id, 'MaEw')
+assert.equal(model.status, '进行中')
+assert.equal(model.statusInput, '')
+assert.equal(DEFAULT_TOOL, 'candidate', 'the editor opens on the candidate tool')
+assert.deepEqual(model.colorOptions.map((option) => option.key), ['b', 'm', 'd', 'o', 'y', 'r', 'p', 'e', 'l'])
+assert.deepEqual(model.colorOptions.map((option) => option.name), ['blue', 'magenta', 'green', 'orange', 'yellow', 'red', 'purple', 'grey', 'lime'], 'the colour tool always offers nine colours (reusing palette labels)')
+const plainColors = parseSpec(JSON.stringify({ title: 'plain' })).colorOptions
+assert.deepEqual(plainColors.map((option) => option.key), ['b', 'm', 'g', 'o', 'y', 'r', 'p', 'e', 'l'])
+assert.deepEqual(plainColors.map((option) => option.name), ['blue', 'magenta', 'green', 'orange', 'yellow', 'red', 'purple', 'grey', 'lime'])
+const customColors = parseSpec(JSON.stringify({ title: 'custom', palette: { k: '#fde2c8' }, fills: 'k......../........./........./........./........./........./........./........./.........' })).colorOptions
+assert.deepEqual(customColors.slice(0, 9).map((option) => option.name), ['blue', 'magenta', 'green', 'orange', 'yellow', 'red', 'purple', 'grey', 'lime'])
+assert.equal(customColors.length, 10, 'a custom palette colour is appended after the nine standard colours')
+assert.equal(customColors[9].key, 'k')
+assert.equal(model.fillLabels.filter(Boolean).length, 40)
+assert.match(model.state.stateId, /^[0-9a-f]{8}$/)
+assert.equal(model.state.tag, '@MaEw#acb42510')
+assert.equal(model.state.filled, 5)
+assert.equal(model.state.newCount, 2)
+assert.equal(model.state.candidateCells, 2)
+assert.equal(model.state.borderCount, 22)
+assert.equal(model.state.frameCount, 1)
+assert.equal(model.state.summary, '进行中 · 5/81 格（新填 2） · 候选 2 格 · 边界 22 条 · 标注框 1')
+
+// stable snapshot id: same content -> same tag; a changed mark -> another tag; id changes it too
+assert.equal(parseSpec(JSON.stringify(example)).state.stateId, model.state.stateId)
+assert.notEqual(parseSpec(JSON.stringify({ ...example, new: { r7c2: 3 } })).state.stateId, model.state.stateId)
+assert.notEqual(parseSpec(JSON.stringify({ ...example, id: 'Other' })).state.stateId, model.state.stateId)
+assert.equal(parseSpec(JSON.stringify({ values: { r1c1: 1 } })).id, 'MaEw', 'id defaults to MaEw')
+assert.equal(parseSpec(JSON.stringify({ id: 'Custom_2', status: '卡住', values: { r1c1: 1 } })).status, '卡住')
+
+// --- pure editor state ------------------------------------------------------
+const initial = createEditorState(model)
+assert.deepEqual(initial.values, { r6c3: 7, r7c1: 1, r7c2: 3, r7c3: 8, r7c7: 5 })
+assert.deepEqual(Object.keys(initial.fresh).sort(), ['r7c2', 'r7c3'])
+assert.equal(initial.fills.length, 81)
+assert.equal(initial.fills[0], 'b')
+assert.equal(initial.borders.length, 22)
+assert.deepEqual(initial.candidates.r5c7, [1, 2, 3, 4])
+// no edits => identical tag and summary
+const same = editorToModel(model, initial)
+assert.equal(same.state.stateId, model.state.stateId)
+assert.equal(same.state.tag, model.state.tag)
+assert.equal(same.state.summary, model.state.summary)
+
+// fill / candidate / colour / border transitions
+let ed = initial
+ed = applyEditorAction(ed, { type: 'fill', cell: 'r5c1', digit: 4 })
+assert.equal(ed.values.r5c1, 4)
+assert.notEqual(ed, initial, 'actions return a new state')
+assert.equal(initial.values.r5c1, undefined, 'previous state is not mutated')
+ed = applyEditorAction(ed, { type: 'candidate', cell: 'r5c1', digit: 2 })
+assert.equal(ed.candidates.r5c1, undefined, 'candidates cannot be added to a cell holding a digit')
+ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 7 })
+ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 2 })
+assert.deepEqual(ed.candidates.r1c1, [2, 7])
+ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 2 })
+assert.deepEqual(ed.candidates.r1c1, [7])
+ed = applyEditorAction(ed, { type: 'clearCandidates', cell: 'r5c7' })
+assert.equal(ed.candidates.r5c7, undefined)
+ed = applyEditorAction(ed, { type: 'color', cell: 'r5c1', label: 'd' })
+assert.equal(ed.fills[(5 - 1) * 9 + 0], 'd')
+assert.equal(editorToModel(model, ed).fills[9 * 4], '#d2efd9')
+ed = applyEditorAction(ed, { type: 'color', cell: 'r5c1', label: '' })
+assert.equal(ed.fills[9 * 4], '')
+// border: right of r5c1 = r5c1|r5c2; left/up of r1c1 do nothing
+assert.equal(neighborFor('r5c1', 'right'), 'r5c2')
+assert.equal(neighborFor('r1c1', 'up'), null)
+assert.equal(neighborFor('r9c9', 'right'), null)
+ed = applyEditorAction(ed, { type: 'border', cell: 'r5c1', side: 'right' })
+assert.ok(ed.borders.includes('r5c1|r5c2'))
+const withBorder = ed
+assert.equal(applyEditorAction(withBorder, { type: 'border', cell: 'r1c1', side: 'up' }), withBorder, 'out-of-board border is a no-op')
+assert.equal(applyEditorAction(withBorder, { type: 'border', cell: 'r1c1', side: 'left' }), withBorder, 'no-op when no neighbour')
+ed = applyEditorAction(withBorder, { type: 'border', cell: 'r5c1', side: 'right' })
+assert.equal(ed.borders.includes('r5c1|r5c2'), false, 'border toggles off again')
+assert.equal(applyEditorAction(ed, { type: 'fill', cell: 'r1c1', digit: 0 }), ed, 'bad digit is a no-op')
+
+// edited tag / summary
+let edited = applyEditorAction(initial, { type: 'fill', cell: 'r5c1', digit: 4 })
+let editedModel = editorToModel(model, edited)
+assert.notEqual(editedModel.state.stateId, model.state.stateId)
+assert.equal(editedModel.state.filled, 6)
+assert.equal(editedModel.state.newCount, 2)
+assert.equal(editedModel.state.summary, '进行中 · 6/81 格（新填 2） · 候选 2 格 · 边界 22 条 · 标注框 1')
+// clearing a hint digit removes its "new" mark
+edited = applyEditorAction(initial, { type: 'clearValue', cell: 'r7c2' })
+editedModel = editorToModel(model, edited)
+assert.equal(editedModel.state.filled, 4)
+assert.equal(editedModel.state.newCount, 1)
+assert.equal(tagRefFor('MaEw', model.state.stateId, 'record'), '@MaEw#' + model.state.stateId + ':record')
+assert.equal(tagRefFor('MaEw', model.state.stateId, 'analyze'), '@MaEw#' + model.state.stateId + ':analyze')
+assert.equal(tagRefFor('MaEw', model.state.stateId, 'hint'), '@MaEw#' + model.state.stateId + ':hint')
+assert.deepEqual(Array.from(T.PURPOSE_KEYS), ['record', 'analyze', 'hint'])
+
+// draft normalization: round-trip and garbage rejection
+const roundTrip = normalizeEditorState(model, JSON.parse(JSON.stringify({
+  values: { r5c1: 4 }, fresh: {}, candidates: { r1c1: [7, 2, 2] },
+  fills: initial.fills.map((label, i) => (i === 9 * 4 ? 'd' : label)),
+  borders: ['r5c1|r5c2', 'r5c1|r5c2', 'r5c1|r4c1', 'r1c1|r9c9', 'nonsense'],
+})))
+assert.equal(roundTrip.values.r5c1, 4)
+assert.deepEqual(roundTrip.candidates.r1c1, [2, 7])
+assert.equal(roundTrip.fills[9 * 4], 'd')
+assert.deepEqual(roundTrip.borders, ['r4c1|r5c1', 'r5c1|r5c2'].sort(), 'only valid adjacent edges, deduped and canonicalized')
+assert.equal(normalizeEditorState(model, null), null)
+assert.equal(normalizeEditorState(model, { values: { zz: 9 } }).values.zz, undefined)
+
+// --- snapshots for the three tag kinds --------------------------------------
+const editForSnap = applyEditorAction(
+  applyEditorAction(
+    applyEditorAction(
+      applyEditorAction(initial, { type: 'fill', cell: 'r5c1', digit: 4 }),
+      { type: 'candidate', cell: 'r1c1', digit: 2 },
+    ),
+    { type: 'color', cell: 'r5c1', label: 'd' },
+  ),
+  { type: 'border', cell: 'r5c1', side: 'right' },
+)
+const snapModel = editorToModel(model, editForSnap)
+const snap = makeSnapshot(model, editForSnap, snapModel, 'analyze')
+assert.equal(snap.schema, 'sudoku-board/snapshot@1')
+assert.equal(snap.puzzle, 'MaEw')
+assert.equal(snap.stateId, snapModel.state.stateId)
+assert.equal(snap.tag, snapModel.state.tag)
+assert.equal(snap.ref, '@MaEw#' + snap.stateId + ':analyze')
+assert.equal(snap.purpose, 'analyze')
+assert.equal(snap.edited, true)
+assert.equal(snap.originalTag, '@MaEw#acb42510')
+assert.equal(snap.summary, snapModel.state.summary)
+assert.equal(snap.values.r5c1, 4)
+assert.equal(snap.valuesText.length, 81)
+assert.equal(snap.valuesText[(5 - 1) * 9 + 0], '4')
+assert.deepEqual(snap.candidates.r1c1, [2])
+assert.equal(snap.candidates.r5c1, undefined)
+assert.equal(snap.colors.r5c1, 'green')
+assert.deepEqual(snap.colorGroups.green, ['r4c1', 'r4c2', 'r5c1', 'r6c1', 'r6c2', 'r7c1'])
+assert.ok(snap.borders.includes('r5c1|r5c2'))
+assert.equal(snap.fills.split('/').length, 9)
+assert.equal(snap.clues.top[2], 3)
+assert.equal(snap.clues.second.left['6'], 17)
+assert.equal(snap.frames.length, 1)
+assert.ok(snap.savedAt)
+// unedited snapshot: same stateId as the card, edited=false
+const plain = makeSnapshot(model, initial, same, 'record')
+assert.equal(plain.stateId, model.state.stateId)
+assert.equal(plain.ref, '@MaEw#acb42510:record')
+assert.equal(plain.edited, false)
+assert.equal(plain.valuesText.split("").filter((ch) => ch !== "0").length, 5)
+// sidebar live-sync snapshot (purpose 'live'): same shape, :live ref, no saved tag meaning
+const live = makeSnapshot(model, editForSnap, snapModel, 'live')
+assert.equal(live.purpose, 'live')
+assert.equal(live.ref, '@MaEw#' + snap.stateId + ':live')
+assert.equal(live.stateId, snap.stateId)
+assert.equal(live.values.r5c1, 4)
+assert.deepEqual(live.candidates.r1c1, [2])
+assert.equal(live.valuesText.length, 81)
+
+// --- tag insertion through DSH conversation input ---------------------------
+const insertedRefs = []
+const fakeCtx = {
+  get(name) {
+    if (name === 'sessions') return { binding: (id) => (id === 's-1' ? { ctx: {} } : undefined) }
+    if (name === 'conversation') {
+      return {
+        input: {
+          for: () => ({
+            canInsertReferences: () => true,
+            addReferences: (refs) => { insertedRefs.push(...refs); return true },
+            focus: () => {},
+          }),
+        },
+      }
+    }
+    return undefined
+  },
+}
+for (const purpose of ['record', 'analyze', 'hint']) {
+  const ref = tagRefFor('MaEw', snap.stateId, purpose)
+  const result = mod.__test.insertBoardTagFor(fakeCtx, 's-1', { ref, label: 'MaEw#' + snap.stateId + ' · ' + purpose })
+  assert.deepEqual(result, { ok: true })
+  const last = insertedRefs[insertedRefs.length - 1]
+  assert.equal(last.source, 'reference')
+  assert.equal(last.ref, ref)
+  assert.equal(last.clipboardText, ref)
+  assert.match(last.label, /MaEw#/)
+}
+assert.equal(insertedRefs.length, 3)
+assert.equal(mod.__test.insertBoardTagFor(fakeCtx, 'missing', { ref: '@MaEw#abc:record' }).ok, false)
+assert.equal(mod.__test.insertBoardTagFor(fakeCtx, 's-1', {}).ok, false)
+
+// --- static rendering tree (pure element trees) -----------------------------
+const tree = BoardFence({ code, streaming: false, children: null })
+assert.equal(tree.type, BoardCard, 'BoardFence hands a valid card to BoardCard')
+assert.equal(tree.props.model.state.stateId, model.state.stateId)
+assert.equal(tree.props.sessionId, undefined)
+
+function walk(node, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out
+  if (Array.isArray(node)) { node.forEach((n) => walk(n, out)); return out }
+  out.push(node)
+  if (node.children) node.children.forEach((n) => walk(n, out))
+  return out
+}
+const byKey = (nodes, prefix) => nodes.filter((n) => typeof n.props.key === 'string' && n.props.key.startsWith(prefix))
+const flattenText = (node) => {
+  if (node === null || node === undefined || typeof node === 'string' || typeof node === 'number') return String(node === undefined || node === null ? '' : node)
+  if (Array.isArray(node)) return node.map(flattenText).join('')
+  return (node.children || []).map(flattenText).join('')
+}
+
+const svg = renderBoardSvg(model, { onSelectCell: () => {} })
+assert.equal(svg.type, 'svg')
+assert.equal(svg.props.viewBox, '0 0 740 730')
+assert.equal(svg.props.role, 'img')
+const svgNodes = walk(svg)
+assert.equal(byKey(svgNodes, 'border:').length, 22)
+assert.equal(byKey(svgNodes, 'frame:').length, 1)
+assert.equal(byKey(svgNodes, 'value:').length, 5)
+assert.equal(byKey(svgNodes, 'cand:').length, 8)
+assert.equal(byKey(svgNodes, 'clue:').length, 36)
+assert.equal(byKey(svgNodes, 'clue2:').length, 4)
+const overlay = svg.children.find((child) => child && child.props && child.props.key === 'overlay')
+assert.ok(overlay, 'overlay group present')
+assert.equal(overlay.props.pointerEvents, 'none')
+assert.equal(byKey(svgNodes, 'selection').length, 0)
+// 81 clickable cell rects with data-cell
+const cellRects = svgNodes.filter((n) => n.type === 'rect' && n.props['data-cell'])
+assert.equal(cellRects.length, 81)
+assert.equal(typeof cellRects[0].props.onClick, 'function')
+let clickedCell = null
+svg.children.find((c) => c.props && c.props.key === 'cells').children.find((r) => r.props['data-cell'] === 'r7c2').props.onClick()
+// call the callback through a fresh svg with a spy
+const cellSpy = []
+renderBoardSvg(model, { onSelectCell: (cell) => cellSpy.push(cell) })
+const introspective = renderBoardSvg(model, { onSelectCell: (cell) => cellSpy.push(cell) })
+introspective.children.find((c) => c.props && c.props.key === 'cells').children.find((r) => r.props['data-cell'] === 'r7c2').props.onClick()
+assert.deepEqual(cellSpy, ['r7c2'])
+// selected highlight only when selected
+const selSvg = renderBoardSvg(model, { selectedCell: 'r7c2', onSelectCell: () => {} })
+assert.equal(byKey(walk(selSvg), 'selection').length, 1)
+
+// border geometry: each edge spans exactly the boundary between its two cells
+const redLines = svgNodes.filter((n) => n.type === 'line' && n.props.stroke === '#b23a30')
+assert.equal(redLines.length, 22)
+const expectedEdges = new Set()
+for (const token of example.borders.split(/\s+/)) {
+  const [a, b] = token.split('|').map((cell) => {
+    const m = /^r([1-9])c([1-9])$/.exec(cell)
+    return { r: Number(m[1]) - 1, c: Number(m[2]) - 1 }
+  })
+  if (a.r === b.r) {
+    const bx = 84 + Math.max(a.c, b.c) * 62
+    expectedEdges.add([bx, 78 + a.r * 62, bx, 78 + (a.r + 1) * 62].join(','))
+  } else {
+    const by = 78 + Math.max(a.r, b.r) * 62
+    expectedEdges.add([84 + a.c * 62, by, 84 + (a.c + 1) * 62, by].join(','))
+  }
+}
+const actualEdges = new Set(redLines.map((n) => [n.props.x1, n.props.y1, n.props.x2, n.props.y2].join(',')))
+assert.deepEqual([...actualEdges].sort(), [...expectedEdges].sort(),
+  'region borders must be vertical between column neighbours and horizontal between row neighbours')
+const horizontalBorders = redLines.filter((n) => n.props.y1 === n.props.y2)
+const verticalBorders = redLines.filter((n) => n.props.x1 === n.props.x2)
+assert.equal(horizontalBorders.length + verticalBorders.length, 22, 'every border line is axis-aligned')
+assert.equal(horizontalBorders.length, 8, 'edges between stacked cells draw horizontal lines')
+assert.equal(verticalBorders.length, 14, 'edges between side-by-side cells draw vertical lines')
+
+const new3 = svgNodes.find((n) => n.props.key === 'value:r7c2')
+assert.equal(new3.children[0], '3')
+assert.equal(new3.props.fill, '#1055c2')
+assert.equal(new3.props.stroke, '#ffffff')
+const existing7 = svgNodes.find((n) => n.props.key === 'value:r6c3')
+assert.equal(existing7.children[0], '7')
+assert.equal(existing7.props.fill, '#1b2230')
+const hotClue = svgNodes.find((n) => n.props.key === 'clue:left:8')
+assert.equal(hotClue.children[0], '13')
+assert.equal(hotClue.props.fill, '#0f55c0')
+assert.equal(hotClue.props.fontSize, 23)
+const coldClue = svgNodes.find((n) => n.props.key === 'clue:top:1')
+assert.equal(coldClue.children[0], '20')
+assert.equal(coldClue.props.fill, '#6b7686')
+
+// edited model renders the edit and drops the "new" styling on a changed hint cell
+const editTree = renderBoardSvg(snapModel, { onSelectCell: () => {} })
+const editNodes = walk(editTree)
+const val5 = editNodes.find((n) => n.props.key === 'value:r5c1')
+assert.equal(val5.children[0], '4')
+assert.equal(val5.props.fill, '#1b2230')
+
+// meta row: id / tag + three purpose buttons + feedback (summary line intentionally not rendered)
+const meta = renderMetaRow(model, { edited: false, busy: '', feedback: { text: '', ok: true }, onTag: () => {} })
+const metaNodes = walk(meta)
+const has = (node, attr) => Object.prototype.hasOwnProperty.call(node.props, attr)
+assert.equal(metaNodes.filter((n) => has(n, 'data-sb-meta')).length, 1)
+assert.equal(metaNodes.filter((n) => has(n, 'data-sb-id')).length, 1)
+assert.equal(metaNodes.filter((n) => has(n, 'data-sb-state')).length, 0, 'status summary line is removed from the meta row')
+assert.equal(metaNodes.filter((n) => n.props['data-sb-tag-value'] !== undefined).length, 1)
+assert.equal(metaNodes.filter((n) => has(n, 'data-sb-tag-action')).length, 3)
+assert.deepEqual(metaNodes.filter((n) => n.props['data-sb-tag-action']).map((n) => n.props['data-sb-tag-action']), ['record', 'analyze', 'hint'])
+assert.deepEqual(metaNodes.filter((n) => n.props['data-sb-tag-action']).map((n) => flattenText(n)), ['记录', '分析', '提示'])
+for (const btn of metaNodes.filter((n) => n.props['data-sb-tag-action'])) {
+  assert.equal(btn.type, 'button')
+  assert.equal(btn.props.type, 'button')
+}
+const tagValueNode = metaNodes.find((n) => has(n, 'data-sb-tag-value'))
+assert.equal(tagValueNode.props['data-sb-tag-value'], '@MaEw#acb42510')
+assert.equal(walk(meta).map((n) => flattenText(n)).join(' ').includes('进行中 ·'), false, 'summary text not rendered')
+assert.equal(metaNodes.find((n) => has(n, 'data-sb-edited')), undefined)
+assert.equal(metaNodes.find((n) => has(n, 'data-sb-tag-feedback')).props.role, 'status')
+// edited meta row shows the live tag and the 已改 badge
+const metaEdited = renderMetaRow(editedModel, { edited: true, busy: '', feedback: { text: '', ok: true }, onTag: () => {} })
+const metaEditedNodes = walk(metaEdited)
+assert.equal(metaEditedNodes.find((n) => n.props['data-sb-tag-value']).props['data-sb-tag-value'], editedModel.state.tag)
+assert.notEqual(editedModel.state.tag, model.state.tag)
+assert.equal(metaEditedNodes.filter((n) => has(n, 'data-sb-edited')).length, 1)
+// button callbacks hand the purpose to onTag
+const tagCalls = []
+const metaClickable = renderMetaRow(model, { edited: false, busy: '', feedback: { text: '', ok: true }, onTag: (purpose) => tagCalls.push(purpose) })
+walk(metaClickable).filter((n) => n.props['data-sb-tag-action']).forEach((n) => n.props.onClick())
+assert.deepEqual(tagCalls, ['record', 'analyze', 'hint'])
+
+// toolbar: tabs + options only when a cell is selected
+const filledEditor = applyEditorAction(initial, { type: 'fill', cell: 'r5c1', digit: 4 })
+const noSelToolbar = renderEditorToolbar({ editor: initial, selected: null, mode: 'digit', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
+assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-options'), true, 'option row (digits/directions) is the first toolbar row')
+assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row marker present')
+assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
+assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
+assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 4)
+assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 0)
+const selToolbar = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'digit', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
+const selNodes = walk(selToolbar)
+assert.equal(selNodes.filter((n) => n.props['data-sb-option']).length, 10, '9 digits + clear')
+assert.equal(selNodes.find((n) => n.props['data-sb-option'] === 'digit:4').props['aria-pressed'], true)
+assert.equal(selNodes.find((n) => n.props['data-sb-selected']).props['data-sb-selected'], 'r5c1')
+assert.match(flattenText(selNodes.find((n) => n.props['data-sb-selected'])), /r5c1 · = 4/)
+const modeCalls = []
+const optCalls = []
+const resetCalls = []
+const toolSpy = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'border', edited: true, resetArmed: true, colorOptions: model.colorOptions, onMode: (m) => modeCalls.push(m), onAction: (a) => optCalls.push(a), onReset: () => resetCalls.push(1) })
+const spyNodes = walk(toolSpy)
+assert.equal(spyNodes.filter((n) => n.props['data-sb-option']).length, 4, 'four border directions')
+assert.equal(spyNodes.find((n) => n.props['data-sb-option'] === 'border:up').props.disabled, false)
+assert.equal(spyNodes.find((n) => n.props['data-sb-option'] === 'border:right').props.disabled, false)
+spyNodes.filter((n) => n.props['data-sb-tool']).forEach((n) => n.props.onClick())
+assert.deepEqual(modeCalls, ['digit', 'candidate', 'color', 'border'])
+spyNodes.filter((n) => n.props['data-sb-option']).forEach((n) => n.props.onClick())
+assert.deepEqual(optCalls.map((a) => a.type + ':' + (a.side || '')), ['border:up', 'border:right', 'border:down', 'border:left'])
+spyNodes.find((n) => has(n, 'data-sb-reset')).props.onClick()
+assert.equal(resetCalls.length, 1)
+const armedText = flattenText(spyNodes.find((n) => has(n, 'data-sb-reset')))
+assert.equal(armedText, '再点一次恢复')
+// color mode exposes the six palette swatches + 无色
+const colorBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'color', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+assert.deepEqual(colorBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['color:b', 'color:m', 'color:d', 'color:o', 'color:y', 'color:r', 'color:p', 'color:e', 'color:l', 'color:clear'])
+assert.equal(colorBar.filter((n) => (n.props['data-sb-option'] || '').indexOf('color:') === 0 && n.props['data-sb-option'] !== 'color:clear').length, 9, 'nine colour swatches')
+assert.equal(colorBar.find((n) => n.props['data-sb-option'] === 'color:d').props['aria-pressed'], true)
+const purpleEditor = applyEditorAction(filledEditor, { type: 'color', cell: 'r5c1', label: 'p' })
+const purpleModel = editorToModel(model, purpleEditor)
+assert.equal(purpleModel.fills[9 * 4], '#e5dcf8')
+assert.equal(makeSnapshot(model, purpleEditor, purpleModel, 'record').colors.r5c1, 'purple')
+
+// --- streaming and error fallbacks -----------------------------------------
+const fallback = h('code', null, 'partial')
+assert.equal(BoardFence({ code: '{"title":', streaming: true, children: fallback }), fallback)
+
+const badJson = BoardFence({ code: '{oops', streaming: false, children: null })
+assert.equal(badJson.type, 'figure')
+assert.match(JSON.stringify(badJson), /"role":"alert"/)
+const badText = JSON.stringify(badJson)
+assert.match(badText, /JSON parse error/)
+assert.match(badText, /invalid card data/)
+
+const badSpec = BoardFence({ code: '{"fills":"xx"}', streaming: false, children: null })
+assert.match(JSON.stringify(badSpec), /"role":"alert"/)
+assert.match(JSON.stringify(badSpec), /fills: expected 9 rows/)
+// null/undefined props must not throw either
+const badProps = { code: null, streaming: false, children: null }
+assert.match(JSON.stringify(BoardFence(badProps)), /"role":"alert"/)
+
+// --- accepted shorthands ---------------------------------------------------
+const shorthand = parseSpec(JSON.stringify({
+  title: 'shorthand',
+  values: 'r1c1=1 a2=2',
+  new: 'r3c3=3',
+  fills: 'b......../........./........./........./........./........./........./........./.........',
+  palette: { b: 'blue' },
+  regions: 'AA......./AA......./........./........./........./........./........./........./.........',
+  borders: ['r1c1|r2c1', 'r1c1|r1c2'],
+  candidates: { r4c4: [4, 1, 9] },
+}))
+assert.equal(shorthand.values.get('r1c1').digit, 1)
+assert.equal(shorthand.values.get('r2c1').digit, 2)
+assert.equal(shorthand.values.get('r3c3').isNew, true)
+assert.equal(shorthand.values.size, 3)
+assert.deepEqual(shorthand.candidates.get('r4c4'), [1, 4, 9])
+// the two explicit edges; the AA region adds no extra boundary
+assert.equal(shorthand.borders.size, 2)
+assert.equal(shorthand.fills[0], '#d3e9fb')
+assert.equal(shorthand.clues, null)
+
+// no clues => compact SVG viewBox
+const noClueSvg = renderBoardSvg(parseSpec(JSON.stringify({ values: { r1c1: 9 } })))
+assert.equal(noClueSvg.props.viewBox, '0 0 578 578')
+
+// --- rejected input ---------------------------------------------------------
+const rejects = (body, pattern) => {
+  assert.throws(() => parseSpec(typeof body === 'string' ? body : JSON.stringify(body)), (error) => {
+    assert.ok(error instanceof SpecError)
+    assert.match(error.message, pattern)
+    return true
+  })
+}
+rejects('', /empty/)
+rejects('[]', /root must be a JSON object/)
+rejects({ values: { r1c1: 0 } }, /digit must be 1\.\.9/)
+rejects({ values: { z9: 1 } }, /invalid cell reference/)
+rejects({ fills: 'b'.repeat(81) }, /expected 9 rows/)
+rejects({ fills: '........./......../........./........./........./........./........./........./.........' }, /row 2 must have 9 cells/)
+rejects({ fills: 'z......../........./........./........./........./........./........./........./.........' }, /unknown fill label "z"/)
+rejects({ palette: { z: 'nope' }, fills: 'z......../........./........./........./........./........./........./........./.........' }, /unknown soft colour/)
+rejects({ borders: 'r1c1|r2c2' }, /not between two orthogonally adjacent cells/)
+rejects({ borders: 'r1c1-r1c2' }, /bad edge/)
+rejects({ candidates: { r1c1: '11' } }, /duplicate candidate/)
+rejects({ candidates: { r1c1: 10 } }, /candidates must be digits 1\.\.9/)
+rejects({ clues: { top: [1, 2] } }, /array of 9 clue values/)
+rejects({ clues: { hot: ['left0'] } }, /bad clue name/)
+rejects({ frames: [{ cells: [] }] }, /expected one or more cells/)
+rejects({ legend: [{ label: 'x' }] }, /exactly one of color/)
+rejects({ notes: [3] }, /note must be a string/)
+
+// helper sanity
+assert.deepEqual(parseCell('r7c2'), { r: 6, c: 1 })
+assert.deepEqual(parseCell('b7'), { r: 6, c: 1 })
+assert.equal(parseGrid('........./........./........./........./........./........./........./........./.........', 'x', '.').length, 81)
+
+console.log('sudoku-board client: parse, editor (fill/candidate/color/border), snapshots (+live), 3 tag refs, toolbar/meta trees, sidebar tab registration, border geometry, error fallbacks OK')

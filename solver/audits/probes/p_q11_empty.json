@@ -1,0 +1,11 @@
+{
+ "step": 911,
+ "title": "p_q11_empty",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": []
+}

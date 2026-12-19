@@ -1,0 +1,86 @@
+{
+  "id": "Demo_1",
+  "title": "紧凑盘面 · 无外围提示",
+  "subtitle": "没有 clues 时使用 578×578 compact 画布；覆盖填充、双向边界、2×2 环、框内候选、图例与注释",
+  "alt": "Demo_1 紧凑盘面示例：无外围提示的 9×9 数独盘面，含色块、边界、标注框与候选",
+  "width": 560,
+  "palette": {
+    "k": "#fde2c8"
+  },
+  "fills": "bb......./bb......./........./....gg.../....gg.../kkk....../......HH./......HH./.........",
+  "values": {
+    "r2c5": 4,
+    "r5c2": 6
+  },
+  "new": {
+    "r8c3": 2
+  },
+  "candidates": {
+    "r4c5": "123",
+    "r5c6": "789",
+    "r6c2": "89",
+    "r7c7": "159"
+  },
+  "borders": [
+    "r3c4|r4c4",
+    "r3c5|r4c5",
+    "r5c4|r6c4",
+    "r5c5|r6c5",
+    "r4c3|r4c4",
+    "r4c5|r4c6",
+    "r5c3|r5c4",
+    "r5c5|r5c6",
+    "r1c8|r1c9",
+    "r8c1|r9c1",
+    "r1c1|r2c1",
+    "r1c1|r1c2",
+    "r6c9|r7c9",
+    "r7c9|r8c9",
+    "r9c5|r9c6",
+    "r9c6|r9c7",
+    "r1c3|r1c4",
+    "r9c2|r9c3"
+  ],
+  "borderColor": "blue",
+  "frames": [
+    {
+      "cells": "r4c5,r4c6,r5c5,r5c6",
+      "color": "orange"
+    },
+    {
+      "cells": "r7c7",
+      "color": "purple",
+      "inset": 8
+    }
+  ],
+  "legend": [
+    {
+      "color": "#d3e9fb",
+      "label": "蓝 = A 区内置简写色块"
+    },
+    {
+      "color": "#d2efd9",
+      "label": "绿 = E 区内置简写色块"
+    },
+    {
+      "color": "#fde2c8",
+      "label": "米 = D 区自定义 hex 色块"
+    },
+    {
+      "color": "#fbf5bd",
+      "label": "黄 = H 区内置区域字母色"
+    },
+    {
+      "line": "#1055c2",
+      "label": "蓝粗线 = 区域边界（含 2×2 环与双向）"
+    },
+    {
+      "outline": "#c47a16",
+      "label": "橙框 = 2×2 关键区（框内候选缩进）"
+    }
+  ],
+  "notes": [
+    "紧凑盘面：没有 clues 时画布为 578×578。",
+    "此 fixture 覆盖：填充、竖直/水平边界、2×2 环、框内候选缩进、自定义 inset、图例与注释。"
+  ]
+}

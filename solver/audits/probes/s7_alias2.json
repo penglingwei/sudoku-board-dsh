@@ -1,0 +1,35 @@
+{
+ "step": 927,
+ "title": "alias probe",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "same_region",
+   "cells": [
+    "r1c1",
+    "r1c2"
+   ]
+  },
+  {
+   "kind": "same_region",
+   "cells": [
+    "r8c4",
+    "r9c4"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe",
+ "ui_ops": [
+  {
+   "cmd": "K",
+   "script": "A=r1c1,r1c2"
+  },
+  {
+   "cmd": "K",
+   "script": "blue=r8c4,r9c4"
+  }
+ ]
+}

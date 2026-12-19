@@ -1,0 +1,1247 @@
+[
+ {
+  "probe": "Q1 false digit r7c1=2 (clue forces 1)",
+  "expected": "contradiction; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.23,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0] digit: status=contradiction: clues force r7c1=1, claim says 2 (左 r7 primary clue 1 forces first run = single cell)",
+    "ui_ops: F: r7c1=2 is not locally possible (candidates [1])"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "contradiction",
+     "reason": "clues force r7c1=1, claim says 2 (左 r7 primary clue 1 forces first run = single cell)",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "F: r7c1=2 is not locally possible (candidates [1])"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q2 digit claim without ui_ops",
+  "expected": "claims entailed but ui coverage error; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.26,
+   "ok": false,
+   "entailed": true,
+   "violations": [
+    "ui_ops: coverage: digit claim[0] r7c1=1 has no F op"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "forced by clues: 左 r7 primary clue 1 forces first run = single cell",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "coverage: digit claim[0] r7c1=1 has no F op"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q3 F r7c1=2 vs claim r7c1=1",
+  "expected": "ui_ops error; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.24,
+   "ok": false,
+   "entailed": true,
+   "violations": [
+    "ui_ops: F: r7c1=2 conflicts with digit claim r7c1=1",
+    "ui_ops: F: r7c1=2 is not locally possible (candidates [1])",
+    "ui_ops: coverage: F op for r7c1 sets 2 but digit claim[0] says 1"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "forced by clues: 左 r7 primary clue 1 forces first run = single cell",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "F: r7c1=2 conflicts with digit claim r7c1=1",
+    "F: r7c1=2 is not locally possible (candidates [1])",
+    "coverage: F op for r7c1 sets 2 but digit claim[0] says 1"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q4 extra B op not supported",
+  "expected": "ui_ops error; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.21,
+   "ok": false,
+   "entailed": true,
+   "violations": [
+    "ui_ops: B: border r5c1|r5c2 is not supported by state, border claims, or local clue/region deductions"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "B: border r5c1|r5c2 is not supported by state, border claims, or local clue/region deductions"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q5 border r7c1|r7c3 non-adjacent",
+  "expected": "claim contradiction; ui parse error; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.22,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0] border: status=contradiction: border claim cells r7c1,r7c3 are not adjacent",
+    "ui_ops: ui_ops[0] B: cells in 'r7c1|r7c3' are not adjacent",
+    "ui_ops: coverage: border claim[0] r7c1|r7c3 has no B op"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "border",
+     "status": "contradiction",
+     "reason": "border claim cells r7c1,r7c3 are not adjacent",
+     "proof_method": "syntax"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "ui_ops[0] B: cells in 'r7c1|r7c3' are not adjacent",
+    "coverage: border claim[0] r7c1|r7c3 has no B op"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q6 K colors a known-different pair",
+  "expected": "ui_ops error; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.25,
+   "ok": false,
+   "entailed": true,
+   "violations": [
+    "ui_ops: K color 'X' includes cells that are not proven to share a region by state+same_region claims: ['r7c1', 'r7c2']",
+    "ui_ops: K color 'X' puts a known different_region/border pair (r7c1,r7c2) in one color"
+   ],
+   "warnings": [
+    "ui_ops: ui_ops[1] K: non-standard single-letter color 'X' accepted for compatibility"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "K color 'X' includes cells that are not proven to share a region by state+same_region claims: ['r7c1', 'r7c2']",
+    "K color 'X' puts a known different_region/border pair (r7c1,r7c2) in one color"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q7 candidate_mark r7c2=12 (1 impossible)",
+  "expected": "contradiction; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.22,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0] candidate_mark: status=contradiction: candidate mark at r7c2 includes locally impossible digit(s) [1] (locally possible: [2, 3, 4, 5, 6, 7, 8, 9])",
+    "ui_ops: C: candidates at r7c2 include impossible digit(s) [1] (locally possible: [2, 3, 4, 5, 6, 7, 8, 9])"
+   ],
+   "warnings": [
+    "step has no logical (non-UI) claims; candidate_mark alone is only a UI working mark, so entailed=false"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "candidate_mark",
+     "status": "contradiction",
+     "reason": "candidate mark at r7c2 includes locally impossible digit(s) [1] (locally possible: [2, 3, 4, 5, 6, 7, 8, 9])",
+     "proof_method": "local-candidates"
+    }
+   ],
+   "ui_ops_ok": false,
+   "ui_ops_errors": [
+    "C: candidates at r7c2 include impossible digit(s) [1] (locally possible: [2, 3, 4, 5, 6, 7, 8, 9])"
+   ],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q8 candidate_mark-only step r7c2=2..9",
+  "expected": "mark consistent; OBSERVE entailed/ok",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.22,
+   "ok": true,
+   "entailed": false,
+   "violations": [],
+   "warnings": [
+    "step has no logical (non-UI) claims; candidate_mark alone is only a UI working mark, so entailed=false"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "candidate_mark",
+     "status": "consistent",
+     "reason": "all marked digits [2, 3, 4, 5, 6, 7, 8, 9] are locally possible at r7c2; candidate_mark is a UI working mark, not a logical entailment",
+     "proof_method": "ui-only"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q9 candidate_elim r7c1 2,3,4",
+  "expected": "entailed (cell fixed 1)",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.25,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "candidate_elim",
+     "status": "entailed",
+     "reason": "r7c1 is fixed/forced to 1, so every listed digit is eliminated",
+     "proof_method": "local"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q10 unknown claim kind",
+  "expected": "violation; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.24,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0]: unknown kind 'foo'",
+    "claim[0] foo: status=unproven: malformed or unknown claim"
+   ],
+   "warnings": [
+    "step does not add any new logical fact or candidate mark (redundant/reorganizing step)"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "foo",
+     "status": "unproven",
+     "reason": "malformed or unknown claim"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": false,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q11 empty claims",
+  "expected": "violation; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.21,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "step.claims is empty; a step must add information"
+   ],
+   "warnings": [
+    "step has no logical (non-UI) claims; candidate_mark alone is only a UI working mark, so entailed=false",
+    "step does not add any new logical fact or candidate mark (redundant/reorganizing step)"
+   ],
+   "claims": [],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": false,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q12 step-001 checked against current state v2",
+  "expected": "based_on mismatch; advances=false; OBSERVE ok",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.25,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [
+    "based_on mismatch: based_on.state_version=1 but current state version=2",
+    "based_on mismatch: based_on.accepted_steps=0 but current state has 1 accepted steps",
+    "step does not add any new logical fact or candidate mark (redundant/reorganizing step)"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "already fixed in state: r7c1=1",
+     "proof_method": "state"
+    },
+    {
+     "index": 1,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": false,
+   "based_on": {
+    "ok": false,
+    "issues": [
+     "based_on.state_version=1 but current state version=2",
+     "based_on.accepted_steps=0 but current state has 1 accepted steps"
+    ]
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q13 default-mode check with engine copied where puzzle.json is absent",
+  "expected": "same verdicts as normal default mode",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.21,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "forced by clues: 左 r7 primary clue 1 forces first run = single cell",
+     "proof_method": "local-clue"
+    },
+    {
+     "index": 1,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q14 --oracle with puzzle.json absent",
+  "expected": "oracle block reports error; default verdicts unchanged",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.22,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "forced by clues: 左 r7 primary clue 1 forces first run = single cell",
+     "proof_method": "local-clue"
+    },
+    {
+     "index": 1,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local"
+  }
+ },
+ {
+  "probe": "Q15 oracle does not change verdicts",
+  "expected": "same (ok,entailed,claim statuses) with/without --oracle",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.22,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "forced by clues: 左 r7 primary clue 1 forces first run = single cell",
+     "proof_method": "local-clue"
+    },
+    {
+     "index": 1,
+     "kind": "border",
+     "status": "entailed",
+     "reason": "border r7c1|r7c2 is forced by clue arithmetic",
+     "proof_method": "local-clue"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "local",
+   "with_oracle": [
+    true,
+    true,
+    [
+     [
+      "digit",
+      "entailed"
+     ],
+     [
+      "border",
+      "entailed"
+     ]
+    ]
+   ],
+   "without_oracle": [
+    true,
+    true,
+    [
+     [
+      "digit",
+      "entailed"
+     ],
+     [
+      "border",
+      "entailed"
+     ]
+    ]
+   ],
+   "oracle_present": true,
+   "oracle_absent_without": true
+  }
+ },
+ {
+  "probe": "Q16 apply with reject audit",
+  "expected": "refuses (ok=false)",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.2,
+   "ok": false,
+   "entailed": null,
+   "error": "audit verdict is 'reject', not 'accept'; refusing to apply"
+  }
+ },
+ {
+  "probe": "Q17 apply step-001 on v1 (dry-run, audit=accept)",
+  "expected": "ok, new_version=2, state matches solver/state.json",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.25,
+   "ok": true,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null
+  }
+ },
+ {
+  "probe": "Q17b applied state equals current solver/state.json",
+  "expected": "identical JSON",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.25,
+   "ok": true,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "identical": true
+  }
+ },
+ {
+  "probe": "Q18 apply step-001 on current v2 (stale based_on)",
+  "expected": "refuses (ok=false)",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.22,
+   "ok": false,
+   "entailed": null,
+   "based_on": {
+    "ok": false,
+    "issues": [
+     "based_on.state_version=1 but current state version=2",
+     "based_on.accepted_steps=0 but current state has 1 accepted steps"
+    ]
+   },
+   "error": "based_on does not match current state; refusing to apply (use --force to override)"
+  }
+ },
+ {
+  "probe": "STATE V1 values r7c1=2 (clue 1 forces 1)",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.2,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "clue forces r7c1=1 but state has 2 (左 r7 primary clue 1 forces first run = single cell)",
+    "左 r7: first cell r7c1=2 already exceeds primary clue 1",
+    "左 r7: primary clue 1 is below the minimum possible sum 2 of the 1 forced-same cells",
+    "左 r7: first 1 forced-same cells sum to 2 > primary clue 1",
+    "左 r7: fixed first 1 cells sum to 2, primary clue is 1"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V2 same_region r7c1,r7c2 vs clue",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.2,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "左 r7: primary clue 1 forces a border after the first cell, but state puts r?c? and next cell same region",
+    "左 r7: primary clue 1 is below the minimum possible sum 3 of the 2 forced-same cells"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {
+     "r7c1": 1
+    },
+    "forced_borders": [],
+    "k1_known": {}
+   }
+  }
+ },
+ {
+  "probe": "STATE V3 column duplicate 1 (r7c1,r8c1)",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.2,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "column 1 has duplicate fixed digit 1 at r7c1 and r8c1",
+    "after local clue deductions, column 1 has digit 1 at r7c1 and r8c1"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V4 r7c1=1, no border recorded (border is derived)",
+  "expected": "local ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.27,
+   "ok": true,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V5 candidates r7c2=1 with r7c1=1",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.26,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "candidates at r7c2 include locally impossible digit(s) [1]"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V6 eliminated r7c1=[1] while r7c1=1",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.25,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "cell r7c1 is fixed/forced to 1 but also listed as eliminated"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V7 different_region r7c1,r7c2 without borders entry",
+  "expected": "local ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.2,
+   "ok": true,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [],
+   "warnings": [
+    "adjacent different_region r7c1|r7c2 is not listed in borders"
+   ],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V8 region A with 8 cells",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.23,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "regions[A]: declared complete region must have 9 cells, got 8",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "declared complete region 'A' now has 8 cells after same_region closure",
+    "forced value out of range at r1c1: 20 (上 c1: first run length 1 and clue 20)",
+    "forced value out of range at r1c2: 19 (上 c2: first run length 1 and clue 19)",
+    "forced value out of range at r1c6: 11 (上 c6: first run length 1 and clue 11)",
+    "forced value out of range at r1c7: 12 (上 c7: first run length 1 and clue 12)",
+    "forced value out of range at r1c8: 13 (上 c8: first run length 1 and clue 13)",
+    "forced value out of range at r1c9: 12 (右 r1: first run length 1 and clue 12)",
+    "左 r1: primary clue 11 is below the minimum possible sum 36 of the 8 forced-same cells",
+    "左 r1: primary clue 11 not achievable as sum of first 8 cells"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {
+     "r1c3": 3,
+     "r1c4": 8,
+     "r1c5": 7,
+     "r7c1": 1
+    },
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[1]": 8,
+     "left[7]": 1,
+     "right[1]": 1,
+     "top[1]": 1,
+     "top[2]": 1,
+     "top[3]": 1,
+     "top[4]": 1,
+     "top[5]": 1,
+     "top[6]": 1,
+     "top[7]": 1,
+     "top[8]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V9 disconnected 9-cell region A",
+  "expected": "local ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 0.23,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [
+    "regions[A]: region is not 4-connected",
+    "forced value out of range at r1c1: 20 (上 c1: first run length 1 and clue 20)",
+    "forced value out of range at r1c2: 19 (上 c2: first run length 1 and clue 19)",
+    "forced value out of range at r1c6: 11 (上 c6: first run length 1 and clue 11)",
+    "forced value out of range at r1c7: 12 (上 c7: first run length 1 and clue 12)",
+    "forced value out of range at r1c8: 13 (上 c8: first run length 1 and clue 13)",
+    "forced value out of range at r1c9: 12 (右 r1: first run length 1 and clue 12)",
+    "forced value out of range at r9c9: 16 (右 r9: first run length 1 and clue 16)",
+    "forced value out of range at r9c8: 11 (下 c8: first run length 1 and clue 11)",
+    "左 r1: primary clue 11 is below the minimum possible sum 36 of the 8 forced-same cells",
+    "左 r1: primary clue 11 not achievable as sum of first 8 cells"
+   ],
+   "warnings": [],
+   "derived": {
+    "forced_values": {
+     "r1c3": 3,
+     "r1c4": 8,
+     "r1c5": 7,
+     "r7c1": 1
+    },
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "bottom[8]": 1,
+     "left[1]": 8,
+     "left[7]": 1,
+     "right[1]": 1,
+     "right[9]": 1,
+     "top[1]": 1,
+     "top[2]": 1,
+     "top[3]": 1,
+     "top[4]": 1,
+     "top[5]": 1,
+     "top[6]": 1,
+     "top[7]": 1,
+     "top[8]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V10 values r7c1=1,r7c2=2 (locally ok, globally UNSAT)",
+  "expected": "local ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 0.2,
+   "ok": true,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "errors": [],
+   "warnings": [],
+   "derived": {
+    "forced_values": {},
+    "forced_borders": [
+     [
+      "r7c1",
+      "r7c2"
+     ]
+    ],
+    "k1_known": {
+     "left[7]": 1
+    }
+   }
+  }
+ },
+ {
+  "probe": "STATE V10 --deep (globally UNSAT state)",
+  "expected": "deep status unsat; ok=false",
+  "result": {
+   "exit": 1,
+   "wall_s": 3.86,
+   "ok": false,
+   "entailed": null,
+   "state_ok": null,
+   "state_consistency": null,
+   "deep": {
+    "status": "unsat",
+    "time_s": 3.64,
+    "errors": [
+     "full rule model + state constraints is UNSAT"
+    ]
+   },
+   "errors": [
+    "state is UNSAT under the full rule model: full rule model + state constraints is UNSAT"
+   ]
+  }
+ },
+ {
+  "probe": "S1 r7c2=3 (true, Z3)",
+  "expected": "claim status=entailed; ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 14.71,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S2 r7c2=2 (false, Z3)",
+  "expected": "claim status=contradiction; ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 10.95,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0] digit: status=contradiction: Z3: state AND claim is UNSAT (claim contradicts state)"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "digit",
+     "status": "contradiction",
+     "reason": "Z3: state AND claim is UNSAT (claim contradicts state)",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S3 border r6c1|r6c2 (false, Z3)",
+  "expected": "claim status=contradiction; ok=False",
+  "result": {
+   "exit": 1,
+   "wall_s": 9.37,
+   "ok": false,
+   "entailed": false,
+   "violations": [
+    "claim[0] border: status=contradiction: Z3: state AND claim is UNSAT (claim contradicts state)"
+   ],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "border",
+     "status": "contradiction",
+     "reason": "Z3: state AND claim is UNSAT (claim contradicts state)",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S4 candidate_elim r7c2=[2] (true, Z3)",
+  "expected": "claim status=entailed; ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 11.09,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [
+    "ui_ops: candidate_elim claim[0] at r7c2 has no C op; no existing candidate display to update"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "candidate_elim",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S5 same_region r1c1,r1c2 (true, Z3)",
+  "expected": "claim status=entailed; ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 9.74,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "same_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S6 different_region r1c1,r1c3 (true, Z3)",
+  "expected": "claim status=entailed; ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 10.24,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [
+    "ui_ops: ui_ops[0] K: non-standard single-letter color 'a' accepted for compatibility",
+    "ui_ops: ui_ops[0] K: non-standard single-letter color 'b' accepted for compatibility"
+   ],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "different_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S7 alias colours K A=... + K blue=... (same palette index 0)",
+  "expected": "claim status=entailed; ok=True",
+  "result": {
+   "exit": 0,
+   "wall_s": 9.44,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "same_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    },
+    {
+     "index": 1,
+     "kind": "same_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat"
+  }
+ },
+ {
+  "probe": "S7b note",
+  "expected": "engine accepts distinct labels A and blue (same actual palette index 0 in lead script) -> possible misleading same-colour paint for two different proven-same groups",
+  "result": {
+   "exit": 0,
+   "wall_s": 9.44,
+   "ok": true,
+   "entailed": true,
+   "violations": [],
+   "warnings": [],
+   "claims": [
+    {
+     "index": 0,
+     "kind": "same_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    },
+    {
+     "index": 1,
+     "kind": "same_region",
+     "status": "entailed",
+     "reason": "Z3: state AND not-claim is UNSAT",
+     "proof_method": "z3"
+    }
+   ],
+   "ui_ops_ok": true,
+   "ui_ops_errors": [],
+   "advances": true,
+   "based_on": {
+    "ok": true,
+    "issues": []
+   },
+   "state_ok": true,
+   "state_consistency": "sat",
+   "ks": {
+    "A": [
+     "r1c1",
+     "r1c2"
+    ],
+    "blue": [
+     "r8c4",
+     "r9c4"
+    ]
+   }
+  }
+ }
+]

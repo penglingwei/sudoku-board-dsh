@@ -1,0 +1,6 @@
+# sudoku-board: the Client half registers the editable `sudoku-board` Markdown
+# fence; the Host half stores edited snapshots for tag clicks, exposes the
+# `sudoku_board` tool and injects the sudoku-board:guide prompt.
+- insert:
+    - id: sudoku-board
+      name: sudoku-board

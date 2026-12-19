@@ -1,0 +1,24 @@
+{
+ "step": 926,
+ "title": "S6 different_region r1c1,r1c3 (true, Z3)",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "different_region",
+   "cells": [
+    "r1c1",
+    "r1c3"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "K",
+   "script": "a=r1c1 b=r1c3"
+  }
+ ]
+}

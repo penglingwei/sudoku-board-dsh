@@ -1,0 +1,22 @@
+{
+ "step": 922,
+ "title": "S2 r7c2=2 (false, Z3)",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "digit",
+   "cell": "r7c2",
+   "value": 2
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "F",
+   "script": "r7c2=2"
+  }
+ ]
+}

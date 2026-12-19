@@ -1,0 +1,102 @@
+{
+  "id": "MaEw",
+  "title": "一步关键提示 · 黄区 H",
+  "subtitle": "先定关键一对：r7c2=3、r7c3=8；其余 H 格本步不填",
+  "alt": "MaEw 当前盘面：黄区 H 的 r7c2=3、r7c3=8 加蓝框，蓝字为本步新填；H 其余 6 格留空",
+  "clues": {
+    "top": [
+      20,
+      19,
+      3,
+      8,
+      7,
+      11,
+      12,
+      13,
+      20
+    ],
+    "right": [
+      12,
+      17,
+      8,
+      5,
+      9,
+      14,
+      11,
+      19,
+      16
+    ],
+    "bottom": [
+      10,
+      9,
+      26,
+      17,
+      11,
+      17,
+      25,
+      11,
+      9
+    ],
+    "left": [
+      11,
+      23,
+      11,
+      14,
+      9,
+      10,
+      1,
+      13,
+      14
+    ],
+    "second": {
+      "top": {
+        "6": 28
+      },
+      "right": {
+        "7": 16
+      },
+      "bottom": {
+        "1": 25
+      },
+      "left": {
+        "6": 17
+      }
+    },
+    "hot": [
+      "left8",
+      "left9",
+      "bottom1",
+      "bottom2",
+      "bottom3"
+    ]
+  },
+  "values": {
+    "r6c3": 7,
+    "r7c1": 1,
+    "r7c7": 5
+  },
+  "new": {
+    "r7c2": 3,
+    "r7c3": 8
+  },
+  "candidates": {
+    "r5c7": "1234",
+    "r6c7": "1234"
+  },
+  "fills": "bb.....mm/bbb....mm/bb......m/dd......./d.....o../ddy...orr/dyy...orr/yyy...ooo/yyy...ooo",
+  "palette": {
+    "b": "blue",
+    "m": "magenta",
+    "d": "green",
+    "o": "orange",
+    "y": "yellow",
+    "r": "red"
+  },
+  "borders": "r7c1|r7c2 r7c1|r8c1 r6c2|r7c2 r6c2|r6c3 r5c3|r6c3 r6c3|r6c4 r7c3|r7c4 r8c3|r8c4 r9c3|r9c4 r4c7|r5c7 r5c6|r5c7 r5c7|r5c8 r6c6|r6c7 r6c7|r6c8 r7c6|r7c7 r7c7|r7c8 r7c8|r8c8 r8c6|r8c7 r7c9|r8c9 r9c6|r9c7 r3c1|r4c1 r3c2|r4c2",
+  "frames": [
+    {
+      "cells": "r7c2,r7c3",
+      "color": "#1055c2"
+    }
+  ]
+}

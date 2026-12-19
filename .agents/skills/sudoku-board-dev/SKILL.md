@@ -1,0 +1,141 @@
+---
+name: sudoku-board-dev
+description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡片、右侧栏、置顶浮层、快照/tag、ui-check 检测器）。内含从 2026-12-19 多轮用户反馈沉淀的需求模式库、需求泛化自查表与测试落地流程；当需要修改/测试本项目的编辑器、悬浮窗、右侧栏、样式或 UI 检测器时使用。
+---
+
+# sudoku-board 开发与闭环测试
+
+**核心原则**：用户反馈的是「现象」，要还原成「不变量」，然后同时写进 **实现 + ui-check 断言 + 泛化自查表**。不要等用户第二次指出同一类问题；每次只修字面问题、不泛化，是这份 skill 要消灭的主要浪费。
+
+## 1. 用户提交需求的特点（需求模式库）
+
+| # | 模式 | 典型原话 | 背后的不变量 | 本次落点 |
+|---|------|----------|--------------|----------|
+| 1 | **参照真实宿主，而非想象中的宿主** | “按钮风格和 dsh 手机端侧边栏开关一模一样” | 找到用户**实际运行**的参考控件，逐项抄 computed 样式/尺寸/z，再写断言 | 第一次参考了 DSH 自带 `HeaderLeadingControls`（28/8/透明）；实际是 `@linxin666/dsh-remote-web-ui` 的 `#dshRemoteWhale`（34/10/白底/1px/阴影/实心图标），返工一轮。最终在 `node_modules/@linxin666/dsh-remote-web-ui/src/client/mobile-adapt.ts` 找到源码，并让两枚按钮共用 class、测试逐项比对 |
+| 2 | **同一枚控件跨状态连续（不跳）** | “展开和缩小面板，按钮会跳一下，直觉上应该是同一个按钮” | 状态切换前后，同一个按钮的屏幕 rect 必须相同；锚点/边距/父容器从同一坐标系推导 | 收起按钮放进浮层 wrapper 的 `top:0; right:0`，与 mini 共享右上角锚点；测试断言 `collapsed.rect == toggleRectBefore`、`expanded.toggleRect == mini.rect` |
+| 3 | **操作不制造布局位移** | “不选功能工具、工具选的不一样，都会导致棋盘大小变化” | 工具栏/元信息行高度不随模式/选中变化；棋盘尺寸由容器决定，不因控件内容变化 | 右侧栏工具条改为固定 4 行 + 固定行高 + 选项不换行（flex 1 1 0）；测试断言选格前后、4 种工具切换后 toolbarHeight 与棋盘 drawn 尺寸不变 |
+| 4 | **空间自适应（铺满但不出屏）** | “右边栏横向铺满/竖向铺满，保证另一个不要超出屏幕”“电脑端看起来有点小” | 铺满**先到极限的维度**，另一个维度等比缩小；同时夹在容器/视口内；响应式断点给出不同默认密度 | 右侧栏 figure 撑满 flex 高、棋盘 SVG `preserveAspectRatio="xMidYMid meet"` + 固定行高工具条；760 宽竖向铺满、420/360 横向铺满；浮层桌面默认 520–640px，移动端紧凑 |
+| 5 | **同一功能多入口要互斥/协同** | “右边栏如果开启了，悬浮窗就可以默认关闭了，因为是一个功能” | 入口可见性状态机：侧栏可见 → 浮层关闭；侧栏隐藏/关闭 → 浮层恢复；用带 TTL 的心跳避免陈旧标记 | `sudoku-board:sidebar-active` localStorage 心跳（TTL 3.5s）+ `sidebar-open-changed` 事件；测试“有标记→滚过不放浮层、清标记→恢复置顶” |
+| 6 | **直接按钮 > 二级菜单（且可回退）** | “Tag 简化成一个按钮” → 下一轮“Tag 不需要，回到三个按钮展开，不要二级菜单” | 用户要的是“减少视觉噪音/操作简单”，不是“增加一次点击”；**不要自作主张把并列动作折进菜单** | 曾实现单 Tag 按钮 + 菜单（记录/分析/提示），用户明确否决；已回退为三个直排按钮，测试断言 `actions === 3`、没有 `[data-sb-pin-tag]`/菜单 |
+| 7 | **多模态等价（键鼠/触摸同效）** | “电脑端功能面板要监听键盘，输入数字键和鼠标点击数字一样” | 键盘与指针走同一 action 映射；守卫输入框/可编辑区/修饰键/重复键/未激活态；断言结果字段一致 | 卡片+浮层+侧栏共用 keydown：`1–9` = 点击当前工具的数字选项；`Backspace/Delete/0` = 当前可用清除；颜色/边界模式数字不生效；测试键盘切候选/填数/颜色忽略 |
+| 8 | **拖动/点击共存的物理直觉** | “展开情况下点击按钮无法拖动，需要点击面板才能拖动，不符合常识” | 用户认为可抓的表面都能拖；拖动必须与点击共存：阈值、post-drag click 抑制、`pointercancel`、边界 clamp、位置持久化 | 收起按钮加 `onPointerDown` 面板拖动；3px 阈值 + 320ms 抑制 + `pointercancel` 不吞点击；测试拖动按钮 (-60,+40) 后模拟 click 被抑制、浮层仍展开 |
+| 9 | **原地编辑，不跳转** | “悬浮窗也要支持编辑功能，而不是跳转” | 浮层与卡片共用同一份 editor 状态；工具条/标签动作在浮层内完成；不 `scrollIntoView`；滚动位置不变 | 浮层内嵌同一 `renderEditorToolbar`；反馈独立 `pinFeedback` 不挤动卡片元信息行（避免 scroll anchoring 位移）；记录 tag 直接存快照/插入；测试全程 `scrollStayed` |
+| 10 | **不同上下文的显示策略不同** | “侧边栏工具按钮一直存在，不需要 focus 再出现，和聊天界面逻辑不一样” | 聊天卡片：极简静息 + focus/hover 弹工具条；右侧栏：专用编辑器工具条常驻；浮层：点格才弹（查看态/编辑态分离） | `BoardCard` 增加 `sidebarMode`/`alwaysShowToolbar`；侧栏 `showToolbar` 恒 true；浮层 `pinEditing` 控制 |
+| 11 | **视觉没变≠体验没问题** | “电脑端也要支持拖动，同时支持放大缩小，电脑端看起来有点小” | 功能可用之外还要检查：默认尺寸、密度、缩放手段、手柄可发现性、断点 | 浮层加 `− 100% +`、滚轮/Ctrl+滚轮、双指捏合；桌面默认更大；按钮本身可拖；按钮位置与收起态对齐 |
+| 12 | **用户会纠偏，实现要可逆** | “我错了” / 连续微调 | 改动要能快速回退；保留旧断言/新需求的边界；不要把用户上一轮临时方案固化成死结构 | Tag 菜单回退只改 `renderPinnedBoard`+测试，不动缩放/对齐/拖拽；用户对“右边栏铺满”的纠偏只改侧栏 flex/fit，不影响聊天卡和浮层 |
+
+### 1.1 一句话需求 → 至少过一遍的 8 个泛化维度
+
+看到需求先别写代码，先问：
+
+1. **参考源**：这个“一样/像 X”的 X 到底是什么？实际运行版本在哪（node_modules 源码 / DOM / 截图 / 主题 token）？
+2. **几何稳定**：同一控件换状态、换模式、换选中、缩放、窗口 resize 时，位置/大小/锚点会跳吗？
+3. **布局稳定**：切换工具/选项/按钮/提示/反馈/加载态时，相邻区域（盘面、文字、滚动位置）会动吗？
+4. **尺寸与断点**：手机紧凑 / 桌面宽松；最窄 320–360、420、760、1024+；横向和纵向都不溢出吗？谁先到极限谁铺满？
+5. **模态与输入**：鼠标、触摸、键盘、滚轮/触控板、双指；键 = 点同一动作吗？输入框/IME/修饰键/长按/取消路径都处理了吗？
+6. **入口与状态机**：同一功能有几个入口？同时出现合理吗？隐藏/关闭/刷新/陈旧标记/离开页面会清理吗？TTL 够吗？
+7. **直接性**：有没有为了“简化”增加点击层级/二级菜单/弹窗？用户要的是更少视觉噪音还是更少直达操作？
+8. **可逆与回归**：上一轮/下一轮需求是否冲突？能不能局部回退？有没有把旧测试/旧布局写死？
+
+### 1.2 “凡是……就顺手检查……”速查
+
+- 凡是**两个状态共用一枚按钮** → 断言切换前后 rect 逐像素一致；检查边缘 clamp 时是否被迫位移，并说明/测试例外。
+- 凡是**工具栏/列表内容会变** → 固定行高/预留空间，断言切换前后高度、棋盘尺寸、相邻区域不变。
+- 凡是**铺满/自适应** → 测“宽先到极限”和“高先到极限”两种情况 + 最窄/最宽断点 + 无横纵滚动。
+- 凡是**悬浮/置顶/portal** → 检查体(z-index)必须高于宿主 mock 层（本项目用 `2147482999` 的假顶栏/whale 层）；检查 hit-test(`elementFromPoint`)、视口 clamp、滚动不跟随。
+- 凡是**拖动控件** → 阈值(3px)、post-drag click 抑制(320ms)、`pointercancel`、越界 clamp、位置持久化、拖动中不误触发点击/选中。
+- 凡是**支持键盘** → 列出每种 mode 的数字键语义（有选项才生效）；测输入框内不触发、修饰键不触发、长按 repeat 不触发、与鼠标结果字段一致。
+- 凡是**同一数据有多个入口** → 共享 source of truth 或显式互斥；测可见/隐藏切换、陈旧标记、恢复默认。
+- 凡是**用户说“简单/一个按钮”** → 优先保持直排直达；若真想折叠进菜单，先说明层级成本或做可切换方案，不要默认做二级菜单。
+- 凡是**桌面/手机不同** → 用断点/容器宽度测试两套密度（大按钮 ≥34/30/28，紧凑 28/26）；`window.innerWidth>=1024` 也常作为桌面信号。
+- 凡是**反馈/保存/异步** → 检查是否会挤动布局（scroll anchoring）、失败/超时/重试、计时器清理、重复点击 busy 守卫。
+- 凡是**改文档/测试数量** → 一并更新 README、ui-check README、root README、skill、截图清单、pin/sidebar 计数；不做“代码已改、文档还说没有/不支持”。
+
+## 2. 闭环开发测试流程（本项目管理方式）
+
+1. **还原现场/参考**：读真实源码（如 `mobile-adapt.ts` 的 `#dshRemoteWhale`）、现有 fixture、DOM 结构；不要凭记忆猜。
+2. **列出不变量**：用数值写出来（rect 相等容差 ≤0.75；阈值 3px；抑制 320ms；TTL 3500ms；z 2147483000/2147482999；宽度 520–640；行高 36/32/32/18 vs 28/26/26/16；选项数 10/10/10/4；键盘 1–9/Backspace/Delete/0）。
+3. **实现最小改动**，保持聊天卡/浮层/侧栏互不污染；新增开关用显式 `sidebarMode`/`largeControls`/`pinEditing`，不要全局改行为。
+4. **写进 ui-check**（真实 React 19 + react-dom portal + esbuild + headless Chrome）：
+   - `ui-check/run.mjs`：eval 采集几何/样式/滚动/快照/插入数据；跨状态流程写成 `runPinTest`/`runPinDesktopTest`/`runSidebarTest`/`runEditFlow`；桌面用 CDP `Emulation.setDeviceMetricsOverride` 1400×900。
+   - `ui-check/checks.mjs`：每条都断言具体数值/字段，错误信息要能定位（给 before/after JSON、容差）；同时保留反例（拖动后 click 被抑制、输入框键盘不劫持、颜色模式数字忽略、侧栏激活不放浮层）。
+   - `ui-check/harness-entry.js`：放真实组件需要的 stub（`insertBoardTag`/`inputActions`/`fetch`/topbar/React portal），`:root` 补 tokens；fixture 宽度用 `__renderPinnedCard`/`__renderSidebar` 参数。
+   - 截图：静息 + 交互 + 置顶/收起/编辑 + 侧栏 760/420；用 `read_image` 看真实视觉（重叠、裁切、按钮大小、文字溢出），不要只看断言。
+5. **跑全套**：
+   ```bash
+   cd dsh/plugins/sudoku-board
+   npm test
+   node ui-check/run.mjs
+   node ui-check/run.mjs --self-test
+   node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose
+   ```
+   期望基线（2026-12-19 末）：`PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；self-test 18/18；lint 0/0。
+6. **泛化审计（关键防返工步）**：对照 §1.1/§1.2，把“同类未提需求”列成清单：
+   - 同一控件其它状态/位置/断点/入口也测了吗？
+   - 只改了移动端吗？桌面/宽容器呢？
+   - 只修点击吗？键盘/触摸/滚轮/双指/取消路径呢？
+   - 只测“有操作”吗？“无选中/空/隐藏/关闭/失败/重试/陈旧数据”呢？
+   - 布局变化/反馈出现/按钮显隐会让相邻区域跳动吗？
+   - 用户刚否掉的方案是否还残留（如 Tag 菜单）？文档/截图是否同步？
+   能低成本补的检查当场补进 `ui-check`；补不了的写进文档“未验证/边界”并明确告知用户。
+7. **部署与交付**：`plugin_manager set_plugin include:sudoku-board enabled:true`（确认 `applied`）；要求刷新页面；报告改了哪些、怎么验证、哪些未真机验证（触摸手感、真实宿主 topbar/侧栏 slot 等）；附截图/命令结果；更新本文档/README。
+
+## 3. 代码地图与测试落点
+
+| 文件 | 作用 | 本轮新增/重点 |
+|------|------|----------------|
+| `dsh/plugins/sudoku-board/client.js` | 全部 UI/逻辑（纯 CJS factory，可 `require('react-dom')`） | `BoardCard` 编辑/置顶/键盘/侧栏模式；`renderPinnedBoard/Mini`；`renderEditorToolbar`（card 紧凑 vs sidebar 固定 4 行）；`SidebarBoard`（自适应/常驻工具条/大按钮/活跃标记）；`renderBoardSvg` 的 `fit` 可选 |
+| `dsh/plugins/sudoku-board/index.js` | Host 路由/工具/guide | guide 说明侧栏/浮层互斥与浮层内编辑 |
+| `dsh/plugins/sudoku-board/ui-check/run.mjs` | 浏览器流程与截图 | `runEditFlow`（键盘等价）、`runPinTest`（760/420：按钮对齐/拖拽/缩放/浮层编辑/侧栏抑制）、`runPinDesktopTest`（1400×900）、`runSidebarTest`（760/420/360：自适应/固定行高/大按钮/常驻工具条）、`Emulation` 桌面段 |
+| `ui-check/checks.mjs` | 断言 | `checkEdit` 键盘段；`checkPin` 新增 zoom/tag 直排/按钮拖动/no-jump/侧栏抑制；`checkPinDesktop`；`checkSidebar` 自适应/固定尺寸/按钮尺寸/常驻工具条/标记 |
+| `ui-check/harness-entry.js` | 真实 React harness | fake topbar z=2147482999；pin fixture 带 keyed scroller；`__renderSidebar` width；`sidebar-active` 标记由真实 `SidebarBoard` 写入 |
+| `README.md` / `ui-check/README.md` / root `README.md` | 使用/测试/设计文档 | 同步按钮样式、浮层拖/缩/编辑、侧栏自适应/常驻/互斥、3/3 计数、截图 |
+| `.agents/skills/sudoku-coach/SKILL.md` | 运行期 agent 指南 | 浮层/侧栏/键盘/互斥说明 |
+| `.agents/skills/sudoku-board-dev/SKILL.md` | 本文件 | 需求模式库 + 泛化闭环 |
+
+### 3.1 常用命令与检查
+
+```bash
+# 纯逻辑/宿主/几何单测
+cd dsh/plugins/sudoku-board && npm test
+# 真实浏览器 UI 检测（约 1–2 分钟）
+node ui-check/run.mjs
+node ui-check/run.mjs --json
+node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 760
+node ui-check/run.mjs --self-test
+# 盘面 lint
+node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose
+# 重载插件（让新 client.js 生效；用户需刷新页面）
+# plugin_manager set_plugin { target: 'include:sudoku-board', enabled: true }
+```
+
+### 3.2 UI 检测器读图与数据
+
+- 截图输出 `artifacts/ui-card/`：静息 6 张 + `interactive-toolbar-760/420.png` + `pinned-board-760/420.png` + `pinned-board-mini-760/420.png` + `pinned-board-edit-420.png` + `sidebar-board-760/420.png`。
+- 每轮必看至少：`pinned-board-420.png`（按钮/标签/缩放/对齐）、`pinned-board-mini-420.png`（鲸鱼按钮样式）、`pinned-board-edit-420.png`（浮层内编辑）、`sidebar-board-760.png`（大按钮/竖向铺满）、`sidebar-board-420.png`（紧凑/横向铺满）。
+- 断言数据全在 `--json` 的 `report.pin` / `report.sidebar`；失败时先看具体字段的 before/after。
+
+## 4. 踩坑与经验（避免重复）
+
+- **harness 视口固定 1000×1300**：测 1024+ 桌面必须 `Emulation.setDeviceMetricsOverride`（1400×900），完事 `clearDeviceMetricsOverride`；`window.innerWidth` 在 1000 时不会走桌面分支。桌面断言用实测宽度（fixture 得 566px）不要写死 568。
+- **localStorage 每次 render 清空**：`__renderPinnedCard`/`__renderSidebar` 会清；测 `sidebar-active` 需在 render 后手动 set + 发事件；测 SidebarBoard 真实写入直接读 marker。
+- **portal 点击在 root 外**：`onDocPointer` 必须忽略 `[data-sb-pin]` 内部，否则浮层工具条/菜单一点就失焦关闭；`elementFromPoint` 用来验证 z/命中。
+- **拖拽与点击**：合成 PointerEvent 不会自动触发 click；测试要显式 `btn.click()` 验证 post-drag 抑制；真实浏览器先 pointerdown 后 click 的时序已由 suppress window 模型覆盖。`pointermove` 阈值 3px、`pointercancel` 不设 suppress。
+- **点击/选中/浮层**：收起/展开/选中要清理 `selected/focused/pinEditing/pinFeedback/resetArmed`；`clearPin` 与 `sidebar-open-changed` 要同步清面板状态；tag 反馈在浮层用独立 `pinFeedback`，避免卡片 meta 行高度变化触发 scroll anchoring 把 `scrollTop` 挤动（曾让“记录不滚动”断言失败）。
+- **固定行高/自适应**：flex 子项要显式 `flex:'1 1 auto'; minHeight:0`，其它行 `flex:'0 0 auto'`；选项按钮 `flex:'1 1 0'; minWidth:0; maxWidth` 才不换行；SVG `height:100%; width:100%; preserveAspectRatio="xMidYMid meet"` + `viewBox` 才能两个方向都不溢出；figure/board wrapper 的 border/padding 计算 content box 要用 rect-6（1px border + 2px padding 各边）。
+- **按钮精确对齐**：展开按钮放 wrapper（position:fixed）绝对定位 `top:0;right:0`，而不是放进带 border/padding 的 frame 里再靠 4px 估算；mini 定位 `left=anchor.x-34, top=anchor.y`，二者都从同一 anchor 推导。
+- **文本/高度变化**：反馈行、tool tip、note 行若在流内出现会改高度；右侧栏固定 note 行；浮层反馈单独一行但在固定定位层里，只影响浮层自身高度（不影响聊天 scrollTop）。
+- **尺寸单位**：`getBoundingClientRect` 用保留 2 位；tolerance 0.75（同像素对齐）/1.5（clamp 后）合理；不要对字体宽度做刚性像素断言。
+- **不要写死旧约束**：如“置顶宽 ≤420”仅移动端；桌面 520–640。更新断言时同步文档的“限制/未验证”。
+- **用户否定过的方案**：Tag 菜单已删除；不要从历史提交里再带回来。键盘是“加功能”，不是替代点击；三个 tag 按钮保留。
+- **commit/仓库**：`.browser/`（浏览器本地态）、`node_modules/`、`__pycache__`、`dsh/plugins/sudoku-live/public/`（已停用的第三方镜像资产）不入库；其余源码/测试/文档/截图可入库；仓库默认 Private（含题面/解答资产），用户明确要求再公开。
+
+## 5. 交付前最后 30 秒自查
+
+- [ ] 用户原话里的每个词都有落点？参考对象已从真实源码确认？
+- [ ] 所有状态切换：按钮不跳、盘面不变、滚动不跳、不回原卡？
+- [ ] 移动/桌面/窄/宽/无选/各工具/键盘/鼠标/触摸/取消/失败/重试都覆盖或明确说明未验证？
+- [ ] 同一功能的多个入口（侧栏/浮层/卡片）关系明确且测试（互斥/共享/恢复）？
+- [ ] 用户否掉的方案已删除、文档未残留？
+- [ ] `npm test` + `ui-check` + `--self-test` 通过；截图看过了；计数/文档/README/skill 更新？
+- [ ] `plugin_manager` `applied`，告知用户刷新页面，并如实说明真机触摸/宿主 UI 未验证点。

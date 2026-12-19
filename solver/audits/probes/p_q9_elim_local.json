@@ -1,0 +1,26 @@
+{
+ "step": 909,
+ "title": "p_q9_elim_local",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "candidate_elim",
+   "cell": "r7c1",
+   "digits": [
+    2,
+    3,
+    4
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "C",
+   "script": "r7c1=1"
+  }
+ ]
+}

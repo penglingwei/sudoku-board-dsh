@@ -1,0 +1,8 @@
+{
+ "B_grid_unique_connected": true,
+ "C_grid_unique_no_connectivity": false,
+ "D_full_unique_connected": true,
+ "E_r7c1_entailed_connected": true,
+ "F_r7c1_entailed_no_connectivity": true,
+ "G_r7c2_equals_3_entailed_connected": true
+}

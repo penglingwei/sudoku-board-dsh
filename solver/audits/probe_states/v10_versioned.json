@@ -1,0 +1,15 @@
+{
+ "version": 3,
+ "puzzle": "MaEw",
+ "values": "000000000000000000000000000000000000000000000000000000120000000000000000000000000",
+ "candidates": {},
+ "eliminated": {},
+ "same_region": [],
+ "different_region": [],
+ "borders": [],
+ "regions": {},
+ "accepted_steps": [
+  1,
+  2
+ ]
+}

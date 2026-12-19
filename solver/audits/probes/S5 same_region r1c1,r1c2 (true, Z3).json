@@ -1,0 +1,24 @@
+{
+ "step": 925,
+ "title": "S5 same_region r1c1,r1c2 (true, Z3)",
+ "based_on": {
+  "state_version": 1,
+  "accepted_steps": 0
+ },
+ "claims": [
+  {
+   "kind": "same_region",
+   "cells": [
+    "r1c1",
+    "r1c2"
+   ]
+  }
+ ],
+ "reasoning": "auditor probe (not a real step)",
+ "ui_ops": [
+  {
+   "cmd": "K",
+   "script": "A=r1c1,r1c2"
+  }
+ ]
+}

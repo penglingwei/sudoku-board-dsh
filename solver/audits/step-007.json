@@ -1,0 +1,137 @@
+{
+  "step": 7,
+  "verdict": "accept",
+  "auditor": "logic-auditor",
+  "audited_at": "2026-12-19T12:27:30+08:00",
+  "artifact": {
+    "path": "solver/steps/step-007.json",
+    "sha256": "85d796634dd1787278452620f51e48a675dc96aaea014da17f68c85b5e6a2ce2"
+  },
+  "based_on_check": {
+    "declared": {
+      "state_version": 7,
+      "accepted_steps": 6
+    },
+    "actual_state": {
+      "path": "solver/state.json",
+      "version": 7,
+      "accepted_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "values": "r1c3=3, r7c1=1",
+      "borders": "14 borders (3 from step-001/003 + the 11 G outer borders from step-006)",
+      "same_region": "29 pairs",
+      "regions": {
+        "orange": [
+          "r5c7",
+          "r6c7",
+          "r7c7",
+          "r8c7",
+          "r8c8",
+          "r8c9",
+          "r9c7",
+          "r9c8",
+          "r9c9"
+        ]
+      }
+    },
+    "matches": true,
+    "evidence": "rule_engine.py check step-007 --state solver/state.json -> based_on.ok=true, issues=[]; state v7 has regions.orange=G 9 cells and borders r7c6|r7c7, r7c7|r7c8 among the 14."
+  },
+  "checks": [
+    {
+      "index": 0,
+      "kind": "digit",
+      "cell": "r7c7",
+      "value": 5,
+      "valid": true,
+      "status": "entailed",
+      "reason": "Independent verification of the 3-line proof. Right r7 carries primary clue 11 and cumulative second clue 16; its cells inward are r7c9, r7c8, r7c7, r7c6, ... (1) First run: r7c9 and r7c8 are in the same region (accepted step-002 E2 group {r7c8,r7c9}, state same_region pair r7c8-r7c9). r7c7 is in G (state v7 regions.orange = complete region G = {r5c7,r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9}); r7c8 is not in G. Because G is a complete region, r7c8's region differs from G, and r7c7's region is G, so r7c8 and r7c7 are in different regions => the first border is between r7c8 and r7c7; the first run is exactly {r7c9,r7c8}; its sum is the primary clue: r7c9+r7c8 = 11. (2) Second run starts at r7c7 (the cell after the first border): r7c7 in G, r7c6 not in G => r7c6 and r7c7 are in different regions => second run is exactly the single cell {r7c7}. (3) The cumulative second clue is sum(first run)+sum(second run) = 11 + r7c7 = 16 => r7c7 = 5. All run boundaries are fixed by region membership (r7c8 vs r7c7, r7c6 vs r7c7); no other cell enters, and the arithmetic 16-11=5 is unique. Z3 cross-check: state v7 AND r7c7 != 5 is UNSAT (rule_engine 0.01s, local-clue); arithmetic enumeration of (a,b,c) with a+b=11 and a+b+c=16 gives c=5 in every case."
+    }
+  ],
+  "entailment": {
+    "kind": "local consequence of accepted facts + two clue values (no connectivity used in this step, no answer)",
+    "premises_used": [
+      "Primary/secondary clue semantics for right r7: first run from r7c9 leftward to the first border (sum = 11); cumulative to the second border (sum = 16).",
+      "Accepted step-002 fact: E2 = {r7c8,r7c9} same region (state same_region pair).",
+      "Accepted step-005/apply fact: G is a complete region of exactly the 9 cells {r5c7,r6c7,r7c7,r8c7,r8c8,r8c9,r9c7,r9c8,r9c9}; hence r7c7 in G, r7c6 not in G, r7c8 not in G.",
+      "Rule: a complete region's cells are not in any other region; adjacent cells in different regions have a border."
+    ],
+    "premises_NOT_used": [
+      "connectivity in this step's inference (it was used in step-005 to establish that G is complete; this step consumes the accepted complete-region fact)",
+      "digits other than the two clue values; no Latin/row/column arithmetic",
+      "other accepted groups, other clues, the 40-clue table beyond right r7",
+      "API solution / published partition"
+    ],
+    "oracle_used": false,
+    "not_merely_consistent": "rule_engine local-clue rule derives r7c7=5 directly from the accepted state (state AND r7c7!=5 UNSAT, 0.01s); the auditor's independent proof matches. No Z3 global solve needed."
+  },
+  "reasoning_audit": {
+    "run_determination": "r7c8,r7c7 different regions => first border between them; first run = {r7c9,r7c8} (r7c9 and r7c8 same region, so no border between them). r7c7,r7c6 different regions => second border between them; second run = {r7c7} (single cell). Both run lengths (2 and 1) are forced; the proof does not assume the first run's length from a bound, it reads it off the region memberships.",
+    "arithmetic": "sum(first)=11 (primary); cumulative=11+r7c7=16 => r7c7=5. Enumeration of all (r7c9,r7c8,r7c7) in 1..9 satisfying the two sums gives r7c7=5 in every solution.",
+    "connectivity_disclosure": "The step says '本步不使用连通性' — accurate for this step's inference. G's completeness is an accepted state fact established in step-005, whose proof used connectivity; so step-007 inherits the connectivity assumption through accepted step-005, not through a new connectivity argument. Under the adopted rules this is valid; if connectivity were rejected entirely, G would not be established and the premise would fail (the no-connectivity alternative model is a separate ruleset, not a counterexample to this proof given accepted state).",
+    "no_hidden_assumptions": "No use of other digits or Latin; no assumption that unknown cells cannot contain 5; no answer. The only region facts are G's membership of r7c7 and non-membership of r7c6, r7c8.",
+    "second_clue_semantics": "Correct cumulative reading (first + second run = 16); the alternative 'second segment only' would give r7c7=16, impossible (digit 1..9) and contradicting the established run structure."
+  },
+  "advances": true,
+  "progress": "State v7 has r1c3=3, r7c1=1, 14 borders, 29 same_region pairs, regions.orange=G; r7c7 is unfixed and G has no fixed digits yet. This step adds digit r7c7=5 (new fixed digit; under Latin it removes 5 from the rest of row 7/column 7 and fills one G cell). It is not a restatement of earlier steps, and is new information not in state v7. No conflict: r7c7 was empty; row 7 has only r7c1=1; column 7 has no fixed digit; G has no fixed digit; r7c7 is not listed as eliminated; local candidates at r7c7 included 5.",
+  "issues": [],
+  "suggested_fix": "",
+  "ui_ops_check": {
+    "commands": [
+      "F r7c7=5"
+    ],
+    "syntax": "F <cell>=<digit>; valid per PROTOCOL and lead's sudoku-coach skill; r7c7 currently empty in UI.",
+    "coverage": {
+      "digit_claims": 1,
+      "F_ops": 1,
+      "missing": [],
+      "extra": []
+    },
+    "consistent_with_claims": true,
+    "note": "Only F is needed; no border/color/candidate change is claimed. Filling r7c7=5 is the unique claim and matches the digit.",
+    "rule_engine_check": "ui_ops.ok=true, errors=[]; normalized = ['F r7c7=5']."
+  },
+  "rule_engine_cross_check": {
+    "cmd": "python3 solver/rule_engine.py check solver/steps/step-007.json --state solver/state.json (v7)",
+    "result": {
+      "ok": true,
+      "entailed": true,
+      "applicable": true,
+      "violations": [],
+      "warnings": [],
+      "claim": "0 digit -> entailed; local-clue: '右 r7: second run length 1 and clue2-clue1=5'",
+      "ui_ops_ok": true,
+      "advances": {
+        "new_values": [
+          [
+            "r7c7",
+            5
+          ]
+        ]
+      },
+      "based_on_ok": true,
+      "time_s": 0.01
+    },
+    "note": "rule_engine's local clue analysis derives r7c7=5 without Z3, matching the independent proof (k1=2 from the state border/composition, second run length 1, clue2-clue1=5)."
+  },
+  "oracle_sanity_only": {
+    "note": "Labelled sanity check AFTER the audit; not a premise.",
+    "r7c7": 5,
+    "region_r7c7": "G",
+    "region_r7c8": "E",
+    "region_r7c6": "I",
+    "r7c9_plus_r7c8": "4+7=11",
+    "cumulative": "11+5=16",
+    "matches": true
+  },
+  "notes": [
+    "The step consumes G's completeness from accepted state (step-005 + apply); it does not re-use connectivity in its own inference.",
+    "No candidate_elim/candidate_mark in this step; all candidate consequences of r7c7=5 are for later steps."
+  ]
+}
