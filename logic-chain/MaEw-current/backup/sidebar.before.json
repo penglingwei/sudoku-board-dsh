@@ -1,0 +1,319 @@
+{
+  "sessionId": "session-06257597-5f43-4b89-96ce-691caa5723b8",
+  "at": "2026-12-19T16:41:28.819Z",
+  "state": {
+    "schema": "sudoku-board/snapshot@1",
+    "puzzle": "MaEw",
+    "stateId": "118da359",
+    "tag": "@MaEw#118da359",
+    "ref": "@MaEw#118da359:live",
+    "purpose": "live",
+    "summary": "进行中 · 20/81 格 · 候选 17 格 · 边界 33 条",
+    "originalTag": "@MaEw#118da359",
+    "edited": false,
+    "newCells": [],
+    "values": {
+      "r1c3": 3,
+      "r1c4": 8,
+      "r1c5": 7,
+      "r2c1": 8,
+      "r2c2": 9,
+      "r2c3": 1,
+      "r6c1": 2,
+      "r6c2": 8,
+      "r6c3": 7,
+      "r7c1": 1,
+      "r7c2": 3,
+      "r7c3": 8,
+      "r7c7": 5,
+      "r8c1": 6,
+      "r8c2": 5,
+      "r8c3": 2,
+      "r8c6": 8,
+      "r9c1": 4,
+      "r9c2": 1,
+      "r9c3": 9
+    },
+    "valuesText": "003870000891000000000000000000000000000000000287000000138000500652008000419000000",
+    "candidates": {
+      "r1c1": [
+        5
+      ],
+      "r1c2": [
+        6
+      ],
+      "r5c7": [
+        1,
+        4
+      ],
+      "r6c4": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "r6c5": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "r6c6": [
+        1,
+        3,
+        4,
+        6
+      ],
+      "r6c7": [
+        1,
+        4
+      ],
+      "r6c8": [
+        5,
+        9
+      ],
+      "r6c9": [
+        5,
+        9
+      ],
+      "r7c8": [
+        4,
+        7
+      ],
+      "r7c9": [
+        4,
+        7
+      ],
+      "r8c7": [
+        7,
+        9
+      ],
+      "r8c8": [
+        3,
+        9
+      ],
+      "r8c9": [
+        3,
+        7
+      ],
+      "r9c7": [
+        6,
+        8
+      ],
+      "r9c8": [
+        2,
+        8
+      ],
+      "r9c9": [
+        2,
+        6
+      ]
+    },
+    "colors": {
+      "r1c1": "blue",
+      "r1c2": "blue",
+      "r1c7": "magenta",
+      "r1c8": "magenta",
+      "r1c9": "magenta",
+      "r2c1": "blue",
+      "r2c2": "blue",
+      "r2c3": "blue",
+      "r2c4": "blue",
+      "r2c5": "blue",
+      "r2c7": "magenta",
+      "r2c8": "magenta",
+      "r2c9": "magenta",
+      "r3c1": "blue",
+      "r3c2": "blue",
+      "r3c9": "magenta",
+      "r4c1": "green",
+      "r4c2": "green",
+      "r5c1": "green",
+      "r5c7": "orange",
+      "r6c1": "green",
+      "r6c2": "green",
+      "r6c3": "yellow",
+      "r6c7": "orange",
+      "r6c8": "red",
+      "r6c9": "red",
+      "r7c1": "green",
+      "r7c2": "yellow",
+      "r7c3": "yellow",
+      "r7c7": "orange",
+      "r7c8": "red",
+      "r7c9": "red",
+      "r8c1": "yellow",
+      "r8c2": "yellow",
+      "r8c3": "yellow",
+      "r8c7": "orange",
+      "r8c8": "orange",
+      "r8c9": "orange",
+      "r9c1": "yellow",
+      "r9c2": "yellow",
+      "r9c3": "yellow",
+      "r9c7": "orange",
+      "r9c8": "orange",
+      "r9c9": "orange"
+    },
+    "colorGroups": {
+      "blue": [
+        "r1c1",
+        "r1c2",
+        "r2c1",
+        "r2c2",
+        "r2c3",
+        "r2c4",
+        "r2c5",
+        "r3c1",
+        "r3c2"
+      ],
+      "magenta": [
+        "r1c7",
+        "r1c8",
+        "r1c9",
+        "r2c7",
+        "r2c8",
+        "r2c9",
+        "r3c9"
+      ],
+      "green": [
+        "r4c1",
+        "r4c2",
+        "r5c1",
+        "r6c1",
+        "r6c2",
+        "r7c1"
+      ],
+      "orange": [
+        "r5c7",
+        "r6c7",
+        "r7c7",
+        "r8c7",
+        "r8c8",
+        "r8c9",
+        "r9c7",
+        "r9c8",
+        "r9c9"
+      ],
+      "yellow": [
+        "r6c3",
+        "r7c2",
+        "r7c3",
+        "r8c1",
+        "r8c2",
+        "r8c3",
+        "r9c1",
+        "r9c2",
+        "r9c3"
+      ],
+      "red": [
+        "r6c8",
+        "r6c9",
+        "r7c8",
+        "r7c9"
+      ]
+    },
+    "fills": "bb....mmm/bbbbb.mmm/bb......m/dd......./d.....o../ddy...orr/dyy...orr/yyy...ooo/yyy...ooo",
+    "borders": [
+      "r2c3|r3c3",
+      "r2c4|r3c4",
+      "r2c5|r2c6",
+      "r2c5|r3c5",
+      "r2c6|r2c7",
+      "r3c1|r4c1",
+      "r3c2|r3c3",
+      "r3c2|r4c2",
+      "r1c2|r1c3",
+      "r1c3|r2c3",
+      "r4c7|r5c7",
+      "r5c3|r6c3",
+      "r1c4|r2c4",
+      "r5c6|r5c7",
+      "r5c7|r5c8",
+      "r6c2|r6c3",
+      "r6c2|r7c2",
+      "r6c3|r6c4",
+      "r1c5|r2c5",
+      "r6c6|r6c7",
+      "r6c7|r6c8",
+      "r7c1|r7c2",
+      "r7c1|r8c1",
+      "r7c3|r7c4",
+      "r7c6|r7c7",
+      "r1c6|r1c7",
+      "r7c7|r7c8",
+      "r7c8|r8c8",
+      "r7c9|r8c9",
+      "r8c3|r8c4",
+      "r8c6|r8c7",
+      "r9c3|r9c4",
+      "r9c6|r9c7"
+    ],
+    "frames": [],
+    "clues": {
+      "top": [
+        20,
+        19,
+        3,
+        8,
+        7,
+        11,
+        12,
+        13,
+        20
+      ],
+      "right": [
+        12,
+        17,
+        8,
+        5,
+        9,
+        14,
+        11,
+        19,
+        16
+      ],
+      "bottom": [
+        10,
+        9,
+        26,
+        17,
+        11,
+        17,
+        25,
+        11,
+        9
+      ],
+      "left": [
+        11,
+        23,
+        11,
+        14,
+        9,
+        10,
+        1,
+        13,
+        14
+      ],
+      "second": {
+        "top": {
+          "6": 28
+        },
+        "right": {
+          "7": 16
+        },
+        "bottom": {
+          "1": 25
+        },
+        "left": {
+          "6": 17
+        }
+      },
+      "hot": []
+    },
+    "borderColor": "#b23a30",
+    "title": "MaEw · 当前盘面",
+    "subtitle": "干净盘面 · 20/81 已填 · 红组 {5,9}/{4,7} · 候选 17",
+    "savedAt": "2026-12-19T16:41:28.806Z"
+  }
+}

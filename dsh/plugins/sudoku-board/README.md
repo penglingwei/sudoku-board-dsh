@@ -32,7 +32,7 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 ## 右侧栏同款编辑器（`SidebarBoard`）
 
 - **同款组件**：右侧栏标签「数独 · MaEw」（tab id/kind 仍为 `sudoku-live`，方便 DSH 恢复原标签）由 `sudoku-board/client.js` 注册（`sidebarRightTabs` + `sidebar.right.pane.tab` slot），渲染 `SidebarBoard` → 读取 `GET /sudoku-board/current-card` → `BoardCard`（`draftScope:'sidebar'`、`pinEnabled:false`、`liveSync:true`）。旧的 `dsh/plugins/sudoku-live/` 不再加载（源站镜像/iframe/bridge 已停用）。
-- **初始盘面**：`GET /sudoku-board/current-card` 的来源优先级：`~/.dsh/state/sudoku-board/current-card.json`（`{updatedAt, card}`，由 `POST /sudoku-board/current-card` 更新；当前写入的是 `@MaEw#262cd200` 卡）→ 若最新 tag 快照比它更新则把快照转回卡片（含 values/new/candidates/fills/borders/clues/矩形 frames）→ 插件 `seed/current-board.json` 兜底。当前最新卡与 seed 都是 `@MaEw#262cd200`（已应用 row1 两条提示；12 格、候选 28、边界 24、palette 9 色）。
+- **初始盘面**：`GET /sudoku-board/current-card` 的来源优先级：`~/.dsh/state/sudoku-board/current-card.json`（`{updatedAt, card}`，由 `POST /sudoku-board/current-card` 更新；当前写入的是 2026-12-20 逻辑链盘面卡：20 格、42 候选、33 边界，`@MaEw#051f8d79`（seed/旧记录仍为 `@MaEw#262cd200`））→ 若最新 tag 快照比它更新则把快照转回卡片（含 values/new/candidates/fills/borders/clues/矩形 frames）→ 插件 `seed/current-board.json` 兜底。当前最新卡为逻辑链盘面 `@MaEw#051f8d79`（20 格、候选 42、边界 33、6 色组）；`seed/current-board.json` 仍是旧起点卡 `@MaEw#262cd200`（12 格、候选 28、边界 24、palette 9 色）。
 - **实时同步**：`BoardCard` 在 `liveSync` 时把 `makeSnapshot(..., 'live')`（`purpose:'live'`、`ref:@id#stateId:live`、`stateId/values/valuesText/candidates/colors/colorGroups/fills/borders/...`）防抖 180ms POST 到 `POST /sudoku-board/sidebar`（`{sessionId, at, state}`），并每 4s 心跳续期；Host 写 `sidebar.json`（最新）与 `sidebar-<sessionId>.json`。右侧栏的 `记录/分析/提示` 按钮同样保存快照并插入 tag；置顶/收起/拖动在侧栏不启用（`pinEnabled:false`，也不参与聊天卡片的「最新卡」判定 `data-sb-pin-eligible="false"`）。
 - **铺满 + 自适应 + 工具按钮常驻**：侧栏卡片横向/纵向都铺满右边栏（无 600px 上限），棋盘用 `preserveAspectRatio="xMidYMid meet"` 填充「宽度或剩余高度」中先到极限的那一边（高侧栏竖向铺满、窄侧栏横向铺满），另一个方向自动缩小、不超出侧栏/屏幕；侧栏不出现纵向/横向滚动。**工具条在右侧栏常驻**（不需要 focus/hover，和聊天卡片的极简静息逻辑不同）；工具条固定为 4 行（选项/提示行、页签行、选中信息+恢复行、说明行）并固定行高，**切换工具或有无选格都不会改变工具条高度，因此不会改变盘面尺寸**；侧栏较宽或桌面端按钮更大（选项/色块 36px 高、页签 32px、恢复 32px；窄侧栏紧凑为 28/26/26）。测试在 760/420/360 宽度下逐项断言：选择前后、digit/color/border/candidate 四工具切换时工具条高度与棋盘绘制尺寸不变；760px 时按钮为大号、420/360px 为紧凑号。
 - **右侧栏顶栏（topbar）**：隐藏内部指纹 `@MaEw#<stateId>`（用户无需感知；tag 只出现在快照/Host/插入 payload 里），只保留 `编号 MaEw`、`已改`、`记录/分析/提示`（按钮 title/aria 也不再带 ref）；**单行布局**（编号在左、已改+按钮在右，无第二行/空行）；tag 反馈不再挤在顶栏，而是显示在工具条**固定高度的 note 行**（`[data-sb-toolbar-note]` 内 `[data-sb-tag-feedback]`，优先于工具提示；无反馈/提示时显示 `快捷键 Q/W/E/R 切工具 · 1–9 等同点选数字`，所以不会出现空行）。桌面/宽侧栏按钮大号 32px 高（字号 13px），窄侧栏紧凑 24px 高（字号 11.5px），编号/已改 chip 同步略放大。测试用 `blankBlocks` 通用排版审计扫描顶栏/note 行的可见空叶子块并断言为 0，同时断言 `[data-sb-meta]` 内没有 `[data-sb-tag-feedback]`、note 行文本非空。
@@ -142,7 +142,7 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 
 ## 示例 / 当前盘面
 
-- `examples/hint-H.json`：黄区 H 一步提示卡，`@MaEw#acb42510`；无图例/notes。
+- `examples/hint-H.json`：黄区 H 一步提示卡，`@MaEw#24ac54dd`；无图例/notes。
 - `.browser/current-board-card.json`：用户当前盘面（2026-12-19 重新发给用户的最新卡；12 格、H 完整、候选 28 格、边界 24 条；已应用 row1 提示 `r1c1` 去 2、`r1c2` 去 9；tag `@MaEw#262cd200`；palette 9 色）。Host 里此前快照 `884f3abf`（当前盘面）、`6fe0888e`（补 5）、`377b9b8d`（补候选/红组/row7）仍在；`.browser/current-board.json` / `.browser/user-state.json` 是对应 12 格前的历史记录。
 
 ## 检测与验证

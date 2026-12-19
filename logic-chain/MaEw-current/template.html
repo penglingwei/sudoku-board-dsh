@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaEw 当前盘面 · 逻辑链动画</title>
+<style>
+  :root {
+    --bg: #f2f0ea;
+    --panel: #fffdf8;
+    --panel-2: #f8f5ee;
+    --ink: #1b2430;
+    --ink-2: #485466;
+    --muted: #7b8594;
+    --line: #e2ddd2;
+    --accent: #0b4fbd;
+    --accent-soft: #e8effc;
+    --red: #b23a30;
+    --amber: #b45309;
+    --green: #1c8a57;
+    --shadow: 0 10px 30px rgba(40,35,20,.08);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 500px at 10% -10%, #fbf8f0 0%, var(--bg) 55%) fixed, var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.6;
+  }
+  .app { max-width: 1320px; margin: 0 auto; padding: 26px 22px 36px; }
+  .top { display: flex; gap: 20px; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 6px; }
+  h1 { font-size: clamp(21px, 2.4vw, 29px); line-height: 1.25; margin: 0 0 6px; letter-spacing: -.01em; }
+  .subtitle { margin: 0; color: var(--ink-2); font-size: 13.5px; max-width: 780px; }
+  .top-stats { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-top: 4px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px;
+    box-shadow: 0 2px 8px rgba(40,35,20,.04); min-width: 86px;
+  }
+  .stat b { display: block; font-size: 17px; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 10.5px; color: var(--muted); letter-spacing: .04em; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 20px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+  .board-panel { padding: 14px 14px 10px; position: relative; }
+  .board-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 2px 8px 2px; }
+  .board-head .left { font-size: 12px; color: var(--muted); font-weight: 650; letter-spacing: .03em; }
+  .board-head .right { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board-wrap { width: 100%; max-width: 700px; margin: 0 auto; }
+  svg#board { width: 100%; height: auto; display: block; user-select: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 4px 8px 4px; font-size: 11.5px; color: var(--ink-2); }
+  .legend .item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend .dot { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(22,32,44,.18); display: inline-block; }
+  .legend .line { width: 18px; height: 0; border-top: 3px solid var(--red); display: inline-block; border-radius: 2px; }
+  .legend .line.thin { border-top: 1.5px solid #bcc7d4; }
+  .legend .sq { width: 11px; height: 11px; border: 2px solid var(--accent); border-radius: 3px; display: inline-block; }
+  .legend .small { color: var(--muted); }
+  .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .player { padding: 12px 14px; }
+  .player-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+    font-family: inherit; font-size: 12.5px; font-weight: 650; border-radius: 10px; padding: 7px 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; min-height: 34px; transition: background .15s, border-color .15s, transform .1s;
+  }
+  .btn:hover { background: #f1ece1; border-color: #d8d0c0; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #0a45a6; }
+  .btn.icon { padding: 7px 10px; }
+  .btn:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .player .spacer { flex: 1 1 auto; }
+  .player .counter { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  .progress { height: 5px; border-radius: 9px; background: #e9e4d9; overflow: hidden; margin: 10px 0 8px; }
+  .progress > i { display: block; height: 100%; width: 0%; border-radius: 9px; background: linear-gradient(90deg, #86c2f6, #0b4fbd); transition: width .35s cubic-bezier(.2,.8,.2,1); }
+  .player-options { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+  .player-options label { display: inline-flex; align-items: center; gap: 5px; }
+  select { font-family: inherit; font-size: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  .step-card { padding: 16px 16px 14px; }
+  .kicker { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent); text-transform: uppercase; margin-bottom: 4px; }
+  .kicker .phase { color: var(--muted); font-weight: 600; letter-spacing: .04em; }
+  h2#stepTitle { margin: 0 0 4px; font-size: 18.5px; line-height: 1.35; letter-spacing: -.01em; }
+  .step-summary { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-2); }
+  .reasoning { font-size: 13px; line-height: 1.78; color: #293443; }
+  .reasoning ul { margin: 0; padding-left: 17px; display: flex; flex-direction: column; gap: 7px; }
+  .reasoning li::marker { color: #a8b2c0; }
+  .reasoning code {
+    font-family: var(--mono); font-size: .88em; background: #f2efe7; border: 1px solid #e6e1d6;
+    border-radius: 5px; padding: 1px 4px; white-space: nowrap; color: #203049;
+  }
+  .reasoning strong { color: #101b2a; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 9px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.2; padding: 3px 7px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); white-space: nowrap;
+  }
+  .chip b { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+  .chip.fill { background: #eef5ff; border-color: #cfe0fb; color: #164185; }
+  .chip.forced { background: #fff7ea; border-color: #f3dfbd; color: #854d0e; }
+  .chip.color { background: #f3f8ef; border-color: #d8e8ce; color: #315e2c; }
+  .chip.border { background: #fdf0ee; border-color: #f0d4d0; color: #8b2f27; }
+  .chip.clue { background: #f5f2fb; border-color: #e2daf3; color: #4e3b83; }
+  .changes { margin-top: 11px; border-top: 1px dashed var(--line); padding-top: 9px; }
+  .changes-title { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .06em; margin-bottom: 5px; }
+  .cand-changes { max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-family: var(--mono); color: var(--ink-2); padding-right: 3px; }
+  .cand-changes .row { display: flex; gap: 6px; align-items: baseline; }
+  .cand-changes .cell { color: var(--ink); min-width: 48px; }
+  .cand-changes .old { color: #a3abb8; text-decoration: line-through; }
+  .cand-changes .arrow { color: #a3abb8; }
+  .cand-changes .new { color: var(--accent); font-weight: 650; letter-spacing: .04em; }
+  .cand-changes .none { font-family: var(--sans); color: var(--muted); }
+  .steps-card { padding: 10px 10px 8px; }
+  .steps-head { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 6px 6px; font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+  .steps-list { display: flex; flex-direction: column; gap: 2px; max-height: 370px; overflow: auto; padding-right: 2px; }
+  .step-item {
+    appearance: none; text-align: left; border: 1px solid transparent; background: transparent; font-family: inherit; color: var(--ink-2);
+    display: flex; gap: 8px; align-items: flex-start; padding: 6px 7px; border-radius: 9px; cursor: pointer; width: 100%; line-height: 1.35;
+  }
+  .step-item:hover { background: var(--panel-2); }
+  .step-item.current { background: var(--accent-soft); border-color: #cfe0fb; color: var(--ink); }
+  .step-item .num {
+    flex: 0 0 22px; height: 22px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line);
+    display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--muted); margin-top: 1px;
+  }
+  .step-item.current .num { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .step-item .t { font-size: 12px; font-weight: 600; }
+  .step-item .p { font-size: 10.5px; color: var(--muted); }
+  .step-item.current .p { color: #526a8f; }
+  .footnote { margin-top: 16px; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
+  .footnote code { font-family: var(--mono); font-size: .92em; }
+  .pill-note { display: inline-block; background: rgba(255,255,255,.65); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; margin-top: 4px; }
+  /* ---------------- board SVG ---------------- */
+  svg#board text { font-family: var(--sans); }
+  svg#board .clue-main { fill: #2f3a49; font-size: 17px; font-weight: 650; text-anchor: middle; dominant-baseline: central; }
+  svg#board .clue-second { fill: #7a8a9d; font-size: 12px; font-weight: 650; text-anchor: middle; dominant-baseline: central; }
+  svg#board .clue-second .second-mark { font-size: 8.5px; font-weight: 650; }
+  svg#board .clue-tag { fill: #96a1af; font-size: 8.5px; font-weight: 600; letter-spacing: .02em; }
+  svg#board .clue-used { fill: #0b4fbd !important; }
+  svg#board .clue-second.clue-used { fill: #0b4fbd !important; }
+  svg#board .clue-halo { fill: #e8effc; stroke: #b9d0f5; stroke-width: 1; }
+  svg#board .clue-halo-second { fill: #eef4fe; stroke: #c9dbf7; stroke-width: 1; }
+  svg#board .cell-bg { stroke: #f1f3f6; stroke-width: 1; }
+  svg#board .grid-line { stroke: #c3ccd7; stroke-width: 1.1; }
+  svg#board .outer-frame { fill: none; stroke: #1a2330; stroke-width: 2.6; }
+  svg#board .region-border { stroke: #b23a30; stroke-width: 3.3; stroke-linecap: round; }
+  svg#board .border-new { stroke-dasharray: 64; animation: drawBorder .65s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes drawBorder { from { stroke-dashoffset: 64; opacity: .35; } to { stroke-dashoffset: 0; opacity: 1; } }
+  svg#board .hl { fill: none; stroke: #0b4fbd; stroke-width: 2.4; pointer-events: none; }
+  svg#board .hl-anim { animation: hlPulse 1.5s ease-in-out infinite; }
+  @keyframes hlPulse { 0%,100% { opacity: .95; } 50% { opacity: .32; } }
+  svg#board .cand-ring { fill: none; stroke: #d97706; stroke-width: 1.4; stroke-dasharray: 3 3; opacity: .75; pointer-events: none; }
+  svg#board .new-region { animation: regionIn .7s ease both; pointer-events: none; }
+  @keyframes regionIn { from { opacity: 0; } to { opacity: 1; } }
+  svg#board .fill-flash { pointer-events: none; animation: fillFlash .8s cubic-bezier(.2,.8,.2,1) both; transform-box: fill-box; transform-origin: center; }
+  @keyframes fillFlash { 0% { opacity: .1; transform: scale(.55); } 45% { opacity: .55; transform: scale(1.03); } 100% { opacity: 0; transform: scale(1.06); } }
+  svg#board text.value { font-size: 30px; font-weight: 680; text-anchor: middle; dominant-baseline: central; fill: #16202c; letter-spacing: -.02em; }
+  svg#board text.value.new { animation: valuePop .55s cubic-bezier(.18,.9,.32,1.15) both; transform-box: fill-box; transform-origin: center; }
+  @keyframes valuePop { 0% { opacity: 0; transform: scale(.35) translateY(4px); } 65% { opacity: 1; transform: scale(1.13); } 100% { opacity: 1; transform: scale(1); } }
+  svg#board text.cand { font-size: 10.6px; font-weight: 600; fill: #445063; text-anchor: middle; dominant-baseline: central; }
+  svg#board text.cand.single { fill: #0b4fbd; font-size: 17px; font-weight: 720; }
+  svg#board text.cand.new { animation: candPop .4s ease both; transform-box: fill-box; transform-origin: center; }
+  @keyframes candPop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+  svg#board .cell-tag { font-size: 8.5px; fill: #8a94a2; font-family: var(--mono); }
+  svg#board.no-anim * { animation: none !important; }
+  svg#board .forced-badge { fill: #fff7ea; stroke: #e9c98e; stroke-width: 1; }
+  svg#board .forced-badge-text { fill: #9a5b0b; font-size: 8px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  @media (max-width: 1040px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .side { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+    .side .player, .side .step-card, .side .steps-card { grid-column: 1 / -1; }
+    .side > .steps-card { grid-column: 1 / -1; }
+    .steps-list { max-height: 240px; }
+    .top { flex-direction: column; }
+    .top-stats { justify-content: flex-start; }
+  }
+  @media (max-width: 640px) {
+    .app { padding: 16px 10px 24px; }
+    .board-panel { padding: 8px 5px 6px; border-radius: 14px; }
+    .step-card { padding: 13px 12px 12px; }
+    .legend { font-size: 10.5px; gap: 5px 10px; }
+    .stat { min-width: 74px; padding: 6px 9px; }
+    .stat b { font-size: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <div class="eyebrow">MaEw · Logic Chain · Animated Board</div>
+      <h1 id="pageTitle"></h1>
+      <p class="subtitle" id="pageSubtitle"></p>
+    </div>
+    <div class="top-stats" id="topStats" aria-label="当前步骤统计"></div>
+  </header>
+
+  <main class="layout">
+    <section class="card board-panel" aria-label="盘面">
+      <div class="board-head">
+        <span class="left" id="boardLeft">盘面</span>
+        <span class="right" id="boardRight"></span>
+      </div>
+      <div class="board-wrap">
+        <svg id="board" viewBox="0 0 676 660" role="img" aria-label="数独盘面动画"></svg>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card player" aria-label="播放控制">
+        <div class="player-row">
+          <button class="btn icon" id="btnReset" type="button" title="回到起点">↺</button>
+          <button class="btn icon" id="btnPrev" type="button" title="上一步 (←)">◀</button>
+          <button class="btn primary" id="btnPlay" type="button" title="播放 / 暂停 (空格)">▶ 播放</button>
+          <button class="btn icon" id="btnNext" type="button" title="下一步 (→)">▶</button>
+          <span class="spacer"></span>
+          <span class="counter" id="counter">1 / 9</span>
+        </div>
+        <div class="progress"><i id="progressBar"></i></div>
+        <div class="player-options">
+          <label>候选显示
+            <select id="candMode">
+              <option value="active">我的候选格（42）</option>
+              <option value="all">全部空格（完整基础候选）</option>
+              <option value="off">不显示候选</option>
+            </select>
+          </label>
+          <label>播放速度
+            <select id="speed">
+              <option value="2600">快</option>
+              <option value="4200" selected>中</option>
+              <option value="6500">慢</option>
+            </select>
+          </label>
+          <span class="spacer"></span>
+          <span>← → 切步 · 空格 播放</span>
+        </div>
+      </section>
+
+      <section class="card step-card" aria-live="polite">
+        <div class="kicker"><span id="stepKicker">步骤</span><span class="phase" id="stepPhase"></span></div>
+        <h2 id="stepTitle"></h2>
+        <p class="step-summary" id="stepSummary"></p>
+        <div class="chips" id="stepChips"></div>
+        <div class="reasoning" id="reasoning"></div>
+        <div class="changes">
+          <div class="changes-title">本步候选变化</div>
+          <div class="cand-changes" id="candChanges"></div>
+        </div>
+      </section>
+
+      <section class="card steps-card" aria-label="步骤列表">
+        <div class="steps-head"><span>逻辑链步骤</span><span id="stepCountLabel"></span></div>
+        <div class="steps-list" id="stepList"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footnote">
+    <div id="footAssumptions"></div>
+    <div class="pill-note" id="footNotes"></div>
+    <div style="margin-top:8px">数据文件：<code>logic.json</code> · 文档：<code>logic.md</code> · 独立核验：<code>verify.py</code> · 生成：<code>build.mjs</code></div>
+  </footer>
+</div>
+
+<script id="logic-data" type="application/json">__LOGIC_DATA__</script>
+<script>
+(function () {
+  'use strict';
+  var DATA = JSON.parse(document.getElementById('logic-data').textContent);
+  var META = DATA.meta;
+  var STEPS = DATA.steps;
+
+  /* ---------- URL params (screenshots / deep links) ---------- */
+  var params = new URLSearchParams(location.search);
+  var initialStep = parseInt(params.get('step'), 10);
+  if (!Number.isFinite(initialStep)) initialStep = 0;
+  initialStep = Math.max(0, Math.min(STEPS.length - 1, initialStep));
+  var initialCandMode = params.get('cand');
+  if (['active', 'all', 'off'].indexOf(initialCandMode) < 0) initialCandMode = 'active';
+
+  var state = { step: initialStep, candMode: initialCandMode, playing: false, timer: null, touched: false };
+
+  /* ---------- geometry ---------- */
+  var BX = 72, BY = 64, CELL = 58, N = 9, SIZE = CELL * N;
+  var COLORS = META.colorHex;
+  var COLOR_NAMES = META.colorNames;
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function cellRC(cell) { return [Number(cell[1]), Number(cell[3])]; }
+  function edgeCells(edge) {
+    var parts = edge.split('|');
+    var a = cellRC(parts[0]); var b = cellRC(parts[1]);
+    var ax = BX + (a[1] - 1) * CELL, ay = BY + (a[0] - 1) * CELL;
+    var bx = BX + (b[1] - 1) * CELL, by = BY + (b[0] - 1) * CELL;
+    if (a[0] === b[0]) { // horizontal neighbours -> vertical boundary at x
+      var x = Math.max(ax, bx);
+      return { x1: x, y1: ay, x2: x, y2: ay + CELL };
+    }
+    var y = Math.max(ay, by);
+    return { x1: ax, y1: y, x2: ax + CELL, y2: y };
+  }
+  function clueKey(side, i, second) { return side + ':' + String(i) + (second ? 's' : ''); }
+  function sideLabel(side) { return { top: '上', right: '右', bottom: '下', left: '左' }[side] || side; }
+  function clueText(entry) {
+    if (entry.indexOf(':') < 0) return entry;
+    var parts = entry.split(':'); var side = parts[0]; var rest = parts[1]; var second = /s$/.test(rest);
+    var idx = parseInt(rest, 10);
+    return sideLabel(side) + ' ' + (side === 'top' || side === 'bottom' ? 'c' : 'r') + idx + (second ? ' ②' : '');
+  }
+  function digitsText(list) { return (list || []).join(''); }
+  function sameList(a, b) { return String(a) === String(b); }
+
+  /* ---------- cell color lookup ---------- */
+  function colorOfCell(colors, cell) {
+    for (var color in colors) if (colors[color].indexOf(cell) >= 0) return color;
+    return null;
+  }
+
+  /* ---------- board rendering ---------- */
+  var boardEl = $('board');
+  var firstRender = true;
+
+  function renderBoard(step, animate) {
+    var values = step.values, colors = step.colors, borders = step.borders;
+    var candMap = state.candMode === 'off' ? {} : (state.candMode === 'all' ? step.candidatesAll : step.candidates);
+    var fills = step.fills || {};
+    var addColors = step.addColors || {};
+    var addBorders = step.addBorders || [];
+    var newBorders = {}; addBorders.forEach(function (e) { newBorders[e] = true; });
+    var newColorCells = {}; Object.keys(addColors).forEach(function (c) { addColors[c].forEach(function (cell) { newColorCells[cell] = c; }); });
+    var highlight = {}; (step.highlights || []).forEach(function (cell) { highlight[cell] = true; });
+    var forced = {}; (step.extraDerived || []).forEach(function (x) { forced[x.cell] = x.digit; });
+    var cluesUsed = {}; (step.cluesUsed || []).forEach(function (k) { cluesUsed[k] = true; });
+
+    // candidate diff vs previous step (same display mode)
+    var prev = step.index > 0 ? STEPS[step.index - 1] : null;
+    var prevCand = prev ? (state.candMode === 'all' ? prev.candidatesAll : (state.candMode === 'off' ? {} : prev.candidates)) : {};
+    var candChanged = {}; var newCandDigits = {};
+    if (prev && state.candMode !== 'off') {
+      Object.keys(candMap).forEach(function (cell) {
+        var a = prevCand[cell] || []; var b = candMap[cell] || [];
+        if (!sameList(a, b)) {
+          candChanged[cell] = true;
+          b.forEach(function (d) { if (a.indexOf(d) < 0) { newCandDigits[cell] = newCandDigits[cell] || {}; newCandDigits[cell][d] = true; } });
+        }
+      });
+    }
+
+    var out = [];
+    out.push('<defs>');
+    out.push('<filter id="cellShadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="1" stdDeviation=".6" flood-color="#1a2330" flood-opacity=".10"/></filter>');
+    out.push('</defs>');
+
+    // clue halos + numbers
+    var sides = ['top', 'bottom', 'left', 'right'];
+    function cluePos(side, i, second) {
+      var t = i - 1;
+      if (side === 'top') return { x: BX + t * CELL + CELL / 2, y: second ? 25 : 46, anchor: 'middle' };
+      if (side === 'bottom') return { x: BX + t * CELL + CELL / 2, y: second ? 639 : 614, anchor: 'middle' };
+      if (side === 'left') return { x: second ? 36 : 60, y: BY + t * CELL + CELL / 2, anchor: 'end' };
+      return { x: second ? 638 : 612, y: BY + t * CELL + CELL / 2, anchor: 'start' };
+    }
+    function drawClue(side, i, second) {
+      var key = clueKey(side, i, second);
+      var used = !!cluesUsed[key];
+      var p = cluePos(side, i, second);
+      var val = second ? (META.clues.second[side] || {})[i] : META.clues[side][i - 1];
+      if (val === undefined) return;
+      var w = second ? 31 : 30, h = second ? 18 : 23;
+      var hx = p.anchor === 'start' ? p.x - 5 : (p.anchor === 'end' ? p.x - w + 5 : p.x - w / 2);
+      var hy = p.y - h / 2;
+      if (used) out.push('<rect class="' + (second ? 'clue-halo-second' : 'clue-halo') + '" x="' + hx.toFixed(1) + '" y="' + hy.toFixed(1) + '" width="' + w + '" height="' + h + '" rx="' + (second ? 5 : 7) + '"/>');
+      var body = second ? '<tspan class="second-mark">②</tspan>' + val : String(val);
+      out.push('<text class="' + (second ? 'clue-second' : 'clue-main') + (used ? ' clue-used' : '') + '" x="' + p.x.toFixed(1) + '" y="' + p.y.toFixed(1) + '" text-anchor="' + p.anchor + '" data-clue="' + key + '">' + body + '</text>');
+    }
+    sides.forEach(function (side) {
+      for (var i = 1; i <= 9; i += 1) drawClue(side, i, false);
+    });
+    sides.forEach(function (side) {
+      var sec = META.clues.second[side] || {};
+      Object.keys(sec).forEach(function (i) { drawClue(side, Number(i), true); });
+    });
+    // small "第二提示" markers: draw a tiny 2 near second clues? legend explains.
+    // board backdrop
+    out.push('<rect x="' + (BX - 1) + '" y="' + (BY - 1) + '" width="' + (SIZE + 2) + '" height="' + (SIZE + 2) + '" rx="4" fill="#ffffff" filter="url(#cellShadow)"/>');
+
+    // cells
+    for (var r = 1; r <= 9; r += 1) {
+      for (var c = 1; c <= 9; c += 1) {
+        var cell = 'r' + r + 'c' + c;
+        var x = BX + (c - 1) * CELL, y = BY + (r - 1) * CELL;
+        var color = colorOfCell(colors, cell);
+        var bg = color ? COLORS[color] : '#ffffff';
+        out.push('<g data-cell="' + cell + '">');
+        out.push('<rect class="cell-bg" x="' + x + '" y="' + y + '" width="' + CELL + '" height="' + CELL + '" fill="' + bg + '"/>');
+        if (newColorCells[cell]) out.push('<rect class="new-region" x="' + x + '" y="' + y + '" width="' + CELL + '" height="' + CELL + '" fill="' + COLORS[newColorCells[cell]] + '"/>');
+        out.push('</g>');
+      }
+    }
+    // grid lines
+    for (var g = 0; g <= 9; g += 1) {
+      var gx = BX + g * CELL;
+      out.push('<line class="grid-line" x1="' + gx + '" y1="' + BY + '" x2="' + gx + '" y2="' + (BY + SIZE) + '"/>');
+      var gy = BY + g * CELL;
+      out.push('<line class="grid-line" x1="' + BX + '" y1="' + gy + '" x2="' + (BX + SIZE) + '" y2="' + gy + '"/>');
+    }
+    // region borders (on top of grid)
+    borders.forEach(function (edge) {
+      var s = edgeCells(edge);
+      out.push('<line class="region-border' + (newBorders[edge] ? ' border-new' : '') + '" x1="' + s.x1 + '" y1="' + s.y1 + '" x2="' + s.x2 + '" y2="' + s.y2 + '"/>');
+    });
+    // outer frame
+    out.push('<rect class="outer-frame" x="' + BX + '" y="' + BY + '" width="' + SIZE + '" height="' + SIZE + '"/>');
+
+    // highlight rings
+    Object.keys(highlight).forEach(function (cell) {
+      var p = cellRC(cell); if (!p) return;
+      var x = BX + (p[1] - 1) * CELL, y = BY + (p[0] - 1) * CELL;
+      out.push('<rect class="hl hl-anim" x="' + (x + 2.5) + '" y="' + (y + 2.5) + '" width="' + (CELL - 5) + '" height="' + (CELL - 5) + '" rx="5"/>');
+    });
+
+    // fill flash + values + candidates
+    for (var rr = 1; rr <= 9; rr += 1) {
+      for (var cc = 1; cc <= 9; cc += 1) {
+        var cell2 = 'r' + rr + 'c' + cc;
+        var cx = BX + (cc - 1) * CELL + CELL / 2;
+        var cy = BY + (rr - 1) * CELL + CELL / 2;
+        if (fills[cell2] !== undefined) {
+          var color2 = colorOfCell(colors, cell2);
+          out.push('<rect class="fill-flash" x="' + (BX + (cc - 1) * CELL + 4) + '" y="' + (BY + (rr - 1) * CELL + 4) + '" width="' + (CELL - 8) + '" height="' + (CELL - 8) + '" rx="7" fill="' + (color2 ? COLORS[color2] : '#86c2f6') + '" stroke="#0b4fbd" stroke-width="1.4"/>');
+        }
+        if (candChanged[cell2]) {
+          out.push('<rect class="cand-ring" x="' + (BX + (cc - 1) * CELL + 4) + '" y="' + (BY + (rr - 1) * CELL + 4) + '" width="' + (CELL - 8) + '" height="' + (CELL - 8) + '" rx="6"/>');
+        }
+        if (values[cell2] !== undefined) {
+          out.push('<text class="value' + (fills[cell2] !== undefined ? ' new' : '') + '" x="' + cx + '" y="' + (cy + 1) + '">' + values[cell2] + '</text>');
+        } else if (candMap[cell2]) {
+          var list = candMap[cell2];
+          var isForced = forced[cell2] !== undefined || list.length === 1;
+          if (list.length === 1) {
+            out.push('<text class="cand single' + (newCandDigits[cell2] && newCandDigits[cell2][list[0]] ? ' new' : '') + '" x="' + cx + '" y="' + (cy + 1) + '">' + list[0] + '</text>');
+          } else {
+            list.forEach(function (d) {
+              var idx = d - 1; var col = idx % 3, row = Math.floor(idx / 3);
+              var px = cx + (col - 1) * 16.5, py = cy + (row - 1) * 16.2 + 1;
+              out.push('<text class="cand' + (newCandDigits[cell2] && newCandDigits[cell2][d] ? ' new' : '') + '" x="' + px + '" y="' + py + '">' + d + '</text>');
+            });
+          }
+        }
+      }
+    }
+
+    boardEl.innerHTML = out.join('');
+    if (animate) boardEl.classList.remove('no-anim');
+    else boardEl.classList.add('no-anim');
+  }
+
+  /* ---------- legend ---------- */
+  function renderLegend(step) {
+    var parts = [];
+    var seen = {};
+    Object.keys(step.colors).forEach(function (color) {
+      if (seen[color]) return; seen[color] = true;
+      parts.push('<span class="item"><i class="dot" style="background:' + COLORS[color] + '"></i>' + esc(COLOR_NAMES[color] || color) + ' · ' + step.colors[color].length + '</span>');
+    });
+    parts.push('<span class="item"><i class="line"></i>已证区域边界 ' + step.borderCount + '</span>');
+    parts.push('<span class="item"><i class="line thin"></i>网格</span>');
+    parts.push('<span class="item"><i class="sq"></i>本步关注 / 单候选=已推出未填</span>');
+    parts.push('<span class="item small">② = 第二提示（累计到第二道边界）</span>');
+    $('legend').innerHTML = parts.join('');
+  }
+
+  /* ---------- side panels ---------- */
+  function candidateCountText(step, mode) {
+    if (mode === 'off') return '候选隐藏';
+    if (mode === 'all') {
+      var n = Object.keys(step.candidatesAll).length;
+      var d = 0; Object.keys(step.candidatesAll).forEach(function (k) { d += step.candidatesAll[k].length; });
+      return n + ' 格 · ' + d + ' 个候选（全部空格基础候选）';
+    }
+    return step.candidateCells + ' 格 · ' + step.candidateDigits + ' 个候选（你的候选格）';
+  }
+  function renderTopStats(step) {
+    $('topStats').innerHTML =
+      '<div class="stat"><b>' + step.valuesCount + '/81</b><span>已填数字</span></div>' +
+      '<div class="stat"><b>' + step.borderCount + '</b><span>已证边界</span></div>' +
+      '<div class="stat"><b>' + Object.keys(step.colors).length + '</b><span>颜色组</span></div>' +
+      '<div class="stat"><b>' + step.candidateCells + '</b><span>候选格（我的）</span></div>';
+  }
+  function renderStepList() {
+    var html = '';
+    STEPS.forEach(function (s, i) {
+      var label = i === 0 ? '起' : (i === STEPS.length - 1 ? '✓' : String(i));
+      html += '<button class="step-item' + (i === state.step ? ' current' : '') + '" type="button" data-step="' + i + '">' +
+        '<span class="num">' + label + '</span><span><span class="t">' + esc(s.title) + '</span><br><span class="p">' + esc(s.phase) + ' · ' + esc(s.summary) + '</span></span></button>';
+    });
+    $('stepList').innerHTML = html;
+    $('stepCountLabel').textContent = STEPS.length + ' 步';
+  }
+  function renderCandChanges(step) {
+    var prev = step.index > 0 ? STEPS[step.index - 1] : null;
+    if (!prev || state.candMode === 'off') { $('candChanges').innerHTML = '<span class="none">' + (state.candMode === 'off' ? '候选已隐藏' : '起点：无前一步可对比') + '</span>'; return; }
+    var cur = state.candMode === 'all' ? step.candidatesAll : step.candidates;
+    var old = state.candMode === 'all' ? prev.candidatesAll : prev.candidates;
+    var rows = [];
+    Object.keys(cur).sort(function (a, b) { var x = cellRC(a), y = cellRC(b); return (x[0] * 9 + x[1]) - (y[0] * 9 + y[1]); }).forEach(function (cell) {
+      var a = old[cell] || []; var b = cur[cell] || [];
+      if (sameList(a, b)) return;
+      rows.push('<div class="row"><span class="cell">' + cell + '</span><span class="old">' + (a.length ? digitsText(a) : '—') + '</span><span class="arrow">→</span><span class="new">' + digitsText(b) + '</span></div>');
+    });
+    if (!rows.length) { $('candChanges').innerHTML = '<span class="none">候选集合无变化（本步只有数字/边界/颜色变化）</span>'; return; }
+    $('candChanges').innerHTML = rows.join('');
+  }
+  function renderSide(step) {
+    $('counter').textContent = (step.index + 1) + ' / ' + STEPS.length;
+    $('progressBar').style.width = (STEPS.length > 1 ? (step.index / (STEPS.length - 1)) * 100 : 100) + '%';
+    $('boardLeft').textContent = step.index === 0 ? '起点盘面' : ('步骤 ' + step.index + ' · ' + step.phase);
+    $('boardRight').textContent = (state.candMode === 'off' ? '候选隐藏' : candidateCountText(step, state.candMode));
+    $('stepKicker').textContent = step.index === 0 ? '起点' : (step.index === STEPS.length - 1 ? '核对' : '步骤 ' + step.index);
+    $('stepPhase').textContent = step.phase;
+    $('stepTitle').textContent = step.title;
+    $('stepSummary').textContent = step.summary;
+    // chips
+    var chips = [];
+    (step.cluesUsed || []).forEach(function (k) { chips.push('<span class="chip clue">提示 ' + esc(clueText(k)) + '</span>'); });
+    Object.keys(step.fills || {}).sort(function (a, b) { var x = cellRC(a), y = cellRC(b); return (x[0] * 9 + x[1]) - (y[0] * 9 + y[1]); }).forEach(function (cell) { chips.push('<span class="chip fill">填入 <b>' + cell + '=' + step.fills[cell] + '</b></span>'); });
+    (step.extraDerived || []).forEach(function (x) { chips.push('<span class="chip forced">已推出未填 <b>' + x.cell + '=' + x.digit + '</b></span>'); });
+    Object.keys(step.addColors || {}).forEach(function (color) { chips.push('<span class="chip color">着色 ' + esc(COLOR_NAMES[color] || color) + ' +' + step.addColors[color].join(',') + '</span>'); });
+    (step.addBorders || []).forEach(function (b) { chips.push('<span class="chip border">边界 <b>' + esc(b) + '</b></span>'); });
+    if (!chips.length) chips.push('<span class="chip">无新增强制项</span>');
+    $('stepChips').innerHTML = chips.join('');
+    // reasoning html
+    $('reasoning').innerHTML = '<ul>' + (step.reasoning || []).map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+    // timeline
+    renderStepList();
+    var listEl = $('stepList');
+    var cur = listEl.querySelector('.step-item.current');
+    if (cur) {
+      var top = cur.offsetTop - listEl.offsetTop;
+      if (top < listEl.scrollTop) listEl.scrollTop = top;
+      else if (top + cur.offsetHeight > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = top + cur.offsetHeight - listEl.clientHeight + 4;
+    }
+  }
+  function renderAll(animate) {
+    var step = STEPS[state.step];
+    renderBoard(step, animate);
+    renderLegend(step);
+    renderTopStats(step);
+    renderSide(step);
+    renderCandChanges(step);
+    $('candMode').value = state.candMode;
+    $('btnPlay').textContent = state.playing ? '⏸ 暂停' : '▶ 播放';
+    $('btnPrev').disabled = state.step === 0;
+    $('btnNext').disabled = state.step === STEPS.length - 1;
+    if (state.step === STEPS.length - 1 && state.playing) stopPlay();
+  }
+
+  /* ---------- navigation & playback ---------- */
+  function gotoStep(i, animate) {
+    i = Math.max(0, Math.min(STEPS.length - 1, i));
+    if (i === state.step && animate !== false) return;
+    state.step = i; state.touched = true;
+    var url = new URL(location.href);
+    url.searchParams.set('step', String(i));
+    if (state.candMode !== 'active') url.searchParams.set('cand', state.candMode); else url.searchParams.delete('cand');
+    try { history.replaceState(null, '', url); } catch (e) {}
+    renderAll(animate !== false);
+  }
+  function stopPlay() {
+    state.playing = false;
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    $('btnPlay').textContent = '▶ 播放';
+  }
+  function tickPlay() {
+    if (!state.playing) return;
+    if (state.step >= STEPS.length - 1) { stopPlay(); return; }
+    var delay = Number($('speed').value) || 4200;
+    state.timer = setTimeout(function () {
+      if (!state.playing) return;
+      if (state.step >= STEPS.length - 1) { stopPlay(); return; }
+      gotoStep(state.step + 1, true);
+      if (state.step >= STEPS.length - 1) stopPlay(); else tickPlay();
+    }, delay);
+  }
+  function startPlay() {
+    if (state.step >= STEPS.length - 1) gotoStep(0, false);
+    state.playing = true;
+    $('btnPlay').textContent = '⏸ 暂停';
+    tickPlay();
+  }
+  function togglePlay() { if (state.playing) stopPlay(); else startPlay(); }
+
+  /* ---------- events ---------- */
+  $('btnPrev').addEventListener('click', function () { stopPlay(); gotoStep(state.step - 1); });
+  $('btnNext').addEventListener('click', function () { stopPlay(); gotoStep(state.step + 1); });
+  $('btnPlay').addEventListener('click', togglePlay);
+  $('btnReset').addEventListener('click', function () { stopPlay(); gotoStep(0); });
+  $('speed').addEventListener('change', function () { if (state.playing) { stopPlay(); startPlay(); } });
+  $('candMode').addEventListener('change', function () {
+    state.candMode = $('candMode').value;
+    var url = new URL(location.href);
+    if (state.candMode !== 'active') url.searchParams.set('cand', state.candMode); else url.searchParams.delete('cand');
+    try { history.replaceState(null, '', url); } catch (e) {}
+    renderAll(false);
+  });
+  $('stepList').addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('.step-item') : null;
+    if (!btn) return;
+    stopPlay();
+    gotoStep(Number(btn.getAttribute('data-step')));
+  });
+  document.addEventListener('keydown', function (ev) {
+    var tag = (ev.target && ev.target.tagName || '').toLowerCase();
+    if (tag === 'select' || tag === 'input' || tag === 'textarea' || (ev.target && ev.target.isContentEditable)) return;
+    if (ev.key === 'ArrowLeft') { ev.preventDefault(); stopPlay(); gotoStep(state.step - 1); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); stopPlay(); gotoStep(state.step + 1); }
+    else if (ev.key === ' ') { ev.preventDefault(); togglePlay(); }
+    else if (ev.key === 'Home') { ev.preventDefault(); stopPlay(); gotoStep(0); }
+    else if (ev.key === 'End') { ev.preventDefault(); stopPlay(); gotoStep(STEPS.length - 1); }
+  });
+
+  /* ---------- static meta ---------- */
+  $('pageTitle').textContent = META.title;
+  $('pageSubtitle').textContent = META.subtitle;
+  $('footAssumptions').textContent = '前提：' + META.assumptions.join(' ');
+  $('footNotes').textContent = META.notes.join(' ');
+
+  /* ---------- initial render ---------- */
+  $('candMode').value = state.candMode;
+  renderAll(false);
+  firstRender = false;
+})();
+</script>
+</body>
+</html>
