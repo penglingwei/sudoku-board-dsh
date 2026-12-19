@@ -49,6 +49,8 @@ window.__ModuleLoader__.load({
     const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border' }
     /** Sticky-board tuning (latest card pins its board once scrolled past the top). */
     const PIN_TRIGGER = 8
+    /** Once pinned, release only after the board is this far below the scrollport top (hysteresis prevents boundary flicker). */
+    const PIN_RELEASE_GAP = 220
     const PIN_GAP = 6
     const PIN_MAX_WIDTH = 420
     const PIN_HEIGHT_FRACTION = 0.46
@@ -1682,7 +1684,8 @@ window.__ModuleLoader__.load({
         let br
         try { br = boardEl.getBoundingClientRect() } catch { return }
         const vp = scrollViewportFor(root)
-        if (!isLatestBoardCard(root) || br.top > vp.top + PIN_TRIGGER) { clearPin(); return }
+        const pinTop = vp.top + (pinnedRef.current ? PIN_TRIGGER + PIN_RELEASE_GAP : PIN_TRIGGER)
+        if (!isLatestBoardCard(root) || br.top > pinTop) { clearPin(); return }
         const visibleHeight = Math.max(240, Math.min(window.innerHeight, vp.height || window.innerHeight))
         const maxByHeight = Math.max(200, Math.min(PIN_MAX_WIDTH, visibleHeight * PIN_HEIGHT_FRACTION - PIN_HEADER_ALLOWANCE))
         const maxByWidth = Math.max(200, Math.min(PIN_MAX_WIDTH, (vp.width || window.innerWidth) - 16))

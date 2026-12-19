@@ -1321,6 +1321,27 @@ async function runPinTest(cdp, { spec, width }) {
       cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
       cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
     };
+    // --- hysteresis: jitter around the trigger must not flicker the overlay --
+    sc.scrollTop = boardTopInContent + 20;
+    await sleep(220);
+    const hystSamples = [document.querySelectorAll('[data-sb-pin]').length];
+    const stamp = async (offset) => {
+      sc.scrollTop = boardTopInContent - offset;
+      await sleep(70);
+      hystSamples.push(document.querySelectorAll('[data-sb-pin]').length);
+    };
+    await stamp(48); await stamp(52); await stamp(44);
+    await sleep(300);
+    const bandPins = document.querySelectorAll('[data-sb-pin]').length;
+    const bandSamples = hystSamples.slice();
+    const bandDelta = Math.round((latestBoard.getBoundingClientRect().top - sc.getBoundingClientRect().top) * 100) / 100;
+    sc.scrollTop = 0;
+    await sleep(220);
+    const releasedPins = document.querySelectorAll('[data-sb-pin]').length;
+    const releaseDelta = Math.round((latestBoard.getBoundingClientRect().top - sc.getBoundingClientRect().top) * 100) / 100;
+    const pinBoundary = { enterPins: hystSamples[0], bandPins, bandSamples, bandDelta, releasedPins, releaseDelta };
+    sc.scrollTop = 0;
+    await sleep(160);
     // --- right-sidebar open → chat floating overlay is suppressed by default ---
     try { window.localStorage.setItem('sudoku-board:sidebar-active', String(Date.now())); } catch { /* ignore */ }
     window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed'));
@@ -1344,7 +1365,7 @@ async function runPinTest(cdp, { spec, width }) {
     };
     sc.scrollTop = 0;
     await sleep(140);
-    return { cards: cardEls.length, baseline, pinned, collapsed, dragMini, expandedFromMini, panelDragged, zoomIn, zoomOut, zoomWheelIn, zoomWheelOut, editStart, editCandidate, editRecord, afterUp, afterRepin, afterButtonDrag, collapsedAfterDrag, expandedAfterDrag, afterBack, sidebarSuppressed, sidebarResumed, width: window.innerWidth, height: window.innerHeight, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+    return { cards: cardEls.length, baseline, pinned, collapsed, dragMini, expandedFromMini, panelDragged, zoomIn, zoomOut, zoomWheelIn, zoomWheelOut, editStart, editCandidate, editRecord, afterUp, afterRepin, afterButtonDrag, collapsedAfterDrag, expandedAfterDrag, afterBack, pinBoundary, sidebarSuppressed, sidebarResumed, width: window.innerWidth, height: window.innerHeight, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
   })()`)
   const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
   const outWidth = out && out.width

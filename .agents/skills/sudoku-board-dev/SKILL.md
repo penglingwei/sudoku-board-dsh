@@ -167,3 +167,4 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - [ ] `plugin_manager` `applied`，告知用户刷新页面，并如实说明真机触摸/宿主 UI 未验证点。
 
 - **移动端右侧栏抽屉用 transform 滑出屏幕**（不是 display:none）：只判断 rect 宽高 + display/visibility 会把已关闭的抽屉误判为可见，sidebar-active 心跳一直有效 → 聊天悬浮按钮被永久抑制。`visibleNow()` 必须再判视口相交（`rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight` 为不可见）并排除 `[aria-hidden="true"]` 祖先；隐藏后 1s 内清 marker/广播，悬浮按钮恢复。
+- **悬浮盘在边界处闪烁（pin 判定）**：`br.top` 只在 `vp.top + 8` 单阈值上切换 → 滚到临界位置会反复 toggle；且聚焦/悬停时 pin 会把卡内工具条隐藏（卡片高度变化），在滚动到底/scroll anchoring 时会把 board top 推回阈值另一侧，形成来回闪烁。修复：**滞回**——进入 pin 用 `vp.top + PIN_TRIGGER(8)`，已 pinned 后仅当 `br.top > vp.top + PIN_TRIGGER + PIN_RELEASE_GAP(220)` 才释放（gap 必须大于卡内工具条高度，覆盖工具条隐藏引起的位移）；`ui-check` 的 pin 流程加边界抖动回归（进入后把 board top 放到释放带 +48/+52/+44，连续采样必须始终 pin=1；回到 scrollTop=0 必须 pin=0）。

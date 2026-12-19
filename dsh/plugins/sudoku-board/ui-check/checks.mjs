@@ -2339,6 +2339,15 @@ export function checkPin({ expected, pin, cdpErrors }) {
   if (back.cardCandidate !== true) errors.push('final scroll back: card should keep candidate 4 on r5c1')
   if (!(back.cardEditedBadge >= 1)) errors.push('final scroll back: card should keep the 已改 badge')
   notes.push('scrolling back unpins and the card keeps the edited candidate/tag; scrolling past re-pins at the dragged anchor')
+  // --- hysteresis: jitter inside the release band must not flicker pin -------
+  const hb = pin.pinBoundary || {}
+  if (hb.enterPins !== 1) errors.push('pin boundary: scrolling just past the board top should pin it, got ' + String(hb.enterPins))
+  if (!Array.isArray(hb.bandSamples) || hb.bandSamples.some((n) => n !== 1)) {
+    errors.push('pin boundary: pinned overlay flickered in the release band, samples ' + JSON.stringify(hb.bandSamples))
+  }
+  if (hb.bandPins !== 1) errors.push('pin boundary: hysteresis band should keep pin=1, got ' + String(hb.bandPins) + ' (board top ' + String(hb.bandDelta) + 'px below scrollport)')
+  if (hb.releasedPins !== 0) errors.push('pin boundary: scrolling back past release should unpin, got ' + String(hb.releasedPins) + ' (board top ' + String(hb.releaseDelta) + 'px below scrollport)')
+  notes.push('pin hysteresis: jitter inside the release band keeps overlay stable (no flicker); scrolling well back releases it')
   // --- right-sidebar tab open suppresses chat floating overlay by default -----
   const sup = pin.sidebarSuppressed || {}
   if (sup.pinCount !== 0 || sup.miniCount !== 0) errors.push('sidebar open: the chat floating overlay/mini must stay closed while the right-sidebar 数独 editor is active, got pin=' + String(sup.pinCount) + ' mini=' + String(sup.miniCount))
