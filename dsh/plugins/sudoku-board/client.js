@@ -2192,8 +2192,12 @@ window.__ModuleLoader__.load({
           try {
             const rect = el.getBoundingClientRect()
             if (rect.width < 2 || rect.height < 2) return false
+            // Mobile drawers hide by sliding off-screen (transform), not display:none.
+            const vw = window.innerWidth || 0
+            const vh = window.innerHeight || 0
+            if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= vw || rect.top >= vh) return false
             const cs = window.getComputedStyle(el)
-            return !(cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('[hidden]'))
+            return !(cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('[hidden], [aria-hidden="true"]'))
           } catch { return false }
         }
         const write = (active) => {
