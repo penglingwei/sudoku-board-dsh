@@ -165,3 +165,5 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - [ ] 用户否掉的方案已删除、文档未残留？
 - [ ] `npm test` + `ui-check` + `--self-test` 通过；截图看过了；计数/文档/README/skill 更新？
 - [ ] `plugin_manager` `applied`，告知用户刷新页面，并如实说明真机触摸/宿主 UI 未验证点。
+
+- **移动端右侧栏抽屉用 transform 滑出屏幕**（不是 display:none）：只判断 rect 宽高 + display/visibility 会把已关闭的抽屉误判为可见，sidebar-active 心跳一直有效 → 聊天悬浮按钮被永久抑制。`visibleNow()` 必须再判视口相交（`rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight` 为不可见）并排除 `[aria-hidden="true"]` 祖先；隐藏后 1s 内清 marker/广播，悬浮按钮恢复。
