@@ -1620,7 +1620,8 @@ window.__ModuleLoader__.load({
           if (colored) { textProps['data-sb-cand-color'] = colorName }
           overlay.push(h('text', textProps, String(digit)))
           if (candHit) {
-            const hit = Math.max(8, slotW - 4)
+            // Full 1/3-cell quadrant per candidate: maximal touch target without overlap (one slot each).
+            const hit = Math.max(8, slotW)
             overlay.push(h('rect', {
               key: 'candhit:' + key + ':' + digit, 'data-sb-candidate-hit': key + ':' + digit, 'data-sb-candidate-hit-cell': key, 'data-sb-candidate-hit-digit': String(digit),
               x: cx - hit / 2, y: cy - hit / 2, width: hit, height: hit, rx: 5,
