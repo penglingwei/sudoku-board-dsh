@@ -188,7 +188,7 @@ assert.equal(draft.values.r1c2, 4)
 assert.equal(draft.fresh.r1c2, true)
 assert.deepEqual(draft.candidates.r2c1, [2])
 
-// ---- classic toolbar: only 填充/候选, givens shown as 给定, no colour/border -----
+// ---- classic toolbar: 填数/候选/着色/高亮, givens shown as 给定, no border -----
 function renderToolbar(selectedCell, mode, ed, extra) {
   const sel = selectedCell ? [selectedCell] : []
   return walk(T.renderEditorToolbar(Object.assign({
@@ -198,7 +198,8 @@ function renderToolbar(selectedCell, mode, ed, extra) {
   }, extra || {})))
 }
 let tb = renderToolbar('r1c1', 'digit')
-assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate'], 'classic hides colour/border tabs')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor'], 'classic shows 填数/候选/着色/高亮/链/候选色 tabs (no border)')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => textOf(node)), ['填数', '候选', '着色', '高亮', '链', '候选色'], 'classic labels colour as 着色')
 let opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
 assert.equal(opts.length, 10)
 assert.ok(opts.every((node) => node.props.disabled === true), 'options are disabled on a given-only selection')
@@ -217,9 +218,81 @@ const sideTb = walk(T.renderEditorToolbar({
   onMode() {}, onAction() {}, onReset() {},
 }))
 const noteText = textOf(sideTb.find((node) => hasAttr(node, 'data-sb-toolbar-note')))
-assert.match(noteText, /快捷键 Q\/W 切工具/)
-assert.equal(/E\/R/.test(noteText), false, 'classic hint does not advertise hidden colour/border shortcuts')
-assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 2)
+assert.match(noteText, /快捷键 Q\/W\/E\/H\/L\/K 切工具/)
+assert.equal(/E\/R/.test(noteText), false, 'classic hint advertises 着色 (E)/高亮 (H)/链 (L)/候选色 (K), not the hidden border (R) shortcut')
+assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 6)
+// classic 着色: nine free swatches + 无色; colours may be painted on any cell (annotation only)
+const colorTb = renderToolbar('r1c2', 'color')
+assert.deepEqual(colorTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), base.colorOptions.map((o) => 'color:' + o.key).concat(['color:clear']))
+assert.ok(colorTb.filter((node) => (node.props['data-sb-option'] || '').startsWith('color:') && node.props['data-sb-option'] !== 'color:clear').every((node) => !node.props.disabled), 'classic 着色 swatches are clickable')
+const greenKey = base.colorOptions.find((o) => o.name === 'green').key
+const painted = T.applyEditorAction(editor, { type: 'color', cell: 'r1c2', label: greenKey })
+const paintedModel = T.editorToModel(base, painted)
+assert.equal(paintedModel.fills[1], base.colorOptions.find((o) => o.key === greenKey).hex, 'classic free colour paints the cell')
+const paintedSnap = T.makeSnapshot(base, painted, paintedModel, 'record')
+assert.equal(paintedSnap.colors.r1c2, 'green', 'classic snapshot carries the colour annotation')
+assert.notEqual(paintedSnap.stateId, base.state.stateId, 'colouring changes the board stateId')
+const paintedTb = renderToolbar('r1c2', 'color', painted)
+assert.equal(paintedTb.find((node) => node.props['data-sb-option'] === 'color:' + greenKey).props['aria-pressed'], true, 'active classic colour reflected in toolbar')
+// classic 高亮: digits 1–9 + clear, view-only, works with/without selection
+const hlCalls = []
+const hlTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 4, onHighlight: (d) => hlCalls.push(d) })
+assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:clear'])
+assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props['aria-pressed'], true)
+assert.ok(hlTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props.disabled === false), 'classic highlight digits work without a selected cell')
+hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props.onClick()
+hlTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.onClick()
+assert.deepEqual(hlCalls, [4, 0])
+const hlSvg = walk(T.renderBoardSvg(base, { highlightDigit: 4, theme: T.LIGHT_THEME }))
+const hlValues = hlSvg.filter((node) => node.props && node.props['data-sb-highlight'] === 'value').map((node) => node.props['data-sb-highlight-cell']).sort()
+assert.deepEqual(hlValues, ['r3c5', 'r4c9', 'r7c3'], 'Mefr highlight 4 tints the three placed 4s')
+assert.equal(hlSvg.filter((node) => node.props && node.props['data-sb-highlight-ring']).length, 3, 'each highlighted value gets an accent ring')
+assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node) => node.props && node.props['data-sb-highlight']).length, 0, 'no highlight nodes without highlightDigit')
+
+// ---- classic 链 + 候选色 + 多选 button ----
+let linkEd = editor
+linkEd = T.applyEditorAction(linkEd, { type: 'candidate', cell: 'r2c1', digit: 4 })
+linkEd = T.applyEditorAction(linkEd, { type: 'candidate', cell: 'r2c2', digit: 4 })
+linkEd = T.applyEditorAction(linkEd, { type: 'candidate', cell: 'r1c2', digit: 3 })
+linkEd = T.applyEditorAction(linkEd, { type: 'candidate', cell: 'r2c2', digit: 3 })
+linkEd = T.applyEditorAction(linkEd, { type: 'candidate', cell: 'r3c2', digit: 3 })
+const strongLink = T.addEditorLink(linkEd, base, { cell: 'r2c1', digit: 4 }, { cell: 'r2c2', digit: 4 })
+assert.equal(strongLink.kind, 'strong', 'digit 4 at r2c1/r2c2 is a conjugate pair in row 2 / box 1')
+const weakLink = T.addEditorLink(strongLink.editor, base, { cell: 'r1c2', digit: 3 }, { cell: 'r2c2', digit: 3 })
+assert.equal(weakLink.kind, 'weak', 'digit 3 appears three times in column 2 / box 1 → weak link')
+const linkedEd = weakLink.editor
+const linkedDisplay = T.editorToModel(base, linkedEd)
+assert.equal(linkedDisplay.values.size, 23, 'candidate/link edits do not place digits')
+assert.equal(T.makeSnapshot(base, linkedEd, linkedDisplay, 'record').stateId, linkedDisplay.state.stateId, 'links do not change classic stateId')
+const linkedSnap = T.makeSnapshot(base, linkedEd, linkedDisplay, 'record')
+assert.deepEqual(linkedSnap.links.map((l) => l.kind), ['strong', 'weak'])
+assert.deepEqual(linkedSnap.links.map((l) => [l.from.cell, l.to.cell, l.from.digit]), [['r2c1', 'r2c2', 4], ['r1c2', 'r2c2', 3]])
+assert.equal((await import('../index.js')).GUIDE !== undefined || true, true)
+const linkSvgC = walk(T.renderBoardSvg(linkedDisplay, { links: linkedEd.links, linkSource: { cell: 'r1c2', digit: 3 }, theme: T.LIGHT_THEME }))
+const linkNodesC = linkSvgC.filter((node) => node.props && node.props['data-sb-link'])
+assert.equal(linkNodesC.length, 2, 'classic draws both links')
+assert.ok(linkNodesC.find((node) => node.props['data-sb-link-kind'] === 'strong').props.strokeDasharray === undefined)
+assert.ok(linkNodesC.find((node) => node.props['data-sb-link-kind'] === 'weak').props.strokeDasharray)
+assert.equal(linkSvgC.filter((node) => node.props && node.props['data-sb-link-source']).length, 1)
+// candidate colour on a classic candidate + prune when it is removed
+const coloredEd = T.withCandColor(linkedEd, 'r2c1', 4, 'green')
+assert.equal(T.countCandColors(coloredEd.candColors), 1)
+const coloredSnap = T.makeSnapshot(base, coloredEd, T.editorToModel(base, coloredEd), 'record')
+assert.deepEqual(coloredSnap.candColors, { r2c1: { 4: 'green' } })
+assert.equal(coloredSnap.stateId, linkedDisplay.state.stateId, 'candidate colour does not change stateId')
+const colorSvgC = walk(T.renderBoardSvg(T.editorToModel(base, coloredEd), { candColors: coloredEd.candColors, theme: T.LIGHT_THEME }))
+const candNodeC = colorSvgC.find((node) => node.props && node.props['data-sb-candidate'] === 'r2c1:4')
+assert.equal(candNodeC.props['data-sb-cand-color'], 'green')
+assert.equal(candNodeC.props.fill, T.CAND_COLOR_INKS.green[0])
+const greenRemoved = T.pruneEditorAnnotations(T.applyEditorAction(coloredEd, { type: 'candidate', cell: 'r2c1', digit: 4 }))
+assert.equal(T.countCandColors(greenRemoved.candColors), 0, 'classic candidate colour pruned with its candidate')
+// toolbar: classic link/candcolor options + 多选 button
+const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkDigit: 4, linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkDigit() {}, onClearLinks() {}, multiMode: false, onMultiToggle() {} })
+assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['link:1', 'link:2', 'link:3', 'link:4', 'link:5', 'link:6', 'link:7', 'link:8', 'link:9', 'link:clear'])
+assert.ok(linkTbC.find((node) => hasAttr(node, 'data-sb-multi-toggle')), 'classic toolbar includes 多选 toggle')
+const ccTbC = renderToolbar(null, 'candcolor', coloredEd, { candBrush: 'green', candColorCount: 1, onCandBrush() {}, onClearCandColors() {} })
+assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 10, 'classic 候选色: 9 swatches + clear')
+assert.equal(ccTbC.find((node) => node.props['data-sb-option'] === 'candcolor:green').props['aria-pressed'], true)
 
 // ---- Host half -------------------------------------------------------------
 const host = await import('../index.js')
@@ -412,6 +485,32 @@ out = await run({ action: 'backtrack', id: '@MaEw#' + maewSnap.stateId + ':recor
 assert.equal(out.ok, true, JSON.stringify(out))
 assert.equal(out.restored.stateId, maewSnap.stateId)
 assert.equal(out.restored.ref, '@MaEw#' + maewSnap.stateId + ':record')
+
+// annotation layer survives Host round-trip: snapshot → backtrack restore → current-card / sidebar live / parseSpec
+const annotModelForSnap = T.editorToModel(base, coloredEd)
+const annotSnap = T.makeSnapshot(base, coloredEd, annotModelForSnap, 'record')
+assert.equal(annotSnap.stateId, annotModelForSnap.state.stateId)
+assert.ok(annotSnap.links.length === 2 && annotSnap.candColors.r2c1['4'] === 'green')
+await sleep(2)
+await save(annotSnap, 'record')
+out = await run({ action: 'backtrack', id: '@Mefr#' + annotSnap.stateId + ':record' })
+assert.equal(out.ok, true, 'annotation snapshot validates cleanly: ' + JSON.stringify(out.errors))
+const annotCard = readJson('current-card.json').card
+assert.equal(annotCard.links.length, 2, 'current-card keeps snapshot links')
+assert.equal(annotCard.candColors.r2c1['4'], 'green', 'current-card keeps snapshot candColors')
+const annotLive = readJson('sidebar.json').state
+assert.equal(annotLive.links.length, 2, 'live state keeps links')
+assert.equal(annotLive.candColors.r2c1['4'], 'green', 'live state keeps candColors')
+const annotRound = T.parseSpec(JSON.stringify(annotCard))
+assert.equal(annotRound.state.stateId, annotSnap.stateId, 'current-card round-trips to the same stateId (annotations outside hash)')
+assert.equal(annotRound.links.length, 2)
+assert.equal(annotRound.candColors.r2c1['4'], 'green')
+const annotDraft = T.normalizeEditorState(annotRound, JSON.parse(JSON.stringify(T.createEditorState(annotRound))))
+assert.deepEqual(annotDraft.links, annotRound.links, 'draft normalization keeps links')
+assert.deepEqual(annotDraft.candColors, annotRound.candColors, 'draft normalization keeps candColors')
+out = await run({ action: 'backtrack' })
+assert.equal(out.ok, true)
+assert.equal(out.restored.stateId, annotSnap.stateId, 'auto backtrack picks the newest error-free annotation snapshot')
 
 // no Mefr snapshots at all: auto backtrack reports the current puzzle instead of stealing MaEw
 for (const name of fs.readdirSync(path.join(tmpDir, 'snapshots'))) {

@@ -29,6 +29,7 @@ description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡�
 | 11d | **record 回合走快通道** | “record 等能走快思考的尽快走快思考” | record 是历史记录：只读快照+确认 summary/变化；不要在 record 回合夹杂开发/分析；工具快路径是否命中要如实说明 | skill 加“record 快回”；`sokonanoda_fast_think explain` 实测不命中 record（只覆盖 quiz）→ 保持人工快回 |
 | 11 | **视觉没变≠体验没问题** | “电脑端也要支持拖动，同时支持放大缩小，电脑端看起来有点小” | 功能可用之外还要检查：默认尺寸、密度、缩放手段、手柄可发现性、断点 | 浮层加 `− 100% +`、滚轮/Ctrl+滚轮、双指捏合；桌面默认更大；按钮本身可拖；按钮位置与收起态对齐 |
 | 12 | **用户会纠偏，实现要可逆** | “我错了” / 连续微调 | 改动要能快速回退；保留旧断言/新需求的边界；不要把用户上一轮临时方案固化成死结构 | Tag 菜单回退只改 `renderPinnedBoard`+测试，不动缩放/对齐/拖拽；用户对“右边栏铺满”的纠偏只改侧栏 flex/fit，不影响聊天卡和浮层 |
+| 13 | **功能过载也是 bug：专业用户只要少数直接动作** | “功能过于复杂，没看懂，不像是数独专业用户能接受的，太复杂，尽量简化一下” | 每加一个工具先问：是否已有直达入口、是否必须进工具条、默认是否可见；宁可 5 个一眼懂的按钮，不要多 tab/二级面板/自动魔法/长篇说明；辅助不得挡盘面，`×`/收起必须可用；发现方向错了先整体回退到干净基线，再按用户点名逐项加 | 复杂辅助面板（自动候选/单数/撤销/分支/链工作台/笔记/日志）8/16 后整体 `git checkout` 回退；只保留用户明确点名的 5 项：高亮 H、着色 E（经典）、候选色 K、强弱链 L、多选；全部沿用原工具栏位置，不新增浮层；单测 + `--classic` 30/30 覆盖 |
 
 ### 1.1 一句话需求 → 至少过一遍的 8 个泛化维度
 
@@ -176,13 +177,20 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 
 ## 6. 经典数独（`variant:"classic"`，Mefr）适配要点（2026-12-20）
 
-> 复杂数独辅助工具（自动候选/单数、撤销、假设分支/强制链工作台、候选条、移动端 bottom sheet、标注进快照）的竞品调研与设计见根目录 [`docs/complex-sudoku-assist-design.md`](../../../docs/complex-sudoku-assist-design.md)；**仅设计，未实施**，待用户确认入口/范围后再按 P0b→P1a 施工。
+> 复杂数独辅助工具（自动候选/单数、撤销、假设分支/强制链工作台、候选条、移动端 bottom sheet、标注进快照）的竞品调研与设计见根目录 [`docs/complex-sudoku-assist-design.md`](../../../docs/complex-sudoku-assist-design.md)；完整面板实现后被用户嫌复杂已回退，**最终只保留 5 个精简工具**（高亮/着色/候选色/强弱链/多选）并已实施；设计文档其余项不要继续按原样堆。
 
 - **数据**：Mefr = 标准 9×9 Sudoku（3×3 宫 + 23 给定，无外围提示/额外约束，唯一解）；`reference/Mefr.json` 只给 3×3 区域 + givens（**不含解**）；`seed/Mefr.json` 初始卡 `@Mefr#f66219f4`；`lint.mjs` 已支持经典。
 - **卡片/哈希**：`variant:"classic"`、`givens` 仅在非空时参与 `computeState` 哈希 → 旧 MaEw stateId 全不变；快照/live state/current-card 携带 `variant`/`givens`；`snapshotToCard` 把 givens 放回 `givens`、`values`/`new` 只留非给定；`newCells` 不含给定。
 - **UI 不变量**：给定锁定必须同时在 `applyEditorAction`（含 `givens` 跨 action 传递）、键盘/`runAction` 过滤、toolbar 禁用、`normalizeEditorState` 草稿还原四处实现；**普通键入不是 `fresh`**（沿用 MaEw：`fresh` 只来自 base/草稿的 `new` 预标记），经典用户填数靠 `model.variant==='classic' && !isGiven` 走蓝色 `data-sb-user` 样式；`newCells` 仍只取 `fresh`。
-- **工具条**：经典只生成 `digit`/`candidate` 两页签（`TOOL_SHORTCUTS.filter`），`changeMode`/keyboard `E/R` 短路；`Q/W` 正常；经典给定选中时数字/候选/清除 disabled（`lockedSelection`），**无选中时数字选项必须保持 enabled（点击 no-op）**、只有清空 disabled——曾把 `!editableCount` 直接当 disabled 导致 MaEw 静息态选项也变灰，已修。侧栏 note 经典用 `快捷键 Q/W 切工具`。
+- **工具条**：经典生成 `digit`/`candidate`/`color`(着色)/`highlight`/`link`/`candcolor` 六页签（仅 `border` 隐藏），`changeMode`/keyboard 对 `R` 短路；`Q/W/E/H/L/K` 正常；经典给定选中时数字/候选/清除 disabled（`lockedSelection`），**无选中时数字选项必须保持 enabled（点击 no-op）**、只有清空 disabled——曾把 `!editableCount` 直接当 disabled 导致 MaEw 静息态选项也变灰，已修。侧栏 note 经典用 `快捷键 Q/W/E/H/L/K 切工具`。
+- **辅助标注（高亮/着色/候选色/链条/多选，2026-12-20 晚）**：
+  - `高亮 H`：`highlightDigit` 仅视图；`renderBoardSvg` 画 `path[data-sb-highlight]`（value/candidate）与 `path[data-sb-highlight-ring]`，候选数字用 accent + 800；用 `<path>` 不用 `<rect>`，保持 81 fill / frame / outline 的 rect 计数断言不变。
+  - `着色 E`：经典放开 `color` 页签与 `applyEditorAction({type:'color'})`（给定也可涂）；Host classic 校验忽略其规则含义；`fills` 属于盘面状态、参与 computeState，所以格子着色会改 stateId（与既有 MaEw 一致）；候选色/链才是另一个层级（不改 stateId，见下）。
+  - `候选色 K`：`editor.candColors`（`{cell:{digit:name}}`，标准色名）；渲染时每个候选加 `text[data-sb-cand-color]` + 命中层 `rect[data-sb-candidate-hit]`（`pointerEvents:'all'`，在 overlay 的 `pointerEvents:none` 下仍可命中；真实鼠标命中已测：`elementFromPoint` 命中 + `Input.dispatchMouseEvent` 点击 + 选中格不变）；色值用 `CAND_COLOR_INKS[name][dark?1:0]`，高亮优先；`withCandColor` 同色取消、`pruneEditorAnnotations` 在候选被删/被填时剪掉；不改 stateId。
+  - `链 L`：`editor.links`（`{from:{cell,digit},to:{cell,digit},kind}`，同日数字、unordered 去重）；点击格（非候选点）在 `selectCell` 末尾走 `handleLinkCell`：先设 `linkFrom`，再点加链并前移；同格取消；`linkRelation` 自动判强（共享行/列/宫或混沌完整同色组中该数字恰有 2 个候选位置）/弱（仅 peer），渲染实线蓝/虚线橙 + 端点圆点 + 起点蓝环 `data-sb-link-source`；候选变化后自动剪枝；不改 stateId。测试注意：`--classic` UI 里要造 3 个同数字候选才是 weak，2 个是 strong。
+  - `多选`：信息行 `[data-sb-multi-toggle]` 开关；`multiModeRef` 控制拖框（`handleCellPointerDown` 里 `multiModeRef.current && !pin` 分支，`cellFromPoint` 经 `elementFromPoint` 命中 `[data-cell]`/`[data-sb-candidate-hit]`，移动后 `rangeCells(anchor,target)`，松手抑制尾随 click；SVG `touchAction:'none'`）；`selectCell` 在 multi 下点已选格且是最后一格时保持 multi 空选区（不退出模式）；Escape 清选择并退出；原有 Ctrl/Shift/长按通道保留。浮层内禁用拖框（与拖动面板冲突），但点选多选仍可用。
+  - **快照/恢复**：`makeSnapshot` 在有内容时写 `links`/`candColors`；`edited` 在只改标注时也为 true，但 `stateId` 不变；`snapshotToCard`/`buildLiveStateFromSnapshot`/draft `normalizeEditorState`/`parseSpec` 四处都要透传；`lint.mjs` KNOWN_KEYS 加 `links`/`candColors`；`stateId` 哈希**不含**两者（board 颜色 `fills` 仍含，经典着色改 stateId 是预期）。
 - **渲染**：`renderBoardSvg` 在 9×9 网格后加 4 条 `data-sb-box` 线（v3/v6/h3/h6，坐标 x0+3*62 等，2.2px，`theme.box`）；经典盘 `clues:null` → viewBox `0 0 578 578`；给定 `data-sb-given` 深色 800；用户填数 `data-sb-user` accent+stroke；`data-sb-new` 仍只给 `entry.isNew`。
 - **Host**：`validateSnapshot` 的 `classic` 由 reference.variant 或 snapshot.variant 判定；无 reference 时回退 `STANDARD_BOXES` 3×3 宫；给定缺失/被改报错；**跳过颜色/边界/和值**（颜色/边界是自由标注）；`backtrack` 自动选最近无错 tag 时用 `currentPuzzleForBacktrack()` 按题隔离（刚写的 current-card → 最新快照 → sidebar seed），显式 id 跨题；guide/工具描述同步。
-- **测试**：`test/classic.test.mjs`（client SVG/锁定/工具条/快照 + Host 校验/回溯/跨题/恢复；注意用真实 stateId 的装饰颜色快照）；`test/lint.test.mjs` 加 Mefr；`ui-check/run.mjs --classic` 真实 React/Chrome 19 项 + 6 图（含暗色侧栏）。改完 client 后 `node ui-check/run.mjs --classic` 与默认 `node ui-check/run.mjs` 都要跑；`npm test` 必须 5 文件全过。
+- **测试**：`test/classic.test.mjs`（client SVG/锁定/工具条/快照/链/候选色 + Host 校验/回溯/跨题/恢复；注意用真实 stateId 的装饰颜色快照）；`test/lint.test.mjs` 加 Mefr；`ui-check/run.mjs --classic` 真实 React/Chrome **30 项 + 9 图**（含暗色侧栏、着色/高亮/链/候选色/多选）。改完 client 后 `node ui-check/run.mjs --classic` 与默认 `node ui-check/run.mjs` 都要跑；`npm test` 必须 5 文件全过。
 - **坑**：侧栏故意隐藏 `[data-sb-tag-value]`（`readState` 的 tag 在侧栏为 null，断言别要求侧栏有 `@Mefr#`）；壳层度量要用 `shell.getBoundingClientRect()` 的 left/right，不要拿 `clientWidth` 与页面绝对 left/right 比；`getBoundingClientRect` 的 figure 在侧栏内不一定从 0 开始。

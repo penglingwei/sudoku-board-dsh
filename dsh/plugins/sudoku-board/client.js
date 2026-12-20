@@ -50,9 +50,15 @@ window.__ModuleLoader__.load({
       { key: 'l', name: 'lime', hex: SOFT.lime },
     ]
     const DEFAULT_TOOL = 'candidate'
-    /** Four tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色 / R 边界. */
-    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R']]
-    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border' }
+    /** Tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 / H 高亮 / L 链 / K 候选色. */
+    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R'], ['highlight', '高亮', 'H'], ['link', '链', 'L'], ['candcolor', '候选色', 'K']]
+    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor' }
+    /** Candidate-colour names (the nine standard soft colours) → readable glyph ink (light, dark) + short Chinese label. */
+    const CAND_COLOR_INKS = {
+      blue: ['#1d4ed8', '#93c5fd'], magenta: ['#be185d', '#f9a8d4'], green: ['#15803d', '#86efac'], orange: ['#c2410c', '#fdba74'],
+      yellow: ['#a16207', '#fde047'], red: ['#b91c1c', '#fca5a5'], purple: ['#7e22ce', '#d8b4fe'], grey: ['#475569', '#cbd5e1'], lime: ['#4d7c0f', '#bef264'],
+    }
+    const CAND_COLOR_CN = { blue: '蓝', magenta: '品红', green: '绿', orange: '橙', yellow: '黄', red: '红', purple: '紫', grey: '灰', lime: '青柠' }
     /** Sticky-board tuning (latest card pins its board once scrolled past the top). */
     const PIN_TRIGGER = 8
     /** Once pinned, release only after the board is this far below the scrollport top (hysteresis prevents boundary flicker). */
@@ -154,12 +160,14 @@ window.__ModuleLoader__.load({
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
+      highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#c7771b',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
       accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
+      highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
     const SOFT_DARK_BY_LIGHT = {}
     Object.keys(SOFT).forEach((name) => {
@@ -629,6 +637,203 @@ window.__ModuleLoader__.load({
     }
 
 
+    /** Normalise link annotations: [{from:{cell,digit},to:{cell,digit},kind:'strong'|'weak'}]; same-digit only, unordered dedupe. */
+    function normalizeEditorLinks(raw) {
+      if (!Array.isArray(raw)) return []
+      const out = []
+      const seen = new Set()
+      raw.forEach((item) => {
+        if (!item || typeof item !== 'object') return
+        const from = item.from && typeof item.from === 'object' ? item.from : {}
+        const to = item.to && typeof item.to === 'object' ? item.to : {}
+        if (typeof from.cell !== 'string' || typeof to.cell !== 'string' || !cellFromKey(from.cell) || !cellFromKey(to.cell)) return
+        if (from.cell === to.cell) return
+        const digit = Number(from.digit)
+        if (!Number.isInteger(digit) || digit < 1 || digit > 9 || Number(to.digit) !== digit) return
+        const kind = item.kind === 'strong' ? 'strong' : item.kind === 'weak' ? 'weak' : ''
+        if (!kind) return
+        const a = from.cell < to.cell ? from.cell : to.cell
+        const b = from.cell < to.cell ? to.cell : from.cell
+        const key = a + '|' + b + ':' + String(digit)
+        if (seen.has(key)) return
+        seen.add(key)
+        out.push({ from: { cell: a, digit }, to: { cell: b, digit }, kind })
+      })
+      return out.slice(0, 240)
+    }
+
+    function cloneLinks(links) {
+      return (Array.isArray(links) ? links : []).map((link) => ({ from: { cell: link.from.cell, digit: link.from.digit }, to: { cell: link.to.cell, digit: link.to.digit }, kind: link.kind }))
+    }
+
+    /** Candidate colours: { cell: { digit: colourName } }; names come from the card's colour palette. */
+    function normalizeCandColors(raw, validNames) {
+      const out = {}
+      if (!isPlainObject(raw)) return out
+      const allowed = validNames && typeof validNames.has === 'function' ? validNames : null
+      Object.keys(raw).sort().forEach((cell) => {
+        if (!cellFromKey(cell)) return
+        const entry = raw[cell]
+        if (!isPlainObject(entry)) return
+        const clean = {}
+        Object.keys(entry).forEach((key) => {
+          const digit = Number(key)
+          const name = entry[key]
+          if (!Number.isInteger(digit) || digit < 1 || digit > 9 || typeof name !== 'string' || name === '') return
+          if (allowed && !allowed.has(name)) return
+          clean[String(digit)] = name
+        })
+        if (Object.keys(clean).length > 0) out[cell] = clean
+      })
+      return out
+    }
+
+    function cloneCandColors(map) {
+      const out = {}
+      if (!isPlainObject(map)) return out
+      Object.keys(map).sort().forEach((cell) => {
+        const entry = map[cell]
+        if (!isPlainObject(entry)) return
+        const clean = {}
+        Object.keys(entry).sort().forEach((digit) => { clean[String(digit)] = entry[digit] })
+        if (Object.keys(clean).length > 0) out[cell] = clean
+      })
+      return out
+    }
+
+    function countCandColors(map) {
+      let count = 0
+      if (!isPlainObject(map)) return 0
+      Object.keys(map).forEach((cell) => { if (isPlainObject(map[cell])) count += Object.keys(map[cell]).length })
+      return count
+    }
+
+    function candColorAt(map, cell, digit) {
+      if (!isPlainObject(map)) return ''
+      const entry = map[cell]
+      if (!isPlainObject(entry)) return ''
+      const name = entry[String(digit)]
+      return typeof name === 'string' ? name : ''
+    }
+
+    /** Immutable candidate-colour toggle/set: same colour again removes it, '' removes. */
+    function withCandColor(editor, cell, digit, colorName) {
+      const d = Number(digit)
+      if (!cellFromKey(cell) || !Number.isInteger(d) || d < 1 || d > 9) return editor
+      const current = candColorAt(editor.candColors, cell, d)
+      const name = typeof colorName === 'string' ? colorName : ''
+      const remove = name === '' || current === name
+      const nextMap = cloneCandColors(editor.candColors)
+      if (remove) {
+        if (!nextMap[cell]) return editor
+        delete nextMap[cell][String(d)]
+        if (Object.keys(nextMap[cell]).length === 0) delete nextMap[cell]
+      } else {
+        if (!nextMap[cell]) nextMap[cell] = {}
+        nextMap[cell][String(d)] = name
+      }
+      return Object.assign({}, editor, { candColors: nextMap })
+    }
+
+    /** The 9 cells of the box containing `cell` (classic) or same-colour complete group (chaos). */
+    function boxCellsOf(cell) {
+      const index = cellIndexOf(cell)
+      if (index < 0) return []
+      const r = Math.floor(index / 9)
+      const c = index % 9
+      const br = Math.floor(r / 3) * 3
+      const bc = Math.floor(c / 3) * 3
+      const out = []
+      for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) out.push(cellKey(br + i, bc + j))
+      return out
+    }
+
+    /** Same-digit link relation between two candidate cells: strong = conjugate pair in a shared unit, weak = just peers. */
+    function linkRelation(model, editor, from, to) {
+      const digit = Number(from && from.digit)
+      if (!from || !to || !cellFromKey(from.cell) || !cellFromKey(to.cell)) return { error: '链端点无效' }
+      if (!Number.isInteger(digit) || digit < 1 || digit > 9 || Number(to.digit) !== digit) return { error: '只能连接两个相同数字的候选' }
+      if (from.cell === to.cell) return { error: '同一格的链暂不支持；请连接两格同数字候选' }
+      for (const end of [from, to]) {
+        if (editor.values[end.cell] !== undefined) return { error: end.cell + ' 已填数字，不是候选' }
+        const cands = editor.candidates[end.cell] || []
+        if (cands.indexOf(digit) < 0) return { error: end.cell + ' 没有候选 ' + String(digit) }
+      }
+      const ia = cellIndexOf(from.cell)
+      const ib = cellIndexOf(to.cell)
+      const ra = Math.floor(ia / 9)
+      const ca = ia % 9
+      const rb = Math.floor(ib / 9)
+      const cb = ib % 9
+      const sameRow = ra === rb
+      const sameCol = ca === cb
+      const sameBox = Math.floor(ra / 3) === Math.floor(rb / 3) && Math.floor(ca / 3) === Math.floor(cb / 3)
+      const fillA = editor.fills[ia] || ''
+      const fillB = editor.fills[ib] || ''
+      const sameFill = fillA !== '' && fillA === fillB
+      const sharesChaosGroup = model.variant !== 'classic' && sameFill
+      const peers = sameRow || sameCol || (model.variant === 'classic' ? sameBox : sharesChaosGroup)
+      if (!peers) return { error: '这两格不同行/列/宫，不能连链' }
+      const units = []
+      if (sameRow) units.push(Array.from({ length: 9 }, (_, c) => cellKey(ra, c)))
+      if (sameCol) units.push(Array.from({ length: 9 }, (_, r) => cellKey(r, ca)))
+      if (model.variant === 'classic' && sameBox) units.push(boxCellsOf(from.cell))
+      if (model.variant !== 'classic' && sharesChaosGroup) {
+        const group = []
+        for (let i = 0; i < 81; i += 1) if ((editor.fills[i] || '') === fillA) group.push(cellKey(Math.floor(i / 9), i % 9))
+        if (group.length === 9) units.push(group)
+      }
+      let strong = false
+      for (const unit of units) {
+        const positions = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(digit) >= 0)
+        if (positions.length === 2 && positions.indexOf(from.cell) >= 0 && positions.indexOf(to.cell) >= 0) { strong = true; break }
+      }
+      return { kind: strong ? 'strong' : 'weak', digit }
+    }
+
+    /** Add a link pure transition (auto strong/weak); returns {editor} or {error}. */
+    function addEditorLink(editor, model, from, to) {
+      const relation = linkRelation(model, editor, from, to)
+      if (relation.error) return relation
+      const a = from.cell < to.cell ? from.cell : to.cell
+      const b = from.cell < to.cell ? to.cell : from.cell
+      const links = cloneLinks(editor.links)
+      const key = a + '|' + b + ':' + String(relation.digit)
+      if (links.some((link) => [link.from.cell, link.to.cell].sort().join('|') + ':' + String(link.from.digit) === key)) return { error: '这两格之间已经有链了' }
+      const link = { from: { cell: a, digit: relation.digit }, to: { cell: b, digit: relation.digit }, kind: relation.kind }
+      links.push(link)
+      return { editor: Object.assign({}, editor, { links }), link, kind: relation.kind }
+    }
+
+    /** Drop links / candidate colours whose candidate no longer exists (after fills, candidate edits, clears). */
+    function pruneEditorAnnotations(editor) {
+      let changed = false
+      const links = (editor.links || []).filter((link) => {
+        const keep = [link.from, link.to].every((end) => editor.values[end.cell] === undefined && (editor.candidates[end.cell] || []).indexOf(end.digit) >= 0)
+        if (!keep) changed = true
+        return keep
+      })
+      const candColors = cloneCandColors(editor.candColors)
+      Object.keys(candColors).forEach((cell) => {
+        Object.keys(candColors[cell]).forEach((digitKey) => {
+          const digit = Number(digitKey)
+          if (editor.values[cell] !== undefined || (editor.candidates[cell] || []).indexOf(digit) < 0) {
+            delete candColors[cell][digitKey]
+            changed = true
+          }
+        })
+        if (Object.keys(candColors[cell]).length === 0) delete candColors[cell]
+      })
+      if (!changed) return editor
+      return Object.assign({}, editor, { links, candColors })
+    }
+
+    function annotationsSignature(editor) {
+      const links = (editor.links || []).map((link) => link.from.cell + '|' + link.to.cell + ':' + String(link.from.digit) + ':' + link.kind).sort()
+      const colors = Object.keys(editor.candColors || {}).sort().map((cell) => [cell, Object.keys(editor.candColors[cell]).sort().map((digit) => [digit, editor.candColors[cell][digit]])])
+      return JSON.stringify({ links, colors })
+    }
+
     /**
      * Canonical fingerprint + summary for one board state. `parseSpec` calls
      * this for the card as written; the interactive editor calls it again for
@@ -864,6 +1069,8 @@ window.__ModuleLoader__.load({
       const clues = parseClues(raw.clues, 'clues')
       const legend = parseLegend(raw.legend, 'legend')
       const notes = parseNotes(raw.notes, 'notes')
+      const links = normalizeEditorLinks(raw.links)
+      const candColors = normalizeCandColors(raw.candColors, new Set(colorOptions.map((option) => option.name)))
 
       // The tag identifies one board snapshot: lock in everything that changes
       // what the card shows (puzzle id, marks, fills, edges, frames, clues).
@@ -878,7 +1085,7 @@ window.__ModuleLoader__.load({
         id, variant, givens, status: computed.resolvedStatus, statusInput: status,
         state: computed.state,
         title, subtitle, alt, width, fills, values, candidates, borders, borderColor,
-        fillLabels, colorOptions, edgeKeys,
+        fillLabels, colorOptions, edgeKeys, links, candColors,
         frames, clues, legend, notes,
       }
     }
@@ -902,7 +1109,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors) }
     }
 
     function cellIndexOf(cell) {
@@ -923,6 +1130,18 @@ window.__ModuleLoader__.load({
         for (let c = Math.min(ca, cb); c <= Math.max(ca, cb); c += 1) out.push(cellKey(r, c))
       }
       return out
+    }
+
+    /** Cell under a viewport point (used by drag-rectangle multi-select). */
+    function cellFromPoint(x, y) {
+      if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function') return null
+      const el = document.elementFromPoint(Number(x) || 0, Number(y) || 0)
+      if (!el || typeof el.getAttribute !== 'function') return null
+      const direct = el.getAttribute('data-cell')
+      if (direct && /^r[1-9]c[1-9]$/.test(direct)) return direct
+      const hit = el.getAttribute('data-sb-candidate-hit')
+      if (hit && /^r[1-9]c[1-9]:[1-9]$/.test(hit)) return hit.split(':')[0]
+      return null
     }
 
     function edgeKeyForCells(aIndex, bIndex) {
@@ -975,6 +1194,9 @@ window.__ModuleLoader__.load({
       if (editor.givens && Object.prototype.hasOwnProperty.call(editor.givens, cell) && type !== 'color' && type !== 'border') return editor
       const next = { values: Object.assign({}, editor.values), fresh: Object.assign({}, editor.fresh), candidates: Object.assign({}, editor.candidates), fills: editor.fills.slice(), borders: editor.borders.slice() }
       if (editor.givens) next.givens = editor.givens
+      if (editor.links) next.links = editor.links
+      if (editor.candColors) next.candColors = editor.candColors
+      for (const key of Object.keys(next)) { if (next[key] === editor[key]) next[key] = Array.isArray(next[key]) ? next[key].slice() : Object.assign({}, next[key]) }
       const digit = Number(action.digit)
       const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
       if (type === 'fill') {
@@ -1084,6 +1306,8 @@ window.__ModuleLoader__.load({
         fills: initial.fills.slice(),
         borders: initial.borders.slice(),
         givens: Object.assign({}, initial.givens || {}),
+        links: initial.links.slice(),
+        candColors: cloneCandColors(initial.candColors),
       }
       if (isPlainObject(candidate.values)) {
         Object.keys(candidate.values).forEach((cell) => {
@@ -1126,6 +1350,8 @@ window.__ModuleLoader__.load({
         })
         out.borders = edges.sort()
       }
+      out.links = candidate.links !== undefined ? normalizeEditorLinks(candidate.links) : initial.links.slice()
+      out.candColors = candidate.candColors !== undefined ? normalizeCandColors(candidate.candColors, new Set(baseModel.colorOptions.map((option) => option.name))) : cloneCandColors(initial.candColors)
       // Locked givens always win over stale/tampered drafts.
       Object.keys(out.givens).forEach((cell) => {
         out.values[cell] = out.givens[cell]
@@ -1216,6 +1442,12 @@ window.__ModuleLoader__.load({
       }
       if (baseModel.variant) snapshot.variant = baseModel.variant
       if (Object.keys(givens).length > 0) snapshot.givens = givens
+      const links = cloneLinks(editor.links)
+      if (links.length > 0) snapshot.links = links
+      const candColors = cloneCandColors(editor.candColors)
+      if (countCandColors(candColors) > 0) snapshot.candColors = candColors
+      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors })
+      if (snapshot.edited === false && annotationsSignature(editor) !== baseAnnot) snapshot.edited = true
       return snapshot
     }
 
@@ -1278,6 +1510,26 @@ window.__ModuleLoader__.load({
       for (let i = 0; i < 81; i += 1) {
         cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
         cellInks[i] = inkForFill(cellFills[i], theme)
+      }
+      const hlRaw = Number(opts.highlightDigit)
+      const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
+      const hlValueCells = []
+      // Highlight digit: tint every cell that contains it as a placed value or candidate.
+      // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
+      if (hlDigit) {
+        for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
+          const cell = cellKey(r, c)
+          const entry = model.values.get(cell)
+          const asValue = Boolean(entry && Number(entry.digit) === hlDigit)
+          const asCand = !entry && model.candidates.has(cell) && model.candidates.get(cell).indexOf(hlDigit) >= 0
+          if (!asValue && !asCand) continue
+          if (asValue) hlValueCells.push(cell)
+          overlay.push(h('path', {
+            key: 'hl:' + cell, 'data-sb-highlight': asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': cell, 'data-sb-highlight-digit': String(hlDigit),
+            d: 'M' + (x0 + c * CELL) + ' ' + (y0 + r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
+            fill: theme.highlightFill, stroke: 'none',
+          }))
+        }
       }
 
       // clickable cell fills
@@ -1344,6 +1596,8 @@ window.__ModuleLoader__.load({
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
       const framed = new Set()
       model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
+      const candColorMap = opts.candColors && typeof opts.candColors === 'object' ? opts.candColors : null
+      const candHit = typeof opts.onSelectCandidate === 'function' ? opts.onSelectCandidate : null
       model.candidates.forEach((digits, key) => {
         if (model.values.has(key)) return
         const pos = cellXY(key)
@@ -1352,11 +1606,84 @@ window.__ModuleLoader__.load({
         const tight = framed.has(key)
         const inset = tight ? 9 : 0
         const box = CELL - 2 * inset
+        const slotW = box / 3
         digits.forEach((digit) => {
           const sr = Math.floor((digit - 1) / 3)
           const sc = (digit - 1) % 3
-          overlay.push(h('text', { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: x0 + pos.c * CELL + inset + (sc + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (sr + 0.5) * (box / 3), textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: 700, fill: ink.candidate }, String(digit)))
+          const cx = x0 + pos.c * CELL + inset + (sc + 0.5) * slotW
+          const cy = y0 + pos.r * CELL + inset + (sr + 0.5) * slotW
+          const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
+          const colored = colorName && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
+          const hlMatch = hlDigit === digit
+          const fill = hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
+          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || colored ? 800 : 700, fill }
+          if (colored) { textProps['data-sb-cand-color'] = colorName }
+          overlay.push(h('text', textProps, String(digit)))
+          if (candHit) {
+            const hit = Math.max(8, slotW - 4)
+            overlay.push(h('rect', {
+              key: 'candhit:' + key + ':' + digit, 'data-sb-candidate-hit': key + ':' + digit, 'data-sb-candidate-hit-cell': key, 'data-sb-candidate-hit-digit': String(digit),
+              x: cx - hit / 2, y: cy - hit / 2, width: hit, height: hit, rx: 5,
+              fill: 'transparent', stroke: 'none', pointerEvents: 'all', style: { cursor: 'pointer' },
+              onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); candHit(key, digit, event) },
+            }))
+          }
         })
+      })
+
+      // Strong/weak candidate links: solid = conjugate pair (strong), dashed = peers (weak).
+      const linkList = Array.isArray(opts.links) ? opts.links : []
+      const candPoint = (cell, digit) => {
+        const pos = cellXY(cell)
+        if (!pos) return null
+        const tight = framed.has(cell)
+        const inset = tight ? 9 : 0
+        const box = CELL - 2 * inset
+        return { x: x0 + pos.c * CELL + inset + (((digit - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((digit - 1) / 3) + 0.5) * (box / 3) }
+      }
+      linkList.forEach((link, linkIndex) => {
+        if (!link || !link.from || !link.to) return
+        const cellA = link.from.cell
+        const cellB = link.to.cell
+        const digit = Number(link.from.digit)
+        if (!cellFromKey(cellA) || !cellFromKey(cellB) || !Number.isInteger(digit) || digit < 1 || digit > 9 || Number(link.to.digit) !== digit) return
+        if (model.values.has(cellA) || model.values.has(cellB)) return
+        if (!model.candidates.has(cellA) || !model.candidates.get(cellA).includes(digit)) return
+        if (!model.candidates.has(cellB) || !model.candidates.get(cellB).includes(digit)) return
+        const a = candPoint(cellA, digit)
+        const b = candPoint(cellB, digit)
+        if (!a || !b) return
+        const strong = link.kind === 'strong'
+        const stroke = strong ? theme.accent : theme.linkWeak
+        const linkKey = cellA + ':' + digit + '-' + cellB + ':' + digit
+        const d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+        overlay.push(h('path', {
+          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': cellA + ':' + digit, 'data-sb-link-to': cellB + ':' + digit,
+          d, fill: 'none', stroke, strokeWidth: strong ? 2.8 : 2.2, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '5 4', opacity: 0.92,
+        }))
+        ;[[a.x, a.y], [b.x, b.y]].forEach((pt, pointIndex) => {
+          overlay.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.2, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
+        })
+      })
+      // Link source marker: ring around the candidate waiting for its partner.
+      const lsrc = opts.linkSource
+      if (lsrc && typeof lsrc === 'object' && cellFromKey(lsrc.cell) && Number.isInteger(Number(lsrc.digit)) && Number(lsrc.digit) >= 1 && Number(lsrc.digit) <= 9) {
+        const sDigit = Number(lsrc.digit)
+        const sPoint = candPoint(lsrc.cell, sDigit)
+        if (sPoint && model.candidates.has(lsrc.cell) && model.candidates.get(lsrc.cell).includes(sDigit)) {
+          overlay.push(h('circle', { key: 'linksrc', 'data-sb-link-source': lsrc.cell + ':' + String(sDigit), cx: sPoint.x.toFixed(2), cy: sPoint.y.toFixed(2), r: 8.6, fill: 'none', stroke: theme.accent, strokeWidth: 2.4 }))
+        }
+      }
+
+      // Highlight-digit values also get a crisp accent ring above candidates.
+      hlValueCells.forEach((cell) => {
+        const pos = cellXY(cell)
+        if (!pos) return
+        overlay.push(h('path', {
+          key: 'hlring:' + cell, 'data-sb-highlight-ring': cell, 'data-sb-highlight-digit': String(hlDigit),
+          d: 'M' + (x0 + pos.c * CELL + 2) + ' ' + (y0 + pos.r * CELL + 2) + 'h' + (CELL - 4) + 'v' + (CELL - 4) + 'h' + (-(CELL - 4)) + 'Z',
+          fill: 'none', stroke: theme.accent, strokeWidth: 2.8, strokeLinejoin: 'round',
+        }))
       })
 
       renderClues(model, geo, overlay, theme)
@@ -1377,7 +1704,7 @@ window.__ModuleLoader__.load({
       return h('svg', {
         viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
         preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
-        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: 'manipulation' },
+        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: opts.touchAction || 'manipulation' },
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
 
@@ -1452,6 +1779,19 @@ window.__ModuleLoader__.load({
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
       const classic = Boolean(props.classic)
+      const highlightDigit = Number(props.highlightDigit) || 0
+      const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
+      const linkDigit = Number(props.linkDigit) || 0
+      const linkFrom = props.linkFrom || null
+      const linkCount = Array.isArray(props.links) ? props.links.length : 0
+      const onLinkDigit = typeof props.onLinkDigit === 'function' ? props.onLinkDigit : () => {}
+      const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
+      const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
+      const candColorCount = Number(props.candColorCount) || 0
+      const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
+      const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
+      const multiOn = Boolean(props.multiMode)
+      const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
       // grid (digit/candidate 5 cols, colours 5/6, borders 2×2). Rows keep fixed
       // heights so switching tools/selection never resizes the board.
@@ -1483,7 +1823,9 @@ window.__ModuleLoader__.load({
         : selected + ' · ' + (givenValue !== undefined ? '给定 ' + String(givenValue) : value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
       const isOn = (flag) => ({ border: '1px solid ' + (flag ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: flag ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: flag ? 'var(--sb-active-text)' : 'var(--sb-chip-text)' })
 
-      const toolDefs = classic ? TOOL_SHORTCUTS.filter(([key]) => key === 'digit' || key === 'candidate') : TOOL_SHORTCUTS
+      const toolDefs = classic
+        ? TOOL_SHORTCUTS.filter(([key]) => key !== 'border').map(([key, label, shortcut]) => [key, key === 'color' ? '着色' : label, shortcut])
+        : TOOL_SHORTCUTS
       const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
@@ -1539,6 +1881,38 @@ window.__ModuleLoader__.load({
           })
           options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' })))
         }
+      } else if (mode === 'link') {
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          return option(String(d), 'link:' + d, linkDigit === d, false, () => onLinkDigit(d), '链数字 ' + d + '：选数字后点两格同数字候选连链')
+        })
+        options.push(clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()))
+        note = linkFrom
+          ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + '，再点另一格（同数字）；再点起点取消'
+          : linkDigit
+            ? '链：当前数字 ' + String(linkDigit) + '；点两格同数字候选连链（共轭=强链实线，互见=弱链虚线）'
+            : '链：先点 1–9 选数字，再点两格同数字候选；清除=清空全部链'
+      } else if (mode === 'candcolor') {
+        options = colorOptions.map((entry) => {
+          const on = candBrush === entry.name
+          return h('button', {
+            key: 'opt:candcolor:' + entry.key, type: 'button', 'data-sb-option': 'candcolor:' + entry.name, 'data-sb-color-key': entry.key,
+            'aria-pressed': on, 'aria-label': '候选色 ' + entry.name, title: '用 ' + entry.name + ' 给候选数着色',
+            onClick: () => onCandBrush(entry.name),
+            style: sidebar
+              ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
+              : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
+          })
+        })
+        options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0, () => onClearCandColors()))
+        note = '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色，再点同色取消；点色块换色'
+      } else if (mode === 'highlight') {
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
+        })
+        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
+        note = highlightDigit ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消' : '高亮：点 1–9 高亮该数字的所有填数与候选'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -1556,6 +1930,14 @@ window.__ModuleLoader__.load({
         note = '选一格，再点方向切换该侧的边界'
       }
 
+      const multiBtn = h('button', {
+        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动可框选一片；Escape 退出',
+        onClick: onMultiToggle,
+        style: Object.assign({}, PILL, {
+          height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (multiOn ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '多选')
       const toolbarBox = { marginTop: '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
@@ -1568,9 +1950,9 @@ window.__ModuleLoader__.load({
         }, options || h('span', { 'data-sb-tool-hint': '', style: { display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY } }, note))
         const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: rowTabs + 'px', marginTop: '6px', gap: '4px' } }, tabs)
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
-          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), reset)
+          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W 切工具' : '快捷键 Q/W/E/R 切工具') + (selected ? ' · 1–9 等同点选数字' : '')
+        const hint = (classic ? '快捷键 Q/W/E/H/L/K 切工具' : '快捷键 Q/W/E/R/H/L/K 切工具') + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? (note || hint) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -1582,6 +1964,7 @@ window.__ModuleLoader__.load({
       const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', marginTop: '6px' } },
         tabs,
         h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
+        multiBtn,
         reset)
       return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
     }
@@ -1713,6 +2096,10 @@ window.__ModuleLoader__.load({
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
           edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
+          highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
+          linkDigit: opts.linkDigit, linkFrom: opts.linkFrom, links: opts.links, onLinkDigit: opts.onLinkDigit, onClearLinks: opts.onClearLinks,
+          candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
+          onMultiToggle: opts.onMultiToggle,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
         : null
@@ -1746,7 +2133,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -1831,6 +2218,10 @@ window.__ModuleLoader__.load({
       const initial = React.useMemo(() => createEditorState(base), [base])
       const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
+      const [highlightDigit, setHighlightDigit] = React.useState(0)
+      const [candBrush, setCandBrush] = React.useState('blue')
+      const [linkDigit, setLinkDigit] = React.useState(0)
+      const [linkFrom, setLinkFrom] = React.useState(null)
       const [selectedCells, setSelectedCells] = React.useState([])
       const [multiMode, setMultiMode] = React.useState(false)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
@@ -1848,7 +2239,9 @@ window.__ModuleLoader__.load({
       const zoomRef = React.useRef(pinZoom)
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
-      const edited = displayModel.state.stateId !== base.state.stateId
+      const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
+      const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
+      const edited = displayModel.state.stateId !== base.state.stateId || annotationsDirty
       const showToolbar = alwaysShowToolbar || ((focused || hovered) && !pin)
 
       const clearSelection = () => {
@@ -1905,6 +2298,12 @@ window.__ModuleLoader__.load({
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
         if (resetTimer.current) clearTimeout(resetTimer.current)
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
+        if (dragSelectRef.current) {
+          window.removeEventListener('pointermove', dragSelectRef.current.onMove, true)
+          window.removeEventListener('pointerup', dragSelectRef.current.onUp, true)
+          window.removeEventListener('pointercancel', dragSelectRef.current.onCancel, true)
+          dragSelectRef.current = null
+        }
         if (endDragRef.current) endDragRef.current()
       }, [])
 
@@ -2123,7 +2522,17 @@ window.__ModuleLoader__.load({
         } else if (native.ctrlKey || native.metaKey || wasMulti) {
           if (cur.indexOf(cell) >= 0) {
             next = cur.filter((c) => c !== cell)
-            if (!next.length) { clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return }
+            if (!next.length) {
+              if (wasMulti) {
+                setSelectionState([], { anchor: null, multi: true })
+                setFocused(true)
+                setResetArmed(false)
+                focusRoot()
+                if (pin) setPinEditing(true)
+                return
+              }
+              clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return
+            }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
           multi = wasMulti || next.length > 1
@@ -2133,13 +2542,63 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
+        // Plain click in 链 mode: pick a candidate cell for the active digit.
+        if (mode === 'link' && linkDigit && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) handleLinkCell(cell, Boolean(pin))
       }
+
+      // Drag-rectangle multi-select while 多选 is on (mouse or touch; the SVG
+      // switches to touch-action:none in that mode so a drag selects cells
+      // instead of scrolling the page). A plain tap still toggles one cell via
+      // the trailing click; a drag suppresses that click.
+      const dragSelectRef = React.useRef(null)
 
       // Long press (mouse hold or touch, 500ms, ≤6px) enters multi-select and
       // adds this cell; only the click trailing this press is suppressed.
       const handleCellPointerDown = (cell, event) => {
         if (!event || (typeof event.button === 'number' && event.button !== 0)) return
         suppressCellClickRef.current = false
+        if (multiModeRef.current && !pin) {
+          const pid = event.pointerId
+          const sx = Number(event.clientX) || 0
+          const sy = Number(event.clientY) || 0
+          let moved = false
+          let lastCell = cell
+          const same = (ev) => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid
+          const onMove = (ev) => {
+            if (!same(ev)) return
+            const dx = (Number(ev.clientX) || 0) - sx
+            const dy = (Number(ev.clientY) || 0) - sy
+            if (!moved && Math.hypot(dx, dy) <= 6) return
+            moved = true
+            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            const target = cellFromPoint(ev.clientX, ev.clientY)
+            if (target && target !== lastCell) {
+              lastCell = target
+              setSelectionState(rangeCells(cell, target), { anchor: cell, multi: true })
+              setFocused(true)
+              setResetArmed(false)
+              focusRoot()
+            }
+          }
+          const finish = (ev) => {
+            window.removeEventListener('pointermove', onMove, true)
+            window.removeEventListener('pointerup', onUp, true)
+            window.removeEventListener('pointercancel', onCancel, true)
+            dragSelectRef.current = null
+            if (moved) {
+              suppressCellClickRef.current = true
+              setTimeout(() => { suppressCellClickRef.current = false }, 380)
+              if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            }
+          }
+          const onUp = (ev) => { if (same(ev)) finish(ev) }
+          const onCancel = (ev) => { if (same(ev)) finish(ev) }
+          dragSelectRef.current = { onMove, onUp, onCancel }
+          window.addEventListener('pointermove', onMove, true)
+          window.addEventListener('pointerup', onUp, true)
+          window.addEventListener('pointercancel', onCancel, true)
+          return
+        }
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
         const pid = event.pointerId
         const sx = Number(event.clientX) || 0
@@ -2177,19 +2636,96 @@ window.__ModuleLoader__.load({
       }
 
       const changeMode = (next) => {
-        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border') return
-        if (isClassic && next !== 'digit' && next !== 'candidate') return
+        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor') return
+        if (isClassic && next === 'border') return
         setMode(next)
+        setLinkFrom(null)
         setResetArmed(false)
       }
       React.useEffect(() => {
-        if (isClassic && mode !== 'digit' && mode !== 'candidate') setMode(DEFAULT_TOOL)
+        if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
+      const handleHighlight = (digit) => {
+        const d = Number(digit) || 0
+        setHighlightDigit((prev) => (d === 0 ? 0 : (prev === d ? 0 : d)))
+        setResetArmed(false)
+      }
+      const handleLinkDigit = (digit) => {
+        const d = Number(digit) || 0
+        setLinkDigit(d >= 1 && d <= 9 ? d : 0)
+        setLinkFrom(null)
+        setResetArmed(false)
+      }
+      const handleLinkClear = () => {
+        setEditor((prev) => { if (!prev.links || prev.links.length === 0) return prev; return Object.assign({}, prev, { links: [] }) })
+        setLinkFrom(null)
+        setResetArmed(false)
+        showFeedback('已清除全部链', true)
+      }
+      // Link tool: select a digit (1–9), then click candidate cells. First click
+      // sets the source; each next click adds a strong/weak link and moves the
+      // source forward; clicking the source again cancels it.
+      const handleLinkCell = (cell, pushPin) => {
+        const digit = linkDigit
+        const note = (text, ok) => showFeedback(text, ok, pushPin)
+        if (!digit) { note('链：先点 1–9 选数字', false); return }
+        if (editor.values[cell] !== undefined) { note(cell + ' 已填数字，不能作为链端点', false); return }
+        const cands = editor.candidates[cell] || []
+        if (cands.indexOf(digit) < 0) { note(cell + ' 没有候选 ' + String(digit) + '，不能作为链端点', false); return }
+        const from = linkFrom
+        if (!from) {
+          setLinkFrom({ cell, digit })
+          note('链起点 ' + cell + ':' + String(digit) + '；再点一格同数字候选', true)
+          return
+        }
+        if (from.cell === cell) {
+          setLinkFrom(null)
+          note('已取消链起点', true)
+          return
+        }
+        const result = addEditorLink(editor, base, from, { cell, digit })
+        if (result.error) { note(result.error, false); return }
+        setEditor(result.editor)
+        setLinkFrom({ cell, digit })
+        note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + from.cell + ':' + String(digit) + ' — ' + cell + ':' + String(digit) + '（继续点下一格可延长）', true)
+      }
+      const handleCandBrush = (name) => {
+        if (typeof name === 'string' && name !== '') setCandBrush(name)
+        setResetArmed(false)
+      }
+      const handleCandColorClear = () => {
+        setEditor((prev) => { if (countCandColors(prev.candColors) === 0) return prev; return Object.assign({}, prev, { candColors: {} }) })
+        setResetArmed(false)
+        showFeedback('已清除全部候选色', true)
+      }
+      const handleCandidateTap = (cell, digit, event) => {
+        if (mode !== 'candcolor') return
+        if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+        const d = Number(digit)
+        if (!Number.isInteger(d) || d < 1 || d > 9) return
+        if (editor.values[cell] !== undefined) return
+        if ((editor.candidates[cell] || []).indexOf(d) < 0) return
+        const before = candColorAt(editor.candColors, cell, d)
+        const next = withCandColor(editor, cell, d, candBrush)
+        if (next === editor) return
+        setEditor(next)
+        setResetArmed(false)
+        showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true)
+      }
+      const handleMultiToggle = () => {
+        const next = !multiModeRef.current
+        multiModeRef.current = next
+        setMultiMode(next)
+        setResetArmed(false)
+        showFeedback(next ? '多选：点格勾选/取消；按住拖动可框选一片；Escape 退出' : '已退出多选（保留当前选区）', true)
+      }
       const runAction = (action) => {
         const all = selectedCellsRef.current.slice()
-        const cells = isClassic ? all.filter((cell) => !isGivenCell(cell)) : all
+        // Classic givens are locked for digits/candidates, but 着色 is a free annotation and may paint any cell.
+        const cells = isClassic && action.type !== 'color' ? all.filter((cell) => !isGivenCell(cell)) : all
         if (!cells.length) return
-        setEditor((prev) => cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev))
+        setLinkFrom(null)
+        setEditor((prev) => pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev)))
         setResetArmed(false)
       }
 
@@ -2207,8 +2743,9 @@ window.__ModuleLoader__.load({
         }
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
-        if (key === 'Escape' && selectedCellsRef.current.length) {
+        if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || multiModeRef.current)) {
           clearSelection()
+          setLinkFrom(null)
           if (pin) setPinEditing(false)
           setResetArmed(false)
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
@@ -2216,10 +2753,21 @@ window.__ModuleLoader__.load({
         }
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
-        if (modeKey && !(isClassic && modeKey !== 'digit' && modeKey !== 'candidate')) { changeMode(modeKey); kill(event); return }
-        if (!selected) return
+        if (modeKey && !(isClassic && modeKey === 'border')) { changeMode(modeKey); kill(event); return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
+        if (mode === 'highlight') {
+          if (digit) { handleHighlight(digit); kill(event); return }
+          if (clearKey) { handleHighlight(0); kill(event); return }
+          return
+        }
+        if (mode === 'link') {
+          if (digit) { handleLinkDigit(digit); kill(event); return }
+          if (clearKey) { handleLinkClear(); kill(event); return }
+          return
+        }
+        if (mode === 'candcolor') return
+        if (!selected) return
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
         const anyValue = cells.some((c) => editor.values[c] !== undefined)
@@ -2244,6 +2792,7 @@ window.__ModuleLoader__.load({
           if (resetTimer.current) clearTimeout(resetTimer.current)
           setResetArmed(false)
           setEditor(initial)
+          setLinkFrom(null)
           clearSelection()
           setPinEditing(false)
           clearDraft(base, sessionId, draftScope)
@@ -2376,16 +2925,22 @@ window.__ModuleLoader__.load({
         onSelectCell: (cell, event) => cellFnsRef.current.selectCell(cell, event),
         onCellPointerDown: (cell, event) => cellFnsRef.current.pointerDown(cell, event),
       }), [])
+      const candColorMode = mode === 'candcolor'
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, sidebarMode, boardHandlers, theme, dark])
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
+        onSelectCandidate: candColorMode && showToolbar ? handleCandidateTap : null,
+        touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
-        onMode: changeMode, onAction: runAction, onReset: handleReset, dark,
+        onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
+        linkDigit, linkFrom, links: editor.links, onLinkDigit: handleLinkDigit, onClearLinks: handleLinkClear,
+        candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+        onMultiToggle: handleMultiToggle,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
       const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
@@ -2411,6 +2966,11 @@ window.__ModuleLoader__.load({
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            highlightDigit, onHighlight: handleHighlight,
+            linkDigit, linkFrom, links: editor.links, onLinkDigit: handleLinkDigit, onClearLinks: handleLinkClear,
+            candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+            candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: candColorMode ? handleCandidateTap : null,
+            onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
           })
@@ -2605,6 +3165,7 @@ window.__ModuleLoader__.load({
         normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN,
       },
     }
   },

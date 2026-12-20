@@ -91,7 +91,7 @@ assert.equal(typeof effects[0], 'function', 'apply registers disposers with ctx.
 effects.forEach((dispose) => dispose())
 
 const T = mod.__test
-const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL } = T
+const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors } = T
 const code = JSON.stringify(example)
 
 // --- example spec: normalized model ----------------------------------------
@@ -464,7 +464,7 @@ assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props
 assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row marker present')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
-assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 4)
+assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 7, 'seven tool tabs: 填数/候选/颜色/边界/高亮/链/候选色')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 10, 'digit keypad is shown even without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => n.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'clear is disabled without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 点盘面选一格 hint replaces the keypad')
@@ -493,7 +493,7 @@ assert.equal(spyNodes.filter((n) => n.props['data-sb-option']).length, 4, 'four 
 assert.equal(spyNodes.find((n) => n.props['data-sb-option'] === 'border:up').props.disabled, false)
 assert.equal(spyNodes.find((n) => n.props['data-sb-option'] === 'border:right').props.disabled, false)
 spyNodes.filter((n) => n.props['data-sb-tool']).forEach((n) => n.props.onClick())
-assert.deepEqual(modeCalls, ['digit', 'candidate', 'color', 'border'])
+assert.deepEqual(modeCalls, ['digit', 'candidate', 'color', 'border', 'highlight', 'link', 'candcolor'])
 spyNodes.filter((n) => n.props['data-sb-option']).forEach((n) => n.props.onClick())
 assert.deepEqual(optCalls.map((a) => a.type + ':' + (a.side || '')), ['border:up', 'border:right', 'border:down', 'border:left'])
 spyNodes.find((n) => has(n, 'data-sb-reset')).props.onClick()
@@ -509,6 +509,147 @@ const purpleEditor = applyEditorAction(filledEditor, { type: 'color', cell: 'r5c
 const purpleModel = editorToModel(model, purpleEditor)
 assert.equal(purpleModel.fills[9 * 4], '#b59bf0')
 assert.equal(makeSnapshot(model, purpleEditor, purpleModel, 'record').colors.r5c1, 'purple')
+
+// highlight mode: 9 digit buttons + clear; works without a selected cell, no board edit
+const hlCalls = []
+const hlBar = walk(renderEditorToolbar({
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 4, edited: true, resetArmed: false,
+  colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: (d) => hlCalls.push(d),
+}))
+assert.deepEqual(hlBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:clear'])
+assert.ok(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:4').props['aria-pressed'] === true, 'active highlight digit is pressed')
+assert.ok(hlBar.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props.disabled === false), 'highlight digits work without a selected cell')
+assert.equal(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled when a digit is highlighted')
+hlBar.find((n) => n.props['data-sb-option'] === 'highlight:3').props.onClick()
+hlBar.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.onClick()
+assert.deepEqual(hlCalls, [3, 0], 'highlight options report the digit / 0 to clear')
+const hlBarEmpty = walk(renderEditorToolbar({
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 0, edited: true, resetArmed: false,
+  colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {},
+}))
+assert.equal(hlBarEmpty.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, true, 'clear disabled when nothing is highlighted')
+assert.equal(hlBarEmpty.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props.disabled === false), true)
+// highlight rendering: value cells get tint+ring, candidate cells get tint and accent candidate glyph.
+const hlEditor = applyEditorAction(filledEditor, { type: 'candidate', cell: 'r5c2', digit: 4 })
+const hlModel = editorToModel(model, hlEditor)
+// pick a digit that exists as a value in the example (r5c1=4 was filled above; other values may exist)
+const hlValueCells = [...hlModel.values.entries()].filter(([, entry]) => entry.digit === 4).map(([cell]) => cell)
+assert.ok(hlValueCells.length >= 1, 'example has at least one placed 4 to highlight')
+const hlSvg = renderBoardSvg(hlModel, { highlightDigit: 4, theme: LIGHT_THEME })
+const hlNodes = walk(hlSvg)
+const hlPaths = hlNodes.filter((n) => has(n, 'data-sb-highlight'))
+assert.equal(hlPaths.filter((n) => n.props['data-sb-highlight'] === 'value').map((n) => n.props['data-sb-highlight-cell']).sort().join(','), hlValueCells.slice().sort().join(','), 'value highlight tints exactly the cells containing the digit')
+assert.ok(hlPaths.some((n) => n.props['data-sb-highlight'] === 'candidate' && n.props['data-sb-highlight-cell'] === 'r5c2'), 'candidate highlight tints the cell whose candidate is the digit')
+assert.equal(hlNodes.filter((n) => has(n, 'data-sb-highlight-ring')).length, hlValueCells.length, 'each highlighted value gets an accent ring')
+assert.equal(hlNodes.filter((n) => n.props['data-sb-highlight-digit'] === '4').length, hlPaths.length + hlValueCells.length, 'all highlight nodes carry the digit')
+assert.equal(hlNodes.find((n) => n.props['data-sb-candidate'] === 'r5c2:4').props.fill, LIGHT_THEME.accent, 'highlighted candidate uses the accent colour')
+assert.equal(walk(renderBoardSvg(hlModel, { theme: LIGHT_THEME })).filter((n) => has(n, 'data-sb-highlight')).length, 0, 'no highlight nodes when highlightDigit is absent')
+assert.equal(hlModel.state.stateId, editorToModel(model, hlEditor).state.stateId, 'highlight is a view-only state (not part of stateId)')
+
+// --- link annotations, candidate colours, multi-select toolbar, candidate hit targets ---
+const linkModel = parseSpec(JSON.stringify({ title: 'link probe', candidates: { r1c1: [1, 2], r1c2: [1], r1c3: [1], r2c1: [2], r2c2: [2] } }))
+let linkEditor = createEditorState(linkModel)
+assert.equal(linkModel.links.length, 0, 'no links by default')
+const weakRes = addEditorLink(linkEditor, linkModel, { cell: 'r1c1', digit: 1 }, { cell: 'r1c2', digit: 1 })
+assert.equal(weakRes.kind, 'weak', 'digit 1 appears three times in row 1 → r1c1–r1c2 is a weak link')
+linkEditor = weakRes.editor
+assert.deepEqual(linkEditor.links, [{ from: { cell: 'r1c1', digit: 1 }, to: { cell: 'r1c2', digit: 1 }, kind: 'weak' }])
+const strongRes = addEditorLink(linkEditor, linkModel, { cell: 'r1c1', digit: 2 }, { cell: 'r2c1', digit: 2 })
+assert.equal(strongRes.kind, 'strong', 'digit 2 appears only at r1c1/r2c1 in column 1 → conjugate strong link')
+linkEditor = strongRes.editor
+assert.equal(linkEditor.links.length, 2)
+const dupRes = addEditorLink(linkEditor, linkModel, { cell: 'r1c2', digit: 1 }, { cell: 'r1c1', digit: 1 })
+assert.match(dupRes.error || '', /已经有链/, 'unordered duplicate pair is rejected')
+assert.match((addEditorLink(linkEditor, linkModel, { cell: 'r1c1', digit: 1 }, { cell: 'r2c2', digit: 1 }).error) || '', /没有候选|不能连链/, 'missing candidate / non-peer rejected')
+assert.match((addEditorLink(linkEditor, linkModel, { cell: 'r1c1', digit: 1 }, { cell: 'r2c1', digit: 1 }).error) || '', /没有候选|不能连链/, 'r2c1 has no candidate 1')
+assert.equal(linkRelation(linkModel, linkEditor, { cell: 'r1c1', digit: 1 }, { cell: 'r1c2', digit: 1 }).kind, 'weak')
+assert.equal(annotationsSignature(linkEditor) !== annotationsSignature(createEditorState(linkModel)), true, 'link annotations change the annotation signature (dirty flag)')
+assert.equal(makeSnapshot(linkModel, linkEditor, editorToModel(linkModel, linkEditor), 'record').stateId, linkModel.state.stateId, 'links do not change stateId')
+const linkSnap = makeSnapshot(linkModel, linkEditor, editorToModel(linkModel, linkEditor), 'record')
+assert.equal(linkSnap.edited, true, 'snapshot edited reflects annotation-only changes')
+assert.deepEqual(linkSnap.links.map((l) => l.kind), ['weak', 'strong'])
+assert.deepEqual(linkSnap.links, linkEditor.links)
+const linkRound = createEditorState(parseSpec(JSON.stringify({ title: 'link probe', candidates: { r1c1: [1, 2], r1c2: [1], r1c3: [1], r2c1: [2], r2c2: [2] }, links: linkSnap.links })))
+assert.deepEqual(linkRound.links, linkSnap.links, 'links round-trip through the card spec')
+// pruning: removing candidate r1c2:1 drops the weak link; the strong link survives.
+const prunedEditor = pruneEditorAnnotations(applyEditorAction(linkEditor, { type: 'candidate', cell: 'r1c2', digit: 1 }))
+assert.deepEqual(prunedEditor.links.map((l) => l.kind), ['strong'], 'stale link pruned when its candidate is removed')
+// render: strong solid vs weak dashed, endpoint dots, source ring, candidate colours.
+const linkBaseModel = linkModel
+const linkDisplay = editorToModel(linkBaseModel, linkEditor)
+const linkSvg = walk(renderBoardSvg(linkDisplay, { links: linkEditor.links, linkSource: { cell: 'r1c1', digit: 2 }, theme: LIGHT_THEME }))
+const linkNodes = linkSvg.filter((n) => has(n, 'data-sb-link'))
+assert.equal(linkNodes.length, 2, 'two link paths drawn')
+const weakNode = linkNodes.find((n) => n.props['data-sb-link-kind'] === 'weak')
+const strongNode = linkNodes.find((n) => n.props['data-sb-link-kind'] === 'strong')
+assert.ok(weakNode && weakNode.props.strokeDasharray, 'weak link is dashed')
+assert.equal(strongNode.props.strokeDasharray, undefined, 'strong link is solid')
+assert.equal(strongNode.props.stroke, LIGHT_THEME.accent)
+assert.equal(weakNode.props.stroke, LIGHT_THEME.linkWeak)
+assert.equal(linkNodes.find((n) => n.props['data-sb-link'] === 'r1c1:2-r2c1:2' && n.props['data-sb-link-kind'] === 'strong') !== undefined, true, 'link key carries endpoints')
+assert.equal(linkSvg.filter((n) => has(n, 'data-sb-link-dot')).length, 4, 'two endpoint dots per link')
+assert.equal(linkSvg.filter((n) => has(n, 'data-sb-link-source')).length, 1, 'source candidate ring drawn')
+assert.equal(linkSvg.filter((n) => has(n, 'data-sb-link-source'))[0].props['data-sb-link-source'], 'r1c1:2')
+assert.equal(walk(renderBoardSvg(linkDisplay, { theme: LIGHT_THEME })).filter((n) => has(n, 'data-sb-link') || has(n, 'data-sb-link-source')).length, 0, 'no link nodes without links/linkSource')
+// candidate colours: annotation, render, priority, prune
+const redEditor = withCandColor(withCandColor(linkEditor, 'r1c1', 1, 'red'), 'r1c2', 1, 'blue')
+assert.equal(countCandColors(redEditor.candColors), 2)
+assert.equal(countCandColors(withCandColor(redEditor, 'r1c1', 1, 'red').candColors), 1, 'same colour toggles the candidate colour off')
+assert.equal(countCandColors(withCandColor(redEditor, 'r1c1', 1, 'green').candColors), 2, 'different colour replaces it')
+const colorDisplay = editorToModel(linkBaseModel, redEditor)
+const colorSvg = walk(renderBoardSvg(colorDisplay, { candColors: redEditor.candColors, theme: LIGHT_THEME }))
+const redCand = colorSvg.find((n) => n.props['data-sb-candidate'] === 'r1c1:1')
+assert.equal(redCand.props.fill, CAND_COLOR_INKS.red[0], 'candidate glyph uses the red ink in light theme')
+assert.equal(redCand.props['data-sb-cand-color'], 'red')
+assert.equal(redCand.props.fontWeight, 800, 'coloured candidate is bold')
+const candDarkSvg = walk(renderBoardSvg(colorDisplay, { candColors: redEditor.candColors, theme: DARK_THEME, dark: true }))
+assert.equal(candDarkSvg.find((n) => n.props['data-sb-candidate'] === 'r1c1:1').props.fill, CAND_COLOR_INKS.red[1], 'dark theme uses the lighter ink')
+const hlOverColor = walk(renderBoardSvg(colorDisplay, { candColors: redEditor.candColors, highlightDigit: 1, theme: LIGHT_THEME })).find((n) => n.props['data-sb-candidate'] === 'r1c1:1')
+assert.equal(hlOverColor.props.fill, LIGHT_THEME.accent, 'digit highlight takes precedence over candidate colour')
+const colorSnap = makeSnapshot(linkBaseModel, redEditor, colorDisplay, 'record')
+assert.deepEqual(colorSnap.candColors, redEditor.candColors)
+assert.equal(colorSnap.stateId, linkBaseModel.state.stateId, 'candidate colours do not change stateId')
+const colorRound = createEditorState(parseSpec(JSON.stringify({ title: 'link probe', candidates: { r1c1: [1, 2], r1c2: [1], r1c3: [1], r2c1: [2], r2c2: [2] }, candColors: colorSnap.candColors })))
+assert.deepEqual(colorRound.candColors, colorSnap.candColors, 'candidate colours round-trip through the card spec')
+const colorPruned = pruneEditorAnnotations(applyEditorAction(redEditor, { type: 'candidate', cell: 'r1c2', digit: 1 }))
+assert.equal(countCandColors(colorPruned.candColors), 1, 'candidate colour pruned when its candidate is removed')
+// candidate hit targets only appear when onSelectCandidate is supplied
+const hitSvg = walk(renderBoardSvg(colorDisplay, { onSelectCandidate: () => {}, theme: LIGHT_THEME }))
+assert.ok(hitSvg.filter((n) => has(n, 'data-sb-candidate-hit')).length >= 5, 'candidate hit targets rendered in 候选色 mode')
+assert.equal(hitSvg.find((n) => n.props['data-sb-candidate-hit'] === 'r1c1:1').props['data-sb-candidate-hit-cell'], 'r1c1')
+assert.equal(walk(renderBoardSvg(colorDisplay, { theme: LIGHT_THEME })).filter((n) => has(n, 'data-sb-candidate-hit')).length, 0, 'no candidate hit targets outside 候选色 mode')
+// toolbar: link mode options / clear, candcolor swatches / clear, multi toggle
+const linkCalls = []
+const linkTb = walk(renderEditorToolbar({
+  editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkDigit: 1, linkFrom: { cell: 'r1c1', digit: 1 }, links: linkEditor.links,
+  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkDigit: (d) => linkCalls.push(['digit', d]), onClearLinks: () => linkCalls.push(['clear']),
+}))
+assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['link:1', 'link:2', 'link:3', 'link:4', 'link:5', 'link:6', 'link:7', 'link:8', 'link:9', 'link:clear'])
+assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:1').props['aria-pressed'], true)
+assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, false, 'link clear enabled when links/source exist')
+linkTb.find((n) => n.props['data-sb-option'] === 'link:5').props.onClick()
+linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.onClick()
+assert.deepEqual(linkCalls, [['digit', 5], ['clear']])
+const linkTbEmpty = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkDigit: 0, links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
+assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, 'link clear disabled when no links and no source')
+// candcolor options use palette names; brush pressed; clear count
+const ccCalls = []
+const ccTb = walk(renderEditorToolbar({
+  editor: redEditor, selected: null, mode: 'candcolor', candBrush: 'red', candColorCount: 2, colorOptions: model.colorOptions,
+  edited: true, resetArmed: false, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: (name) => ccCalls.push(['brush', name]), onClearCandColors: () => ccCalls.push(['clear']), onMultiToggle: () => ccCalls.push(['multi']),
+}))
+assert.deepEqual(ccTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), model.colorOptions.map((o) => 'candcolor:' + o.name).concat(['candcolor:clear']))
+assert.equal(ccTb.find((n) => n.props['data-sb-option'] === 'candcolor:red').props['aria-pressed'], true)
+assert.equal(ccTb.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, false)
+ccTb.find((n) => n.props['data-sb-option'] === 'candcolor:green').props.onClick()
+ccTb.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.onClick()
+assert.deepEqual(ccCalls, [['brush', 'green'], ['clear']])
+assert.equal(ccTb.find((n) => has(n, 'data-sb-multi-toggle')).props['aria-pressed'], false, '多选 toggle rendered in the toolbar and currently off')
+ccTb.find((n) => has(n, 'data-sb-multi-toggle')).props.onClick()
+// multi toggle active state + no 多选 on old callers that omit handler
+const ccTbMulti = walk(renderEditorToolbar({ editor: redEditor, selected: null, mode: 'candcolor', candBrush: 'blue', colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, multiMode: true, onMultiToggle: () => {} }))
+assert.equal(ccTbMulti.find((n) => has(n, 'data-sb-multi-toggle')).props['aria-pressed'], true, '多选 toggle reflects multiMode')
+assert.equal(walk(renderEditorToolbar({ editor: filledEditor, selected: null, mode: 'digit', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })).some((n) => has(n, 'data-sb-multi-toggle')), true, '多选 toggle is always present in the toolbar (info row)')
 
 // --- theme palettes: light/dark fills, contrast, dark SVG rendering ----------
 function relLum(hex) {

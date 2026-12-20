@@ -48,16 +48,19 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 
 - **静息态**：`标题/副标题` → `元信息行` → `盘面`。没有常驻工具条、没有弹窗、没有图例/notes（字段仍可选，自定义配色才用）。元信息行**不显示状态摘要**（`进行中 · x/81 格 · 候选 … · 边界 …` 这行字已取消；快照/Host 的 `summary` 字段仍保留给 agent），第一行是 `编号`（编辑后有 `已改` 标记），第二行右对齐是 `@tag` + `记录` `分析` `提示` 三枚小按钮。
 - **工具栏只在 focus / hover 时出现**：桌面鼠标移入卡片（或键盘 Tab 聚焦）即出现；手机点一下盘面/格子即聚焦出现；点卡片外部失焦后工具栏和选中高亮一起收起，回到极简静息态。
-- **工具栏在盘面下方**（不遮挡盘面、不引起盘面跳动），两行固定顺序：
-  - **上排：选项键**——数字模式 `1–9` + `清除`；候选模式 `1–9` + `清空`；边界模式 `上/右/下/左`；颜色模式 9 个色块 + `无色`。
-  - **下排：功能键**——`填数` `候选` `颜色` `边界` 四个页签 + 选中格信息（如 `r5c1 · 候选 4` / `r5c1 · = 4`）+ `恢复原盘`。
+- **工具栏在盘面下方**（不遮挡盘面、不引起盘面跳动），顺序：
+  - **上排：选项键**——数字模式 `1–9` + `清除`；候选模式 `1–9` + `清空`；边界模式 `上/右/下/左`；颜色模式 9 个色块 + `无色`；高亮/链模式 `1–9` + `清除`；候选色模式 9 色笔刷 + `清除`。
+  - **下排：功能键**——`填数` `候选` `颜色` `边界` `高亮` `链` `候选色` 七个页签（经典盘无 `边界`，`颜色` 标签为 `着色`，共六个）+ 选中格信息（如 `r5c1 · 候选 4` / `r5c1 · = 4`）+ `多选` + `恢复原盘`。快捷键 `Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界(仅混沌) / H 高亮 / L 链 / K 候选色`。
   - 打开工具条/选中空格时**默认「候选」**；点一格后直接点上面的 1–9 即可开关候选（`1` 的候选键在 1–9 行，不切模式）。
-- **单格/多格选择**：点盘面任一格即单选（蓝框高亮）；**多选**：电脑端 `Ctrl/Cmd+点击` 切换加入/移除、`Shift+点击` 以锚点格到点击格为矩形范围选中、**鼠标按住 500ms 长按**进入多选（长按后的尾随 click 被抑制，之后普通点击=切换选中）；手机端**长触摸 500ms** 进入多选并选中该格，之后轻点其他格加入/移除；`Escape` 或点盘面外清空。多选时所有选中格都有蓝框（主格无填充、其余浅蓝底），工具条显示 `已选 N 格`；填数/候选切换/清空/颜色/边界/键盘数字与清除都**批量作用到所有选中格**。不需要先点“编辑”按钮。
-- **四种工具**：
+- **单格/多格选择**：点盘面任一格即单选（蓝框高亮）；**多选**：工具条信息行的 `多选` 开关（`[data-sb-multi-toggle]`）开启后，点格＝勾选/取消（不会清空已有选择），**按住拖过盘面＝矩形框选**（鼠标/触摸，`cellFromPoint` 逐格命中；拖框时 SVG `touch-action:none` 不滚页；松手后抑制尾随 click），`Escape` 退出并清空选择；原有的电脑端 `Ctrl/Cmd+点击` 切换、`Shift+点击` 矩形、**鼠标按住 500ms 长按**进入多选（只吞掉尾随 click，之后普通点击=切换选中）、手机端**长触摸 500ms** 也保留；点盘面外清空。多选时所有选中格都有蓝框（主格无填充、其余浅蓝底），工具条显示 `已选 N 格`；填数/候选切换/清空/颜色/边界/高亮/链/候选色/键盘数字与清除都**批量作用到所有选中格**（链/候选色除外：候选色按候选点击，链按格点选）。不需要先点“编辑”按钮。
+- **七种工具**（经典盘六种；`高亮` 为纯视图，其余为盘面/标注编辑）：
   - `填数`：数字 1–9 直接填入（再点 `清除` 清掉；清掉 `new` 格会同时去掉蓝字“新填”标记并减少新填计数）；填数会自动清空该格候选。
   - `候选`：1–9 开关 / `清空` **始终直接显示**（没有“点盘面选一格”“该格已有数字，先在「填数」清除”这两个提示态）；**有数字的格也可以直接操作候选**：点 `清空` 会同时删掉该格由「填数」填入的数字，点任一候选数字会把该数字删掉并转成该候选（再点一次取消），未选格时点按无副作用。**不会自动清理同行/列/区的旧候选**，方便用“分析”tag 检查失效候选。
-  - `颜色`：**始终九色** `blue / magenta / green / orange / yellow / red / purple / grey / lime`（不包含白色；`无色` 清掉）。九色按标准顺序排列；卡片 `palette`/`fills` 里已有的颜色标签会被复用（如 `d`=green、`H`=yellow），其余标准色用 `b m g o y r p e l` 补齐；自定义 palette 颜色（如 `k:#fde2c8`）作为第 10 个附加在末尾。着色后 `fills`/快照 `colors` 使用对应标签/名称。
-  - `边界`：选中格后出现 `上/右/下/左` 四个方向按钮，分别切换与相邻格之间的边界；出界方向禁用；激活方向高亮。边界条数实时变化（快照 summary 同步更新；UI 不显示状态摘要）。
+  - `颜色`（经典盘标签 `着色`）：**始终九色** `blue / magenta / green / orange / yellow / red / purple / grey / lime`（不包含白色；`无色` 清掉）。九色按标准顺序排列；卡片 `palette`/`fills` 里已有的颜色标签会被复用（如 `d`=green、`H`=yellow），其余标准色用 `b m g o y r p e l` 补齐；自定义 palette 颜色（如 `k:#fde2c8`）作为第 10 个附加在末尾。着色后 `fills`/快照 `colors` 使用对应标签/名称。**经典盘的着色是自由标注**（可涂任意格，包括给定），Host 校验忽略、不改规则；混沌盘颜色组仍参与规则校验。
+  - `边界`：选中格后出现 `上/右/下/左` 四个方向按钮，分别切换与相邻格之间的边界；出界方向禁用；激活方向高亮。边界条数实时变化（快照 summary 同步更新；UI 不显示状态摘要）。经典盘不提供。
+  - `高亮`（快捷键 `H`）：点 1–9 高亮该数字的所有填数（浅蓝 `highlightFill` 底 + 蓝环）与候选含它的格（候选数字改 accent 色加粗）；再点同数字/`清除`/`0` 取消；不需要选中格，仅视图，不写快照/不改 `stateId`。
+  - `链`（快捷键 `L`）：选 1–9 后点击第一格（该格候选须含此数字）设为起点（蓝环 `data-sb-link-source`），再点第二格加链并前移起点；再点起点取消；`清除`/`0` 清空全部链。自动判强弱：两格共享的行/列/宫（混沌：完整同色组）中该数字**仅有这两个候选位置**→ `strong` 实线蓝；仅互为 peer → `weak` 虚线橙；端点画圆点。链存 `editor.links`，随快照 `links`、草稿、侧栏 live 保存；候选被删/被填时由 `pruneEditorAnnotations` 自动剪掉失效链；不改 `stateId`。
+  - `候选色`（快捷键 `K`）：9 色笔刷 + `清除`；先点色块选当前笔（默认 blue），再直接点盘面上的候选数字（命中层 `data-sb-candidate-hit`）着色，再点同色取消、点另一色换色；`清除` 清空全部候选色。存 `editor.candColors`（`{cell: {digit: 颜色名}}`），随快照 `candColors`、草稿、侧栏 live 保存；候选被删时自动剪掉；高亮数字优先于候选色显示；不改 `stateId`。
 - **已改 / 恢复**：编辑后元信息行出现 `已改`；工具条右侧有 `恢复原盘`，点击一次变为 `再点一次恢复`（2.5 秒内再点才真正还原，防误触），还原后 tag 回到卡片原值并清掉本地草稿（状态摘要行本就已取消）。
 - **草稿自动保存**：编辑结果按 `(sessionId, 原卡 tag)` 存在本机 `localStorage`（`sudoku-board:edit:v1:…`）；刷新页面后同一张卡会恢复未完成的编辑。只有点三个 tag 按钮才会把当前盘面写入 Host 快照；点 `恢复原盘` 或清掉草稿则回到原卡。
 - **最新盘面自动置顶 + 收起/展开 + 自由拖动 + 浮层内直接编辑**：只对聊天区 DOM 里**最后一张** `[data-sb-card][data-sb-pin-eligible="true"]` 生效（右侧栏的 `BoardCard` 是 `data-sb-pin-eligible="false"`，不参与）。监听滚动（最近的可滚动祖先，如 `.scroll`，否则 window）：当最新盘面的**顶部越过聊天可视区顶端**（自然位置上移出视口）时，渲染一个 `position: fixed` 的浮层，原位盘面 `visibility:hidden` 占位、工具条隐藏；旧卡片即使被滚过也不置顶。
@@ -79,7 +82,7 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
   - 快照成功但引用通道不可用 → 降级纯文本插入 `ref + ' '`，显示 `已插入纯文本 tag ✓`（快照已存）；
   - 两者都失败 → `插入失败：…（快照已保存）`，可重点击重试（重复快照幂等，`history.jsonl` 再记一行）。
 - 引用 chip：走 DSH 的 `conversation.input.addReferences([{source:'reference', ref, label, clipboardText}])`；label 如 `MaEw#c4447320 · 分析`；发出去模型收到 `@MaEw#c4447320:analyze`。
-- 快照内容（`schema: 'sudoku-board/snapshot@1'`）：`puzzle`、`stateId`、`tag`（无后缀）、`ref`（带后缀）、`purpose`、`summary`、`originalTag`、`edited`、`newCells`、`values`、`valuesText`（81 位 0=空）、`candidates`、`colors`、`colorGroups`、`fills`、`borders`（cell 对）、`frames`、`clues`（40 主 + 二层 + hot）、`borderColor`、`title`/`subtitle`、`savedAt`。Host 另加 `receivedAt`、`purposes`（同指纹被点过哪些类型）。
+- 快照内容（`schema: 'sudoku-board/snapshot@1'`）：`puzzle`、`stateId`、`tag`（无后缀）、`ref`（带后缀）、`purpose`、`summary`、`originalTag`、`edited`、`newCells`、`values`、`valuesText`（81 位 0=空）、`candidates`、`colors`、`colorGroups`、`fills`、`borders`（cell 对）、`frames`、`clues`（40 主 + 二层 + hot）、`borderColor`、`title`/`subtitle`、`savedAt`；可选标注层 `links`（`[{from:{cell,digit},to:{cell,digit},kind:'strong'|'weak'}]`）与 `candColors`（`{r1c2:{"4":"red"}}`，标准色名）。Host 另加 `receivedAt`、`purposes`（同指纹被点过哪些类型）。**标注层不参与 `stateId` 哈希**；只改标注时 `edited` 仍为 true、tag 指纹不变，`snapshotToCard`/`buildLiveStateFromSnapshot` 原样透传（旧卡没有这两个字段不受影响）。
 - **agent 行为（`sudoku-board:guide` 已注入系统提示）**：
   - 消息里出现 `@…:record|analyze|hint` → 调 `sudoku_board({"action":"latest"})` 或 `{"action":"snapshot","id":"<stateId>"}`（或读文件）；**不要**用原围栏或 `sudoku_live` 覆盖；找不到快照就请用户再点一次。
   - `record`：纯历史记录（Host 已记 `history.jsonl`），可同步工作区当前盘面文件；只确认，不主动分析/提示。
@@ -167,16 +170,16 @@ node lint.mjs ../../../.browser/current-board-card.json --json
 
 # 真浏览器 UI 检测器（React 19 + esbuild + headless Chrome；首次自动装依赖到 ~/.cache/sudoku-board-ui）
 node ui-check/run.mjs               # MaEw 回归：6 runs × 10 checks = 60 checks + 3/3 置顶 + 3/3 右侧栏 + 6 静息 + 交互/置顶/收起/编辑/侧栏/暗色截图
-node ui-check/run.mjs --classic     # 经典 Mefr：19/19 checks + 6 张截图（card 760、edit 760、sidebar 760/420、dark sidebar 420、pinned 420）
+node ui-check/run.mjs --classic     # 经典 Mefr：30/30 checks + 9 张截图（card/edit/colour-highlight/links/candcolour/sidebar/pinned 等）
 node ui-check/run.mjs --self-test   # 18/18 纯几何自测（含旧“横竖颠倒”边界必须被拒绝）
 node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 760
 ```
 
-**2026-12-20 晚实跑**：`npm test` 5 个文件全过（client + host + backtrack + classic + lint）；`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；`node ui-check/run.mjs --classic` → `PASS: 19/19 classic checks, 6 screenshots`（截图 `classic-mefr-{card-760,edit-760,sidebar-760,sidebar-420,dark-sidebar-420,pinned-420}.png`）；`lint.mjs seed/Mefr.json` 0 error/0 warning。
+**2026-12-20 晚实跑**：`npm test` 5 个文件全过（client + host + backtrack + classic + lint）；`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；`node ui-check/run.mjs --classic` → `PASS: 30/30 classic checks, 9 screenshots`（截图 `classic-mefr-{card-760,edit-760,colour-highlight-760,links-760,candcolor-760,sidebar-760,sidebar-420,dark-sidebar-420,pinned-420}.png`）；`lint.mjs seed/Mefr.json` 0 error/0 warning。
 
 - **UI 检测器本轮覆盖**：布局/无横向溢出（760/420/360）、fills、20 网格线 + 外框、**边界方向/端点独立几何**、frames、数字/候选/提示文本与位置/颜色、元信息行（编号/状态/tag/三按钮/标题/无工具栏静息态）、**三类 tag 点击**（record/analyze/hint 各自 reference payload + 快照 POST + 反馈；纯文本兜底；插入失败；快照失败；3 秒清除）、**编辑交互**（点格聚焦 → 工具条在盘面下方、**选项行在功能页签上方** → **默认候选**（候选 1–9+清空）→ **Q/W/E/R 切填数/候选/颜色/边界（页签 `aria-keyshortcuts`/title 标注；输入框内按键不切）** → 默认候选 `3` 键盘/点击切换 → 填数模式键盘 `4`/点击 `5` → 颜色/边界 → 状态/tag 实时更新 → 记录 tag 快照含编辑 → 两步恢复原盘并清草稿）、**置顶交互**（2 张卡放在 620px 可滚动 transcript + 56px 假 topbar/whale 层 z2147482999：滚过最新盘面顶 → 仅最新卡在 body portal（z2147483000 > 顶栏层）显示可编辑浮层，压在顶栏上方；原盘/工具条隐藏；浮层底部 3 个直排 tag 按钮（无二级菜单）+ 缩放 `− 100% +`；whale 同款 34×34/10px/1px 边框/阴影/实心数独块图标按钮位于浮层精确右上角；点右上角图标 → 同位置同尺寸悬浮按钮（no-jump 断言）→ 拖到 (64,8) 覆盖顶栏 → 最上层命中、锚点持久化；点它展开（右上角按钮在顶栏上方可命中）；拖动盘面 (+120,+140) 与拖动按钮 (-60,+40) 都能移动浮层、拖动后 click 被抑制；**缩放按钮 115%/100%、滚轮 112%/100% 改变盘宽且右上角按钮不动**；**浮层内点 r5c1 → 工具条（10 选项、默认候选、选项在页签上）→ 点 candidate:4 → 已改/tag 更新 → 直点 记录 → 保存含候选 4 的 edited 快照、插入 `@MaEw#<id>:record`、反馈在浮层、全程不滚动不跳转**；滚回 → 浮层消失、卡片保留编辑；再滚过 → 按拖动位置重新置顶且编辑保留；收起/展开在拖动后的位置仍同一按钮不跳；滚回取消；右侧栏激活标记存在时浮层/悬浮按钮保持关闭、清标记后恢复置顶）、**桌面置顶交互**（`Emulation 1400×900`：默认盘面 520–640px 且不出视口、压在顶栏上方；拖动按钮 (-90,+60) 移动且 click 抑制；收起/展开按钮同位置；缩放 115%/100% 按钮固定；浮层内键盘 `4` = 点 candidate:4、直点 记录不跳转）、**右侧栏交互**（`SidebarBoard` 在 760/420/360 宽侧栏内加载 seed 卡 → 同一 `BoardCard`、`data-sb-pin-eligible="false"`、**工具条常驻**（未选格也直接显示 10 个候选选项，无提示态；数字/候选/颜色/边界按钮始终可见）→ **卡片铺满侧栏、棋盘按宽度/剩余高度自适应铺满且不溢出**（760 竖向铺满、420/360 横向铺满）→ **选格前后与 digit/color/border/candidate 切换时工具条高度、棋盘绘制尺寸不变**；手机选项网格断言（40px 高、≥44px 宽、2 行、5/6/2 列、全部落在 86px 选项区内）；；**topbar 隐藏 @tag（DOM 无 `[data-sb-tag-value]`、meta 文本无 `@MaEw#`）、单行无空行；按钮 760 大号 32px / 420/360 紧凑 24px；tag 反馈在固定 note 行显示（`[data-sb-tag-feedback]` 不在 meta 内，note 非空）；选格/记录/点外后顶栏高度与棋盘尺寸不变；`blankBlocks` 排版审计为 0**；760 大号按钮 (36/32/32) vs 420/360 紧凑 (28/26)；点 `r5c1` 候选 4、涂 purple → 每次编辑 POST `purpose:'live'` → 记录 tag 快照+reference → 点击侧栏外工具条仍在、选中清除；侧栏可见写 `sidebar-active` 标记 → 滚侧栏/滚动不出现置顶浮层；失败状态错误+重试恢复）、页面异常。
 - **本轮实跑**：`npm test`（`test/run.mjs` + `test/host.test.mjs` + `test/lint.test.mjs`）全过；`lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose` 0 error/0 warning；`ui-check` `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks` + 2 张 `interactive-toolbar-*.png` + 2 张 `pinned-board-*.png` + 2 张 `pinned-board-mini-*.png` + 1 张 `pinned-board-edit-420.png` + 2 张 `sidebar-board-760/420.png`；`--self-test` 18/18。截图在 `artifacts/ui-card/`。
-- **未验证/边界**：真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、右侧栏 slot 实际宽度/高度与真实 `fetch` 路由（本环境无法控制用户页面做真实点击；已由真实 React 19 + Chrome harness 与 fake DSH services 覆盖组件/侧栏/置顶/快照/插入参数，真实 Host 路由/侧栏落盘/sidebar 工具以 fake req/res 单测 + DSH `set_plugin` applied 验证）；刷新页面后请打开右侧栏「数独」确认同款编辑器出现，并依次点一下盘面格、切 4 个工具、点三次 tag 确认。
+- **未验证/边界**：真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、右侧栏 slot 实际宽度/高度与真实 `fetch` 路由（本环境无法控制用户页面做真实点击；已由真实 React 19 + Chrome harness 与 fake DSH services 覆盖组件/侧栏/置顶/快照/插入参数，真实 Host 路由/侧栏落盘/sidebar 工具以 fake req/res 单测 + DSH `set_plugin` applied 验证）；刷新页面后请打开右侧栏「数独」确认同款编辑器出现，并依次点一下盘面格、切各类工具（含高亮/链/候选色）、点三次 tag 确认。
 
 ## 回溯（backtrack，2026-12-20 新增）
 
@@ -199,18 +202,18 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - **数据**：Mefr = 标准 9×9 Sudoku（行列 + 3×3 宫；`custom_constraints:false`、无外围提示/装饰约束），**23 个给定**、唯一解。`reference/Mefr.json` 只含 `regions`（A–I = 3×3 宫）、`givens`、题名/作者/来源，**不含解**；`seed/Mefr.json` 是初始卡（`id:"Mefr"`, `variant:"classic"`, `title`, `subtitle`, `givens`）。`lint.mjs` 对 Mefr 用同一 reference 检查给定完整且未被改、行列宫重复、候选冲突；颜色/边界当自由标注、不报错。
 - **卡片/快照 schema 新增**：`variant:"classic"`、`givens:{cell:digit}`。快照/ live state 原样携带（`snapshotToCard` 还原时给定放回 `givens`，`values`/`new` 只留非给定；`newCells` 永不含给定）。`stateId` 指纹在存在 `variant`/`givens` 时把它俩纳入哈希（旧 MaEw 卡/快照无这两个字段 → 旧 `stateId` 全部不变）。
 - **渲染**：`variant:"classic"` 在 9×9 网格上额外画 4 条粗线（v3/v6/h3/h6，`data-sb-box`，`theme.box` 浅 `#7f93a8` / 深 `#6f8299`，2.2px）；给定数字加粗 + `data-sb-given` + 深色墨；经典模式下**非给定填数**用强调色 + 白描边 + `data-sb-user`（`new` 预先标记仍为 `data-sb-new`），与给定一眼可分。无 `clues` 时用紧凑方形 viewBox `0 0 578 578`、无外围提示；颜色/区域边界为空，不画可编辑边界。
-- **编辑/工具条**：`givens` 锁定：`applyEditorAction` 对给定格的 fill/clearValue/candidate/clearCandidates 全部 no-op；选中给定显示 `r1c1 · 给定 5`，数字/候选选项 disabled、清除 disabled；键盘数字/退格同样不生效；`normalizeEditorState` 会从草稿恢复给定；`恢复原盘` 回到只剩给定的初始态。工具条只生成 `填数/候选` 两个页签（颜色/边界隐藏；`Q/W` 切换、`E/R` 忽略）；无选中时数字选项仍可点（no-op），清空按钮无选中 disabled（与 MaEw 一致）。
+- **编辑/工具条**：`givens` 锁定：`applyEditorAction` 对给定格的 fill/clearValue/candidate/clearCandidates 全部 no-op；选中给定显示 `r1c1 · 给定 5`，数字/候选选项 disabled、清除 disabled；键盘数字/退格同样不生效；`normalizeEditorState` 会从草稿恢复给定；`恢复原盘` 回到只剩给定的初始态。工具条生成 `填数/候选/着色/高亮/链/候选色` 六个页签（`边界` 不显示；`Q/W/E/H/L/K` 切换、`R` 忽略）；无选中时数字选项仍可点（no-op），清空按钮无选中 disabled（与 MaEw 一致）。经典 `着色` 可涂任意格（含给定），为自由标注，不参与 Host 规则校验。
 - **Host 校验**：`validateSnapshot` 识别 classic（reference 的 `variant` 或快照 `variant`）：① 每个给定必须在 `values` 且未被改动；② 行列 + 3×3 宫（reference `regions`；无 reference 时回退标准 3×3 宫）无重复；③ 候选不得在已填格、不得含同行/列/宫已填数；④ **忽略颜色/边界**（不作为区域主张）；⑤ 无 clues 时跳过和值校验。Mefr 初始/用户填数/候选快照均判无错；改给定、删给定、重复填数、失效候选、给定上候选均报错。
 - **回溯**：自动回溯按**当前题目**过滤（`currentPuzzleForBacktrack`：刚写过的 `current-card` 优先，否则最新快照的 `puzzle`，否则 sidebar seed），不会在 Mefr 回合误恢复 MaEw 的旧 tag；显式 `id` 仍可跨题恢复指定 tag。`backtrack` 摘要/`skipped` 保留。
 - **guide/工具**：`sudoku-board:guide` 已区分 chaos / classic：经典 `analyze` 查给定不变、行列宫重复、失效候选（不把颜色/边界当错误）；`hint` 用标准 Sudoku 规则；回溯说明按题隔离；右侧栏标题从「数独 · MaEw」改为通用「数独」。`sudoku_board` 工具描述/参数同步。
-- **测试**：`test/classic.test.mjs` 覆盖数据/参考一致性、hash、3×3 宫线/给定/无 clues SVG、编辑锁定与草稿、工具条（2 页签/给定禁用/Q-W-E-R）、快照、Host 校验/回溯（坏给定/缺给定/宫重复/失效候选/给定上候选/装饰忽略/新好快照/恢复 card↔sidebar）/跨题隔离；`test/lint.test.mjs` 加 Mefr 经典 lint。`ui-check/run.mjs --classic` 真实 React+Chrome 验证 19 项（23 给定/4 宫线/无 clue、给定锁定、候选/填数/用户蓝色、E/R 忽略、记录快照含 variant/givens、恢复原盘、侧栏 760/420 固定 4 行 + live sync + 记录、**侧栏 420 暗色外边缘/卡片/盘面无白框**、置顶 420 经典 2 页签）+ 6 截图。
+- **测试**：`test/classic.test.mjs` 覆盖数据/参考一致性、hash、3×3 宫线/给定/无 clues SVG、编辑锁定与草稿、工具条（6 页签/给定禁用/Q-W-E-H-L-K/R 忽略）、链（强/弱自动判定、渲染、不改 stateId）、候选色（着色、快照、剪枝）、快照、Host 校验/回溯（坏给定/缺给定/宫重复/失效候选/给定上候选/装饰忽略/新好快照/恢复 card↔sidebar）/跨题隔离；`test/lint.test.mjs` 加 Mefr 经典 lint。`ui-check/run.mjs --classic` 真实 React+Chrome 验证 30 项（23 给定/4 宫线/无 clue、给定锁定、候选/填数/用户蓝色、E 着色、H 高亮、L 强弱链、K 候选色真实鼠标命中、多选点选+拖框、R 忽略、记录快照含 variant/givens、恢复原盘清标注、侧栏 760/420 固定 4 行 + live sync + 记录、**侧栏 420 暗色外边缘/卡片/盘面无白框**、置顶 420 经典 6 页签）+ 9 截图。
 
 ## 暗色主题：右侧栏外边缘（2026-12-20 修复）
 
 - **根因**：`SidebarBoard` 外层误用不存在的 `--dsw-alias-bg-primary` → 回退浅色 `#f4f6fa`；真实 DSH 应用底/右栏用 `--dsw-alias-bg-base`（暗色 `rgb(21,21,23)`）。harness 旧先伪造了前者，默认/经典浅色检查与旧暗色 chat-only 检查都未覆盖「暗色下的侧栏外边缘」。
 - **修复**：`const dark = useDarkTheme(); const SIDEBAR_BG = dark ? 'var(--dsw-alias-bg-base, #151517)' : 'var(--dsw-alias-bg-base, #f4f6fa)'`（loading/error/ready 三态共用）；ui-check harness 的 `:root` / `body[data-ds-dark-theme]` 改为真实 `--dsw-alias-bg-base`（`#ffffff` / `#151517`），删除伪造 `--dsw-alias-bg-primary`。
 - **回归**：`--classic` 新增「sidebar 420 dark」：外边缘 `rgb(21,21,23)`、figure `rgb(25,33,44)`、board `rgb(15,21,29)`，亮度阈值、无白/浅色、无溢出；截图 `artifacts/ui-card/classic-mefr-dark-sidebar-420.png`。默认 MaEw 回归与 `npm test` 仍全过。
-- **调研/设计**：复杂数独辅助工具（自动候选/单数、撤销、分支工作台、链标注、移动端 bottom sheet、agent 快照）见 [`docs/complex-sudoku-assist-design.md`](../../../docs/complex-sudoku-assist-design.md)；仅设计，未实施。
+- **复杂辅助的取舍**：竞品调研见 [`docs/complex-sudoku-assist-design.md`](../../../docs/complex-sudoku-assist-design.md)。完整辅助面板（自动候选/单数、撤销重做、假设分支、笔记/日志）实现一版后用户反馈太复杂、挡盘面，已回退；最终只保留并实施 5 个直接工具：**高亮、着色（经典盘）、候选色、强弱链、多选**。设计文档中的其余项未实施，勿按它继续堆面板。
 
 ## 限制
 

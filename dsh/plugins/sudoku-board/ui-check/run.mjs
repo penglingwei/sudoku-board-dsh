@@ -614,6 +614,12 @@ async function runEditFlow(cdp, { expected, editCell }) {
       const modeKeyE = readTool();
       await press('r');
       const modeKeyR = readTool();
+      await press('h');
+      const modeKeyH = readTool();
+      await press('l');
+      const modeKeyL = readTool();
+      await press('k');
+      const modeKeyK = readTool();
       await press('w');
       const modeKeyW = readTool();
       const modeKeysKeptState = { tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeModeKeys, selectionCount: readTool().selectionCount };
@@ -924,7 +930,7 @@ async function runEditFlow(cdp, { expected, editCell }) {
       await press('Escape');
       multi.afterEscape2 = selInfo();
 
-      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, candOnFilledBefore, candFilledState, candClearFilled, candDigitOnFilled, candClearKey, tag, reset, multi };
+      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyH, modeKeyL, modeKeyK, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, candOnFilledBefore, candFilledState, candClearFilled, candDigitOnFilled, candClearKey, tag, reset, multi };
     } catch (e) {
       return { error: String(e && e.stack ? e.stack : e) };
     }
@@ -2237,7 +2243,8 @@ async function runClassicChecks({ cdp, outDir }) {
       const root = document.querySelector(${JSON.stringify(rootSel || 'figure')}) || document;
       const el = root.querySelector(${JSON.stringify(sel)});
       if (!el || el.disabled) return false;
-      el.click();
+      if (typeof el.click === 'function') el.click();
+      else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       return true;
     })()`)
     await sleep2(130)
@@ -2318,14 +2325,14 @@ async function runClassicChecks({ cdp, outDir }) {
     const errs = []
     classicAssert(errs, st && st.toolbarCount === 1, 'toolbar appears after cell click')
     if (st) {
-      classicAssert(errs, JSON.stringify(st.tabs) === JSON.stringify(['digit', 'candidate']), 'only 填数/候选 tabs, got ' + JSON.stringify(st.tabs))
+      classicAssert(errs, JSON.stringify(st.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor']), 'classic tabs 填数/候选/着色/高亮/链/候选色, got ' + JSON.stringify(st.tabs))
       classicAssert(errs, st.activeTab.join(',') === 'candidate', 'default tool is candidate')
       classicAssert(errs, st.options.length === 10, '10 candidate options shown (1–9 + clear), got ' + String(st.options.length))
       classicAssert(errs, /r1c1 · 给定 5/.test(st.selected || ''), 'selected text shows 给定 5, got ' + JSON.stringify(st.selected))
       classicAssert(errs, st.options.every((o) => o.disabled), 'all options disabled for a given-only selection, got ' + JSON.stringify(st.options.filter((o) => !o.disabled)))
       classicAssert(errs, st.givens.length === 23, 'givens intact')
     }
-    add('classic given: toolbar opens, 填数/候选 only, 给定 5, options locked', errs.length === 0, '2 tabs; 10 options; selected r1c1 · 给定 5', errs)
+    add('classic given: toolbar opens, 填数/候选/着色/高亮, 给定 5, options locked', errs.length === 0, '6 tabs; 10 options; selected r1c1 · 给定 5', errs)
   }
   // click candidate on given (button disabled) + keyboard digits must not change given
   await clickSel('[data-sb-option="candidate:3"]', 'figure')
@@ -2365,8 +2372,8 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, st && st.activeTab.join(',') === 'digit', 'Q switches to 填数, got ' + JSON.stringify(st && st.activeTab))
-    classicAssert(errs, st && st.tabs.length === 2, 'still 2 tabs')
-    add('classic keyboard: Q switches candidate → 填数, E/R ignored', errs.length === 0, 'active digit; 2 tabs', errs)
+    classicAssert(errs, st && st.tabs.length === 6, 'still 6 tabs')
+    add('classic keyboard: Q switches candidate → 填数', errs.length === 0, 'active digit; 6 tabs', errs)
   }
   await clickSel('[data-sb-option="digit:4"]', 'figure')
   st = await readState('figure')
@@ -2383,15 +2390,25 @@ async function runClassicChecks({ cdp, outDir }) {
   }
   const tagAfterFill = st ? st.tag : null
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-edit-760.png')))
-  // E/R while classic must not switch to hidden tools
-  await pressKey('e'); await pressKey('r')
+  // E opens classic 着色; R stays ignored (no border tab in classic)
+  await pressKey('e')
   st = await readState('figure')
   {
     const errs = []
-    classicAssert(errs, st && st.activeTab.join(',') === 'digit', 'E/R ignored in classic, active ' + JSON.stringify(st && st.activeTab))
-    classicAssert(errs, st && st.tabs.length === 2, 'no colour/border tabs appear')
-    add('classic keyboard: E/R shortcuts ignored (no hidden tabs)', errs.length === 0, 'active digit; 2 tabs', errs)
+    classicAssert(errs, st && st.activeTab.join(',') === 'color', 'E switches to 着色 in classic, active ' + JSON.stringify(st && st.activeTab))
+    classicAssert(errs, st && st.tabs.length === 6, 'still 6 tabs')
+    classicAssert(errs, st && st.options.length === 10, '着色 shows 9 swatches + 无色, got ' + String(st && st.options.length))
+    add('classic keyboard: E switches to 着色 (9 swatches + 无色)', errs.length === 0, 'active color; 6 tabs; 10 options', errs)
   }
+  await pressKey('r')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.activeTab.join(',') === 'color', 'R is ignored in classic (stays on 着色), active ' + JSON.stringify(st && st.activeTab))
+    classicAssert(errs, st && st.tabs.length === 6, 'no border tab appears in classic')
+    add('classic keyboard: R ignored (no border tab in classic)', errs.length === 0, 'active color; 6 tabs', errs)
+  }
+  await pressKey('q')
   // select given again after editing → still locked
   await clickCell('r1c1', 'figure')
   await pressKey('8')
@@ -2430,6 +2447,205 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, /已插入/.test(tagRes && tagRes.feedback || ''), 'feedback confirms insertion, got ' + JSON.stringify(tagRes && tagRes.feedback))
     add('classic record: saves snapshot (variant/givens/values) + inserts @Mefr#…:record', errs.length === 0, '23 givens + fill; newCells []; feedback 已插入', errs)
   }
+  // 着色 (free colour annotation) + 高亮 (digit highlight) in classic
+  await clickCell('r1c2', 'figure')
+  await pressKey('e')
+  await clickSel('[data-sb-option="color:g"]', 'figure')
+  await sleep2(180)
+  const colourInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const el = fig.querySelector('[data-cell="r1c2"]');
+    const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      fill: el ? el.getAttribute('fill') : null,
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      swatches: tb ? tb.querySelectorAll('[data-sb-option^="color:"]').length : 0,
+      selected: (fig.querySelector('[data-sb-selected]') || {}).textContent || '',
+    };
+  })()`)
+  {
+    const errs = []
+    classicAssert(errs, colourInfo.activeTab === 'color' && colourInfo.swatches === 10, '着色 tool: 9 swatches + 无色, got ' + JSON.stringify(colourInfo))
+    classicAssert(errs, colourInfo.fill === '#89d4ac', 'colouring r1c2 green paints the cell (#89d4ac), got ' + JSON.stringify(colourInfo.fill))
+    classicAssert(errs, /r1c2 · = 4/.test(colourInfo.selected || ''), 'selection info remains r1c2 · = 4 after colouring, got ' + JSON.stringify(colourInfo.selected))
+    add('classic 着色: green swatch paints r1c2, 9 swatches + 无色, fill stays user-blue', errs.length === 0, 'r1c2 fill #89d4ac; tab color; 10 options', errs)
+  }
+  // 着色 is a free annotation: givens can be painted too (locked only for digits/candidates)
+  await clickCell('r1c1', 'figure')
+  await clickSel('[data-sb-option="color:g"]', 'figure')
+  await sleep2(160)
+  const givenPainted = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); return { fill: fig.querySelector('[data-cell="r1c1"]').getAttribute('fill'), given: fig.querySelector('[data-sb-value="r1c1"]')?.getAttribute('data-sb-given') !== undefined, selected: (fig.querySelector('[data-sb-selected]') || {}).textContent || '', value: fig.querySelector('[data-sb-value="r1c1"]')?.textContent || null } })()`)
+  {
+    const errs = []
+    classicAssert(errs, givenPainted.fill === '#89d4ac' && givenPainted.given && givenPainted.value === '5', '着色 paints a given cell r1c1 without changing its digit, got ' + JSON.stringify(givenPainted))
+    classicAssert(errs, /r1c1 · 给定 5/.test(givenPainted.selected || ''), 'given selection info stays r1c1 · 给定 5 after colouring, got ' + JSON.stringify(givenPainted.selected))
+    add('classic 着色: given r1c1 can be painted green (free annotation, digit stays 5)', errs.length === 0, 'r1c1 fill #89d4ac; given; value 5', errs)
+  }
+  // candidate 4 on r2c1, then 高亮 4: 4 placed values + 1 candidate cell
+  await pressKey('w')
+  await clickCell('r2c1', 'figure')
+  await clickSel('[data-sb-option="candidate:4"]', 'figure')
+  await pressKey('h')
+  await pressKey('4')
+  await sleep2(180)
+  const hlInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const attr = (el, a) => el.getAttribute(a);
+    const candEl = svg.querySelector('text[data-sb-candidate="r2c1:4"]');
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      pressed: (tb ? tb.querySelector('[data-sb-option="highlight:4"]') : null)?.getAttribute('aria-pressed') || null,
+      options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => attr(el, 'data-sb-highlight-cell')).sort(),
+      candidates: [...svg.querySelectorAll('[data-sb-highlight="candidate"]')].map((el) => attr(el, 'data-sb-highlight-cell')).sort(),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => attr(el, 'data-sb-highlight-digit')))],
+      candFill: candEl ? candEl.getAttribute('fill') : null,
+      note: (tb ? tb.querySelector('[data-sb-toolbar-note]') : null) ? tb.querySelector('[data-sb-toolbar-note]').textContent : null,
+    };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-colour-highlight-760.png')))
+  {
+    const errs = []
+    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 10, 'H + 4 switches to 高亮 4 with 10 options, got ' + JSON.stringify(hlInfo))
+    classicAssert(errs, JSON.stringify(hlInfo.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']), '高亮 4 tints the 4 placed 4s (r1c2 user fill + 3 givens), got ' + JSON.stringify(hlInfo.values))
+    classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify(['r2c1']), '高亮 4 tints the r2c1 candidate cell, got ' + JSON.stringify(hlInfo.candidates))
+    classicAssert(errs, hlInfo.rings === 4 && JSON.stringify(hlInfo.digits) === JSON.stringify(['4']), '4 value rings, all highlight nodes carry digit 4, got rings=' + hlInfo.rings + ' digits=' + JSON.stringify(hlInfo.digits))
+    classicAssert(errs, String(hlInfo.candFill || '').toLowerCase() === '#0b4fbd', 'highlighted candidate r2c1:4 uses the accent colour, got ' + JSON.stringify(hlInfo.candFill))
+    add('classic 高亮: H + 4 highlights 3 givens + user fill + 1 candidate (accent), 4 rings', errs.length === 0, 'values 4/candidates 1/rings 4; candidate accent; pressed highlight:4', errs)
+  }
+  await pressKey('0')
+  await sleep2(160)
+  const hlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); const tb = document.querySelector('figure [data-sb-tool][aria-pressed="true"]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length, active: tb ? tb.getAttribute('data-sb-tool') : null } })()`)
+  {
+    const errs = []
+    classicAssert(errs, hlCleared.highlights === 0 && hlCleared.rings === 0, '0 clears the digit highlight (no highlight paths/rings), got ' + JSON.stringify(hlCleared))
+    classicAssert(errs, hlCleared.active === 'highlight', 'clearing the highlight stays in 高亮 tool, got ' + JSON.stringify(hlCleared.active))
+    add('classic 高亮: 0 clears highlight nodes without leaving the tool', errs.length === 0, '0 highlight paths/rings; active highlight', errs)
+  }
+
+  // 链: candidates r2c1/r2c2/r2c4:4 + r3c3:4 (row2/box1 each have 3 → weak) and r3c1/r3c2:7 (strong, 2 in row3/box1)
+  await pressKey('w')
+  await clickCell('r2c2', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
+  await clickCell('r2c4', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
+  await clickCell('r3c3', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
+  await clickCell('r3c1', 'figure'); await clickSel('[data-sb-option="candidate:7"]', 'figure')
+  await clickCell('r3c2', 'figure'); await clickSel('[data-sb-option="candidate:7"]', 'figure')
+  await sleep2(160)
+  await pressKey('l')
+  await pressKey('7')
+  await clickCell('r3c1', 'figure'); await clickCell('r3c2', 'figure')
+  await sleep2(150)
+  const strongLinkInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const ls = [...svg.querySelectorAll('[data-sb-link]')];
+    const src = svg.querySelector('[data-sb-link-source]');
+    return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, pressed: (tb ? tb.querySelector('[data-sb-option="link:7"]') : null)?.getAttribute('aria-pressed') || null, links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray') })), source: src ? src.getAttribute('data-sb-link-source') : null, dots: svg.querySelectorAll('[data-sb-link-dot]').length };
+  })()`)
+  {
+    const errs = []
+    classicAssert(errs, strongLinkInfo.activeTab === 'link' && strongLinkInfo.options === 10 && strongLinkInfo.pressed === 'true', 'L + 7 switches to 链 with 10 options, got ' + JSON.stringify(strongLinkInfo))
+    classicAssert(errs, strongLinkInfo.links.length === 1 && strongLinkInfo.links[0].kind === 'strong' && strongLinkInfo.links[0].from === 'r3c1:7' && strongLinkInfo.links[0].to === 'r3c2:7', 'first link r3c1:7–r3c2:7 is strong (conjugate in row 3/box 1), got ' + JSON.stringify(strongLinkInfo.links))
+    classicAssert(errs, !strongLinkInfo.links[0].dash && strongLinkInfo.source === 'r3c2:7' && strongLinkInfo.dots === 2, 'strong link solid, source ring on r3c2:7, 2 endpoint dots, got ' + JSON.stringify(strongLinkInfo))
+    add('classic 链: L + 7, r3c1→r3c2 makes a solid STRONG link (conjugate pair), source ring + dots', errs.length === 0, '1 strong link r3c1:7–r3c2:7; solid; source r3c2:7; 2 dots', errs)
+  }
+  await pressKey('4')
+  await clickCell('r2c1', 'figure'); await clickCell('r2c2', 'figure')
+  await sleep2(150)
+  const weakLinkInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+    const ls = [...svg.querySelectorAll('[data-sb-link]')];
+    return { links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke') })), source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-links-760.png')))
+  {
+    const errs = []
+    classicAssert(errs, weakLinkInfo.links.length === 2, 'second link added, got ' + JSON.stringify(weakLinkInfo.links))
+    const weak = weakLinkInfo.links.find((l) => l.from === 'r2c1:4' && l.to === 'r2c2:4')
+    classicAssert(errs, weak && weak.kind === 'weak' && weak.dash, 'r2c1:4–r2c2:4 is WEAK (3 candidate 4s in row 2/box 1) and dashed, got ' + JSON.stringify(weak))
+    classicAssert(errs, weakLinkInfo.source === 'r2c2:4', 'chain source advances to r2c2:4')
+    add('classic 链: 4 then r2c1→r2c2 makes a dashed WEAK link; chain source advances', errs.length === 0, '2 links (1 strong, 1 weak r2c1:4–r2c2:4); dashed; source r2c2:4', errs)
+  }
+  await pressKey('0')
+  await sleep2(150)
+  const linksCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { links: svg.querySelectorAll('[data-sb-link]').length, source: svg.querySelectorAll('[data-sb-link-source]').length } })()`)
+  {
+    const errs = []
+    classicAssert(errs, linksCleared.links === 0 && linksCleared.source === 0, '0 clears all links and the source ring, got ' + JSON.stringify(linksCleared))
+    add('classic 链: 0 clears all links + source ring', errs.length === 0, '0 links; 0 source rings', errs)
+  }
+  // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
+  await pressKey('k')
+  await sleep2(120)
+  const candColorStart = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: document.querySelectorAll('figure [data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null } })()`)
+  const hitPoint = await evalAsync(cdp, `(() => { const el = document.querySelector('figure [data-sb-candidate-hit="r2c1:4"]'); if (!el) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, topHit: top ? top.getAttribute('data-sb-candidate-hit') : null } })()`)
+  if (hitPoint) {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hitPoint.x, y: hitPoint.y, button: 'none' })
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: hitPoint.x, y: hitPoint.y, button: 'left', clickCount: 1 })
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: hitPoint.x, y: hitPoint.y, button: 'left', clickCount: 1 })
+    await sleep2(180)
+  }
+  const ccBlue = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const el = fig.querySelector('text[data-sb-candidate="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null, weight: el ? el.getAttribute('font-weight') : null, selected: (fig.querySelector('[data-sb-selected]') || {}).getAttribute ? fig.querySelector('[data-sb-selected]').getAttribute('data-sb-selected') : null } })()`)
+  await clickSel('[data-sb-option="candcolor:red"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
+  const ccRed = await evalAsync(cdp, `(() => { const el = document.querySelector('figure text[data-sb-candidate="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null } })()`)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
+  const ccOff = await evalAsync(cdp, `(() => { const el = document.querySelector('figure text[data-sb-candidate="r2c1:4"]'); return { color: el ? el.getAttribute('data-sb-cand-color') : null } })()`)
+  await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-candcolor-760.png')))
+  {
+    const errs = []
+    classicAssert(errs, candColorStart.activeTab === 'candcolor' && candColorStart.options === 10 && candColorStart.hits >= 5 && candColorStart.pressed === 'true', 'K opens 候选色: 9 swatches + 清除, candidate hit targets, blue brush active, got ' + JSON.stringify(candColorStart))
+    classicAssert(errs, hitPoint && hitPoint.topHit === 'r2c1:4', 'real hit-test at candidate centre lands on the r2c1:4 hit target, got ' + JSON.stringify(hitPoint))
+    classicAssert(errs, ccBlue.fill === '#1d4ed8' && ccBlue.color === 'blue' && ccBlue.weight === '800', 'tapping r2c1:4 with blue brush paints the candidate blue (#1d4ed8, bold), got ' + JSON.stringify(ccBlue))
+    classicAssert(errs, ccBlue.selected === 'r2c2', 'colour-tapping a candidate does not change the selected cell (stays r2c2), got ' + JSON.stringify(ccBlue.selected))
+    classicAssert(errs, ccRed.fill === '#b91c1c' && ccRed.color === 'red', 'red brush recolours the candidate to #b91c1c, got ' + JSON.stringify(ccRed))
+    classicAssert(errs, ccOff.color === null, 'tapping the same colour removes the candidate colour, got ' + JSON.stringify(ccOff))
+    add('classic 候选色: K → tap candidate paints blue/red, same colour toggles off, accent glyph bold', errs.length === 0, '10 options; blue #1d4ed8; red #b91c1c; toggle off; repainted blue', errs)
+  }
+  await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(150)
+  const ccCleared = await evalAsync(cdp, `(() => ({ colored: document.querySelectorAll('figure [data-sb-cand-color]').length, optionDisabled: (document.querySelector('figure [data-sb-option="candcolor:clear"]') || {}).disabled }))()`)
+  {
+    const errs = []
+    classicAssert(errs, ccCleared.colored === 0, '清除 removes all candidate colours, got ' + JSON.stringify(ccCleared))
+    add('classic 候选色: 清除 removes all candidate colours', errs.length === 0, '0 coloured candidates', errs)
+  }
+  // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
+  await pressKey('Escape'); await sleep2(100)
+  await clickSel('[data-sb-multi-toggle]', 'figure'); await sleep2(120)
+  const multiOn = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-multi-toggle]'); return { pressed: b ? b.getAttribute('aria-pressed') : null, label: b ? b.textContent : null } })()`)
+  await clickCell('r2c1', 'figure'); await clickCell('r2c2', 'figure'); await sleep2(150)
+  const multiSel = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const sel = [...fig.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort(); const cnt = fig.querySelector('[data-sb-selected-count]'); return { cells: sel, count: cnt ? cnt.textContent : null, multi: (fig.querySelector('[data-sb-selected]') || {}).getAttribute ? fig.querySelector('[data-sb-selected]').getAttribute('data-sb-multi-selection') : null } })()`)
+  await pressKey('e'); await sleep2(100)
+  await clickSel('[data-sb-option="color:g"]', 'figure'); await sleep2(170)
+  const multiPaint = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const f = (cell) => { const el = fig.querySelector('[data-cell="' + cell + '"]'); return el ? el.getAttribute('fill') : null }; return { r2c1: f('r2c1'), r2c2: f('r2c2') } })()`)
+  const dragSel = await evalAsync(cdp, `(async () => {
+    const fig = document.querySelector('figure');
+    const a = fig.querySelector('[data-cell="r1c1"]'); const b = fig.querySelector('[data-cell="r1c3"]');
+    if (!a || !b) return { error: 'missing cells' };
+    const ra = a.getBoundingClientRect(); const rb = b.getBoundingClientRect();
+    const sx = ra.left + ra.width / 2; const sy = ra.top + ra.height / 2; const ex = rb.left + rb.width / 2; const ey = rb.top + rb.height / 2;
+    a.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: sx, clientY: sy, pointerId: 41, button: 0, pointerType: 'mouse', isPrimary: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: ex, clientY: ey, pointerId: 41, pointerType: 'mouse', isPrimary: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: ex, clientY: ey, pointerId: 41, button: 0, pointerType: 'mouse', isPrimary: true }));
+    await new Promise((r) => setTimeout(r, 460));
+    const fig2 = document.querySelector('figure');
+    const sel = [...fig2.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort();
+    return { cells: sel, count: (fig2.querySelector('[data-sb-selected-count]') || {}).textContent || null };
+  })()`)
+  await clickSel('[data-sb-multi-toggle]', 'figure'); await sleep2(120)
+  const multiOff = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-multi-toggle]'); return { pressed: b ? b.getAttribute('aria-pressed') : null } })()`)
+  {
+    const errs = []
+    classicAssert(errs, multiOn.pressed === 'true' && multiOn.label === '多选', '多选 toggle on, got ' + JSON.stringify(multiOn))
+    classicAssert(errs, JSON.stringify(multiSel.cells) === JSON.stringify(['r2c1', 'r2c2']) && String(multiSel.count || '').includes('2 格'), 'tapping two cells in 多选 selects both, got ' + JSON.stringify(multiSel))
+    classicAssert(errs, multiPaint.r2c1 === '#89d4ac' && multiPaint.r2c2 === '#89d4ac', '着色 swatch paints BOTH selected cells, got ' + JSON.stringify(multiPaint))
+    classicAssert(errs, JSON.stringify(dragSel.cells) === JSON.stringify(['r1c1', 'r1c2', 'r1c3']), 'drag r1c1→r1c3 selects the 3-cell rectangle, got ' + JSON.stringify(dragSel))
+    classicAssert(errs, multiOff.pressed === 'false', 'clicking 多选 again turns multi off, got ' + JSON.stringify(multiOff))
+    add('classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 selects 3-cell rectangle → toggle off', errs.length === 0, 'selected 2; both #89d4ac; drag 3 cells; pressed false', errs)
+  }
+  await pressKey('Escape'); await sleep2(120)
+
   // two-step reset returns to the givens-only base
   await clickSel('[data-sb-reset]', 'figure')
   await clickSel('[data-sb-reset]', 'figure')
@@ -2440,7 +2656,9 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && st.tag === baseTag, 'reset restores base tag, got ' + JSON.stringify(st && st.tag))
     classicAssert(errs, st && st.givens.length === 23 && st.values.length === 23, 'reset leaves only the 23 givens')
     classicAssert(errs, st && !st.values.some((v) => v[0] === 'r1c2'), 'user fill removed by reset')
-    add('classic reset: two-step 恢复原盘 restores givens-only base', errs.length === 0, 'tag back to ' + baseTag, errs)
+    const cleared = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); return { links: fig.querySelectorAll('[data-sb-link]').length, colored: fig.querySelectorAll('[data-sb-cand-color]').length, selections: fig.querySelectorAll('[data-sb-selection]').length, r1c2: (fig.querySelector('[data-cell="r1c2"]') || {}).getAttribute ? fig.querySelector('[data-cell="r1c2"]').getAttribute('fill') : null } })()`)
+    classicAssert(errs, cleared.links === 0 && cleared.colored === 0 && cleared.selections === 0, 'reset clears links, candidate colours and selection, got ' + JSON.stringify(cleared))
+    add('classic reset: two-step 恢复原盘 restores givens-only base (links/colours/selection cleared)', errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errs)
   }
 
   // ---- 2) right sidebar: live sync + toolbar rows + locking + record ---------
@@ -2462,16 +2680,16 @@ async function runClassicChecks({ cdp, outDir }) {
     if (sbState) {
       classicAssert(errs, sbState.givens.length === 23 && sbState.values.length === 23, 'sidebar 23 givens')
       classicAssert(errs, sbState.boxes.length === 4, 'sidebar 4 box dividers')
-      classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate']), 'sidebar only 2 tabs, got ' + JSON.stringify(sbState.tabs))
+      classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor']), 'sidebar classic tabs 4, got ' + JSON.stringify(sbState.tabs))
       classicAssert(errs, sbState.hasTagValueNode === false && !/@Mefr#/.test(sbState.metaText), 'sidebar hides @Mefr# tag')
       classicAssert(errs, sbState.toolbarCount === 1 && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'sidebar fixed 4 rows, got ' + JSON.stringify(sbState.toolbarRows))
-      classicAssert(errs, /快捷键 Q\/W 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || ''), 'sidebar note uses Q/W only, got ' + JSON.stringify(sbState.noteText))
+      classicAssert(errs, /快捷键 Q\/W\/E\/H\/L\/K 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || ''), 'sidebar note uses Q/W/E/H/L/K, got ' + JSON.stringify(sbState.noteText))
       classicAssert(errs, sbState.options.filter((o) => !o.k.endsWith(':clear')).every((o) => !o.disabled), 'digit/candidate options stay enabled without selection (clicks no-op), got ' + JSON.stringify(sbState.options.filter((o) => !o.k.endsWith(':clear') && o.disabled)))
     }
     classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'no sidebar overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.figure && sbMetrics.figure.right <= sbMetrics.shell.right + 1 && sbMetrics.figure.left >= sbMetrics.shell.left - 1, 'figure within shell width, figure=' + JSON.stringify(sbMetrics && sbMetrics.figure) + ' shell=' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 300 && sbMetrics.svg.h > 300, 'board fills sidebar, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
-    add('classic sidebar 760: givens/boxes/2 tabs/4 fixed rows, hides @Mefr#, fits', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; 4 rows; note Q/W only', errs)
+    add('classic sidebar 760: givens/boxes/6 tabs/4 fixed rows, hides @Mefr#, fits', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; 4 rows; note Q/W/E/H/L/K', errs)
   }
   // sidebar edit: click r1c2 → candidate 2 → live sync; then q + digit 4 → live sync
   await clickCell('r1c2', sbRoot)
@@ -2539,7 +2757,7 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, sb && sb.ok, 'compact sidebar loaded')
-    classicAssert(errs, sbState && sbState.givens.length === 23 && sbState.boxes.length === 4 && sbState.tabs.length === 2, 'compact sidebar givens/boxes/tabs')
+    classicAssert(errs, sbState && sbState.givens.length === 23 && sbState.boxes.length === 4 && sbState.tabs.length === 6, 'compact sidebar givens/boxes/tabs')
     classicAssert(errs, sbState && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'compact sidebar 4 fixed rows')
     classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'compact sidebar no overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 240 && sbMetrics.svg.h > 240 && sbMetrics.svg.bottom <= sbMetrics.shell.h + 30, 'compact sidebar board fits, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
@@ -2616,9 +2834,9 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, pinState && pinState.pinCount === 1, 'classic latest card pins, got ' + JSON.stringify(pinState))
     classicAssert(errs, pinState && pinState.givens === 23 && pinState.boxes === 4, 'pinned classic board shows 23 givens + 4 boxes, got ' + JSON.stringify(pinState))
     classicAssert(errs, pinState && pinState.actions === 3, 'pinned tag bar keeps 3 buttons')
-    classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate']), 'pinned classic toolbar shows 2 tabs, got ' + JSON.stringify(pinTabs))
+    classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor']), 'pinned classic toolbar shows 6 tabs, got ' + JSON.stringify(pinTabs))
     classicAssert(errs, pinState && pinState.svg && pinState.svg.w >= 200 && pinState.svg.h >= 200, 'pinned classic board visible, got ' + JSON.stringify(pinState && pinState.svg))
-    add('classic pinned overlay: 23 givens + 4 boxes + 2-tab toolbar + 3 tag buttons', errs.length === 0, 'pin visible; svg ' + JSON.stringify(pinState && pinState.svg) + '; tabs 2', errs)
+    add('classic pinned overlay: 23 givens + 4 boxes + 6-tab toolbar + 3 tag buttons', errs.length === 0, 'pin visible; svg ' + JSON.stringify(pinState && pinState.svg) + '; tabs 6', errs)
   } catch (err) {
     add('classic pinned overlay', false, 'pinned flow threw', [err && err.message ? err.message : String(err)])
   }
