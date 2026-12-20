@@ -44,7 +44,7 @@
     }
   },
   "scripts": {
-    "test": "node test/run.mjs && node test/host.test.mjs && node test/lint.test.mjs",
+    "test": "node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/lint.test.mjs",
     "lint": "node lint.mjs examples/hint-H.json",
     "ui-check": "node ui-check/run.mjs"
   }

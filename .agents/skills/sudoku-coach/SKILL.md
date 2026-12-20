@@ -122,6 +122,12 @@ K none=r1c1
    - `hint`：以快照当前盘面为起点，用规则/求解器/本技能推**下一步**（给关键一对/下一步方向，不直接倒出未填答案）；开头说明依据的 `@id#stateId`。若用户同时问“我这样填对吗”，按 analyze 一并核对。
 4. 处理完后记住：用户最新盘面 = 该快照（直到下一次 tag 或明确更新）；不要把 `sudoku_live`/旧 `.browser` 状态当最新。
 
+## 回溯：回到之前没错误的盘面（backtrack）
+
+用户说「回到之前没错误的盘面 / 回溯 / 回到上一个正确的盘面 / 退回到没出错的时候」时：
+- 直接调 `sudoku_board({"action":"backtrack"})`（别名 `rollback`/`restore`）。Host 会从 `history.jsonl`（`记录/分析/提示` tag 点击记录）与 `snapshots/` 里按时间从新到旧找 **`record|analyze|hint`** 快照，逐个做错误校验（行列区重复、提示和值矛盾、失效候选、非规范边界、颜色跨区/超 9 格/重复等；`reference/MaEw.json` 仅区域+提示，不读答案），选**最近的没错误**的盘面，写回 `current-card.json` + 右侧栏 live state（`sidebar.json`/`sidebar-<sessionId>.json`）。
+- 若用户消息里带明确 tag 且问“能回到这个盘面吗”（如 `@MaEw#7678caad:record`），传 `id:"<tag>"` 精确校验并恢复；`dryRun:"true"` 只预览。显式快照有错 / 找不到任何无错快照时 `ok:false` 且不改盘。
+- 返回 `restored`（ref/stateId/summary/…）、`skipped`（被跳过的较新坏 tag 及 errors）、`previous`；回复说明恢复到的 tag/stateId/summary、跳过了哪些较新坏盘面（简短原因），并提醒**刷新页面**让右侧栏重新载入 `current-card`（旧页心跳可能还写旧状态）。只读校验/回溯不要重填盘面或拿当前坏 sidebar 覆盖；不要读取/念出存储解。
 ## DSH 右侧栏实时盘面（同款交互编辑器；无 tag 时先读它）
 
 右侧栏「数独 · MaEw」已改为**与聊天卡片同款的可编辑 `BoardCard`**（不是 `sudoku.coach` 官网镜像；旧 `sudoku-live` 插件与 `sudoku_live` 工具已停用）。它从 `GET /sudoku-board/current-card` 载入当前基准盘（seed 为 `@MaEw#262cd200`），编辑自动防抖/心跳 POST `/sudoku-board/sidebar`。优先顺序：

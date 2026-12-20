@@ -303,6 +303,8 @@ python3 analysis/solve_regions.py
 
 ## 当前盘面逻辑链与候选恢复（2026-12-20）
 
+> 历史记录（00:44 时点）：下述 20 格/42 候选盘面后来被 09:22 记录的 12 格基线 `@MaEw#7678caad:record` 取代；当前盘面与「回溯」功能见文末最新一节。
+
 **当前盘面**（右侧栏 / `~/.dsh/state/sudoku-board/current-card.json` + `sidebar.json`）：**20/81 填数、33 条边界、6 组颜色 44 格（蓝 A 9、品红 C 7、绿 D 6、橙 G 9、黄 H 9、红 E 4）、42 格候选（87 个候选数字，恢复你原候选格范围）**；`stateId = 051f8d79`（tag `@MaEw#051f8d79`）。此前把候选清到 17 格与做题思路不一致，已恢复为 42 个当前空格（19 个原未记候选的空格保持空白）；数值/颜色/边界未改。旧状态备份在 `logic-chain/MaEw-current/backup/`；快照 `884f3abf`、`6fe0888e`、`377b9b8d`、`41a03df8`、`bb1f99ec`、`bfe04edf`、`240e6f7c`、`1ca7d3e4`、`b45b9356`、`24062196`、`f47abeac` 等仍在 Host 快照目录。
 
 **新增逻辑链文档 + 动画盘面**（`logic-chain/MaEw-current/`）：
@@ -318,3 +320,17 @@ python3 analysis/solve_regions.py
 - `logic.json`：9 步完整状态/候选（我的 42 格 + 全部空格）/提示/推理/强制值；`logic.md`：完整文字版推导、前提与限制；`build.mjs` + `template.html`：生成并断言最终状态 = 当前盘面；`verify.py`：Z3 独立核验固定区域划分 + 规则/提示 + 前序结论 ⇒ 30/30 claims entailed（本链推出的 17 个当前填数：H9+A1 2+A2 3+D2+I1；13 个强制未填：A 区 4 + r2c6 1 + I 区 8；起点 3 数 r7c1/r1c3/r7c7 来自已接受 001–003，不重复计）。
 - 前提/边界：区域划分 A–I、C2 并入 C、H 格集、I 区 3×3、部分 D/F 候选范围来自当前盘面标注或既有唯一性/已接受步骤；本链不重证区域划分本身；不读 API 答案、不展开完整解。旧候选 17 格版备份 `backup/current-card.before.json` / `backup/sidebar.before.json`。
 - 运行：`cd logic-chain/MaEw-current && node build.mjs && python3 verify.py`；打开 `index.html`。
+
+---
+
+## 回溯功能 + 回到 12 格基线（2026-12-20 09:xx）
+
+- **即时操作**：用户消息 `@MaEw#7678caad:record 能回到这个盘面吗？` → 校验 `7678caad` 无错误后，已把当前盘面恢复到该快照：**12/81 填数、候选 28 格（73 个候选数字）、24 条边界、6 组颜色 40 格（蓝 A 7、品红 C 5、绿 D 6、橙 G 9、黄 H 9、红 E 4）**；`stateId = 7678caad`，`current-card.json` + `sidebar.json`/`sidebar-<sessionId>.json` 均为该快照的 live state（`originalTag @MaEw#7678caad`、`edited:false`），副标题保留 `H 已满；红组 {5,9}/{4,7}；row1 已去 8，并删 r1c1 的 2、r1c2 的 9`。旧 20 格/17 候选侧栏状态仍会给旧页面心跳，**刷新页面后**右侧栏就载入 12 格基线；此前 42 候选逻辑链盘面数据仍在 `logic-chain/MaEw-current/`（`backup/` 有 20/17 旧状态备份）。`7678caad` 与历史 `bfe04edf` 同盘面（12 格/24 边界/40 色格），只是 `r1c1=[5,7,9]`、`r1c2=[2,4,6]` 的候选版本（来自 262 盘面，非错误）。
+- **新增“回溯”功能（Host + guide + 测试）**：
+  - 触发：以后用户说「回到之前没错误的盘面 / 回溯 / 回到上一个正确的盘面 / 退回到没出错的时候」→ 直接调用 `sudoku_board({"action":"backtrack"})`（别名 `rollback` / `restore`）；若消息带明确 tag 并问“能回到这个盘面吗”则 `id:<tag>`；`"dryRun":"true"` 只预览。规则已写进插件 `sudoku-board:guide`（系统提示）与 `.agents/skills/sudoku-coach/SKILL.md`；重载插件后生效。
+  - 选择：Host 扫 `history.jsonl`（每次 `记录/分析/提示` tag 点击的记录）与 `snapshots/`，按时间新→旧，逐快照校验，选**最近一个没错误**的 `record|analyze|hint` 快照；更近的坏 tag 全部跳过并在 `skipped` 里给出错误原因。
+  - 校验（不读答案；`reference/MaEw.json` 只给区域+提示）：行/列/区重复数字；颜色组跨区/超 9 格/组内重复；非规范边界/同色内边界；候选失效（同行列区/同色组已填数、已填格候选、非法/重复）；提示和值（满段不符；未满段的可用数字上下界矛盾）。固定参考区域 + 规则/提示，不含解。
+  - 恢复：写 `current-card.json` + 右侧栏 live state（`sidebar.json`、`sidebar-<sessionId>.json`）+ `backtrack.json`（最近回溯记录）；不改 `history.jsonl`/`latest.json`/原快照，不新增 tag。`status` 增加 `lastBacktrack`。HTTP：`POST /sudoku-board/backtrack`（same-origin）。
+  - 工具返回：`restored{stateId,ref,tag,purpose,summary,filled,candidateCells,border...}`、`skipped[]{ref,stateId,purpose,errors}`、`scanned`、`previous`、`note`；显式坏 tag / 无好快照时 `ok:false` 且不写盘。
+  - 测试：新增 `dsh/plugins/sudoku-board/test/backtrack.test.mjs` + `test/fixtures/base-12.json`；验证真实 fixture card↔stateId 往返、dryRun、5 类坏快照全部跳过、新好快照胜出、显式旧好/坏 tag、无好快照不写盘、HTTP 路由、guide 文案。`npm test` 全过（client + host + backtrack + lint）。
+  - 历史快照校验结果：无错误 `7678caad、bfe04edf、262cd200、377b9b8d、6fe0888e、884f3abf`；有错误 `f47abeac、24062196、b45b9356、1ca7d3e4、240e6f7c、bb1f99ec、41a03df8`（如 `r2c3=2` 与 `r8c3=2` 同列重复、绿色组 B+D 跨区 12 格/重复 8、失效候选、非规范边界、提示矛盾）。因此自动回溯现在会选 `7678caad`；若之后再记录/分析到有错盘面，会先跳过它再选前一个无错 tag。

@@ -31,6 +31,9 @@ const HISTORY_FILE = join(STATE_DIR, 'history.jsonl')
 const CURRENT_CARD_FILE = join(STATE_DIR, 'current-card.json')
 const SIDEBAR_FILE = join(STATE_DIR, 'sidebar.json')
 const SEED_CARD_FILE = join(PLUGIN_DIR, 'seed', 'current-board.json')
+const REFERENCE_DIR = join(PLUGIN_DIR, 'reference')
+const BACKTRACK_FILE = join(STATE_DIR, 'backtrack.json')
+const BACKTRACK_PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSE_LABEL = { record: '记录', analyze: '分析', hint: '提示' }
 const MAX_BODY = 1_000_000
@@ -52,7 +55,16 @@ The right-sidebar tab is now the **same interactive \`sudoku-board\` editor** �
 - The snapshot is the source of truth — **not** the original card fence and **not** the right-sidebar live state. Read it with \`sudoku_board({"action":"latest"})\` or \`sudoku_board({"action":"snapshot","id":"<stateId>"})\`; the same JSON is on disk at \`~/.dsh/state/sudoku-board/snapshots/<stateId>.json\`, latest at \`~/.dsh/state/sudoku-board/latest.json\`, history at \`~/.dsh/state/sudoku-board/history.jsonl\`. It contains \`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`borders\`, \`clues\`, \`summary\`, \`edited\`, \`originalTag\`, etc. If the snapshot for the tag's \`stateId\` is missing, tell the user the snapshot wasn't received and ask them to click a tag button again; do not quietly reason from the unedited card.
 - \`:record\` (记录): purely a history record. The Host has already appended it to \`history.jsonl\`; optionally update the workspace current-board files if it maintains them (e.g. \`.browser/user-state.json\`, \`.browser/current-board.json\`). Acknowledge the id, stateId/summary and what changed; do not start analyzing or hinting unless asked.
 - \`:analyze\` (分析): check the user's marks for logical validity / invalid deductions. Check digit duplicates in rows, columns and regions; digits contradicting the 40 outer clue sums (including second-layer clues when fully determined); candidates that include an already-placed peer digit (stale/impossible) or other impossible candidates; borders that are not canonical region boundaries; colour groups crossing regions. If the user states a deduction, check each step against the snapshot. Report what is valid and what is not; do not reveal the puzzle's solution or unfilled digits.
-- \`:hint\` (提示): derive the next logical step from the snapshot's current marks, using the workspace rules/solver (the \`sudoku-coach\` skill and solver files). Give a short hint or one next deduction; do not read out the stored solution. Say which tag/stateId you reasoned from.`
+- \`:hint\` (提示): derive the next logical step from the snapshot's current marks, using the workspace rules/solver (the \`sudoku-coach\` skill and solver files). Give a short hint or one next deduction; do not read out the stored solution. Say which tag/stateId you reasoned from.
+
+## 回溯 — return to the most recent error-free board
+
+When the user says something like **"回到之前没错误的盘面" / "回溯" / "回到上一个正确的盘面" / "退回到没出错的时候"** (go back to a previous error-free board): call \`sudoku_board({"action":"backtrack"})\` directly. The Host scans tag snapshots of types \`record\` / \`analyze\` / \`hint\` (from \`history.jsonl\` / \`snapshots/\`, newest first), validates each board for errors (row/column/region duplicate digits, clue-sum conflicts, stale/impossible candidates, non-canonical region borders, colour groups crossing regions, etc.), picks the **most recent error-free** snapshot, and restores it as the live board: it rewrites \`current-card.json\` + the right-sidebar live state (\`sidebar.json\` / \`sidebar-<sessionId>.json\`) so the sidebar loads that board after a page refresh. Newer broken tags are skipped and reported with their errors; the restore does not use the API solution.
+
+- If the user message contains a **specific tag** and asks to return to that board ("能回到这个盘面吗？ @MaEw#<stateId>:record"), call \`sudoku_board({"action":"backtrack","id":"<tag>"})\`; it validates that snapshot and refuses to restore it if it has errors.
+- Use \`"dryRun":"true"\` to only inspect which tag would be chosen and why others are skipped, without restoring.
+- Report: the chosen tag/ref, stateId, summary (e.g. 12/81 · 28 candidates · 24 borders), which newer tags were skipped and why (short), and that the user should **refresh the page** so the open right-sidebar editor reloads the restored \`current-card\` (old open tabs keep heartbeating their previous state). Do not use the current sidebar state as the source for a backtrack if it is broken; the Host already picks the latest error-free saved tag.
+- Only do this when the user asks to go back / backtrack; do not silently roll back on ordinary analysis or hint turns.`
 
 function sendJson(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -301,6 +313,500 @@ function saveSidebarState(body) {
   return { status: 200, record }
 }
 
+
+/* ------------------------------------------------------------------ backtrack / validation */
+
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function validCell(cell) {
+  return typeof cell === 'string' && /^r[1-9]c[1-9]$/.test(cell)
+}
+function cellRowCol(cell) {
+  return [Number(cell[1]), Number(cell[3])]
+}
+function adjacentCells(a, b) {
+  const [ar, ac] = cellRowCol(a)
+  const [br, bc] = cellRowCol(b)
+  return Math.abs(ar - br) + Math.abs(ac - bc) === 1
+}
+
+/** Puzzle reference (regions + clues) for validation; absent/unknown -> generic checks only. */
+const REFERENCE_CACHE = new Map()
+function referenceFor(puzzle) {
+  const key = typeof puzzle === 'string' ? puzzle.trim() : ''
+  if (!key || !/^[A-Za-z0-9_-]+$/.test(key)) return null
+  if (REFERENCE_CACHE.has(key)) return REFERENCE_CACHE.get(key)
+  let ref = null
+  try {
+    const raw = JSON.parse(readFileSync(join(REFERENCE_DIR, key + '.json'), 'utf8'))
+    if (raw && raw.id === key && isPlainObject(raw.regions) && isPlainObject(raw.clues)) {
+      const regionOf = new Map()
+      for (const [letter, cells] of Object.entries(raw.regions)) {
+        if (!Array.isArray(cells)) continue
+        for (const cell of cells) if (validCell(cell)) regionOf.set(cell, letter)
+      }
+      ref = { id: key, clues: raw.clues, regionOf }
+    }
+  } catch { /* generic validation only */ }
+  REFERENCE_CACHE.set(key, ref)
+  return ref
+}
+
+function clueLine(side, index) {
+  const cells = []
+  if (side === 'top') for (let r = 1; r <= 9; r += 1) cells.push('r' + r + 'c' + index)
+  else if (side === 'bottom') for (let r = 9; r >= 1; r -= 1) cells.push('r' + r + 'c' + index)
+  else if (side === 'left') for (let c = 1; c <= 9; c += 1) cells.push('r' + index + 'c' + c)
+  else for (let c = 9; c >= 1; c -= 1) cells.push('r' + index + 'c' + c)
+  return cells
+}
+
+/** Split a side line into region segments following the reference region map. */
+function clueSegments(ref, side, index) {
+  const cells = clueLine(side, index)
+  const segments = []
+  let current = []
+  for (let k = 0; k < cells.length; k += 1) {
+    current.push(cells[k])
+    const next = cells[k + 1]
+    if (!next || ref.regionOf.get(cells[k]) !== ref.regionOf.get(next)) {
+      segments.push(current)
+      current = []
+    }
+  }
+  return segments
+}
+
+function addDuplicate(map, key, digit, cell) {
+  if (!map.has(key)) map.set(key, new Map())
+  const digits = map.get(key)
+  if (!digits.has(digit)) digits.set(digit, [])
+  digits.get(digit).push(cell)
+}
+
+function pushDuplicateErrors(add, label, groups) {
+  for (const [key, digits] of groups) {
+    for (const [digit, cells] of digits) {
+      if (cells.length > 1) add(label + ' ' + key + ' 重复数字 ' + digit + ': ' + cells.join(', '))
+    }
+  }
+}
+
+/**
+ * Validate one saved board snapshot for logical/structural errors.
+ * Checks are necessary conditions only (never uses the stored solution):
+ *  - filled digits 1-9, no duplicate in row / column / reference region;
+ *  - colour groups: <= 9 cells, inside one reference region, no duplicate filled digit;
+ *  - borders: adjacent cells, canonical region boundaries, not inside one colour group;
+ *  - candidates: only on empty cells, valid unique digits, not conflicting with a placed
+ *    peer in row / column / region / same colour group (stale candidates);
+ *  - clue sums: fully filled segments must match; partial segments must still be able
+ *    to reach the clue with the digits available on that line.
+ */
+function validateSnapshot(snapshot) {
+  const errors = []
+  const add = (message) => { if (errors.length < 80) errors.push(message) }
+  if (!isPlainObject(snapshot)) return { ok: false, errors: ['snapshot missing'] }
+  const ref = referenceFor(snapshot.puzzle)
+  const values = isPlainObject(snapshot.values) ? snapshot.values : {}
+  const candidates = isPlainObject(snapshot.candidates) ? snapshot.candidates : {}
+  const colors = isPlainObject(snapshot.colors) ? snapshot.colors : {}
+  const borders = Array.isArray(snapshot.borders) ? snapshot.borders : []
+
+  const valueCells = []
+  for (const [cell, digit] of Object.entries(values)) {
+    if (!validCell(cell)) { add('填入值坐标无效: ' + String(cell)); continue }
+    if (!Number.isInteger(digit) || digit < 1 || digit > 9) { add('填入值不是 1–9: ' + cell + '=' + String(digit)); continue }
+    valueCells.push([cell, digit])
+  }
+  const rowGroups = new Map()
+  const colGroups = new Map()
+  const regionGroups = new Map()
+  const colorValueGroups = new Map()
+  for (const [cell, digit] of valueCells) {
+    const [r, c] = cellRowCol(cell)
+    addDuplicate(rowGroups, r, digit, cell)
+    addDuplicate(colGroups, c, digit, cell)
+    const region = ref ? ref.regionOf.get(cell) : ''
+    if (region) addDuplicate(regionGroups, region, digit, cell)
+    const color = typeof colors[cell] === 'string' && colors[cell] !== '' ? colors[cell] : ''
+    if (color) addDuplicate(colorValueGroups, color, digit, cell)
+  }
+  pushDuplicateErrors(add, '行', rowGroups)
+  pushDuplicateErrors(add, '列', colGroups)
+  pushDuplicateErrors(add, '区域', regionGroups)
+  pushDuplicateErrors(add, '颜色组', colorValueGroups)
+
+  const colorGroups = new Map()
+  for (const [cell, color] of Object.entries(colors)) {
+    if (!validCell(cell)) { add('颜色坐标无效: ' + String(cell)); continue }
+    if (typeof color !== 'string' || color.trim() === '') { add('颜色名无效: ' + String(cell)); continue }
+    if (!colorGroups.has(color)) colorGroups.set(color, [])
+    colorGroups.get(color).push(cell)
+  }
+  for (const [color, cells] of colorGroups) {
+    if (cells.length > 9) add('颜色组 ' + color + ' 超过 9 格（' + cells.length + ' 格）')
+    if (ref) {
+      const regions = new Map()
+      for (const cell of cells) {
+        const region = ref.regionOf.get(cell) || '?'
+        if (!regions.has(region)) regions.set(region, [])
+        regions.get(region).push(cell)
+      }
+      if (regions.size > 1) {
+        add('颜色组 ' + color + ' 跨区域（' + [...regions.keys()].join('、') + '）: ' + cells.slice(0, 9).join(', ') + (cells.length > 9 ? ' …' : ''))
+      }
+    }
+  }
+
+  const seenEdges = new Set()
+  for (const edge of borders) {
+    if (typeof edge !== 'string') { add('边界格式无效: ' + String(edge)); continue }
+    const parts = edge.split('|')
+    if (parts.length !== 2 || !validCell(parts[0]) || !validCell(parts[1]) || !adjacentCells(parts[0], parts[1])) {
+      add('边界不是相邻格: ' + edge)
+      continue
+    }
+    const [a, b] = parts
+    const normalized = a < b ? a + '|' + b : b + '|' + a
+    if (seenEdges.has(normalized)) continue
+    seenEdges.add(normalized)
+    if (ref) {
+      const ra = ref.regionOf.get(a)
+      const rb = ref.regionOf.get(b)
+      if (ra && ra === rb) add('非规范边界 ' + edge + '：两格同属区域 ' + ra)
+    } else if (typeof colors[a] === 'string' && colors[a] !== '' && colors[a] === colors[b]) {
+      add('边界位于同一颜色组 ' + colors[a] + ' 内: ' + edge)
+    }
+  }
+
+  for (const [cell, rawList] of Object.entries(candidates)) {
+    if (!validCell(cell)) { add('候选坐标无效: ' + String(cell)); continue }
+    if (values[cell] !== undefined) add('已填格上仍有候选: ' + cell)
+    if (!Array.isArray(rawList) || rawList.length === 0) { add('候选列表为空或格式无效: ' + cell); continue }
+    const list = []
+    for (const digit of rawList) {
+      if (!Number.isInteger(digit) || digit < 1 || digit > 9) add('候选数字不是 1–9: ' + cell + '=' + String(digit))
+      else list.push(digit)
+    }
+    if (new Set(list).size !== list.length) add('候选数字重复: ' + cell)
+    const [r, c] = cellRowCol(cell)
+    const peerDigits = new Map()
+    for (const [other, digit] of valueCells) {
+      if (other === cell) continue
+      const [or, oc] = cellRowCol(other)
+      const sameColor = typeof colors[other] === 'string' && colors[other] !== '' && colors[other] === colors[cell]
+      const sameRegion = ref ? ref.regionOf.get(other) === ref.regionOf.get(cell) : false
+      if (or === r || oc === c || sameColor || sameRegion) {
+        if (!peerDigits.has(digit)) peerDigits.set(digit, other)
+      }
+    }
+    for (const digit of new Set(list)) {
+      if (peerDigits.has(digit)) add('失效候选 ' + cell + ': ' + digit + ' 与已填 ' + peerDigits.get(digit) + '=' + digit + ' 冲突')
+    }
+  }
+
+  if (ref && isPlainObject(ref.clues)) {
+    const sides = ['top', 'right', 'bottom', 'left']
+    for (const side of sides) {
+      const mainClues = Array.isArray(ref.clues[side]) ? ref.clues[side] : []
+      for (let idx = 1; idx <= 9; idx += 1) {
+        const segments = clueSegments(ref, side, idx)
+        if (segments.length === 0) continue
+        const line = clueLine(side, idx)
+        const used = new Set()
+        for (const [cell, digit] of valueCells) if (line.indexOf(cell) >= 0) used.add(digit)
+        const available = []
+        for (let digit = 1; digit <= 9; digit += 1) if (!used.has(digit)) available.push(digit)
+        const checkClue = (label, cells, target) => {
+          if (typeof target !== 'number' || !Number.isFinite(target)) return
+          let filled = 0
+          const missing = []
+          for (const cell of cells) {
+            const value = values[cell]
+            if (value === undefined) missing.push(cell)
+            else if (Number.isInteger(value)) filled += value
+          }
+          if (missing.length === 0) {
+            if (filled !== target) add(label + '不符: ' + side + ' ' + idx + ' 提示 ' + target + '，已填段和 ' + filled)
+            return
+          }
+          if (available.length < missing.length) {
+            add(label + '无法满足: ' + side + ' ' + idx + ' 提示 ' + target + '，可用数字不足')
+            return
+          }
+          const m = missing.length
+          let min = 0
+          let max = 0
+          for (let k = 0; k < m; k += 1) {
+            min += available[k]
+            max += available[available.length - 1 - k]
+          }
+          if (filled + min > target || filled + max < target) {
+            add(label + '范围矛盾: ' + side + ' ' + idx + ' 提示 ' + target + '，当前 ' + filled + ' + 未填 ' + m + ' 格只能 ' + (filled + min) + '–' + (filled + max))
+          }
+        }
+        checkClue('主提示', segments[0], mainClues[idx - 1])
+        const second = isPlainObject(ref.clues.second) && ref.clues.second[side] ? ref.clues.second[side][idx] : undefined
+        if (second !== undefined) {
+          const cumulative = segments.length >= 2 ? segments[0].concat(segments[1]) : segments[0]
+          checkClue('第二提示', cumulative, second)
+        }
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors }
+}
+
+/** All record/analyze/hint tag snapshots, newest first (history clicks first, then unlogged snapshots). */
+function backtrackEntries() {
+  const entries = []
+  const seen = new Set()
+  for (const item of loadHistory(1000)) {
+    const stateId = normalizeStateId(item && (item.ref || item.stateId || item.tag))
+    if (!stateId || seen.has(stateId)) continue
+    const purpose = String((item && item.purpose) || '')
+    if (BACKTRACK_PURPOSES.indexOf(purpose) === -1) continue
+    const snapshot = loadSnapshot(stateId)
+    if (!snapshot) continue
+    const at = (item && item.at) || snapshot.receivedAt || snapshot.savedAt || ''
+    const parsed = Date.parse(at) || 0
+    seen.add(stateId)
+    entries.push({
+      stateId,
+      purpose,
+      ref: (item && item.ref) || snapshot.ref || ('@' + (snapshot.puzzle || 'MaEw') + '#' + stateId + ':' + purpose),
+      at,
+      time: parsed,
+      snapshot,
+      source: 'history',
+    })
+  }
+  for (const stateId of listSnapshots()) {
+    if (seen.has(stateId)) continue
+    const snapshot = loadSnapshot(stateId)
+    if (!snapshot) continue
+    const purposes = Array.isArray(snapshot.purposes)
+      ? snapshot.purposes.filter((purpose) => BACKTRACK_PURPOSES.indexOf(purpose) >= 0)
+      : (BACKTRACK_PURPOSES.indexOf(snapshot.purpose) >= 0 ? [snapshot.purpose] : [])
+    if (purposes.length === 0) continue
+    const purpose = BACKTRACK_PURPOSES.indexOf(snapshot.purpose) >= 0 ? snapshot.purpose : purposes[purposes.length - 1]
+    const at = snapshot.receivedAt || snapshot.savedAt || ''
+    entries.push({
+      stateId,
+      purpose,
+      ref: snapshot.ref || ('@' + (snapshot.puzzle || 'MaEw') + '#' + stateId + ':' + purpose),
+      at,
+      time: Date.parse(at) || 0,
+      snapshot,
+      source: 'snapshot',
+    })
+  }
+  entries.sort((a, b) => b.time - a.time)
+  return entries
+}
+
+function backtrackSummary(entry) {
+  const snapshot = entry.snapshot
+  const counts = countMarks(snapshot)
+  const candidates = isPlainObject(snapshot.candidates) ? snapshot.candidates : {}
+  let candidateDigits = 0
+  for (const list of Object.values(candidates)) if (Array.isArray(list)) candidateDigits += list.length
+  return {
+    stateId: entry.stateId,
+    ref: entry.ref,
+    tag: snapshot.tag || ('@' + (snapshot.puzzle || 'MaEw') + '#' + entry.stateId),
+    purpose: entry.purpose,
+    at: entry.at,
+    summary: snapshot.summary || '',
+    filled: counts.filled,
+    candidateCells: counts.candidateCells,
+    candidateDigits,
+    colorCells: counts.colorCells,
+    borders: counts.borders,
+  }
+}
+
+function valuesTextOf(values) {
+  let text = ''
+  for (let r = 1; r <= 9; r += 1) {
+    for (let c = 1; c <= 9; c += 1) {
+      const value = values && values['r' + r + 'c' + c]
+      text += Number.isInteger(value) && value >= 1 && value <= 9 ? String(value) : '0'
+    }
+  }
+  return text
+}
+
+function colorGroupsOf(colors) {
+  const groups = {}
+  for (const [cell, color] of Object.entries(colors || {})) {
+    if (typeof color !== 'string' || color === '') continue
+    if (!groups[color]) groups[color] = []
+    groups[color].push(cell)
+  }
+  return groups
+}
+
+function buildLiveStateFromSnapshot(snapshot, card, now) {
+  const values = isPlainObject(snapshot.values) ? snapshot.values : {}
+  const candidates = isPlainObject(snapshot.candidates) ? snapshot.candidates : {}
+  const colors = isPlainObject(snapshot.colors) ? snapshot.colors : {}
+  const tag = typeof snapshot.tag === 'string' && snapshot.tag !== ''
+    ? snapshot.tag
+    : '@' + (snapshot.puzzle || card.id || 'MaEw') + '#' + snapshot.stateId
+  const valuesText = typeof snapshot.valuesText === 'string' && snapshot.valuesText.length === 81
+    ? snapshot.valuesText
+    : valuesTextOf(values)
+  const colorGroups = isPlainObject(snapshot.colorGroups) ? snapshot.colorGroups : colorGroupsOf(colors)
+  return {
+    schema: 'sudoku-board/snapshot@1',
+    puzzle: snapshot.puzzle || card.id || 'MaEw',
+    stateId: snapshot.stateId,
+    tag,
+    ref: tag + ':live',
+    purpose: 'live',
+    summary: snapshot.summary || '',
+    originalTag: tag,
+    edited: false,
+    newCells: Array.isArray(snapshot.newCells) ? snapshot.newCells : [],
+    values,
+    valuesText,
+    candidates,
+    colors,
+    colorGroups,
+    fills: typeof snapshot.fills === 'string' ? snapshot.fills : '',
+    borders: Array.isArray(snapshot.borders) ? snapshot.borders : [],
+    frames: Array.isArray(snapshot.frames) ? snapshot.frames : [],
+    clues: snapshot.clues || card.clues || null,
+    borderColor: snapshot.borderColor || card.borderColor || '',
+    title: card.title || snapshot.title || 'MaEw · 当前盘面',
+    subtitle: card.subtitle || snapshot.subtitle || '',
+    savedAt: now,
+  }
+}
+
+function restoreBacktrackEntry(entry, opts) {
+  const snapshot = entry.snapshot
+  const card = snapshotToCard(snapshot)
+  if (!card) return { error: 'cannot convert snapshot to a card' }
+  if (!ensureDir(STATE_DIR)) return { error: 'cannot create state directory' }
+  const now = new Date().toISOString()
+  const previousSidebar = readJson(SIDEBAR_FILE)
+  const previous = previousSidebar && previousSidebar.state
+    ? {
+        stateId: String(previousSidebar.state.stateId || ''),
+        at: typeof previousSidebar.at === 'string' ? previousSidebar.at : '',
+        summary: String(previousSidebar.state.summary || ''),
+      }
+    : null
+  const liveState = buildLiveStateFromSnapshot(snapshot, card, now)
+  const sessionIds = []
+  if (opts && opts.session) sessionIds.push(String(opts.session))
+  if (previousSidebar && typeof previousSidebar.sessionId === 'string' && previousSidebar.sessionId !== '') sessionIds.push(previousSidebar.sessionId)
+  const uniqueSessions = [...new Set(sessionIds.filter(Boolean))]
+  const primarySession = uniqueSessions[0] || 'sidebar'
+  try {
+    for (const sessionId of uniqueSessions) {
+      const file = sidebarFileFor(sessionId)
+      if (file) writeFileSync(file, JSON.stringify({ sessionId, at: now, state: liveState }, null, 2) + '\n')
+    }
+    writeFileSync(SIDEBAR_FILE, JSON.stringify({ sessionId: primarySession, at: now, state: liveState }, null, 2) + '\n')
+    writeFileSync(CURRENT_CARD_FILE, JSON.stringify({ updatedAt: now, card }, null, 2) + '\n')
+    writeFileSync(BACKTRACK_FILE, JSON.stringify({
+      at: now,
+      ref: entry.ref,
+      stateId: entry.stateId,
+      purpose: entry.purpose,
+      previous,
+      summary: snapshot.summary || '',
+    }, null, 2) + '\n')
+  } catch (error) {
+    return { error: 'cannot restore snapshot: ' + String(error && error.message ? error.message : error) }
+  }
+  return { at: now, previous, sessionIds: uniqueSessions, cardUpdated: true, sidebarUpdated: true }
+}
+
+function backtrackAction(args, session) {
+  const dryRun = !!(args && (args.dryRun === true || args.dryRun === 'true' || args.dryRun === '1' || args.dryRun === 1))
+  const wantedId = args && args.id !== undefined && args.id !== null ? String(args.id).trim() : ''
+  let chosen = null
+  const skipped = []
+  let scanned = 0
+  if (wantedId !== '') {
+    const stateId = normalizeStateId(wantedId)
+    if (!stateId) return { ok: false, error: 'pass id = 8-hex stateId or a tag such as @MaEw#1a2b3c4d:record' }
+    const snapshot = loadSnapshot(stateId)
+    if (!snapshot) return { ok: false, error: 'snapshot ' + stateId + ' not found; cannot restore' }
+    const entries = backtrackEntries()
+    chosen = entries.find((entry) => entry.stateId === stateId) || null
+    if (!chosen) {
+      const purpose = BACKTRACK_PURPOSES.indexOf(snapshot.purpose) >= 0
+        ? snapshot.purpose
+        : (Array.isArray(snapshot.purposes) ? (snapshot.purposes.find((p) => BACKTRACK_PURPOSES.indexOf(p) >= 0) || 'record') : 'record')
+      const at = snapshot.receivedAt || snapshot.savedAt || ''
+      chosen = {
+        stateId,
+        purpose,
+        ref: snapshot.ref || ('@' + (snapshot.puzzle || 'MaEw') + '#' + stateId + ':' + purpose),
+        at,
+        time: Date.parse(at) || 0,
+        snapshot,
+        source: 'snapshot',
+      }
+    }
+    scanned = 1
+    const verdict = validateSnapshot(chosen.snapshot)
+    if (!verdict.ok) {
+      return {
+        ok: false,
+        error: 'snapshot ' + chosen.ref + ' has errors; not restored',
+        stateId: chosen.stateId,
+        ref: chosen.ref,
+        errors: verdict.errors,
+      }
+    }
+  } else {
+    const entries = backtrackEntries()
+    for (const entry of entries) {
+      scanned += 1
+      const verdict = validateSnapshot(entry.snapshot)
+      if (verdict.ok) { chosen = entry; break }
+      skipped.push({
+        stateId: entry.stateId,
+        ref: entry.ref,
+        purpose: entry.purpose,
+        at: entry.at,
+        errors: verdict.errors.slice(0, 16),
+      })
+    }
+    if (!chosen) {
+      if (entries.length === 0) return { ok: false, error: 'no record/analyze/hint snapshots found' }
+      return {
+        ok: false,
+        error: 'no error-free snapshot found among ' + entries.length + ' tag snapshot(s)',
+        scanned,
+        skipped,
+      }
+    }
+  }
+  const summary = backtrackSummary(chosen)
+  if (dryRun) return { ok: true, dryRun: true, restored: summary, skipped, scanned }
+  const result = restoreBacktrackEntry(chosen, { session })
+  if (result.error) return { ok: false, error: result.error, skipped, scanned }
+  return {
+    ok: true,
+    dryRun: false,
+    restored: Object.assign({}, summary, { restoredAt: result.at }),
+    skipped,
+    scanned,
+    previous: result.previous,
+    note: '已写回 current-card.json 与右侧栏 live state（sidebar.json / 按会话）；请刷新页面让右侧栏重新载入；已打开的旧页面可能继续心跳旧状态，刷新后即以恢复的盘面为准。',
+  }
+}
+
 function validSnapshot(raw, stateId, purpose) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'missing snapshot'
   if (String(raw.stateId || '') !== stateId) return 'snapshot.stateId does not match'
@@ -420,6 +926,17 @@ export function apply(ctx) {
         }
         return
       }
+      if (pathname === PREFIX + '/backtrack' && req.method === 'POST') {
+        if (!sameOrigin(req)) { sendJson(res, 403, { ok: false, error: 'cross-origin' }); return }
+        try {
+          const body = JSON.parse(await readBody(req) || '{}')
+          const result = backtrackAction(body, typeof body.sessionId === 'string' ? body.sessionId : undefined)
+          sendJson(res, result.ok ? 200 : 400, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
+        }
+        return
+      }
       if (pathname === PREFIX + '/health' && req.method === 'GET') {
         const latest = loadLatest()
         const current = loadCurrentCard()
@@ -452,12 +969,14 @@ export function apply(ctx) {
       + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. '
       + 'With NO card tag (e.g. the user asks about their current board / where stuck), call action "sidebar" first for the live marks auto-synced from the right-sidebar editor; if absent ask them to open the right-sidebar tab "数独 · MaEw". '
       + 'Snapshots/sidebar states include values, candidates, colours, borders, clues, summary, edited/originalTag. '
-      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), history (last N clicks), status. '
-      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, current-card.json.',
+      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), history (last N clicks), status, '
+      + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots newest-first, validates each for errors, restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
+      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, current-card.json, backtrack.json.',
     parameters: {
-      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | history | status' },
-      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @MaEw#<stateId>:<purpose>' },
+      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | history | status | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
+      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @MaEw#<stateId>:<purpose>. For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick' },
       limit: { type: 'string', description: 'For action=history: how many recent clicks to return (default 20, max 100)' },
+      dryRun: { type: 'string', description: 'For action=backtrack: set "true" to only report which snapshot would be restored and which newer tags were skipped (no writes)' },
     },
     output: {
       schema: { type: 'string' },
@@ -481,7 +1000,14 @@ export function apply(ctx) {
             currentCardSource: current.source,
             currentCardUpdatedAt: current.updatedAt || '',
             sidebar: sidebarStatus(),
+            lastBacktrack: (() => {
+              const record = readJson(BACKTRACK_FILE)
+              return record ? { at: String(record.at || ''), stateId: String(record.stateId || ''), ref: String(record.ref || '') } : null
+            })(),
           })
+        }
+        if (action === 'backtrack' || action === 'rollback' || action === 'restore') {
+          return JSON.stringify(backtrackAction(args, session))
         }
         if (action === 'sidebar' || action === 'live') {
           const record = loadSidebar(session)
@@ -516,7 +1042,7 @@ export function apply(ctx) {
           const limit = Number.isFinite(raw) && raw > 0 ? Math.min(100, Math.floor(raw)) : 20
           return JSON.stringify({ ok: true, history: loadHistory(limit) })
         }
-        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | history | status)' })
+        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | history | status | backtrack)' })
       } catch (error) {
         return JSON.stringify({ ok: false, error: String(error && error.message ? error.message : error) })
       }

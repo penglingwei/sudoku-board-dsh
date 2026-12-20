@@ -153,6 +153,7 @@ cd dsh/plugins/sudoku-board && npm test
 # 或分别：
 node test/run.mjs          # parse / editor 纯函数 / snapshot / 3 类 tag / 工具栏与元信息树 / 边框几何 / 错误回退
 node test/host.test.mjs    # /snapshot 路由、落盘、幂等 purposes、history、校验、工具、guide、health
+node test/backtrack.test.mjs  # 回溯：校验/自动选择/恢复 current-card+sidebar/显式 tag/dryRun/无好快照
 node test/lint.test.mjs    # 盘面文本 lint
 
 # 盘面文本 lint（默认无参数 = H 示例；可从仓库根用插件相对路径）
@@ -168,6 +169,22 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - **UI 检测器本轮覆盖**：布局/无横向溢出（760/420/360）、fills、20 网格线 + 外框、**边界方向/端点独立几何**、frames、数字/候选/提示文本与位置/颜色、元信息行（编号/状态/tag/三按钮/标题/无工具栏静息态）、**三类 tag 点击**（record/analyze/hint 各自 reference payload + 快照 POST + 反馈；纯文本兜底；插入失败；快照失败；3 秒清除）、**编辑交互**（点格聚焦 → 工具条在盘面下方、**选项行在功能页签上方** → **默认候选**（候选 1–9+清空）→ **Q/W/E/R 切填数/候选/颜色/边界（页签 `aria-keyshortcuts`/title 标注；输入框内按键不切）** → 默认候选 `3` 键盘/点击切换 → 填数模式键盘 `4`/点击 `5` → 颜色/边界 → 状态/tag 实时更新 → 记录 tag 快照含编辑 → 两步恢复原盘并清草稿）、**置顶交互**（2 张卡放在 620px 可滚动 transcript + 56px 假 topbar/whale 层 z2147482999：滚过最新盘面顶 → 仅最新卡在 body portal（z2147483000 > 顶栏层）显示可编辑浮层，压在顶栏上方；原盘/工具条隐藏；浮层底部 3 个直排 tag 按钮（无二级菜单）+ 缩放 `− 100% +`；whale 同款 34×34/10px/1px 边框/阴影/实心数独块图标按钮位于浮层精确右上角；点右上角图标 → 同位置同尺寸悬浮按钮（no-jump 断言）→ 拖到 (64,8) 覆盖顶栏 → 最上层命中、锚点持久化；点它展开（右上角按钮在顶栏上方可命中）；拖动盘面 (+120,+140) 与拖动按钮 (-60,+40) 都能移动浮层、拖动后 click 被抑制；**缩放按钮 115%/100%、滚轮 112%/100% 改变盘宽且右上角按钮不动**；**浮层内点 r5c1 → 工具条（10 选项、默认候选、选项在页签上）→ 点 candidate:4 → 已改/tag 更新 → 直点 记录 → 保存含候选 4 的 edited 快照、插入 `@MaEw#<id>:record`、反馈在浮层、全程不滚动不跳转**；滚回 → 浮层消失、卡片保留编辑；再滚过 → 按拖动位置重新置顶且编辑保留；收起/展开在拖动后的位置仍同一按钮不跳；滚回取消；右侧栏激活标记存在时浮层/悬浮按钮保持关闭、清标记后恢复置顶）、**桌面置顶交互**（`Emulation 1400×900`：默认盘面 520–640px 且不出视口、压在顶栏上方；拖动按钮 (-90,+60) 移动且 click 抑制；收起/展开按钮同位置；缩放 115%/100% 按钮固定；浮层内键盘 `4` = 点 candidate:4、直点 记录不跳转）、**右侧栏交互**（`SidebarBoard` 在 760/420/360 宽侧栏内加载 seed 卡 → 同一 `BoardCard`、`data-sb-pin-eligible="false"`、**工具条常驻**（未选格也直接显示 10 个候选选项，无提示态；数字/候选/颜色/边界按钮始终可见）→ **卡片铺满侧栏、棋盘按宽度/剩余高度自适应铺满且不溢出**（760 竖向铺满、420/360 横向铺满）→ **选格前后与 digit/color/border/candidate 切换时工具条高度、棋盘绘制尺寸不变**；手机选项网格断言（40px 高、≥44px 宽、2 行、5/6/2 列、全部落在 86px 选项区内）；；**topbar 隐藏 @tag（DOM 无 `[data-sb-tag-value]`、meta 文本无 `@MaEw#`）、单行无空行；按钮 760 大号 32px / 420/360 紧凑 24px；tag 反馈在固定 note 行显示（`[data-sb-tag-feedback]` 不在 meta 内，note 非空）；选格/记录/点外后顶栏高度与棋盘尺寸不变；`blankBlocks` 排版审计为 0**；760 大号按钮 (36/32/32) vs 420/360 紧凑 (28/26)；点 `r5c1` 候选 4、涂 purple → 每次编辑 POST `purpose:'live'` → 记录 tag 快照+reference → 点击侧栏外工具条仍在、选中清除；侧栏可见写 `sidebar-active` 标记 → 滚侧栏/滚动不出现置顶浮层；失败状态错误+重试恢复）、页面异常。
 - **本轮实跑**：`npm test`（`test/run.mjs` + `test/host.test.mjs` + `test/lint.test.mjs`）全过；`lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose` 0 error/0 warning；`ui-check` `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks` + 2 张 `interactive-toolbar-*.png` + 2 张 `pinned-board-*.png` + 2 张 `pinned-board-mini-*.png` + 1 张 `pinned-board-edit-420.png` + 2 张 `sidebar-board-760/420.png`；`--self-test` 18/18。截图在 `artifacts/ui-card/`。
 - **未验证/边界**：真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、右侧栏 slot 实际宽度/高度与真实 `fetch` 路由（本环境无法控制用户页面做真实点击；已由真实 React 19 + Chrome harness 与 fake DSH services 覆盖组件/侧栏/置顶/快照/插入参数，真实 Host 路由/侧栏落盘/sidebar 工具以 fake req/res 单测 + DSH `set_plugin` applied 验证）；刷新页面后请打开右侧栏「数独 · MaEw」确认同款编辑器出现，并依次点一下盘面格、切 4 个工具、点三次 tag 确认。
+
+## 回溯（backtrack，2026-12-20 新增）
+
+- **触发**：用户说「回到之前没错误的盘面 / 回溯 / 回到上一个正确的盘面 / 退回到没出错的时候」→ 调 `sudoku_board({"action":"backtrack"})`（别名 `rollback`、`restore`）；若消息带明确 tag 并要求回到那个盘面（如 `@MaEw#7678caad:record 能回到这个盘面吗`）→ 传 `id`（整段 tag 或 8 位 stateId）。`dryRun:"true"` 只预览选择与跳过原因，不写文件。`sudoku-board:guide` 已写入该触发规则；只有用户明确要求回溯时才执行。
+- **选择**：Host 扫 `history.jsonl`（每次 `record/analyze/hint` tag 点击都记录，镜像聊天里的 tag）与 `snapshots/`（兜底未进 history 的快照），按时间**从新到旧**逐个校验；取**最近的没错误**快照。只有 `record|analyze|hint` 类型参与。
+- **校验（不读答案）**：`reference/MaEw.json` 只提供区域划分与 40 条提示（不含解）。错误项：
+  1. 填入值不是 1–9；行/列/区域重复数字；
+  2. 颜色组跨规范区域、超过 9 格、组内重复填数；
+  3. 边界不是相邻格、位于同一规范区域内部（非规范边界）、位于同一颜色组内部；
+  4. 候选：已填格仍有候选、非 1–9/重复、含同行/列/区/同色组已填数字（失效候选）；
+  5. 提示：已填满的首段/第二累计段和值不符；未填满时用该行/列可用数字上下界判断「范围矛盾 / 可用数字不足」。
+  其它题面没有 reference 时退化为通用检查（行列重复、候选同行列/同色冲突、颜色组 >9/重复、边界同色内）。已知历史快照分类：无错误 `7678caad、bfe04edf、262cd200、377b9b8d、6fe0888e、884f3abf`；有错误 `f47abeac、24062196、b45b9356、1ca7d3e4、240e6f7c、bb1f99ec、41a03df8`（如 `r2c3=2/r8c3=2` 同列重复、绿色组把 B+D 跨区合并 12 格、重复 8、失效候选、非规范边界等）。
+- **恢复动作**：把选中快照转为卡片写 `current-card.json`（保留其 values/candidates/fills/borders/clues/colors/副标题），并写右侧栏 live state 到 `sidebar.json` + `sidebar-<sessionId>.json`（`purpose:"live"`、`originalTag` = 选中 tag、`edited:false`、`valuesText` 81 位、`colorGroups`），再写 `backtrack.json`（最近一次回溯的 ref/stateId/previous/summary）。**不改** `history.jsonl`/`latest.json`/原快照文件，不新增 tag。旧页面仍开着时它的心跳可能继续写旧 `sidebar.json`；刷新页面后侧栏从 `current-card.json` 载入恢复盘面（`current-card.updatedAt` 新于 `latest.json`，所以即使最新 tag 是坏的也不影响）。
+- **工具返回**：`{ok, dryRun, restored:{stateId, ref, tag, purpose, at, summary, filled, candidateCells, candidateDigits, colorCells, borders, restoredAt?}, skipped:[{stateId, ref, purpose, at, errors:[...]}], scanned, previous?, note?}`；显式 `id` 有错时 `{ok:false, error:'snapshot ... has errors; not restored', errors}` 且不写盘；无可用快照/全有错时 `{ok:false, error, skipped}` 且不写盘。`status` 增加 `lastBacktrack`。
+- **HTTP**：`POST /sudoku-board/backtrack`（same-origin；body `{id?, dryRun?, sessionId?}`）与工具同逻辑；`GET /sudoku-board/health` 不变。
+- **测试**：`node test/backtrack.test.mjs`（已加入 `npm test`）：真实 fixture `test/fixtures/base-12.json`（`7678caad`）走通 card↔stateId 哈希往返；dryRun 不写盘；新坏快照（重复值/颜色跨区/失效候选/非规范边界/提示冲突）全部跳过并报错；新好快照胜出；显式指定旧好快照/坏快照；无好快照失败不改盘；HTTP 路由；guide/tool 文案。`npm test` 现为 client + host + backtrack + lint 四个文件。
 
 ## 限制
 
