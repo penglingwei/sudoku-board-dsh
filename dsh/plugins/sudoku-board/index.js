@@ -12,8 +12,10 @@
  *   latest.json                the most recent snapshot
  *   history.jsonl              append-only log of tag clicks
  *
- * It also registers the read-only `sudoku_board` tool and a system-prompt
- * guide so a tag like `@MaEw#1a2b3c4d:analyze` resolves to the right board.
+ * It also registers the `sudoku_board` tool (read snapshots/live references and
+ * apply vibe ops) and a system-prompt guide so a tag like `@MaEw#1a2b3c4d:analyze`
+ * resolves to the right board, and a selection quote `[cells@Mefr#stateId]` resolves
+ * to the exact board + selection saved by the card.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
