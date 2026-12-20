@@ -1618,7 +1618,7 @@ function checkInteraction(expected, snapshot, interaction) {
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
     ['h', interaction.modeKeyH, 'highlight', 10],
-    ['l', interaction.modeKeyL, 'link', 10],
+    ['l', interaction.modeKeyL, 'link', 4],
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
   ]
   for (const [key, got, tool, opts] of modeKeys) {

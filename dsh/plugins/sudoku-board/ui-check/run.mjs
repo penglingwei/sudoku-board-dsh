@@ -2347,6 +2347,30 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic given lock: clicking/keys cannot alter or clear a given', errs.length === 0, 'tag unchanged; r1c1=5; no candidate on given', errs)
   }
 
+  // auto-highlight: selecting an already-filled digit (given 5 at r1c1) highlights
+  // every 5 with no tool switch; selecting an empty cell clears it.
+  const autoHlGiven = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      candidates: [...svg.querySelectorAll('[data-sb-highlight="candidate"]')].map((el) => el.getAttribute('data-sb-highlight-cell')),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => el.getAttribute('data-sb-highlight-digit')))],
+      pressed: (tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null)?.getAttribute('data-sb-option') || null,
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+    };
+  })()`)
+  await clickCell('r1c2', 'figure'); await sleep2(160)
+  const autoHlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length } })()`)
+  {
+    const errs = []
+    classicAssert(errs, autoHlGiven.activeTab === 'candidate' && autoHlGiven.pressed === null, 'auto-highlight does not switch tools or press a 高亮 digit button, got ' + JSON.stringify(autoHlGiven))
+    classicAssert(errs, JSON.stringify(autoHlGiven.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']), 'selecting given r1c1=5 auto-highlights all 3 placed 5s, got ' + JSON.stringify(autoHlGiven.values))
+    classicAssert(errs, autoHlGiven.rings === 3 && JSON.stringify(autoHlGiven.digits) === JSON.stringify(['5']), '3 value rings, all highlight nodes digit 5, got ' + JSON.stringify(autoHlGiven))
+    classicAssert(errs, autoHlCleared.highlights === 0 && autoHlCleared.rings === 0, 'selecting empty r1c2 clears the auto-highlight, got ' + JSON.stringify(autoHlCleared))
+    add('classic 自动高亮: selecting filled r1c1=5 auto-highlights all 3 fives in 候选 mode; selecting empty r1c2 clears it', errs.length === 0, 'values r1c1/r3c8/r9c6; rings 3; no pressed highlight option; cleared on empty', errs)
+  }
+
   // click empty r1c2 → candidates, then q → fill 4
   await clickCell('r1c2', 'figure')
   st = await readState('figure')
@@ -2376,7 +2400,9 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic keyboard: Q switches candidate → 填数', errs.length === 0, 'active digit; 6 tabs', errs)
   }
   await clickSel('[data-sb-option="digit:4"]', 'figure')
+  await sleep2(120)
   st = await readState('figure')
+  const autoHlUser = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(), candidates: [...svg.querySelectorAll('[data-sb-highlight="candidate"]')].map((el) => el.getAttribute('data-sb-highlight-cell')), rings: svg.querySelectorAll('[data-sb-highlight-ring]').length, digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => el.getAttribute('data-sb-highlight-digit')))] } })()`)
   {
     const errs = []
     const val = st && st.values.find((v) => v[0] === 'r1c2')
@@ -2386,7 +2412,8 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && /r1c2 · = 4/.test(st.selected || ''), 'selected text shows = 4, got ' + JSON.stringify(st && st.selected))
     classicAssert(errs, st && st.tag !== tagAfterCand, 'tag changed after fill')
     classicAssert(errs, st && st.givens.length === 23 && st.values.length === 24, '23 givens + 1 user fill')
-    add('classic fill: digit 4 into r1c2 updates value/tag, keeps givens', errs.length === 0, 'values 24 (23 given + r1c2=4); candidates cleared', errs)
+    classicAssert(errs, JSON.stringify(autoHlUser.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']) && autoHlUser.rings === 4 && JSON.stringify(autoHlUser.digits) === JSON.stringify(['4']), 'selecting the just-filled r1c2=4 auto-highlights all four 4s, got ' + JSON.stringify(autoHlUser))
+    add('classic fill: digit 4 into r1c2 updates value/tag, keeps givens; auto-highlights 4s', errs.length === 0, 'values 24 (23 given + r1c2=4); candidates cleared; auto highlight values 4/rings 4', errs)
   }
   const tagAfterFill = st ? st.tag : null
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-edit-760.png')))
@@ -2523,47 +2550,82 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 高亮: 0 clears highlight nodes without leaving the tool', errs.length === 0, '0 highlight paths/rings; active highlight', errs)
   }
 
-  // 链: candidates r2c1/r2c2/r2c4:4 + r3c3:4 (row2/box1 each have 3 → weak) and r3c1/r3c2:7 (strong, 2 in row3/box1)
+  // 链: candidate-glyph endpoints. r1c4 gets {3,6} (bivalue → auto/strong); r2c1/r2c2/r2c4:4
+  // (3 in row2/box1 → weak); r3c1/r3c2:7 (2 in row3/box1 → conjugate strong).
   await pressKey('w')
   await clickCell('r2c2', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
   await clickCell('r2c4', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
   await clickCell('r3c3', 'figure'); await clickSel('[data-sb-option="candidate:4"]', 'figure')
   await clickCell('r3c1', 'figure'); await clickSel('[data-sb-option="candidate:7"]', 'figure')
   await clickCell('r3c2', 'figure'); await clickSel('[data-sb-option="candidate:7"]', 'figure')
-  await sleep2(160)
-  await pressKey('l')
-  await pressKey('7')
-  await clickCell('r3c1', 'figure'); await clickCell('r3c2', 'figure')
-  await sleep2(150)
-  const strongLinkInfo = await evalAsync(cdp, `(() => {
-    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+  await clickCell('r1c4', 'figure'); await clickSel('[data-sb-option="candidate:3"]', 'figure'); await clickSel('[data-sb-option="candidate:6"]', 'figure')
+  await sleep2(180)
+  await pressKey('l'); await sleep2(140)
+  const linkStart = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const hits = [...document.querySelectorAll('figure [data-sb-candidate-hit]')]; return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? [...tb.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')) : [], hits: hits.length, r1c4cands: ['3', '6'].filter((d) => hits.some((el) => el.getAttribute('data-sb-candidate-hit') === 'r1c4:' + d)) } })()`)
+  // 1) auto + bivalue: click r1c4:3 then r1c4:6 → strong (different digits, same cell, 2 candidates)
+  await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c4:6"]', 'figure'); await sleep2(170)
+  const autoLinkInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
     const ls = [...svg.querySelectorAll('[data-sb-link]')];
-    const src = svg.querySelector('[data-sb-link-source]');
-    return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, pressed: (tb ? tb.querySelector('[data-sb-option="link:7"]') : null)?.getAttribute('aria-pressed') || null, links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray') })), source: src ? src.getAttribute('data-sb-link-source') : null, dots: svg.querySelectorAll('[data-sb-link-dot]').length };
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+      pressed: [...(tb ? tb.querySelectorAll('[data-sb-option^="linkkind:"]') : [])].filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.getAttribute('data-sb-option')),
+      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width') })),
+      source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null,
+      dots: svg.querySelectorAll('[data-sb-link-dot]').length,
+      feedback: fb ? fb.textContent : null,
+    };
   })()`)
   {
     const errs = []
-    classicAssert(errs, strongLinkInfo.activeTab === 'link' && strongLinkInfo.options === 10 && strongLinkInfo.pressed === 'true', 'L + 7 switches to 链 with 10 options, got ' + JSON.stringify(strongLinkInfo))
-    classicAssert(errs, strongLinkInfo.links.length === 1 && strongLinkInfo.links[0].kind === 'strong' && strongLinkInfo.links[0].from === 'r3c1:7' && strongLinkInfo.links[0].to === 'r3c2:7', 'first link r3c1:7–r3c2:7 is strong (conjugate in row 3/box 1), got ' + JSON.stringify(strongLinkInfo.links))
-    classicAssert(errs, !strongLinkInfo.links[0].dash && strongLinkInfo.source === 'r3c2:7' && strongLinkInfo.dots === 2, 'strong link solid, source ring on r3c2:7, 2 endpoint dots, got ' + JSON.stringify(strongLinkInfo))
-    add('classic 链: L + 7, r3c1→r3c2 makes a solid STRONG link (conjugate pair), source ring + dots', errs.length === 0, '1 strong link r3c1:7–r3c2:7; solid; source r3c2:7; 2 dots', errs)
+    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 清除 buttons, got ' + JSON.stringify(linkStart))
+    classicAssert(errs, linkStart.hits >= 7 && JSON.stringify(linkStart.r1c4cands) === JSON.stringify(['3', '6']), 'candidate hit targets available for link endpoints (incl. r1c4:3/6), got ' + JSON.stringify(linkStart))
+    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 4 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 4 options, got ' + JSON.stringify(autoLinkInfo))
+    classicAssert(errs, autoLinkInfo.links.length === 1 && autoLinkInfo.links[0].kind === 'strong' && autoLinkInfo.links[0].from === 'r1c4:3' && autoLinkInfo.links[0].to === 'r1c4:6' && autoLinkInfo.links[0].dash === null, 'auto: bivalue same-cell r1c4:3–r1c4:6 is a solid STRONG link (different digits), got ' + JSON.stringify(autoLinkInfo.links))
+    classicAssert(errs, autoLinkInfo.links[0].stroke === '#0b4fbd' && autoLinkInfo.links[0].width === '3.2' && autoLinkInfo.source === 'r1c4:6' && autoLinkInfo.dots === 2, 'strong link blue/thick, source ring on r1c4:6, 2 dots, got ' + JSON.stringify(autoLinkInfo))
+    classicAssert(errs, /强链/.test(autoLinkInfo.feedback || '') && /自动/.test(autoLinkInfo.feedback || ''), 'feedback announces 强链/自动, got ' + JSON.stringify(autoLinkInfo.feedback))
+    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell)', errs.length === 0, '4 buttons (强链/弱链/自动/清除); auto pressed; 1 strong r1c4:3–r1c4:6; blue 3.2; source r1c4:6; feedback 强链/自动', errs)
   }
-  await pressKey('4')
-  await clickCell('r2c1', 'figure'); await clickCell('r2c2', 'figure')
-  await sleep2(150)
-  const weakLinkInfo = await evalAsync(cdp, `(() => {
-    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+  // 2) explicit 弱链: click r2c1:4 (unrelated → moves source) then r2c2:4 → dashed WEAK
+  await clickSel('[data-sb-option="linkkind:weak"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await clickSel('[data-sb-candidate-hit="r2c2:4"]', 'figure'); await sleep2(170)
+  // 3) explicit 强链: click r3c1:7 (unrelated → moves source) then r3c2:7 → solid STRONG conjugate
+  await clickSel('[data-sb-option="linkkind:strong"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r3c1:7"]', 'figure'); await clickSel('[data-sb-candidate-hit="r3c2:7"]', 'figure'); await sleep2(170)
+  const manualLinkInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
     const ls = [...svg.querySelectorAll('[data-sb-link]')];
-    return { links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke') })), source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null };
+    return {
+      pressed: [...(tb ? tb.querySelectorAll('[data-sb-option^="linkkind:"]') : [])].filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.getAttribute('data-sb-option')),
+      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width') })),
+      source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null,
+    };
   })()`)
+  await sleep2(120)
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-links-760.png')))
   {
     const errs = []
-    classicAssert(errs, weakLinkInfo.links.length === 2, 'second link added, got ' + JSON.stringify(weakLinkInfo.links))
-    const weak = weakLinkInfo.links.find((l) => l.from === 'r2c1:4' && l.to === 'r2c2:4')
-    classicAssert(errs, weak && weak.kind === 'weak' && weak.dash, 'r2c1:4–r2c2:4 is WEAK (3 candidate 4s in row 2/box 1) and dashed, got ' + JSON.stringify(weak))
-    classicAssert(errs, weakLinkInfo.source === 'r2c2:4', 'chain source advances to r2c2:4')
-    add('classic 链: 4 then r2c1→r2c2 makes a dashed WEAK link; chain source advances', errs.length === 0, '2 links (1 strong, 1 weak r2c1:4–r2c2:4); dashed; source r2c2:4', errs)
+    classicAssert(errs, manualLinkInfo.links.length === 3, 'three links after weak + strong additions, got ' + JSON.stringify(manualLinkInfo.links))
+    const weak = manualLinkInfo.links.find((l) => l.from === 'r2c1:4' && l.to === 'r2c2:4')
+    classicAssert(errs, weak && weak.kind === 'weak' && weak.dash && weak.stroke === '#c7771b' && weak.width === '2.3', 'explicit 弱链 r2c1:4–r2c2:4 is dashed orange (2.3), got ' + JSON.stringify(weak))
+    const strong = manualLinkInfo.links.find((l) => l.from === 'r3c1:7' && l.to === 'r3c2:7')
+    classicAssert(errs, strong && strong.kind === 'strong' && !strong.dash && strong.stroke === '#0b4fbd' && strong.width === '3.2', 'explicit 强链 r3c1:7–r3c2:7 is solid blue thick, got ' + JSON.stringify(strong))
+    classicAssert(errs, JSON.stringify(manualLinkInfo.pressed) === JSON.stringify(['linkkind:strong']) && manualLinkInfo.source === 'r3c2:7', '强链 button active, source ring on r3c2:7, got ' + JSON.stringify(manualLinkInfo))
+    add('classic 链: 手动 弱链/强链 — 弱链 dashed orange, 强链 solid blue; explicit buttons pressed; 3 links; source advances', errs.length === 0, '3 links (strong bivalue, weak same-digit, strong conjugate); weak dashed 2.3 #c7771b; strong solid 3.2 #0b4fbd; source r3c2:7', errs)
+  }
+  // 4) explicit 强链 on a non-conjugate pair is rejected with an explanation (no new link)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await clickSel('[data-sb-candidate-hit="r2c4:4"]', 'figure'); await sleep2(170)
+  const badStrongInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const fb = fig.querySelector('[data-sb-tag-feedback]'); const src = svg.querySelector('[data-sb-link-source]');
+    return { links: svg.querySelectorAll('[data-sb-link]').length, source: src ? src.getAttribute('data-sb-link-source') : null, feedback: fb ? fb.textContent : null };
+  })()`)
+  {
+    const errs = []
+    classicAssert(errs, badStrongInfo.links === 3, 'invalid 强链 adds no link (still 3), got ' + JSON.stringify(badStrongInfo))
+    classicAssert(errs, /不是强链/.test(badStrongInfo.feedback || '') && /3 个候选位置/.test(badStrongInfo.feedback || ''), 'feedback explains why r2c1:4–r2c4:4 is not a strong link, got ' + JSON.stringify(badStrongInfo.feedback))
+    classicAssert(errs, badStrongInfo.source === 'r2c1:4', 'source stays on r2c1:4 after a rejected strong link, got ' + JSON.stringify(badStrongInfo.source))
+    add('classic 链: 强链判定 — r2c1:4–r2c4:4 rejected (3 candidate 4s in row 2), no link added, feedback explains', errs.length === 0, 'links 3; source r2c1:4; feedback 不是强链/3 个候选位置', errs)
   }
   await pressKey('0')
   await sleep2(150)
@@ -2598,7 +2660,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, candColorStart.activeTab === 'candcolor' && candColorStart.options === 10 && candColorStart.hits >= 5 && candColorStart.pressed === 'true', 'K opens 候选色: 9 swatches + 清除, candidate hit targets, blue brush active, got ' + JSON.stringify(candColorStart))
     classicAssert(errs, hitPoint && hitPoint.topHit === 'r2c1:4', 'real hit-test at candidate centre lands on the r2c1:4 hit target, got ' + JSON.stringify(hitPoint))
     classicAssert(errs, ccBlue.fill === '#1d4ed8' && ccBlue.color === 'blue' && ccBlue.weight === '800', 'tapping r2c1:4 with blue brush paints the candidate blue (#1d4ed8, bold), got ' + JSON.stringify(ccBlue))
-    classicAssert(errs, ccBlue.selected === 'r2c2', 'colour-tapping a candidate does not change the selected cell (stays r2c2), got ' + JSON.stringify(ccBlue.selected))
+    classicAssert(errs, ccBlue.selected === 'r1c4', 'colour-tapping a candidate does not change the selected cell (stays r1c4), got ' + JSON.stringify(ccBlue.selected))
     classicAssert(errs, ccRed.fill === '#b91c1c' && ccRed.color === 'red', 'red brush recolours the candidate to #b91c1c, got ' + JSON.stringify(ccRed))
     classicAssert(errs, ccOff.color === null, 'tapping the same colour removes the candidate colour, got ' + JSON.stringify(ccOff))
     add('classic 候选色: K → tap candidate paints blue/red, same colour toggles off, accent glyph bold', errs.length === 0, '10 options; blue #1d4ed8; red #b91c1c; toggle off; repainted blue', errs)
@@ -2645,6 +2707,24 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 selects 3-cell rectangle → toggle off', errs.length === 0, 'selected 2; both #89d4ac; drag 3 cells; pressed false', errs)
   }
   await pressKey('Escape'); await sleep2(120)
+  // auto-clean: filling r3c3=7 removes candidate 7 from its row/box peers (r3c1:7, r3c2:7)
+  // and candidate 4 from the filled cell; unrelated candidate 4s (r2c1/r2c2/r2c4, r1c4:3/6) stay.
+  await pressKey('q'); await sleep2(100)
+  await clickCell('r3c3', 'figure'); await pressKey('7'); await sleep2(180)
+  const autoCleanInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+    const cands = [...svg.querySelectorAll('[data-sb-candidate]')].map((el) => el.getAttribute('data-sb-candidate'));
+    const val = svg.querySelector('[data-sb-value="r3c3"]');
+    return { cands, value: val ? val.textContent : null, tag: (fig.querySelector('[data-sb-tag-value]') || {}).textContent || null };
+  })()`)
+  {
+    const errs = []
+    classicAssert(errs, autoCleanInfo.value === '7', 'r3c3 filled with 7, got ' + JSON.stringify(autoCleanInfo.value))
+    classicAssert(errs, autoCleanInfo.cands.indexOf('r3c1:7') < 0 && autoCleanInfo.cands.indexOf('r3c2:7') < 0, 'auto-clean removes candidate 7 from row3/box1 peers r3c1, r3c2; remaining ' + JSON.stringify(autoCleanInfo.cands.filter((c) => c.endsWith(':7'))))
+    classicAssert(errs, autoCleanInfo.cands.indexOf('r3c3:4') < 0, 'auto-clean removes candidate 4 from the filled cell')
+    classicAssert(errs, ['r2c1:4', 'r2c2:4', 'r2c4:4', 'r1c4:3', 'r1c4:6'].every((c) => autoCleanInfo.cands.indexOf(c) >= 0), 'unrelated candidates r2c1/r2c2/r2c4:4 and r1c4:3/6 survive auto-clean, got ' + JSON.stringify(autoCleanInfo.cands))
+    add('classic 自动消候选: filling r3c3=7 removes 7 from r3c1/r3c2 (row3/box1) + 4 from r3c3; unrelated candidates survive', errs.length === 0, 'r3c3=7; r3c1:7/r3c2:7/r3c3:4 gone; r2c1:4/r2c2:4/r2c4:4/r1c4:3/r1c4:6 remain', errs)
+  }
 
   // two-step reset returns to the givens-only base
   await clickSel('[data-sb-reset]', 'figure')

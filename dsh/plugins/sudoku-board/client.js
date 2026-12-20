@@ -647,19 +647,32 @@ window.__ModuleLoader__.load({
         const from = item.from && typeof item.from === 'object' ? item.from : {}
         const to = item.to && typeof item.to === 'object' ? item.to : {}
         if (typeof from.cell !== 'string' || typeof to.cell !== 'string' || !cellFromKey(from.cell) || !cellFromKey(to.cell)) return
-        if (from.cell === to.cell) return
-        const digit = Number(from.digit)
-        if (!Number.isInteger(digit) || digit < 1 || digit > 9 || Number(to.digit) !== digit) return
+        const fromDigit = Number(from.digit)
+        const toDigit = Number(to.digit)
+        if (!Number.isInteger(fromDigit) || fromDigit < 1 || fromDigit > 9 || !Number.isInteger(toDigit) || toDigit < 1 || toDigit > 9) return
+        // Valid link shapes: same cell + different digits (bivalue/cell weak-or-strong),
+        // or different cells + same digit (peers/conjugate). Anything else is dropped.
+        if (from.cell === to.cell) { if (fromDigit === toDigit) return } else if (fromDigit !== toDigit) return
         const kind = item.kind === 'strong' ? 'strong' : item.kind === 'weak' ? 'weak' : ''
         if (!kind) return
-        const a = from.cell < to.cell ? from.cell : to.cell
-        const b = from.cell < to.cell ? to.cell : from.cell
-        const key = a + '|' + b + ':' + String(digit)
+        const idA = from.cell + ':' + String(fromDigit)
+        const idB = to.cell + ':' + String(toDigit)
+        const key = idA < idB ? idA + '|' + idB : idB + '|' + idA
         if (seen.has(key)) return
         seen.add(key)
-        out.push({ from: { cell: a, digit }, to: { cell: b, digit }, kind })
+        out.push({ from: { cell: from.cell, digit: fromDigit }, to: { cell: to.cell, digit: toDigit }, kind })
       })
       return out.slice(0, 240)
+    }
+
+    function linkEndpointId(end) {
+      return String(end && end.cell) + ':' + String(Number(end && end.digit))
+    }
+
+    function linkPairKey(a, b) {
+      const ia = linkEndpointId(a)
+      const ib = linkEndpointId(b)
+      return ia < ib ? ia + '|' + ib : ib + '|' + ia
     }
 
     function cloneLinks(links) {
@@ -748,19 +761,28 @@ window.__ModuleLoader__.load({
       return out
     }
 
-    /** Same-digit link relation between two candidate cells: strong = conjugate pair in a shared unit, weak = just peers. */
+    /**
+     * Relation between two candidate endpoints:
+     * - same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
+     * - two cells, same digit: conjugate pair in a shared unit → strong; peers → weak.
+     * Returns { strong, weak, kind, ... } or { error } when they cannot be linked at all.
+     */
     function linkRelation(model, editor, from, to) {
-      const digit = Number(from && from.digit)
-      if (!from || !to || !cellFromKey(from.cell) || !cellFromKey(to.cell)) return { error: '链端点无效' }
-      if (!Number.isInteger(digit) || digit < 1 || digit > 9 || Number(to.digit) !== digit) return { error: '只能连接两个相同数字的候选' }
-      if (from.cell === to.cell) return { error: '同一格的链暂不支持；请连接两格同数字候选' }
-      for (const end of [from, to]) {
-        if (editor.values[end.cell] !== undefined) return { error: end.cell + ' 已填数字，不是候选' }
-        const cands = editor.candidates[end.cell] || []
-        if (cands.indexOf(digit) < 0) return { error: end.cell + ' 没有候选 ' + String(digit) }
+      const f = { cell: String(from && from.cell), digit: Number(from && from.digit) }
+      const t = { cell: String(to && to.cell), digit: Number(to && to.digit) }
+      if (!cellFromKey(f.cell) || !cellFromKey(t.cell) || !Number.isInteger(f.digit) || f.digit < 1 || f.digit > 9 || !Number.isInteger(t.digit) || t.digit < 1 || t.digit > 9) return { error: '链端点无效' }
+      for (const end of [f, t]) {
+        if (editor.values[end.cell] !== undefined) return { error: end.cell + ' 已填数字，不能作为链端点' }
+        if ((editor.candidates[end.cell] || []).indexOf(end.digit) < 0) return { error: end.cell + ' 没有候选 ' + String(end.digit) }
       }
-      const ia = cellIndexOf(from.cell)
-      const ib = cellIndexOf(to.cell)
+      if (f.cell === t.cell) {
+        if (f.digit === t.digit) return { error: '同一格需连接两个不同数字的候选' }
+        const count = (editor.candidates[f.cell] || []).length
+        return { strong: count === 2, weak: true, kind: count === 2 ? 'strong' : 'weak', sameCell: true, positions: count, candidateCount: count }
+      }
+      if (f.digit !== t.digit) return { error: '不同格的链只能连接相同数字的候选（同格双值格可连强链）' }
+      const ia = cellIndexOf(f.cell)
+      const ib = cellIndexOf(t.cell)
       const ra = Math.floor(ia / 9)
       const ca = ia % 9
       const rb = Math.floor(ib / 9)
@@ -773,36 +795,49 @@ window.__ModuleLoader__.load({
       const sameFill = fillA !== '' && fillA === fillB
       const sharesChaosGroup = model.variant !== 'classic' && sameFill
       const peers = sameRow || sameCol || (model.variant === 'classic' ? sameBox : sharesChaosGroup)
-      if (!peers) return { error: '这两格不同行/列/宫，不能连链' }
+      if (!peers) return { error: model.variant === 'classic' ? '这两格不在同行/列/宫，不能连链' : '这两格不在同行/列/同色区，不能连链' }
       const units = []
       if (sameRow) units.push(Array.from({ length: 9 }, (_, c) => cellKey(ra, c)))
       if (sameCol) units.push(Array.from({ length: 9 }, (_, r) => cellKey(r, ca)))
-      if (model.variant === 'classic' && sameBox) units.push(boxCellsOf(from.cell))
+      if (model.variant === 'classic' && sameBox) units.push(boxCellsOf(f.cell))
       if (model.variant !== 'classic' && sharesChaosGroup) {
         const group = []
         for (let i = 0; i < 81; i += 1) if ((editor.fills[i] || '') === fillA) group.push(cellKey(Math.floor(i / 9), i % 9))
-        if (group.length === 9) units.push(group)
+        units.push(group)
       }
       let strong = false
+      let positions = 0
       for (const unit of units) {
-        const positions = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(digit) >= 0)
-        if (positions.length === 2 && positions.indexOf(from.cell) >= 0 && positions.indexOf(to.cell) >= 0) { strong = true; break }
+        const list = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(f.digit) >= 0)
+        if (list.indexOf(f.cell) >= 0 && list.indexOf(t.cell) >= 0) {
+          positions = list.length
+          if (list.length === 2) { strong = true; break }
+        }
       }
-      return { kind: strong ? 'strong' : 'weak', digit }
+      if (!positions) positions = 3
+      return { strong, weak: true, kind: strong ? 'strong' : 'weak', sameCell: false, positions, digit: f.digit }
     }
 
-    /** Add a link pure transition (auto strong/weak); returns {editor} or {error}. */
-    function addEditorLink(editor, model, from, to) {
+    /** Add a link pure transition. requestedKind: 'auto' (default) | 'strong' | 'weak'. Returns {editor, link, kind} or {error}. */
+    function addEditorLink(editor, model, from, to, requestedKind) {
       const relation = linkRelation(model, editor, from, to)
       if (relation.error) return relation
-      const a = from.cell < to.cell ? from.cell : to.cell
-      const b = from.cell < to.cell ? to.cell : from.cell
+      const want = requestedKind === 'strong' || requestedKind === 'weak' ? requestedKind : 'auto'
+      if (want === 'strong' && !relation.strong) {
+        return {
+          error: relation.sameCell
+            ? '按当前候选不是强链：同一格需恰好 2 个候选（双值格），这格有 ' + String(relation.candidateCount) + ' 个候选；可改画弱链'
+            : '按当前候选不是强链：该数字在共享行/列/宫中有 ' + String(relation.positions) + ' 个候选位置（需恰好 2 个）；可改画弱链',
+        }
+      }
+      const kind = want === 'auto' ? relation.kind : want
+      const fromEnd = { cell: String(from.cell), digit: Number(from.digit) }
+      const toEnd = { cell: String(to.cell), digit: Number(to.digit) }
+      const key = linkPairKey(fromEnd, toEnd)
       const links = cloneLinks(editor.links)
-      const key = a + '|' + b + ':' + String(relation.digit)
-      if (links.some((link) => [link.from.cell, link.to.cell].sort().join('|') + ':' + String(link.from.digit) === key)) return { error: '这两格之间已经有链了' }
-      const link = { from: { cell: a, digit: relation.digit }, to: { cell: b, digit: relation.digit }, kind: relation.kind }
-      links.push(link)
-      return { editor: Object.assign({}, editor, { links }), link, kind: relation.kind }
+      if (links.some((link) => linkPairKey(link.from, link.to) === key)) return { error: '这两个候选之间已经有链了（可先点清除）' }
+      links.push({ from: fromEnd, to: toEnd, kind })
+      return { editor: Object.assign({}, editor, { links }), link: links[links.length - 1], kind }
     }
 
     /** Drop links / candidate colours whose candidate no longer exists (after fills, candidate edits, clears). */
@@ -829,7 +864,11 @@ window.__ModuleLoader__.load({
     }
 
     function annotationsSignature(editor) {
-      const links = (editor.links || []).map((link) => link.from.cell + '|' + link.to.cell + ':' + String(link.from.digit) + ':' + link.kind).sort()
+      const links = (editor.links || []).map((link) => {
+        const ia = linkEndpointId(link.from)
+        const ib = linkEndpointId(link.to)
+        return (ia < ib ? ia + '|' + ib : ib + '|' + ia) + ':' + link.kind
+      }).sort()
       const colors = Object.keys(editor.candColors || {}).sort().map((cell) => [cell, Object.keys(editor.candColors[cell]).sort().map((digit) => [digit, editor.candColors[cell][digit]])])
       return JSON.stringify({ links, colors })
     }
@@ -1109,7 +1148,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors) }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors) }
     }
 
     function cellIndexOf(cell) {
@@ -1196,7 +1235,7 @@ window.__ModuleLoader__.load({
       if (editor.givens) next.givens = editor.givens
       if (editor.links) next.links = editor.links
       if (editor.candColors) next.candColors = editor.candColors
-      for (const key of Object.keys(next)) { if (next[key] === editor[key]) next[key] = Array.isArray(next[key]) ? next[key].slice() : Object.assign({}, next[key]) }
+      if (editor.variant) next.variant = editor.variant
       const digit = Number(action.digit)
       const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
       if (type === 'fill') {
@@ -1204,6 +1243,32 @@ window.__ModuleLoader__.load({
         next.values[cell] = digit
         delete next.fresh[cell]
         delete next.candidates[cell]
+        // Filling a digit always removes that digit from every peer candidate in
+        // one pass: row/column/3×3 box for classic; row/column + same-colour
+        // region group for chaos (3×3 boxes are not regions in chaos construction).
+        const classic = editor.variant === 'classic'
+        const fr = Math.floor(index / 9)
+        const fc = index % 9
+        const peers = new Set()
+        for (let i = 0; i < 9; i += 1) { peers.add(cellKey(fr, i)); peers.add(cellKey(i, fc)) }
+        if (classic) {
+          const br = Math.floor(fr / 3) * 3
+          const bc = Math.floor(fc / 3) * 3
+          for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) peers.add(cellKey(br + i, bc + j))
+        } else {
+          const label = editor.fills[index] || ''
+          if (label !== '') {
+            for (let i = 0; i < 81; i += 1) if (editor.fills[i] === label) peers.add(cellKey(Math.floor(i / 9), i % 9))
+          }
+        }
+        peers.delete(cell)
+        peers.forEach((peer) => {
+          const list = next.candidates[peer]
+          if (!Array.isArray(list) || list.indexOf(digit) < 0) return
+          const rest = list.filter((d) => d !== digit)
+          if (rest.length > 0) next.candidates[peer] = rest
+          else delete next.candidates[peer]
+        })
         return next
       }
       if (type === 'clearValue') {
@@ -1308,6 +1373,7 @@ window.__ModuleLoader__.load({
         givens: Object.assign({}, initial.givens || {}),
         links: initial.links.slice(),
         candColors: cloneCandColors(initial.candColors),
+        variant: baseModel.variant || '',
       }
       if (isPlainObject(candidate.values)) {
         Object.keys(candidate.values).forEach((cell) => {
@@ -1632,7 +1698,8 @@ window.__ModuleLoader__.load({
         })
       })
 
-      // Strong/weak candidate links: solid = conjugate pair (strong), dashed = peers (weak).
+      // Candidate links: strong = solid blue thick; weak = dashed orange. Endpoints can be
+      // same-digit peers/conjugates in different cells, or two different digits in one cell.
       const linkList = Array.isArray(opts.links) ? opts.links : []
       const candPoint = (cell, digit) => {
         const pos = cellXY(cell)
@@ -1646,24 +1713,27 @@ window.__ModuleLoader__.load({
         if (!link || !link.from || !link.to) return
         const cellA = link.from.cell
         const cellB = link.to.cell
-        const digit = Number(link.from.digit)
-        if (!cellFromKey(cellA) || !cellFromKey(cellB) || !Number.isInteger(digit) || digit < 1 || digit > 9 || Number(link.to.digit) !== digit) return
+        const digitA = Number(link.from.digit)
+        const digitB = Number(link.to.digit)
+        if (!cellFromKey(cellA) || !cellFromKey(cellB) || !Number.isInteger(digitA) || digitA < 1 || digitA > 9 || !Number.isInteger(digitB) || digitB < 1 || digitB > 9) return
         if (model.values.has(cellA) || model.values.has(cellB)) return
-        if (!model.candidates.has(cellA) || !model.candidates.get(cellA).includes(digit)) return
-        if (!model.candidates.has(cellB) || !model.candidates.get(cellB).includes(digit)) return
-        const a = candPoint(cellA, digit)
-        const b = candPoint(cellB, digit)
+        if (!model.candidates.has(cellA) || !model.candidates.get(cellA).includes(digitA)) return
+        if (!model.candidates.has(cellB) || !model.candidates.get(cellB).includes(digitB)) return
+        const a = candPoint(cellA, digitA)
+        const b = candPoint(cellB, digitB)
         if (!a || !b) return
         const strong = link.kind === 'strong'
         const stroke = strong ? theme.accent : theme.linkWeak
-        const linkKey = cellA + ':' + digit + '-' + cellB + ':' + digit
+        const fromId = cellA + ':' + String(digitA)
+        const toId = cellB + ':' + String(digitB)
+        const linkKey = fromId + '-' + toId
         const d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
         overlay.push(h('path', {
-          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': cellA + ':' + digit, 'data-sb-link-to': cellB + ':' + digit,
-          d, fill: 'none', stroke, strokeWidth: strong ? 2.8 : 2.2, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '5 4', opacity: 0.92,
+          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': fromId, 'data-sb-link-to': toId,
+          d, fill: 'none', stroke, strokeWidth: strong ? 3.2 : 2.3, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '6 5', opacity: 0.94,
         }))
         ;[[a.x, a.y], [b.x, b.y]].forEach((pt, pointIndex) => {
-          overlay.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.2, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
+          overlay.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.4, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
         })
       })
       // Link source marker: ring around the candidate waiting for its partner.
@@ -1782,10 +1852,10 @@ window.__ModuleLoader__.load({
       const classic = Boolean(props.classic)
       const highlightDigit = Number(props.highlightDigit) || 0
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
-      const linkDigit = Number(props.linkDigit) || 0
+      const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
       const linkFrom = props.linkFrom || null
       const linkCount = Array.isArray(props.links) ? props.links.length : 0
-      const onLinkDigit = typeof props.onLinkDigit === 'function' ? props.onLinkDigit : () => {}
+      const onLinkKind = typeof props.onLinkKind === 'function' ? props.onLinkKind : () => {}
       const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
       const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
       const candColorCount = Number(props.candColorCount) || 0
@@ -1883,16 +1953,18 @@ window.__ModuleLoader__.load({
           options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' })))
         }
       } else if (mode === 'link') {
-        options = Array.from({ length: 9 }, (_, i) => {
-          const d = i + 1
-          return option(String(d), 'link:' + d, linkDigit === d, false, () => onLinkDigit(d), '链数字 ' + d + '：选数字后点两格同数字候选连链')
-        })
-        options.push(clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()))
+        const kindLabel = linkKind === 'strong' ? '强链' : linkKind === 'weak' ? '弱链' : '自动'
+        options = [
+          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝）：同格双值格的 2 个候选，或同数字在共享行/列/宫中恰好 2 个位置'),
+          option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙）：同格任意两个候选，或同数字互为 peer'),
+          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：双值格/共轭 → 强链；同格/互见 → 弱链'),
+          clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()),
+        ]
         note = linkFrom
-          ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + '，再点另一格（同数字）；再点起点取消'
-          : linkDigit
-            ? '链：当前数字 ' + String(linkDigit) + '；点两格同数字候选连链（共轭=强链实线，互见=弱链虚线）'
-            : '链：先点 1–9 选数字，再点两格同数字候选；清除=清空全部链'
+          ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
+          : linkKind === 'auto'
+            ? '链：点两个候选；自动=双值格/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)'
+            : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：双值格或同数字共轭）' : '（虚线橙：同格或同数字互见）')
       } else if (mode === 'candcolor') {
         options = colorOptions.map((entry) => {
           const on = candBrush === entry.name
@@ -1913,7 +1985,7 @@ window.__ModuleLoader__.load({
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
         })
         options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
-        note = highlightDigit ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消' : '高亮：点 1–9 高亮该数字的所有填数与候选'
+        note = highlightDigit ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消' : '高亮：点 1–9 高亮该数字；选中已填数字也会自动高亮，清除/0 取消'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -2098,7 +2170,7 @@ window.__ModuleLoader__.load({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
           edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
-          linkDigit: opts.linkDigit, linkFrom: opts.linkFrom, links: opts.links, onLinkDigit: opts.onLinkDigit, onClearLinks: opts.onClearLinks,
+          linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           onMultiToggle: opts.onMultiToggle,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
@@ -2134,7 +2206,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightViewDigit !== undefined ? opts.highlightViewDigit : opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -2221,7 +2293,7 @@ window.__ModuleLoader__.load({
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
-      const [linkDigit, setLinkDigit] = React.useState(0)
+      const [linkKind, setLinkKind] = React.useState('auto')
       const [linkFrom, setLinkFrom] = React.useState(null)
       const [selectedCells, setSelectedCells] = React.useState([])
       const [multiMode, setMultiMode] = React.useState(false)
@@ -2240,6 +2312,12 @@ window.__ModuleLoader__.load({
       const zoomRef = React.useRef(pinZoom)
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
+      // Auto-highlight: selecting a cell that already holds a digit highlights that
+      // digit everywhere (values + candidates), without switching tools. An explicit
+      // digit picked in 高亮 mode takes precedence while that mode is active.
+      const selectedEntry = selected ? displayModel.values.get(selected) : null
+      const selectedValueDigit = selectedEntry ? Number(selectedEntry.digit) : 0
+      const highlightViewDigit = (mode === 'highlight' && highlightDigit) ? highlightDigit : (selectedValueDigit || highlightDigit || 0)
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
       const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
       const edited = displayModel.state.stateId !== base.state.stateId || annotationsDirty
@@ -2543,8 +2621,8 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
-        // Plain click in 链 mode: pick a candidate cell for the active digit.
-        if (mode === 'link' && linkDigit && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) handleLinkCell(cell, Boolean(pin))
+        // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the user.
+        if (mode === 'link' && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
       }
 
       // Drag-rectangle multi-select while 多选 is on (mouse or touch; the SVG
@@ -2648,13 +2726,17 @@ window.__ModuleLoader__.load({
       }, [isClassic, mode])
       const handleHighlight = (digit) => {
         const d = Number(digit) || 0
-        setHighlightDigit((prev) => (d === 0 ? 0 : (prev === d ? 0 : d)))
+        if (d === 0) {
+          setHighlightDigit(0)
+          clearSelection()
+          setResetArmed(false)
+          return
+        }
+        setHighlightDigit((prev) => (prev === d ? 0 : d))
         setResetArmed(false)
       }
-      const handleLinkDigit = (digit) => {
-        const d = Number(digit) || 0
-        setLinkDigit(d >= 1 && d <= 9 ? d : 0)
-        setLinkFrom(null)
+      const handleLinkKind = (kind) => {
+        if (kind === 'strong' || kind === 'weak' || kind === 'auto') setLinkKind(kind)
         setResetArmed(false)
       }
       const handleLinkClear = () => {
@@ -2663,32 +2745,38 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         showFeedback('已清除全部链', true)
       }
-      // Link tool: select a digit (1–9), then click candidate cells. First click
-      // sets the source; each next click adds a strong/weak link and moves the
-      // source forward; clicking the source again cancels it.
-      const handleLinkCell = (cell, pushPin) => {
-        const digit = linkDigit
+      // 链 tool: click candidate glyphs (not cells). First click sets the source;
+      // clicking another candidate adds strong/weak link (auto or explicit) and
+      // advances the source; clicking unrelated candidates moves the source there.
+      const handleLinkCandidate = (cell, digit, pushPin) => {
         const note = (text, ok) => showFeedback(text, ok, pushPin)
-        if (!digit) { note('链：先点 1–9 选数字', false); return }
-        if (editor.values[cell] !== undefined) { note(cell + ' 已填数字，不能作为链端点', false); return }
-        const cands = editor.candidates[cell] || []
-        if (cands.indexOf(digit) < 0) { note(cell + ' 没有候选 ' + String(digit) + '，不能作为链端点', false); return }
+        const d = Number(digit)
+        if (!Number.isInteger(d) || d < 1 || d > 9) return
+        if (editor.values[cell] !== undefined || (editor.candidates[cell] || []).indexOf(d) < 0) { note(cell + ' 没有候选 ' + String(d), false); return }
+        const end = { cell, digit: d }
         const from = linkFrom
         if (!from) {
-          setLinkFrom({ cell, digit })
-          note('链起点 ' + cell + ':' + String(digit) + '；再点一格同数字候选', true)
+          setLinkFrom(end)
+          note('链起点 ' + cell + ':' + String(d) + '；再点第二个候选', true)
           return
         }
-        if (from.cell === cell) {
+        if (from.cell === cell && from.digit === d) {
           setLinkFrom(null)
           note('已取消链起点', true)
           return
         }
-        const result = addEditorLink(editor, base, from, { cell, digit })
+        const relation = linkRelation(base, editor, from, end)
+        if (relation.error) {
+          setLinkFrom(end)
+          note('不能连链：' + relation.error + '；已把起点改到 ' + cell + ':' + String(d), false)
+          return
+        }
+        const result = addEditorLink(editor, base, from, end, linkKind)
         if (result.error) { note(result.error, false); return }
         setEditor(result.editor)
-        setLinkFrom({ cell, digit })
-        note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + from.cell + ':' + String(digit) + ' — ' + cell + ':' + String(digit) + '（继续点下一格可延长）', true)
+        setLinkFrom(end)
+        const kindLabel = linkKind === 'auto' ? '自动判为' : '手动'
+        note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + from.cell + ':' + String(from.digit) + ' — ' + cell + ':' + String(d) + '（' + kindLabel + '；继续点候选可延长）', true)
       }
       const handleCandBrush = (name) => {
         if (typeof name === 'string' && name !== '') setCandBrush(name)
@@ -2700,18 +2788,19 @@ window.__ModuleLoader__.load({
         showFeedback('已清除全部候选色', true)
       }
       const handleCandidateTap = (cell, digit, event) => {
-        if (mode !== 'candcolor') return
+        if (mode !== 'candcolor' && mode !== 'link') return
         if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
         const d = Number(digit)
         if (!Number.isInteger(d) || d < 1 || d > 9) return
         if (editor.values[cell] !== undefined) return
         if ((editor.candidates[cell] || []).indexOf(d) < 0) return
+        if (mode === 'link') { handleLinkCandidate(cell, d, Boolean(pin)); return }
         const before = candColorAt(editor.candColors, cell, d)
         const next = withCandColor(editor, cell, d, candBrush)
         if (next === editor) return
         setEditor(next)
         setResetArmed(false)
-        showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true)
+        showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true, Boolean(pin))
       }
       const handleMultiToggle = () => {
         const next = !multiModeRef.current
@@ -2763,7 +2852,6 @@ window.__ModuleLoader__.load({
           return
         }
         if (mode === 'link') {
-          if (digit) { handleLinkDigit(digit); kill(event); return }
           if (clearKey) { handleLinkClear(); kill(event); return }
           return
         }
@@ -2927,11 +3015,12 @@ window.__ModuleLoader__.load({
         onCellPointerDown: (cell, event) => cellFnsRef.current.pointerDown(cell, event),
       }), [])
       const candColorMode = mode === 'candcolor'
+      const linkMode = mode === 'link'
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
-        onSelectCandidate: candColorMode && showToolbar ? handleCandidateTap : null,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit: highlightViewDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
+        onSelectCandidate: (candColorMode || linkMode) && showToolbar ? handleCandidateTap : null,
         touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightViewDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, linkMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
@@ -2939,7 +3028,7 @@ window.__ModuleLoader__.load({
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
-        linkDigit, linkFrom, links: editor.links, onLinkDigit: handleLinkDigit, onClearLinks: handleLinkClear,
+        linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
         candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         onMultiToggle: handleMultiToggle,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
@@ -2967,10 +3056,10 @@ window.__ModuleLoader__.load({
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
-            highlightDigit, onHighlight: handleHighlight,
-            linkDigit, linkFrom, links: editor.links, onLinkDigit: handleLinkDigit, onClearLinks: handleLinkClear,
+            highlightDigit, highlightViewDigit, onHighlight: handleHighlight,
+            linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
-            candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: candColorMode ? handleCandidateTap : null,
+            candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
