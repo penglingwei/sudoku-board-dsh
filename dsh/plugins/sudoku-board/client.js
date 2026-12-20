@@ -1587,6 +1587,8 @@ window.__ModuleLoader__.load({
       }
       const hlRaw = Number(opts.highlightDigit)
       const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
+      const hlXY = opts.highlightDigit === 'xy'
+      const hlXYCells = new Set()
       const hlValueCells = []
       // Highlight digit: tint every cell that contains it as a placed value or candidate.
       // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
@@ -1604,6 +1606,21 @@ window.__ModuleLoader__.load({
             fill: theme.highlightFill, stroke: 'none',
           }))
         }
+      }
+      // XY highlight: tint every unfilled cell whose current candidate count is exactly 2
+      // (bivalue / XY cells); its two candidate glyphs also use the accent colour.
+      if (hlXY) {
+        model.candidates.forEach((digits, key) => {
+          if (model.values.has(key) || !Array.isArray(digits) || digits.length !== 2) return
+          const pos = cellXY(key)
+          if (!pos) return
+          hlXYCells.add(key)
+          overlay.push(h('path', {
+            key: 'hlxy:' + key, 'data-sb-highlight': 'xy', 'data-sb-highlight-cell': key, 'data-sb-highlight-xy': 'true',
+            d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
+            fill: theme.highlightFill, stroke: 'none',
+          }))
+        })
       }
 
       // clickable cell fills
@@ -1688,7 +1705,7 @@ window.__ModuleLoader__.load({
           const cy = y0 + pos.r * CELL + inset + (sr + 0.5) * slotW
           const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
           const colored = colorName && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
-          const hlMatch = hlDigit === digit
+          const hlMatch = hlDigit === digit || hlXYCells.has(key)
           const fill = hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
           const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || colored ? 800 : 700, fill }
           if (colored) { textProps['data-sb-cand-color'] = colorName }
@@ -1753,6 +1770,17 @@ window.__ModuleLoader__.load({
           overlay.push(h('circle', { key: 'linksrc', 'data-sb-link-source': lsrc.cell + ':' + String(sDigit), cx: sPoint.x.toFixed(2), cy: sPoint.y.toFixed(2), r: 8.6, fill: 'none', stroke: theme.accent, strokeWidth: 2.4 }))
         }
       }
+
+      // XY cells also get the crisp accent ring so the bivalue pattern stands out.
+      hlXYCells.forEach((cell) => {
+        const pos = cellXY(cell)
+        if (!pos) return
+        overlay.push(h('path', {
+          key: 'hlxyring:' + cell, 'data-sb-highlight-ring': cell, 'data-sb-highlight-xy': 'true',
+          d: 'M' + (x0 + pos.c * CELL + 2) + ' ' + (y0 + pos.r * CELL + 2) + 'h' + (CELL - 4) + 'v' + (CELL - 4) + 'h' + (-(CELL - 4)) + 'Z',
+          fill: 'none', stroke: theme.accent, strokeWidth: 2.8, strokeLinejoin: 'round',
+        }))
+      })
 
       // Highlight-digit values also get a crisp accent ring above candidates.
       hlValueCells.forEach((cell) => {
@@ -1858,7 +1886,8 @@ window.__ModuleLoader__.load({
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
       const classic = Boolean(props.classic)
-      const highlightDigit = Number(props.highlightDigit) || 0
+      // One shared highlight state: 0 = off, 1..9 = highlight that digit, 'xy' = bivalue cells.
+      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
       const linkFrom = props.linkFrom || null
@@ -1992,8 +2021,13 @@ window.__ModuleLoader__.load({
           const d = i + 1
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
         })
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（双值格 / XY）；再点取消（快捷键 X）'))
         options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
-        note = highlightDigit ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消' : '高亮：点 1–9 高亮该数字；选中已填数字也会自动高亮，清除/0 取消'
+        note = highlightDigit === 'xy'
+          ? 'XY：高亮所有候选数只剩两个的格子（双值格）；再点 XY 或清除取消；点已填数字格会切到该数字高亮'
+          : highlightDigit
+            ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字、点空格或清除取消'
+            : '高亮：点 1–9 高亮该数字；XY 高亮候选数只剩两个的格子；点已填数字的格 = 点对应数字的高亮按钮（共用一个状态）；清除/0 取消'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -2047,7 +2081,7 @@ window.__ModuleLoader__.load({
         h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
         multiBtn,
         reset)
-      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
+      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
     }
 
 
@@ -2215,11 +2249,18 @@ window.__ModuleLoader__.load({
         },
         style: { position: 'relative', background: CARD_BG, border: '1px solid var(--sb-pin-border)', borderRadius: '13px', boxShadow: 'var(--sb-pin-shadow)', padding: '4px', boxSizing: 'border-box', touchAction: 'none' },
       },
+      // A slim header strip reserves the top-right corner for the 34px whale button
+      // so it floats at the overlay's exact top-right (no jump on collapse/expand)
+      // without covering r1c9 / r1c1; the board starts below the button.
+      h('div', {
+        key: 'head', 'data-sb-pin-head': '',
+        style: { height: '32px', display: 'flex', alignItems: 'center', padding: '0 8px', boxSizing: 'border-box', color: 'var(--sb-muted)', fontSize: '11px', fontWeight: 700, lineHeight: 1, letterSpacing: '0.02em', userSelect: 'none', WebkitUserSelect: 'none' },
+      }, h('span', { 'data-sb-pin-title': '', style: { maxWidth: 'calc(100% - 38px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, '编号 ' + String(model.id || ''))),
       h('div', {
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightViewDigit !== undefined ? opts.highlightViewDigit : opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -2328,12 +2369,24 @@ window.__ModuleLoader__.load({
       const zoomRef = React.useRef(pinZoom)
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
-      // Auto-highlight: selecting a cell that already holds a digit highlights that
-      // digit everywhere (values + candidates), without switching tools. An explicit
-      // digit picked in 高亮 mode takes precedence while that mode is active.
+      // ONE shared highlight state (`highlightDigit`, 0 = off). Selecting a filled
+      // cell sets it to that cell's digit — exactly like clicking the matching 高亮
+      // digit button — so the 高亮 buttons (and the pinned overlay) read/write the
+      // same state. Selecting an empty cell clears it; editing the selected cell
+      // (e.g. filling it) updates it too. The old implicit selectedValueDigit
+      // fallback is gone; there is no second source of truth.
       const selectedEntry = selected ? displayModel.values.get(selected) : null
       const selectedValueDigit = selectedEntry ? Number(selectedEntry.digit) : 0
-      const highlightViewDigit = (mode === 'highlight' && highlightDigit) ? highlightDigit : (selectedValueDigit || highlightDigit || 0)
+      const autoHlSigRef = React.useRef('')
+      React.useEffect(() => {
+        const sig = (selected || '') + ':' + String(selectedValueDigit || 0)
+        if (autoHlSigRef.current === sig) return
+        autoHlSigRef.current = sig
+        // Selection moved to another cell, or the selected cell's placed digit
+        // changed (fill/clear/undo): a filled cell sets its digit; an empty cell
+        // clears a digit highlight but keeps the XY (bivalue) pattern view alive.
+        setHighlightDigit((prev) => (selectedValueDigit ? selectedValueDigit : prev === 'xy' ? 'xy' : 0))
+      }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
       const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
       const edited = displayModel.state.stateId !== base.state.stateId || annotationsDirty
@@ -2700,6 +2753,17 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
       }
 
+      // Shared highlight follows the effective selected cell: a filled last-selected
+      // cell sets its digit, an empty one clears it.
+      const highlightForCells = (cells) => {
+        const last = cells && cells.length ? cells[cells.length - 1] : null
+        const entry = last ? displayModel.values.get(last) : null
+        if (entry) return Number(entry.digit)
+        // XY is a pattern view (bivalue cells), so selecting empty cells keeps it on.
+        return highlightDigit === 'xy' ? 'xy' : 0
+      }
+      const clearHighlightUnlessXY = () => setHighlightDigit((prev) => (prev === 'xy' ? 'xy' : 0))
+
       // Unified selection: plain click = single; Ctrl/Cmd+click toggles;
       // Shift+click selects the anchor→clicked rectangle; while multi-select is
       // active (long press / Ctrl / Shift) plain clicks toggle membership.
@@ -2723,19 +2787,22 @@ window.__ModuleLoader__.load({
             if (!next.length) {
               if (wasMulti) {
                 setSelectionState([], { anchor: null, multi: true })
+                clearHighlightUnlessXY()
                 setFocused(true)
                 setResetArmed(false)
                 focusRoot()
                 if (pin) setPinEditing(true)
                 return
               }
-              clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return
+              clearSelection(); clearHighlightUnlessXY(); if (pin) setPinEditing(false); setResetArmed(false); return
             }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
           multi = wasMulti || next.length > 1
         } else { next = [cell]; anchor = cell; multi = false }
         setSelectionState(next, { anchor, multi })
+        // Same state as clicking the matching 高亮 digit button (or 清除 for empty).
+        setHighlightDigit(highlightForCells(next))
         setFocused(true)
         setResetArmed(false)
         focusRoot()
@@ -2772,7 +2839,9 @@ window.__ModuleLoader__.load({
             const target = cellFromPoint(ev.clientX, ev.clientY)
             if (target && target !== lastCell) {
               lastCell = target
-              setSelectionState(rangeCells(cell, target), { anchor: cell, multi: true })
+              const range = rangeCells(cell, target)
+              setSelectionState(range, { anchor: cell, multi: true })
+              setHighlightDigit(highlightForCells(range))
               setFocused(true)
               setResetArmed(false)
               focusRoot()
@@ -2821,6 +2890,7 @@ window.__ModuleLoader__.load({
           const cur = selectedCellsRef.current.slice()
           const next = cur.length === 0 ? [cell] : cur.indexOf(cell) >= 0 ? cur : cur.concat([cell])
           setSelectionState(next, { anchor: cell, multi: true })
+          setHighlightDigit(highlightForCells(next))
           setFocused(true)
           setResetArmed(false)
           focusRoot()
@@ -2844,7 +2914,7 @@ window.__ModuleLoader__.load({
         if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
       const handleHighlight = (digit) => {
-        const d = Number(digit) || 0
+        const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
         if (d === 0) {
           setHighlightDigit(0)
           clearSelection()
@@ -2969,6 +3039,7 @@ window.__ModuleLoader__.load({
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
+          if (key.toLowerCase() === 'x') { handleHighlight('xy'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
           if (clearKey) { handleHighlight(0); kill(event); return }
           return
@@ -3139,10 +3210,10 @@ window.__ModuleLoader__.load({
       const candColorMode = mode === 'candcolor'
       const linkMode = mode === 'link'
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit: highlightViewDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
         onSelectCandidate: (candColorMode || linkMode) && showToolbar ? handleCandidateTap : null,
         touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightViewDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, linkMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, linkMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
@@ -3178,7 +3249,7 @@ window.__ModuleLoader__.load({
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
-            highlightDigit, highlightViewDigit, onHighlight: handleHighlight,
+            highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,

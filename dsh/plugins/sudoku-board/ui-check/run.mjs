@@ -1080,6 +1080,17 @@ async function runPinTest(cdp, { spec, width }) {
       toggleRect: toggleEl ? r(toggleEl) : null,
       toggleStyle: toggleEl ? styleOf(toggleEl) : null,
       toggleIconRect: toggleSvg ? r(toggleSvg) : null,
+      boardRect: pinBoardEl ? r(pinBoardEl) : null,
+      headCount: pinEl ? pinEl.querySelectorAll('[data-sb-pin-head]').length : 0,
+      headTitle: pinEl && pinEl.querySelector('[data-sb-pin-title]') ? pinEl.querySelector('[data-sb-pin-title]').textContent : null,
+      toggleOverlapsCells: (() => {
+        if (!toggleEl || !pinEl) return null;
+        const tr = toggleEl.getBoundingClientRect();
+        return [...pinEl.querySelectorAll('[data-cell]')].some((el) => {
+          const cr = el.getBoundingClientRect();
+          return cr.left < tr.right - 0.5 && cr.right > tr.left + 0.5 && cr.top < tr.bottom - 0.5 && cr.bottom > tr.top + 0.5;
+        });
+      })(),
       actions: pinEl ? pinEl.querySelectorAll('[data-sb-pin-action]').length : 0,
       zoomControls: pinEl ? pinEl.querySelectorAll('[data-sb-pin-zoom-in], [data-sb-pin-zoom-out]').length : 0,
       zoomPercent: pinEl && pinEl.querySelector('[data-sb-pin-zoom]') ? pinEl.querySelector('[data-sb-pin-zoom]').textContent : null,
@@ -1560,6 +1571,16 @@ async function runPinDesktopTest(cdp, { spec, width }) {
       actionLabels: pinEl ? Array.from(pinEl.querySelectorAll('[data-sb-pin-action]')).map((el) => el.textContent) : [],
       toggleRect: toggleEl ? r(toggleEl) : null,
       toggleText: toggleEl ? toggleEl.textContent : null,
+      boardRect: pinEl && pinEl.querySelector('[data-sb-pin-board]') ? r(pinEl.querySelector('[data-sb-pin-board]')) : null,
+      headCount: pinEl ? pinEl.querySelectorAll('[data-sb-pin-head]').length : 0,
+      toggleOverlapsCells: (() => {
+        if (!toggleEl || !pinEl) return null;
+        const tr = toggleEl.getBoundingClientRect();
+        return [...pinEl.querySelectorAll('[data-cell]')].some((el) => {
+          const cr = el.getBoundingClientRect();
+          return cr.left < tr.right - 0.5 && cr.right > tr.left + 0.5 && cr.top < tr.bottom - 0.5 && cr.bottom > tr.top + 0.5;
+        });
+      })(),
       latestVisibility: getComputedStyle(latestBoard).visibility,
       scroller: r(sc),
     };
@@ -2449,15 +2470,45 @@ async function runClassicChecks({ cdp, outDir }) {
       activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
     };
   })()`)
+  // Shared highlight state: selecting a filled cell presses the matching 高亮 button
+  // (same state as clicking it); selecting an empty cell clears it (清除 pressed).
+  await pressKey('h'); await sleep2(160)
+  const autoHlShared = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const pressedEl = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null;
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      pressed: pressedEl ? pressedEl.getAttribute('data-sb-option') : null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => el.getAttribute('data-sb-highlight-digit')))],
+    };
+  })()`)
+  await pressKey('w'); await sleep2(120)
   await clickCell('r1c2', 'figure'); await sleep2(160)
   const autoHlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length } })()`)
+  await pressKey('h'); await sleep2(140)
+  const autoHlClearedShared = await evalAsync(cdp, `(() => {
+    const tb = document.querySelector('figure [data-sb-toolbar]');
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      pressed: (tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null)?.getAttribute('data-sb-option') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
+    };
+  })()`)
+  await pressKey('w'); await sleep2(120)
   {
     const errs = []
-    classicAssert(errs, autoHlGiven.activeTab === 'candidate' && autoHlGiven.pressed === null, 'auto-highlight does not switch tools or press a 高亮 digit button, got ' + JSON.stringify(autoHlGiven))
+    classicAssert(errs, autoHlGiven.activeTab === 'candidate' && autoHlGiven.pressed === null, 'auto-highlight does not switch tools, got ' + JSON.stringify(autoHlGiven))
     classicAssert(errs, JSON.stringify(autoHlGiven.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']), 'selecting given r1c1=5 auto-highlights all 3 placed 5s, got ' + JSON.stringify(autoHlGiven.values))
     classicAssert(errs, autoHlGiven.rings === 3 && JSON.stringify(autoHlGiven.digits) === JSON.stringify(['5']), '3 value rings, all highlight nodes digit 5, got ' + JSON.stringify(autoHlGiven))
-    classicAssert(errs, autoHlCleared.highlights === 0 && autoHlCleared.rings === 0, 'selecting empty r1c2 clears the auto-highlight, got ' + JSON.stringify(autoHlCleared))
-    add('classic 自动高亮: selecting filled r1c1=5 auto-highlights all 3 fives in 候选 mode; selecting empty r1c2 clears it', errs.length === 0, 'values r1c1/r3c8/r9c6; rings 3; no pressed highlight option; cleared on empty', errs)
+    classicAssert(errs, autoHlShared.activeTab === 'highlight' && autoHlShared.pressed === 'highlight:5' && autoHlShared.clearDisabled === false, 'after selecting filled r1c1=5, switching to 高亮 must show 5 pressed (shared state = clicking 高亮 5), got ' + JSON.stringify(autoHlShared))
+    classicAssert(errs, /高亮数字 5/.test(autoHlShared.note || '') && JSON.stringify(autoHlShared.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && autoHlShared.rings === 3 && JSON.stringify(autoHlShared.digits) === JSON.stringify(['5']), '高亮 toolbar note/values/rings must reflect the shared state 5, got ' + JSON.stringify(autoHlShared))
+    classicAssert(errs, autoHlCleared.highlights === 0 && autoHlCleared.rings === 0, 'selecting empty r1c2 clears the highlight, got ' + JSON.stringify(autoHlCleared))
+    classicAssert(errs, autoHlClearedShared.activeTab === 'highlight' && autoHlClearedShared.pressed === null && autoHlClearedShared.clearDisabled === true, 'selecting empty r1c2 must clear the shared state (no digit pressed, 清除 pressed), got ' + JSON.stringify(autoHlClearedShared))
+    add('classic 自动高亮共用状态: selecting filled r1c1=5 lights 3 fives in 候选 mode and presses 高亮 5 in the 高亮 tab; selecting empty r1c2 clears it (清除 pressed)', errs.length === 0, 'values r1c1/r3c8/r9c6; rings 3; pressed highlight:5 after H; 清除 enabled only while active; cleared on empty', errs)
   }
 
   // click empty r1c2 → candidates, then q → fill 4
@@ -2622,12 +2673,12 @@ async function runClassicChecks({ cdp, outDir }) {
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-colour-highlight-760.png')))
   {
     const errs = []
-    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 10, 'H + 4 switches to 高亮 4 with 10 options, got ' + JSON.stringify(hlInfo))
+    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 11, 'H + 4 switches to 高亮 4 with 11 options (9 digits + XY + 清除), got ' + JSON.stringify(hlInfo))
     classicAssert(errs, JSON.stringify(hlInfo.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']), '高亮 4 tints the 4 placed 4s (r1c2 user fill + 3 givens), got ' + JSON.stringify(hlInfo.values))
     classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify(['r2c1']), '高亮 4 tints the r2c1 candidate cell, got ' + JSON.stringify(hlInfo.candidates))
     classicAssert(errs, hlInfo.rings === 4 && JSON.stringify(hlInfo.digits) === JSON.stringify(['4']), '4 value rings, all highlight nodes carry digit 4, got rings=' + hlInfo.rings + ' digits=' + JSON.stringify(hlInfo.digits))
     classicAssert(errs, String(hlInfo.candFill || '').toLowerCase() === '#0b4fbd', 'highlighted candidate r2c1:4 uses the accent colour, got ' + JSON.stringify(hlInfo.candFill))
-    add('classic 高亮: H + 4 highlights 3 givens + user fill + 1 candidate (accent), 4 rings', errs.length === 0, 'values 4/candidates 1/rings 4; candidate accent; pressed highlight:4', errs)
+    add('classic 高亮: H + 4 highlights 3 givens + user fill + 1 candidate (accent), 4 rings', errs.length === 0, 'values 4/candidates 1/rings 4; candidate accent; pressed highlight:4; 11 options incl. XY', errs)
   }
   await pressKey('0')
   await sleep2(160)
@@ -2637,6 +2688,46 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, hlCleared.highlights === 0 && hlCleared.rings === 0, '0 clears the digit highlight (no highlight paths/rings), got ' + JSON.stringify(hlCleared))
     classicAssert(errs, hlCleared.active === 'highlight', 'clearing the highlight stays in 高亮 tool, got ' + JSON.stringify(hlCleared.active))
     add('classic 高亮: 0 clears highlight nodes without leaving the tool', errs.length === 0, '0 highlight paths/rings; active highlight', errs)
+  }
+
+  // Shared highlight state in 高亮 mode: clicking a filled cell is exactly clicking that
+  // digit's 高亮 button; clicking another filled cell moves the pressed button; empty clears.
+  await clickCell('r1c2', 'figure'); await sleep2(180)
+  const hlByCell4 = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      pressed: (tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null)?.getAttribute('data-sb-option') || null,
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => el.getAttribute('data-sb-highlight-digit')))],
+    };
+  })()`)
+  await clickCell('r1c1', 'figure'); await sleep2(180)
+  const hlByCell5 = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      pressed: (tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null)?.getAttribute('data-sb-option') || null,
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      digits: [...new Set([...svg.querySelectorAll('[data-sb-highlight-digit]')].map((el) => el.getAttribute('data-sb-highlight-digit')))],
+    };
+  })()`)
+  await clickCell('r2c1', 'figure'); await sleep2(180)
+  const hlByCellEmpty = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      pressed: (tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null)?.getAttribute('data-sb-option') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
+      highlights: svg.querySelectorAll('[data-sb-highlight]').length,
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+    };
+  })()`)
+  {
+    const errs = []
+    classicAssert(errs, hlByCell4.pressed === 'highlight:4' && JSON.stringify(hlByCell4.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']) && hlByCell4.rings === 4 && JSON.stringify(hlByCell4.digits) === JSON.stringify(['4']), 'clicking filled r1c2=4 in 高亮 mode must equal clicking 高亮 4 (pressed highlight:4, four 4s, rings 4), got ' + JSON.stringify(hlByCell4))
+    classicAssert(errs, hlByCell5.pressed === 'highlight:5' && JSON.stringify(hlByCell5.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && hlByCell5.rings === 3 && JSON.stringify(hlByCell5.digits) === JSON.stringify(['5']), 'clicking filled r1c1=5 must move the shared state to highlight:5 (3 fives, rings 3), got ' + JSON.stringify(hlByCell5))
+    classicAssert(errs, hlByCellEmpty.pressed === null && hlByCellEmpty.clearDisabled === true && hlByCellEmpty.highlights === 0 && hlByCellEmpty.rings === 0, 'clicking empty r2c1 must clear the shared highlight (no digit pressed, 清除 pressed, no nodes), got ' + JSON.stringify(hlByCellEmpty))
+    add('classic 高亮共用状态: in 高亮 mode clicking filled r1c2=4/ r1c1=5 equals clicking 高亮 4/5 (pressed follows), clicking empty r2c1 clears to 清除', errs.length === 0, 'pressed 4→5→none; values 4/5; 清除 enabled only while active; filled-cell click and 高亮 buttons share one state', errs)
   }
 
   // 链: candidate-glyph endpoints. r1c4 gets {3,6} (bivalue → auto/strong); r2c1/r2c2/r2c4:4
@@ -2815,6 +2906,63 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 自动消候选: filling r3c3=7 removes 7 from r3c1/r3c2 (row3/box1) + 4 from r3c3; unrelated candidates survive', errs.length === 0, 'r3c3=7; r3c1:7/r3c2:7/r3c3:4 gone; r2c1:4/r2c2:4/r2c4:4/r1c4:3/r1c4:6 remain', errs)
   }
 
+  // XY highlight: in 高亮 mode, XY lights unfilled cells whose current candidates are exactly two
+  // (here only r1c4:{3,6}); its two candidates use accent. Selecting an empty cell keeps the XY
+  // pattern view; clicking a filled cell switches the shared state to that digit; XY toggles back; 0 clears.
+  await pressKey('h'); await sleep2(140)
+  await clickSel('[data-sb-option="highlight:xy"]', 'figure'); await sleep2(180)
+  const xyInfo = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const cand = (id) => { const el = svg.querySelector('[data-sb-candidate="' + id + '"]'); return el ? el.getAttribute('fill') : null };
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
+      cells: [...svg.querySelectorAll('[data-sb-highlight="xy"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: [...svg.querySelectorAll('[data-sb-highlight-ring]')].map((el) => el.getAttribute('data-sb-highlight-ring')).sort(),
+      ringsXY: [...svg.querySelectorAll('[data-sb-highlight-ring]')].every((el) => el.getAttribute('data-sb-highlight-xy') === 'true'),
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      c3: cand('r1c4:3'), c6: cand('r1c4:6'), normal: cand('r2c1:4'),
+    };
+  })()`)
+  await clickCell('r2c1', 'figure'); await sleep2(180)
+  const xyAfterEmpty = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      selected: (fig.querySelector('[data-sb-selected]') || {}).textContent || '',
+      xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null,
+      cells: [...svg.querySelectorAll('[data-sb-highlight="xy"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+    };
+  })()`)
+  await clickCell('r1c1', 'figure'); await sleep2(180)
+  const xyAfterFilled = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    return {
+      xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null,
+      fivePressed: (tb ? tb.querySelector('[data-sb-option="highlight:5"]') : null)?.getAttribute('aria-pressed') || null,
+      xyCells: svg.querySelectorAll('[data-sb-highlight="xy"]').length,
+      values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+      rings: [...svg.querySelectorAll('[data-sb-highlight-ring]')].map((el) => el.getAttribute('data-sb-highlight-ring')).sort(),
+    };
+  })()`)
+  await clickSel('[data-sb-option="highlight:xy"]', 'figure'); await sleep2(160)
+  const xyToggled = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); return { xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null, cells: document.querySelectorAll('figure svg[data-sb-svg] [data-sb-highlight="xy"]').length } })()`)
+  await pressKey('0'); await sleep2(150)
+  const xyCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); const tb = document.querySelector('figure [data-sb-toolbar]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length, clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null, activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null } })()`)
+  {
+    const errs = []
+    classicAssert(errs, xyInfo.activeTab === 'highlight' && xyInfo.xyPressed === 'true' && xyInfo.clearDisabled === false, 'XY button should be pressed with 清除 enabled, got ' + JSON.stringify(xyInfo))
+    classicAssert(errs, JSON.stringify(xyInfo.cells) === JSON.stringify(['r1c4']) && JSON.stringify(xyInfo.rings) === JSON.stringify(['r1c4']) && xyInfo.ringsXY === true, 'XY should highlight only r1c4 (the only 2-candidate cell) with tint + accent ring, got cells=' + JSON.stringify(xyInfo.cells) + ' rings=' + JSON.stringify(xyInfo.rings))
+    classicAssert(errs, xyInfo.c3 === '#0b4fbd' && xyInfo.c6 === '#0b4fbd' && xyInfo.normal !== '#0b4fbd', 'both candidates of the XY cell use the accent colour; r2c1:4 (1 candidate) stays normal, got ' + JSON.stringify({ c3: xyInfo.c3, c6: xyInfo.c6, normal: xyInfo.normal }))
+    classicAssert(errs, /XY/.test(xyInfo.note || '') && /两个/.test(xyInfo.note || ''), 'XY note should explain the exactly-two-candidates rule, got ' + JSON.stringify(xyInfo.note))
+    classicAssert(errs, /r2c1/.test(xyAfterEmpty.selected || '') && xyAfterEmpty.xyPressed === 'true' && JSON.stringify(xyAfterEmpty.cells) === JSON.stringify(['r1c4']) && xyAfterEmpty.rings === 1, 'selecting an empty cell must keep XY active (so bivalue cells can be inspected), got ' + JSON.stringify(xyAfterEmpty))
+    classicAssert(errs, xyAfterFilled.xyPressed === 'false' && xyAfterFilled.fivePressed === 'true' && xyAfterFilled.xyCells === 0 && JSON.stringify(xyAfterFilled.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && JSON.stringify(xyAfterFilled.rings) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']), 'clicking filled r1c1=5 while XY is on should switch the shared state to digit 5 (XY off), got ' + JSON.stringify(xyAfterFilled))
+    classicAssert(errs, xyToggled.xyPressed === 'true' && xyToggled.cells === 1, 'clicking XY while digit 5 is active should switch back to XY, got ' + JSON.stringify(xyToggled))
+    classicAssert(errs, xyCleared.highlights === 0 && xyCleared.rings === 0 && xyCleared.clearDisabled === true && xyCleared.activeTab === 'highlight', '0 should clear XY highlight nodes while staying in 高亮 tool, got ' + JSON.stringify(xyCleared))
+    add('classic 高亮 XY: 高亮候选数只剩两个的格子（r1c4:{3,6}）— XY pressed、整格 tint+环+候选 accent；选空格保持 XY；点已填 r1c1=5 切到数字 5；再点 XY 回 XY；0 清空', errs.length === 0, 'XY cells [r1c4]; candidates accent; empty selection keeps XY; filled click → 5; XY toggle; 0 clears', errs)
+  }
+
   // two-step reset returns to the givens-only base
   await clickSel('[data-sb-reset]', 'figure')
   await clickSel('[data-sb-reset]', 'figure')
@@ -2987,10 +3135,15 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(380)
     const pinState = await evalAsync(cdp, `(() => {
       const pin = document.querySelector('[data-sb-pin]'); if (!pin) return { pinCount: 0, miniCount: document.querySelectorAll('[data-sb-pin-mini]').length };
+      const t = pin.querySelector('[data-sb-pin-toggle]'); const tr = t ? t.getBoundingClientRect() : null; const bd = pin.querySelector('[data-sb-pin-board]');
       return {
         pinCount: 1, miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
         givens: pin.querySelectorAll('[data-sb-given]').length, boxes: pin.querySelectorAll('[data-sb-box]').length,
         actions: pin.querySelectorAll('[data-sb-pin-action]').length, tabs: pin.querySelectorAll('[data-sb-tool]').length,
+        head: pin.querySelectorAll('[data-sb-pin-head]').length, headTitle: (pin.querySelector('[data-sb-pin-title]') || {}).textContent || '',
+        toggleRect: tr ? { left: tr.left, top: tr.top, right: tr.right, bottom: tr.bottom, width: tr.width, height: tr.height } : null,
+        boardRect: bd ? (() => { const q = bd.getBoundingClientRect(); return { left: q.left, top: q.top, right: q.right, bottom: q.bottom } })() : null,
+        overlapsCells: tr ? [...pin.querySelectorAll('[data-cell]')].some((el) => { const cr = el.getBoundingClientRect(); return cr.left < tr.right - 0.5 && cr.right > tr.left + 0.5 && cr.top < tr.bottom - 0.5 && cr.bottom > tr.top + 0.5 }) : null,
         svg: (() => { const r = pin.querySelector('svg[data-sb-svg]'); if (!r) return null; const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; })(),
       };
     })()`)
@@ -2998,6 +3151,21 @@ async function runClassicChecks({ cdp, outDir }) {
     await evalAsync(cdp, `(() => { const c = document.querySelector('[data-sb-pin] [data-cell="r1c2"]'); if (c) c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); })()`)
     await sleep2(160)
     const pinTabs = await evalAsync(cdp, `(() => { const pin = document.querySelector('[data-sb-pin]'); return pin ? [...pin.querySelectorAll('[data-sb-tool]')].map((n) => n.getAttribute('data-sb-tool')) : [] })()`)
+    // shared highlight in the pinned overlay: click filled r1c1=5 → H → 高亮 5 pressed + 5s lit
+    await evalAsync(cdp, `(() => { const c = document.querySelector('[data-sb-pin] [data-cell="r1c1"]'); if (c) c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return true })()`)
+    await sleep2(180)
+    await pressKey('h')
+    await sleep2(180)
+    const pinHl = await evalAsync(cdp, `(() => {
+      const pin = document.querySelector('[data-sb-pin]'); if (!pin) return null;
+      const svg = pin.querySelector('svg[data-sb-svg]'); const tb = pin.querySelector('[data-sb-toolbar]');
+      return {
+        pressed: (tb ? tb.querySelector('[data-sb-option="highlight:5"]') : null)?.getAttribute('aria-pressed') || null,
+        activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+        values: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((el) => el.getAttribute('data-sb-highlight-cell')).sort(),
+        rings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+      };
+    })()`)
     shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-pinned-420.png')))
     const errs = []
     classicAssert(errs, pinState && pinState.pinCount === 1, 'classic latest card pins, got ' + JSON.stringify(pinState))
@@ -3005,7 +3173,9 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, pinState && pinState.actions === 3, 'pinned tag bar keeps 3 buttons')
     classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor']), 'pinned classic toolbar shows 6 tabs, got ' + JSON.stringify(pinTabs))
     classicAssert(errs, pinState && pinState.svg && pinState.svg.w >= 200 && pinState.svg.h >= 200, 'pinned classic board visible, got ' + JSON.stringify(pinState && pinState.svg))
-    add('classic pinned overlay: 23 givens + 4 boxes + 6-tab toolbar + 3 tag buttons', errs.length === 0, 'pin visible; svg ' + JSON.stringify(pinState && pinState.svg) + '; tabs 6', errs)
+    classicAssert(errs, pinState && pinState.head === 1 && /编号/.test(pinState.headTitle || '') && pinState.overlapsCells === false && pinState.toggleRect && pinState.boardRect && pinState.toggleRect.bottom <= pinState.boardRect.top + 0.5, 'pinned classic header strip must keep the top-right button off the grid (no cell overlap), got ' + JSON.stringify({ head: pinState && pinState.head, title: pinState && pinState.headTitle, overlaps: pinState && pinState.overlapsCells, toggle: pinState && pinState.toggleRect, board: pinState && pinState.boardRect }))
+    classicAssert(errs, pinHl && pinHl.activeTab === 'highlight' && pinHl.pressed === 'true' && JSON.stringify(pinHl.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && pinHl.rings === 3, 'pinned overlay shared highlight: clicking filled r1c1=5 then H should press 高亮 5 and light three 5s, got ' + JSON.stringify(pinHl))
+    add('classic pinned overlay: 23 givens + 4 boxes + 6-tab toolbar + 3 tag buttons + header strip (button off the grid) + shared 高亮 5 from clicking filled r1c1', errs.length === 0, 'pin visible; svg ' + JSON.stringify(pinState && pinState.svg) + '; tabs 6; head=' + String(pinState && pinState.head) + ' overlapsCells=' + String(pinState && pinState.overlapsCells) + '; pressed=' + JSON.stringify(pinHl && pinHl.pressed), errs)
   } catch (err) {
     add('classic pinned overlay', false, 'pinned flow threw', [err && err.message ? err.message : String(err)])
   }

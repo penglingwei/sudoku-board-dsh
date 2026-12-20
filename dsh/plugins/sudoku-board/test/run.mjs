@@ -516,19 +516,30 @@ const hlBar = walk(renderEditorToolbar({
   editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 4, edited: true, resetArmed: false,
   colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: (d) => hlCalls.push(d),
 }))
-assert.deepEqual(hlBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:clear'])
+assert.deepEqual(hlBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear'])
 assert.ok(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:4').props['aria-pressed'] === true, 'active highlight digit is pressed')
+assert.equal(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY is not pressed while a digit is highlighted')
 assert.ok(hlBar.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props.disabled === false), 'highlight digits work without a selected cell')
+assert.equal(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:xy').props.disabled, false, 'XY option works without a selected cell')
 assert.equal(hlBar.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled when a digit is highlighted')
 hlBar.find((n) => n.props['data-sb-option'] === 'highlight:3').props.onClick()
+hlBar.find((n) => n.props['data-sb-option'] === 'highlight:xy').props.onClick()
 hlBar.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.onClick()
-assert.deepEqual(hlCalls, [3, 0], 'highlight options report the digit / 0 to clear')
+assert.deepEqual(hlCalls, [3, 'xy', 0], 'highlight options report the digit / xy / 0 to clear')
 const hlBarEmpty = walk(renderEditorToolbar({
   editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 0, edited: true, resetArmed: false,
   colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {},
 }))
 assert.equal(hlBarEmpty.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, true, 'clear disabled when nothing is highlighted')
 assert.equal(hlBarEmpty.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props.disabled === false), true)
+const hlBarXY = walk(renderEditorToolbar({
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 'xy', edited: true, resetArmed: false,
+  colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {},
+}))
+assert.equal(hlBarXY.find((n) => n.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], true, 'XY button pressed when the shared state is xy')
+assert.equal(hlBarXY.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled when XY is active')
+assert.ok(hlBarXY.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props['aria-pressed'] === false), 'no digit pressed while XY is active')
+assert.ok(/XY：/.test(flattenText(hlBarXY)), 'XY note explains the bivalue highlight')
 // highlight rendering: value cells get tint+ring, candidate cells get tint and accent candidate glyph.
 const hlEditor = applyEditorAction(filledEditor, { type: 'candidate', cell: 'r5c2', digit: 4 })
 const hlModel = editorToModel(model, hlEditor)
@@ -545,6 +556,23 @@ assert.equal(hlNodes.filter((n) => n.props['data-sb-highlight-digit'] === '4').l
 assert.equal(hlNodes.find((n) => n.props['data-sb-candidate'] === 'r5c2:4').props.fill, LIGHT_THEME.accent, 'highlighted candidate uses the accent colour')
 assert.equal(walk(renderBoardSvg(hlModel, { theme: LIGHT_THEME })).filter((n) => has(n, 'data-sb-highlight')).length, 0, 'no highlight nodes when highlightDigit is absent')
 assert.equal(hlModel.state.stateId, editorToModel(model, hlEditor).state.stateId, 'highlight is a view-only state (not part of stateId)')
+
+// XY highlight: tint/ring only unfilled cells whose current candidates are exactly two; their two candidates use accent.
+const xyModel = parseSpec(JSON.stringify({ title: 'xy probe', candidates: { r1c1: [1, 2], r1c2: [1, 2, 3], r1c3: [4, 5], r1c4: [6] } }))
+const xySvg = renderBoardSvg(xyModel, { highlightDigit: 'xy', theme: LIGHT_THEME })
+const xyNodes = walk(xySvg)
+const xyPaths = xyNodes.filter((n) => has(n, 'data-sb-highlight'))
+assert.deepEqual(xyPaths.map((n) => n.props['data-sb-highlight-cell']).sort(), ['r1c1', 'r1c3'], 'XY highlights exactly the 2-candidate cells (not 1- or 3-candidate cells)')
+assert.ok(xyPaths.every((n) => n.props['data-sb-highlight'] === 'xy' && n.props['data-sb-highlight-xy'] === 'true'), 'XY highlight paths carry data-sb-highlight="xy"')
+const xyRings = xyNodes.filter((n) => has(n, 'data-sb-highlight-ring'))
+assert.deepEqual(xyRings.map((n) => n.props['data-sb-highlight-ring']).sort(), ['r1c1', 'r1c3'], 'XY cells get accent rings')
+assert.ok(xyRings.every((n) => n.props['data-sb-highlight-xy'] === 'true'), 'XY rings carry data-sb-highlight-xy')
+assert.equal(xyNodes.find((n) => n.props['data-sb-candidate'] === 'r1c1:1').props.fill, LIGHT_THEME.accent, 'candidate in an XY cell uses the accent colour')
+assert.equal(xyNodes.find((n) => n.props['data-sb-candidate'] === 'r1c3:5').props.fill, LIGHT_THEME.accent, 'both candidate digits of an XY cell use the accent colour')
+assert.notEqual(xyNodes.find((n) => n.props['data-sb-candidate'] === 'r1c2:1').props.fill, LIGHT_THEME.accent, 'a 3-candidate cell is not accent-highlighted by XY')
+assert.notEqual(xyNodes.find((n) => n.props['data-sb-candidate'] === 'r1c4:6').props.fill, LIGHT_THEME.accent, 'a 1-candidate cell is not accent-highlighted by XY')
+assert.equal(walk(renderBoardSvg(xyModel, { highlightDigit: 1, theme: LIGHT_THEME })).filter((n) => n.props['data-sb-highlight'] === 'xy').length, 0, 'XY nodes only render for highlightDigit=xy')
+assert.equal(walk(renderBoardSvg(xyModel, { highlightDigit: 'xy', theme: LIGHT_THEME })).filter((n) => n.props['data-sb-highlight'] === 'xy').length, 2, 'exactly two XY highlight paths')
 
 // --- link annotations, candidate colours, multi-select toolbar, candidate hit targets ---
 const linkModel = parseSpec(JSON.stringify({ title: 'link probe', candidates: { r1c1: [1, 2], r1c2: [1], r1c3: [1], r2c1: [2], r2c2: [2] } }))

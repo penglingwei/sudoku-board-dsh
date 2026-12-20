@@ -1617,7 +1617,7 @@ function checkInteraction(expected, snapshot, interaction) {
     ['w', interaction.modeKeyW, 'candidate', 10],
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
-    ['h', interaction.modeKeyH, 'highlight', 10],
+    ['h', interaction.modeKeyH, 'highlight', 11],
     ['l', interaction.modeKeyL, 'link', 4],
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
   ]
@@ -2142,7 +2142,15 @@ export function checkPin({ expected, pin, cdpErrors }) {
         errors.push('pinned: collapse button should sit exactly at the overlay top-right corner so collapse/expand does not move the button; got toggle top-right (' + r3(tr.right) + ',' + r3(tr.top) + ') vs overlay (' + r3(r.right) + ',' + r3(r.top) + ')')
       }
       if (!(tr.left >= r.left + r.width * 0.55) || !(tr.top <= r.top + r.height * 0.25)) {
-        errors.push('pinned: collapse icon button should sit at the top-right (not in a header/left), got ' + JSON.stringify(tr))
+        errors.push('pinned: collapse icon button should sit at the overlay top-right corner, got ' + JSON.stringify(tr))
+      }
+      // The header strip keeps the 34px whale button above the grid: it must never
+      // cover a Sudoku cell (the old top:0/right:0 overlay covered the top-right cell).
+      if (p.headCount !== 1) errors.push('pinned: expected one header strip ([data-sb-pin-head]) above the board so the top-right button does not cover cells, got ' + String(p.headCount))
+      if (!/编号/.test(String(p.headTitle || ''))) errors.push('pinned: header strip should label the puzzle id, got ' + JSON.stringify(p.headTitle))
+      if (p.toggleOverlapsCells !== false) errors.push('pinned: the top-right collapse button must not cover any Sudoku cell (e.g. r1c9/r1c1), overlaps=' + String(p.toggleOverlapsCells))
+      if (!p.boardRect || !p.toggleRect || p.toggleRect.bottom > p.boardRect.top + 0.5) {
+        errors.push('pinned: the board must start below the collapse button (header strip), got toggle bottom ' + r3(p.toggleRect && p.toggleRect.bottom) + ' vs board top ' + r3(p.boardRect && p.boardRect.top))
       }
     }
     if (Math.abs(r.top - (sc.top + 6)) > 2) errors.push('pinned: default board top ' + r3(r.top) + ' should sit at scrollport top+6 ' + r3(sc.top + 6))
@@ -2156,7 +2164,7 @@ export function checkPin({ expected, pin, cdpErrors }) {
     if (p.olderVisibility !== 'visible') errors.push('pinned: older card board should stay visible / unpinned, got ' + JSON.stringify(p.olderVisibility))
     if (p.toolbarCount !== 0) errors.push('pinned: in-flow toolbar should be hidden while pinned, got ' + String(p.toolbarCount))
     if (p.pinInCards !== false) errors.push('pinned: overlay must live outside [data-sb-card] (portaled), got inside=' + JSON.stringify(p.pinInCards))
-    notes.push('expanded editable board ' + r3(r.width) + '×' + r3(r.height) + ' in body portal z' + String(p.zIndex) + ' above topbar/whale z' + String(topbarZ) + '; whale-style 34px Sudoku button ×2')
+    notes.push('expanded editable board ' + r3(r.width) + '×' + r3(r.height) + ' in body portal z' + String(p.zIndex) + ' above topbar/whale z' + String(topbarZ) + '; whale-style 34px Sudoku button ×2; header strip ' + r3(p.boardRect && p.toggleRect ? p.boardRect.top - p.toggleRect.bottom : 0) + 'px below button, no cell overlap')
   }
   const c = pin.collapsed || {}
   if (c.pinCount !== 0) errors.push('collapse: expanded board overlay should disappear when shrunk, got ' + String(c.pinCount))
@@ -2451,6 +2459,9 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
     }
     if (p.toggleText !== null && String(p.toggleText).trim() !== '') errors.push('desktop pinned: collapse button should be icon-only, got ' + JSON.stringify(p.toggleText))
     if (!p.toggleRect || Math.abs(p.toggleRect.right - r.right) > 0.75 || Math.abs(p.toggleRect.top - r.top) > 0.75) errors.push('desktop pinned: collapse button should sit exactly at the overlay top-right corner; toggle ' + JSON.stringify(p.toggleRect) + ' vs overlay ' + JSON.stringify(r))
+    if (p.headCount !== 1) errors.push('desktop pinned: expected one header strip above the board so the top-right button does not cover cells, got ' + String(p.headCount))
+    if (p.toggleOverlapsCells !== false) errors.push('desktop pinned: the top-right collapse button must not cover any Sudoku cell, overlaps=' + String(p.toggleOverlapsCells))
+    if (!p.boardRect || !p.toggleRect || p.toggleRect.bottom > p.boardRect.top + 0.5) errors.push('desktop pinned: the board must start below the collapse button (header strip), got toggle bottom ' + r3(p.toggleRect && p.toggleRect.bottom) + ' vs board top ' + r3(p.boardRect && p.boardRect.top))
     if (p.latestVisibility !== 'hidden') errors.push('desktop pinned: latest in-flow board should be hidden while pinned, got ' + JSON.stringify(p.latestVisibility))
     notes.push('desktop default board ' + r3(p.width) + '×' + r3(r.height) + ' within 1400×900; 3 direct tag buttons; button at exact top-right')
   }
