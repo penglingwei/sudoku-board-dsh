@@ -419,6 +419,18 @@ python3 analysis/solve_regions.py
 - **快照/实时状态**：`links` / `candColors` 是可选字段；`stateId` 仍只由盘面数字/候选/格子颜色/边界/框/提示等规则数据决定，画链/候选色/高亮**不改 stateId**；只改标注时 `edited` 仍为 true、tag 不变。`lint` 已允许这两个字段；Host `snapshotToCard` / `buildLiveStateFromSnapshot` 透传给侧栏与恢复。
 - **测试**：`npm test` 5 文件全过（`test/run.mjs` 新增候选端点链/双值格强链/显式强弱/自动清理/候选色/多选/自动高亮渲染断言；`test/classic.test.mjs` 新增经典六页签 + 候选端点链 + 自动清候选 + 快照断言）；`node ui-check/run.mjs --classic` **33/33 + 9 图**（含自动高亮已填数字与空选清除、链的候选点击/自动双值格强链/手动弱链与强链/错误拒绝、填数自动消候选、真实鼠标候选色、拖框多选、暗色侧栏）；默认 `node ui-check/run.mjs` **6 runs/60 checks/6 图 + 3/3 pin + 3/3 sidebar**。
 
+### vibe sudoku + 可自进化快思考：调研、需求拆解与设计（2026-12-20 晚，设计草案，未实现）
+
+用户提出新方向：**卡片只保留当前基础编辑**，复杂功能由用户在聊天里“vibe sudoku”让主模型代做；并构建**可自进化快思考**，从 vibe 操作中把机械性的事逐渐沉淀为本地脚本；参考 `sokonanoda-lang` 的 vibe proof 与 `chess-class` 的选格插 tag。完整调研/需求/设计见 [`docs/vibe-sudoku-fast-think-design.md`](docs/vibe-sudoku-fast-think-design.md)，要点：
+
+- **交互协议（选格引用）**：多选格子 → 卡片自动把原子引用 `[r3c1,r3c2,r3c3@Mefr#ceb80375]` 插入输入框（不自动发送，可删；有正文时不静默改；单格/无选区可选）；用户在 tag 后写 vibe，如 `使用三剑鱼、组成了三数对（排除其它格子候选数）`。对齐 chess-class 的 `[Nf6@p1osn]`，tag 同时带选格 + 盘面 stateId；Host 另存 references（不进历史/回溯）。
+- **Vibe 慢路径（主模型）**：读 reference 的盘面 + 选区 → 验证技巧/推导 → 调新工具 `sudoku_board({action:"apply", ops, meta})` 落盘（硬校验/软警告/diff/新 stateId）→ 回简短理由 + 新盘面卡；只问答/不成立则不改盘。不泄露完整解；用户指令 vs 推导分开。
+- **结果落地**：P0 推荐“新盘面卡”（每步回一张新卡，旧卡留历史可回溯，与 vibe proof 每步回卡同构；免双向 live 同步）；侧栏/current-card 镜像写，刷新可见；原地更新/实时同步列为 P1 备选。
+- **快思考（本地）**：`llm/stream` 拦截用户回合（同 sokonanoda/chess 骨架），只吃精确命令 + 已启用配方/脚本；未命中/工具续步/辅助调用一律回落主模型；会话开关；`sudoku_fast_think` 工具（status/explain/log/recipes/suggest/propose/approve/rollback/selftest）+ `/fast` `/selftest` `/manifest`。首批内置：全标候选、清理失效候选、填 rXcY=Z、删除所选候选、撤销/回到上一步；第二批：下一步/提示、检查、记录、回溯。
+- **自进化（新增）**：`apply`/快路径/只读问答/反馈 → `traces.jsonl` → 聚类（重复说法/技巧 + 稳定 ops）→ 建议 → 生成 recipe（声明式）或技巧脚本（如三剑鱼/三数对，基于当前 `state+selection` 重算，不硬编码历史 ops）+ 回放测试/反例 → **用户明确说“固化/记住”才启用** → 监控命中/负反馈（“不对/撤销”超阈值自动禁用/回滚）；脚本沙箱无网络/无 fs/超时；轨迹/脚本只存本机 `~/.dsh/state`，不自动入仓。
+- **需求 × 相同/不同**：同的是“卡片即状态、显式入口、快路径保守拦截、真判据才改状态、自由文本归主模型、用户目录、可观测/自检”；不同的是“输入=选区引用+自由文本（非卡片内单步）、状态=二维盘面+手改共存、判据=规则校验/求解器（非 Lean 内核）、输出=新盘面卡、用户指令≠逻辑推导、技巧脚本、解泄露约束、并发/UI 不变量”；自进化为 proof/chess 都没有的新增项。逐项对照见文档 §3。
+- **待拍板**（文档 §6）：结果落地 A 新卡（推荐）/B 原地；选区 tag 格式与触发（推荐 `[cells@Mefr#stateId]`、多选≥2 自动、不自动发送）；快思考默认开/关与拦截范围；固化审批（推荐用户明确确认）；“直接做完/完整解”边界；`三剑鱼/三数对` 具体指代与首批技巧；vibe 主战场卡片 vs 侧栏；轨迹/脚本留存与导出。
+
 ### 当前在线状态（切换后）
 
 - `current-card.json` + `sidebar.json`/`sidebar-session-06257597-…json` 已切到 **Mefr 初始盘**（`seed/Mefr.json`，`stateId f66219f4`，`variant:"classic"`，23 给定、3×3 宫、无 clues）；**刷新页面**后右侧栏「数独」即显示 Mefr 初始盘。
