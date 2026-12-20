@@ -1,6 +1,6 @@
 ---
 name: sudoku-coach
-description: 用极简命令驱动 sudoku.coach 游玩页：填数（F）、填候选（C）、画格子颜色（K）、画边界（B），并读取/校验盘面状态。用于 MaEw《Double-Stuffed Crust #1》等混沌数独的自动落盘、区域着色与边界绘制。
+description: 用极简命令驱动 sudoku.coach 游玩页：填数（F）、填候选（C）、画格子颜色（K）、画边界（B），并读取/校验盘面状态。用于 MaEw《Double-Stuffed Crust #1》等混沌数独，以及 Mefr《A Sudoku You'll Never Solve》经典 9×9 数独的记盘/分析/提示/回溯。
 ---
 
 # sudoku-coach 极简操作
@@ -99,7 +99,7 @@ K none=r1c1
 
 - 字段：`title`、`subtitle`、`values`、`new`（蓝字）、`candidates`、`fills`+`palette`（颜色组）、`borders`（`r7c1|r7c2` 显式边）或 `regions`（区域网格自动边界）、`frames`（关键框）、`clues`（含 `second`、`hot` 只强调主提示）、`legend`、`notes`；均可省略。**默认不放 `legend`/`notes`**，靠标题/副标题 + 蓝字/蓝框 + 色块/粗边界 explain itself。完整示例 `dsh/plugins/sudoku-board/examples/hint-H.json`；字段/配色/限制/快照 schema 见 `dsh/plugins/sudoku-board/README.md`。
 - 卡片静息时只展示；**focus/hover（手机点盘面）时在盘面下方弹出编辑工具条**：上排是选项键（数字 1–9 / 上下左右方向 / **颜色九色** blue/magenta/green/orange/yellow/red/purple/grey/lime + 无色），下排是功能键（`填数` `候选` `颜色` `边界` + 选中信息 + `恢复原盘`）；**默认工具为「候选」**（点空格后直接按上排 1–9 开关候选）；点格子选中；编辑后 tag 实时更新（**状态摘要那行字已在 UI 取消**，不再显示 `进行中 · x/81 格 · 候选 … · 边界 …`；快照/Host 的 `summary` 字段仍保留），`恢复原盘` 两步确认；草稿按 `(sessionId, 原卡 tag)` 存本机 localStorage。编辑不改原消息围栏。
-- **最新一张盘面卡自动置顶（可收起/展开、可拖动、可缩放、顶层、可在浮层里直接编辑）**：当它的盘面随上滑越过聊天滚动区顶边时，Client 用 `ReactDOM.createPortal` 把浮层挂到 `document.body`，`position: fixed`、`z-index:2147483000`（高于手机端 DSH whale 侧栏按钮 2147482999 / topbar / Modal / Toast），默认在滚动区顶部；原位盘面隐藏占位；旧卡不置顶。**若右侧栏「数独 · MaEw」可见/开启，聊天浮层默认关闭**（`localStorage['sudoku-board:sidebar-active']` 心跳，侧栏关闭后恢复）。右上角按钮与手机端 DSH 侧边栏开关（whale 按钮）同款：34×34、10px 圆角、平台底色、1px border-l2、`0 1px 6px rgba(0,0,0,.25)` 阴影、active 透明度 .72、20px 实心 `currentColor` 3×3 数独块图标；按钮位于浮层精确右上角，**收起/展开是同一位置同一枚按钮（不跳）**，按住按钮本身也能拖浮层；**悬浮按钮和展开的盘面都可按住拖动**到整个界面任意处（含 topbar 上方，与 whale 相同 3px 阈值、按钮夹在 4..vw-38/4..vh-38；位置锚点存 `localStorage`「sudoku-board:float-anchor:v1」）。**缩放**：`− 100% +` 按钮（×/÷1.15）、滚轮/Ctrl 滚轮（×/÷1.12）、触摸双指捏合；以右上角按钮为锚点，倍率存「sudoku-board:pin-zoom:v1」；手机默认紧凑，电脑端（宽 ≥1024）默认 520–640px 更大盘面。**record 快回**：收到 `@MaEw#<id>:record` 只读快照并快速确认（状态/变化），不要在该回合展开开发/分析；`sokonanoda_fast_think` 目前只覆盖 quiz 回合，不命中 record tag。
+- **最新一张盘面卡自动置顶（可收起/展开、可拖动、可缩放、顶层、可在浮层里直接编辑）**：当它的盘面随上滑越过聊天滚动区顶边时，Client 用 `ReactDOM.createPortal` 把浮层挂到 `document.body`，`position: fixed`、`z-index:2147483000`（高于手机端 DSH whale 侧栏按钮 2147482999 / topbar / Modal / Toast），默认在滚动区顶部；原位盘面隐藏占位；旧卡不置顶。**若右侧栏「数独」可见/开启，聊天浮层默认关闭**（`localStorage['sudoku-board:sidebar-active']` 心跳，侧栏关闭后恢复）。右上角按钮与手机端 DSH 侧边栏开关（whale 按钮）同款：34×34、10px 圆角、平台底色、1px border-l2、`0 1px 6px rgba(0,0,0,.25)` 阴影、active 透明度 .72、20px 实心 `currentColor` 3×3 数独块图标；按钮位于浮层精确右上角，**收起/展开是同一位置同一枚按钮（不跳）**，按住按钮本身也能拖浮层；**悬浮按钮和展开的盘面都可按住拖动**到整个界面任意处（含 topbar 上方，与 whale 相同 3px 阈值、按钮夹在 4..vw-38/4..vh-38；位置锚点存 `localStorage`「sudoku-board:float-anchor:v1」）。**缩放**：`− 100% +` 按钮（×/÷1.15）、滚轮/Ctrl 滚轮（×/÷1.12）、触摸双指捏合；以右上角按钮为锚点，倍率存「sudoku-board:pin-zoom:v1」；手机默认紧凑，电脑端（宽 ≥1024）默认 520–640px 更大盘面。**record 快回**：收到 `@MaEw#<id>:record` 只读快照并快速确认（状态/变化），不要在该回合展开开发/分析；`sokonanoda_fast_think` 目前只覆盖 quiz 回合，不命中 record tag。
 
 **电脑端键盘**：工具条活动时 `Q/W/E/R` 切 `填数/候选/颜色/边界`（等同点击页签，侧栏常驻工具条无需选格）；选格后 `1–9` 等价点击当前工具数字（填数/候选），`Backspace/Delete/0` 等价当前可用的清除。展开的浮层**不是只读**：点格子选中后浮层内下方弹出同一工具条（选项在功能页签上方、默认候选、9 色、边界、恢复原盘），改动实时更新同一 editor / 卡片 tag / 已改；浮层底部直接放 `记录 / 分析 / 提示` **三个按钮（没有二级菜单）**，可直接存快照并插入 tag（反馈在浮层内），**不再跳回原卡**；点浮层外清除选中；拖动后 320ms 内不误触选格/按钮。滚回原卡自动取消置顶（浮层编辑态重置，编辑/tag 保留在卡片），再滑过按记住的锚点重新展开；右侧栏不置顶。
 
@@ -122,18 +122,29 @@ K none=r1c1
    - `hint`：以快照当前盘面为起点，用规则/求解器/本技能推**下一步**（给关键一对/下一步方向，不直接倒出未填答案）；开头说明依据的 `@id#stateId`。若用户同时问“我这样填对吗”，按 analyze 一并核对。
 4. 处理完后记住：用户最新盘面 = 该快照（直到下一次 tag 或明确更新）；不要把 `sudoku_live`/旧 `.browser` 状态当最新。
 
+## 经典数独（Mefr，`variant:"classic"`）
+
+- **题目**：`Mefr` = 《A Sudoku You'll Never Solve》（Jeroen De Meyer，difficulty 10）——**标准 9×9 数独**：行/列/**3×3 宫** 1–9 不重复；**23 个给定**；无外围和值、无装饰约束、无额外变体（`custom_constraints:false`、`jX2c` 约束为空）；Z3 核验规则闭合且唯一解。给定网格见 `references/Mefr-rules.md`；参考数据 `dsh/plugins/sudoku-board/reference/Mefr.json`（3×3 区域+23 给定，不含解），初始卡 `seed/Mefr.json`。仅单数传播只推 5 格，逻辑极难；不泄露解/未填数。
+- **卡片/标签**：`variant:"classic"`、`givens` 锁定（深色加粗）；用户填数蓝色（`data-sb-user`）；3×3 宫粗线自动画；无外围提示 → 紧凑方形盘；只显示 **填数/候选** 工具（`Q/W` 切换，`E/R` 忽略）；颜色/边界不显示，也不作为规则主张（若旧数据有，验证时忽略）。tag 形如 **`@Mefr#<stateId>:record|analyze|hint`**；快照/live state 带 `variant`/`givens`/`values`（含给定）/`candidates`/`clues:null`。
+- **当前（2026-12-20 晚）**：当前基准盘 = Mefr 初始盘 `@Mefr#f66219f4`（23 给定、0 候选、无边界）；基线记录 `@Mefr#f66219f4:record` 已存 `snapshots/f66219f4.json`/`latest.json`/`history.jsonl`。MaEw 完成盘仍在 `@MaEw#07eaa7b5:record`（可显式回溯）。
+- **analyze**：给定必须都在且未被改/删；已填行列宫无重复；候选不得在已填格、不得含同行/列/宫已填数字；不要因颜色组/边界判错（经典里是标注）；无外围和值可查。报有效/无效，不读出未填答案。
+- **hint**：按经典规则 + 当前给定/填数/候选推下一步（裸单/隐单/锁定候选/数对/链等），说明依据的 `@Mefr#stateId`；不念存储解，不替用户落子。
+- **record**：只归档确认 `id/stateId/summary` 与变化，不主动分析/提示。
+- **回溯**：自动回溯按当前题目隔离（Mefr 回合不会误选 MaEw 旧 tag）；若要回 MaEw 完成盘，显式 `id:"@MaEw#07eaa7b5:record"`。细节见 `references/Mefr-rules.md`。
+
 ## 回溯：回到之前没错误的盘面（backtrack）
 
 用户说「回到之前没错误的盘面 / 回溯 / 回到上一个正确的盘面 / 退回到没出错的时候」时：
 - 直接调 `sudoku_board({"action":"backtrack"})`（别名 `rollback`/`restore`）。Host 会从 `history.jsonl`（`记录/分析/提示` tag 点击记录）与 `snapshots/` 里按时间从新到旧找 **`record|analyze|hint`** 快照，逐个做错误校验（行列区重复、提示和值矛盾、失效候选、非规范边界、颜色跨区/超 9 格/重复等；`reference/MaEw.json` 仅区域+提示，不读答案），选**最近的没错误**的盘面，写回 `current-card.json` + 右侧栏 live state（`sidebar.json`/`sidebar-<sessionId>.json`）。
-- 若用户消息里带明确 tag 且问“能回到这个盘面吗”（如 `@MaEw#7678caad:record`），传 `id:"<tag>"` 精确校验并恢复；`dryRun:"true"` 只预览。显式快照有错 / 找不到任何无错快照时 `ok:false` 且不改盘。
+- 若用户消息里带明确 tag 且问“能回到这个盘面吗”（如 `@MaEw#7678caad:record`、`@Mefr#<stateId>:record`），传 `id:"<tag>"` 精确校验并恢复；`dryRun:"true"` 只预览。显式快照有错 / 找不到任何无错快照时 `ok:false` 且不改盘。
+- **按题隔离**：自动回溯只扫当前题目（刚写过的 current-card → 否则最新快照的题目 → 否则 sidebar seed）；Mefr 回合不会自动恢复 MaEw 旧 tag（反之亦然）；显式 `id` 可跨题。
 - 返回 `restored`（ref/stateId/summary/…）、`skipped`（被跳过的较新坏 tag 及 errors）、`previous`；回复说明恢复到的 tag/stateId/summary、跳过了哪些较新坏盘面（简短原因），并提醒**刷新页面**让右侧栏重新载入 `current-card`（旧页心跳可能还写旧状态）。只读校验/回溯不要重填盘面或拿当前坏 sidebar 覆盖；不要读取/念出存储解。
 ## DSH 右侧栏实时盘面（同款交互编辑器；无 tag 时先读它）
 
-右侧栏「数独 · MaEw」已改为**与聊天卡片同款的可编辑 `BoardCard`**（不是 `sudoku.coach` 官网镜像；旧 `sudoku-live` 插件与 `sudoku_live` 工具已停用）。它从 `GET /sudoku-board/current-card` 载入当前基准盘（seed 为 `@MaEw#262cd200`），编辑自动防抖/心跳 POST `/sudoku-board/sidebar`。优先顺序：
+右侧栏「数独」（原「数独 · MaEw」，标签标题已通用化）已改为**与聊天卡片同款的可编辑 `BoardCard`**（不是 `sudoku.coach` 官网镜像；旧 `sudoku-live` 插件与 `sudoku_live` 工具已停用）。它从 `GET /sudoku-board/current-card` 载入当前基准盘（当前为 Mefr 初始盘 `seed/Mefr.json`；旧 MaEw seed 仍为 `@MaEw#262cd200`），编辑自动防抖/心跳 POST `/sudoku-board/sidebar`。优先顺序：
 - 消息里有卡片 tag（`@MaEw#<stateId>:record|analyze|hint`）→ **以 tag 快照为准**（`sudoku_board latest/snapshot` 或快照文件），不要用侧栏状态覆盖。
-- 右侧栏「数独 · MaEw」与聊天浮层是同一功能的两个入口：**侧栏可见时聊天浮层默认关闭**；侧栏工具条常驻（不需 focus/hover），固定行高不随工具切换/记录反馈改变盘面大小；侧栏顶栏隐藏 `@MaEw#<stateId>` 指纹（只显示 编号/已改/记录/分析/提示；单行无空行；大号按钮 32px；tag 反馈显示在工具条固定 note 行）；面板铺满侧栏并自适应（宽/高先到极限者），桌面/宽侧栏用大号按钮；侧栏内键盘数字同样生效。
-- 消息里**没有** tag、但用户问当前盘面/卡住/下一步 → 先 `sudoku_board({"action":"sidebar"})`（别名 `live`；文件 `~/.dsh/state/sudoku-board/sidebar.json`、`sidebar-<sessionId>.json`）。返回 `{ok, source:'sidebar', sessionId, at, ageMs, state}`；`state` 是实时 marks（`purpose:'live'`、`stateId/tag/ref/originalTag/edited/values/valuesText/candidates/colors/colorGroups/fills/borders/clues/summary`，形状同 tag 快照里除 clues 外的大多数字段；`originalTag` 是侧栏基准卡 tag）。若返回 `ok:false`/无状态，让用户打开右侧栏标签「数独 · MaEw」再问。
+- 右侧栏「数独」与聊天浮层是同一功能的两个入口：**侧栏可见时聊天浮层默认关闭**；侧栏工具条常驻（不需 focus/hover），固定行高不随工具切换/记录反馈改变盘面大小；侧栏顶栏隐藏 `@MaEw#<stateId>`/`@Mefr#<stateId>` 指纹（只显示 编号/已改/记录/分析/提示；单行无空行；大号按钮 32px；tag 反馈显示在工具条固定 note 行）；面板铺满侧栏并自适应（宽/高先到极限者），桌面/宽侧栏用大号按钮；侧栏内键盘数字同样生效。经典盘侧栏只显示 填数/候选 两个页签，note 显示 `快捷键 Q/W 切工具`。
+- 消息里**没有** tag、但用户问当前盘面/卡住/下一步 → 先 `sudoku_board({"action":"sidebar"})`（别名 `live`；文件 `~/.dsh/state/sudoku-board/sidebar.json`、`sidebar-<sessionId>.json`）。返回 `{ok, source:'sidebar', sessionId, at, ageMs, state}`；`state` 是实时 marks（`purpose:'live'`、`stateId/tag/ref/originalTag/edited/values/valuesText/candidates/colors/colorGroups/fills/borders/clues/summary`；经典盘另有 `variant:"classic"`、`givens`；`originalTag` 是侧栏基准卡 tag）。若返回 `ok:false`/无状态，让用户打开右侧栏标签「数独」再问。
 - 侧栏的 `记录/分析/提示` 按钮也会保存 tag 快照并插 tag 到输入框；用户点过的 tag 优先。
 - 侧栏与聊天卡片是两个独立编辑实例（各有草稿；侧栏不参与聊天置顶/最新卡判定）；两者不一致时以用户最后操作/点击的 tag 为准，并在回答里说明依据的是哪一份（tag stateId 或 sidebar stateId）。
 - 详见 `dsh/plugins/sudoku-board/README.md` 的「右侧栏同款编辑器」；旧镜像说明仅留档在 `dsh/plugins/sudoku-live/README.md` 顶部（已停用）。

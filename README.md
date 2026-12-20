@@ -334,3 +334,64 @@ python3 analysis/solve_regions.py
   - 工具返回：`restored{stateId,ref,tag,purpose,summary,filled,candidateCells,border...}`、`skipped[]{ref,stateId,purpose,errors}`、`scanned`、`previous`、`note`；显式坏 tag / 无好快照时 `ok:false` 且不写盘。
   - 测试：新增 `dsh/plugins/sudoku-board/test/backtrack.test.mjs` + `test/fixtures/base-12.json`；验证真实 fixture card↔stateId 往返、dryRun、5 类坏快照全部跳过、新好快照胜出、显式旧好/坏 tag、无好快照不写盘、HTTP 路由、guide 文案。`npm test` 全过（client + host + backtrack + lint）。
   - 历史快照校验结果：无错误 `7678caad、bfe04edf、262cd200、377b9b8d、6fe0888e、884f3abf`；有错误 `f47abeac、24062196、b45b9356、1ca7d3e4、240e6f7c、bb1f99ec、41a03df8`（如 `r2c3=2` 与 `r8c3=2` 同列重复、绿色组 B+D 跨区 12 格/重复 8、失效候选、非规范边界、提示矛盾）。因此自动回溯现在会选 `7678caad`；若之后再记录/分析到有错盘面，会先跳过它再选前一个无错 tag。
+
+---
+
+## Mefr《A Sudoku You'll Never Solve》与插件经典数独适配（2026-12-20 晚）
+
+### 题目理解（`https://sudoku.coach/zh-cn/s/Mefr`）
+
+- **元数据**：`Mefr`，`A Sudoku You'll Never Solve`，作者 **Jeroen De Meyer**，发布者 Curexya，2026-12-20 10:42:28 UTC 发布，difficulty **10**（站内最高档），`custom_constraints:false`。
+- **就是标准 9×9 Sudoku**：行、列、**3×3 宫**（`jX4u` 的标准宫编号 1–9 按 3×3 块铺满；`jX2c` 约束为空；`sudoku` 是普通 81 位给定串，不是 SCv7 编码）；**23 个给定**，无外围和值、无 `cosmeticText`、无额外规则（不是 MaEw 的混沌构造）。
+- **唯一解**：仅用「23 给定 + 行/列/3×3 宫 1–9 不重复」跑 Z3，`sat` 且与站点 `solution` 完全一致；再屏蔽该解求第二解为 `unsat` → 规则闭合、唯一解，不需要任何隐藏约束。
+- **难度特征**（不泄露解/未填数）：仅裸单 + 隐单传播只推出 5 格（28/81）；MRV 回溯需 891 节点 / 890 次试填才出唯一解 → 对人是极端难题，题名/难度 10 属于「看着像普通数独，逻辑推进极难」的类型。给定时分布：行 `[3,2,3,2,3,3,2,2,3]`、列 `[4,1,2,1,3,4,4,2,2]`、宫 `[2,4,2,1,3,4,4,1,2]`；数字 1–9 各 2–3 个。
+- 23 给定网格（`.`=空；完整给定/区域存 `dsh/plugins/sudoku-board/reference/Mefr.json`，**不含解**）：
+
+```
+5...7.1..
+..1..8...
+....42.5.
+....3...4
+1....62..
+...9..3.7
+..4....6.
+67.......
+9....58..
+```
+
+### 插件适配：`variant:"classic"`（Mefr 是第一个经典盘）
+
+之前插件为 MaEw 混沌构造设计（未知区域靠颜色/边界发现、40 个外围和值、无给定）；经典盘需要相反的几件事，已全部落地：
+
+| 需求 | 实现 |
+|---|---|
+| 给定锁定 | 卡片/快照新增 `givens`；解析后给定进入 `values`（`isGiven`）、给定格禁止填数/清除/候选，草稿篡改会被还原；选中显示 `r1c1 · 给定 5`，选项/清除禁用；`恢复原盘` 回到只剩给定 |
+| 3×3 宫 | `variant:"classic"` 时 SVG 自动画 4 条加粗宫线（`data-sb-box=v3/v6/h3/h6`，2.2px，浅 `#7f93a8`/深 `#6f8299`）；不再是用户可画的区域边界 |
+| 无外围提示 | `clues:null` → 紧凑方形 viewBox `0 0 578 578`，无 clue 文本；`BoardCard`/侧栏/浮层/缩放自适应沿用原有机制 |
+| 工具条适配 | 经典只显示 **填数/候选** 两个页签（无颜色/边界）；`Q/W` 切工具、`E/R` 忽略；无选中时数字选项可点（no-op）、清空禁用；侧栏仍固定 4 行、切工具/选格不改盘面尺寸 |
+| 给定/填数区分 | 给定深色加粗 `data-sb-given`；经典用户填数强调色+白描边 `data-sb-user`；预标记 `new` 仍为 `data-sb-new`；`newCells` 不含给定 |
+| 状态指纹 | `variant`/`givens` 纳入 `stateId` 哈希（仅非空时写入，旧 MaEw 所有旧 stateId 不变）；快照/live state/current-card 均携带 `variant`/`givens` |
+| Host 校验 | `reference/Mefr.json`（只含 3×3 区域、23 给定、题名/作者/来源，无解）；校验给定完整且未改、行列宫重复、候选与同行/列/宫已填冲突、给定上候选；**忽略颜色/边界**（经典里它们只是自由标注）；无 clues 不查和值；`lint.mjs` 同步支持经典 |
+| 回溯按题隔离 | 自动回溯按当前题目过滤（刚写的 current-card → 否则最新快照的题目 → 否则 sidebar seed），Mefr 回合不会误恢复 MaEw 旧 tag；显式 `id` 仍可跨题恢复指定 tag |
+| 右侧栏/guide/工具 | 右侧栏标题改通用「**数独**」（原「数独 · MaEw」）；`sudoku-board:guide`、工具描述、`sudoku-coach`/`sudoku-board-dev` 技能均加入 classic 规则；`ag` 读取 `@Mefr#<stateId>:record|analyze|hint` |
+
+数据/代码：`reference/Mefr.json`、`seed/Mefr.json`（初始卡：`@Mefr#f66219f4`，23 给定/0 候选/0 边界）、`client.js`、`index.js`、`lint.mjs`、`test/classic.test.mjs`（新增，`npm test` 现 5 个测试文件）、`ui-check/run.mjs --classic`。
+
+### 验证结果
+
+- `npm test`：client + host + backtrack + **classic** + lint 全过。
+- MaEw 回归：`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`，`dark` 通过。
+- 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 18/18 classic checks, 5 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q 切换 + E/R 忽略、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`）、两步恢复原盘、侧栏 760/420（2 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 + 2 页签 + 3 个 tag 按钮）。截图：
+  - `artifacts/ui-card/classic-mefr-card-760.png`
+  - `artifacts/ui-card/classic-mefr-edit-760.png`
+  - `artifacts/ui-card/classic-mefr-sidebar-760.png`
+  - `artifacts/ui-card/classic-mefr-sidebar-420.png`
+  - `artifacts/ui-card/classic-mefr-pinned-420.png`
+- `lint.mjs seed/Mefr.json --verbose`：0 error / 0 warning。
+
+### 当前在线状态（切换后）
+
+- `current-card.json` + `sidebar.json`/`sidebar-session-06257597-…json` 已切到 **Mefr 初始盘**（`seed/Mefr.json`，`stateId f66219f4`，`variant:"classic"`，23 给定、3×3 宫、无 clues）；**刷新页面**后右侧栏「数独」即显示 Mefr 初始盘。
+- 同时把初始盘写为基线记录 **`@Mefr#f66219f4:record`**（快照 `snapshots/f66219f4.json`、`latest.json`、`history.jsonl`）；在此之后点 `记录/分析/提示` 的 tag 形如 `@Mefr#<stateId>:<purpose>`，自动回溯只在 Mefr 内选最近无错快照。
+- 之前的 MaEw 完成盘仍在 `@MaEw#07eaa7b5:record`（`snapshots/07eaa7b5.json`；81/81、55 边界、9 色各 9 格）。要回到 MaEw 完成盘：`sudoku_board({"action":"backtrack","id":"@MaEw#07eaa7b5:record"})`（或直接在消息里给该 tag），刷新页面即可；旧 MaEw 其它基线/逻辑链数据均未删除。
+- 旧打开的页面若还心跳旧状态，刷新即可让右侧栏载入 `current-card` 的 Mefr 初始盘。

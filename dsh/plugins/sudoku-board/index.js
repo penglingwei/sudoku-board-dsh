@@ -40,28 +40,36 @@ const MAX_BODY = 1_000_000
 
 const GUIDE = `## Sudoku board card editor (sudoku-board)
 
-\`sudoku-board\` cards in chat are editable. The user can focus/hover a card to reveal a compact toolbar (options row above function tabs; default tool is 候选; 9 colours; fill digits, toggle candidates, paint cell colours, toggle borders), then click one of three tag buttons: 记录 / 分析 / 提示. Clicking saves the **edited** board as a snapshot on the Host and inserts a tag \`@<id>#<stateId>:<purpose>\` into the composer (\`purpose\` = \`record\` | \`analyze\` | \`hint\`). The \`stateId\` is a hash of the edited marks and the displayed tag updates as the user edits.
+\`sudoku-board\` cards in chat are editable. The user can focus/hover a card to reveal a compact toolbar (options row above function tabs; default tool is 候选; fill digits, toggle candidates; chaos boards also offer 9 colours + 边界; classic boards show only 填数/候选), then click one of three tag buttons: 记录 / 分析 / 提示. Clicking saves the **edited** board as a snapshot on the Host and inserts a tag \`@<id>#<stateId>:<purpose>\` into the composer (\`purpose\` = \`record\` | \`analyze\` | \`hint\`). The \`stateId\` is a hash of the edited marks and the displayed tag updates as the user edits.
 
-## Right sidebar "数独 · MaEw" (same interactive editor)
+### Two card families — inspect \`variant\` / \`givens\` / \`clues\` first
 
-The right-sidebar tab is now the **same interactive \`sudoku-board\` editor** — NOT the old sudoku.coach website mirror and no \`sudoku_live\` tool. It starts from the Host's current card (\`GET /sudoku-board/current-card\`: \`~/.dsh/state/sudoku-board/current-card.json\`, else newest snapshot converted, else plugin seed) and auto-syncs its live marks to \`~/.dsh/state/sudoku-board/sidebar.json\` (per-session \`sidebar-<sessionId>.json\`; heartbeat while open). Its 记录/分析/提示 buttons save snapshots and insert the same tags into the composer.
+- **Chaos construction** (e.g. \`MaEw\`): irregular regions are unknown and must be discovered; 9-colour fills + canonical region borders are rule annotations; outer clue sums live in \`clues\` (including \`second\` layer); default tools 填数/候选/颜色/边界; \`reference/MaEw.json\` (regions + clue sums, no solution) drives validation.
+- **Classic Sudoku** (\`"variant":"classic"\`, e.g. \`Mefr\`): fixed 3×3 boxes are drawn automatically; \`givens\` are **locked/read-only** (bold, \`data-sb-given\`; a given's digit also appears in snapshot \`values\`, is never in \`newCells\`, and cannot be filled/cleared/candidate-toggled); colour/border tools are hidden (only 填数/候选; shortcuts Q/W), and colour/border annotations are **ignored** as rule claims; outer clues may be absent (\`clues:null\` → compact no-clue board); \`reference/Mefr.json\` provides 3×3 regions + givens (no solution).
+- A classic card can be authored as \`{"id":"Mefr","variant":"classic","title":"…","givens":{"r1c1":5,…}}\` plus optional \`values\` (user fills) / \`candidates\`. Snapshots, current-card and sidebar live state carry \`variant\` and \`givens\` when present.
 
-- **No card tag in the user's message, but they ask about their current board / where they are stuck / what to do next**: call \`sudoku_board({"action":"sidebar"})\` first (files fallback: \`sidebar.json\`, \`sidebar-<sessionId>.json\`). It returns the live \`state\` (\`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`fills\`, \`borders\`, \`summary\`, \`edited\`, \`originalTag\`, \`stateId\`). If no sidebar state exists yet, tell the user to open the right-sidebar tab "数独 · MaEw" (or edit a chat card). Say which state you reasoned from (sidebar live stateId). Do not ask the user to copy the board.
+## Right sidebar "数独" (same interactive editor)
+
+The right-sidebar tab (title **数独**, formerly "数独 · MaEw") is the **same interactive \`sudoku-board\` editor** — NOT the old sudoku.coach website mirror and no \`sudoku_live\` tool. It starts from the Host's current card (\`GET /sudoku-board/current-card\`: \`~/.dsh/state/sudoku-board/current-card.json\`, else newest snapshot converted, else plugin seed) and auto-syncs its live marks to \`~/.dsh/state/sudoku-board/sidebar.json\` (per-session \`sidebar-<sessionId>.json\`; heartbeat while open). Its 记录/分析/提示 buttons save snapshots and insert the same tags into the composer.
+
+- **No card tag in the user's message, but they ask about their current board / where they are stuck / what to do next**: call \`sudoku_board({"action":"sidebar"})\` first (files fallback: \`sidebar.json\`, \`sidebar-<sessionId>.json\`). It returns the live \`state\` (\`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`fills\`, \`borders\`, \`summary\`, \`edited\`, \`originalTag\`, \`stateId\`; classic states also carry \`variant\`/\`givens\`). If no sidebar state exists yet, tell the user to open the right-sidebar tab "数独" (or edit a chat card). Say which state you reasoned from (sidebar live stateId). Do not ask the user to copy the board.
 - The sidebar state is live/unconfirmed marks, not a tag snapshot; treat it as the user's current work. \`edited\` / \`originalTag\` show whether it differs from the base card.
 - The sticky pinned board in chat is an **in-place editor view** of the **latest** chat card: tapping a cell opens the same toolbar inside the overlay, edits update that card's marks/tag (same state and snapshots), and the overlay's 记录/分析/提示 buttons save/insert tags without scrolling back; it is not a separate state. Only the latest card pins.
 
 ## When a user message contains a card tag
 
-- The snapshot is the source of truth — **not** the original card fence and **not** the right-sidebar live state. Read it with \`sudoku_board({"action":"latest"})\` or \`sudoku_board({"action":"snapshot","id":"<stateId>"})\`; the same JSON is on disk at \`~/.dsh/state/sudoku-board/snapshots/<stateId>.json\`, latest at \`~/.dsh/state/sudoku-board/latest.json\`, history at \`~/.dsh/state/sudoku-board/history.jsonl\`. It contains \`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`borders\`, \`clues\`, \`summary\`, \`edited\`, \`originalTag\`, etc. If the snapshot for the tag's \`stateId\` is missing, tell the user the snapshot wasn't received and ask them to click a tag button again; do not quietly reason from the unedited card.
+- The snapshot is the source of truth — **not** the original card fence and **not** the right-sidebar live state. Read it with \`sudoku_board({"action":"latest"})\` or \`sudoku_board({"action":"snapshot","id":"<stateId>"})\`; the same JSON is on disk at \`~/.dsh/state/sudoku-board/snapshots/<stateId>.json\`, latest at \`~/.dsh/state/sudoku-board/latest.json\`, history at \`~/.dsh/state/sudoku-board/history.jsonl\`. It contains \`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`borders\`, \`clues\`, \`summary\`, \`edited\`, \`originalTag\`, and for classic cards \`variant\` / \`givens\`, etc. If the snapshot for the tag's \`stateId\` is missing, tell the user the snapshot wasn't received and ask them to click a tag button again; do not quietly reason from the unedited card.
 - \`:record\` (记录): purely a history record. The Host has already appended it to \`history.jsonl\`; optionally update the workspace current-board files if it maintains them (e.g. \`.browser/user-state.json\`, \`.browser/current-board.json\`). Acknowledge the id, stateId/summary and what changed; do not start analyzing or hinting unless asked.
-- \`:analyze\` (分析): check the user's marks for logical validity / invalid deductions. Check digit duplicates in rows, columns and regions; digits contradicting the 40 outer clue sums (including second-layer clues when fully determined); candidates that include an already-placed peer digit (stale/impossible) or other impossible candidates; borders that are not canonical region boundaries; colour groups crossing regions. If the user states a deduction, check each step against the snapshot. Report what is valid and what is not; do not reveal the puzzle's solution or unfilled digits.
-- \`:hint\` (提示): derive the next logical step from the snapshot's current marks, using the workspace rules/solver (the \`sudoku-coach\` skill and solver files). Give a short hint or one next deduction; do not read out the stored solution. Say which tag/stateId you reasoned from.
+- \`:analyze\` (分析): check the user's marks for logical validity / invalid deductions. If the user states a deduction, check each step against the snapshot. Report what is valid and what is not; **do not reveal the puzzle's solution or unfilled digits**.
+  - **Classic**: every given still matches \`givens\` (and none was erased); filled digits 1–9 never repeat in a row, column or 3×3 box; candidates never sit on a filled cell and never contain a digit already placed in the same row/column/3×3 box (stale/impossible); candidate sets aren't narrowed past what the current marks/box sums allow. Colour groups / borders are annotations only — do not treat them as region claims or report them as errors.
+  - **Chaos (MaEw)**: check digit duplicates in rows, columns and regions; digits contradicting the 40 outer clue sums (including second-layer clues when fully determined); candidates that include an already-placed peer digit (row/column/region/same colour group) or other impossible candidates; borders that are not canonical region boundaries; colour groups crossing regions or exceeding 9 cells. Use \`reference/MaEw.json\` for canonical regions + clue sums.
+- \`:hint\` (提示): derive the next logical step from the snapshot's current marks, using the workspace rules/solver (the \`sudoku-coach\` skill and solver files). Classic → standard Sudoku rules (rows/columns/3×3 boxes/givens); chaos → rules + clues + discovered regions. Give a short hint or one next deduction; do not read out the stored solution. Say which tag/stateId you reasoned from.
 
 ## 回溯 — return to the most recent error-free board
 
-When the user says something like **"回到之前没错误的盘面" / "回溯" / "回到上一个正确的盘面" / "退回到没出错的时候"** (go back to a previous error-free board): call \`sudoku_board({"action":"backtrack"})\` directly. The Host scans tag snapshots of types \`record\` / \`analyze\` / \`hint\` (from \`history.jsonl\` / \`snapshots/\`, newest first), validates each board for errors (row/column/region duplicate digits, clue-sum conflicts, stale/impossible candidates, non-canonical region borders, colour groups crossing regions, etc.), picks the **most recent error-free** snapshot, and restores it as the live board: it rewrites \`current-card.json\` + the right-sidebar live state (\`sidebar.json\` / \`sidebar-<sessionId>.json\`) so the sidebar loads that board after a page refresh. Newer broken tags are skipped and reported with their errors; the restore does not use the API solution.
+When the user says something like **"回到之前没错误的盘面" / "回溯" / "回到上一个正确的盘面" / "退回到没出错的时候"** (go back to a previous error-free board): call \`sudoku_board({"action":"backtrack"})\` directly. The Host picks the **current puzzle** (newly written current-card → else newest tag snapshot's puzzle → else sidebar seed) and scans only that puzzle's tag snapshots of types \`record\` / \`analyze\` / \`hint\` (from \`history.jsonl\` / \`snapshots/\`, newest first), validates each board for errors, picks the **most recent error-free** snapshot, and restores it as the live board: it rewrites \`current-card.json\` + the right-sidebar live state (\`sidebar.json\` / \`sidebar-<sessionId>.json\`) so the sidebar loads that board after a page refresh. Newer broken tags are skipped and reported with their errors; the restore does not use the API solution. Classic validation checks givens unchanged + row/column/3×3 box duplicates + stale candidates (ignores colour/border annotations); chaos validation adds clue sums, canonical region borders and colour groups. Snapshots of other puzzles are never auto-selected.
 
-- If the user message contains a **specific tag** and asks to return to that board ("能回到这个盘面吗？ @MaEw#<stateId>:record"), call \`sudoku_board({"action":"backtrack","id":"<tag>"})\`; it validates that snapshot and refuses to restore it if it has errors.
+- If the user message contains a **specific tag** and asks to return to that board ("能回到这个盘面吗？ @MaEw#<stateId>:record"), call \`sudoku_board({"action":"backtrack","id":"<tag>"})\`; it validates that snapshot (of that tag's puzzle) and refuses to restore it if it has errors.
 - Use \`"dryRun":"true"\` to only inspect which tag would be chosen and why others are skipped, without restoring.
 - Report: the chosen tag/ref, stateId, summary (e.g. 12/81 · 28 candidates · 24 borders), which newer tags were skipped and why (short), and that the user should **refresh the page** so the open right-sidebar editor reloads the restored \`current-card\` (old open tabs keep heartbeating their previous state). Do not use the current sidebar state as the source for a backtrack if it is broken; the Host already picks the latest error-free saved tag.
 - Only do this when the user asks to go back / backtrack; do not silently roll back on ordinary analysis or hint turns.`
@@ -184,20 +192,37 @@ function cellKeyOfIndex(index) {
 /** Convert a saved tag snapshot back into a card spec for the sidebar seed/fallback. */
 function snapshotToCard(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return null
+  const puzzle = typeof snapshot.puzzle === 'string' && snapshot.puzzle !== '' ? snapshot.puzzle : 'MaEw'
   const card = {
-    id: typeof snapshot.puzzle === 'string' && snapshot.puzzle !== '' ? snapshot.puzzle : 'MaEw',
-    title: typeof snapshot.title === 'string' && snapshot.title !== '' ? snapshot.title : 'MaEw · 当前盘面',
+    id: puzzle,
+    title: typeof snapshot.title === 'string' && snapshot.title !== '' ? snapshot.title : puzzle + ' · 当前盘面',
     subtitle: typeof snapshot.subtitle === 'string' ? snapshot.subtitle : '',
   }
-  if (snapshot.values && typeof snapshot.values === 'object' && !Array.isArray(snapshot.values)) card.values = snapshot.values
-  if (Array.isArray(snapshot.newCells) && snapshot.newCells.length > 0 && card.values) {
+  if (typeof snapshot.variant === 'string' && snapshot.variant !== '') card.variant = snapshot.variant
+  const givenObj = isPlainObject(snapshot.givens) ? snapshot.givens : null
+  if (givenObj && Object.keys(givenObj).length > 0) card.givens = givenObj
+  if (isPlainObject(snapshot.values)) {
+    if (givenObj) {
+      const userValues = {}
+      for (const [cell, digit] of Object.entries(snapshot.values)) if (!(cell in givenObj)) userValues[cell] = digit
+      if (Object.keys(userValues).length > 0) card.values = userValues
+    } else {
+      card.values = snapshot.values
+    }
+  }
+  if (Array.isArray(snapshot.newCells) && snapshot.newCells.length > 0) {
+    const sourceValues = isPlainObject(snapshot.values) ? snapshot.values : {}
     const fresh = {}
     for (const cell of snapshot.newCells) {
-      if (cell && card.values[cell] !== undefined) fresh[cell] = card.values[cell]
+      if (cell && !(givenObj && cell in givenObj) && sourceValues[cell] !== undefined) fresh[cell] = sourceValues[cell]
     }
-    if (Object.keys(fresh).length > 0) card.new = fresh
+    if (Object.keys(fresh).length > 0) {
+      if (!card.values) card.values = {}
+      for (const [cell, digit] of Object.entries(fresh)) if (!(cell in card.values)) card.values[cell] = digit
+      card.new = fresh
+    }
   }
-  if (snapshot.candidates && typeof snapshot.candidates === 'object' && !Array.isArray(snapshot.candidates)) card.candidates = snapshot.candidates
+  if (isPlainObject(snapshot.candidates)) card.candidates = snapshot.candidates
   if (typeof snapshot.fills === 'string' && snapshot.fills !== '') {
     const labels = snapshot.fills.replace(/[\/\n]/g, '')
     const colors = snapshot.colors && typeof snapshot.colors === 'object' ? snapshot.colors : {}
@@ -208,8 +233,10 @@ function snapshotToCard(snapshot) {
       const name = colors[cellKeyOfIndex(index)]
       if (!palette[label] && typeof name === 'string' && name !== '') palette[label] = name
     }
-    card.fills = snapshot.fills
-    if (Object.keys(palette).length > 0) card.palette = palette
+    if (labels.replace(/\./g, '') !== '') {
+      card.fills = snapshot.fills
+      if (Object.keys(palette).length > 0) card.palette = palette
+    }
   }
   if (Array.isArray(snapshot.borders) && snapshot.borders.length > 0) card.borders = snapshot.borders.join(' ')
   if (Array.isArray(snapshot.frames) && snapshot.frames.length > 0) {
@@ -341,13 +368,19 @@ function referenceFor(puzzle) {
   let ref = null
   try {
     const raw = JSON.parse(readFileSync(join(REFERENCE_DIR, key + '.json'), 'utf8'))
-    if (raw && raw.id === key && isPlainObject(raw.regions) && isPlainObject(raw.clues)) {
+    if (raw && raw.id === key && isPlainObject(raw.regions)) {
       const regionOf = new Map()
       for (const [letter, cells] of Object.entries(raw.regions)) {
         if (!Array.isArray(cells)) continue
         for (const cell of cells) if (validCell(cell)) regionOf.set(cell, letter)
       }
-      ref = { id: key, clues: raw.clues, regionOf }
+      ref = {
+        id: key,
+        variant: typeof raw.variant === 'string' ? raw.variant : '',
+        clues: isPlainObject(raw.clues) ? raw.clues : null,
+        givens: isPlainObject(raw.givens) ? raw.givens : null,
+        regionOf,
+      }
     }
   } catch { /* generic validation only */ }
   REFERENCE_CACHE.set(key, ref)
@@ -394,6 +427,18 @@ function pushDuplicateErrors(add, label, groups) {
   }
 }
 
+/** Canonical 3×3 box map (A–I), used for classic cards even without a reference file. */
+const STANDARD_BOXES = (() => {
+  const map = new Map()
+  const letters = 'ABCDEFGHI'
+  for (let r = 1; r <= 9; r += 1) {
+    for (let c = 1; c <= 9; c += 1) {
+      map.set('r' + r + 'c' + c, letters[(Math.floor((r - 1) / 3) * 3) + Math.floor((c - 1) / 3)])
+    }
+  }
+  return map
+})()
+
 /**
  * Validate one saved board snapshot for logical/structural errors.
  * Checks are necessary conditions only (never uses the stored solution):
@@ -414,12 +459,26 @@ function validateSnapshot(snapshot) {
   const candidates = isPlainObject(snapshot.candidates) ? snapshot.candidates : {}
   const colors = isPlainObject(snapshot.colors) ? snapshot.colors : {}
   const borders = Array.isArray(snapshot.borders) ? snapshot.borders : []
+  // Classic variant: fixed 3×3 boxes + locked givens; region colours/borders are
+  // free-form annotations there and are ignored. Unknown puzzle -> generic checks.
+  const classic = Boolean((ref && ref.variant === 'classic') || snapshot.variant === 'classic')
+  const regionOf = ref ? ref.regionOf : (classic ? STANDARD_BOXES : null)
+  const givenMap = ref && isPlainObject(ref.givens)
+    ? ref.givens
+    : (isPlainObject(snapshot.givens) ? snapshot.givens : null)
 
   const valueCells = []
   for (const [cell, digit] of Object.entries(values)) {
     if (!validCell(cell)) { add('填入值坐标无效: ' + String(cell)); continue }
     if (!Number.isInteger(digit) || digit < 1 || digit > 9) { add('填入值不是 1–9: ' + cell + '=' + String(digit)); continue }
     valueCells.push([cell, digit])
+  }
+  if (givenMap) {
+    for (const [cell, digit] of Object.entries(givenMap)) {
+      if (!validCell(cell) || !Number.isInteger(digit) || digit < 1 || digit > 9) continue
+      if (values[cell] === undefined) add('缺少给定数字: ' + cell + '=' + String(digit))
+      else if (values[cell] !== digit) add('给定数字被改动: ' + cell + ' 应为 ' + String(digit) + '，当前 ' + String(values[cell]))
+    }
   }
   const rowGroups = new Map()
   const colGroups = new Map()
@@ -429,16 +488,17 @@ function validateSnapshot(snapshot) {
     const [r, c] = cellRowCol(cell)
     addDuplicate(rowGroups, r, digit, cell)
     addDuplicate(colGroups, c, digit, cell)
-    const region = ref ? ref.regionOf.get(cell) : ''
+    const region = regionOf ? regionOf.get(cell) : ''
     if (region) addDuplicate(regionGroups, region, digit, cell)
-    const color = typeof colors[cell] === 'string' && colors[cell] !== '' ? colors[cell] : ''
+    const color = !classic && typeof colors[cell] === 'string' && colors[cell] !== '' ? colors[cell] : ''
     if (color) addDuplicate(colorValueGroups, color, digit, cell)
   }
   pushDuplicateErrors(add, '行', rowGroups)
   pushDuplicateErrors(add, '列', colGroups)
   pushDuplicateErrors(add, '区域', regionGroups)
-  pushDuplicateErrors(add, '颜色组', colorValueGroups)
+  if (!classic) pushDuplicateErrors(add, '颜色组', colorValueGroups)
 
+  if (!classic) {
   const colorGroups = new Map()
   for (const [cell, color] of Object.entries(colors)) {
     if (!validCell(cell)) { add('颜色坐标无效: ' + String(cell)); continue }
@@ -460,7 +520,9 @@ function validateSnapshot(snapshot) {
       }
     }
   }
+  }
 
+  if (!classic) {
   const seenEdges = new Set()
   for (const edge of borders) {
     if (typeof edge !== 'string') { add('边界格式无效: ' + String(edge)); continue }
@@ -481,6 +543,7 @@ function validateSnapshot(snapshot) {
       add('边界位于同一颜色组 ' + colors[a] + ' 内: ' + edge)
     }
   }
+  }
 
   for (const [cell, rawList] of Object.entries(candidates)) {
     if (!validCell(cell)) { add('候选坐标无效: ' + String(cell)); continue }
@@ -497,8 +560,8 @@ function validateSnapshot(snapshot) {
     for (const [other, digit] of valueCells) {
       if (other === cell) continue
       const [or, oc] = cellRowCol(other)
-      const sameColor = typeof colors[other] === 'string' && colors[other] !== '' && colors[other] === colors[cell]
-      const sameRegion = ref ? ref.regionOf.get(other) === ref.regionOf.get(cell) : false
+      const sameColor = !classic && typeof colors[other] === 'string' && colors[other] !== '' && colors[other] === colors[cell]
+      const sameRegion = regionOf ? regionOf.get(other) === regionOf.get(cell) : false
       if (or === r || oc === c || sameColor || sameRegion) {
         if (!peerDigits.has(digit)) peerDigits.set(digit, other)
       }
@@ -661,7 +724,7 @@ function buildLiveStateFromSnapshot(snapshot, card, now) {
     ? snapshot.valuesText
     : valuesTextOf(values)
   const colorGroups = isPlainObject(snapshot.colorGroups) ? snapshot.colorGroups : colorGroupsOf(colors)
-  return {
+  const live = {
     schema: 'sudoku-board/snapshot@1',
     puzzle: snapshot.puzzle || card.id || 'MaEw',
     stateId: snapshot.stateId,
@@ -686,6 +749,9 @@ function buildLiveStateFromSnapshot(snapshot, card, now) {
     subtitle: card.subtitle || snapshot.subtitle || '',
     savedAt: now,
   }
+  if (typeof snapshot.variant === 'string' && snapshot.variant !== '') live.variant = snapshot.variant
+  if (isPlainObject(snapshot.givens) && Object.keys(snapshot.givens).length > 0) live.givens = snapshot.givens
+  return live
 }
 
 function restoreBacktrackEntry(entry, opts) {
@@ -729,6 +795,30 @@ function restoreBacktrackEntry(entry, opts) {
   return { at: now, previous, sessionIds: uniqueSessions, cardUpdated: true, sidebarUpdated: true }
 }
 
+/**
+ * Puzzle that automatic backtracking should stay within: the current-card puzzle
+ * when it was just (re)written, else the newest tag snapshot's puzzle, else the
+ * sidebar seed. Prevents restoring another puzzle's snapshot in a mixed history.
+ */
+function currentPuzzleForBacktrack() {
+  const stored = readJson(CURRENT_CARD_FILE)
+  const latest = loadLatest()
+  const storedAt = stored && typeof stored.updatedAt === 'string' ? Date.parse(stored.updatedAt) || 0 : 0
+  const latestAt = latest ? Date.parse(latest.receivedAt || latest.savedAt || '') || 0 : 0
+  if (stored && stored.card && typeof stored.card.id === 'string' && stored.card.id !== '' && (!latest || storedAt >= latestAt)) {
+    return stored.card.id
+  }
+  if (latest && typeof latest.puzzle === 'string' && latest.puzzle !== '') return latest.puzzle
+  if (stored && stored.card && typeof stored.card.id === 'string' && stored.card.id !== '') return stored.card.id
+  const sb = readJson(SIDEBAR_FILE)
+  if (sb && sb.state && typeof sb.state.puzzle === 'string' && sb.state.puzzle !== '') return sb.state.puzzle
+  try {
+    const current = loadCurrentCard()
+    if (current && current.card && typeof current.card.id === 'string' && current.card.id !== '') return current.card.id
+  } catch { /* ignore */ }
+  return ''
+}
+
 function backtrackAction(args, session) {
   const dryRun = !!(args && (args.dryRun === true || args.dryRun === 'true' || args.dryRun === '1' || args.dryRun === 1))
   const wantedId = args && args.id !== undefined && args.id !== null ? String(args.id).trim() : ''
@@ -737,7 +827,7 @@ function backtrackAction(args, session) {
   let scanned = 0
   if (wantedId !== '') {
     const stateId = normalizeStateId(wantedId)
-    if (!stateId) return { ok: false, error: 'pass id = 8-hex stateId or a tag such as @MaEw#1a2b3c4d:record' }
+    if (!stateId) return { ok: false, error: 'pass id = 8-hex stateId or a tag such as @MaEw#1a2b3c4d:record / @Mefr#1a2b3c4d:record' }
     const snapshot = loadSnapshot(stateId)
     if (!snapshot) return { ok: false, error: 'snapshot ' + stateId + ' not found; cannot restore' }
     const entries = backtrackEntries()
@@ -769,7 +859,11 @@ function backtrackAction(args, session) {
       }
     }
   } else {
-    const entries = backtrackEntries()
+    const allEntries = backtrackEntries()
+    const targetPuzzle = currentPuzzleForBacktrack()
+    const entries = targetPuzzle
+      ? allEntries.filter((entry) => String(entry.snapshot.puzzle || 'MaEw') === targetPuzzle)
+      : allEntries
     for (const entry of entries) {
       scanned += 1
       const verdict = validateSnapshot(entry.snapshot)
@@ -783,10 +877,20 @@ function backtrackAction(args, session) {
       })
     }
     if (!chosen) {
-      if (entries.length === 0) return { ok: false, error: 'no record/analyze/hint snapshots found' }
+      if (entries.length === 0) {
+        if (allEntries.length === 0) return { ok: false, error: 'no record/analyze/hint snapshots found' }
+        return {
+          ok: false,
+          error: 'no record/analyze/hint snapshots found for puzzle ' + targetPuzzle,
+          puzzle: targetPuzzle || undefined,
+          scanned: 0,
+          skipped: [],
+        }
+      }
       return {
         ok: false,
         error: 'no error-free snapshot found among ' + entries.length + ' tag snapshot(s)',
+        puzzle: targetPuzzle || undefined,
         scanned,
         skipped,
       }
@@ -965,16 +1069,17 @@ export function apply(ctx) {
 
   ctx.tools.register({
     name: 'sudoku_board',
-    description: 'Read snapshots of edited Sudoku boards saved by interactive `sudoku-board` cards AND the live state of the same interactive editor in the right sidebar ("数独 · MaEw"; the old sudoku.coach mirror / sudoku_live tool is retired). '
-      + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. '
-      + 'With NO card tag (e.g. the user asks about their current board / where stuck), call action "sidebar" first for the live marks auto-synced from the right-sidebar editor; if absent ask them to open the right-sidebar tab "数独 · MaEw". '
+    description: 'Read snapshots of edited Sudoku boards saved by interactive `sudoku-board` cards AND the live state of the same interactive editor in the right sidebar ("数独", formerly "数独 · MaEw"; the old sudoku.coach mirror / sudoku_live tool is retired). '
+      + 'Boards are either chaos-construction (e.g. MaEw: unknown regions, 9-colour fills, region borders, outer clue sums) or classic Sudoku (`variant:"classic"`, e.g. Mefr: locked `givens`, fixed 3×3 boxes, optional no outer clues; snapshots carry `variant`/`givens`). '
+      + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` or `@Mefr#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. '
+      + 'With NO card tag (e.g. the user asks about their current board / where stuck), call action "sidebar" first for the live marks auto-synced from the right-sidebar editor; if absent ask them to open the right-sidebar tab "数独". '
       + 'Snapshots/sidebar states include values, candidates, colours, borders, clues, summary, edited/originalTag. '
       + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), history (last N clicks), status, '
-      + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots newest-first, validates each for errors, restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
+      + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots of the current puzzle newest-first, validates each for errors (classic: givens unchanged + row/column/3×3 box duplicates + stale candidates; chaos: clues/borders/colour groups too), restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
       + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, current-card.json, backtrack.json.',
     parameters: {
       action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | history | status | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
-      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @MaEw#<stateId>:<purpose>. For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick' },
+      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze). For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick for the current puzzle' },
       limit: { type: 'string', description: 'For action=history: how many recent clicks to return (default 20, max 100)' },
       dryRun: { type: 'string', description: 'For action=backtrack: set "true" to only report which snapshot would be restored and which newer tags were skipped (no writes)' },
     },
@@ -1012,7 +1117,7 @@ export function apply(ctx) {
         if (action === 'sidebar' || action === 'live') {
           const record = loadSidebar(session)
           if (!record) {
-            return JSON.stringify({ ok: false, error: 'no right-sidebar live state yet; ask the user to open the right-sidebar tab "数独 · MaEw" (the interactive board editor), or use a card tag if their message contains one' })
+            return JSON.stringify({ ok: false, error: 'no right-sidebar live state yet; ask the user to open the right-sidebar tab "数独" (the interactive board editor), or use a card tag if their message contains one' })
           }
           const atMs = Date.parse(record.at || '') || 0
           return JSON.stringify({
@@ -1032,7 +1137,7 @@ export function apply(ctx) {
         }
         if (action === 'snapshot') {
           const stateId = normalizeStateId(args && args.id)
-          if (!stateId) return JSON.stringify({ ok: false, error: 'pass id = 8-hex stateId or a tag such as @MaEw#1a2b3c4d:analyze' })
+          if (!stateId) return JSON.stringify({ ok: false, error: 'pass id = 8-hex stateId or a tag such as @MaEw#1a2b3c4d:analyze / @Mefr#1a2b3c4d:analyze' })
           const record = loadSnapshot(stateId)
           if (!record) return JSON.stringify({ ok: false, error: 'snapshot ' + stateId + ' not found yet; ask the user to click the tag button again' })
           return JSON.stringify({ ok: true, snapshot: record })

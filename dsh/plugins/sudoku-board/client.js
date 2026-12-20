@@ -1,7 +1,7 @@
 /**
  * `sudoku-board` Client half: registers the editable `sudoku-board` Markdown
  * fence (native themed SVG board card + in-place editor) and the right-sidebar
- * "数独 · MaEw" tab. Edits live in the Client (+ localStorage draft); the three
+ * "数独" tab. Edits live in the Client (+ localStorage draft); the three
  * tag buttons save snapshots to the Host and insert `@<id>#<stateId>:<purpose>`
  * references. The latest chat card also pins as a draggable/zoomable overlay.
  */
@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
     const PIN_Z_INDEX = 2147483000
     const FLOAT_ANCHOR_KEY = 'sudoku-board:float-anchor:v1'
     /**
-     * While the right-sidebar "数独 · MaEw" editor is visible it is the same
+     * While the right-sidebar "数独" editor is visible it is the same
      * feature as the floating pinned board, so chat pinning stays off by
      * default (the floating overlay is suppressed). The visible SidebarBoard
      * refreshes this timestamp heartbeat; closing/hiding the sidebar clears it.
@@ -151,13 +151,13 @@ window.__ModuleLoader__.load({
     /** Theme-dependent board canvas colours (the chrome adapts through CSS vars below). */
     const LIGHT_THEME = {
       dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
-      grid: '#bcc7d4', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
+      grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
-      grid: '#334253', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
+      grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
       accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
     }
@@ -636,9 +636,16 @@ window.__ModuleLoader__.load({
      */
     function computeState(parts) {
       const { id, status, values, candidates, fills, borders, borderColor, frames, clues } = parts
+      const variant = parts.variant || ''
+      const givenSource = parts.givens
+      const givenEntries = givenSource instanceof Map
+        ? [...givenSource.entries()]
+        : (isPlainObject(givenSource) ? Object.keys(givenSource).map((cell) => [cell, givenSource[cell]]) : [])
       const sortedEntries = (map) => [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       const stateInput = JSON.stringify({
         id,
+        ...(variant ? { variant } : {}),
+        ...(givenEntries.length ? { givens: givenEntries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) } : {}),
         values: sortedEntries(values).map(([key, entry]) => [key, entry.digit, entry.isNew]),
         candidates: sortedEntries(candidates),
         fills,
@@ -699,6 +706,12 @@ window.__ModuleLoader__.load({
         if (typeof raw.status !== 'string') fail('status: expected a string')
         status = raw.status.trim()
         if (status.length > 80) fail('status: keep it under 80 characters')
+      }
+
+      let variant = ''
+      if (raw.variant !== undefined && raw.variant !== null) {
+        if (typeof raw.variant !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(raw.variant.trim())) fail('variant: expected 1-32 chars from A-Z a-z 0-9 _ - (e.g. "classic")')
+        variant = raw.variant.trim()
       }
 
       const optString = (key) => {
@@ -784,12 +797,31 @@ window.__ModuleLoader__.load({
         colorOptions.push(option)
       })
 
-      // values and new digits
+      // givens, values and new digits. A given cell is locked/read-only in the
+      // editor; its digit also lives in `values`, so snapshot values stay complete.
+      const givenMap = parseDigitMap(raw.givens, 'givens')
       const existing = parseDigitMap(raw.values, 'values')
       const fresh = parseDigitMap(raw.new, 'new')
       const values = new Map()
-      existing.forEach((digit, key) => values.set(key, { digit, isNew: false }))
-      fresh.forEach((digit, key) => values.set(key, { digit, isNew: true }))
+      const givens = {}
+      ;[...givenMap.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).forEach(([key, digit]) => {
+        givens[key] = digit
+        values.set(key, { digit, isNew: false, isGiven: true })
+      })
+      existing.forEach((digit, key) => {
+        if (givenMap.has(key)) {
+          if (givenMap.get(key) !== digit) fail('values.' + key + ': conflicts with given digit ' + String(givenMap.get(key)))
+          return
+        }
+        values.set(key, { digit, isNew: false })
+      })
+      fresh.forEach((digit, key) => {
+        if (givenMap.has(key)) {
+          if (givenMap.get(key) !== digit) fail('new.' + key + ': conflicts with given digit ' + String(givenMap.get(key)))
+          return
+        }
+        values.set(key, { digit, isNew: true })
+      })
 
       // candidates
       const candidates = parseCandidates(raw.candidates, 'candidates')
@@ -835,7 +867,7 @@ window.__ModuleLoader__.load({
 
       // The tag identifies one board snapshot: lock in everything that changes
       // what the card shows (puzzle id, marks, fills, edges, frames, clues).
-      const computed = computeState({ id, status, values, candidates, fills, borders, borderColor, frames, clues })
+      const computed = computeState({ id, status, values, candidates, fills, borders, borderColor, frames, clues, variant, givens })
       // Cell-pair edge keys (`r7c1|r7c2`, lower cell index first), used by the
       // editor and by snapshots; the renderer keeps the numeric-index map.
       const edgeKeys = [...borders.keys()].sort().map((key) => {
@@ -843,7 +875,7 @@ window.__ModuleLoader__.load({
         return cellKey(Math.floor(pair[0] / 9), pair[0] % 9) + '|' + cellKey(Math.floor(pair[1] / 9), pair[1] % 9)
       })
       return {
-        id, status: computed.resolvedStatus, statusInput: status,
+        id, variant, givens, status: computed.resolvedStatus, statusInput: status,
         state: computed.state,
         title, subtitle, alt, width, fills, values, candidates, borders, borderColor,
         fillLabels, colorOptions, edgeKeys,
@@ -857,7 +889,12 @@ window.__ModuleLoader__.load({
     function createEditorState(model) {
       const values = {}
       const fresh = {}
+      const givens = {}
       model.values.forEach((entry, cell) => {
+        if (entry.isGiven) { values[cell] = entry.digit; givens[cell] = entry.digit }
+      })
+      model.values.forEach((entry, cell) => {
+        if (entry.isGiven) return
         values[cell] = entry.digit
         if (entry.isNew) fresh[cell] = true
       })
@@ -865,7 +902,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice() }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens }
     }
 
     function cellIndexOf(cell) {
@@ -933,8 +970,11 @@ window.__ModuleLoader__.load({
       const cell = typeof action.cell === 'string' ? action.cell : ''
       const index = cellIndexOf(cell)
       if (index < 0) return editor
-      const next = { values: Object.assign({}, editor.values), fresh: Object.assign({}, editor.fresh), candidates: Object.assign({}, editor.candidates), fills: editor.fills.slice(), borders: editor.borders.slice() }
       const type = action.type
+      // Given cells are read-only: digits/candidates can never be changed or cleared.
+      if (editor.givens && Object.prototype.hasOwnProperty.call(editor.givens, cell) && type !== 'color' && type !== 'border') return editor
+      const next = { values: Object.assign({}, editor.values), fresh: Object.assign({}, editor.fresh), candidates: Object.assign({}, editor.candidates), fills: editor.fills.slice(), borders: editor.borders.slice() }
+      if (editor.givens) next.givens = editor.givens
       const digit = Number(action.digit)
       const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
       if (type === 'fill') {
@@ -990,9 +1030,11 @@ window.__ModuleLoader__.load({
 
     /** Recompute the display model (and tag) for an edited state. */
     function editorToModel(baseModel, editor) {
+      const givens = editor.givens || {}
       const values = new Map()
       Object.keys(editor.values).forEach((cell) => {
-        values.set(cell, { digit: editor.values[cell], isNew: Boolean(editor.fresh[cell]) })
+        if (Object.prototype.hasOwnProperty.call(givens, cell)) values.set(cell, { digit: editor.values[cell], isNew: false, isGiven: true })
+        else values.set(cell, { digit: editor.values[cell], isNew: Boolean(editor.fresh[cell]) })
       })
       const candidates = new Map()
       Object.keys(editor.candidates).forEach((cell) => {
@@ -1012,6 +1054,8 @@ window.__ModuleLoader__.load({
         borderColor: baseModel.borderColor,
         frames: baseModel.frames,
         clues: baseModel.clues,
+        variant: baseModel.variant || '',
+        givens: baseModel.givens,
       })
       return Object.assign({}, baseModel, {
         status: computed.resolvedStatus,
@@ -1039,6 +1083,7 @@ window.__ModuleLoader__.load({
         candidates: {},
         fills: initial.fills.slice(),
         borders: initial.borders.slice(),
+        givens: Object.assign({}, initial.givens || {}),
       }
       if (isPlainObject(candidate.values)) {
         Object.keys(candidate.values).forEach((cell) => {
@@ -1081,6 +1126,12 @@ window.__ModuleLoader__.load({
         })
         out.borders = edges.sort()
       }
+      // Locked givens always win over stale/tampered drafts.
+      Object.keys(out.givens).forEach((cell) => {
+        out.values[cell] = out.givens[cell]
+        delete out.fresh[cell]
+        delete out.candidates[cell]
+      })
       try {
         editorToModel(baseModel, out)
       } catch {
@@ -1113,6 +1164,9 @@ window.__ModuleLoader__.load({
       const colorNameByKey = new Map(baseModel.colorOptions.map((option) => [option.key, option.name]))
       const values = {}
       Object.keys(editor.values).sort().forEach((cell) => { values[cell] = editor.values[cell] })
+      const givenSource = baseModel.givens instanceof Map ? baseModel.givens : new Map(Object.entries(baseModel.givens || {}))
+      const givens = {}
+      ;[...givenSource.keys()].sort().forEach((cell) => { if (cell in editor.values) givens[cell] = editor.values[cell] })
       let valuesText = ''
       for (let i = 0; i < 81; i += 1) valuesText += editor.values[cellKey(Math.floor(i / 9), i % 9)] !== undefined ? String(editor.values[cellKey(Math.floor(i / 9), i % 9)]) : '0'
       const candidates = {}
@@ -1130,7 +1184,7 @@ window.__ModuleLoader__.load({
       })
       const fillsText = []
       for (let r = 0; r < 9; r += 1) fillsText.push(editor.fills.slice(r * 9, r * 9 + 9).map((label) => label || '.').join(''))
-      return {
+      const snapshot = {
         schema: 'sudoku-board/snapshot@1',
         puzzle: baseModel.id,
         stateId: displayModel.state.stateId,
@@ -1140,7 +1194,7 @@ window.__ModuleLoader__.load({
         summary: displayModel.state.summary,
         originalTag: baseModel.state.tag,
         edited: displayModel.state.stateId !== baseModel.state.stateId,
-        newCells: Object.keys(editor.fresh).filter((cell) => cell in editor.values).sort(),
+        newCells: Object.keys(editor.fresh).filter((cell) => cell in editor.values && !Object.prototype.hasOwnProperty.call(givens, cell)).sort(),
         values,
         valuesText,
         candidates,
@@ -1160,6 +1214,9 @@ window.__ModuleLoader__.load({
         subtitle: baseModel.subtitle,
         savedAt: new Date().toISOString(),
       }
+      if (baseModel.variant) snapshot.variant = baseModel.variant
+      if (Object.keys(givens).length > 0) snapshot.givens = givens
+      return snapshot
     }
 
 
@@ -1247,6 +1304,15 @@ window.__ModuleLoader__.load({
         overlay.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: theme.grid, strokeWidth: 1 }))
       }
 
+      // classic Sudoku: fixed 3×3 box dividers (rendered, not editable region borders)
+      if (model.variant === 'classic') {
+        const boxStroke = theme.box || theme.outline
+        for (const i of [3, 6]) {
+          overlay.push(h('line', { key: 'box:v:' + i, 'data-sb-box': 'v' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: boxStroke, strokeWidth: 2.2 }))
+          overlay.push(h('line', { key: 'box:h:' + i, 'data-sb-box': 'h' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: boxStroke, strokeWidth: 2.2 }))
+        }
+      }
+
       // borders: side-by-side cells share a vertical edge, stacked cells a horizontal one
       const borderStroke = strongForTheme(model.borderColor, dark)
       model.borders.forEach((e, key) => {
@@ -1267,9 +1333,12 @@ window.__ModuleLoader__.load({
         const pos = cellXY(key)
         if (!pos) return
         const ink = cellInks[pos.r * 9 + pos.c]
-        overlay.push(entry.isNew
-          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-new': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
-          : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: ink.digit }, dim), String(entry.digit)))
+        const userEntry = !entry.isGiven && (entry.isNew || model.variant === 'classic')
+        overlay.push(entry.isGiven
+          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-given': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.digit }, dim), String(entry.digit))
+          : userEntry
+            ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, ...(entry.isNew ? { 'data-sb-new': '' } : { 'data-sb-user': '' }), x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
+            : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: ink.digit }, dim), String(entry.digit)))
       })
 
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
@@ -1382,6 +1451,7 @@ window.__ModuleLoader__.load({
       const sidebar = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
+      const classic = Boolean(props.classic)
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
       // grid (digit/candidate 5 cols, colours 5/6, borders 2×2). Rows keep fixed
       // heights so switching tools/selection never resizes the board.
@@ -1398,16 +1468,23 @@ window.__ModuleLoader__.load({
       const cands = (selected && editor.candidates[selected]) || []
       const hasVal = (c) => editor.values[c] !== undefined
       const hasCands = (c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0
-      const anyValue = cells.some(hasVal)
-      const anyCands = cells.some(hasCands)
+      const givenMap = editor.givens || {}
+      const isGivenCell = (c) => Object.prototype.hasOwnProperty.call(givenMap, c)
+      const editableCells = classic ? cells.filter((c) => !isGivenCell(c)) : cells
+      const editableCount = editableCells.length
+      const lockedSelection = classic && cells.length > 0 && editableCount === 0
+      const anyValue = editableCells.some(hasVal)
+      const anyCands = editableCells.some(hasCands)
+      const givenValue = selected && isGivenCell(selected) ? givenMap[selected] : undefined
       const colorOf = (c) => { const i = cellIndexOf(c); return i >= 0 ? (editor.fills[i] || '') : '' }
       const colorLabel = index >= 0 ? (editor.fills[index] || '') : ''
       const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
       const selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
-        : selected + ' · ' + (value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
+        : selected + ' · ' + (givenValue !== undefined ? '给定 ' + String(givenValue) : value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
       const isOn = (flag) => ({ border: '1px solid ' + (flag ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: flag ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: flag ? 'var(--sb-active-text)' : 'var(--sb-chip-text)' })
 
-      const tabs = TOOL_SHORTCUTS.map(([key, label, shortcut]) => h('button', Object.assign({
+      const toolDefs = classic ? TOOL_SHORTCUTS.filter(([key]) => key === 'digit' || key === 'candidate') : TOOL_SHORTCUTS
+      const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
       }, { style: Object.assign({}, PILL, sidebar
@@ -1442,10 +1519,10 @@ window.__ModuleLoader__.load({
       let options = null
       let note = ''
       if (mode === 'digit') {
-        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'digit:' + d, multi ? cells.every((c) => editor.values[c] === d) : value === d, false, () => onAction({ type: 'fill', digit: d }), '填入 ' + d) })
+        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'digit:' + d, multi ? cells.every((c) => editor.values[c] === d) : value === d, lockedSelection, () => onAction({ type: 'fill', digit: d }), '填入 ' + d) })
         options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' })))
       } else if (mode === 'candidate') {
-        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'candidate:' + d, multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0, false, () => onAction({ type: 'candidate', digit: d }), '切换候选 ' + d) })
+        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'candidate:' + d, multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0, lockedSelection, () => onAction({ type: 'candidate', digit: d }), '切换候选 ' + d) })
         options.push(clearButton('清空', 'candidate:clear', !selected || (!anyValue && !anyCands), () => onAction({ type: 'clearCandidates' })))
       } else if (mode === 'color') {
         if (colorOptions.length === 0) note = '这张卡没有可用的颜色'
@@ -1493,7 +1570,7 @@ window.__ModuleLoader__.load({
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = '快捷键 Q/W/E/R 切工具' + (selected ? ' · 1–9 等同点选数字' : '')
+        const hint = (classic ? '快捷键 Q/W 切工具' : '快捷键 Q/W/E/R 切工具') + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? (note || hint) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -1635,7 +1712,7 @@ window.__ModuleLoader__.load({
       const toolbar = opts.editing && selCells.length > 0
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
-          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, dark,
+          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
         : null
@@ -1724,6 +1801,9 @@ window.__ModuleLoader__.load({
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
       const theme = dark ? DARK_THEME : LIGHT_THEME
+      const isClassic = base.variant === 'classic'
+      const isGivenCell = (cell) => isClassic && Boolean(base.givens)
+        && (typeof base.givens.has === 'function' ? base.givens.has(cell) : Object.prototype.hasOwnProperty.call(base.givens, cell))
       const rootRef = React.useRef(null)
       const boardRef = React.useRef(null)
       const feedbackTimer = React.useRef(null)
@@ -2098,11 +2178,16 @@ window.__ModuleLoader__.load({
 
       const changeMode = (next) => {
         if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border') return
+        if (isClassic && next !== 'digit' && next !== 'candidate') return
         setMode(next)
         setResetArmed(false)
       }
+      React.useEffect(() => {
+        if (isClassic && mode !== 'digit' && mode !== 'candidate') setMode(DEFAULT_TOOL)
+      }, [isClassic, mode])
       const runAction = (action) => {
-        const cells = selectedCellsRef.current.slice()
+        const all = selectedCellsRef.current.slice()
+        const cells = isClassic ? all.filter((cell) => !isGivenCell(cell)) : all
         if (!cells.length) return
         setEditor((prev) => cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev))
         setResetArmed(false)
@@ -2131,11 +2216,12 @@ window.__ModuleLoader__.load({
         }
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
-        if (modeKey) { changeMode(modeKey); kill(event); return }
+        if (modeKey && !(isClassic && modeKey !== 'digit' && modeKey !== 'candidate')) { changeMode(modeKey); kill(event); return }
         if (!selected) return
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
-        const cells = selectedCellsRef.current
+        const allCells = selectedCellsRef.current
+        const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
         const anyValue = cells.some((c) => editor.values[c] !== undefined)
         const anyCands = cells.some((c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
         let handled = false
@@ -2298,7 +2384,7 @@ window.__ModuleLoader__.load({
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const editorToolbar = showToolbar ? renderEditorToolbar({
-        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions,
+        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
@@ -2324,7 +2410,7 @@ window.__ModuleLoader__.load({
           ? renderPinnedMini(displayModel, { pin, theme, dark, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
-            edited, resetArmed, colorOptions: base.colorOptions, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
           })
@@ -2338,7 +2424,7 @@ window.__ModuleLoader__.load({
 
     const SIDEBAR_TAB_ID = 'sudoku-live'
     const SIDEBAR_TAB_KIND = 'sudoku-live'
-    const SIDEBAR_TAB_TITLE = '数独 · MaEw'
+    const SIDEBAR_TAB_TITLE = '数独'
 
     /** Right-sidebar pane: same interactive BoardCard editor, seeded from GET /sudoku-board/current-card, live-synced to /sudoku-board/sidebar. */
     function SidebarBoard(props) {

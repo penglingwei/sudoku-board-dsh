@@ -1,0 +1,430 @@
+/**
+ * Classic Sudoku variant tests (Mefr: 3×3 boxes, 23 locked givens, no outer clues).
+ * Covers: client parsing/hash, givens locking, 3×3 box rendering, classic toolbar,
+ * snapshots, Host validation (givens/boxes/candidates, colour-border annotations
+ * ignored), snapshot→card restore, current-puzzle-scoped backtrack, reference data.
+ */
+import assert from 'node:assert'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import vm from 'node:vm'
+import { Readable } from 'node:stream'
+import { fileURLToPath } from 'node:url'
+
+const pluginDir = fileURLToPath(new URL('../', import.meta.url))
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sudoku-board-classic-'))
+process.env.SUDOKU_BOARD_STATE_DIR = tmpDir
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// ---- Client module ---------------------------------------------------------
+const source = fs.readFileSync(path.join(pluginDir, 'client.js'), 'utf8')
+let definition = null
+vm.runInNewContext(source, { window: { __ModuleLoader__: { load(def) { definition = def } } }, console })
+const mod = definition.factory((name) => {
+  if (name === 'react') return { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) }
+  if (name === 'react-dom') return { createPortal: (children) => children }
+  throw new Error('unexpected require: ' + name)
+})
+const T = mod.__test
+const seed = JSON.parse(fs.readFileSync(path.join(pluginDir, 'seed', 'Mefr.json'), 'utf8'))
+const reference = JSON.parse(fs.readFileSync(path.join(pluginDir, 'reference', 'Mefr.json'), 'utf8'))
+
+function walk(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) { node.forEach((child) => walk(child, out)); return out }
+  if (node.type || (node.props && Object.keys(node.props).length)) out.push(node)
+  if (node.children) walk(node.children, out)
+  return out
+}
+const hasAttr = (node, name) => Boolean(node && node.props && Object.prototype.hasOwnProperty.call(node.props, name))
+const textOf = (node) => {
+  if (node === null || node === undefined || node === false) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  return textOf(node.children)
+}
+
+// ---- Mefr data checks ------------------------------------------------------
+assert.equal(reference.id, 'Mefr')
+assert.equal(reference.variant, 'classic')
+assert.equal(Object.keys(reference.givens).length, 23)
+assert.deepEqual(reference.givens, seed.givens)
+assert.equal(Object.keys(reference.regions).length, 9)
+assert.ok(Object.values(reference.regions).every((cells) => cells.length === 9))
+assert.equal(new Set(Object.values(reference.regions).flat()).size, 81, '3×3 regions cover 81 cells once')
+for (const [letter, cells] of Object.entries(reference.regions)) {
+  const rows = cells.map((cell) => Number(cell[1]))
+  const cols = cells.map((cell) => Number(cell[3]))
+  assert.ok(Math.max(...rows) - Math.min(...rows) === 2 && Math.max(...cols) - Math.min(...cols) === 2, letter + ' is a 3×3 box')
+}
+assert.equal(JSON.stringify(reference).includes('solution'), false, 'reference carries no solution field')
+
+// ---- parseSpec / hash / variants ------------------------------------------
+const base = T.parseSpec(JSON.stringify(seed))
+assert.equal(base.id, 'Mefr')
+assert.equal(base.variant, 'classic')
+assert.equal(base.values.size, 23)
+assert.equal(Object.keys(base.givens).length, 23)
+assert.equal(base.clues, null)
+assert.deepEqual(base.values.get('r1c1'), { digit: 5, isNew: false, isGiven: true })
+assert.equal(base.givens.r1c1, 5)
+assert.match(base.state.stateId, /^[0-9a-f]{8}$/)
+assert.equal(base.state.tag, '@Mefr#' + base.state.stateId)
+assert.equal(base.state.summary, '进行中 · 23/81 格 · 候选 0 格 · 边界 0 条')
+assert.equal(base.colorOptions.length, 9)
+
+const sameAgain = T.parseSpec(JSON.stringify(seed))
+assert.equal(sameAgain.state.stateId, base.state.stateId, 'stable hash')
+const noVariant = T.parseSpec(JSON.stringify({ ...seed, variant: undefined }))
+assert.notEqual(noVariant.state.stateId, base.state.stateId, 'variant is part of the state fingerprint')
+const otherGivens = T.parseSpec(JSON.stringify({ ...seed, givens: { ...seed.givens, r1c1: 4 } }))
+assert.notEqual(otherGivens.state.stateId, base.state.stateId, 'givens are part of the state fingerprint')
+const withCandidate = T.parseSpec(JSON.stringify({ ...seed, candidates: { r1c2: [2, 4] } }))
+assert.notEqual(withCandidate.state.stateId, base.state.stateId, 'candidates change the fingerprint')
+// Same digits/givens written through values are accepted but remain locked givens.
+const redundantValues = T.parseSpec(JSON.stringify({ ...seed, values: { r1c1: 5, r1c2: 4 } }))
+assert.equal(redundantValues.values.get('r1c1').isGiven, true)
+assert.equal(redundantValues.values.get('r1c2').isGiven, undefined)
+assert.equal(redundantValues.values.get('r1c2').isNew, false)
+assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, values: { r1c1: 4 } })), /conflicts with given/)
+assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, new: { r1c1: 4 } })), /conflicts with given/)
+assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, variant: 'bad variant' })), /variant/)
+assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, givens: { r0c1: 1 } })), /cell/)
+
+// ---- SVG: 3×3 boxes, givens, no outer clues --------------------------------
+const lightSvg = walk(T.renderBoardSvg(base))
+assert.equal(lightSvg[0].props.viewBox, '0 0 578 578', 'no-clue classic board uses the compact square geometry')
+const boxes = lightSvg.filter((node) => hasAttr(node, 'data-sb-box'))
+assert.deepEqual(boxes.map((node) => node.props['data-sb-box']).sort(), ['h3', 'h6', 'v3', 'v6'], 'four heavy 3×3 box dividers')
+assert.ok(boxes.every((node) => node.props.stroke === T.LIGHT_THEME.box))
+const givenNodes = lightSvg.filter((node) => hasAttr(node, 'data-sb-given'))
+assert.equal(givenNodes.length, 23, 'each given renders as a locked given digit')
+assert.ok(givenNodes.every((node) => node.props.fill === T.LIGHT_THEME.digit))
+assert.equal(lightSvg.filter((node) => String(node.props.key || '').startsWith('clue:')).length, 0, 'no outer clue glyphs')
+assert.equal(lightSvg.filter((node) => hasAttr(node, 'data-sb-new')).length, 0, 'no user-filled digits yet')
+assert.equal(lightSvg.filter((node) => hasAttr(node, 'data-sb-border')).length, 0, 'no editable region borders')
+const darkSvg = walk(T.renderBoardSvg(base, { dark: true, theme: T.DARK_THEME }))
+assert.ok(darkSvg.filter((node) => hasAttr(node, 'data-sb-given')).every((node) => node.props.fill === T.DARK_THEME.digit))
+assert.ok(darkSvg.filter((node) => hasAttr(node, 'data-sb-box')).every((node) => node.props.stroke === T.DARK_THEME.box))
+
+// ---- editor: givens locked; fills/candidates still work --------------------
+const initial = T.createEditorState(base)
+assert.equal(Object.keys(initial.givens).length, 23)
+assert.equal(initial.values.r1c1, 5)
+assert.equal(Object.keys(initial.fresh).length, 0)
+for (const action of [
+  { type: 'fill', cell: 'r1c1', digit: 4 },
+  { type: 'fill', cell: 'r1c1', digit: 5 },
+  { type: 'clearValue', cell: 'r1c1' },
+  { type: 'candidate', cell: 'r1c1', digit: 3 },
+  { type: 'clearCandidates', cell: 'r1c1' },
+]) {
+  assert.equal(T.applyEditorAction(initial, action), initial, 'given rejects ' + action.type)
+}
+let editor = T.applyEditorAction(initial, { type: 'fill', cell: 'r1c2', digit: 4 })
+assert.notEqual(editor, initial)
+assert.equal(editor.values.r1c2, 4)
+assert.equal(editor.fresh.r1c2, undefined, 'typing a digit is a normal fill, not a pre-marked new cell')
+editor = T.applyEditorAction(editor, { type: 'candidate', cell: 'r2c1', digit: 2 })
+assert.deepEqual(editor.candidates.r2c1, [2])
+const editedModel = T.editorToModel(base, editor)
+assert.notEqual(editedModel.state.stateId, base.state.stateId)
+assert.deepEqual(editedModel.values.get('r1c1'), { digit: 5, isNew: false, isGiven: true })
+assert.deepEqual(editedModel.values.get('r1c2'), { digit: 4, isNew: false })
+assert.match(editedModel.state.summary, /24\/81 格 · 候选 1 格/)
+{
+  const editedSvg = walk(T.renderBoardSvg(editedModel))
+  const userNode = editedSvg.find((node) => hasAttr(node, 'data-sb-user'))
+  assert.ok(userNode, 'classic user fill renders with the user-entry style')
+  assert.equal(userNode.props.fill, T.LIGHT_THEME.accent)
+  assert.equal(editedSvg.filter((node) => hasAttr(node, 'data-sb-given')).length, 23, 'givens keep the given style')
+  assert.equal(editedSvg.filter((node) => hasAttr(node, 'data-sb-new')).length, 0)
+}
+
+const editedSnap = T.makeSnapshot(base, editor, editedModel, 'record')
+assert.equal(editedSnap.variant, 'classic')
+assert.equal(editedSnap.puzzle, 'Mefr')
+assert.equal(editedSnap.ref, '@Mefr#' + editedSnap.stateId + ':record')
+assert.equal(editedSnap.originalTag, base.state.tag)
+assert.equal(editedSnap.edited, true)
+assert.equal(editedSnap.clues, null)
+assert.equal(Object.keys(editedSnap.givens).length, 23)
+assert.equal(editedSnap.givens.r1c1, 5)
+assert.equal(editedSnap.values.r1c1, 5)
+assert.equal(editedSnap.values.r1c2, 4)
+assert.equal(editedSnap.values.r9c7, 8)
+assert.deepEqual(editedSnap.newCells, [], 'plain fills are not newCells')
+assert.deepEqual(editedSnap.candidates, { r2c1: [2] })
+assert.equal(editedSnap.colors && Object.keys(editedSnap.colors).length, 0)
+assert.deepEqual(editedSnap.borders, [])
+assert.equal(editedSnap.fills, '........./........./........./........./........./........./........./........./.........')
+const plainSnap = T.makeSnapshot(base, initial, base, 'record')
+assert.equal(plainSnap.stateId, base.state.stateId)
+assert.equal(plainSnap.edited, false)
+assert.deepEqual(plainSnap.newCells, [])
+assert.equal(Object.keys(plainSnap.values).length, 23)
+// pre-marked `new` cells still round-trip, and givens never leak into newCells
+const freshBase = T.parseSpec(JSON.stringify({ ...seed, values: { r1c2: 4 }, new: { r1c2: 4 } }))
+assert.equal(freshBase.values.get('r1c2').isNew, true)
+const freshEditor = T.createEditorState(freshBase)
+assert.equal(freshEditor.fresh.r1c2, true)
+const freshSnap = T.makeSnapshot(freshBase, freshEditor, freshBase, 'record')
+assert.deepEqual(freshSnap.newCells, ['r1c2'])
+assert.equal(freshSnap.givens.r1c1, 5)
+assert.equal(freshSnap.givens.r1c2, undefined)
+assert.equal(freshSnap.edited, false)
+
+// draft tampering cannot unlock givens
+const draft = T.normalizeEditorState(base, {
+  values: { r1c1: 9, r1c2: 4 },
+  fresh: { r1c1: true, r1c2: true },
+  candidates: { r1c1: [1, 2], r2c1: [2] },
+})
+assert.equal(draft.values.r1c1, 5, 'given restored from base')
+assert.equal(draft.fresh.r1c1, undefined)
+assert.equal(draft.candidates.r1c1, undefined)
+assert.equal(draft.values.r1c2, 4)
+assert.equal(draft.fresh.r1c2, true)
+assert.deepEqual(draft.candidates.r2c1, [2])
+
+// ---- classic toolbar: only 填充/候选, givens shown as 给定, no colour/border -----
+function renderToolbar(selectedCell, mode, ed, extra) {
+  const sel = selectedCell ? [selectedCell] : []
+  return walk(T.renderEditorToolbar(Object.assign({
+    editor: ed || editor, selected: selectedCell || null, selectedCells: sel, mode: mode || 'digit',
+    edited: true, resetArmed: false, colorOptions: base.colorOptions, classic: true, dark: false,
+    onMode() {}, onAction() {}, onReset() {},
+  }, extra || {})))
+}
+let tb = renderToolbar('r1c1', 'digit')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate'], 'classic hides colour/border tabs')
+let opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
+assert.equal(opts.length, 10)
+assert.ok(opts.every((node) => node.props.disabled === true), 'options are disabled on a given-only selection')
+assert.match(textOf(tb.find((node) => hasAttr(node, 'data-sb-selected'))), /r1c1 · 给定 5/)
+tb = renderToolbar('r1c2', 'digit')
+opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
+assert.ok(opts.filter((node) => node.props['data-sb-option'].startsWith('digit:') && node.props['data-sb-option'] !== 'digit:clear').every((node) => !node.props.disabled))
+assert.equal(opts.find((node) => node.props['data-sb-option'] === 'digit:4').props['aria-pressed'], true, 'active digit reflects the user fill')
+assert.equal(opts.find((node) => node.props['data-sb-option'] === 'digit:clear').props.disabled, false)
+assert.match(textOf(tb.find((node) => hasAttr(node, 'data-sb-selected'))), /r1c2 · = 4/)
+tb = renderToolbar('r2c1', 'candidate')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-option')).find((node) => node.props['data-sb-option'] === 'candidate:2').props['aria-pressed'], true)
+const sideTb = walk(T.renderEditorToolbar({
+  editor, selected: 'r2c1', selectedCells: ['r2c1'], mode: 'candidate', edited: true, resetArmed: false,
+  colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true,
+  onMode() {}, onAction() {}, onReset() {},
+}))
+const noteText = textOf(sideTb.find((node) => hasAttr(node, 'data-sb-toolbar-note')))
+assert.match(noteText, /快捷键 Q\/W 切工具/)
+assert.equal(/E\/R/.test(noteText), false, 'classic hint does not advertise hidden colour/border shortcuts')
+assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 2)
+
+// ---- Host half -------------------------------------------------------------
+const host = await import('../index.js')
+const routes = []
+const tools = []
+const guides = []
+const ctx = {
+  effect(fn) { fn() },
+  webServer: { register(options) { routes.push(options); return () => {} } },
+  inject(names, cb) { cb({ effect(fn) { fn() }, systemPrompt: { section(section) { guides.push(section); return () => {} } } }) },
+  tools: { register(tool) { tools.push(tool); return () => {} } },
+}
+host.apply(ctx)
+const tool = tools[0]
+const handler = routes[0].handler
+assert.match(tool.description, /classic/)
+assert.match(tool.description, /givens/)
+assert.match(guides[0].text(), /classic/i)
+assert.match(guides[0].text(), /givens/)
+assert.match(guides[0].text(), /3×3/)
+assert.match(guides[0].text(), /数独/)
+
+async function request(method, url, body, headers = {}) {
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
+  const req = Readable.from(chunks)
+  req.method = method
+  req.url = url
+  req.headers = Object.assign({ origin: 'http://127.0.0.1:3082', host: '127.0.0.1:3082', 'content-type': 'application/json' }, headers)
+  const out = { status: 0, body: '' }
+  const res = {
+    writeHead(status) { out.status = status; return res },
+    end(chunk) { out.body = chunk === undefined ? '' : String(chunk); return res },
+  }
+  await handler(req, res)
+  return { status: out.status, json: out.body ? JSON.parse(out.body) : null }
+}
+const post = (body) => request('POST', '/sudoku-board/snapshot', body)
+const get = (url) => request('GET', url)
+const run = async (args) => JSON.parse(await tool.execute(args, { agent: { session: { id: 'sess-classic' } } }))
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(tmpDir, file), 'utf8'))
+const save = async (snapshot, purpose) => {
+  const res = await post({ purpose: purpose || snapshot.purpose, stateId: snapshot.stateId, snapshot })
+  assert.equal(res.status, 200, 'save ' + snapshot.stateId + ': ' + JSON.stringify(res.json))
+  assert.equal(res.json.ok, true)
+  return res.json
+}
+
+// set current base card to Mefr initial; GET /current-card round-trips
+let res = await request('POST', '/sudoku-board/current-card', { card: seed })
+assert.equal(res.status, 200)
+res = await get('/sudoku-board/current-card')
+assert.equal(res.json.source, 'state')
+assert.equal(res.json.card.id, 'Mefr')
+assert.equal(res.json.card.variant, 'classic')
+assert.equal(Object.keys(res.json.card.givens).length, 23)
+assert.equal(res.json.card.values, undefined, 'seed card has givens only')
+assert.equal(T.parseSpec(JSON.stringify(res.json.card)).state.stateId, base.state.stateId)
+
+// Save base Mefr record (good), then a newer error-free decorated base, then broken snapshots.
+await save(plainSnap, 'record')
+const fakeSnap = (id, mutate, purpose = 'record') => {
+  const snap = JSON.parse(JSON.stringify(plainSnap))
+  snap.stateId = id
+  snap.tag = '@Mefr#' + id
+  snap.ref = '@Mefr#' + id + ':' + purpose
+  snap.purpose = purpose
+  snap.purposes = [purpose]
+  delete snap.receivedAt
+  if (mutate) mutate(snap)
+  return snap
+}
+// Classic ignores decorative colours/borders as rule claims (only givens/boxes/candidates count).
+// These annotations still belong to the mark fingerprint (stateId), so build a real snapshot.
+const decoBase = T.parseSpec(JSON.stringify({
+  ...seed,
+  palette: { r: 'red' },
+  fills: 'rr......./rr......./rr......./r......../r......../r......../r......../........./.........',
+  borders: 'r1c1|r1c2 r1c2|r2c2',
+}))
+const decoEditor = T.createEditorState(decoBase)
+const decorated = T.makeSnapshot(decoBase, decoEditor, decoBase, 'record')
+const decoratedId = decorated.stateId
+assert.notEqual(decoratedId, plainSnap.stateId)
+assert.equal(decorated.variant, 'classic')
+assert.ok(Object.keys(decorated.colors).length > 9, 'decorative colour group would fail chaos validation')
+assert.ok(decorated.borders.length > 0)
+await sleep(2)
+await save(decorated, 'record')
+const badCases = [
+  { id: 'bad00001', purpose: 'analyze', mutate: (s) => { s.values.r1c1 = 4 }, expect: /给定数字被改动: r1c1 应为 5/ },
+  { id: 'bad00002', purpose: 'record', mutate: (s) => { delete s.values.r8c2 }, expect: /缺少给定数字: r8c2=7/ },
+  { id: 'bad00003', purpose: 'hint', mutate: (s) => { s.values.r2c2 = 5 }, expect: /区域 A 重复数字 5: r1c1, r2c2/ },
+  { id: 'bad00004', purpose: 'analyze', mutate: (s) => { s.candidates = { r1c2: [1] } }, expect: /失效候选 r1c2: 1/ },
+  { id: 'bad00005', purpose: 'record', mutate: (s) => { s.candidates = { r1c1: [5] } }, expect: /已填格上仍有候选: r1c1/ },
+]
+for (const item of badCases) {
+  await sleep(2)
+  await save(fakeSnap(item.id, item.mutate, item.purpose), item.purpose)
+}
+await sleep(2)
+
+// explicit tag validation: each broken snapshot reports its error; nothing restored
+for (const item of badCases) {
+  const out = await run({ action: 'backtrack', id: '@Mefr#' + item.id + ':' + item.purpose })
+  assert.equal(out.ok, false, item.id + ' should be rejected')
+  assert.match(out.error, /has errors/)
+  assert.ok(out.errors.some((message) => item.expect.test(message)), item.id + ' errors: ' + JSON.stringify(out.errors))
+}
+assert.equal(readJson('current-card.json').card.id, 'Mefr', 'rejected backtrack leaves current-card')
+assert.equal(readJson('current-card.json').card.givens.r1c1, 5)
+
+let out = await run({ action: 'backtrack', id: '@Mefr#' + decoratedId + ':record' })
+assert.equal(out.ok, true, 'classic validation ignores colour/border annotations: ' + JSON.stringify(out.errors))
+assert.equal(out.restored.stateId, decoratedId)
+
+// auto backtrack: skips newer broken Mefr snapshots and restores the newest error-free one
+out = await run({ action: 'backtrack', dryRun: 'true' })
+assert.equal(out.ok, true, JSON.stringify(out))
+assert.equal(out.restored.stateId, decoratedId, 'newest error-free snapshot is the decorated base')
+assert.ok(out.skipped.length >= 5)
+for (const item of badCases) {
+  const skipped = out.skipped.find((entry) => entry.stateId === item.id)
+  assert.ok(skipped, 'skipped ' + item.id)
+  assert.ok(skipped.errors.some((message) => item.expect.test(message)), item.id + ' skipped reason: ' + JSON.stringify(skipped.errors))
+}
+assert.equal(fs.existsSync(path.join(tmpDir, 'current-card.json')), true)
+assert.equal(readJson('current-card.json').card.id, 'Mefr', 'dryRun does not restore')
+
+// actual restore of the decorated base → current-card/sidebar/backtrack files
+out = await run({ action: 'backtrack' })
+assert.equal(out.ok, true)
+assert.equal(out.restored.stateId, decoratedId)
+assert.equal(out.restored.ref, '@Mefr#' + decoratedId + ':record')
+const restoredCard = readJson('current-card.json').card
+assert.equal(restoredCard.id, 'Mefr')
+assert.equal(restoredCard.variant, 'classic')
+assert.equal(Object.keys(restoredCard.givens).length, 23)
+assert.equal(restoredCard.givens.r1c1, 5)
+assert.equal(restoredCard.r1c1, undefined)
+assert.equal(T.parseSpec(JSON.stringify(restoredCard)).state.stateId, decoratedId, 'restored card parses back to the error-free stateId')
+const live = readJson('sidebar.json').state
+assert.equal(live.purpose, 'live')
+assert.equal(live.puzzle, 'Mefr')
+assert.equal(live.variant, 'classic')
+assert.equal(Object.keys(live.givens).length, 23)
+assert.equal(live.stateId, decoratedId)
+assert.equal(live.summary, '进行中 · 23/81 格 · 候选 0 格 · 边界 2 条')
+assert.equal(Object.keys(live.values).length, 23)
+assert.equal(readJson('backtrack.json').ref, '@Mefr#' + decoratedId + ':record')
+
+// newer valid user fill: r1c2=4 is legal (not in row/col/box with any given)
+const goodEditor = T.applyEditorAction(initial, { type: 'fill', cell: 'r1c2', digit: 4 })
+const goodModel = T.editorToModel(base, goodEditor)
+const goodSnap = T.makeSnapshot(base, goodEditor, goodModel, 'record')
+await sleep(2)
+await save(goodSnap, 'record')
+out = await run({ action: 'backtrack' })
+assert.equal(out.ok, true, JSON.stringify(out))
+assert.equal(out.restored.stateId, goodSnap.stateId)
+assert.equal(out.skipped.length, 0, 'newest snapshot is error-free')
+const goodCard = readJson('current-card.json').card
+assert.equal(goodCard.variant, 'classic')
+assert.equal(Object.keys(goodCard.givens).length, 23)
+assert.equal(goodCard.values.r1c2, 4)
+assert.equal(goodCard.new, undefined)
+assert.equal(goodCard.givens.r1c2, undefined)
+assert.equal(T.parseSpec(JSON.stringify(goodCard)).state.stateId, goodSnap.stateId, 'user fill + givens round-trips through current-card')
+res = await get('/sudoku-board/current-card')
+assert.equal(res.json.card.values.r1c2, 4)
+assert.equal(res.json.card.givens.r1c1, 5)
+res = await get('/sudoku-board/health')
+assert.equal(res.json.ok, true)
+
+// cross-puzzle sample: a newer MaEw snapshot never gets auto-selected while Mefr is current
+const maewSnap = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'base-12.json'), 'utf8'))
+await sleep(2)
+await save(maewSnap, 'record')
+await sleep(2)
+// rewriting current-card makes Mefr the current puzzle again (newer than the MaEw tag)
+res = await request('POST', '/sudoku-board/current-card', { card: seed })
+assert.equal(res.status, 200)
+out = await run({ action: 'backtrack', dryRun: 'true' })
+assert.equal(out.ok, true, JSON.stringify(out))
+assert.equal(out.restored.stateId, goodSnap.stateId, 'auto backtrack stays on the current puzzle (Mefr), ignoring newer MaEw tags')
+assert.equal(out.restored.puzzle, undefined)
+assert.ok(out.skipped.every((entry) => String(entry.ref).startsWith('@Mefr#')), 'skipped list stays within Mefr')
+
+// explicit tag from another puzzle still works when the user names that tag
+out = await run({ action: 'backtrack', id: '@MaEw#' + maewSnap.stateId + ':record', dryRun: 'true' })
+assert.equal(out.ok, true, JSON.stringify(out))
+assert.equal(out.restored.stateId, maewSnap.stateId)
+assert.equal(out.restored.ref, '@MaEw#' + maewSnap.stateId + ':record')
+
+// no Mefr snapshots at all: auto backtrack reports the current puzzle instead of stealing MaEw
+for (const name of fs.readdirSync(path.join(tmpDir, 'snapshots'))) {
+  const snapshot = JSON.parse(fs.readFileSync(path.join(tmpDir, 'snapshots', name), 'utf8'))
+  if (snapshot.puzzle === 'Mefr') fs.rmSync(path.join(tmpDir, 'snapshots', name))
+}
+fs.writeFileSync(path.join(tmpDir, 'history.jsonl'), JSON.stringify({ at: new Date().toISOString(), stateId: maewSnap.stateId, purpose: 'record', ref: maewSnap.ref, tag: maewSnap.tag, puzzle: 'MaEw', summary: maewSnap.summary, edited: true }) + '\n')
+res = await request('POST', '/sudoku-board/current-card', { card: seed })
+assert.equal(res.status, 200)
+out = await run({ action: 'backtrack', dryRun: 'true' })
+assert.equal(out.ok, false)
+assert.match(out.error, /no record\/analyze\/hint snapshots found for puzzle Mefr/)
+assert.equal(out.puzzle, 'Mefr')
+
+fs.rmSync(tmpDir, { recursive: true, force: true })
+console.log('sudoku-board classic: Mefr givens/boxes/editor/snapshot/Host validation/backtrack/puzzle-scope OK')

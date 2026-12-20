@@ -162,6 +162,35 @@ hasError(lintSpec({ id: 'MaEw', title: 't', fills: '........./........./.......B
   hasWarning(r, /frames\[0\]: box spans regions A\/B/)
 }
 
+// --- classic Sudoku (Mefr): givens + 3×3 boxes; colour/border annotations are free-form ---
+const mefrSeedPath = path.join(ROOT, 'seed', 'Mefr.json')
+const mefrSeed = JSON.parse(fs.readFileSync(mefrSeedPath, 'utf8'))
+const mefrLint = lintFile(mefrSeedPath)
+assert.equal(mefrLint.cards.length, 1)
+assert.equal(mefrLint.cards[0].id, 'Mefr')
+assert.deepEqual(mefrLint.cards[0].errors, [])
+assert.deepEqual(mefrLint.cards[0].warnings, [])
+assert.ok(mefrLint.cards[0].info.some((line) => /classic: 23 locked given\(s\); 3×3 boxes; no outer clues/.test(line)))
+hasError(lintSpec({ ...clone(mefrSeed), givens: { ...mefrSeed.givens, r1c1: 4 } }), /givens: r1c1 should be 5, got 4|givens: missing locked given r1c1=5|givens: r1c1=5 is missing\/changed/)
+{
+  const missing = clone(mefrSeed)
+  delete missing.givens.r8c2
+  hasError(lintSpec(missing), /givens: missing locked given r8c2=7/)
+}
+hasError(lintSpec({ ...clone(mefrSeed), values: { r2c2: 5 } }), /digit 5 repeats in region A \(r1c1, r2c2\)/)
+hasError(lintSpec({ ...clone(mefrSeed), candidates: { r1c2: [1] } }), /candidates: r1c2 candidate 1 conflicts with placed 1/)
+{
+  // colour groups crossing boxes / non-canonical borders are not errors on classic cards
+  const deco = { ...clone(mefrSeed), palette: { r: 'red' }, fills: 'rr......./rr......./rr......./r......../r......../r......../r......../........./.........', borders: 'r1c1|r1c2 r1c2|r2c2' }
+  const r = clean(lintSpec(deco))
+  assert.ok(!r.errors.some((line) => /region|region|边界|spans|canonical/.test(line)), JSON.stringify(r.errors))
+}
+{
+  // c6 outer clues are optional / not required on classic cards; present values are generic
+  const withClues = { ...clone(mefrSeed), clues: { top: [20, 19, 3, 8, 7, 11, 12, 13, 20] } }
+  assert.deepEqual(lintSpec(withClues).errors, [])
+}
+
 // --- generic warnings -------------------------------------------------------
 {
   const r = clean(lintSpec({ id: 'X', title: 't', bogus: 1 }))

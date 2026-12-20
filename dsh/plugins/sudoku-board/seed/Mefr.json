@@ -1,0 +1,31 @@
+{
+  "id": "Mefr",
+  "variant": "classic",
+  "title": "Mefr · 当前盘面",
+  "subtitle": "A Sudoku You'll Never Solve · 经典 9×9 · 3×3 宫 · 23 给定",
+  "givens": {
+    "r1c1": 5,
+    "r1c5": 7,
+    "r1c7": 1,
+    "r2c3": 1,
+    "r2c6": 8,
+    "r3c5": 4,
+    "r3c6": 2,
+    "r3c8": 5,
+    "r4c5": 3,
+    "r4c9": 4,
+    "r5c1": 1,
+    "r5c6": 6,
+    "r5c7": 2,
+    "r6c4": 9,
+    "r6c7": 3,
+    "r6c9": 7,
+    "r7c3": 4,
+    "r7c8": 6,
+    "r8c1": 6,
+    "r8c2": 7,
+    "r9c1": 9,
+    "r9c6": 5,
+    "r9c7": 8
+  }
+}

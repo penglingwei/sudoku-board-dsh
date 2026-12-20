@@ -5,10 +5,13 @@
  * Validates `sudoku-board` card payloads (JSON files, Markdown ```sudoku-board
  * fences, or stdin) before/after they are sent. It runs the real `parseSpec`
  * from client.js (so anything that would render the error card is caught),
- * then applies independent structural checks plus MaEw-specific checks against
- * `reference/MaEw.json`: canonical outer sums, region-only digits, candidate
- * consistency, canonical region boundaries, colour groups that stay inside one
- * region, frame shape/region, hot names, and clue-vs-placed-digit sum checks.
+ * then applies independent structural checks plus reference-backed checks:
+ *  - MaEw (`reference/MaEw.json`): canonical outer sums, region-only digits,
+ *    candidate consistency, canonical region boundaries, colour groups inside
+ *    one region, frame shape/region, hot names, clue-vs-placed-digit sums;
+ *  - classic (`variant:"classic"`, `reference/Mefr.json`): locked givens present
+ *    and unchanged, row/column/3×3-box duplicates, candidates vs row/column/box;
+ *    colour/border annotations are free-form and not treated as region claims.
  *
  * Usage:
  *   node lint.mjs [files...] [--json] [--verbose]
@@ -23,12 +26,12 @@ import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const REFERENCE_FILE = path.join(HERE, 'reference', 'MaEw.json')
+const REFERENCE_DIR = path.join(HERE, 'reference')
 const DEFAULT_SPEC = path.join(HERE, 'examples', 'hint-H.json')
 const SIDES = ['top', 'right', 'bottom', 'left']
 const KNOWN_KEYS = new Set([
-  'id', 'status', 'title', 'subtitle', 'alt', 'width', 'palette', 'fills', 'values', 'new',
-  'candidates', 'borders', 'regions', 'borderColor', 'frames', 'clues', 'legend', 'notes',
+  'id', 'variant', 'givens', 'status', 'title', 'subtitle', 'alt', 'width', 'palette', 'fills',
+  'values', 'new', 'candidates', 'borders', 'regions', 'borderColor', 'frames', 'clues', 'legend', 'notes',
 ])
 const KNOWN_CLUE_NAMES = new Set(['top', 'right', 'bottom', 'left', 'second', 'hot'])
 const SHORT_FILL_NAMES = { b: 'blue', m: 'magenta', g: 'green', o: 'orange', y: 'yellow', r: 'red', p: 'purple', e: 'grey', l: 'lime', w: 'white' }
@@ -59,27 +62,35 @@ export function loadParser() {
   return parserCache
 }
 
-let referenceCache = null
-export function loadReference() {
-  if (referenceCache !== null) return referenceCache
-  const raw = JSON.parse(fs.readFileSync(REFERENCE_FILE, 'utf8'))
-  const cellRegion = new Map()
-  for (const [label, cells] of Object.entries(raw.regions)) {
-    for (const cell of cells) cellRegion.set(cell, label)
-  }
-  const boundary = new Set()
-  for (const [cell, label] of cellRegion) {
-    const [r, c] = cellRC(cell)
-    for (const [dr, dc] of [[0, 1], [1, 0]]) {
-      const rr = r + dr
-      const cc = c + dc
-      if (rr > 8 || cc > 8) continue
-      const other = cellName(rr, cc)
-      if (cellRegion.get(other) !== label) boundary.add(edgeKey(cell, other))
+const referenceCaches = new Map()
+export function loadReferenceById(id) {
+  const key = String(id || 'MaEw')
+  if (referenceCaches.has(key)) return referenceCaches.get(key)
+  let value = null
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(REFERENCE_DIR, key + '.json'), 'utf8'))
+    const cellRegion = new Map()
+    for (const [label, cells] of Object.entries(raw.regions || {})) {
+      for (const cell of cells) cellRegion.set(cell, label)
     }
-  }
-  referenceCache = { raw, cellRegion, boundary, clues: raw.clues }
-  return referenceCache
+    const boundary = new Set()
+    for (const [cell, label] of cellRegion) {
+      const [r, c] = cellRC(cell)
+      for (const [dr, dc] of [[0, 1], [1, 0]]) {
+        const rr = r + dr
+        const cc = c + dc
+        if (rr > 8 || cc > 8) continue
+        const other = cellName(rr, cc)
+        if (cellRegion.get(other) !== label) boundary.add(edgeKey(cell, other))
+      }
+    }
+    value = { raw, cellRegion, boundary, clues: raw.clues || null, givens: raw.givens || null, variant: raw.variant || '' }
+  } catch { value = null }
+  referenceCaches.set(key, value)
+  return value
+}
+export function loadReference() {
+  return loadReferenceById('MaEw')
 }
 
 /* ----------------------------------------------------------------- helpers */
@@ -150,7 +161,10 @@ export function lintSpec(raw, reference = loadReference()) {
     return { id: null, tag: null, state: null, errors, warnings, info }
   }
   const id = model.id
-  const isMaEw = id === 'MaEw' && reference !== null
+  const isClassic = model.variant === 'classic'
+  const ref = id === 'MaEw' && reference !== null ? reference : loadReferenceById(id)
+  const isMaEw = id === 'MaEw' && ref !== null
+  const cellRegion = isClassic ? (ref && ref.variant === 'classic' ? ref.cellRegion : null) : (isMaEw ? ref.cellRegion : null)
   const out = { id, tag: model.state.tag, state: model.state.summary, errors, warnings, info }
 
   if ((model.title || '').trim() === '' && (model.alt || '').trim() === '') {
@@ -233,7 +247,7 @@ export function lintSpec(raw, reference = loadReference()) {
   /* ---- rows / columns / regions: duplicate digits ---- */
   const placed = [...model.values.entries()].map(([cell, entry]) => {
     const [r, c] = cellRC(cell)
-    return { cell, digit: entry.digit, isNew: entry.isNew, r, c, region: isMaEw ? reference.cellRegion.get(cell) : undefined }
+    return { cell, digit: entry.digit, isNew: entry.isNew, r, c, region: cellRegion ? cellRegion.get(cell) : undefined }
   })
   const reportDupes = (unitName, groupKey, all = placed) => {
     const byUnit = new Map()
@@ -259,7 +273,26 @@ export function lintSpec(raw, reference = loadReference()) {
   }
   reportDupes((r) => 'row ' + String(r + 1), (p) => p.r)
   reportDupes((c) => 'column ' + String(c + 1), (p) => p.c)
-  if (isMaEw) reportDupes((label) => 'region ' + label, (p) => p.region || '?')
+  if (cellRegion) reportDupes((label) => 'region ' + label, (p) => p.region || '?')
+
+  /* ---- classic givens (locked, must match the reference layout) ---- */
+  if (isClassic) {
+    const givenObj = model.givens || {}
+    if (ref && ref.variant === 'classic' && ref.givens) {
+      for (const [cell, digit] of Object.entries(ref.givens)) {
+        if (givenObj[cell] === undefined) errors.push('givens: missing locked given ' + cell + '=' + String(digit))
+        else if (Number(givenObj[cell]) !== Number(digit)) errors.push('givens: ' + cell + ' should be ' + String(digit) + ', got ' + String(givenObj[cell]))
+        const placedEntry = model.values.get(cell)
+        if (!placedEntry || placedEntry.digit !== Number(digit)) errors.push('givens: ' + cell + '=' + String(digit) + ' is missing/changed in values')
+      }
+    }
+    for (const [cell, digit] of Object.entries(givenObj)) {
+      const entry = model.values.get(cell)
+      if (!entry || entry.digit !== Number(digit)) errors.push('givens: ' + cell + '=' + String(digit) + ' is not present in values')
+      if (model.candidates.has(cell)) errors.push('candidates: ' + cell + ' is a locked given and cannot carry candidates')
+    }
+    info.push('classic: ' + String(Object.keys(givenObj).length) + ' locked given(s); 3×3 boxes' + (model.clues === null ? '; no outer clues' : '; outer clues present (shown, not standard Sudoku rules)'))
+  }
 
   /* ---- candidates ---- */
   for (const [cell, digits] of model.candidates) {
@@ -267,7 +300,7 @@ export function lintSpec(raw, reference = loadReference()) {
       warnings.push('candidates: ' + cell + ' already has a placed digit; the card does not draw candidates there')
     }
     const [r, c] = cellRC(cell)
-    const region = isMaEw ? reference.cellRegion.get(cell) : undefined
+    const region = cellRegion ? cellRegion.get(cell) : undefined
     for (const digit of digits) {
       const hard = []
       const soft = []
@@ -275,7 +308,7 @@ export function lintSpec(raw, reference = loadReference()) {
         if (p.digit !== digit) continue
         const sameRow = p.r === r
         const sameCol = p.c === c
-        const sameRegion = isMaEw && p.region !== undefined && p.region === region
+        const sameRegion = Boolean(cellRegion) && p.region !== undefined && p.region === region
         if (!sameRow && !sameCol && !sameRegion) continue
         const units = []
         if (sameRow) units.push('row ' + String(r + 1))

@@ -52,6 +52,8 @@ function usage() {
     '  --json             Print a single JSON report to stdout (no PASS/FAIL lines).',
     '  --keep             Keep the temporary harness dir + Chrome profile for debugging.',
     '  --self-test        Run only the pure border-checker self-tests (no browser).',
+    '  --classic          Run classic-Sudoku checks on seed/Mefr.json (givens, 3×3 boxes,',
+    '                     hidden colour/border tools, card + sidebar + pinned) instead of specs.',
     '  --chrome <path>    Chrome/Chromium binary (also: CHROME_PATH env).',
     '  --help             Show this help.',
   ].join('\n')
@@ -59,7 +61,7 @@ function usage() {
 
 function parseArgs(argv) {
   const opts = {
-    specs: [], widths: [], out: null, json: false, keep: false, selfTest: false, chrome: null, help: false,
+    specs: [], widths: [], out: null, json: false, keep: false, selfTest: false, classic: false, chrome: null, help: false,
   }
   let widthGiven = false
   for (let i = 0; i < argv.length; i += 1) {
@@ -81,6 +83,7 @@ function parseArgs(argv) {
     else if (arg === '--json') opts.json = true
     else if (arg === '--keep') opts.keep = true
     else if (arg === '--self-test' || arg === '--self-test-borders') opts.selfTest = true
+    else if (arg === '--classic') opts.classic = true
     else if (arg === '--chrome') opts.chrome = next()
     else if (arg === '--help' || arg === '-h') opts.help = true
     else throw new Error('unknown option ' + JSON.stringify(arg))
@@ -2185,6 +2188,408 @@ async function runDarkCheck(cdp, { spec, outPath }) {
 
 /* ------------------------------------------------------------------- main */
 
+
+/* ------------------------------------------------------- classic (Mefr) mode */
+
+function classicAssert(errors, condition, message) {
+  if (!condition) errors.push(message)
+}
+
+async function classicShot(cdp, outPath) {
+  const metrics = await cdp.send('Page.getLayoutMetrics')
+  const size = metrics.cssContentSize || metrics.contentSize || { width: 1000, height: 900 }
+  const shotRes = await cdp.send('Page.captureScreenshot', {
+    format: 'png', fromSurface: true, captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width: Math.max(1000, Math.ceil(size.width)), height: Math.max(700, Math.ceil(Math.min(1100, size.height))), scale: 1 },
+  })
+  const png = Buffer.from(shotRes.data, 'base64')
+  fs.writeFileSync(outPath, png)
+  return { path: outPath, ...parsePng(png) }
+}
+
+async function runClassicChecks({ cdp, outDir }) {
+  const seedText = fs.readFileSync(path.join(PLUGIN_ROOT, 'seed', 'Mefr.json'), 'utf8')
+  const seedRaw = JSON.parse(seedText)
+  const checks = []
+  const shots = []
+  const add = (id, ok, detail, errors) => checks.push({ id, ok: Boolean(ok), detail: detail || '', errors: errors || [] })
+  const errMark = cdp.errorEvents.length
+  const sleep2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const clickCell = async (cell, rootSel) => {
+    await evalAsync(cdp, `(() => {
+      const root = document.querySelector(${JSON.stringify(rootSel || 'figure')}) || document;
+      const el = root.querySelector('[data-cell="' + ${JSON.stringify(cell)} + '"]');
+      if (!el) return false;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      return true;
+    })()`)
+    await sleep2(120)
+  }
+  const pressKey = async (key) => {
+    const code = /^[0-9]$/.test(key) ? 'Digit' + key : (key === 'Backspace' ? 'Backspace' : key.length === 1 && /[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : key)
+    await evalAsync(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, code: ${JSON.stringify(code)}, bubbles: true, cancelable: true }))`)
+    await sleep2(90)
+  }
+  const clickSel = async (sel, rootSel) => {
+    const ok = await evalAsync(cdp, `(() => {
+      const root = document.querySelector(${JSON.stringify(rootSel || 'figure')}) || document;
+      const el = root.querySelector(${JSON.stringify(sel)});
+      if (!el || el.disabled) return false;
+      el.click();
+      return true;
+    })()`)
+    await sleep2(130)
+    return ok
+  }
+  const readState = async (rootSel) => evalAsync(cdp, `(() => {
+    const root = document.querySelector(${JSON.stringify(rootSel || 'figure')}) || document;
+    const fig = root.tagName === 'FIGURE' ? root : root.querySelector('figure');
+    if (!fig) return null;
+    const svg = fig.querySelector('svg[data-sb-svg]');
+    const q = (sel) => [...fig.querySelectorAll(sel)];
+    const attr = (n, name) => n.getAttribute(name);
+    const activeTab = q('[data-sb-tool][aria-pressed="true"]').map((n) => attr(n, 'data-sb-tool'));
+    return {
+      tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+      idText: fig.querySelector('[data-sb-id]') ? fig.querySelector('[data-sb-id]').textContent : null,
+      text: fig.textContent,
+      givens: q('[data-sb-given]').map((n) => [attr(n, 'data-sb-value'), n.textContent]),
+      values: q('[data-sb-value]').map((n) => [attr(n, 'data-sb-value'), n.textContent, n.hasAttribute('data-sb-given'), n.hasAttribute('data-sb-new'), n.hasAttribute('data-sb-user')]),
+      candidates: q('[data-sb-candidate]').map((n) => [attr(n, 'data-sb-candidate'), n.textContent]),
+      boxes: q('[data-sb-box]').map((n) => ({ k: attr(n, 'data-sb-box'), x1: +attr(n, 'x1'), y1: +attr(n, 'y1'), x2: +attr(n, 'x2'), y2: +attr(n, 'y2'), sw: +attr(n, 'stroke-width'), stroke: attr(n, 'stroke') })),
+      clueNodes: [...(svg ? svg.querySelectorAll('text') : [])].filter((n) => !n.hasAttribute('data-sb-value') && !n.hasAttribute('data-sb-candidate')).length,
+      viewBox: svg ? attr(svg, 'viewBox') : null,
+      tabs: q('[data-sb-tool]').map((n) => attr(n, 'data-sb-tool')),
+      activeTab,
+      options: q('[data-sb-option]').map((n) => ({ k: attr(n, 'data-sb-option'), disabled: n.disabled })),
+      selected: fig.querySelector('[data-sb-selected]') ? fig.querySelector('[data-sb-selected]').textContent : null,
+      toolbarCount: q('[data-sb-toolbar]').length,
+      toolbarRows: {
+        options: q('[data-sb-options]').length,
+        tabs: q('[data-sb-tabs]').length,
+        info: q('[data-sb-toolbar-info]').length,
+        note: q('[data-sb-toolbar-note]').length,
+      },
+      noteText: fig.querySelector('[data-sb-toolbar-note]') ? fig.querySelector('[data-sb-toolbar-note]').textContent : null,
+      metaText: fig.querySelector('[data-sb-meta]') ? fig.querySelector('[data-sb-meta]').textContent : '',
+      hasTagValueNode: Boolean(fig.querySelector('[data-sb-tag-value]')),
+      errors: Array.isArray(window.__errors) ? window.__errors.slice() : [],
+    };
+  })()`)
+
+  // ---- 1) chat card: givens + boxes + classic toolbar + locking + record ----
+  const renderRes = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(seedText) + ', 760)')
+  await sleep2(180)
+  const base = await readState('figure')
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-card-760.png')))
+  {
+    const errs = []
+    classicAssert(errs, renderRes && renderRes.hasFigure, 'card rendered')
+    classicAssert(errs, base, 'card state readable')
+    if (base) {
+      classicAssert(errs, base.givens.length === 23, '23 givens rendered, got ' + String(base.givens.length))
+      classicAssert(errs, base.values.length === 23, '23 values (all givens initially), got ' + String(base.values.length))
+      classicAssert(errs, base.values.every((v) => v[2] === true), 'every initial value is a given')
+      classicAssert(errs, base.candidates.length === 0, 'no candidates initially')
+      classicAssert(errs, base.boxes.length === 4, '4 heavy 3×3 box dividers, got ' + String(base.boxes.length))
+      const byKey = Object.fromEntries(base.boxes.map((b) => [b.k, b]))
+      const expectBox = { v3: [196, 10, 196, 568], v6: [382, 10, 382, 568], h3: [10, 196, 568, 196], h6: [10, 382, 568, 382] }
+      for (const [key, [x1, y1, x2, y2]] of Object.entries(expectBox)) {
+        const b = byKey[key]
+        classicAssert(errs, b && Math.abs(b.x1 - x1) < 0.01 && Math.abs(b.y1 - y1) < 0.01 && Math.abs(b.x2 - x2) < 0.01 && Math.abs(b.y2 - y2) < 0.01, key + ' geometry expected ' + JSON.stringify([x1, y1, x2, y2]) + ', got ' + JSON.stringify(b))
+        classicAssert(errs, b && Math.abs(b.sw - 2.2) < 0.01 && String(b.stroke).toLowerCase() === '#7f93a8', key + ' heavy style stroke/width, got ' + JSON.stringify(b))
+      }
+      classicAssert(errs, base.clueNodes === 0, 'no outer clue glyphs, got ' + String(base.clueNodes))
+      classicAssert(errs, base.viewBox === '0 0 578 578', 'compact no-clue viewBox, got ' + JSON.stringify(base.viewBox))
+      classicAssert(errs, base.idText === '编号 Mefr', 'meta id 编号 Mefr, got ' + JSON.stringify(base.idText))
+      classicAssert(errs, /^@Mefr#[0-9a-f]{8}$/.test(base.tag || ''), 'tag @Mefr#…, got ' + JSON.stringify(base.tag))
+      classicAssert(errs, base.tabs.length === 0 && base.toolbarCount === 0, 'toolbar hidden at rest')
+    }
+    add('classic card: 23 givens + 4 box dividers + no outer clues', errs.length === 0, 'viewBox 578×578; 23 given digits; 4 box lines; no clue glyphs', errs)
+  }
+  const baseTag = base ? base.tag : null
+
+  // click a given: toolbar opens, only 填数/候选, locked
+  await clickCell('r1c1', 'figure')
+  let st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.toolbarCount === 1, 'toolbar appears after cell click')
+    if (st) {
+      classicAssert(errs, JSON.stringify(st.tabs) === JSON.stringify(['digit', 'candidate']), 'only 填数/候选 tabs, got ' + JSON.stringify(st.tabs))
+      classicAssert(errs, st.activeTab.join(',') === 'candidate', 'default tool is candidate')
+      classicAssert(errs, st.options.length === 10, '10 candidate options shown (1–9 + clear), got ' + String(st.options.length))
+      classicAssert(errs, /r1c1 · 给定 5/.test(st.selected || ''), 'selected text shows 给定 5, got ' + JSON.stringify(st.selected))
+      classicAssert(errs, st.options.every((o) => o.disabled), 'all options disabled for a given-only selection, got ' + JSON.stringify(st.options.filter((o) => !o.disabled)))
+      classicAssert(errs, st.givens.length === 23, 'givens intact')
+    }
+    add('classic given: toolbar opens, 填数/候选 only, 给定 5, options locked', errs.length === 0, '2 tabs; 10 options; selected r1c1 · 给定 5', errs)
+  }
+  // click candidate on given (button disabled) + keyboard digits must not change given
+  await clickSel('[data-sb-option="candidate:3"]', 'figure')
+  await pressKey('3')
+  await pressKey('Backspace')
+  let stLocked = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, stLocked && stLocked.tag === baseTag, 'given cell unchanged after option/key attempts, tag ' + JSON.stringify(stLocked && stLocked.tag))
+    classicAssert(errs, stLocked && stLocked.givens.find((g) => g[0] === 'r1c1' && g[1] === '5'), 'r1c1 still 5')
+    classicAssert(errs, stLocked && stLocked.candidates.length === 0, 'no candidate written onto given')
+    add('classic given lock: clicking/keys cannot alter or clear a given', errs.length === 0, 'tag unchanged; r1c1=5; no candidate on given', errs)
+  }
+
+  // click empty r1c2 → candidates, then q → fill 4
+  await clickCell('r1c2', 'figure')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && /r1c2 · 空/.test(st.selected || ''), 'empty selected text, got ' + JSON.stringify(st && st.selected))
+    classicAssert(errs, st && st.options.some((o) => o.k === 'candidate:2' && !o.disabled), 'candidate option enabled on empty cell')
+    add('classic empty cell: candidate options enabled', errs.length === 0, 'selected r1c2 · 空', errs)
+  }
+  await clickSel('[data-sb-option="candidate:2"]', 'figure')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.candidates.some((c) => c[0] === 'r1c2:2'), 'candidate r1c2:2 rendered')
+    classicAssert(errs, st && /r1c2 · 候选 2/.test(st.selected || ''), 'selected text shows 候选 2, got ' + JSON.stringify(st && st.selected))
+    classicAssert(errs, st && st.tag !== baseTag, 'tag changed after candidate')
+    classicAssert(errs, st && st.givens.length === 23, 'givens untouched')
+    add('classic candidate: click candidate 2 on r1c2 writes only a candidate', errs.length === 0, 'r1c2:2; tag changes; 23 givens intact', errs)
+  }
+  const tagAfterCand = st ? st.tag : null
+  await pressKey('q')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.activeTab.join(',') === 'digit', 'Q switches to 填数, got ' + JSON.stringify(st && st.activeTab))
+    classicAssert(errs, st && st.tabs.length === 2, 'still 2 tabs')
+    add('classic keyboard: Q switches candidate → 填数, E/R ignored', errs.length === 0, 'active digit; 2 tabs', errs)
+  }
+  await clickSel('[data-sb-option="digit:4"]', 'figure')
+  st = await readState('figure')
+  {
+    const errs = []
+    const val = st && st.values.find((v) => v[0] === 'r1c2')
+    classicAssert(errs, val && val[1] === '4', 'r1c2 value 4 rendered, got ' + JSON.stringify(val))
+    classicAssert(errs, val && val[2] === false && val[3] === false && val[4] === true, 'user fill renders as the distinct user-entry style (not given/new)')
+    classicAssert(errs, st && !st.candidates.some((c) => c[0].startsWith('r1c2:')), 'candidate on r1c2 cleared by fill')
+    classicAssert(errs, st && /r1c2 · = 4/.test(st.selected || ''), 'selected text shows = 4, got ' + JSON.stringify(st && st.selected))
+    classicAssert(errs, st && st.tag !== tagAfterCand, 'tag changed after fill')
+    classicAssert(errs, st && st.givens.length === 23 && st.values.length === 24, '23 givens + 1 user fill')
+    add('classic fill: digit 4 into r1c2 updates value/tag, keeps givens', errs.length === 0, 'values 24 (23 given + r1c2=4); candidates cleared', errs)
+  }
+  const tagAfterFill = st ? st.tag : null
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-edit-760.png')))
+  // E/R while classic must not switch to hidden tools
+  await pressKey('e'); await pressKey('r')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.activeTab.join(',') === 'digit', 'E/R ignored in classic, active ' + JSON.stringify(st && st.activeTab))
+    classicAssert(errs, st && st.tabs.length === 2, 'no colour/border tabs appear')
+    add('classic keyboard: E/R shortcuts ignored (no hidden tabs)', errs.length === 0, 'active digit; 2 tabs', errs)
+  }
+  // select given again after editing → still locked
+  await clickCell('r1c1', 'figure')
+  await pressKey('8')
+  await pressKey('Backspace')
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.givens.find((g) => g[0] === 'r1c1' && g[1] === '5'), 'r1c1 still given 5 after edits')
+    classicAssert(errs, st && st.givens.length === 23 && st.values.length === 24, 'given/fill count unchanged')
+    classicAssert(errs, st && st.tag === tagAfterFill, 'tag unchanged by locked attempts')
+    add('classic given lock after edits: still read-only', errs.length === 0, 'tag unchanged; 23 givens + 1 fill', errs)
+  }
+  // record from card
+  const tagRes = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure');
+    window.__insertedTags.length = 0; window.__snapshots.length = 0;
+    const btn = fig.querySelector('[data-sb-tag-action="record"]'); if (!btn) return { error: 'no record button' };
+    btn.click();
+    return new Promise((resolve) => setTimeout(() => {
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      resolve({ inserted: window.__insertedTags.map((x) => ({ ...x })), snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))), feedback: fb ? fb.textContent : null, tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null });
+    }, 220));
+  })()`)
+  {
+    const errs = []
+    const rec = tagRes && tagRes.snapshots && tagRes.snapshots[0]
+    const snap = rec && rec.snapshot
+    const ins = tagRes && tagRes.inserted && tagRes.inserted[0]
+    classicAssert(errs, ins && ins.via === 'reference' && ins.ref === '@Mefr#' + String(tagAfterFill || '').split('#')[1] + ':record', 'inserted @Mefr#<id>:record reference, got ' + JSON.stringify(ins))
+    classicAssert(errs, rec && rec.purpose === 'record' && rec.stateId === String(tagAfterFill || '').split('#')[1], 'record snapshot purpose/stateId matches tag')
+    classicAssert(errs, snap && snap.variant === 'classic' && Object.keys(snap.givens || {}).length === 23, 'snapshot carries variant classic + 23 givens')
+    classicAssert(errs, snap && snap.values.r1c2 === 4 && snap.values.r1c1 === 5, 'snapshot values include fill and givens')
+    classicAssert(errs, snap && Array.isArray(snap.newCells) && snap.newCells.length === 0, 'newCells excludes givens/plain fills, got ' + JSON.stringify(snap && snap.newCells))
+    classicAssert(errs, snap && snap.clues === null, 'snapshot clues null')
+    classicAssert(errs, snap && Object.keys(snap.candidates || {}).length === 0, 'no candidates remain in snapshot')
+    classicAssert(errs, /已插入/.test(tagRes && tagRes.feedback || ''), 'feedback confirms insertion, got ' + JSON.stringify(tagRes && tagRes.feedback))
+    add('classic record: saves snapshot (variant/givens/values) + inserts @Mefr#…:record', errs.length === 0, '23 givens + fill; newCells []; feedback 已插入', errs)
+  }
+  // two-step reset returns to the givens-only base
+  await clickSel('[data-sb-reset]', 'figure')
+  await clickSel('[data-sb-reset]', 'figure')
+  await sleep2(160)
+  st = await readState('figure')
+  {
+    const errs = []
+    classicAssert(errs, st && st.tag === baseTag, 'reset restores base tag, got ' + JSON.stringify(st && st.tag))
+    classicAssert(errs, st && st.givens.length === 23 && st.values.length === 23, 'reset leaves only the 23 givens')
+    classicAssert(errs, st && !st.values.some((v) => v[0] === 'r1c2'), 'user fill removed by reset')
+    add('classic reset: two-step 恢复原盘 restores givens-only base', errs.length === 0, 'tag back to ' + baseTag, errs)
+  }
+
+  // ---- 2) right sidebar: live sync + toolbar rows + locking + record ---------
+  let sb = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(seedRaw) + ', { width: 760, height: 760 })')
+  await sleep2(400)
+  let sbRoot = '[data-sb-sidebar="ready"]'
+  let sbState = await readState(sbRoot)
+  let sbMetrics = await evalAsync(cdp, `(() => {
+    const shell = document.getElementById('sidebar-shell'); const side = document.querySelector('[data-sb-sidebar="ready"]');
+    const board = side && side.querySelector('[data-sb-board]'); const svg = side && side.querySelector('svg[data-sb-svg]');
+    const box = (el) => el ? (() => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, left: r.left, top: r.top, right: r.right, bottom: r.bottom } })() : null;
+    const sh = shell.getBoundingClientRect();
+    return { shell: { w: shell.clientWidth, h: shell.clientHeight, sw: shell.scrollWidth, sh: shell.scrollHeight, left: sh.left, right: sh.right }, side: box(side), board: box(board), svg: box(svg), figure: box(side && side.querySelector('figure')), postCount: window.__sidebarState.posts.length };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-sidebar-760.png')))
+  {
+    const errs = []
+    classicAssert(errs, sb && sb.ok && sb.gets > 0, 'sidebar loaded current card, gets=' + String(sb && sb.gets))
+    if (sbState) {
+      classicAssert(errs, sbState.givens.length === 23 && sbState.values.length === 23, 'sidebar 23 givens')
+      classicAssert(errs, sbState.boxes.length === 4, 'sidebar 4 box dividers')
+      classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate']), 'sidebar only 2 tabs, got ' + JSON.stringify(sbState.tabs))
+      classicAssert(errs, sbState.hasTagValueNode === false && !/@Mefr#/.test(sbState.metaText), 'sidebar hides @Mefr# tag')
+      classicAssert(errs, sbState.toolbarCount === 1 && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'sidebar fixed 4 rows, got ' + JSON.stringify(sbState.toolbarRows))
+      classicAssert(errs, /快捷键 Q\/W 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || ''), 'sidebar note uses Q/W only, got ' + JSON.stringify(sbState.noteText))
+      classicAssert(errs, sbState.options.filter((o) => !o.k.endsWith(':clear')).every((o) => !o.disabled), 'digit/candidate options stay enabled without selection (clicks no-op), got ' + JSON.stringify(sbState.options.filter((o) => !o.k.endsWith(':clear') && o.disabled)))
+    }
+    classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'no sidebar overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
+    classicAssert(errs, sbMetrics && sbMetrics.figure && sbMetrics.figure.right <= sbMetrics.shell.right + 1 && sbMetrics.figure.left >= sbMetrics.shell.left - 1, 'figure within shell width, figure=' + JSON.stringify(sbMetrics && sbMetrics.figure) + ' shell=' + JSON.stringify(sbMetrics && sbMetrics.shell))
+    classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 300 && sbMetrics.svg.h > 300, 'board fills sidebar, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
+    add('classic sidebar 760: givens/boxes/2 tabs/4 fixed rows, hides @Mefr#, fits', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; 4 rows; note Q/W only', errs)
+  }
+  // sidebar edit: click r1c2 → candidate 2 → live sync; then q + digit 4 → live sync
+  await clickCell('r1c2', sbRoot)
+  await clickSel('[data-sb-option="candidate:2"]', sbRoot)
+  await sleep2(420)
+  let posts = await evalAsync(cdp, 'window.__sidebarState.posts.map((p) => JSON.parse(JSON.stringify(p)))')
+  let lastPost = posts && posts.length ? posts[posts.length - 1] : null
+  {
+    const errs = []
+    const ps = lastPost && lastPost.state
+    classicAssert(errs, ps && ps.purpose === 'live' && ps.variant === 'classic' && Object.keys(ps.givens || {}).length === 23, 'live post carries classic/givens')
+    classicAssert(errs, ps && Array.isArray(ps.candidates.r1c2) && ps.candidates.r1c2.join(',') === '2', 'live post candidate r1c2=[2], got ' + JSON.stringify(ps && ps.candidates && ps.candidates.r1c2))
+    classicAssert(errs, ps && Object.keys(ps.values).length === 23, 'live post still 23 values (candidate only)')
+    // sidebar deliberately hides the @Mefr# fingerprint node; card tag was verified on the chat card
+    add('classic sidebar live sync: candidate edit posts live state with variant/givens', errs.length === 0, 'last post purpose=live, r1c2=[2], 23 givens', errs)
+  }
+  await pressKey('q')
+  await clickSel('[data-sb-option="digit:4"]', sbRoot)
+  await sleep2(420)
+  posts = await evalAsync(cdp, 'window.__sidebarState.posts.map((p) => JSON.parse(JSON.stringify(p)))')
+  lastPost = posts && posts.length ? posts[posts.length - 1] : null
+  let sbAfter = await readState(sbRoot)
+  {
+    const errs = []
+    const ps = lastPost && lastPost.state
+    classicAssert(errs, ps && ps.values.r1c2 === 4 && ps.values.r1c1 === 5, 'live post r1c2=4 and r1c1=5')
+    classicAssert(errs, ps && ps.candidates.r1c2 === undefined, 'live post clears r1c2 candidate on fill')
+    classicAssert(errs, sbAfter && sbAfter.values.find((v) => v[0] === 'r1c2' && v[1] === '4'), 'sidebar rendered fill 4')
+    classicAssert(errs, sbAfter && sbAfter.givens.length === 23, 'sidebar 23 givens after edit')
+    classicAssert(errs, sbAfter && sbAfter.toolbarRows.options === 1 && sbAfter.toolbarRows.note === 1, 'sidebar rows stable after edits')
+    add('classic sidebar edit: Q + digit 4 fills r1c2, live post updates, rows stay 4', errs.length === 0, 'live values r1c2=4; givens 23; rows unchanged', errs)
+  }
+  // sidebar record
+  const sbTagRes = await evalAsync(cdp, `(() => {
+    const root = document.querySelector('[data-sb-sidebar="ready"]');
+    window.__insertedTags.length = 0; window.__snapshots.length = 0;
+    const btn = root.querySelector('[data-sb-tag-action="record"]'); if (!btn) return { error: 'no sidebar record button' };
+    btn.click();
+    return new Promise((resolve) => setTimeout(() => {
+      const fb = root.querySelector('[data-sb-tag-feedback]');
+      resolve({ inserted: window.__insertedTags.map((x) => ({ ...x })), snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))), feedback: fb ? fb.textContent : null });
+    }, 220));
+  })()`)
+  {
+    const errs = []
+    const ins = sbTagRes && sbTagRes.inserted && sbTagRes.inserted[0]
+    const snap = sbTagRes && sbTagRes.snapshots && sbTagRes.snapshots[0] && sbTagRes.snapshots[0].snapshot
+    classicAssert(errs, ins && ins.via === 'reference' && /^@Mefr#[0-9a-f]{8}:record$/.test(ins.ref || ''), 'sidebar record inserts @Mefr#…:record, got ' + JSON.stringify(ins))
+    classicAssert(errs, snap && snap.variant === 'classic' && Object.keys(snap.givens || {}).length === 23 && snap.values.r1c2 === 4, 'sidebar record snapshot carries classic/givens/fill')
+    classicAssert(errs, /已插入/.test(sbTagRes && sbTagRes.feedback || ''), 'sidebar record feedback, got ' + JSON.stringify(sbTagRes && sbTagRes.feedback))
+    add('classic sidebar record: saves snapshot + inserts tag, feedback in fixed note row', errs.length === 0, 'snapshot variant/givens/fill; feedback 已插入', errs)
+  }
+
+  // ---- 3) sidebar compact 420×700: no overflow, compact toolbar, 2 tabs -----
+  sb = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(seedRaw) + ', { width: 420, height: 700 })')
+  await sleep2(450)
+  sbState = await readState('[data-sb-sidebar="ready"]')
+  sbMetrics = await evalAsync(cdp, `(() => {
+    const shell = document.getElementById('sidebar-shell'); const side = document.querySelector('[data-sb-sidebar="ready"]'); const fig = side && side.querySelector('figure');
+    const svg = side && side.querySelector('svg[data-sb-svg]'); const tb = side && side.querySelector('[data-sb-toolbar]');
+    const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, left: r.left, right: r.right, top: r.top, bottom: r.bottom } };
+    return { shell: { w: shell.clientWidth, h: shell.clientHeight, sw: shell.scrollWidth, sh: shell.scrollHeight }, side: box(side), figure: box(fig), svg: box(svg), toolbar: box(tb) };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-sidebar-420.png')))
+  {
+    const errs = []
+    classicAssert(errs, sb && sb.ok, 'compact sidebar loaded')
+    classicAssert(errs, sbState && sbState.givens.length === 23 && sbState.boxes.length === 4 && sbState.tabs.length === 2, 'compact sidebar givens/boxes/tabs')
+    classicAssert(errs, sbState && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'compact sidebar 4 fixed rows')
+    classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'compact sidebar no overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
+    classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 240 && sbMetrics.svg.h > 240 && sbMetrics.svg.bottom <= sbMetrics.shell.h + 30, 'compact sidebar board fits, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
+    classicAssert(errs, sbMetrics && sbMetrics.toolbar && sbMetrics.toolbar.h > 100 && sbMetrics.toolbar.h < 200, 'compact sidebar toolbar height stable, got ' + JSON.stringify(sbMetrics && sbMetrics.toolbar))
+    add('classic sidebar 420: no overflow, compact fixed toolbar, board fills', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; toolbar h ' + String(sbMetrics && sbMetrics.toolbar && sbMetrics.toolbar.h), errs)
+  }
+
+  // ---- 4) pinned overlay in chat: classic board still pins with givens/boxes ----
+  try {
+    await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(seedText) + ', 420, { cards: 2, topbar: true })')
+    await sleep2(250)
+    await evalAsync(cdp, `(() => { const sc = document.getElementById('pin-scroller'); sc.scrollTop = Math.max(0, sc.scrollHeight - 260); return sc.scrollTop })()`)
+    await sleep2(380)
+    const pinState = await evalAsync(cdp, `(() => {
+      const pin = document.querySelector('[data-sb-pin]'); if (!pin) return { pinCount: 0, miniCount: document.querySelectorAll('[data-sb-pin-mini]').length };
+      return {
+        pinCount: 1, miniCount: document.querySelectorAll('[data-sb-pin-mini]').length,
+        givens: pin.querySelectorAll('[data-sb-given]').length, boxes: pin.querySelectorAll('[data-sb-box]').length,
+        actions: pin.querySelectorAll('[data-sb-pin-action]').length, tabs: pin.querySelectorAll('[data-sb-tool]').length,
+        svg: (() => { const r = pin.querySelector('svg[data-sb-svg]'); if (!r) return null; const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; })(),
+      };
+    })()`)
+    // click a cell inside the pinned overlay: classic toolbar appears with 2 tabs
+    await evalAsync(cdp, `(() => { const c = document.querySelector('[data-sb-pin] [data-cell="r1c2"]'); if (c) c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); })()`)
+    await sleep2(160)
+    const pinTabs = await evalAsync(cdp, `(() => { const pin = document.querySelector('[data-sb-pin]'); return pin ? [...pin.querySelectorAll('[data-sb-tool]')].map((n) => n.getAttribute('data-sb-tool')) : [] })()`)
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-pinned-420.png')))
+    const errs = []
+    classicAssert(errs, pinState && pinState.pinCount === 1, 'classic latest card pins, got ' + JSON.stringify(pinState))
+    classicAssert(errs, pinState && pinState.givens === 23 && pinState.boxes === 4, 'pinned classic board shows 23 givens + 4 boxes, got ' + JSON.stringify(pinState))
+    classicAssert(errs, pinState && pinState.actions === 3, 'pinned tag bar keeps 3 buttons')
+    classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate']), 'pinned classic toolbar shows 2 tabs, got ' + JSON.stringify(pinTabs))
+    classicAssert(errs, pinState && pinState.svg && pinState.svg.w >= 200 && pinState.svg.h >= 200, 'pinned classic board visible, got ' + JSON.stringify(pinState && pinState.svg))
+    add('classic pinned overlay: 23 givens + 4 boxes + 2-tab toolbar + 3 tag buttons', errs.length === 0, 'pin visible; svg ' + JSON.stringify(pinState && pinState.svg) + '; tabs 2', errs)
+  } catch (err) {
+    add('classic pinned overlay', false, 'pinned flow threw', [err && err.message ? err.message : String(err)])
+  }
+
+  // ---- 5) no page errors ------------------------------------------------------
+  {
+    const errs = []
+    const pageErrors = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
+    classicAssert(errs, pageErrors.length === 0, 'no CDP exceptions/console errors: ' + pageErrors.slice(0, 5).join(' | '))
+    // restore default light theme / viewport state for harness cleanliness
+    add('classic errors', errs.length === 0, 'no CDP exceptions/console errors', errs)
+  }
+
+  const ok = checks.every((c) => c.ok)
+  return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
+}
+
 async function main() {
   let opts
   try {
@@ -2205,7 +2610,9 @@ async function main() {
 
   // Specs
   let specPaths
-  if (opts.specs.length > 0) {
+  if (opts.classic) {
+    specPaths = []
+  } else if (opts.specs.length > 0) {
     specPaths = opts.specs.map((p) => path.resolve(process.cwd(), p))
   } else {
     specPaths = [path.join(PLUGIN_ROOT, 'examples', 'hint-H.json')]
@@ -2373,6 +2780,28 @@ async function main() {
       throw new Error(err.message + (loadErrors.length ? ' — page errors: ' + loadErrors.join(' | ') : ''))
     }
     await sleep(120)
+
+    if (opts.classic) {
+      log('  mode   : classic (seed/Mefr.json)')
+      const classicReport = await runClassicChecks({ cdp, outDir })
+      report.classic = classicReport
+      for (const check of classicReport.checks) {
+        if (check.ok) log('[PASS] classic / ' + check.id + (check.detail ? ' — ' + check.detail : ''))
+        else {
+          log('[FAIL] classic / ' + check.id + (check.detail ? ' — ' + check.detail : ''))
+          check.errors.slice(0, 12).forEach((e) => log('       ' + e))
+          report.failures.push('classic / ' + check.id + ': ' + (check.errors[0] || 'failed'))
+        }
+      }
+      for (const shot of classicReport.shots) log('       screenshot: ' + shot.path + ' (' + String(Math.round(shot.bytes / 1024)) + ' KB, ' + String(shot.width) + '×' + String(shot.height) + ')')
+      const okCount = classicReport.checks.filter((c) => c.ok).length
+      report.ok = selfTest.ok && classicReport.ok
+      exitCode = report.ok ? 0 : 1
+      log('')
+      log((exitCode === 0 ? 'PASS: ' : 'FAIL: ') + String(okCount) + '/' + String(classicReport.checks.length) + ' classic checks, ' + String(classicReport.shots.length) + ' screenshots → ' + outDir)
+      if (JSON_OUT) console.log(JSON.stringify(report, null, 2))
+      return exitCode
+    }
 
     // Always verify the H expectations on the built client too (self-test above
     // already covers synthetic + H geometry; this catches a different H file).
