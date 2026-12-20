@@ -379,9 +379,9 @@ python3 analysis/solve_regions.py
 
 ### 验证结果
 
-- `npm test`：client + host + backtrack + **classic** + lint 全过。
+- `npm test`：client + host + backtrack + classic + **vibe** + lint 全过（6 个测试文件）。
 - MaEw 回归：`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`，`dark` 通过。
-- 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 33/33 classic checks, 9 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q/W/E/H/L/K 切页签 + R 忽略、`着色` 绿块涂 r1c2 与给定 r1c1、`高亮` H+4（3 给定 + 用户填数 + 1 候选，4 环、候选 accent）、**自动高亮**（选中给定 r1c1=5 自动点亮三个 5；选中空格清除；填入 r1c2=4 自动点亮四个 4）、**链**（`强链/弱链/自动/清除` 四按钮；自动 + 双值格强链 r1c4:3–r1c4:6；手动弱链 r2c1:4–r2c2:4 虚线橙；手动强链 r3c1:7–r3c2:7 实线蓝；非共轭强链被拒并提示 3 个候选位置；0 清空）、`候选色` 真实鼠标命中候选涂蓝/红/再点取消/清除、`多选` 开关 + 点选两格批量着色 + 拖框 r1c1→r1c3、**自动消候选**（填 r3c3=7 清掉 r3c1/r3c2 的 7 与 r3c3 的 4，无关候选保留）、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`、可选 `links`/`candColors`）、两步恢复原盘清标注、侧栏 760/420（6 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 6 页签 + 3 个 tag 按钮）、**侧栏 420 暗色**（外边缘 `rgb(21,21,23)`、卡片 `rgb(25,33,44)`、盘面 `rgb(15,21,29)`，无白框）。截图：
+- 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 41/41 classic checks, 10 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q/W/E/H/L/K 切页签 + R 忽略、`着色` 绿块涂 r1c2 与给定 r1c1、`高亮` H+4（3 给定 + 用户填数 + 1 候选，4 环、候选 accent）、**自动高亮**（选中给定 r1c1=5 自动点亮三个 5；选中空格清除；填入 r1c2=4 自动点亮四个 4）、**链**（`强链/弱链/自动/清除` 四按钮；自动 + 双值格强链 r1c4:3–r1c4:6；手动弱链 r2c1:4–r2c2:4 虚线橙；手动强链 r3c1:7–r3c2:7 实线蓝；非共轭强链被拒并提示 3 个候选位置；0 清空）、`候选色` 真实鼠标命中候选涂蓝/红/再点取消/清除、`多选` 开关 + 点选两格批量着色 + 拖框 r1c1→r1c3、**自动消候选**（填 r3c3=7 清掉 r3c1/r3c2 的 7 与 r3c3 的 4，无关候选保留）、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`、可选 `links`/`candColors`）、两步恢复原盘清标注、侧栏 760/420（6 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 6 页签 + 3 个 tag 按钮）、**侧栏 420 暗色**（外边缘 `rgb(21,21,23)`、卡片 `rgb(25,33,44)`、盘面 `rgb(15,21,29)`，无白框）、**vibe 自动引用**（最新卡单向 `/live`、单格不插 quote、多选 r2c1+r2c2 自动插 `> [r2c1,r2c2@Mefr#…]` + `/reference`、加选 r2c3 原地替换不重复、有正文后改选不改写/不重插、`/reference` 失败不插 quote 并反馈、恢复后重试成功）。截图：
   - `artifacts/ui-card/classic-mefr-card-760.png`
   - `artifacts/ui-card/classic-mefr-edit-760.png`
   - `artifacts/ui-card/classic-mefr-colour-highlight-760.png`
@@ -391,6 +391,7 @@ python3 analysis/solve_regions.py
   - `artifacts/ui-card/classic-mefr-sidebar-420.png`
   - `artifacts/ui-card/classic-mefr-pinned-420.png`
   - `artifacts/ui-card/classic-mefr-dark-sidebar-420.png`
+  - `artifacts/ui-card/classic-mefr-vibe-autoref-760.png`
 - `lint.mjs seed/Mefr.json --verbose`：0 error / 0 warning。
 
 ### 顺手修复：手机/右侧栏暗色白边（2026-12-20 晚）
@@ -417,11 +418,23 @@ python3 analysis/solve_regions.py
 - **多选**：工具条信息行新增 `多选` 开关（`[data-sb-multi-toggle]`）。开启后：点格＝勾选/取消，**按住拖过盘面＝矩形框选**（触摸/鼠标均支持），`Escape` 退出并清选择；原有 `Ctrl/Cmd+点击`、`Shift+点击` 矩形、500ms 长按多选保留。批量填数/候选/着色/清空照旧作用到全部选中格。
 - **经典盘**：`填数/候选/着色/高亮/链/候选色` 六页签（无边界；`R` 忽略），快捷键 `Q/W/E/H/L/K`；`着色`/`候选色`/`链` 均为自由标注，Host 校验不报错，但快照/current-card/侧栏 live 会携带 `links` / `candColors`，`:analyze` 不当作规则错误，`:hint` 可参考用户画的链。
 - **快照/实时状态**：`links` / `candColors` 是可选字段；`stateId` 仍只由盘面数字/候选/格子颜色/边界/框/提示等规则数据决定，画链/候选色/高亮**不改 stateId**；只改标注时 `edited` 仍为 true、tag 不变。`lint` 已允许这两个字段；Host `snapshotToCard` / `buildLiveStateFromSnapshot` 透传给侧栏与恢复。
-- **测试**：`npm test` 5 文件全过（`test/run.mjs` 新增候选端点链/双值格强链/显式强弱/自动清理/候选色/多选/自动高亮渲染断言；`test/classic.test.mjs` 新增经典六页签 + 候选端点链 + 自动清候选 + 快照断言）；`node ui-check/run.mjs --classic` **33/33 + 9 图**（含自动高亮已填数字与空选清除、链的候选点击/自动双值格强链/手动弱链与强链/错误拒绝、填数自动消候选、真实鼠标候选色、拖框多选、暗色侧栏）；默认 `node ui-check/run.mjs` **6 runs/60 checks/6 图 + 3/3 pin + 3/3 sidebar**。
+- **测试**：`npm test` 全过（`test/run.mjs` 新增候选端点链/双值格强链/显式强弱/自动清理/候选色/多选/自动高亮渲染断言；`test/classic.test.mjs` 新增经典六页签 + 候选端点链 + 自动清候选 + 快照断言；`test/vibe.test.mjs` 见下一节）；`node ui-check/run.mjs --classic` **41/41 + 10 图**（含自动高亮已填数字与空选清除、链的候选点击/自动双值格强链/手动弱链与强链/错误拒绝、填数自动消候选、真实鼠标候选色、拖框多选、暗色侧栏、vibe 自动引用 8 项）；默认 `node ui-check/run.mjs` **6 runs/60 checks/6 图 + 3/3 pin + 3/3 sidebar**。
 
-### vibe sudoku + 可自进化快思考：调研、需求拆解与设计（2026-12-20 晚，设计草案，未实现）
+### vibe sudoku + 可自进化快思考（2026-12-20 晚设计；P0 demo 已落地，快思考/自进化待做）
 
-用户提出新方向：**卡片只保留当前基础编辑**，复杂功能由用户在聊天里“vibe sudoku”让主模型代做；并构建**可自进化快思考**，从 vibe 操作中把机械性的事逐渐沉淀为本地脚本；参考 `sokonanoda-lang` 的 vibe proof 与 `chess-class` 的选格插 tag。完整调研/需求/设计见 [`docs/vibe-sudoku-fast-think-design.md`](docs/vibe-sudoku-fast-think-design.md)，要点：
+用户提出新方向：**卡片只保留当前基础编辑**，复杂功能由用户在聊天里“vibe sudoku”让主模型代做；并构建**可自进化快思考**，从 vibe 操作中把机械性的事逐渐沉淀为本地脚本；参考 `sokonanoda-lang` 的 vibe proof 与 `chess-class` 的选格插 tag。完整调研/需求/设计见 [`docs/vibe-sudoku-fast-think-design.md`](docs/vibe-sudoku-fast-think-design.md)。
+
+#### P0 demo 怎么用（Mefr，2026-12-20 深夜已实现）
+
+1. 刷新页面（新 client bundle + guide 生效）。在**最新 Mefr 卡片**或右侧栏「数独」里打开「多选」（或直接 Ctrl/Cmd+点击；触屏长按）并选 **2 个以上格子**。
+2. 约 0.4s 后，输入框自动出现引用 tag（**不自动发送**）：`> [r2c1,r2c2@Mefr#<stateId>]`；同时该刻的盘面 + 选区已保存到 Host `references/<stateId>.json`。继续加选/改盘且尚未输入正文时，引用会跟着更新；一旦你在 tag 后打了字，再改选区**不会**改写你的引用/正文；输入框里已有别的引用时不重复插。
+3. 在 tag 后直接写你的 vibe（自然语言），例如 `使用三剑鱼、组成了三数对（排除其它格子候选数）`；也可以不选格直接说 `补全候选`、`清理失效候选`、`下一步`、`这格为什么是 5` 等（无 tag 时主模型读最新卡片 live / 侧栏 live）。
+4. 发送 → 主模型先读 `sudoku_board({action:"reference", id:"<stateId>"})`，按当前候选**验证**你说的技巧；成立才 `sudoku_board({action:"apply", base, ops, meta})` 把排除/填数/着色/候选色/链落到盘面；不成立会指出哪里不成立且不改盘。有盘面变更时回复 = 简短理由 + **新盘面卡**（旧卡留历史；新卡成为最新卡）。
+5. 撤销：直接说「撤销/回到上一步」；主模型用 `apply` 的 `base=<undoStateId>` + `ops:[{op:"restore"}]` 回旧盘。`backtrack` 仍只回 record/analyze/hint 快照。
+
+**已实现**：多选自动引用 quote（卡片 + 侧栏）、`/reference` 存储、最新卡单向 `/live` 同步、`sudoku_board` 的 `reference`/`current`/`apply` 动作、ops（fill/clearCell/candidate/addCandidates/removeCandidates/autoCandidates/cleanCandidates/color/candColor/link/clearLinks/clearCandColors/restore）、硬校验/软警告、新卡 `cardFence`、undo、guide、`test/vibe.test.mjs`、`ui-check --classic` vibe 段。**未实现**：`llm/stream` 快思考、`sudoku_fast_think`、轨迹/自进化/技巧脚本沙箱、原地更新当前卡。设计要点与后续分期见文档 §0.1 / §4.5–4.6 / §5。
+
+**设计要点**：
 
 - **交互协议（选格引用）**：多选格子 → 卡片自动把原子引用 `[r3c1,r3c2,r3c3@Mefr#ceb80375]` 插入输入框（不自动发送，可删；有正文时不静默改；单格/无选区可选）；用户在 tag 后写 vibe，如 `使用三剑鱼、组成了三数对（排除其它格子候选数）`。对齐 chess-class 的 `[Nf6@p1osn]`，tag 同时带选格 + 盘面 stateId；Host 另存 references（不进历史/回溯）。
 - **Vibe 慢路径（主模型）**：读 reference 的盘面 + 选区 → 验证技巧/推导 → 调新工具 `sudoku_board({action:"apply", ops, meta})` 落盘（硬校验/软警告/diff/新 stateId）→ 回简短理由 + 新盘面卡；只问答/不成立则不改盘。不泄露完整解；用户指令 vs 推导分开。

@@ -269,4 +269,4 @@ Screenshots: `classic-mefr-card-760.png`, `classic-mefr-edit-760.png`, `classic-
 
 Harness tokens mirror real DSH: `:root` has `--dsw-alias-bg-base:#ffffff`; dark theme has `--dsw-alias-bg-base:#151517` (the old harness-only `--dsw-alias-bg-primary` is gone — it masked the white sidebar edge in dark mode).
 
-Expected: `PASS: 19/19 classic checks, 6 screenshots`. The default `node ui-check/run.mjs` MaEw suite stays at 6 runs / 60 checks / 3-3 pin / 3-3 sidebar (plus dark).
+Expected (2026-12-20 深夜 P0 vibe demo): `PASS: 41/41 classic checks, 10 screenshots` (33 base + 8 vibe auto-ref checks; includes `classic-mefr-vibe-autoref-760.png`). The default `node ui-check/run.mjs` MaEw suite stays at 6 runs / 60 checks / 3-3 pin / 3-3 sidebar (plus dark).

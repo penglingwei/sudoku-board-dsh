@@ -2244,7 +2244,7 @@ window.__ModuleLoader__.load({
             h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, message)),
           h('pre', { style: { margin: '8px 0 0', padding: '8px 10px', background: 'var(--sb-toolbar-bg, rgba(127,127,127,.10))', borderRadius: '8px', fontSize: '11.5px', lineHeight: 1.5, overflowX: 'auto', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '160px', color: TEXT_SECONDARY } }, codeText))
       }
-      return h(BoardCard, { key: model.state.stateId, model, code: codeText, insertBoardTag: props && props.insertBoardTag, inputActions: props && props.inputActions, sessionId: props && props.sessionId })
+      return h(BoardCard, { key: model.state.stateId, model, code: codeText, insertBoardTag: props && props.insertBoardTag, insertSelectionQuote: props && props.insertSelectionQuote, inputActions: props && props.inputActions, sessionId: props && props.sessionId })
     }
 
     const hasClass = (target, selector) => {
@@ -2281,6 +2281,8 @@ window.__ModuleLoader__.load({
       const multiModeRef = React.useRef(false)
       const longPressRef = React.useRef(null)
       const suppressCellClickRef = React.useRef(false)
+      const autoRefTimerRef = React.useRef(null)
+      const autoRefRef = React.useRef({ key: '', tag: '' })
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
         try {
@@ -2371,6 +2373,92 @@ window.__ModuleLoader__.load({
         const interval = setInterval(push, 4000)
         return () => { cancelled = true; clearTimeout(timer); clearInterval(interval) }
       }, [liveSync, base, editor, displayModel, sessionId])
+
+      // Vibe sudoku: multi-select (2+ cells) on the latest card automatically inserts an
+      // atomic quote `[cells@Mefr#stateId]` into the composer (never auto-sent) and saves the
+      // exact board + selection on the Host (`/sudoku-board/reference`). No user text is
+      // rewritten: while the draft is only the previous auto quote it is replaced; once the
+      // user has typed a vibe after it, selection changes leave the quote (and text) alone.
+      React.useEffect(() => {
+        if (!(props && props.autoRef !== false) || !sessionId || sessionId === 'sidebar') return undefined
+        if (selectedCells.length < 2) return undefined
+        if (sidebarMode) { /* the right-sidebar editor is always the active board */ }
+        else if (!rootRef.current || !isLatestBoardCard(rootRef.current)) return undefined
+        if (autoRefTimerRef.current) clearTimeout(autoRefTimerRef.current)
+        autoRefTimerRef.current = setTimeout(() => {
+          autoRefTimerRef.current = null
+          const current = selectedCellsRef.current.slice()
+          if (current.length < 2) return
+          const tagInfo = selectionQuoteFor(base.id, displayModel.state.stateId, current)
+          if (!tagInfo) return
+          const prev = autoRefRef.current || { key: '', tag: '' }
+          let state
+          try { state = makeSnapshot(base, editor, displayModel, 'vibe') } catch { return }
+          const finish = (result) => {
+            if (result && result.ok) { autoRefRef.current = { key: tagInfo.raw, tag: tagInfo.raw }; return }
+            if (result && result.skipped) return
+            showFeedback(result && result.error ? ('引用未插入：' + result.error) : '引用未插入', false, Boolean(pin))
+          }
+          const dispatch = () => {
+            if (props && typeof props.insertSelectionQuote === 'function') {
+              return props.insertSelectionQuote({ raw: tagInfo.raw, summary: tagInfo.summary, prevTag: prev.tag, cells: tagInfo.cells, stateId: tagInfo.stateId })
+            }
+            return insertSelectionQuoteViaActions(props.inputActions, tagInfo.raw, prev.tag, tagInfo.summary)
+          }
+          const run = async () => {
+            if (typeof fetch === 'function') {
+              try {
+                const response = await fetch('/sudoku-board/reference', {
+                  method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+                  body: JSON.stringify({ stateId: tagInfo.stateId, puzzle: tagInfo.puzzle, selection: tagInfo.cells, state, sessionId, at: new Date().toISOString() }),
+                })
+                const data = response && typeof response.json === 'function' ? await response.json().catch(() => null) : null
+                if (!response || response.ok === false || (data && data.ok === false)) { showFeedback('引用保存失败：盘面未同步，请再选一次', false, Boolean(pin)); return }
+              } catch {
+                showFeedback('引用保存失败：盘面未同步，请再选一次', false, Boolean(pin)); return
+              }
+            }
+            // The selection/board may have changed while the reference POST was in flight.
+            const nowCells = selectedCellsRef.current.slice().sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+            if (nowCells.join(',') !== tagInfo.cells.join(',') || displayModel.state.stateId !== tagInfo.stateId) return
+            finish(dispatch())
+          }
+          run()
+        }, 420)
+        return () => { if (autoRefTimerRef.current) { clearTimeout(autoRefTimerRef.current); autoRefTimerRef.current = null } }
+      }, [selectedCells, displayModel.state.stateId, sessionId, sidebarMode, base, editor, displayModel])
+
+      // Latest-card one-way live sync: lets a no-quote command ("全标候选", "下一步") read the
+      // current board from `sudoku_board({action:"current"})` / `apply` without a selection tag.
+      // Cards only push; they never overwrite local edits from the Host. Paused while the
+      // right sidebar is the active editor (the sidebar has its own live sync).
+      React.useEffect(() => {
+        if (sidebarMode || !sessionId || sessionId === 'sidebar' || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
+        let cancelled = false
+        let timer = null
+        const push = () => {
+          if (cancelled) return
+          const root = rootRef.current
+          if (!root || !isLatestBoardCard(root)) return
+          if (isSidebarActive()) return
+          let state
+          try { state = makeSnapshot(base, editor, displayModel, 'live') } catch { return }
+          fetch('/sudoku-board/live', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+            body: JSON.stringify({ sessionId, state, at: Date.now() }),
+          }).catch(() => { /* best effort; the next edit/selection retries */ })
+        }
+        timer = setTimeout(push, 360)
+        const interval = setInterval(push, 4000)
+        const onCards = () => { if (timer) clearTimeout(timer); timer = setTimeout(push, 120) }
+        window.addEventListener('sudoku-board:cards-changed', onCards)
+        return () => {
+          cancelled = true
+          if (timer) clearTimeout(timer)
+          clearInterval(interval)
+          window.removeEventListener('sudoku-board:cards-changed', onCards)
+        }
+      }, [sidebarMode, sessionId, base, editor, displayModel])
 
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
@@ -3192,11 +3280,115 @@ window.__ModuleLoader__.load({
         style: { height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '12px 10px 20px', background: SIDEBAR_BG },
       }, h(BoardCard, {
         key: load.model.state.stateId, model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar',
-        pinEnabled: false, liveSync: true, sidebarMode: true, largeControls, insertBoardTag: props && props.insertBoardTag,
+        pinEnabled: false, liveSync: true, sidebarMode: true, largeControls,
+        insertBoardTag: props && props.insertBoardTag,
+        insertSelectionQuote: props && props.insertSelectionQuote,
+        inputActions: props && props.inputActions,
       }))
     }
 
     /** Insert one board-card reference into the session composer via conversation.input.addReferences; returns { ok, error? } and never throws. */
+    /** Vibe selection quote: `[cells@Mefr#stateId]` (cells sorted; one auto quote at a time). */
+    const VIBE_REF_RE = /\[[^\]]*@[A-Za-z0-9_-]+#[0-9a-f]{8}\]/g
+    function selectionQuoteFor(puzzle, stateId, cells) {
+      const list = Array.from(new Set((cells || []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
+        .sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      if (!list.length || !/^[0-9a-f]{8}$/.test(String(stateId || ''))) return null
+      const raw = '[' + list.join(',') + '@' + String(puzzle || 'MaEw') + '#' + stateId + ']'
+      return {
+        raw,
+        cells: list,
+        stateId,
+        puzzle: String(puzzle || 'MaEw'),
+        summary: {
+          label: '数独',
+          title: String(puzzle || 'MaEw') + '#' + stateId,
+          detail: list.length + ' 格 · ' + list.join(','),
+          body: raw,
+        },
+      }
+    }
+
+    /**
+     * Decide what an auto selection quote should do with the current draft text.
+     * - no vibe tag in draft -> insert
+     * - draft is only the previous auto quote (blockquote/plain) -> replace it with the new one
+     * - draft already has a vibe tag plus user text -> never rewrite what the user typed
+     * - draft has another vibe tag -> skip (one auto reference at a time)
+     */
+    function planSelectionQuote(draft, raw, prevTag) {
+      const text = String(draft || '')
+      const tags = text.match(VIBE_REF_RE) || []
+      const clean = text.replace(/^\s*>\s?/gm, '').trim()
+      if (tags.length === 0) return { action: 'insert' }
+      if (prevTag && tags.length === 1 && tags[0] === prevTag && clean === tags[0]) return { action: 'replace' }
+      return { action: 'skip', reason: tags[0] === prevTag ? '引用后已有正文，不自动改写' : '输入框里已有引用' }
+    }
+
+    function readStoreDraft(store) {
+      try {
+        const snap = store && typeof store.getSnapshot === 'function' ? store.getSnapshot() : (store && typeof store.get === 'function' ? store.get() : null)
+        return snap && typeof snap.draft === 'string' ? snap.draft : ''
+      } catch { return '' }
+    }
+
+    /** Shared by the card and the right sidebar: insert/replace the auto selection quote into the session composer. */
+    function insertSelectionQuoteFor(ctx, sessionId, payload) {
+      try {
+        if (!payload || typeof payload.raw !== 'string' || payload.raw === '') return { ok: false, error: '缺少引用内容' }
+        if (!sessionId || sessionId === 'sidebar') return { ok: false, error: '当前会话未就绪' }
+        const service = (name) => { try { return typeof ctx.get === 'function' ? ctx.get(name) : ctx[name] } catch { return undefined } }
+        const sessions = service('sessions')
+        const conversation = service('conversation')
+        if (!sessions || typeof sessions.binding !== 'function' || !conversation || !conversation.input) return { ok: false, error: '输入框尚未就绪' }
+        const binding = sessions.binding(sessionId)
+        if (!binding) return { ok: false, error: '当前会话未就绪' }
+        const input = conversation.input.for(binding.ctx)
+        if (typeof input.canInsertReferences === 'function' && input.canInsertReferences() === false) return { ok: false, error: '输入框当前不可编辑（可能正在发送）' }
+        const plan = planSelectionQuote(readStoreDraft(input.state), payload.raw, payload.prevTag || '')
+        if (plan.action === 'skip') return { ok: false, skipped: true, reason: plan.reason }
+        if (plan.action === 'replace') {
+          if (typeof input.setDraft !== 'function') return { ok: false, error: '输入框不支持替换引用' }
+          input.setDraft('')
+        }
+        let inserted = false
+        if (typeof input.insertQuote === 'function') inserted = input.insertQuote(payload.raw, payload.summary) === true
+        else if (typeof input.insertText === 'function' && typeof input.captureInsertion === 'function') {
+          inserted = input.insertText(payload.raw + ' ', input.captureInsertion()) === true
+        }
+        if (!inserted) return { ok: false, error: '输入框拒绝插入引用' }
+        if (typeof input.focus === 'function') { try { input.focus() } catch { /* ignore */ } }
+        return { ok: true, inserted: true, replaced: plan.action === 'replace' }
+      } catch (error) {
+        return { ok: false, error: error && error.message ? error.message : String(error) }
+      }
+    }
+
+    /** Fallback for environments that expose only `inputActions` (tests / older host). */
+    function insertSelectionQuoteViaActions(inputActions, raw, prevTag, summary) {
+      if (!inputActions || typeof raw !== 'string' || raw === '') return { ok: false, error: '输入框尚未就绪' }
+      const draft = readStoreDraft(inputActions.state)
+      const plan = planSelectionQuote(draft, raw, prevTag || '')
+      if (plan.action === 'skip') return { ok: false, skipped: true, reason: plan.reason }
+      if (plan.action === 'replace') {
+        if (typeof inputActions.setDraft === 'function') inputActions.setDraft('')
+        else if (typeof inputActions.insertQuote !== 'function') return { ok: false, error: '输入框不支持替换引用' }
+      }
+      if (typeof inputActions.insertQuote === 'function') {
+        if (inputActions.insertQuote(raw, summary) === true) return { ok: true, inserted: true, replaced: plan.action === 'replace' }
+        return { ok: false, error: '输入框拒绝插入引用' }
+      }
+      if (typeof inputActions.captureInsertion === 'function' && typeof inputActions.insertText === 'function') {
+        if (inputActions.insertText(raw + ' ', inputActions.captureInsertion()) !== false) return { ok: true, inserted: true, replaced: plan.action === 'replace', plain: true }
+        return { ok: false, error: '输入框拒绝插入引用' }
+      }
+      if (typeof inputActions.setDraft === 'function') {
+        inputActions.setDraft(((draft || '') + raw + ' ').trimStart())
+        return { ok: true, inserted: true, replaced: plan.action === 'replace', plain: true }
+      }
+      return { ok: false, error: '输入框尚未就绪' }
+    }
+
     function insertBoardTagFor(ctx, sessionId, payload) {
       try {
         if (!payload || typeof payload.ref !== 'string' || payload.ref === '') return { ok: false, error: '缺少 tag 内容' }
@@ -3225,6 +3417,7 @@ window.__ModuleLoader__.load({
           id: 'sudoku-board/fence/board',
           inject: (sessionId) => ({
             insertBoardTag: (payload) => insertBoardTagFor(ctx, sessionId, payload),
+            insertSelectionQuote: (payload) => insertSelectionQuoteFor(ctx, sessionId, payload),
           }),
         }, BoardFence)
       }), 'sudoku-board: board fence')
@@ -3240,7 +3433,7 @@ window.__ModuleLoader__.load({
         }), 'sudoku-board: sidebar tab type')
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab', key: SIDEBAR_TAB_ID,
-          inject: (sessionId) => ({ sessionId: sessionId || 'sidebar', insertBoardTag: (payload) => insertBoardTagFor(ctx, sessionId, payload) }),
+          inject: (sessionId) => ({ sessionId: sessionId || 'sidebar', insertBoardTag: (payload) => insertBoardTagFor(ctx, sessionId, payload), insertSelectionQuote: (payload) => insertSelectionQuoteFor(ctx, sessionId, payload) }),
         }, SidebarBoard)), 'sudoku-board: sidebar board')
       }
     }
@@ -3249,7 +3442,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'sidebarRightTabs'],
       apply,
       __test: {
-        BoardFence, BoardCard, SidebarBoard, SIDEBAR_TAB_ID, SIDEBAR_TAB_KIND, insertBoardTagFor, saveSnapshotPayload,
+        BoardFence, BoardCard, SidebarBoard, SIDEBAR_TAB_ID, SIDEBAR_TAB_KIND, insertBoardTagFor, insertSelectionQuoteFor, insertSelectionQuoteViaActions, planSelectionQuote, selectionQuoteFor, saveSnapshotPayload,
         shortHash, parseSpec, parseGrid, parseCell, parseClues, SpecError,
         createEditorState, applyEditorAction, editorToModel, makeSnapshot,
         normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,

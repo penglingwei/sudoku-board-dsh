@@ -15,10 +15,11 @@
  * It also registers the read-only `sudoku_board` tool and a system-prompt
  * guide so a tag like `@MaEw#1a2b3c4d:analyze` resolves to the right board.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyOpsToState } from './lib/vibe-ops.mjs'
 
 export const inject = ['tools', 'webServer']
 
@@ -33,6 +34,10 @@ const SIDEBAR_FILE = join(STATE_DIR, 'sidebar.json')
 const SEED_CARD_FILE = join(PLUGIN_DIR, 'seed', 'current-board.json')
 const REFERENCE_DIR = join(PLUGIN_DIR, 'reference')
 const BACKTRACK_FILE = join(STATE_DIR, 'backtrack.json')
+const VIBE_REF_DIR = join(STATE_DIR, 'references')
+const LIVE_FILE = join(STATE_DIR, 'live.json')
+const VIBE_LOG_FILE = join(STATE_DIR, 'vibe-log.jsonl')
+const REFERENCE_LIMIT = 200
 const BACKTRACK_PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSE_LABEL = { record: '记录', analyze: '分析', hint: '提示' }
@@ -54,6 +59,39 @@ const GUIDE = `## Sudoku board card editor (sudoku-board)
 - **链 \`links\`**: candidate-to-candidate links drawn with 链 (L) by clicking **candidate glyphs** (the same hit targets as 候选色; no need to pre-select a digit). Endpoints are candidate cells, e.g. \`r1c4:3\`: either two different candidates in the **same cell** or the **same digit** in two peer cells. The toolbar offers explicit **强链 / 弱链 / 自动 / 清除** buttons: strong = bivalue cell (that cell has exactly 2 candidates) OR same-digit conjugate pair in a shared row/column/3×3 box (complete colour group in chaos); weak = any two candidates in the same cell OR same-digit peers. 自动 (default) picks strong if the pair is strong, else weak; explicit 强链 is rejected with an explanation when the pair is not logically strong (weak on a strong pair is allowed). Visuals: strong = solid blue thick line, weak = dashed orange; the first endpoint gets a blue source ring; clicking the source again cancels; 0/清除 clears all links; an unrelated second candidate simply moves the source there for starting a new chain. Stored in snapshots/current-card/live as \`links: [{from:{cell,digit}, to:{cell,digit}, kind:"strong"|"weak"}]\` (different digits only when from.cell === to.cell). Links are annotations, **not** rule claims, and do not change \`stateId\`; stale links whose endpoint candidate is removed/filled are pruned automatically.
 - **候选色 \`candColors\`**: per-candidate colours for colouring chains, stored as \`candColors: {r1c2: {"4": "red"}}\` using the standard colour names (blue, magenta, green, orange, yellow, red, purple, grey, lime). Per-candidate colours are annotations, are ignored for rule validity, and do not change \`stateId\`; they are pruned when the candidate is removed.
 - On \`:analyze\`, do not report link/candidate-colour annotations as errors; you may validate claimed links (strong = bivalue cell or conjugate pair, weak = same-cell pair or same-digit peers) and candidate colours only as annotations. Remember fill auto-clean removes only the filled digit from peers, so stale candidates can still come from a pasted card/old snapshot or manually added candidates — keep checking stale/impossible candidates. On \`:hint\`, links and candidate colours can be used to understand the user's chain work; do not reveal the solution.
+
+## Vibe sudoku (Mefr demo): selection quote → read reference → verify → apply → new board card
+
+**Input protocol.** When the user multi-selects 2+ cells on the latest card (or pinned view), the card automatically inserts an atomic quote into the composer and saves the **exact board + selection** on the Host: \`POST /sudoku-board/reference\` → \`~/.dsh/state/sudoku-board/references/<stateId>.json\` (not in history/backtrack). The composer then shows something like:
+\`> [r3c1,r3c2,r3c3@Mefr#<stateId>]\`
+followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（排除其它格子候选数）\`. The tag is **not** sent automatically; the user sends it. Treat \`[cells@<puzzle>#<stateId>]\` as a **vibe reference**: the cells are the user's selection and the stateId pins the exact board they selected on. It may arrive as a Markdown blockquote (\`> [...]\`); strip \`> \` when parsing. Existing \`@<puzzle>#<stateId>:record|analyze|hint\` snapshots keep their old meaning.
+
+**Reading.** With a selection quote, call \`sudoku_board({action:"reference", id:"<stateId>"})\` (accepts the stateId or the whole tag) to get \`selection\` + \`state\`; **do not** substitute the right-sidebar live state or an older snapshot. If there is no quote, call \`sudoku_board({action:"current"})\` for the latest card/sidebar state (the latest card syncs one-way to \`/sudoku-board/live\`; sidebar keeps using \`sidebar\`). If a reference is missing, tell the user to re-select the cells (or re-open the card) instead of guessing the board.
+
+**Vibe vs. proof.** \`vibe proof\` has a kernel that decides a formal step; here the user's **instruction** and a **derived deduction** are different:
+- A direct instruction ("填 r5c9=5", "把所选格的候选 3 删掉", "把选出这 3 格染绿", "画一条强链…") → apply it with \`apply\`; hard validation (givens locked, values 1–9, duplicate values in row/column/3×3 box, valid cells/colours/links) still applies; stale candidates are warnings, not blockers.
+- A **technique/derivation** (e.g. "使用三剑鱼、组成了三数对（排除其它格子候选数）") → first verify it against the **current** candidates (technique names are user vocabulary; never trust the name alone; e.g. check the fish/triple cells actually restrict the digit as claimed). If it does not hold, explain which cell/unit/candidate breaks it and make **no** board change. If it holds, call \`apply\` with the eliminations (and optionally \`candColor\` to mark the pattern cells) and cite the reason briefly.
+- Do not silently change the board for a question ("为什么/怎么推/下一步/能不能"); hints/explanations are text only unless the user asks you to act. A hypothesis ("假设这格是 3") is P0 read-only reasoning — do not write it into the board; offer to test it if the user wants.
+- Never reveal the complete solution or unfilled digits beyond the specific step/technique/eliminations asked for. Keep "下一步/提示" to one logical step.
+
+**Applying.** Call \`sudoku_board({action:"apply", base:"<stateId from the quote or current>", ops:[...], meta:{intent, technique, selection, label}})\`.
+- \`ops\` (non-empty array; every op is validated before anything is written):
+  - \`{op:"fill", cell:"r5c9", digit:5}\` — fills; auto-removes that digit from peer candidates (classic row/column/3×3 box; chaos row/column/same-colour region group).
+  - \`{op:"candidate", cell, digit, on:true|false}\` — add/remove one candidate (cannot add to a filled cell; clear it first).
+  - \`{op:"addCandidates"|"removeCandidates", cells:[...], digits:[...]}\` — bulk; \`removeCandidates\` is what technique eliminations use.
+  - \`{op:"clearCell", cells:[...]}\` — clears values + candidates of non-given cells.
+  - \`{op:"autoCandidates", mode:"fill"|"replace"}\` — deterministic legal candidates from placed digits; \`replace\` overwrites manual candidates (mention it if used).
+  - \`{op:"cleanCandidates"}\` — drop candidates that conflict with placed digits / sit on filled cells.
+  - \`{op:"color", cells, color:"green"|""}\` — cell fill colour (classic: free annotation; chaos: rule annotation), names: blue/magenta/green/orange/yellow/red/purple/grey/lime, \`""\` clears.
+  - \`{op:"candColor", cell, digit, color:"red"|""}\` — per-candidate colour; candidate must exist.
+  - \`{op:"link", from:{cell,digit}, to:{cell,digit}, kind:"auto"|"strong"|"weak"}\` — candidate link (same cell two digits, or same digit in peer cells); \`auto\` picks strong iff bivalue cell / conjugate pair; explicit \`strong\` is rejected with a reason when not strong; \`clearLinks\` / \`clearCandColors\` clear.
+  - \`{op:"restore"}\` — with \`base\` = the previous state's stateId, restores that board (undo); see \`undoStateId\` in the result.
+- \`meta\` is for provenance (e.g. \`{intent:"eliminate", technique:"swordfish", selection:["r3c1","r3c2","r3c3"], label:"三剑鱼/三数对"}\`); it does not affect validation.
+- Result: \`{ok, changed, stateId, tag, undoStateId, diff, changes, warnings, errors, card, cardFence}\`. If \`ok:false\` → nothing was written; explain the errors (e.g. duplicate digit / locked given / invalid op) and do not retry with a hand-made card. If \`warnings\` mention stale candidates or pre-existing board issues, mention them briefly. If \`changed:false\`, no card is returned; answer in text.
+- **Output form** when \`changed:true\`: short reason + **\`cardFence\` verbatim** (a \`sudoku-board\` fence for the new state; it becomes the latest card; old cards stay in history; never hand-write the 81-cell JSON). The new card's stateId/tag is computed by the Client from the card, matching \`stateId\` in the result. User continues editing/selecting on the new card. The Host also mirrors the new state into \`current-card.json\`, sidebar live and \`/live\`, so the right sidebar shows it after refresh.
+- **Undo**: to undo the last vibe change, call \`apply\` with \`base\` = \`undoStateId\` from the previous result and \`ops:[{"op":"restore"}]\` (or \`base\` = the old stateId from the quote); it returns the restored card. A plain "撤销/回到上一步" from the user right after an apply should use this. Existing \`backtrack\` still scans only record/analyze/hint tag snapshots (vibe states are not tag snapshots) — if the user asks to go back to a saved tag, use backtrack as before.
+- **P0 fast-think boundary**: only the main model handles vibe turns; there is no automatic fast path/self-evolution yet. If a user asks to "remember/fix this as fast thinking", say it is on the roadmap (trace collection is not enabled in this demo). Do not claim a fast path handled the turn.
+- Worked example: user selects r3c1,r3c2,r3c3, quote \`[r3c1,r3c2,r3c3@Mefr#<id>]\` + "使用三剑鱼、组成了三数对（排除其它格子候选数）" → \`reference\` → verify candidates → if valid \`apply\` with \`removeCandidates\` for the true eliminations + optional \`candColor\` on pattern cells → reply "三剑鱼成立：…；排除 r2c4:5、r5c5:5" + \`cardFence\`. If not valid → "不成立：…（例如列/宫还多一个候选位置）" and no card.
 
 ## Right sidebar "数独" (same interactive editor)
 
@@ -349,6 +387,271 @@ function saveSidebarState(body) {
   return { status: 200, record }
 }
 
+
+/* ------------------------------------------------------------------ vibe sudoku: selection references, current live, apply */
+
+function vibeRefFile(stateId) {
+  return join(VIBE_REF_DIR, String(stateId) + '.json')
+}
+
+function normalizeSelection(raw) {
+  const list = Array.isArray(raw) ? raw : []
+  const cells = []
+  for (const cell of list) {
+    if (typeof cell === 'string' && /^r[1-9]c[1-9]$/.test(cell) && cells.indexOf(cell) === -1) cells.push(cell)
+  }
+  return cells.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+/** Accept 8 hex, a legacy @id#hex:record tag, or a vibe reference [cells@id#hex]. */
+function extractStateId(raw) {
+  const text = String(raw === undefined || raw === null ? '' : raw).trim()
+  if (text === '') return ''
+  const exact = /^[0-9a-f]{8}$/.exec(text)
+  if (exact) return exact[0]
+  const legacy = /#([0-9a-f]{8})(?::(?:record|analyze|hint))?$/.exec(text)
+  if (legacy) return legacy[1]
+  const anywhere = /#([0-9a-f]{8})(?![0-9a-f])/.exec(text)
+  return anywhere ? anywhere[1] : ''
+}
+
+function saveReference(body) {
+  const stateId = extractStateId(body && body.stateId)
+  if (!stateId) return { status: 400, error: 'reference.stateId must be 8 lowercase hex chars' }
+  const state = body && body.state
+  if (!isPlainObject(state)) return { status: 400, error: 'reference.state missing' }
+  if (String(state.stateId || '') !== stateId) return { status: 400, error: 'reference.state.stateId does not match' }
+  const puzzle = String(body && body.puzzle || state.puzzle || '').trim()
+  if (!puzzle) return { status: 400, error: 'reference.puzzle missing' }
+  if (!isPlainObject(state.values)) return { status: 400, error: 'reference.state.values missing' }
+  if (!ensureDir(VIBE_REF_DIR)) return { status: 500, error: 'cannot create reference directory' }
+  const now = typeof (body && body.at) === 'string' && body.at ? body.at : new Date().toISOString()
+  const record = {
+    stateId,
+    puzzle,
+    selection: normalizeSelection(body && body.selection),
+    sessionId: safeSession(body && body.sessionId),
+    state,
+    at: now,
+    source: typeof (body && body.source) === 'string' && body.source ? body.source : 'selection',
+  }
+  try {
+    writeFileSync(vibeRefFile(stateId), JSON.stringify(record, null, 2) + '\n')
+  } catch (error) {
+    return { status: 500, error: 'cannot write reference: ' + String(error && error.message ? error.message : error) }
+  }
+  pruneReferences()
+  return { status: 200, record }
+}
+
+function loadReference(stateId) {
+  const id = extractStateId(stateId)
+  if (!id) return null
+  return readJson(vibeRefFile(id))
+}
+
+function pruneReferences() {
+  try {
+    const names = readdirSync(VIBE_REF_DIR).filter((name) => /^[0-9a-f]{8}\.json$/.test(name))
+    if (names.length <= REFERENCE_LIMIT) return
+    const rows = names.map((name) => {
+      const record = readJson(join(VIBE_REF_DIR, name))
+      return { name, at: Date.parse(record && record.at ? record.at : '') || 0 }
+    }).sort((a, b) => b.at - a.at)
+    for (const row of rows.slice(REFERENCE_LIMIT)) {
+      try { unlinkSync(join(VIBE_REF_DIR, row.name)) } catch { /* best effort */ }
+    }
+  } catch { /* best effort */ }
+}
+
+function latestReferenceForSession(session) {
+  try {
+    const names = readdirSync(VIBE_REF_DIR).filter((name) => /^[0-9a-f]{8}\.json$/.test(name))
+    const want = safeSession(session)
+    let best = null
+    let bestAt = -1
+    for (const name of names) {
+      const record = readJson(join(VIBE_REF_DIR, name))
+      if (!record || !record.state) continue
+      if (want && record.sessionId && record.sessionId !== want) continue
+      const at = Date.parse(record.at || '') || 0
+      if (at > bestAt) { best = record; bestAt = at }
+    }
+    return best
+  } catch {
+    return null
+  }
+}
+
+function liveFileFor(session) {
+  const safe = safeSession(session)
+  return safe ? join(STATE_DIR, 'live-' + safe + '.json') : ''
+}
+
+function loadLiveState(session) {
+  const per = liveFileFor(session)
+  if (per) {
+    const found = readJson(per)
+    if (found && found.state) return found
+  }
+  const latest = readJson(LIVE_FILE)
+  return latest && latest.state ? latest : null
+}
+
+function saveLiveState(body) {
+  const sessionId = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'card'
+  const state = body && body.state
+  const invalid = validLiveState(state)
+  if (invalid) return { status: 400, error: invalid }
+  if (!ensureDir(STATE_DIR)) return { status: 500, error: 'cannot create state directory' }
+  const now = new Date().toISOString()
+  const record = { sessionId, at: now, source: 'card', state }
+  const text = JSON.stringify(record, null, 2) + '\n'
+  try {
+    const per = liveFileFor(sessionId)
+    if (per) writeFileSync(per, text)
+    writeFileSync(LIVE_FILE, text)
+  } catch (error) {
+    return { status: 500, error: 'cannot write live state: ' + String(error && error.message ? error.message : error) }
+  }
+  return { status: 200, record }
+}
+
+/** Newest current state among: latest card live, newest selection reference, sidebar live. */
+function resolveApplyBase(args, session) {
+  const rawBase = args && args.base !== undefined && args.base !== null ? String(args.base).trim() : ''
+  const explicit = rawBase !== '' && rawBase !== 'latest' && rawBase !== 'live' && rawBase !== 'current' ? extractStateId(rawBase) : ''
+  if (explicit) {
+    const ref = loadReference(explicit)
+    if (ref && ref.state) return { state: ref.state, stateId: explicit, source: 'reference', selection: ref.selection || [], at: ref.at || '' }
+    const snap = loadSnapshot(explicit)
+    if (snap) return { state: snap, stateId: explicit, source: 'snapshot', selection: [], at: snap.receivedAt || snap.savedAt || '' }
+    const live = loadLiveState(session)
+    if (live && live.state && String(live.state.stateId || '') === explicit) return { state: live.state, stateId: explicit, source: 'live', selection: [], at: live.at || '' }
+    const sb = loadSidebar(session)
+    if (sb && sb.state && String(sb.state.stateId || '') === explicit) return { state: sb.state, stateId: explicit, source: 'sidebar', selection: [], at: sb.at || '' }
+    return { error: 'no reference or snapshot for stateId ' + explicit + '; ask the user to select the cells again (or use base="current" / omit base)' }
+  }
+  const rows = []
+  const live = loadLiveState(session)
+  if (live && live.state) rows.push({ state: live.state, stateId: String(live.state.stateId || ''), source: 'live', selection: [], at: live.at || '' })
+  const ref = latestReferenceForSession(session)
+  if (ref && ref.state) rows.push({ state: ref.state, stateId: String(ref.stateId || ref.state.stateId || ''), source: 'reference', selection: ref.selection || [], at: ref.at || '' })
+  const sb = loadSidebar(session)
+  if (sb && sb.state) rows.push({ state: sb.state, stateId: String(sb.state.stateId || ''), source: 'sidebar', selection: [], at: sb.at || '' })
+  if (!rows.length) return { error: 'no current board state; select cells on the latest card first (or click a tag), or pass base=<stateId>' }
+  rows.sort((a, b) => (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0))
+  return rows[0]
+}
+
+function splitApplyErrors(baseErrors, postErrors) {
+  const baseSet = new Set(Array.isArray(baseErrors) ? baseErrors : [])
+  const hard = []
+  const soft = []
+  const preExisting = []
+  for (const message of Array.isArray(postErrors) ? postErrors : []) {
+    if (baseSet.has(message)) { preExisting.push(message); continue }
+    if (/^(失效候选 |已填格上仍有候选 )/.test(message)) soft.push(message)
+    else hard.push(message)
+  }
+  return { hard, soft, preExisting }
+}
+
+function writeCurrentStateMirror(state, card, session, now) {
+  const liveState = buildLiveStateFromSnapshot(state, card, now)
+  const safe = safeSession(session) || 'sidebar'
+  const text = JSON.stringify({ sessionId: safe, at: now, state: liveState }, null, 2) + '\n'
+  const liveText = JSON.stringify({ sessionId: safe, at: now, source: 'vibe', state: liveState }, null, 2) + '\n'
+  const sidebarPerSession = sidebarFileFor(safe)
+  const livePerSession = liveFileFor(safe)
+  if (sidebarPerSession) writeFileSync(sidebarPerSession, text)
+  writeFileSync(SIDEBAR_FILE, text)
+  if (livePerSession) writeFileSync(livePerSession, liveText)
+  writeFileSync(LIVE_FILE, liveText)
+  writeFileSync(CURRENT_CARD_FILE, JSON.stringify({ updatedAt: now, card }, null, 2) + '\n')
+}
+
+function applyAction(args, session) {
+  const baseInfo = resolveApplyBase(args, session)
+  if (!baseInfo || baseInfo.error) return { ok: false, errors: [baseInfo && baseInfo.error ? baseInfo.error : 'no base state'], warnings: [] }
+  const ops = args && args.ops
+  if (!Array.isArray(ops) || ops.length === 0) return { ok: false, errors: ['ops must be a non-empty array; to undo pass base=<previous stateId> and ops:[{"op":"restore"}]'], warnings: [] }
+  const now = new Date().toISOString()
+  const baseState = baseInfo.state
+  const baseStateId = String(baseState.stateId || baseInfo.stateId || '')
+  const restore = ops.some((op) => op && typeof op === 'object' && op.op === 'restore')
+  const meta = isPlainObject(args.meta) ? args.meta : {}
+  const selection = normalizeSelection(Array.isArray(args.selection) ? args.selection : (Array.isArray(meta.selection) ? meta.selection : baseInfo.selection))
+  const applied = applyOpsToState(baseState, ops, { now })
+  if (!applied.ok) return { ok: false, errors: applied.errors || ['ops rejected'], warnings: applied.warnings || [], baseStateId, baseSource: baseInfo.source }
+  const state = applied.state
+  let baseValidation
+  let postValidation
+  try { baseValidation = validateSnapshot(baseState) } catch (error) { baseValidation = { ok: false, errors: [String(error && error.message ? error.message : error)] } }
+  try { postValidation = validateSnapshot(state) } catch (error) { postValidation = { ok: false, errors: [String(error && error.message ? error.message : error)] } }
+  const split = splitApplyErrors(baseValidation.errors, postValidation.errors)
+  if (split.hard.length) {
+    return {
+      ok: false, errors: split.hard, warnings: split.soft.concat(split.preExisting.map((e) => '盘面原有问题（未由本次操作引入）: ' + e)),
+      baseStateId, baseSource: baseInfo.source, changes: [],
+    }
+  }
+  const warnings = split.soft.concat(split.preExisting.map((e) => '盘面原有问题（未由本次操作引入）: ' + e))
+  const card = snapshotToCard(state)
+  if (!card) return { ok: false, errors: ['cannot convert the new state to a card (title/id missing?)'], warnings }
+  const wantCard = Boolean(applied.changed) || restore
+  let previousStateId = baseStateId
+  let previousSource = baseInfo.source
+  let written = false
+  if (wantCard) {
+    // Keep the pre-change state addressable so an undo can restore it.
+    if (!loadReference(baseStateId)) {
+      saveReference({ stateId: baseStateId || state.stateId, puzzle: baseState.puzzle || state.puzzle, selection, state: baseState, sessionId: session || '', at: now, source: 'pre-vibe' })
+    }
+    const beforeLive = loadLiveState(session)
+    if (restore && beforeLive && beforeLive.state && beforeLive.state.stateId) {
+      previousStateId = String(beforeLive.state.stateId)
+      previousSource = 'live'
+    }
+    try {
+      saveReference({ stateId: state.stateId, puzzle: state.puzzle, selection, state, sessionId: session || '', at: now, source: 'vibe' })
+      writeCurrentStateMirror(state, card, session, now)
+      written = true
+    } catch (error) {
+      return { ok: false, errors: ['cannot persist new state: ' + String(error && error.message ? error.message : error)], warnings, baseStateId }
+    }
+  }
+  try {
+    appendFileSync(VIBE_LOG_FILE, JSON.stringify({
+      at: now, sessionId: session || '', baseStateId, baseSource: baseInfo.source,
+      stateId: state.stateId, restore, ops, meta, selection, changes: applied.changes || [], warnings,
+    }) + '\n')
+  } catch { /* best effort */ }
+  const fence = wantCard ? '```sudoku-board\n' + JSON.stringify(card) + '\n```' : null
+  return {
+    ok: true,
+    changed: wantCard,
+    restored: restore,
+    baseStateId,
+    baseSource: baseInfo.source,
+    stateId: state.stateId,
+    tag: state.tag,
+    puzzle: state.puzzle,
+    summary: state.summary,
+    undoStateId: previousStateId,
+    undoSource: previousSource,
+    card: wantCard ? card : null,
+    cardFence: fence,
+    diff: applied.diff,
+    changes: applied.changes || [],
+    warnings,
+    errors: [],
+    persisted: written,
+    note: wantCard
+      ? 'A new board card is in cardFence. Reply with a short explanation + cardFence VERBATIM (do not hand-edit it); it becomes the latest card. The old card stays in history. To undo, call apply with base=undoStateId and ops:[{"op":"restore"}].'
+      : 'No board change; reply with text only. To undo a previous apply, pass base=<its baseStateId or undoStateId> and ops:[{"op":"restore"}].',
+  }
+}
 
 /* ------------------------------------------------------------------ backtrack / validation */
 
@@ -1052,6 +1355,48 @@ export function apply(ctx) {
         }
         return
       }
+      if (pathname === PREFIX + '/reference' && req.method === 'POST') {
+        if (!sameOrigin(req)) { sendJson(res, 403, { ok: false, error: 'cross-origin' }); return }
+        try {
+          const body = JSON.parse(await readBody(req) || '{}')
+          const result = saveReference(body)
+          if (result.error) { sendJson(res, result.status, { ok: false, error: result.error }); return }
+          sendJson(res, 200, { ok: true, stateId: result.record.stateId, selection: result.record.selection, at: result.record.at })
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
+        }
+        return
+      }
+      if (pathname === PREFIX + '/reference' && req.method === 'GET') {
+        const stateId = extractStateId(url.searchParams.get('id'))
+        const record = stateId ? loadReference(stateId) : null
+        if (!record) { sendJson(res, 404, { ok: false, error: 'reference not found' }); return }
+        sendJson(res, 200, { ok: true, reference: record })
+        return
+      }
+      if (pathname === PREFIX + '/live' && req.method === 'POST') {
+        if (!sameOrigin(req)) { sendJson(res, 403, { ok: false, error: 'cross-origin' }); return }
+        try {
+          const body = JSON.parse(await readBody(req) || '{}')
+          const result = saveLiveState(body)
+          if (result.error) { sendJson(res, result.status, { ok: false, error: result.error }); return }
+          sendJson(res, 200, { ok: true, sessionId: result.record.sessionId, stateId: String(result.record.state.stateId || ''), at: result.record.at })
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
+        }
+        return
+      }
+      if (pathname === PREFIX + '/live' && req.method === 'GET') {
+        const session = url.searchParams.get('sessionId') || ''
+        const record = loadLiveState(session)
+        if (!record) { sendJson(res, 404, { ok: false, error: 'live state not found' }); return }
+        const atMs = Date.parse(record.at || '') || 0
+        sendJson(res, 200, {
+          ok: true, source: 'card', sessionId: record.sessionId || '', at: record.at || '',
+          ageMs: atMs ? Math.max(0, Date.now() - atMs) : null, state: record.state,
+        })
+        return
+      }
       if (pathname === PREFIX + '/health' && req.method === 'GET') {
         const latest = loadLatest()
         const current = loadCurrentCard()
@@ -1085,12 +1430,18 @@ export function apply(ctx) {
       + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` or `@Mefr#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. '
       + 'With NO card tag (e.g. the user asks about their current board / where stuck), call action "sidebar" first for the live marks auto-synced from the right-sidebar editor; if absent ask them to open the right-sidebar tab "数独". '
       + 'Snapshots/sidebar states include values, candidates, colours, borders, clues, summary, edited/originalTag. '
-      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), history (last N clicks), status, '
+      + 'VIBE SUDOKU (Mefr demo): a selection quote `[cells@Mefr#<stateId>]` (e.g. `[r3c1,r3c2,r3c3@Mefr#1a2b3c4d]`, possibly inside a Markdown blockquote) arrives after the user multi-selected cells and typed a vibe. Read the exact saved reference with action "reference" (NEVER substitute the sidebar/live board when a quote is present). Action "current" gives the latest card/sidebar state when there is no quote. '
+      + 'Then verify any claimed technique on the current candidates; if it does not hold, explain and do NOT change the board. To change the board call action "apply" with base=<stateId from the quote or "current">, ops=[...] and optional meta={intent,technique,selection,label}. Ops: fill{cell,digit} (auto-cleans peer candidates), candidate{cell,digit,on}, addCandidates/removeCandidates{cells,digits}, clearCell{cells}, autoCandidates{mode:"fill"|"replace"}, cleanCandidates{}, color{cells,color}, candColor{cell,digit,color}, link{from:{cell,digit},to:{cell,digit},kind:"auto"|"strong"|"weak"}, clearLinks, clearCandColors, restore (with base=previous stateId to undo). Colours: blue/magenta/green/orange/yellow/red/purple/grey/lime or "". Apply hard-validates (givens locked, 1–9, row/column/3×3 duplicates, valid cells/links); stale candidates are warnings. On ok:true + changed:true, reply with a short reason + the returned `cardFence` VERBATIM (new `sudoku-board` card; it becomes the latest card; do not hand-edit it). On ok:false nothing was written — explain and stop. For pure questions/hints reply text only. Never reveal the complete solution; hints give at most one logical step. Hints/explanations are read-only by default; only act when the user asks for an operation. Undo: apply base=<undoStateId> with ops:[{op:"restore"}]. '
+      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), reference (pass id: stateId or the whole selection tag; reads the exact selection-time board saved by the card), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, '
       + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots of the current puzzle newest-first, validates each for errors (classic: givens unchanged + row/column/3×3 box duplicates + stale candidates; chaos: clues/borders/colour groups too), restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
-      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, current-card.json, backtrack.json.',
+      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json.',
     parameters: {
-      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | history | status | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
-      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze). For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick for the current puzzle' },
+      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
+      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze). For action=reference: the 8-hex stateId or the whole selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick for the current puzzle' },
+      base: { type: 'string', description: 'For action=apply: stateId from the selection quote (or the tag), or "current"/"latest" to use the newest live/reference state. Required when the quote pins a specific board; omit only for plain commands.' },
+      ops: { type: 'array', description: 'For action=apply: non-empty ops array, e.g. [{"op":"removeCandidates","cells":["r2c4"],"digits":[5]}, {"op":"candColor","cell":"r3c1","digit":5,"color":"red"}]. Supported: fill, candidate, addCandidates, removeCandidates, clearCell, autoCandidates, cleanCandidates, color, candColor, link, clearLinks, clearCandColors, restore.' },
+      meta: { type: 'object', description: 'For action=apply: optional provenance, e.g. {"intent":"eliminate","technique":"swordfish","selection":["r3c1","r3c2","r3c3"],"label":"三剑鱼/三数对"} (does not affect validation).' },
+      selection: { type: 'array', description: 'For action=apply: optional selected cells (rNcM) for the reference/trace; usually parsed from the quote.' },
       limit: { type: 'string', description: 'For action=history: how many recent clicks to return (default 20, max 100)' },
       dryRun: { type: 'string', description: 'For action=backtrack: set "true" to only report which snapshot would be restored and which newer tags were skipped (no writes)' },
     },
@@ -1125,6 +1476,57 @@ export function apply(ctx) {
         if (action === 'backtrack' || action === 'rollback' || action === 'restore') {
           return JSON.stringify(backtrackAction(args, session))
         }
+        if (action === 'reference') {
+          const stateId = extractStateId(args && (args.id || args.stateId))
+          if (!stateId) return JSON.stringify({ ok: false, error: 'pass id = 8-hex stateId or the whole selection quote [cells@Mefr#stateId]' })
+          const ref = loadReference(stateId)
+          if (ref && ref.state) {
+            return JSON.stringify({
+              ok: true, source: 'reference', stateId, puzzle: ref.puzzle || ref.state.puzzle || '',
+              selection: Array.isArray(ref.selection) ? ref.selection : [], at: ref.at || '',
+              state: ref.state,
+              note: 'Exact board + selection saved when the user selected cells (not live/sidebar). Use selection for "这些格".',
+            })
+          }
+          const snap = loadSnapshot(stateId)
+          if (snap) {
+            return JSON.stringify({ ok: true, source: 'snapshot', stateId, puzzle: snap.puzzle || '', selection: [], state: snap, note: 'Tag snapshot fallback (no selection reference saved).' })
+          }
+          const live = loadLiveState(session)
+          if (live && live.state && String(live.state.stateId || '') === stateId) {
+            return JSON.stringify({ ok: true, source: 'live', stateId, puzzle: live.state.puzzle || '', selection: [], state: live.state, note: 'Live state fallback by matching stateId.' })
+          }
+          const sb = loadSidebar(session)
+          if (sb && sb.state && String(sb.state.stateId || '') === stateId) {
+            return JSON.stringify({ ok: true, source: 'sidebar', stateId, puzzle: sb.state.puzzle || '', selection: [], state: sb.state, note: 'Sidebar fallback by matching stateId.' })
+          }
+          return JSON.stringify({ ok: false, error: 'reference ' + stateId + ' not found; ask the user to re-select the cells (or re-open the card) so the selection reference is saved again' })
+        }
+        if (action === 'current' || action === 'board') {
+          const rows = []
+          const live = loadLiveState(session)
+          if (live && live.state) rows.push({ source: 'card', at: live.at || '', record: live })
+          const sb = loadSidebar(session)
+          if (sb && sb.state) rows.push({ source: 'sidebar', at: sb.at || '', record: sb })
+          if (!rows.length) {
+            return JSON.stringify({ ok: false, error: 'no current board state yet; ask the user to select cells on the latest card or open the right-sidebar "数独" editor' })
+          }
+          rows.sort((a, b) => (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0))
+          const chosen = rows[0]
+          const atMs = Date.parse(chosen.record.at || '') || 0
+          return JSON.stringify({
+            ok: true, source: chosen.source, sessionId: chosen.record.sessionId || '', at: chosen.record.at || '',
+            ageMs: atMs ? Math.max(0, Date.now() - atMs) : null, state: chosen.record.state,
+            note: 'Newest current board state (one-way live sync from the latest card, or the right-sidebar editor).',
+          })
+        }
+        if (action === 'apply' || action === 'restore') {
+          const result = applyAction(args || {}, session)
+          if (action === 'restore' && result && result.ok === false && args && !args.base && args.id) {
+            return JSON.stringify(applyAction(Object.assign({}, args, { base: args.id, ops: [{ op: 'restore' }] }), session))
+          }
+          return JSON.stringify(result)
+        }
         if (action === 'sidebar' || action === 'live') {
           const record = loadSidebar(session)
           if (!record) {
@@ -1158,7 +1560,7 @@ export function apply(ctx) {
           const limit = Number.isFinite(raw) && raw > 0 ? Math.min(100, Math.floor(raw)) : 20
           return JSON.stringify({ ok: true, history: loadHistory(limit) })
         }
-        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | history | status | backtrack)' })
+        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | current | reference | apply | history | status | backtrack)' })
       } catch (error) {
         return JSON.stringify({ ok: false, error: String(error && error.message ? error.message : error) })
       }

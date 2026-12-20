@@ -52,6 +52,19 @@ window.fetch = function stubbedFetch(url, init) {
     window.__sidebarState.posts.push(payload)
     return fakeJson({ ok: true })
   }
+  if (u === '/sudoku-board/reference' && init && String(init.method || '').toUpperCase() === 'POST') {
+    let payload = null
+    try { payload = JSON.parse(init.body) } catch { payload = null }
+    if (window.__vibeRefMode === 'fail') return fakeJson({ ok: false, error: 'disk full' }, false, 500)
+    window.__vibeRefs.push(payload)
+    return fakeJson({ ok: true, stateId: payload && payload.stateId })
+  }
+  if (u === '/sudoku-board/live' && init && String(init.method || '').toUpperCase() === 'POST') {
+    let payload = null
+    try { payload = JSON.parse(init.body) } catch { payload = null }
+    window.__livePosts.push(payload)
+    return fakeJson({ ok: true })
+  }
   if (nativeFetch) return nativeFetch(url, init)
   return Promise.reject(new Error('unexpected fetch ' + u))
 }
@@ -66,13 +79,26 @@ function insertBoardTag(payload) {
   window.__insertedTags.push({ via: 'reference', ...payload })
   return { ok: true }
 }
+window.__quoteDraft = ''
+window.__vibeRefs = []
+window.__livePosts = []
+window.__vibeRefMode = 'ok'
 const inputActions = {
   captureInsertion: () => ({ span: 'stub' }),
   insertText: (text) => {
     if (window.__tagMode !== 'fallback') return false
     window.__insertedTags.push({ via: 'text', text })
+    window.__quoteDraft = String(window.__quoteDraft || '') + text
     return true
   },
+  insertQuote: (text, summary) => {
+    if (window.__tagMode === 'fail') return false
+    window.__quoteDraft = '> ' + text
+    window.__insertedTags.push({ via: 'quote', text, summary })
+    return true
+  },
+  setDraft: (text) => { window.__quoteDraft = String(text || '') },
+  state: { getSnapshot: () => ({ draft: String(window.__quoteDraft || '') }) },
 }
 
 const root = createRoot(document.getElementById('root'))
@@ -85,9 +111,10 @@ async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-window.__renderCard = async function renderCard(spec, width) {
+window.__renderCard = async function renderCard(spec, width, opts) {
   const text = typeof spec === 'string' ? spec : JSON.stringify(spec)
   const w = Number(width) > 0 ? Number(width) : 760
+  const sessionId = opts && typeof opts.sessionId === 'string' && opts.sessionId ? opts.sessionId : undefined
   state.render += 1
   state.spec = text
   state.width = w
@@ -95,6 +122,10 @@ window.__renderCard = async function renderCard(spec, width) {
   window.__tagMode = 'ok'
   window.__snapshots = []
   window.__snapshotMode = 'ok'
+  window.__quoteDraft = ''
+  window.__vibeRefs = []
+  window.__livePosts = []
+  window.__vibeRefMode = 'ok'
   try { window.localStorage.clear() } catch {}
   if (Array.isArray(window.__errors)) window.__errors.length = 0
   try { window.scrollTo(0, 0) } catch {}
@@ -108,6 +139,7 @@ window.__renderCard = async function renderCard(spec, width) {
         streaming: false,
         insertBoardTag,
         inputActions,
+        sessionId,
       }),
     ),
   )

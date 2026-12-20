@@ -2934,6 +2934,183 @@ async function runClassicChecks({ cdp, outDir }) {
   return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
 }
 
+/* ------------------------------------------------- vibe auto-ref (Mefr card) */
+
+async function runVibeAutoRefChecks({ cdp, outDir }) {
+  const seedText = fs.readFileSync(path.join(PLUGIN_ROOT, 'seed', 'Mefr.json'), 'utf8')
+  const checks = []
+  const shots = []
+  const add = (id, ok, detail, errors) => checks.push({ id, ok: Boolean(ok), detail: detail || '', errors: errors || [] })
+  const errMark = cdp.errorEvents.length
+  const sleep2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const clickCell = async (cell) => {
+    await evalAsync(cdp, `(() => {
+      const el = document.querySelector('figure [data-cell="' + ${JSON.stringify(cell)} + '"]');
+      if (!el) return false;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      return true;
+    })()`)
+    await sleep2(140)
+  }
+  const clickSel = async (sel) => {
+    const ok = await evalAsync(cdp, `(() => {
+      const el = document.querySelector(${JSON.stringify(sel)});
+      if (!el || el.disabled) return false;
+      if (typeof el.click === 'function') el.click();
+      else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      return true;
+    })()`)
+    await sleep2(140)
+    return ok
+  }
+  const readVibe = async () => evalAsync(cdp, `(() => {
+    const f = document.querySelector('figure');
+    const draft = String(window.__quoteDraft || '');
+    const quotes = draft.match(/\\[[^\\]]*@[A-Za-z0-9_-]+#[0-9a-f]{8}\\]/g) || [];
+    const tag = f && f.querySelector('[data-sb-tag-value]') ? f.querySelector('[data-sb-tag-value]').textContent : '';
+    const refs = (window.__vibeRefs || []).map((p) => ({
+      stateId: p.stateId, puzzle: p.puzzle, selection: Array.isArray(p.selection) ? p.selection.slice() : [],
+      stateIdInState: p.state && p.state.stateId, variant: p.state && p.state.variant,
+      givens: p.state && p.state.givens ? Object.keys(p.state.givens).length : 0,
+      candidates: p.state && p.state.candidates ? Object.keys(p.state.candidates).length : 0,
+    }));
+    const live = (window.__livePosts || []).map((p) => ({
+      stateId: p.state && p.state.stateId, purpose: p.state && p.state.purpose, variant: p.state && p.state.variant,
+      givens: p.state && p.state.givens ? Object.keys(p.state.givens).length : 0, sessionId: p.sessionId,
+    }));
+    const sel = [...document.querySelectorAll('figure [data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort();
+    const fb = f ? f.querySelector('[data-sb-tag-feedback]') : null;
+    const feedbacks = [...document.querySelectorAll('[data-sb-tag-feedback], [data-sb-pin-feedback]')].map((el) => el.textContent).filter(Boolean);
+    return {
+      tag, draft, quotes, selected: sel,
+      inserted: (window.__insertedTags || []).map((x) => ({ via: x.via, text: x.text })),
+      refs, live, feedback: fb ? fb.textContent : '', feedbacks, pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      multi: (f && f.querySelector('[data-sb-selected]') || {}).getAttribute ? f.querySelector('[data-sb-selected]').getAttribute('data-sb-multi-selection') : null,
+    };
+  })()`)
+
+  // Fresh render: the latest card with a sessionId enables auto-ref + one-way live sync.
+  const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(seedText) + ', 760, { sessionId: "sess-vibe" })')
+  await sleep2(760)
+  const initial = await readVibe()
+  {
+    const errs = []
+    classicAssert(errs, rendered && rendered.ok, 'vibe card rendered')
+    classicAssert(errs, /^@Mefr#[0-9a-f]{8}$/.test(initial.tag || ''), 'base tag present, got ' + JSON.stringify(initial.tag))
+    classicAssert(errs, initial.live.length >= 1, 'latest card posted its live state, got ' + JSON.stringify(initial.live))
+    const lp = initial.live[initial.live.length - 1]
+    classicAssert(errs, lp && lp.purpose === 'live' && lp.variant === 'classic' && lp.givens === 23 && lp.sessionId === 'sess-vibe', 'live post carries purpose=live, classic, 23 givens, sessionId, got ' + JSON.stringify(lp))
+    classicAssert(errs, lp && initial.tag === '@Mefr#' + lp.stateId, 'live stateId matches the card tag, got ' + JSON.stringify({ tag: initial.tag, live: lp && lp.stateId }))
+    classicAssert(errs, initial.draft === '' && initial.refs.length === 0 && initial.inserted.length === 0, 'no auto quote/reference before any multi-select, got ' + JSON.stringify({ draft: initial.draft, refs: initial.refs.length, inserted: initial.inserted.length }))
+    add('vibe: latest card one-way live sync; no auto quote before multi-select', errs.length === 0, 'live purpose=live/classic/23 givens; tag matches; draft/refs empty', errs)
+  }
+
+  // A single click must NOT insert a selection quote.
+  await clickCell('r1c2')
+  await sleep2(700)
+  const single = await readVibe()
+  {
+    const errs = []
+    classicAssert(errs, JSON.stringify(single.selected) === JSON.stringify(['r1c2']), 'single click selects one cell, got ' + JSON.stringify(single.selected))
+    classicAssert(errs, single.draft === '' && single.quotes.length === 0 && single.inserted.length === 0 && single.refs.length === 0, 'single-cell selection inserts no quote / reference, got ' + JSON.stringify({ draft: single.draft, inserted: single.inserted.length, refs: single.refs.length }))
+    add('vibe: single select does not auto-quote (multi-select only)', errs.length === 0, 'selected r1c2; draft empty; 0 refs', errs)
+  }
+
+  // Clear the single-cell selection before the multi-select test so the first auto quote has exactly 2 cells.
+  await evalAsync(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); true`)
+  await sleep2(160)
+
+  // Multi-select two cells → quote + exact reference saved; never auto-sent (no submit hook).
+  await clickSel('figure [data-sb-multi-toggle]')
+  await clickCell('r2c1')
+  await clickCell('r2c2')
+  await sleep2(720)
+  const two = await readVibe()
+  {
+    const errs = []
+    const expected = '[r2c1,r2c2' + initial.tag + ']'
+    classicAssert(errs, JSON.stringify(two.selected) === JSON.stringify(['r2c1', 'r2c2']) && two.multi === 'true', 'multi-select selects r2c1+r2c2, got ' + JSON.stringify({ selected: two.selected, multi: two.multi }))
+    classicAssert(errs, two.draft === '> ' + expected, 'composer draft has the blockquote selection tag, got ' + JSON.stringify(two.draft))
+    classicAssert(errs, JSON.stringify(two.quotes) === JSON.stringify([expected]), 'exactly one selection tag in the draft, got ' + JSON.stringify(two.quotes))
+    const q = two.inserted.filter((x) => x.via === 'quote').pop()
+    classicAssert(errs, q && q.text === expected, 'quote inserted via insertQuote with cells@board tag, got ' + JSON.stringify(q))
+    classicAssert(errs, two.refs.length === 1, 'one reference POST, got ' + JSON.stringify(two.refs.length))
+    const r = two.refs[0]
+    classicAssert(errs, r && r.puzzle === 'Mefr' && r.stateId === initial.tag.slice(6) && r.stateIdInState === r.stateId, 'reference carries puzzle Mefr + matching stateId, got ' + JSON.stringify(r && { puzzle: r.puzzle, stateId: r.stateId, inState: r.stateIdInState }))
+    classicAssert(errs, r && JSON.stringify(r.selection) === JSON.stringify(['r2c1', 'r2c2']) && r.variant === 'classic' && r.givens === 23, 'reference carries sorted selection + variant/givens, got ' + JSON.stringify(r && { selection: r.selection, variant: r.variant, givens: r.givens }))
+    add('vibe auto-ref: multi-select r2c1+r2c2 → blockquote [r2c1,r2c2@Mefr#…] + reference POST (cells sorted, stateId match); not auto-sent', errs.length === 0, 'draft = > [r2c1,r2c2@Mefr#…]; 1 ref (selection sorted, classic, 23 givens); 0 submit calls', errs)
+  }
+
+  // Add a third cell BEFORE typing → the single auto quote is updated in place (no duplicate).
+  await clickCell('r2c3')
+  await sleep2(720)
+  const three = await readVibe()
+  {
+    const errs = []
+    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
+    classicAssert(errs, JSON.stringify(three.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), '3 cells selected, got ' + JSON.stringify(three.selected))
+    classicAssert(errs, three.draft === '> ' + expected, 'quote replaced with 3-cell tag (draft not duplicated), got ' + JSON.stringify(three.draft))
+    classicAssert(errs, three.quotes.length === 1 && JSON.stringify(three.quotes) === JSON.stringify([expected]), 'exactly one tag after adding a cell, got ' + JSON.stringify(three.quotes))
+    const ref = three.refs[three.refs.length - 1]
+    classicAssert(errs, ref && JSON.stringify(ref.selection) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']) && ref.stateId === initial.tag.slice(6), 'latest reference updates to the 3-cell selection, got ' + JSON.stringify(ref && ref.selection))
+    add('vibe auto-ref: adding r2c3 before typing replaces the single quote in place (no duplicate tag); reference follows selection', errs.length === 0, 'draft = > [r2c1,r2c2,r2c3@Mefr#…]; 1 tag; latest ref selection 3 cells', errs)
+  }
+
+  // After the user types a vibe, a selection change must NOT rewrite the quote / text.
+  await evalAsync(cdp, `(() => { window.__quoteDraft = window.__quoteDraft + '\\n\\n使用三剑鱼、组成了三数对（排除其它格子候选数）'; return true })()`)
+  const typedBefore = await readVibe()
+  await clickCell('r2c4')
+  await sleep2(720)
+  const typed = await readVibe()
+  {
+    const errs = []
+    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
+    classicAssert(errs, JSON.stringify(typed.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3', 'r2c4']), '4 cells selected, got ' + JSON.stringify(typed.selected))
+    classicAssert(errs, typed.draft === typedBefore.draft, 'draft (quote + typed vibe) is unchanged after selecting another cell, got ' + JSON.stringify(typed.draft))
+    classicAssert(errs, typed.quotes.length === 1 && JSON.stringify(typed.quotes) === JSON.stringify([expected]), 'quote still pins the 3 selected-at-tag-time cells, got ' + JSON.stringify(typed.quotes))
+    classicAssert(errs, typed.draft.indexOf('使用三剑鱼、组成了三数对（排除其它格子候选数）') >= 0, 'typed vibe text preserved verbatim')
+    classicAssert(errs, typed.inserted.filter((x) => x.via === 'quote').length === 2, 'no extra quote inserted after typing (2 total: 2-cell then 3-cell), got ' + String(typed.inserted.filter((x) => x.via === 'quote').length))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-vibe-autoref-760.png')))
+    add('vibe auto-ref: after typing a vibe, selecting a 4th cell never rewrites the quote/text (tag keeps 3-cell selection)', errs.length === 0, 'draft unchanged; 3-cell tag + text preserved; 4 cells highlighted; no 3rd quote', errs)
+  }
+
+  // Reference failure: no quote inserted, user sees feedback; retry after recovery inserts the new quote.
+  await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(seedText) + ', 760, { sessionId: "sess-vibe" })')
+  await sleep2(760)
+  await evalAsync(cdp, `(() => { window.__vibeRefMode = 'fail'; return true })()`)
+  // Focus the card first (toolbar is hidden at rest), then turn on 多选 and add the second cell.
+  await clickCell('r2c1')
+  await clickSel('figure [data-sb-multi-toggle]')
+  await clickCell('r2c2')
+  await sleep2(740)
+  const failed = await readVibe()
+  {
+    const errs = []
+    classicAssert(errs, failed.draft === '' && failed.inserted.length === 0 && failed.refs.length === 0, 'failed reference save inserts no quote and records no ref, got ' + JSON.stringify({ draft: failed.draft, inserted: failed.inserted.length, refs: failed.refs.length }))
+    classicAssert(errs, /引用保存失败/.test(failed.feedback || failed.feedbacks.join(' ')), 'feedback explains the reference save failure, got ' + JSON.stringify({ feedback: failed.feedback, feedbacks: failed.feedbacks, pin: failed.pinCount }))
+    add('vibe auto-ref failure: reference POST failure inserts no quote; feedback shown; selection remains', errs.length === 0, 'draft empty; 0 refs/inserts; feedback 引用保存失败; 2 cells selected', errs)
+  }
+  await evalAsync(cdp, `(() => { window.__vibeRefMode = 'ok'; return true })()`)
+  await clickCell('r2c3')
+  await sleep2(720)
+  const recovered = await readVibe()
+  {
+    const errs = []
+    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
+    classicAssert(errs, recovered.draft === '> ' + expected && recovered.refs.length === 1, 'after recovery the new selection inserts the 3-cell quote, got ' + JSON.stringify({ draft: recovered.draft, refs: recovered.refs.length }))
+    classicAssert(errs, recovered.refs[0] && recovered.refs[0].selection.length === 3, 'recovered reference has 3 selected cells')
+    add('vibe auto-ref recovery: after reference endpoint recovers, next selection inserts the quote + reference', errs.length === 0, 'draft = > [r2c1,r2c2,r2c3@Mefr#…]; 1 ref (3 cells)', errs)
+  }
+
+  {
+    const errs = []
+    const pageErrors = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
+    classicAssert(errs, pageErrors.length === 0, 'no CDP exceptions/console errors during vibe flow: ' + pageErrors.slice(0, 5).join(' | '))
+    add('vibe errors', errs.length === 0, 'no CDP exceptions/console errors', errs)
+  }
+  return { ok: checks.every((c) => c.ok), checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
+}
+
 async function main() {
   let opts
   try {
@@ -3128,6 +3305,10 @@ async function main() {
     if (opts.classic) {
       log('  mode   : classic (seed/Mefr.json)')
       const classicReport = await runClassicChecks({ cdp, outDir })
+      const vibeReport = await runVibeAutoRefChecks({ cdp, outDir })
+      classicReport.checks = classicReport.checks.concat(vibeReport.checks)
+      classicReport.shots = classicReport.shots.concat(vibeReport.shots)
+      classicReport.ok = classicReport.checks.every((c) => c.ok)
       report.classic = classicReport
       for (const check of classicReport.checks) {
         if (check.ok) log('[PASS] classic / ' + check.id + (check.detail ? ' — ' + check.detail : ''))

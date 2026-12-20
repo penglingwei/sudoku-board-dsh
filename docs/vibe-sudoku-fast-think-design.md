@@ -1,8 +1,24 @@
 # vibe sudoku 与可自进化快思考：调研、需求拆解与设计
 
-> 2026-12-20 · 状态：**调研 + 设计草案（未实现）**
+> 2026-12-20 · 状态：**调研与设计完成；P0 demo 已实现（见 §0.1）**；P1 快思考 / P2 自进化尚未实现
 > 参考对象：`sokonanoda-lang` 的 vibe proof + 快思考、`chess-class` 的选格插 tag + 快判、当前 `sudoku-board` 基础编辑器。
 > 一句话：**卡片只管“手”的基础编辑；复杂的事用户在卡片上选格、自动带出引用 tag，然后在 tag 后写一句自己的 vibe；主模型替你验证并操作盘面；重复出现的机械操作/技巧，逐步沉淀为本地快思考脚本，以后不再调主模型。**
+
+---
+
+## 0.1 实现状态（2026-12-20 深夜，P0 demo，Mefr）
+
+已落地（代码在 `dsh/plugins/sudoku-board/`；测试 `test/vibe.test.mjs` + `ui-check` 的 vibe 段）：
+
+- **选区引用**：聊天卡片与右侧栏编辑器多选 ≥2 格 → 420ms 稳定后自动把原子 quote `[r2c1,r2c2@Mefr#<stateId>]` 插入 composer（不自动发送；输入框只有上一个自动 quote 时随选区/盘面更新，已有正文/别的引用时不改写、不重复）。多选从单格起选也可先选中 1 格再点「多选」加选。单格不自动插。
+- **引用存储**：插入前 `POST /sudoku-board/reference` 把 `stateId + selection + 完整 state` 写 `references/<stateId>.json`（不进历史/回溯）；`sudoku_board({action:"reference", id})` 读取（接受 stateId 或整段 `[cells@Mefr#…]`，可带 `> `）。失败时不插 quote 并在卡片反馈「引用保存失败…」。
+- **当前盘面**：最新聊天卡片单向同步到 `/sudoku-board/live`（`live.json` / `live-<session>.json`；侧栏可见时暂停，侧栏仍写 `sidebar`）；`sudoku_board({action:"current"})` 取最新 live/侧栏。
+- **写盘**：`sudoku_board({action:"apply", base, ops, meta})`，支持 `fill`（自动清 peer 候选）、`clearCell`、`candidate`、`addCandidates`/`removeCandidates`、`autoCandidates`（fill/replace）、`cleanCandidates`、`color`、`candColor`、`link`（auto/strong/weak）、`clearLinks`、`clearCandColors`、`restore`（配 `base=旧 stateId` 撤销）。硬校验（给定锁定、重复值、结构）失败不落盘；失效候选/盘面原有问题为 warning；`restore` 用于撤销。返回 `card`、`cardFence`、`diff`、`changes`、`warnings`、`stateId`、`tag`、`undoStateId`。
+- **结果落地**：`apply` 成功且 changed → 返回 `cardFence`；主模型回复「简短理由 + 原样 cardFence」→ 新 `sudoku-board` 卡成为最新卡。Host 同时把新状态写 `references/`、`current-card.json`、`sidebar*.json`、`live*.json`（侧栏刷新/重载可见），`vibe-log.jsonl` 记录 base/ops/meta/changes。
+- **主模型 guide**：新增 `Vibe sudoku (Mefr demo)` 段（选区 tag 解析、读 reference、用户指令 vs 推导、技巧验证后排除、apply ops、新卡回复、撤销、不剧透、无快思考声明）。
+- **测试（实跑 2026-12-20 深夜）**：`npm test` 6 文件全过；`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败、reference 路由、apply 各 ops、硬/软校验、新卡 fence 在 Client 反解析出的 stateId 与 Host 一致、fill 自动清候选、颜色/候选色/链、undo、current/live、guide 断言）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（live 同步、单格不插、双选插 quote+reference、加选替换、有正文不改写、引用失败反馈、恢复后重试、无错误）；经典总计 **41/41 + 10 图**；默认 MaEw 回归 **6 runs/60 checks + 3/3 pin + 3/3 sidebar**。
+
+**尚未实现（下一步）**：`llm/stream` 快思考拦截与会话开关；`sudoku_fast_think` 工具 / `/fast` `/selftest` / `manifest`；轨迹聚类、`suggest`/`propose`/`approve`/`rollback`、技巧脚本沙箱（P1/P2）；`backtrack` 仍只扫 record/analyze/hint 快照（vibe 状态用 `apply base=… restore` 撤销）；无原地更新当前卡（P0 新卡模式）；“三剑鱼/三数对”等技巧校验目前由主模型 + 本地分析完成，未固化成脚本；假设/分支仍只读。右侧栏自动引用也已接上（`SidebarBoard` 注入 `insertSelectionQuote`），但未单独做 UI 自动引用检查（卡片端已覆盖）。
 
 ---
 
@@ -114,7 +130,7 @@
 
 | 编号 | 需求 | 层 | 优先级 | 验收（可测） |
 |---|---|---|---|---|
-| FR-1 | **基础编辑不回退**：保留填数/候选/着色/高亮/链/候选色/多选/边界/恢复原盘/记录分析提示；不新增复杂面板 | 卡片 | P0 | 原 `--classic` 33/33、默认 6 runs/60 checks 不变；卡片尺寸/工具条不变量通过 |
+| FR-1 | **基础编辑不回退**：保留填数/候选/着色/高亮/链/候选色/多选/边界/恢复原盘/记录分析提示；不新增复杂面板 | 卡片 | P0 | `--classic` 41/41（原 33 + vibe 8）、默认 6 runs/60 checks 不变；卡片尺寸/工具条不变量通过 |
 | FR-2 | **多选自动引用 tag**：选择稳定后把 `[cells@Mefr#stateId]` 原子插入输入框；不自动发送；可一键删除；多选才自动（单格可选显式引用），不覆盖已输入正文 | 卡片/Client | P0 | 多选 3 格 → 输入框出现 quote（含 stateId/cells）；改选/改盘在无正文时更新；有正文时不篡改；发送原文含完整 tag；清空/删除后不重插；不把卡/盘面顶动 |
 | FR-3 | **引用状态**：自动引用时 Host 保存该 stateId 的精确盘面+选区（ref，不进历史/回溯）；`sudoku_board` 可读；缺失时可回落 live（仅当 stateId 匹配） | Host | P0 | 选格后即使盘面继续改/刷新，`reference` 仍返回选格时的值；缺失给出错误 |
 | FR-4 | **vibe 输入协议**：`[cells@board]` / `[@board]` + 自由文本；无 tag 的精确短命令也可走；文本可含技巧名、坐标、候选、操作动词、指代“这些格”；不要求固定句式 | Host/模型 | P0 | 解析函数单测：tag+文本、纯文本、quote `>` 前缀、多 tag/多格/非法格；guide 能据此读 ref + 选区 |

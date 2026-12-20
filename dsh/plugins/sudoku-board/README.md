@@ -44,6 +44,19 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 - **草稿**：右侧栏草稿 key 带 `sidebar` scope（`sudoku-board:edit:v1:sidebar:<sessionId>:<baseStateId>`），与聊天卡片草稿互不覆盖；刷新后同一 base 会恢复侧栏草稿。
 - **agent 读取**：消息带卡片 tag → 以 tag 快照为准；消息**没有** tag 但用户问当前盘面/卡住/下一步 → 先 `sudoku_board({"action":"sidebar"})`（别名 `live`；无状态则让用户打开右侧栏「数独」）；返回 `{ok, source:'sidebar', sessionId, at, ageMs, state, note}`，`state` 是实时 marks（`purpose:'live'`，非 tag 快照）。文件兜底同路径。旧 `sudoku_live`/`~/.dsh/state/sudoku-live/` 不再使用。
 
+## vibe sudoku P0（选区 quote → reference → apply → 新卡；2026-12-20 深夜）
+
+完整调研/设计/分期见根目录 [`docs/vibe-sudoku-fast-think-design.md`](../../../docs/vibe-sudoku-fast-think-design.md)。P0 demo 已实现（Mefr；快思考/自进化未做）：
+
+- **多选自动引用**：最新聊天卡片（或右侧栏，sessionId 有效时）在「多选」下选 ≥2 格、稳定 420ms 后：先把当前 `state` + `selection` POST `/sudoku-board/reference`（写 `references/<stateId>.json`，不进 history/backtrack），成功后用 `insertQuote` 在输入框插入原子 quote `[r2c1,r2c2@Mefr#<stateId>]`（不自动发送；发送后是 Markdown blockquote）。输入框只有上一个自动 quote 时随选区/盘面更新（`setDraft('')` + 重新 `insertQuote`）；已有正文/其它引用时不改写、不重复。单格选择不自动插。失败时反馈「引用保存失败…」且不插 quote。实现：`client.js` 的 `planSelectionQuote` / `insertSelectionQuoteFor` / `insertSelectionQuoteViaActions` + `BoardCard` 自动引用 effect；`BoardFence`/`SidebarBoard` 注入 `insertSelectionQuote`。
+- **最新卡单向 live**：最新聊天卡片编辑时防抖 360ms + 4s 心跳 `POST /sudoku-board/live`（`makeSnapshot(..., 'live')`；侧栏可见时暂停）；Host 写 `live.json`/`live-<sessionId>.json`。供无 tag 命令读“当前盘面”；侧栏仍写 `sidebar`。
+- **工具动作**：`sudoku_board` 新增 `reference`（`id` = 8hex 或整段 `[cells@Mefr#…]`；返回 selection+state，缺 reference 时回退 snapshot/匹配的 live/sidebar）、`current`（最新 live/sidebar）、`apply`（`base` + `ops` + `meta`）。`apply` 的 ops：`fill`（自动清 peer 候选）、`clearCell`、`candidate`、`addCandidates`/`removeCandidates`、`autoCandidates(mode: fill|replace)`、`cleanCandidates`、`color`、`candColor`、`link(auto|strong|weak)`、`clearLinks`、`clearCandColors`、`restore`（配 `base=旧 stateId` 撤销）。硬错误（给定/重复/非法 op/无效结构）不落盘；失效候选、盘面原有错误为 warnings；`restore` 的 `undoStateId` 指向被替换的 live 态。实现：`lib/vibe-ops.mjs`（纯状态操作 + 与 Client 一致的 `stateId` 哈希）、`index.js` 的 `applyAction`。
+- **新卡回复**：`apply` 成功且 changed/restore → 返回 `card`、`cardFence`（`sudoku-board` fence）、`diff`、`changes`、`warnings`、`stateId`、`tag`、`undoStateId`；主模型回复「简短理由 + cardFence 原样」。Host 同时写 `references/<newStateId>.json`、`current-card.json`、`sidebar*.json`、`live*.json`（侧栏刷新可见）与 `vibe-log.jsonl`（base/ops/meta/changes）。`backtrack` 仍只扫 record/analyze/hint 快照；vibe 撤销走 `apply restore`。
+- **guide**：`sudoku-board:guide` 新增“Vibe sudoku (Mefr demo)”段：选区 tag 解析、先读 reference 不用 live 替代、用户指令 vs 推导（技巧先验证）、apply ops、新卡回复、撤销、不剧透、明确“P0 无自动快思考”。
+- **测试**：`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败；reference 路由；apply 各 ops；硬/软校验；新卡 fence 在 Client 反解析 stateId 与 Host 一致；fill 自动清候选；颜色/候选色/链；undo；current/live；guide）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（`classic-mefr-vibe-autoref-760.png`）。
+
+**P0 边界**：只回新卡（不原地改当前卡/不双向同步）；无 `llm/stream` 快思考、无 `sudoku_fast_think`/轨迹/自进化/脚本沙箱（P1/P2）；引用只覆盖“选格 + 当时盘面”，之后改盘或输入正文不会改写引用；带 `base` 时只按 reference/snapshot；假设/分支只读；`:analyze`/`:hint` 行为不变。
+
 ## 界面设计（简约前提）
 
 - **静息态**：`标题/副标题` → `元信息行` → `盘面`。没有常驻工具条、没有弹窗、没有图例/notes（字段仍可选，自定义配色才用）。元信息行**不显示状态摘要**（`进行中 · x/81 格 · 候选 … · 边界 …` 这行字已取消；快照/Host 的 `summary` 字段仍保留给 agent），第一行是 `编号`（编辑后有 `已改` 标记），第二行右对齐是 `@tag` + `记录` `分析` `提示` 三枚小按钮。
@@ -143,8 +156,9 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 - `POST /sudoku-board/snapshot`：同源校验；body ≤1MB；校验 `purpose`、`stateId`（8 位小写 hex）、`snapshot.stateId/puzzle/ref`；写 `snapshots/<id>.json`、`latest.json`，追加 `history.jsonl`；返回 `{ok, stateId, purpose, tag, ref, stored}`；错误 400/403/500 JSON。
 - `GET /sudoku-board/current-card`：返回 `{ok, card, source:'state'|'snapshot'|'seed', updatedAt}`，供右侧栏加载（状态文件优先；最新 tag 快照比它新则用快照转卡片；否则 seed）。`POST /sudoku-board/current-card` `{card}` 同源写 `{updatedAt, card}` 到 `current-card.json`（agent/维护者更新侧栏基准盘面用）。
 - `POST /sudoku-board/sidebar`：同源；body `{sessionId, at, state}`；校验 `state.stateId`(8hex)、`purpose==='live'`、`values`、`valuesText` 81 位；写 `sidebar.json` 与 `sidebar-<sessionId>.json`；返回 `{ok, stateId, summary, at}`。`GET /sudoku-board/health` 追加 `currentCardSource` 与 `sidebar` 摘要（present/sessionId/at/ageMs/stateId/summary/edited）。
-- 工具 `sudoku_board`：`action = latest | snapshot(id) | sidebar（别名 live） | history(limit) | status`；`id` 可为 `c4447320` 或整段 tag `@MaEw#c4447320:analyze`；返回 `{ok:true, snapshot|state|history|...}` JSON 字符串；无快照/无侧栏状态时返回 `{ok:false,error:…}`。`sidebar` 按 `exec.agent.session.id` 优先读 `sidebar-<session>.json`，否则 `sidebar.json`。
-- 系统提示 `sudoku-board:guide`（order 2440）描述 tag 语义、三类行为与右侧栏同款编辑器（带 tag 用快照；无 tag 问当前盘面先用 `sidebar`；`sudoku_live` 已退役）。
+- 工具 `sudoku_board`：`action = latest | snapshot(id) | sidebar（别名 live） | current | reference(id) | apply(base, ops, meta) | history(limit) | status | backtrack`；`id` 可为 `c4447320` 或整段 tag `@MaEw#c4447320:analyze`；返回 `{ok:true, snapshot|state|history|...}` JSON 字符串；无快照/无侧栏状态时返回 `{ok:false,error:…}`。`sidebar` 按 `exec.agent.session.id` 优先读 `sidebar-<session>.json`，否则 `sidebar.json`。
+- 系统提示 `sudoku-board:guide`（order 2440）描述 tag 语义、三类行为、右侧栏同款编辑器与 vibe sudoku P0（选区引用 → reference → 验证 → apply → 新卡；`sudoku_live` 已退役）。
+- vibe 路由/文件：`POST/GET /sudoku-board/reference`、`POST/GET /sudoku-board/live`；`references/<stateId>.json`、`live.json`、`live-<sessionId>.json`、`vibe-log.jsonl`。
 - 文件 fallback：`~/.dsh/state/sudoku-board/snapshots/<stateId>.json`、`latest.json`、`history.jsonl`、`sidebar.json`、`sidebar-<sessionId>.json`、`current-card.json`、插件 `seed/current-board.json`（agent 读文件即可，不依赖工具是否可见）。
 
 ## 示例 / 当前盘面
@@ -170,15 +184,15 @@ node lint.mjs ../../../.browser/current-board-card.json --json
 
 # 真浏览器 UI 检测器（React 19 + esbuild + headless Chrome；首次自动装依赖到 ~/.cache/sudoku-board-ui）
 node ui-check/run.mjs               # MaEw 回归：6 runs × 10 checks = 60 checks + 3/3 置顶 + 3/3 右侧栏 + 6 静息 + 交互/置顶/收起/编辑/侧栏/暗色截图
-node ui-check/run.mjs --classic     # 经典 Mefr：33/33 checks + 9 张截图（card/edit/colour-highlight/links/candcolour/sidebar/pinned 等）
+node ui-check/run.mjs --classic     # 经典 Mefr：41/41 checks + 10 张截图（card/edit/colour-highlight/links/candcolour/sidebar/pinned/vibe-autoref 等）
 node ui-check/run.mjs --self-test   # 18/18 纯几何自测（含旧“横竖颠倒”边界必须被拒绝）
 node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 760
 ```
 
-**2026-12-20 晚实跑**：`npm test` 5 个文件全过（client + host + backtrack + classic + lint）；`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；`node ui-check/run.mjs --classic` → `PASS: 33/33 classic checks, 9 screenshots`（截图 `classic-mefr-{card-760,edit-760,colour-highlight-760,links-760,candcolor-760,sidebar-760,sidebar-420,dark-sidebar-420,pinned-420}.png`）；`lint.mjs seed/Mefr.json` 0 error/0 warning。
+**2026-12-20 深夜 P0 demo 实跑**：`npm test` 6 个文件全过（client + host + backtrack + classic + vibe + lint）；`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；`node ui-check/run.mjs --classic` → `PASS: 41/41 classic checks, 10 screenshots`（新增 `classic-mefr-vibe-autoref-760.png`；vibe 段：live 同步/单格不插/双选插 quote+reference/加选替换/有正文不改写/reference 失败反馈/恢复重试）；`lint.mjs seed/Mefr.json` 0 error/0 warning。
 
 - **UI 检测器本轮覆盖**：布局/无横向溢出（760/420/360）、fills、20 网格线 + 外框、**边界方向/端点独立几何**、frames、数字/候选/提示文本与位置/颜色、元信息行（编号/状态/tag/三按钮/标题/无工具栏静息态）、**三类 tag 点击**（record/analyze/hint 各自 reference payload + 快照 POST + 反馈；纯文本兜底；插入失败；快照失败；3 秒清除）、**编辑交互**（点格聚焦 → 工具条在盘面下方、**选项行在功能页签上方** → **默认候选**（候选 1–9+清空）→ **Q/W/E/R 切填数/候选/颜色/边界（页签 `aria-keyshortcuts`/title 标注；输入框内按键不切）** → 默认候选 `3` 键盘/点击切换 → 填数模式键盘 `4`/点击 `5` → 颜色/边界 → 状态/tag 实时更新 → 记录 tag 快照含编辑 → 两步恢复原盘并清草稿）、**置顶交互**（2 张卡放在 620px 可滚动 transcript + 56px 假 topbar/whale 层 z2147482999：滚过最新盘面顶 → 仅最新卡在 body portal（z2147483000 > 顶栏层）显示可编辑浮层，压在顶栏上方；原盘/工具条隐藏；浮层底部 3 个直排 tag 按钮（无二级菜单）+ 缩放 `− 100% +`；whale 同款 34×34/10px/1px 边框/阴影/实心数独块图标按钮位于浮层精确右上角；点右上角图标 → 同位置同尺寸悬浮按钮（no-jump 断言）→ 拖到 (64,8) 覆盖顶栏 → 最上层命中、锚点持久化；点它展开（右上角按钮在顶栏上方可命中）；拖动盘面 (+120,+140) 与拖动按钮 (-60,+40) 都能移动浮层、拖动后 click 被抑制；**缩放按钮 115%/100%、滚轮 112%/100% 改变盘宽且右上角按钮不动**；**浮层内点 r5c1 → 工具条（10 选项、默认候选、选项在页签上）→ 点 candidate:4 → 已改/tag 更新 → 直点 记录 → 保存含候选 4 的 edited 快照、插入 `@MaEw#<id>:record`、反馈在浮层、全程不滚动不跳转**；滚回 → 浮层消失、卡片保留编辑；再滚过 → 按拖动位置重新置顶且编辑保留；收起/展开在拖动后的位置仍同一按钮不跳；滚回取消；右侧栏激活标记存在时浮层/悬浮按钮保持关闭、清标记后恢复置顶）、**桌面置顶交互**（`Emulation 1400×900`：默认盘面 520–640px 且不出视口、压在顶栏上方；拖动按钮 (-90,+60) 移动且 click 抑制；收起/展开按钮同位置；缩放 115%/100% 按钮固定；浮层内键盘 `4` = 点 candidate:4、直点 记录不跳转）、**右侧栏交互**（`SidebarBoard` 在 760/420/360 宽侧栏内加载 seed 卡 → 同一 `BoardCard`、`data-sb-pin-eligible="false"`、**工具条常驻**（未选格也直接显示 10 个候选选项，无提示态；数字/候选/颜色/边界按钮始终可见）→ **卡片铺满侧栏、棋盘按宽度/剩余高度自适应铺满且不溢出**（760 竖向铺满、420/360 横向铺满）→ **选格前后与 digit/color/border/candidate 切换时工具条高度、棋盘绘制尺寸不变**；手机选项网格断言（40px 高、≥44px 宽、2 行、5/6/2 列、全部落在 86px 选项区内）；；**topbar 隐藏 @tag（DOM 无 `[data-sb-tag-value]`、meta 文本无 `@MaEw#`）、单行无空行；按钮 760 大号 32px / 420/360 紧凑 24px；tag 反馈在固定 note 行显示（`[data-sb-tag-feedback]` 不在 meta 内，note 非空）；选格/记录/点外后顶栏高度与棋盘尺寸不变；`blankBlocks` 排版审计为 0**；760 大号按钮 (36/32/32) vs 420/360 紧凑 (28/26)；点 `r5c1` 候选 4、涂 purple → 每次编辑 POST `purpose:'live'` → 记录 tag 快照+reference → 点击侧栏外工具条仍在、选中清除；侧栏可见写 `sidebar-active` 标记 → 滚侧栏/滚动不出现置顶浮层；失败状态错误+重试恢复）、页面异常。
-- **本轮实跑**：`npm test`（`test/run.mjs` + `test/host.test.mjs` + `test/lint.test.mjs`）全过；`lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose` 0 error/0 warning；`ui-check` `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks` + 2 张 `interactive-toolbar-*.png` + 2 张 `pinned-board-*.png` + 2 张 `pinned-board-mini-*.png` + 1 张 `pinned-board-edit-420.png` + 2 张 `sidebar-board-760/420.png`；`--self-test` 18/18。截图在 `artifacts/ui-card/`。
+- **早先实跑**：`npm test`（`test/run.mjs` + `test/host.test.mjs` + `test/lint.test.mjs`）全过；`lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --verbose` 0 error/0 warning；`ui-check` `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks` + 2 张 `interactive-toolbar-*.png` + 2 张 `pinned-board-*.png` + 2 张 `pinned-board-mini-*.png` + 1 张 `pinned-board-edit-420.png` + 2 张 `sidebar-board-760/420.png`；`--self-test` 18/18。截图在 `artifacts/ui-card/`。
 - **未验证/边界**：真实 DSH 页面里的 focus/点击/输入框 chip 外观、发送后模型文本、右侧栏 slot 实际宽度/高度与真实 `fetch` 路由（本环境无法控制用户页面做真实点击；已由真实 React 19 + Chrome harness 与 fake DSH services 覆盖组件/侧栏/置顶/快照/插入参数，真实 Host 路由/侧栏落盘/sidebar 工具以 fake req/res 单测 + DSH `set_plugin` applied 验证）；刷新页面后请打开右侧栏「数独」确认同款编辑器出现，并依次点一下盘面格、切各类工具（含高亮/链/候选色）、点三次 tag 确认。
 
 ## 回溯（backtrack，2026-12-20 新增）
@@ -217,8 +231,8 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 
 ## 限制
 
-- 编辑是浏览器侧工作副本：不写回消息围栏、不改Host 盘面；保存快照的唯一方式是点 `记录/分析/提示`；未点前只有本机 `localStorage` 草稿（同一浏览器/同一卡片）。
-- 一次只能选一格；不支持多格拖拽、撤销栈、重做；键盘支持 `1–9`（等价点击当前工具数字）与 `Backspace/Delete/0`（等价清除按钮），不支持方向键移动选中格/快捷键切工具；`恢复原盘` 是两步确认的整卡回退，不是逐步撤销。
+- 编辑是浏览器侧工作副本：不写回消息围栏、不改Host 盘面；保存快照的方式是点 `记录/分析/提示`（vibe 用 `apply` 产生新卡/mirror）；未点前只有本机 `localStorage` 草稿（同一浏览器/同一卡片）。
+- 支持单选/多选（多选开关/Ctrl/Shift/长按/拖框）；无逐步撤销栈/重做（`恢复原盘` 是整卡回退；vibe 用 `apply restore` 或 `backtrack` 回 tag 快照）；键盘支持 `1–9`（等价点击当前工具数字）与 `Backspace/Delete/0`（等价清除按钮），不支持方向键移动选中格/快捷键切工具；`恢复原盘` 是两步确认的整卡回退，不是逐步撤销。
 - `frames` / `clues` / `title` / `subtitle` / `legend` / `notes` 静态；编辑只影响 `values/new/candidates/fills/borders`。
 - 填数/候选/颜色/边界不阻止用户做出“错误”标记（和真实做题一样）；一致性由 `analyze` tag 或 lint 检查。
 - 边界只支持单一 `borderColor`；原卡多色边界（如蓝/红）会在卡片里同色显示。
@@ -231,6 +245,7 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - 默认工具是「候选」；要填数字需点「填数」页签（本轮按用户要求调整）；有数字的格在候选模式会提示先清除数字。
 - 右侧栏与聊天卡片是**两个独立编辑实例**：同一 base tag 下各有草稿/编辑状态；侧栏编辑只自动同步 sidebar 实时状态，聊天卡片编辑只通过 tag 快照保存；两者共享同一 Host 快照库。若同时编辑两边，以用户最后点击 tag/最新操作的一份为准。
 - 右侧栏 `current-card` 的 seed 由 `~/.dsh/state/sudoku-board/current-card.json` / 插件 `seed/current-board.json` 决定；发送全新卡片后若要让右侧栏基准跟上，需更新 `current-card.json`（`POST /sudoku-board/current-card`）或依赖最新快照自动回退（快照转卡片对非矩形 frames 只能还原外接矩形；当前用户卡无 frames；classic 卡片保留 variant/givens）。
+- **vibe P0 边界**：多选自动引用只在最新聊天卡或右侧栏（sessionId 有效）生效；引用保存失败不插 quote；输入框已有正文/其它引用时不改写；P0 只回新卡，不原地更新；`backtrack` 不扫 vibe 状态；无快思考/自进化（待 P1/P2）；当前工具只允许在 `apply` 里用上述 ops，不支持任意分支/假设落盘。
 - **经典模式边界**：`variant` 目前只实现 `classic`（固定 3×3 宫 + 给定锁定 + 隐藏颜色/边界）；其它经典变体（对角线、反马、锯齿宫等）无 UI/校验支持。经典校验只查给定/行列宫/候选/提示（如将来有 clues），不查唯一解、不读答案；颜色/边界在 classic 被故意忽略，不能作为区域结论。经典卡片上的 `new` 预标记仍按 MaEw 语义显示 `data-sb-new`，普通用户填数用 `data-sb-user` 蓝色样式；`newCells` 不含给定、也不含普通键入（沿用 MaEw 编辑器语义）。右侧栏标题已改为通用「数独」，不再随题目切换文字。
 - 旧的 `sudoku-live` 镜像插件已停用；`dsh/plugins/sudoku-live/` 文件与 `~/.dsh/state/sudoku-live/` 历史仍在仓库/磁盘，不再加载或写入。`sudoku_live` 工具与 `sudoku-live:guide` 不再出现在会话里（若旧页面缓存未刷新，请刷新 DSH 页面）。
 
