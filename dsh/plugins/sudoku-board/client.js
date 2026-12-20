@@ -2428,7 +2428,13 @@ window.__ModuleLoader__.load({
 
     /** Right-sidebar pane: same interactive BoardCard editor, seeded from GET /sudoku-board/current-card, live-synced to /sudoku-board/sidebar. */
     function SidebarBoard(props) {
+      const dark = useDarkTheme()
       const sessionId = (props && (props.sessionId || (props.standard && props.standard.sessionId))) || 'sidebar'
+      // Match the real DSH pane surface: `--dsw-alias-bg-base` is the token the
+      // app frame / right panel paints with (light: white, dark: bluish-950).
+      // Earlier this referenced a non-existent `--dsw-alias-bg-primary`, so its
+      // light fallback leaked around the card as a white frame in dark mode.
+      const SIDEBAR_BG = dark ? 'var(--dsw-alias-bg-base, #151517)' : 'var(--dsw-alias-bg-base, #f4f6fa)'
       const [load, setLoad] = React.useState({ status: 'loading' })
       const [reloadKey, setReloadKey] = React.useState(0)
       const paneRef = React.useRef(null)
@@ -2521,7 +2527,6 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true }
       }, [reloadKey])
 
-      const SIDEBAR_BG = 'var(--dsw-alias-bg-primary, #f4f6fa)'
       if (load.status === 'loading') {
         return h('div', { 'data-sb-sidebar': 'loading', style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: SIDEBAR_BG } }, '载入最新盘面…')
       }

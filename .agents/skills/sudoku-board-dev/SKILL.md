@@ -109,7 +109,7 @@ description: 开发、评审与闭环测试 sudoku-board DSH 插件（聊天卡�
 cd dsh/plugins/sudoku-board && npm test
 # 真实浏览器 UI 检测（约 2–3 分钟）
 node ui-check/run.mjs              # MaEw 回归：6 runs / 60 checks / 3-3 pin / 3-3 sidebar / dark
-node ui-check/run.mjs --classic    # 经典 Mefr：18 checks + 5 截图（card/edit/sidebar 760+420/pinned）
+node ui-check/run.mjs --classic    # 经典 Mefr：19 checks + 6 截图（card/edit/sidebar 760+420/dark sidebar 420/pinned）
 node ui-check/run.mjs --json
 node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 760
 node ui-check/run.mjs --self-test
@@ -171,9 +171,12 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **移动端右侧栏抽屉用 transform 滑出屏幕**（不是 display:none）：只判断 rect 宽高 + display/visibility 会把已关闭的抽屉误判为可见，sidebar-active 心跳一直有效 → 聊天悬浮按钮被永久抑制。`visibleNow()` 必须再判视口相交（`rect.right <= 0 || rect.bottom <= 0 || rect.left >= innerWidth || rect.top >= innerHeight` 为不可见）并排除 `[aria-hidden="true"]` 祖先；隐藏后 1s 内清 marker/广播，悬浮按钮恢复。
 - **悬浮盘在边界处闪烁（pin 判定）**：`br.top` 只在 `vp.top + 8` 单阈值上切换 → 滚到临界位置会反复 toggle；且聚焦/悬停时 pin 会把卡内工具条隐藏（卡片高度变化），在滚动到底/scroll anchoring 时会把 board top 推回阈值另一侧，形成来回闪烁。修复：**滞回**——进入 pin 用 `vp.top + PIN_TRIGGER(8)`，已 pinned 后仅当 `br.top > vp.top + PIN_TRIGGER + PIN_RELEASE_GAP(220)` 才释放（gap 必须大于卡内工具条高度，覆盖工具条隐藏引起的位移）；`ui-check` 的 pin 流程加边界抖动回归（进入后把 board top 放到释放带 +48/+52/+44，连续采样必须始终 pin=1；回到 scrollTop=0 必须 pin=0）。
 
+- **DSH token 不要臆造**：右侧栏外层背景必须用真实 DSH token `--dsw-alias-bg-base`（light `#ffffff` / dark `rgb(21,21,23)`；app frame/右栏实际使用它）。`--dsw-alias-bg-primary` 在 DSH 中不存在；旧 harness 自造了它，导致暗色下侧栏外边缘一直是 `#f4f6fa` 白框却全绿。修复：`SidebarBoard` 用 `useDarkTheme()` + `var(--dsw-alias-bg-base, …)`；harness 同步真实 token 并删除伪造项；`--classic` 加「sidebar 420 dark」断言 outer edge `rgb(21,21,23)` / figure `rgb(25,33,44)` / board `rgb(15,21,29)`、无白/浅色、无溢出，截图 `classic-mefr-dark-sidebar-420.png`。凡新增表面/依赖宿主的颜色，先在 DSH 真实 theme 源（`dsh-client-ui-theme/src/styles/design-platform.css`）核对 token 是否存在，再决定 fallback。
 - **主题换肤（棋盘/面板深浅色）**：DSH 用 `body[data-ds-dark-theme]`（host `html.style.colorScheme`）表达解析后的暗色；客户端用 `useDarkTheme()`（body/html MutationObserver + `matchMedia` 回退）驱动 **SVG** 重绘（`renderBoardSvg(..., {dark, theme})` 用具体 hex，检查器/单测都读属性），**chrome** 用 `THEME_CSS` 的 `--sb-*` CSS 变量（`body[data-ds-dark-theme]` 覆盖）即时换肤，避免把主题参数穿进每个 inline style。填充色存储仍是浅色 hex（`SOFT`/`REGION_SOFT`），渲染时 `fillForTheme(hex, dark)` 映射深色变体、自定义浅色 `mixHex(...,'#0f151d',0.66)`、白→空盘底色，偏亮填充用 `inkForFill` 自动切深色墨；边框/框架 `strongForTheme` 提亮。注意：色值参与 `stateId` 哈希，换色后同一盘面 stateId 会变（旧快照仍能按旧 ID 读取）。深色验证在 harness 里给 `body` 加 `data-ds-dark-theme` 并镜像 DSH 暗色 token，检查 81 格填充/文字/提示/网格/边界/外框/背景与对比度并存 `dark-mode-760.png`。
 
 ## 6. 经典数独（`variant:"classic"`，Mefr）适配要点（2026-12-20）
+
+> 复杂数独辅助工具（自动候选/单数、撤销、假设分支/强制链工作台、候选条、移动端 bottom sheet、标注进快照）的竞品调研与设计见根目录 [`docs/complex-sudoku-assist-design.md`](../../../docs/complex-sudoku-assist-design.md)；**仅设计，未实施**，待用户确认入口/范围后再按 P0b→P1a 施工。
 
 - **数据**：Mefr = 标准 9×9 Sudoku（3×3 宫 + 23 给定，无外围提示/额外约束，唯一解）；`reference/Mefr.json` 只给 3×3 区域 + givens（**不含解**）；`seed/Mefr.json` 初始卡 `@Mefr#f66219f4`；`lint.mjs` 已支持经典。
 - **卡片/哈希**：`variant:"classic"`、`givens` 仅在非空时参与 `computeState` 哈希 → 旧 MaEw stateId 全不变；快照/live state/current-card 携带 `variant`/`givens`；`snapshotToCard` 把 givens 放回 `givens`、`values`/`new` 只留非给定；`newCells` 不含给定。
@@ -181,5 +184,5 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **工具条**：经典只生成 `digit`/`candidate` 两页签（`TOOL_SHORTCUTS.filter`），`changeMode`/keyboard `E/R` 短路；`Q/W` 正常；经典给定选中时数字/候选/清除 disabled（`lockedSelection`），**无选中时数字选项必须保持 enabled（点击 no-op）**、只有清空 disabled——曾把 `!editableCount` 直接当 disabled 导致 MaEw 静息态选项也变灰，已修。侧栏 note 经典用 `快捷键 Q/W 切工具`。
 - **渲染**：`renderBoardSvg` 在 9×9 网格后加 4 条 `data-sb-box` 线（v3/v6/h3/h6，坐标 x0+3*62 等，2.2px，`theme.box`）；经典盘 `clues:null` → viewBox `0 0 578 578`；给定 `data-sb-given` 深色 800；用户填数 `data-sb-user` accent+stroke；`data-sb-new` 仍只给 `entry.isNew`。
 - **Host**：`validateSnapshot` 的 `classic` 由 reference.variant 或 snapshot.variant 判定；无 reference 时回退 `STANDARD_BOXES` 3×3 宫；给定缺失/被改报错；**跳过颜色/边界/和值**（颜色/边界是自由标注）；`backtrack` 自动选最近无错 tag 时用 `currentPuzzleForBacktrack()` 按题隔离（刚写的 current-card → 最新快照 → sidebar seed），显式 id 跨题；guide/工具描述同步。
-- **测试**：`test/classic.test.mjs`（client SVG/锁定/工具条/快照 + Host 校验/回溯/跨题/恢复；注意用真实 stateId 的装饰颜色快照）；`test/lint.test.mjs` 加 Mefr；`ui-check/run.mjs --classic` 真实 React/Chrome 18 项 + 5 图。改完 client 后 `node ui-check/run.mjs --classic` 与默认 `node ui-check/run.mjs` 都要跑；`npm test` 必须 5 文件全过。
+- **测试**：`test/classic.test.mjs`（client SVG/锁定/工具条/快照 + Host 校验/回溯/跨题/恢复；注意用真实 stateId 的装饰颜色快照）；`test/lint.test.mjs` 加 Mefr；`ui-check/run.mjs --classic` 真实 React/Chrome 19 项 + 6 图（含暗色侧栏）。改完 client 后 `node ui-check/run.mjs --classic` 与默认 `node ui-check/run.mjs` 都要跑；`npm test` 必须 5 文件全过。
 - **坑**：侧栏故意隐藏 `[data-sb-tag-value]`（`readState` 的 tag 在侧栏为 null，断言别要求侧栏有 `@Mefr#`）；壳层度量要用 `shell.getBoundingClientRect()` 的 left/right，不要拿 `clientWidth` 与页面绝对 left/right 比；`getBoundingClientRect` 的 figure 在侧栏内不一定从 0 开始。

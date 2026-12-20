@@ -381,13 +381,25 @@ python3 analysis/solve_regions.py
 
 - `npm test`：client + host + backtrack + **classic** + lint 全过。
 - MaEw 回归：`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`，`dark` 通过。
-- 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 18/18 classic checks, 5 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q 切换 + E/R 忽略、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`）、两步恢复原盘、侧栏 760/420（2 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 + 2 页签 + 3 个 tag 按钮）。截图：
+- 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 19/19 classic checks, 6 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q 切换 + E/R 忽略、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`）、两步恢复原盘、侧栏 760/420（2 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 + 2 页签 + 3 个 tag 按钮）、**侧栏 420 暗色**（外边缘 `rgb(21,21,23)`、卡片 `rgb(25,33,44)`、盘面 `rgb(15,21,29)`，无白框）。截图：
   - `artifacts/ui-card/classic-mefr-card-760.png`
   - `artifacts/ui-card/classic-mefr-edit-760.png`
   - `artifacts/ui-card/classic-mefr-sidebar-760.png`
   - `artifacts/ui-card/classic-mefr-sidebar-420.png`
   - `artifacts/ui-card/classic-mefr-pinned-420.png`
+  - `artifacts/ui-card/classic-mefr-dark-sidebar-420.png`
 - `lint.mjs seed/Mefr.json --verbose`：0 error / 0 warning。
+
+### 顺手修复：手机/右侧栏暗色白边（2026-12-20 晚）
+
+- **现象**：右侧栏插件在 `body[data-ds-dark-theme]` 下卡片外边缘仍是浅色/白色。
+- **根因**：`SidebarBoard` 外层背景引用了 DSH 不存在的 `--dsw-alias-bg-primary`，回退成 `#f4f6fa`；DSH 的真实应用底/右栏 token 是 `--dsw-alias-bg-base`（暗色 `rgb(21,21,23)`）。旧 ui-check harness 自造了 `--dsw-alias-bg-primary`，所以没测出来。
+- **修复**：`SidebarBoard` 用 `useDarkTheme()` + `var(--dsw-alias-bg-base, #f4f6fa/#151517)`；harness 镜像真实 token（浅 `#ffffff` / 暗 `#151517`），删除伪造 token；新增 `--classic` 侧栏 420 暗色断言（外边缘/卡片/盘面均为暗色、无白框、无溢出）+ 截图 `classic-mefr-dark-sidebar-420.png`。
+- **验证**：`ui-check --classic` 19/19 + 6 图；默认 MaEw 回归 `6 runs, 60 checks, 6 screenshots, 3/3 pin, 3/3 sidebar`；`npm test` 全过。
+
+### 复杂数独辅助工具：调研与设计（2026-12-20 晚，先设计未施工）
+
+竞品调研（sudoku.coach、SudokuWiki、SudokuPad、HoDoKu、休闲 App）与移动优先设计已写入 [`docs/complex-sudoku-assist-design.md`](docs/complex-sudoku-assist-design.md)。核心结论：自动候选三件套（全标/自动删/自动单数）+ 撤销重做 + 高亮/冲突提示是 P0；**假设分支 + 自动单数传播 + 矛盾一键排除/采纳 + 强弱链标注 + 候选条/底部抽屉 + 标注进快照给 agent** 是 Mefr 这类 Hell 题的关键 P1。等待你确认入口/范围后实施。
 
 ### 当前在线状态（切换后）
 

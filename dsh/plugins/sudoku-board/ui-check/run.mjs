@@ -299,6 +299,7 @@ function buildHarness({ deps, tmpRoot, clientPath, uiDir }) {
 <title>sudoku-board ui-check harness</title>
 <style>
   :root {
+    --dsw-alias-bg-base: #ffffff;
     --dsw-alias-card-fill: #ffffff;
     --dsw-alias-border-l3: rgba(127,127,127,.28);
     --dsw-alias-label-primary: #1b2230;
@@ -307,14 +308,14 @@ function buildHarness({ deps, tmpRoot, clientPath, uiDir }) {
     --dsw-alias-border-l2: rgba(0,0,0,.12);
   }
   body[data-ds-dark-theme] {
+    --dsw-alias-bg-base: #151517;
     --dsw-alias-card-fill: #19212c;
     --dsw-alias-border-l3: rgba(190,205,225,.24);
     --dsw-alias-label-primary: #eef3f9;
     --dsw-alias-label-secondary: #aebacb;
     --dsw-alias-bg-module-platform: #202a37;
     --dsw-alias-border-l2: rgba(190,205,225,.24);
-    --dsw-alias-bg-primary: #0d1218;
-    background: #0d1218;
+    background: #151517;
     color: #eef3f9;
   }
   body[data-ds-dark-theme] .chat { background: #0f151d; box-shadow: 0 0 0 1px #26303d; }
@@ -2545,6 +2546,51 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, sbMetrics && sbMetrics.toolbar && sbMetrics.toolbar.h > 100 && sbMetrics.toolbar.h < 200, 'compact sidebar toolbar height stable, got ' + JSON.stringify(sbMetrics && sbMetrics.toolbar))
     add('classic sidebar 420: no overflow, compact fixed toolbar, board fills', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; toolbar h ' + String(sbMetrics && sbMetrics.toolbar && sbMetrics.toolbar.h), errs)
   }
+
+  // ---- 3b) mobile sidebar in dark mode: outer edge, card and board all dark ----
+  // Regression: SidebarBoard once painted with a non-existent `--dsw-alias-bg-primary`
+  // token, so its fallback left a white frame around the card in dark mode.
+  await evalAsync(cdp, `(() => {
+    document.body.setAttribute('data-ds-dark-theme', '');
+    document.documentElement.style.colorScheme = 'dark';
+    return true;
+  })()`)
+  sb = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(seedRaw) + ', { width: 420, height: 700 })')
+  await sleep2(450)
+  await evalAsync(cdp, `(() => { const sh = document.getElementById('sidebar-shell'); if (sh) sh.style.background = '#151517'; return true })()`)
+  await sleep2(80)
+  const darkMetrics = await evalAsync(cdp, `(() => {
+    const side = document.querySelector('[data-sb-sidebar="ready"]'); const fig = side && side.querySelector('figure');
+    const board = side && side.querySelector('[data-sb-board]'); const sh = document.getElementById('sidebar-shell');
+    const bg = (el) => el ? getComputedStyle(el).backgroundColor : null;
+    const lum = (c) => { const p = String(c || '').split(/[^0-9.]+/).filter(Boolean).map(Number); if (p.length < 3) return null; return Math.round((0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) * 10) / 10 };
+    const sideBg = bg(side), figBg = bg(fig), boardBg = bg(board);
+    return {
+      darkAttr: document.body.hasAttribute('data-ds-dark-theme'),
+      sideBg, figBg, boardBg, shellBg: bg(sh),
+      sideLum: lum(sideBg), figLum: lum(figBg), boardLum: lum(boardBg),
+      disallowedLight: [sideBg, figBg, boardBg].includes('rgb(255, 255, 255)') || [sideBg, figBg, boardBg].includes('rgb(244, 246, 250)'),
+      svg: (() => { const r = side && side.querySelector('svg[data-sb-svg]'); if (!r) return null; const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; })(),
+      overflow: sh ? { sw: sh.scrollWidth, sh: sh.scrollHeight, w: sh.clientWidth, h: sh.clientHeight } : null,
+    };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-dark-sidebar-420.png')))
+  {
+    const errs = []
+    classicAssert(errs, sb && sb.ok && darkMetrics && darkMetrics.darkAttr === true, 'dark sidebar rendered with body[data-ds-dark-theme]')
+    classicAssert(errs, darkMetrics && darkMetrics.sideBg === 'rgb(21, 21, 23)', 'sidebar outer edge follows DSH --dsw-alias-bg-base (rgb(21,21,23)), got ' + JSON.stringify(darkMetrics && darkMetrics.sideBg))
+    classicAssert(errs, darkMetrics && darkMetrics.sideLum < 40 && darkMetrics.sideLum !== null, 'sidebar outer edge is dark, lum=' + String(darkMetrics && darkMetrics.sideLum))
+    classicAssert(errs, darkMetrics && darkMetrics.figBg === 'rgb(25, 33, 44)' && darkMetrics.boardBg === 'rgb(15, 21, 29)', 'sidebar card/board use dark tokens, got figure=' + JSON.stringify(darkMetrics && darkMetrics.figBg) + ' board=' + JSON.stringify(darkMetrics && darkMetrics.boardBg))
+    classicAssert(errs, darkMetrics && darkMetrics.disallowedLight === false && darkMetrics.figLum < 60 && darkMetrics.boardLum < 40, 'no white/light frame or surface in dark sidebar, lum figure=' + String(darkMetrics && darkMetrics.figLum) + ' board=' + String(darkMetrics && darkMetrics.boardLum))
+    classicAssert(errs, darkMetrics && darkMetrics.svg && darkMetrics.svg.w > 240 && darkMetrics.svg.h > 240, 'dark sidebar board still fills, got ' + JSON.stringify(darkMetrics && darkMetrics.svg))
+    classicAssert(errs, darkMetrics && darkMetrics.overflow && darkMetrics.overflow.sw <= darkMetrics.overflow.w + 1 && darkMetrics.overflow.sh <= darkMetrics.overflow.h + 1, 'dark sidebar has no overflow ' + JSON.stringify(darkMetrics && darkMetrics.overflow))
+    add('classic sidebar 420 dark: outer edge/card/board all follow dark tokens (no white frame)', errs.length === 0, 'side=' + JSON.stringify(darkMetrics && darkMetrics.sideBg) + ' figure=' + JSON.stringify(darkMetrics && darkMetrics.figBg) + ' board=' + JSON.stringify(darkMetrics && darkMetrics.boardBg), errs)
+  }
+  await evalAsync(cdp, `(() => {
+    document.body.removeAttribute('data-ds-dark-theme');
+    document.documentElement.style.colorScheme = '';
+    return true;
+  })()`)
 
   // ---- 4) pinned overlay in chat: classic board still pins with givens/boxes ----
   try {

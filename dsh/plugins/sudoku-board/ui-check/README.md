@@ -14,7 +14,7 @@ node dsh/plugins/sudoku-board/ui-check/run.mjs
 # one spec, one width, custom output dir
 node dsh/plugins/sudoku-board/ui-check/run.mjs --spec dsh/plugins/sudoku-board/examples/hint-H.json --width 760 --out artifacts/ui-card
 
-# classic Sudoku mode (Mefr initial seed): 18 checks + 5 screenshots
+# classic Sudoku mode (Mefr initial seed): 19 checks + 6 screenshots
 node dsh/plugins/sudoku-board/ui-check/run.mjs --classic
 
 # pure border-checker self-tests (no browser, no deps)
@@ -38,7 +38,7 @@ Exit code is `0` when every self-test + every check on every spec × width passe
 | `--json` | Print one JSON report (`runs[].checks[]`, `failures`, `selfTest`, `chrome`, …) to stdout instead of PASS/FAIL lines. |
 | `--keep` | Keep the temporary harness dir + Chrome profile dir and print their paths (for debugging). Cleaned up by default. |
 | `--self-test` | Run only the pure checker self-tests and exit (also runs automatically before every normal run). |
-| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 2-tab toolbar (E/R ignored), given locking, candidate/fill, user-fill accent style, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), pinned 420. 18 checks, 5 screenshots (`classic-mefr-*`). |
+| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 2-tab toolbar (E/R ignored), given locking, candidate/fill, user-fill accent style, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), dark sidebar 420 (outer edge/card/board follow DSH dark tokens, no white frame), pinned 420. 19 checks, 6 screenshots (`classic-mefr-*`). |
 | `--chrome <path>` | Chrome/Chromium binary override (also `CHROME_PATH`). |
 | `--help` | Usage. |
 
@@ -262,8 +262,11 @@ detector expects). `examples/hint-H.json` is read only, never edited.
 - empty cell: candidate 2 toggles, Q switches to 填数, digit 4 fills r1c2 (rendered with `data-sb-user`, no `data-sb-new`), candidate cleared; E/R ignored; given still 5;
 - record: snapshot carries `variant:"classic"`, 23 `givens`, `values.r1c2=4`, `newCells:[]`, `clues:null`; inserts `@Mefr#<stateId>:record`; two-step reset returns to `@Mefr#f66219f4`;
 - sidebar 760/420: givens/boxes/2 tabs, fixed 4 toolbar rows, hidden `@Mefr#`, no overflow, options enabled without selection (clear disabled), note `快捷键 Q/W 切工具`; candidate/fill edits live-POST with `variant`/`givens`; record feedback in the note row; compact 420 board fits;
+- sidebar 420 dark: with `body[data-ds-dark-theme]` and real DSH token `--dsw-alias-bg-base: #151517`, outer edge is `rgb(21,21,23)`, figure `rgb(25,33,44)`, board `rgb(15,21,29)`, no white/light frame, no overflow;
 - pinned 420: classic latest card pins, shows 23 givens + 4 boxes + 3 tag buttons; clicking a cell opens the 2-tab toolbar.
 
-Screenshots: `classic-mefr-card-760.png`, `classic-mefr-edit-760.png`, `classic-mefr-sidebar-760.png`, `classic-mefr-sidebar-420.png`, `classic-mefr-pinned-420.png`.
+Screenshots: `classic-mefr-card-760.png`, `classic-mefr-edit-760.png`, `classic-mefr-sidebar-760.png`, `classic-mefr-sidebar-420.png`, `classic-mefr-dark-sidebar-420.png`, `classic-mefr-pinned-420.png`.
 
-Expected: `PASS: 18/18 classic checks, 5 screenshots`. The default `node ui-check/run.mjs` MaEw suite stays at 6 runs / 60 checks / 3-3 pin / 3-3 sidebar (plus dark).
+Harness tokens mirror real DSH: `:root` has `--dsw-alias-bg-base:#ffffff`; dark theme has `--dsw-alias-bg-base:#151517` (the old harness-only `--dsw-alias-bg-primary` is gone — it masked the white sidebar edge in dark mode).
+
+Expected: `PASS: 19/19 classic checks, 6 screenshots`. The default `node ui-check/run.mjs` MaEw suite stays at 6 runs / 60 checks / 3-3 pin / 3-3 sidebar (plus dark).
