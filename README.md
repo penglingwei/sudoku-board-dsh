@@ -420,6 +420,12 @@ python3 analysis/solve_regions.py
 - **快照/实时状态**：`links` / `candColors` 是可选字段；`stateId` 仍只由盘面数字/候选/格子颜色/边界/框/提示等规则数据决定，画链/候选色/高亮**不改 stateId**；只改标注时 `edited` 仍为 true、tag 不变。`lint` 已允许这两个字段；Host `snapshotToCard` / `buildLiveStateFromSnapshot` 透传给侧栏与恢复。
 - **测试**：`npm test` 全过（`test/run.mjs` 新增候选端点链/双值格强链/显式强弱/自动清理/候选色/多选/自动高亮渲染断言；`test/classic.test.mjs` 新增经典六页签 + 候选端点链 + 自动清候选 + 快照断言；`test/vibe.test.mjs` 见下一节）；`node ui-check/run.mjs --classic` **41/41 + 10 图**（含自动高亮已填数字与空选清除、链的候选点击/自动双值格强链/手动弱链与强链/错误拒绝、填数自动消候选、真实鼠标候选色、拖框多选、暗色侧栏、vibe 自动引用 8 项）；默认 `node ui-check/run.mjs` **6 runs/60 checks/6 图 + 3/3 pin + 3/3 sidebar**。
 
+### 悬浮窗触发改为「遮住 80% 再弹出」+ 浮层多选失焦修复（2026-12-21 早）
+
+- **现象 1（触发太敏感）**：盘面刚滚出顶部一点就弹浮动窗，遮住聊天。**修复**：`updatePin` 改为按遮住比例判定：`hiddenRatio = (vp.top - board.top) / board.height`；未置顶时 `hiddenRatio >= 0.8` 才显示浮层（盘面被遮住 80%，只剩底部约 20% 可见），已置顶后 `hiddenRatio >= 0.6` 保持、`< 0.6` 才释放（20% 滞回 ≈ 80–120px，覆盖工具条显隐/scroll anchoring 位移，防止边界闪烁）；滚回顶部一定释放。删除旧 `PIN_TRIGGER=8` / `PIN_RELEASE_GAP=220`。**测试**：默认 pin 流程按 covered ratio 覆盖 74% 不 pin、88% pin、60–80% 带内连续保持 1（不闪）、52% 释放、释放后 70% 不再 pin、90% 重新 pin、回顶 0；经典/桌面 pin 流程改为滚到遮住 ~90%。
+- **验证**：默认 MaEw `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`（pin 检查含 80% 触发/滞回 + `pinMultiProbe`）；`--classic` `PASS: 41/41 classic checks, 10 screenshots`；`npm test` 6 个测试文件全过。
+- **现象 2（浮层里点「多选」失去 focus、工具条消失）**：浮层在 `document.body` portal 里，工具按钮不在卡片 `figure` DOM 内；真实点击把焦点从 figure 移到 portal 按钮，触发 `onRootBlur(relatedTarget=button)`。旧逻辑用 `root.contains(relatedTarget)` 判 false → `setFocused(false); clearSelection()`；`renderPinnedBoard` 只在 `opts.editing && selCells.length > 0` 时渲染工具条，选区一空工具条整条消失。程序化 `.click()` 不迁移焦点，所以旧测试没抓到。**修复**：`onRootBlur` 把 `relatedTarget.closest('[data-sb-pin]')` 视为仍在同一编辑器内（并加 600ms 内浮层内 pointerdown 兜底，覆盖点到 span/标签等不可聚焦元素）；`renderPinnedBoard` frame pointerdown 通知 `onPinPointerDown`；`handleMultiToggle` 的提示在浮层内走 `pinFeedback`（文案按 pin 改为“点格勾选/取消；Escape 退出”）。**回归**：pin 流程新增 `pinMultiProbe`：点 r5c1 开工具条 → `多选.focus()` 模拟真实焦点迁移（断言选区 1、工具条仍在）→ `.click()` 后 `aria-pressed=true`、`data-sb-multi-selection=true`、选区仍 1、工具条仍在、提示出现在浮层 → 再点 r1c2 加选 2 格且工具条仍在 → Escape 清选区/收工具条但浮层仍置顶；全程无 CDP 异常。
+
 ### vibe sudoku + 可自进化快思考（2026-12-20 晚设计；P0 demo 已落地，快思考/自进化待做）
 
 用户提出新方向：**卡片只保留当前基础编辑**，复杂功能由用户在聊天里“vibe sudoku”让主模型代做；并构建**可自进化快思考**，从 vibe 操作中把机械性的事逐渐沉淀为本地脚本；参考 `sokonanoda-lang` 的 vibe proof 与 `chess-class` 的选格插 tag。完整调研/需求/设计见 [`docs/vibe-sudoku-fast-think-design.md`](docs/vibe-sudoku-fast-think-design.md)。

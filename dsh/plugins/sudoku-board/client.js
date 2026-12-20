@@ -59,10 +59,18 @@ window.__ModuleLoader__.load({
       yellow: ['#a16207', '#fde047'], red: ['#b91c1c', '#fca5a5'], purple: ['#7e22ce', '#d8b4fe'], grey: ['#475569', '#cbd5e1'], lime: ['#4d7c0f', '#bef264'],
     }
     const CAND_COLOR_CN = { blue: '蓝', magenta: '品红', green: '绿', orange: '橙', yellow: '黄', red: '红', purple: '紫', grey: '灰', lime: '青柠' }
-    /** Sticky-board tuning (latest card pins its board once scrolled past the top). */
-    const PIN_TRIGGER = 8
-    /** Once pinned, release only after the board is this far below the scrollport top (hysteresis prevents boundary flicker). */
-    const PIN_RELEASE_GAP = 220
+    /**
+     * Sticky-board tuning: the latest card pins its board only once at least
+     * 80% of the board has scrolled above the scrollport top ("遮住 80% 再弹出"),
+     * so a barely-touched board does not prematurely cover the chat.
+     */
+    const PIN_TRIGGER_RATIO = 0.8
+    /**
+     * Once pinned, keep the overlay until the hidden share falls back to 60%
+     * (20% hysteresis ≈ 80–120px, larger than the card toolbar height). This
+     * prevents boundary flicker while the card toolbar hides/shows.
+     */
+    const PIN_RELEASE_RATIO = 0.6
     const PIN_GAP = 6
     const PIN_MAX_WIDTH = 420
     const PIN_HEIGHT_FRACTION = 0.46
@@ -2196,6 +2204,11 @@ window.__ModuleLoader__.load({
       h('div', {
         key: 'frame',
         onPointerDown: (event) => {
+          // The pinned overlay lives in a body portal (outside the card figure).
+          // Tell the card a pointer went down inside it so the figure's blur
+          // handler does not treat a toolbar click as "leaving the editor"
+          // (that used to clear the selection and make 多选 / tool buttons vanish).
+          if (typeof opts.onPinPointerDown === 'function') { try { opts.onPinPointerDown(event) } catch { /* ignore */ } }
           let onButton = false
           try { onButton = Boolean(event.target && typeof event.target.closest === 'function' && event.target.closest('button')) } catch { onButton = false }
           if (!onButton && opts.onDragStart) opts.onDragStart(event)
@@ -2283,6 +2296,7 @@ window.__ModuleLoader__.load({
       const suppressCellClickRef = React.useRef(false)
       const autoRefTimerRef = React.useRef(null)
       const autoRefRef = React.useRef({ key: '', tag: '' })
+      const pinPointerRef = React.useRef(0)
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
         try {
@@ -2507,8 +2521,10 @@ window.__ModuleLoader__.load({
         let br
         try { br = boardEl.getBoundingClientRect() } catch { return }
         const vp = scrollViewportFor(root)
-        const pinTop = vp.top + (pinnedRef.current ? PIN_TRIGGER + PIN_RELEASE_GAP : PIN_TRIGGER)
-        if (!isLatestBoardCard(root) || br.top > pinTop) { clearPin(); return }
+        // Covered share above the scrollport top: 0 = fully visible, 0.8 = only the bottom 20% remains.
+        const hiddenRatio = (vp.top - br.top) / Math.max(1, br.height || 1)
+        const threshold = pinnedRef.current ? PIN_RELEASE_RATIO : PIN_TRIGGER_RATIO
+        if (!isLatestBoardCard(root) || hiddenRatio < threshold) { clearPin(); return }
         const visibleHeight = Math.max(240, Math.min(window.innerHeight, vp.height || window.innerHeight))
         const maxByHeight = Math.max(200, Math.min(PIN_MAX_WIDTH, visibleHeight * PIN_HEIGHT_FRACTION - PIN_HEADER_ALLOWANCE))
         const maxByWidth = Math.max(200, Math.min(PIN_MAX_WIDTH, (vp.width || window.innerWidth) - 16))
@@ -2662,8 +2678,23 @@ window.__ModuleLoader__.load({
       }
       const onRootBlur = (event) => {
         let inside = false
-        try { inside = Boolean(event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) } catch { inside = false }
+        try {
+          const related = event && event.relatedTarget ? event.relatedTarget : null
+          // The pinned overlay's toolbar/tag/zoom buttons are in a body portal,
+          // so `root.contains(relatedTarget)` is false even though they belong
+          // to this card. Treat focus moving into [data-sb-pin] as still inside;
+          // otherwise clicking 多选 (or any overlay button) clears the selection
+          // and hides the pinned toolbar.
+          inside = Boolean(related && (
+            (event.currentTarget && event.currentTarget.contains(related))
+            || (typeof related.closest === 'function' && related.closest('[data-sb-pin]'))
+          ))
+        } catch { inside = false }
         if (inside) return
+        // Non-focusable elements inside the overlay (e.g. a label/span) blur the
+        // figure with relatedTarget=null; a recent pointerdown inside the pin
+        // portal is the same "stay in the editor" case.
+        if (Date.now() - (pinPointerRef.current || 0) < 600) return
         setFocused(false)
         clearSelection()
         setResetArmed(false)
@@ -2895,7 +2926,10 @@ window.__ModuleLoader__.load({
         multiModeRef.current = next
         setMultiMode(next)
         setResetArmed(false)
-        showFeedback(next ? '多选：点格勾选/取消；按住拖动可框选一片；Escape 退出' : '已退出多选（保留当前选区）', true)
+        const pinMode = Boolean(pin)
+        showFeedback(next
+          ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动可框选一片；Escape 退出')
+          : '已退出多选（保留当前选区）', true, pinMode)
       }
       const runAction = (action) => {
         const all = selectedCellsRef.current.slice()
@@ -3149,6 +3183,7 @@ window.__ModuleLoader__.load({
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
+            onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
           })

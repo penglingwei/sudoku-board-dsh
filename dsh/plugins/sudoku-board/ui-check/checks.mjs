@@ -2355,6 +2355,30 @@ export function checkPin({ expected, pin, cdpErrors }) {
   if (ead.actions !== 3) errors.push('expand after button drag: the 3 direct tag buttons should be present, got ' + String(ead.actions))
   if (ead.latestVisibility !== 'hidden') errors.push('expand after button drag: latest in-flow board should stay hidden')
   notes.push('expanded panel dragged by its top-right button (-60,+40); post-drag click suppressed; collapse/expand keep the button at the exact same spot (no jump)')
+  // --- pinned 多选: real button focus (body portal, outside the card figure) must not clear
+  //     the selection / close the pinned toolbar; multi add + Escape still work ----
+  const mp = pin.pinMultiProbe || {}
+  if (mp.error) errors.push('pinned 多选: ' + mp.error)
+  else {
+    const mb = mp.before || {}
+    if (mb.toolbar !== 1 || mb.selected !== 1) errors.push('pinned 多选: clicking r5c1 in the overlay should show the toolbar with 1 selected cell, got ' + JSON.stringify(mb))
+    if (mb.focus && mb.focus.inCard !== true) errors.push('pinned 多选: clicking a pinned cell should focus the card root before the toggle, got ' + JSON.stringify(mb.focus))
+    const fm = mp.afterFocusMove || {}
+    if (fm.toolbar !== 1 || fm.selected !== 1) errors.push('pinned 多选: moving focus from the card to a pinned toolbar button (portal) must NOT clear the selection/toolbar, got ' + JSON.stringify(fm))
+    const at = mp.afterToggle || {}
+    if (at.pressed !== 'true' || at.multi !== 'true') errors.push('pinned 多选: clicking 多选 should turn multi mode on (aria-pressed=true, data-sb-multi-selection=true), got ' + JSON.stringify({ pressed: at.pressed, multi: at.multi }))
+    if (at.toolbar !== 1 || at.selected !== 1 || !(at.selectedAttr === 'r5c1' || /已选 1 格/.test(at.selectedText || ''))) errors.push('pinned 多选: clicking 多选 after a real focus move cleared the selection / hid the toolbar — toolbar=' + String(at.toolbar) + ' selected=' + String(at.selected) + ' attr=' + JSON.stringify(at.selectedAttr) + ' text=' + JSON.stringify(at.selectedText) + ' focus=' + JSON.stringify(at.focus))
+    if (at.cardToolbar !== 0) errors.push('pinned 多选: in-flow card toolbar should stay hidden while pinned, got ' + String(at.cardToolbar))
+    if (!/多选/.test(at.pinFeedback || '')) errors.push('pinned 多选: feedback should appear in the pinned overlay (pin feedback), got ' + JSON.stringify(at.pinFeedback))
+    if (at.pinCount !== 1) errors.push('pinned 多选: overlay should stay open after clicking 多选, got pin=' + String(at.pinCount))
+    if (at.focus && at.focus.inPin !== true) errors.push('pinned 多选: button focus should live inside the pinned overlay after the click, got ' + JSON.stringify(at.focus))
+    const as = mp.afterSecond || {}
+    if (as.toolbar !== 1 || as.selected !== 2 || JSON.stringify(as.selectedCells) !== JSON.stringify(['r1c2', 'r5c1'])) errors.push('pinned 多选: with multi on, clicking a second pinned cell should add it and keep the toolbar, got toolbar=' + String(as.toolbar) + ' selected=' + String(as.selected) + ' cells=' + JSON.stringify(as.selectedCells) + ' focus=' + JSON.stringify(as.focus))
+    if (as.pressed !== 'true') errors.push('pinned 多选: multi mode should stay on after adding a second cell, got aria-pressed=' + JSON.stringify(as.pressed))
+    const ae = mp.afterEscape || {}
+    if (ae.toolbar !== 0 || ae.selected !== 0 || ae.pinCount !== 1) errors.push('pinned 多选: Escape should clear selection/close the pinned toolbar but keep the overlay pinned, got ' + JSON.stringify(ae))
+    notes.push('pinned 多选: clicking 多选 after a real focus move (card → body-portal button) keeps selection + toolbar; a second cell adds; Escape closes tools and keeps the overlay')
+  }
   const back = pin.afterBack || {}
   if (back.pinCount !== 0 || back.miniCount !== 0) errors.push('final scroll back: pin/mini should disappear, got pin=' + String(back.pinCount) + ' mini=' + String(back.miniCount))
   if (back.latestVisibility !== 'visible') errors.push('final scroll back: latest card board should be visible, got ' + JSON.stringify(back.latestVisibility))
@@ -2362,15 +2386,24 @@ export function checkPin({ expected, pin, cdpErrors }) {
   if (back.cardCandidate !== true) errors.push('final scroll back: card should keep candidate 4 on r5c1')
   if (!(back.cardEditedBadge >= 1)) errors.push('final scroll back: card should keep the 已改 badge')
   notes.push('scrolling back unpins and the card keeps the edited candidate/tag; scrolling past re-pins at the dragged anchor')
-  // --- hysteresis: jitter inside the release band must not flicker pin -------
+  // --- 80% coverage trigger + hysteresis: only pin once the board is 80% hidden;
+  //     once pinned keep it until the hidden share falls below 60% (no flicker) ----
   const hb = pin.pinBoundary || {}
-  if (hb.enterPins !== 1) errors.push('pin boundary: scrolling just past the board top should pin it, got ' + String(hb.enterPins))
-  if (!Array.isArray(hb.bandSamples) || hb.bandSamples.some((n) => n !== 1)) {
-    errors.push('pin boundary: pinned overlay flickered in the release band, samples ' + JSON.stringify(hb.bandSamples))
+  if (hb.belowTriggerPins !== 0) errors.push('80% trigger: a board only 74% hidden must NOT pin, got pins=' + String(hb.belowTriggerPins) + ' at covered=' + String(hb.belowTriggerCovered))
+  if (!(hb.belowTriggerCovered < 0.8)) errors.push('80% trigger: below-trigger test did not land below 80% hidden, covered=' + String(hb.belowTriggerCovered))
+  if (hb.enterPins !== 1) errors.push('80% trigger: an 88%-hidden board should pin, got pins=' + String(hb.enterPins) + ' at covered=' + String(hb.enterCovered))
+  if (!(hb.enterCovered >= 0.8)) errors.push('80% trigger: enter test did not land at >=80% hidden, covered=' + String(hb.enterCovered))
+  if (!Array.isArray(hb.bandSamples) || hb.bandSamples.length !== 4 || hb.bandSamples.some((s) => !s || s.pins !== 1)) {
+    errors.push('pin hysteresis: pinned overlay flickered in the 60–80% band, samples ' + JSON.stringify(hb.bandSamples))
   }
-  if (hb.bandPins !== 1) errors.push('pin boundary: hysteresis band should keep pin=1, got ' + String(hb.bandPins) + ' (board top ' + String(hb.bandDelta) + 'px below scrollport)')
-  if (hb.releasedPins !== 0) errors.push('pin boundary: scrolling back past release should unpin, got ' + String(hb.releasedPins) + ' (board top ' + String(hb.releaseDelta) + 'px below scrollport)')
-  notes.push('pin hysteresis: jitter inside the release band keeps overlay stable (no flicker); scrolling well back releases it')
+  if (hb.bandPins !== 1) errors.push('pin hysteresis: pinned overlay should stay at 1 in the 60–80% band, got ' + String(hb.bandPins) + ' (covered=' + String(hb.bandCovered) + ')')
+  if (!(hb.bandCovered >= 0.6)) errors.push('pin hysteresis: band test ended below the 60% release threshold, covered=' + String(hb.bandCovered))
+  if (hb.releasePins !== 0) errors.push('pin hysteresis: scrolled back to 52% hidden should release the overlay, got pins=' + String(hb.releasePins) + ' (covered=' + String(hb.releaseCovered) + ')')
+  if (!(hb.releaseCovered <= 0.6)) errors.push('pin hysteresis: release test did not land at <=60% hidden, covered=' + String(hb.releaseCovered))
+  if (hb.deadbandPins !== 0) errors.push('80% trigger: 70% hidden after a release must stay unpinned (no re-pin below 80%), got pins=' + String(hb.deadbandPins) + ' (covered=' + String(hb.deadbandCovered) + ')')
+  if (hb.repinPins !== 1) errors.push('80% trigger: scrolling to 90% hidden should pin again, got pins=' + String(hb.repinPins) + ' (covered=' + String(hb.repinCovered) + ')')
+  if (hb.releasedPins !== 0) errors.push('pin boundary: scrolling back to the top should unpin, got ' + String(hb.releasedPins) + ' (covered=' + String(hb.finalUpCovered) + ')')
+  notes.push('pin trigger = 80% covered (74% hidden stays unpinned; 88% pins); hysteresis keeps pin from 88% down to 60% (no flicker), releases at 52%, stays unpinned at 70%, re-pins at 90%')
   // --- right-sidebar tab open suppresses chat floating overlay by default -----
   const sup = pin.sidebarSuppressed || {}
   if (sup.pinCount !== 0 || sup.miniCount !== 0) errors.push('sidebar open: the chat floating overlay/mini must stay closed while the right-sidebar 数独 editor is active, got pin=' + String(sup.pinCount) + ' mini=' + String(sup.miniCount))

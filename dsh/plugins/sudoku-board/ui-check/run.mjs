@@ -1044,7 +1044,10 @@ async function runPinTest(cdp, { spec, width }) {
     };
     const scRect0 = sc.getBoundingClientRect();
     const boardTopInContent = latestBoard.getBoundingClientRect().top - scRect0.top + sc.scrollTop;
-    const scrollPast = () => { sc.scrollTop = boardTopInContent + 90 };
+    const boardHeight = latestBoard.getBoundingClientRect().height || 400;
+    // The overlay only appears once 80%+ of the board is hidden above the scrollport top;
+    // scroll well past that (90%) so later toolbar/meta height changes cannot drop it below 80%.
+    const scrollPast = () => { sc.scrollTop = boardTopInContent + Math.ceil(boardHeight * 0.9) };
     scrollPast();
     await sleep(240);
     const scrollAtPast = sc.scrollTop;
@@ -1332,6 +1335,68 @@ async function runPinTest(cdp, { spec, width }) {
       actions: expandedAfterDragPin ? expandedAfterDragPin.querySelectorAll('[data-sb-pin-action]').length : 0,
       latestVisibility: getComputedStyle(latestBoard).visibility,
     };
+    // --- pinned 多选: a real click focuses the overlay button (body portal, outside the card
+    // figure); the card's blur handler must NOT clear the selection / hide the pinned toolbar. ---
+    const pinMultiProbe = await (async () => {
+      const pinEl = document.querySelector('[data-sb-pin]');
+      if (!pinEl) return { error: 'no pinned overlay' };
+      const cellBtn = pinEl.querySelector('[data-cell="r5c1"]');
+      if (cellBtn) cellBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(190);
+      const focusInfo = () => ({
+        inPin: Boolean(document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-sb-pin]')),
+        inCard: Boolean(document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-sb-card]')),
+        tag: document.activeElement ? String(document.activeElement.tagName || '') : '',
+      });
+      const before = {
+        toolbar: pinEl.querySelectorAll('[data-sb-toolbar]').length,
+        selected: pinEl.querySelectorAll('[data-sb-selection]').length,
+        focus: focusInfo(),
+      };
+      const multiBtn = pinEl.querySelector('[data-sb-multi-toggle]');
+      if (!multiBtn) return { error: 'no pinned 多选 toggle', before };
+      // Real browsers focus a clicked button: moving focus from the card figure to this
+      // portal button fires blur(relatedTarget=button) on the figure.
+      multiBtn.focus();
+      await sleep(90);
+      const afterFocusMove = { toolbar: pinEl.querySelectorAll('[data-sb-toolbar]').length, selected: pinEl.querySelectorAll('[data-sb-selection]').length, focus: focusInfo() };
+      multiBtn.click();
+      await sleep(220);
+      const selEl = pinEl.querySelector('[data-sb-selected]');
+      const afterToggle = {
+        pressed: multiBtn.getAttribute('aria-pressed'),
+        multi: selEl ? selEl.getAttribute('data-sb-multi-selection') : null,
+        toolbar: pinEl.querySelectorAll('[data-sb-toolbar]').length,
+        selected: pinEl.querySelectorAll('[data-sb-selection]').length,
+        selectedText: selEl ? selEl.textContent : '',
+        selectedAttr: selEl ? selEl.getAttribute('data-sb-selected') : null,
+        pinCount: document.querySelectorAll('[data-sb-pin]').length,
+        focus: focusInfo(),
+        pinFeedback: (pinEl.querySelector('[data-sb-pin-feedback]') || {}).textContent || '',
+        cardToolbar: latest.querySelectorAll('[data-sb-toolbar]').length,
+      };
+      // Still in multi mode: clicking a second cell adds it; toolbar must stay.
+      const cell2 = pinEl.querySelector('[data-cell="r1c2"]');
+      if (cell2) cell2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(220);
+      const afterSecond = {
+        toolbar: pinEl.querySelectorAll('[data-sb-toolbar]').length,
+        selected: pinEl.querySelectorAll('[data-sb-selection]').length,
+        selectedCells: [...pinEl.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort(),
+        pressed: (pinEl.querySelector('[data-sb-multi-toggle]') || {}).getAttribute ? pinEl.querySelector('[data-sb-multi-toggle]').getAttribute('aria-pressed') : null,
+        pinCount: document.querySelectorAll('[data-sb-pin]').length,
+        focus: focusInfo(),
+      };
+      // Escape exits multi + selection and closes the pinned toolbar (handler behavior intact).
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      await sleep(220);
+      const afterEscape = {
+        toolbar: pinEl.querySelectorAll('[data-sb-toolbar]').length,
+        selected: pinEl.querySelectorAll('[data-sb-selection]').length,
+        pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      };
+      return { before, afterFocusMove, afterToggle, afterSecond, afterEscape };
+    })();
     // scroll back once more: final unpin; the card keeps the edits
     sc.scrollTop = 0;
     await sleep(240);
@@ -1343,25 +1408,48 @@ async function runPinTest(cdp, { spec, width }) {
       cardCandidate: Boolean(latest.querySelector('[data-sb-candidate="r5c1:4"]')),
       cardEditedBadge: latest.querySelectorAll('[data-sb-edited]').length,
     };
-    // --- hysteresis: jitter around the trigger must not flicker the overlay --
-    sc.scrollTop = boardTopInContent + 20;
-    await sleep(220);
-    const hystSamples = [document.querySelectorAll('[data-sb-pin]').length];
-    const stamp = async (offset) => {
-      sc.scrollTop = boardTopInContent - offset;
-      await sleep(70);
-      hystSamples.push(document.querySelectorAll('[data-sb-pin]').length);
+    // --- 80% coverage trigger + hysteresis: below 80% no pin; pinned persists until hidden < 60% --
+    const coveredNow = () => {
+      const sr = sc.getBoundingClientRect();
+      const br = latestBoard.getBoundingClientRect();
+      return Math.round(((sr.top - br.top) / Math.max(1, br.height || 1)) * 1000) / 1000;
     };
-    await stamp(48); await stamp(52); await stamp(44);
-    await sleep(300);
+    // Measure the board's current content offset every time (meta rows can grow after edits).
+    const topInContentNow = () => {
+      const sr = sc.getBoundingClientRect();
+      const br = latestBoard.getBoundingClientRect();
+      return br.top - sr.top + sc.scrollTop;
+    };
+    const setCovered = async (ratio) => {
+      sc.scrollTop = Math.max(0, topInContentNow() + Math.round(boardHeight * ratio));
+      await sleep(280);
+      return { pins: document.querySelectorAll('[data-sb-pin]').length, covered: coveredNow() };
+    };
+    const belowTrigger = await setCovered(0.74);       // 74% hidden: must NOT pin
+    const entered = await setCovered(0.88);            // 88% hidden: pin
+    const bandSamples = [];
+    for (const ratio of [0.78, 0.7, 0.66, 0.62]) {    // 60–80% hidden while pinned: stay pinned, no flicker
+      bandSamples.push(await setCovered(ratio));
+    }
+    await sleep(160);
     const bandPins = document.querySelectorAll('[data-sb-pin]').length;
-    const bandSamples = hystSamples.slice();
-    const bandDelta = Math.round((latestBoard.getBoundingClientRect().top - sc.getBoundingClientRect().top) * 100) / 100;
+    const bandCovered = coveredNow();
+    const released = await setCovered(0.52);           // 52% hidden (< 60%): release
+    const deadband = await setCovered(0.7);            // 70% hidden after release: stays unpinned (no re-pin below 80%)
+    const repinCoverage = await setCovered(0.9);       // 90% hidden: pin again
     sc.scrollTop = 0;
-    await sleep(220);
+    await sleep(240);
     const releasedPins = document.querySelectorAll('[data-sb-pin]').length;
-    const releaseDelta = Math.round((latestBoard.getBoundingClientRect().top - sc.getBoundingClientRect().top) * 100) / 100;
-    const pinBoundary = { enterPins: hystSamples[0], bandPins, bandSamples, bandDelta, releasedPins, releaseDelta };
+    const releaseCovered = coveredNow();
+    const pinBoundary = {
+      belowTriggerPins: belowTrigger.pins, belowTriggerCovered: belowTrigger.covered,
+      enterPins: entered.pins, enterCovered: entered.covered,
+      bandPins, bandCovered, bandSamples,
+      releasePins: released.pins, releaseCovered: released.covered,
+      deadbandPins: deadband.pins, deadbandCovered: deadband.covered,
+      repinPins: repinCoverage.pins, repinCovered: repinCoverage.covered,
+      releasedPins, finalUpCovered: releaseCovered,
+    };
     sc.scrollTop = 0;
     await sleep(160);
     // --- right-sidebar open → chat floating overlay is suppressed by default ---
@@ -1387,7 +1475,7 @@ async function runPinTest(cdp, { spec, width }) {
     };
     sc.scrollTop = 0;
     await sleep(140);
-    return { cards: cardEls.length, baseline, pinned, collapsed, dragMini, expandedFromMini, panelDragged, zoomIn, zoomOut, zoomWheelIn, zoomWheelOut, editStart, editCandidate, editRecord, afterUp, afterRepin, afterButtonDrag, collapsedAfterDrag, expandedAfterDrag, afterBack, pinBoundary, sidebarSuppressed, sidebarResumed, width: window.innerWidth, height: window.innerHeight, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
+    return { cards: cardEls.length, baseline, pinned, collapsed, dragMini, expandedFromMini, panelDragged, zoomIn, zoomOut, zoomWheelIn, zoomWheelOut, editStart, editCandidate, editRecord, afterUp, afterRepin, afterButtonDrag, collapsedAfterDrag, expandedAfterDrag, pinMultiProbe, afterBack, pinBoundary, sidebarSuppressed, sidebarResumed, width: window.innerWidth, height: window.innerHeight, errors: Array.isArray(window.__errors) ? window.__errors.slice() : [] };
   })()`)
   const cdpErrors = cdp.errorEvents.slice(mark).map((e) => e.source + ': ' + e.text)
   const outWidth = out && out.width
@@ -1451,7 +1539,8 @@ async function runPinDesktopTest(cdp, { spec, width }) {
     };
     const scRect0 = sc.getBoundingClientRect();
     const boardTopInContent = latestBoard.getBoundingClientRect().top - scRect0.top + sc.scrollTop;
-    const scrollPast = () => { sc.scrollTop = boardTopInContent + 90 };
+    const boardHeight = latestBoard.getBoundingClientRect().height || 400;
+    const scrollPast = () => { sc.scrollTop = boardTopInContent + Math.ceil(boardHeight * 0.9) };
     scrollPast();
     await sleep(260);
     const pinEl = document.querySelector('[data-sb-pin]');
