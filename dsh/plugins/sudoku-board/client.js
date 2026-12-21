@@ -770,6 +770,50 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Bi-local candidates ("双值格" / bi-local / 双位): for each digit 1–9 and each
+     * unit (row, column, 3×3 box in classic; row, column, same-colour group in
+     * chaos), if the digit has candidates in EXACTLY two cells of that unit, both
+     * `cell:digit` candidate placements are bi-local (conjugate pair endpoints).
+     * Returns a Set of `rNcM:digit` strings. Pure view projection; never mutates.
+     */
+    function biLocalKeysForModel(model) {
+      const out = new Set()
+      const cands = model && model.candidates
+      const values = model && model.values
+      if (!cands || typeof cands.get !== 'function' || !values || typeof values.has !== 'function') return out
+      const mark = (unit, digit) => {
+        const hits = []
+        for (const cell of unit) {
+          if (values.has(cell)) continue
+          const list = cands.get(cell)
+          if (Array.isArray(list) && list.indexOf(digit) >= 0) hits.push(cell)
+        }
+        if (hits.length === 2) for (const cell of hits) out.add(cell + ':' + digit)
+      }
+      const rows = []
+      const cols = []
+      for (let r = 0; r < 9; r += 1) { const row = []; for (let c = 0; c < 9; c += 1) row.push(cellKey(r, c)); rows.push(row) }
+      for (let c = 0; c < 9; c += 1) { const col = []; for (let r = 0; r < 9; r += 1) col.push(cellKey(r, c)); cols.push(col) }
+      const units = rows.concat(cols)
+      if (model.variant === 'classic') {
+        for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) units.push(boxCellsOf(cellKey(br * 3, bc * 3)))
+      } else {
+        // Chaos: a "region/block" is a complete same-colour group (same convention as linkRelation).
+        const groups = new Map()
+        const fills = Array.isArray(model.fills) ? model.fills : []
+        for (let i = 0; i < 81; i += 1) {
+          const fill = fills[i]
+          if (fill === null || fill === undefined || fill === '') continue
+          if (!groups.has(fill)) groups.set(fill, [])
+          groups.get(fill).push(cellKey(Math.floor(i / 9), i % 9))
+        }
+        for (const group of groups.values()) if (group.length >= 2) units.push(group)
+      }
+      for (let d = 1; d <= 9; d += 1) for (const unit of units) mark(unit, d)
+      return out
+    }
+
+    /**
      * Relation between two candidate endpoints:
      * - same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
      * - two cells, same digit: conjugate pair in a shared unit → strong; peers → weak.
@@ -788,7 +832,7 @@ window.__ModuleLoader__.load({
         const count = (editor.candidates[f.cell] || []).length
         return { strong: count === 2, weak: true, kind: count === 2 ? 'strong' : 'weak', sameCell: true, positions: count, candidateCount: count }
       }
-      if (f.digit !== t.digit) return { error: '不同格的链只能连接相同数字的候选（同格双值格可连强链）' }
+      if (f.digit !== t.digit) return { error: '不同格的链只能连接相同数字的候选（同格恰 2 个候选时可连强链）' }
       const ia = cellIndexOf(f.cell)
       const ib = cellIndexOf(t.cell)
       const ra = Math.floor(ia / 9)
@@ -834,7 +878,7 @@ window.__ModuleLoader__.load({
       if (want === 'strong' && !relation.strong) {
         return {
           error: relation.sameCell
-            ? '按当前候选不是强链：同一格需恰好 2 个候选（双值格），这格有 ' + String(relation.candidateCount) + ' 个候选；可改画弱链'
+            ? '按当前候选不是强链：同一格需恰好 2 个候选（同格 2 候选），这格有 ' + String(relation.candidateCount) + ' 个候选；可改画弱链'
             : '按当前候选不是强链：该数字在共享行/列/宫中有 ' + String(relation.positions) + ' 个候选位置（需恰好 2 个）；可改画弱链',
         }
       }
@@ -1623,6 +1667,13 @@ window.__ModuleLoader__.load({
         })
       }
 
+      // 双值格 (bi-local) highlight: the same digit appears in EXACTLY two candidate
+      // cells of a row / column / 3×3 box (chaos: same-colour group). Each such
+      // candidate placement gets a white background box behind its glyph (dark ink,
+      // readable in both themes); the cell itself is not filled.
+      const hlBi = opts.highlightDigit === 'bilocal'
+      const biLocalSet = hlBi ? biLocalKeysForModel(model) : null
+
       // clickable cell fills
       for (let r = 0; r < 9; r += 1) {
         for (let c = 0; c < 9; c += 1) {
@@ -1706,9 +1757,20 @@ window.__ModuleLoader__.load({
           const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
           const colored = colorName && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
           const hlMatch = hlDigit === digit || hlXYCells.has(key)
-          const fill = hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
-          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || colored ? 800 : 700, fill }
+          const biLocal = Boolean(biLocalSet && biLocalSet.has(key + ':' + digit))
+          const fill = hlMatch ? theme.accent : biLocal ? (colored ? CAND_COLOR_INKS[colorName][0] : '#16202c') : colored ? colored[dark ? 1 : 0] : ink.candidate
+          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || colored || biLocal ? 800 : 700, fill }
           if (colored) { textProps['data-sb-cand-color'] = colorName }
+          if (biLocal) {
+            // White background square behind this bi-local candidate digit.
+            const boxSize = Math.max(13, Math.min(slotW - 1.5, 22))
+            textProps['data-sb-bilocal'] = key + ':' + digit
+            overlay.push(h('rect', {
+              key: 'bilocalbox:' + key + ':' + digit, 'data-sb-bilocal-box': key + ':' + digit,
+              x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
+              rx: Math.min(5, boxSize * 0.27), fill: '#ffffff', stroke: dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)', strokeWidth: 1.1,
+            }))
+          }
           overlay.push(h('text', textProps, String(digit)))
           if (candHit) {
             // Full 1/3-cell quadrant per candidate: maximal touch target without overlap (one slot each).
@@ -1886,8 +1948,10 @@ window.__ModuleLoader__.load({
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
       const classic = Boolean(props.classic)
-      // One shared highlight state: 0 = off, 1..9 = highlight that digit, 'xy' = bivalue cells.
-      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
+      // One shared highlight state: 0 = off, 1..9 = highlight that digit,
+      // 'xy' = bivalent/bivalue cells (exactly 2 candidates), 'bilocal' = 双值格
+      // (same digit exactly 2 candidate cells in a row/column/box).
+      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : props.highlightDigit === 'bilocal' ? 'bilocal' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
       const linkFrom = props.linkFrom || null
@@ -1951,7 +2015,7 @@ window.__ModuleLoader__.load({
       }, resetArmed ? '再点一次恢复' : '恢复原盘')
 
       const optionBase = Object.assign({}, PILL, sidebar
-        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '14px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
+        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
         : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)' })
       const option = (label, key, active, disabled, onClick, title) => h('button', {
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, 'aria-pressed': active === undefined ? undefined : Boolean(active),
@@ -1992,16 +2056,16 @@ window.__ModuleLoader__.load({
       } else if (mode === 'link') {
         const kindLabel = linkKind === 'strong' ? '强链' : linkKind === 'weak' ? '弱链' : '自动'
         options = [
-          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝）：同格双值格的 2 个候选，或同数字在共享行/列/宫中恰好 2 个位置'),
+          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝）：同格只有 2 个候选的格，或同数字在共享行/列/宫中恰好 2 个位置'),
           option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙）：同格任意两个候选，或同数字互为 peer'),
-          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：双值格/共轭 → 强链；同格/互见 → 弱链'),
+          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
           clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()),
         ]
         note = linkFrom
           ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
           : linkKind === 'auto'
-            ? '链：点两个候选；自动=双值格/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)'
-            : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：双值格或同数字共轭）' : '（虚线橙：同格或同数字互见）')
+            ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)'
+            : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）')
       } else if (mode === 'candcolor') {
         options = colorOptions.map((entry) => {
           const on = candBrush === entry.name
@@ -2021,13 +2085,16 @@ window.__ModuleLoader__.load({
           const d = i + 1
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
         })
-        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（双值格 / XY）；再点取消（快捷键 X）'))
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）'))
+        options.push(option('双值', 'highlight:bilocal', highlightDigit === 'bilocal', false, () => onHighlight('bilocal'), '双值格（双位）：同一数字在行/列/宫恰好只有 2 格候选（共轭对）；给这两个候选数字加白色背景方框；再点取消（快捷键 B）'))
         options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
         note = highlightDigit === 'xy'
-          ? 'XY：高亮所有候选数只剩两个的格子（双值格）；再点 XY 或清除取消；点已填数字格会切到该数字高亮'
-          : highlightDigit
-            ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字、点空格或清除取消'
-            : '高亮：点 1–9 高亮该数字；XY 高亮候选数只剩两个的格子；点已填数字的格 = 点对应数字的高亮按钮（共用一个状态）；清除/0 取消'
+          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮'
+          : highlightDigit === 'bilocal'
+            ? '双值格：同一数字在行/列/宫恰好只有 2 格候选 → 两个候选数字加白色背景方框；再点双值或清除取消；点已填数字格切到该数字高亮'
+            : highlightDigit
+              ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消'
+              : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；双值 标注同一数字在行/列/宫恰好两格候选（白色背景方框；快捷键 B）；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -2381,14 +2448,24 @@ window.__ModuleLoader__.load({
       const selectedEntry = selected ? displayModel.values.get(selected) : null
       const selectedValueDigit = selectedEntry ? Number(selectedEntry.digit) : 0
       const autoHlSigRef = React.useRef('')
+      const patternHighlight = (prev) => (prev === 'xy' || prev === 'bilocal' ? prev : 0)
       React.useEffect(() => {
         const sig = (selected || '') + ':' + String(selectedValueDigit || 0)
         if (autoHlSigRef.current === sig) return
+        const prevSig = autoHlSigRef.current
         autoHlSigRef.current = sig
-        // Selection moved to another cell, or the selected cell's placed digit
-        // changed (fill/clear/undo): a filled cell sets its digit; an empty cell
-        // clears a digit highlight but keeps the XY (bivalue) pattern view alive.
-        setHighlightDigit((prev) => (selectedValueDigit ? selectedValueDigit : prev === 'xy' ? 'xy' : 0))
+        // Explicit digit-focus switches only:
+        //  - selecting a filled cell sets its digit (handled here and in selectCell);
+        //  - filling a cell sets the filled digit;
+        //  - clearing a filled selected cell / undo drops the digit focus (pattern views stay).
+        // Selecting an EMPTY cell (single or multi) and Escape/deselect never clear the
+        // highlight: it is sticky until another explicit highlight/fill/filled-cell/清除/0.
+        if (selectedValueDigit) { setHighlightDigit(selectedValueDigit); return }
+        if (selected) {
+          const prevCell = prevSig.split(':')[0]
+          const prevDigit = Number(prevSig.split(':')[1]) || 0
+          if (prevCell === selected && prevDigit !== 0) setHighlightDigit((prev) => patternHighlight(prev))
+        }
       }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
       const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
@@ -2785,16 +2862,8 @@ window.__ModuleLoader__.load({
         clearSelection()
       }
 
-      // Shared highlight follows the effective selected cell: a filled last-selected
-      // cell sets its digit, an empty one clears it.
-      const highlightForCells = (cells) => {
-        const last = cells && cells.length ? cells[cells.length - 1] : null
-        const entry = last ? displayModel.values.get(last) : null
-        if (entry) return Number(entry.digit)
-        // XY is a pattern view (bivalue cells), so selecting empty cells keeps it on.
-        return highlightDigit === 'xy' ? 'xy' : 0
-      }
-      const clearHighlightUnlessXY = () => setHighlightDigit((prev) => (prev === 'xy' ? 'xy' : 0))
+      // Sticky highlight: selection handlers never clear it on empty cells; see the
+      // autoHl effect above and selectCell's explicit filled-cell switch.
 
       // Unified selection: plain click = single; Ctrl/Cmd+click toggles;
       // Shift+click selects the anchor→clicked rectangle; while multi-select is
@@ -2819,22 +2888,24 @@ window.__ModuleLoader__.load({
             if (!next.length) {
               if (wasMulti) {
                 setSelectionState([], { anchor: null, multi: true })
-                clearHighlightUnlessXY()
                 setFocused(true)
                 setResetArmed(false)
                 focusRoot()
                 if (pin) setPinEditing(true)
                 return
               }
-              clearSelection(); clearHighlightUnlessXY(); if (pin) setPinEditing(false); setResetArmed(false); return
+              clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return
             }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
           multi = wasMulti || next.length > 1
         } else { next = [cell]; anchor = cell; multi = false }
         setSelectionState(next, { anchor, multi })
-        // Same state as clicking the matching 高亮 digit button (or 清除 for empty).
-        setHighlightDigit(highlightForCells(next))
+        // Explicit digit-focus switch: clicking a filled cell (add/toggle/single) focuses
+        // its digit, exactly like clicking the matching 高亮 button. Clicking an empty cell
+        // leaves the current highlight alone (sticky), whether single or multi-select.
+        const clickedEntry = displayModel.values.get(cell)
+        if (clickedEntry) setHighlightDigit(Number(clickedEntry.digit))
         setFocused(true)
         setResetArmed(false)
         focusRoot()
@@ -2873,7 +2944,6 @@ window.__ModuleLoader__.load({
               lastCell = target
               const range = rangeCells(cell, target)
               setSelectionState(range, { anchor: cell, multi: true })
-              setHighlightDigit(highlightForCells(range))
               setFocused(true)
               setResetArmed(false)
               focusRoot()
@@ -2922,7 +2992,8 @@ window.__ModuleLoader__.load({
           const cur = selectedCellsRef.current.slice()
           const next = cur.length === 0 ? [cell] : cur.indexOf(cell) >= 0 ? cur : cur.concat([cell])
           setSelectionState(next, { anchor: cell, multi: true })
-          setHighlightDigit(highlightForCells(next))
+          const pressEntry = displayModel.values.get(cell)
+          if (pressEntry) setHighlightDigit(Number(pressEntry.digit))
           setFocused(true)
           setResetArmed(false)
           focusRoot()
@@ -2946,7 +3017,7 @@ window.__ModuleLoader__.load({
         if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
       const handleHighlight = (digit) => {
-        const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
+        const d = digit === 'xy' ? 'xy' : digit === 'bilocal' ? 'bilocal' : (Number(digit) || 0)
         if (d === 0) {
           setHighlightDigit(0)
           clearSelection()
@@ -3039,6 +3110,10 @@ window.__ModuleLoader__.load({
         const cells = isClassic && action.type !== 'color' ? all.filter((cell) => !isGivenCell(cell)) : all
         if (!cells.length) return
         setLinkFrom(null)
+        if (action.type === 'fill') {
+          const filledDigit = Number(action.digit)
+          if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) setHighlightDigit(filledDigit)
+        }
         setEditor((prev) => pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev)))
         setResetArmed(false)
       }
@@ -3058,6 +3133,8 @@ window.__ModuleLoader__.load({
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
         if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || multiModeRef.current)) {
+          // Escape exits selection/multi (explicit), but keeps the sticky highlight;
+          // use 0 / 清除 (or re-click the active highlight button) to clear it.
           clearSelection()
           setLinkFrom(null)
           if (pin) setPinEditing(false)
@@ -3072,6 +3149,7 @@ window.__ModuleLoader__.load({
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
           if (key.toLowerCase() === 'x') { handleHighlight('xy'); kill(event); return }
+          if (key.toLowerCase() === 'b') { handleHighlight('bilocal'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
           if (clearKey) { handleHighlight(0); kill(event); return }
           return
@@ -3586,7 +3664,7 @@ window.__ModuleLoader__.load({
         normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
       },
     }
   },

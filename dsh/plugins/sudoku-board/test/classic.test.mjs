@@ -237,7 +237,7 @@ assert.equal(paintedTb.find((node) => node.props['data-sb-option'] === 'color:' 
 // classic 高亮: digits 1–9 + clear, view-only, works with/without selection
 const hlCalls = []
 const hlTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 4, onHighlight: (d) => hlCalls.push(d) })
-assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear'])
+assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:bilocal', 'highlight:clear'])
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props['aria-pressed'], true)
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY is not pressed while a digit is highlighted')
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props.disabled, false, 'XY option is enabled without a selected cell')
@@ -247,13 +247,58 @@ assert.equal(xyTb.find((node) => node.props['data-sb-option'] === 'highlight:cle
 assert.ok(xyTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props['aria-pressed'] === false), 'no digit pressed while XY is active')
 assert.ok(hlTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props.disabled === false), 'classic highlight digits work without a selected cell')
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props.onClick()
+hlTb.find((node) => node.props['data-sb-option'] === 'highlight:bilocal').props.onClick()
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.onClick()
-assert.deepEqual(hlCalls, [4, 0])
+assert.deepEqual(hlCalls, [4, 'bilocal', 0], 'highlight options report the digit / bilocal / 0 to clear')
+const biTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 'bilocal', onHighlight: () => {} })
+assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:bilocal').props['aria-pressed'], true, '双值 button pressed when the shared state is bilocal')
+assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY not pressed while 双值 is active')
+assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled while 双值 is active')
+assert.ok(/双值格/.test(textOf(biTb)) && /白色背景方框/.test(textOf(biTb)), '双值 note explains the bi-local rule + white background boxes')
 const hlSvg = walk(T.renderBoardSvg(base, { highlightDigit: 4, theme: T.LIGHT_THEME }))
 const hlValues = hlSvg.filter((node) => node.props && node.props['data-sb-highlight'] === 'value').map((node) => node.props['data-sb-highlight-cell']).sort()
 assert.deepEqual(hlValues, ['r3c5', 'r4c9', 'r7c3'], 'Mefr highlight 4 tints the three placed 4s')
 assert.equal(hlSvg.filter((node) => node.props && node.props['data-sb-highlight-ring']).length, 3, 'each highlighted value gets an accent ring')
 assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node) => node.props && node.props['data-sb-highlight']).length, 0, 'no highlight nodes without highlightDigit')
+// 双值格 (bi-local) classic: row / column / 3×3 box each mark a candidate only when
+// that digit has EXACTLY two candidate cells in the unit; white boxes behind the glyphs.
+{
+  let biEd = T.createEditorState(base)
+  for (const [cell, digit] of [
+    ['r1c2', 2], ['r2c1', 2], // box1 exactly two 2s (row1/row2/col1/col2 each only one) → via box
+    ['r2c1', 7], ['r2c4', 7], // row2 exactly two 7s → via row
+    ['r5c4', 8], ['r8c4', 8], // col4 exactly two 8s → via column
+    ['r1c2', 6], ['r1c4', 6], ['r1c9', 6], // row1 three 6s (one per box/col) → NOT bi-local
+    ['r1c3', 9], ['r2c2', 9], ['r3c1', 9], // box1 three 9s (r1c3/r2c2/r3c1; but r1c3,r2c2 box1; r3c1 box1) → NOT bi-local
+  ]) biEd = T.applyEditorAction(biEd, { type: 'candidate', cell, digit })
+  const biModel = T.editorToModel(base, biEd)
+  const biKeys = [...T.biLocalKeysForModel(biModel)].sort()
+  assert.deepEqual(biKeys, ['r1c2:2', 'r2c1:2', 'r2c1:7', 'r2c4:7', 'r5c4:8', 'r8c4:8'], 'classic bi-local: box (2s), row (7s), column (8s); 3-in-a-row 6s and 3-in-box 9s excluded, got ' + JSON.stringify(biKeys))
+  const biSvg = walk(T.renderBoardSvg(biModel, { highlightDigit: 'bilocal', theme: T.LIGHT_THEME }))
+  const biMarks = biSvg.filter((node) => hasAttr(node, 'data-sb-bilocal')).map((node) => node.props['data-sb-bilocal']).sort()
+  assert.deepEqual(biMarks, biKeys, 'only bi-local candidate glyphs carry data-sb-bilocal')
+  const biBoxes = biSvg.filter((node) => hasAttr(node, 'data-sb-bilocal-box')).map((node) => ({ id: node.props['data-sb-bilocal-box'], fill: node.props.fill })).sort((a, b) => a.id.localeCompare(b.id))
+  assert.deepEqual(biBoxes.map((b) => b.id), biKeys, 'one white box per bi-local candidate')
+  assert.ok(biBoxes.every((b) => b.fill === '#ffffff'), 'bi-local background boxes are white')
+  const biMark = biSvg.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
+  assert.equal(biMark && biMark.props.fill, '#16202c', 'bi-local glyph uses dark ink on the white box (light theme)')
+  assert.equal(biMark && biMark.props.fontWeight, 800, 'bi-local glyph is bold')
+  const biNon = biSvg.find((node) => node.props['data-sb-candidate'] === 'r1c2:6')
+  assert.equal(biNon && hasAttr(biNon, 'data-sb-bilocal'), false, 'r1c2:6 is not marked (three 6s in row1)')
+  assert.equal(biSvg.filter((node) => hasAttr(node, 'data-sb-highlight')).length, 0, '双值 mode does not use digit/XY tint nodes')
+  // candidate colour on a bi-local digit still reads on white: dark variant of the colour ink
+  const biColEd = T.withCandColor(biEd, 'r2c1', 7, 'red')
+  const biColModel = T.editorToModel(base, biColEd)
+  const biColSvg = walk(T.renderBoardSvg(biColModel, { highlightDigit: 'bilocal', candColors: biColEd.candColors, theme: T.LIGHT_THEME }))
+  const biColMark = biColSvg.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
+  assert.equal(biColMark && biColMark.props.fill, T.CAND_COLOR_INKS.red[0], 'bi-local + candColor uses the dark colour ink on the white box')
+  // dark theme keeps the white box and dark glyph ink
+  const biDark = walk(T.renderBoardSvg(biModel, { highlightDigit: 'bilocal', theme: T.DARK_THEME }))
+  const biDarkBox = biDark.find((node) => node.props['data-sb-bilocal-box'] === 'r2c1:7')
+  assert.equal(biDarkBox && biDarkBox.props.fill, '#ffffff', 'dark theme still gives bi-local candidates a white background box')
+  const biDarkMark = biDark.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
+  assert.equal(biDarkMark && biDarkMark.props.fill, '#16202c', 'dark theme bi-local glyph stays dark on the white box')
+}
 
 // ---- classic auto-clean after fill: row/column/3×3 box candidates lose the placed digit ----
 {

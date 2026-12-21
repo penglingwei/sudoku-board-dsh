@@ -2458,7 +2458,8 @@ async function runClassicChecks({ cdp, outDir }) {
   }
 
   // auto-highlight: selecting an already-filled digit (given 5 at r1c1) highlights
-  // every 5 with no tool switch; selecting an empty cell clears it.
+  // every 5 with no tool switch; selecting an EMPTY cell now KEEPS the highlight
+  // (sticky: only another highlight / fill / filled-cell click / 清除/0 changes it).
   const autoHlGiven = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
     return {
@@ -2471,7 +2472,7 @@ async function runClassicChecks({ cdp, outDir }) {
     };
   })()`)
   // Shared highlight state: selecting a filled cell presses the matching 高亮 button
-  // (same state as clicking it); selecting an empty cell clears it (清除 pressed).
+  // (same state as clicking it); selecting an empty cell keeps it (sticky).
   await pressKey('h'); await sleep2(160)
   const autoHlShared = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
@@ -2488,7 +2489,7 @@ async function runClassicChecks({ cdp, outDir }) {
   })()`)
   await pressKey('w'); await sleep2(120)
   await clickCell('r1c2', 'figure'); await sleep2(160)
-  const autoHlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length } })()`)
+  const autoHlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length, selected: (document.querySelector('figure [data-sb-selected]') || {}).textContent || '' } })()`)
   await pressKey('h'); await sleep2(140)
   const autoHlClearedShared = await evalAsync(cdp, `(() => {
     const tb = document.querySelector('figure [data-sb-toolbar]');
@@ -2506,9 +2507,9 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, autoHlGiven.rings === 3 && JSON.stringify(autoHlGiven.digits) === JSON.stringify(['5']), '3 value rings, all highlight nodes digit 5, got ' + JSON.stringify(autoHlGiven))
     classicAssert(errs, autoHlShared.activeTab === 'highlight' && autoHlShared.pressed === 'highlight:5' && autoHlShared.clearDisabled === false, 'after selecting filled r1c1=5, switching to 高亮 must show 5 pressed (shared state = clicking 高亮 5), got ' + JSON.stringify(autoHlShared))
     classicAssert(errs, /高亮数字 5/.test(autoHlShared.note || '') && JSON.stringify(autoHlShared.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && autoHlShared.rings === 3 && JSON.stringify(autoHlShared.digits) === JSON.stringify(['5']), '高亮 toolbar note/values/rings must reflect the shared state 5, got ' + JSON.stringify(autoHlShared))
-    classicAssert(errs, autoHlCleared.highlights === 0 && autoHlCleared.rings === 0, 'selecting empty r1c2 clears the highlight, got ' + JSON.stringify(autoHlCleared))
-    classicAssert(errs, autoHlClearedShared.activeTab === 'highlight' && autoHlClearedShared.pressed === null && autoHlClearedShared.clearDisabled === true, 'selecting empty r1c2 must clear the shared state (no digit pressed, 清除 pressed), got ' + JSON.stringify(autoHlClearedShared))
-    add('classic 自动高亮共用状态: selecting filled r1c1=5 lights 3 fives in 候选 mode and presses 高亮 5 in the 高亮 tab; selecting empty r1c2 clears it (清除 pressed)', errs.length === 0, 'values r1c1/r3c8/r9c6; rings 3; pressed highlight:5 after H; 清除 enabled only while active; cleared on empty', errs)
+    classicAssert(errs, /r1c2/.test(autoHlCleared.selected) && autoHlCleared.highlights === 3 && autoHlCleared.rings === 3, 'selecting empty r1c2 keeps 高亮 5 (sticky: empty selection never clears it), got ' + JSON.stringify(autoHlCleared))
+    classicAssert(errs, autoHlClearedShared.activeTab === 'highlight' && autoHlClearedShared.pressed === 'highlight:5' && autoHlClearedShared.clearDisabled === false, 'selecting empty r1c2 must keep the shared state 5 pressed (and 清除 enabled), got ' + JSON.stringify(autoHlClearedShared))
+    add('classic 自动高亮共用状态: selecting filled r1c1=5 lights 3 fives in 候选 mode and presses 高亮 5 in the 高亮 tab; selecting empty r1c2 keeps it (sticky; 清除/0 clears)', errs.length === 0, 'values r1c1/r3c8/r9c6; rings 3; pressed highlight:5 after H + empty click; 清除 enabled while active', errs)
   }
 
   // click empty r1c2 → candidates, then q → fill 4
@@ -2673,7 +2674,7 @@ async function runClassicChecks({ cdp, outDir }) {
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-colour-highlight-760.png')))
   {
     const errs = []
-    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 11, 'H + 4 switches to 高亮 4 with 11 options (9 digits + XY + 清除), got ' + JSON.stringify(hlInfo))
+    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 12, 'H + 4 switches to 高亮 4 with 12 options (9 digits + XY + 双值 + 清除), got ' + JSON.stringify(hlInfo))
     classicAssert(errs, JSON.stringify(hlInfo.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']), '高亮 4 tints the 4 placed 4s (r1c2 user fill + 3 givens), got ' + JSON.stringify(hlInfo.values))
     classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify(['r2c1']), '高亮 4 tints the r2c1 candidate cell, got ' + JSON.stringify(hlInfo.candidates))
     classicAssert(errs, hlInfo.rings === 4 && JSON.stringify(hlInfo.digits) === JSON.stringify(['4']), '4 value rings, all highlight nodes carry digit 4, got rings=' + hlInfo.rings + ' digits=' + JSON.stringify(hlInfo.digits))
@@ -2691,7 +2692,8 @@ async function runClassicChecks({ cdp, outDir }) {
   }
 
   // Shared highlight state in 高亮 mode: clicking a filled cell is exactly clicking that
-  // digit's 高亮 button; clicking another filled cell moves the pressed button; empty clears.
+  // digit's 高亮 button; clicking another filled cell moves the pressed button; clicking
+  // an empty cell KEEPS the shared state (sticky highlight). 0 clears it.
   await clickCell('r1c2', 'figure'); await sleep2(180)
   const hlByCell4 = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
@@ -2726,9 +2728,11 @@ async function runClassicChecks({ cdp, outDir }) {
     const errs = []
     classicAssert(errs, hlByCell4.pressed === 'highlight:4' && JSON.stringify(hlByCell4.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']) && hlByCell4.rings === 4 && JSON.stringify(hlByCell4.digits) === JSON.stringify(['4']), 'clicking filled r1c2=4 in 高亮 mode must equal clicking 高亮 4 (pressed highlight:4, four 4s, rings 4), got ' + JSON.stringify(hlByCell4))
     classicAssert(errs, hlByCell5.pressed === 'highlight:5' && JSON.stringify(hlByCell5.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && hlByCell5.rings === 3 && JSON.stringify(hlByCell5.digits) === JSON.stringify(['5']), 'clicking filled r1c1=5 must move the shared state to highlight:5 (3 fives, rings 3), got ' + JSON.stringify(hlByCell5))
-    classicAssert(errs, hlByCellEmpty.pressed === null && hlByCellEmpty.clearDisabled === true && hlByCellEmpty.highlights === 0 && hlByCellEmpty.rings === 0, 'clicking empty r2c1 must clear the shared highlight (no digit pressed, 清除 pressed, no nodes), got ' + JSON.stringify(hlByCellEmpty))
-    add('classic 高亮共用状态: in 高亮 mode clicking filled r1c2=4/ r1c1=5 equals clicking 高亮 4/5 (pressed follows), clicking empty r2c1 clears to 清除', errs.length === 0, 'pressed 4→5→none; values 4/5; 清除 enabled only while active; filled-cell click and 高亮 buttons share one state', errs)
+    classicAssert(errs, hlByCellEmpty.pressed === 'highlight:5' && hlByCellEmpty.clearDisabled === false && hlByCellEmpty.highlights === 3 && hlByCellEmpty.rings === 3, 'clicking empty r2c1 must KEEP the shared highlight 5 (sticky: empty selection never clears), got ' + JSON.stringify(hlByCellEmpty))
+    add('classic 高亮共用状态: in 高亮 mode clicking filled r1c2=4/ r1c1=5 equals clicking 高亮 4/5 (pressed follows), clicking empty r2c1 keeps the highlight (sticky; 0/清除 clears)', errs.length === 0, 'pressed 4→5→5 after empty click; values 4/5; 清除 enabled only while active; filled-cell click and 高亮 buttons share one state', errs)
   }
+  // clear the sticky highlight (0) before the link / candcolor sections that count glyph attributes.
+  await pressKey('0'); await sleep2(140)
 
   // 链: candidate-glyph endpoints. r1c4 gets {3,6} (bivalue → auto/strong); r2c1/r2c2/r2c4:4
   // (3 in row2/box1 → weak); r3c1/r3c2:7 (2 in row3/box1 → conjugate strong).
@@ -3101,6 +3105,112 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, xyCleared.highlights === 0 && xyCleared.rings === 0 && xyCleared.clearDisabled === true && xyCleared.activeTab === 'highlight', '0 should clear XY highlight nodes while staying in 高亮 tool, got ' + JSON.stringify(xyCleared))
     add('classic 高亮 XY: 高亮候选数只剩两个的格子（r1c4:{3,6}）— XY pressed、整格 tint+环+候选 accent；选空格保持 XY；点已填 r1c1=5 切到数字 5；再点 XY 回 XY；0 清空', errs.length === 0, 'XY cells [r1c4]; candidates accent; empty selection keeps XY; filled click → 5; XY toggle; 0 clears', errs)
   }
+
+  // 双值格 (bi-local) highlight + sticky highlight (empty clicks / multi-select keep it).
+  // 双值格 = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box
+  // (bi-local / conjugate pair, NOT "cell with 2 candidates" = XY). Each bi-local candidate
+  // digit gets a white background box; only the candidate glyphs are marked.
+  await clickSel('[data-sb-option="highlight:bilocal"]', 'figure'); await sleep2(200)
+  const biProbe = await evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const candidates = {}; const values = new Set();
+    svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
+    svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const parts = el.getAttribute('data-sb-candidate').split(':'); const cell = parts[0]; const d = Number(parts[1]); (candidates[cell] || (candidates[cell] = [])).push(d); });
+    const cellOf = (r, c) => 'r' + (r + 1) + 'c' + (c + 1);
+    const expected = new Set();
+    const mark = (cells, d) => { const hits = cells.filter((cell) => !values.has(cell) && (candidates[cell] || []).indexOf(d) >= 0); if (hits.length === 2) hits.forEach((cell) => expected.add(cell + ':' + d)); };
+    for (let d = 1; d <= 9; d += 1) {
+      for (let r = 0; r < 9; r += 1) mark(Array.from({ length: 9 }, (_, c) => cellOf(r, c)), d);
+      for (let c = 0; c < 9; c += 1) mark(Array.from({ length: 9 }, (_, r) => cellOf(r, c)), d);
+      for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) { const box = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) box.push(cellOf(br * 3 + i, bc * 3 + j)); mark(box, d); }
+    }
+    const expectedList = [...expected].sort();
+    const marks = [...svg.querySelectorAll('[data-sb-bilocal]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight') })).sort((a, b) => a.id.localeCompare(b.id));
+    const boxes = [...svg.querySelectorAll('[data-sb-bilocal-box]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal-box'), fill: el.getAttribute('fill') })).sort((a, b) => a.id.localeCompare(b.id));
+    const allCand = [...svg.querySelectorAll('[data-sb-candidate]')].map((el) => el.getAttribute('data-sb-candidate'));
+    const unmarked = allCand.filter((id) => !expected.has(id));
+    const unmarkedMarked = unmarked.filter((id) => { const el = svg.querySelector('[data-sb-candidate="' + id + '"]'); return Boolean(el && el.hasAttribute('data-sb-bilocal')); });
+    const pressedEl = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null;
+    return {
+      expected: expectedList, marks, boxes, unmarkedCount: unmarked.length, unmarkedMarked,
+      pressed: pressedEl ? pressedEl.getAttribute('data-sb-option') : null,
+      xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      tintNodes: svg.querySelectorAll('[data-sb-highlight]').length,
+    };
+  })()`)
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-bilocal-760.png')))
+  // keyboard B toggles 双值 on/off (in 高亮 mode); 0 clears.
+  await pressKey('b'); await sleep2(160)
+  const biKeyOff = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const svg = document.querySelector('figure svg[data-sb-svg]'); return { pressed: (tb ? tb.querySelector('[data-sb-option="highlight:bilocal"]') : null)?.getAttribute('aria-pressed') || null, marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length } })()`)
+  await pressKey('b'); await sleep2(160)
+  const biKeyOn = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const svg = document.querySelector('figure svg[data-sb-svg]'); return { pressed: (tb ? tb.querySelector('[data-sb-option="highlight:bilocal"]') : null)?.getAttribute('aria-pressed') || null, marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length } })()`)
+  {
+    const errs = []
+    classicAssert(errs, biProbe.expected.length > 0, 'the classic board must have bi-local candidates at this point, got 0')
+    classicAssert(errs, biProbe.pressed === 'highlight:bilocal' && biProbe.xyPressed === 'false' && biProbe.clearDisabled === false, '双值 button pressed + 清除 enabled; XY not pressed, got ' + JSON.stringify({ pressed: biProbe.pressed, xy: biProbe.xyPressed, clear: biProbe.clearDisabled }))
+    classicAssert(errs, JSON.stringify(biProbe.marks.map((m) => m.id)) === JSON.stringify(biProbe.expected), 'marked candidate glyphs must equal same-digit-exactly-two-cells per row/col/3×3-box, got ' + JSON.stringify(biProbe.marks.map((m) => m.id)) + ' expected ' + JSON.stringify(biProbe.expected))
+    classicAssert(errs, biProbe.marks.every((m) => m.fill === '#16202c' && m.weight === '800'), 'bi-local glyphs use dark ink + 800 on white boxes, got ' + JSON.stringify(biProbe.marks.slice(0, 4)))
+    classicAssert(errs, JSON.stringify(biProbe.boxes.map((b) => b.id)) === JSON.stringify(biProbe.expected) && biProbe.boxes.every((b) => b.fill === '#ffffff'), 'one white (#ffffff) background box per bi-local candidate, got ' + JSON.stringify(biProbe.boxes.slice(0, 4)))
+    classicAssert(errs, biProbe.unmarkedCount > 0 && biProbe.unmarkedMarked.length === 0, 'non-bi-local candidates must not be marked, got ' + JSON.stringify(biProbe.unmarkedMarked))
+    classicAssert(errs, biProbe.tintNodes === 0, '双值 mode must not paint digit/XY cell tint nodes, got ' + String(biProbe.tintNodes))
+    classicAssert(errs, /双值格/.test(biProbe.note || '') && /白色背景方框/.test(biProbe.note || ''), '双值 note should explain the bi-local rule + white boxes, got ' + JSON.stringify(biProbe.note))
+    classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks === 0 && biKeyOff.boxes === 0, 'B toggles 双值 off (no marks/boxes), got ' + JSON.stringify(biKeyOff))
+    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks === biProbe.expected.length && biKeyOn.boxes === biProbe.expected.length, 'B toggles 双值 back on (marks/boxes restored), got ' + JSON.stringify(biKeyOn))
+    add('classic 双值格: 同一数字在行/列/宫恰有 2 格候选 → 只给这些候选数字加白色背景方框（不是 XY 的 2 候选格）；B 键开关；0 清', errs.length === 0, biProbe.expected.length + ' bi-local candidates marked with white boxes; non-bi-local untouched; B off/on; no tint nodes', errs)
+  }
+  // Sticky highlight: empty-cell clicks (single or multi) never clear it; only another
+  // highlight / fill / filled-cell click / 清除/0 changes it. Escape exits multi and KEEPS it.
+  const stickyProbe = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fig = () => document.querySelector('figure');
+    const svg = () => fig().querySelector('svg[data-sb-svg]');
+    const clickCell = async (cell) => { const el = fig().querySelector('[data-cell="' + cell + '"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); await sleep(150); };
+    const key = async (k) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: /^[0-9]$/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase(), bubbles: true, cancelable: true })); await sleep(150); };
+    const state = () => { const f = fig(); const b = f.querySelector('[data-sb-multi-toggle]'); const tb = f.querySelector('[data-sb-toolbar]'); const sv = svg(); const pressed = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null; return { multiPressed: b ? b.getAttribute('aria-pressed') : null, selectedCells: [...f.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(), pressedHl: pressed ? pressed.getAttribute('data-sb-option') : null, hlValues: [...sv.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(), hlRings: sv.querySelectorAll('[data-sb-highlight-ring]').length, toolbar: f.querySelectorAll('[data-sb-toolbar]').length }; };
+    const out = {};
+    await key('0'); // clear highlight + selection from the 双值 check
+    await key('4'); // 高亮 4
+    await clickCell('r2c1'); // plain single empty click while 高亮 4 is active → must keep 4
+    out.singleEmpty = state();
+    await key('0');
+    await key('4');
+    const multiBtn = fig().querySelector('[data-sb-multi-toggle]');
+    multiBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    await sleep(150);
+    out.multiOn = state();
+    await clickCell('r2c1');
+    out.addEmpty1 = state();
+    await clickCell('r2c2');
+    out.addEmpty2 = state();
+    await clickCell('r1c1'); // filled 5 → explicit switch to 5
+    out.addFilled = state();
+    await clickCell('r2c1'); // toggle empty r2c1 off → keep 5
+    out.toggleOff = state();
+    await key('Escape'); // exits multi + selection, keeps 5
+    out.escape = state();
+    await key('0'); // explicit clear
+    out.cleared = state();
+    return out;
+  })()`)
+  {
+    const errs = []
+    const sp = stickyProbe || {}
+    const s = (k) => sp[k] || {}
+    const four = ['r1c2', 'r3c5', 'r4c9', 'r7c3']
+    const five = ['r1c1', 'r3c8', 'r9c6']
+    classicAssert(errs, s('singleEmpty').pressedHl === 'highlight:4' && JSON.stringify(s('singleEmpty').hlValues) === JSON.stringify(four) && s('singleEmpty').hlRings === 4 && JSON.stringify(s('singleEmpty').selectedCells) === JSON.stringify(['r2c1']), 'plain click on an EMPTY cell keeps 高亮 4 (sticky; selection moves to r2c1), got ' + JSON.stringify(s('singleEmpty')))
+    classicAssert(errs, s('multiOn').multiPressed === 'true' && s('multiOn').pressedHl === 'highlight:4' && JSON.stringify(s('multiOn').hlValues) === JSON.stringify(four), 'turning 多选 on keeps 高亮 4, got ' + JSON.stringify(s('multiOn')))
+    classicAssert(errs, JSON.stringify(s('addEmpty1').selectedCells) === JSON.stringify(['r2c1']) && s('addEmpty1').multiPressed === 'true' && s('addEmpty1').pressedHl === 'highlight:4' && s('addEmpty1').hlRings === 4, 'multi-select adding an EMPTY cell keeps 高亮 4, got ' + JSON.stringify(s('addEmpty1')))
+    classicAssert(errs, JSON.stringify(s('addEmpty2').selectedCells) === JSON.stringify(['r2c1', 'r2c2']) && s('addEmpty2').pressedHl === 'highlight:4' && JSON.stringify(s('addEmpty2').hlValues) === JSON.stringify(four) && s('addEmpty2').hlRings === 4, 'multi-select adding a second EMPTY cell keeps 高亮 4, got ' + JSON.stringify(s('addEmpty2')))
+    classicAssert(errs, JSON.stringify(s('addFilled').selectedCells) === JSON.stringify(['r1c1', 'r2c1', 'r2c2']) && s('addFilled').pressedHl === 'highlight:5' && JSON.stringify(s('addFilled').hlValues) === JSON.stringify(five) && s('addFilled').hlRings === 3, 'clicking filled r1c1=5 while multi-selecting switches focus to 5, got ' + JSON.stringify(s('addFilled')))
+    classicAssert(errs, JSON.stringify(s('toggleOff').selectedCells) === JSON.stringify(['r1c1', 'r2c2']) && s('toggleOff').pressedHl === 'highlight:5' && s('toggleOff').hlRings === 3, 'toggling an empty cell off keeps 高亮 5, got ' + JSON.stringify(s('toggleOff')))
+    classicAssert(errs, JSON.stringify(s('escape').selectedCells) === JSON.stringify([]) && s('escape').multiPressed === 'false' && s('escape').pressedHl === 'highlight:5' && JSON.stringify(s('escape').hlValues) === JSON.stringify(five), 'Escape exits multi/selection but keeps 高亮 5 (0/清除 clears), got ' + JSON.stringify(s('escape')))
+    classicAssert(errs, s('cleared').pressedHl === null && s('cleared').hlValues.length === 0 && s('cleared').hlRings === 0 && s('cleared').selectedCells.length === 0, '0 clears the sticky highlight + selection, got ' + JSON.stringify(s('cleared')))
+    add('classic 高亮保持: 选空格（单选/多选加选/取消）都不清高亮；点已填 5 切到 5；Escape 只退出多选并保留高亮；0/清除才清', errs.length === 0, 'single empty keeps 4; multi +empty keeps 4; filled r1c1 switches to 5; toggle-off keeps 5; Escape keeps 5; 0 clears', errs)
+  }
+  await pressKey('0'); await sleep2(140)
 
   // two-step reset returns to the givens-only base
   await clickSel('[data-sb-reset]', 'figure')

@@ -1617,7 +1617,7 @@ function checkInteraction(expected, snapshot, interaction) {
     ['w', interaction.modeKeyW, 'candidate', 10],
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
-    ['h', interaction.modeKeyH, 'highlight', 11],
+    ['h', interaction.modeKeyH, 'highlight', 12],
     ['l', interaction.modeKeyL, 'link', 4],
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
   ]
