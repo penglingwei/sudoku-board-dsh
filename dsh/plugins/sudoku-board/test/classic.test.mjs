@@ -335,47 +335,89 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   const biKOff = renderToolbar(null, 'candcolor', editor, { candBrush: 'blue', candColorCount: 0, biLocalActive: false, strongTwoActive: false, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => {} })
   assert.equal(biKOff.find((node) => node.props['data-sb-option'] === 'candcolor:bilocal').props['aria-pressed'], false, '双值 unpressed without white candidate colours')
   assert.equal(biKOff.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, '清除 disabled without candidate colours')
+  // 双值 must not overwrite candidates that already carry another colour: r2c1:7 red is skipped
+  const biSkipPlan = T.biLocalWhitePlan(biModel, { r2c1: { '7': 'red' } })
+  assert.deepEqual(biSkipPlan.skipped, ['r2c1:7'], '双值 skips the already-red bi-local candidate r2c1:7')
+  assert.deepEqual(biSkipPlan.target, ['r1c2:2', 'r2c1:2', 'r2c4:7', 'r5c4:8', 'r8c4:8'], '双值 whites only the uncoloured bi-local candidates (r2c1:7 stays red), got ' + JSON.stringify(biSkipPlan.target))
+  assert.deepEqual(biSkipPlan.whites, [], 'no white candidates yet')
   // 强关系双色着色: strong relations here = bivalue cells r1c2{2,6} & r2c1{2,7} + conjugate pairs
   // (2 in box1 r1c2/r2c1; 7 in row2 r2c1/r2c4; 8 in col4 r5c4/r8c4); 3-in-a-row 6s/9s are not strong.
   const strongPlan = T.strongTwoColorPlan(biModel)
   assert.deepEqual(strongPlan.nodes, ['r1c2:2', 'r1c2:6', 'r2c1:2', 'r2c1:7', 'r2c4:7', 'r5c4:8', 'r8c4:8'], 'classic strong graph: bivalue + conjugate nodes only, got ' + JSON.stringify(strongPlan.nodes))
   assert.deepEqual(Object.fromEntries(strongPlan.colors), {
-    'r1c2:2': 'blue', 'r1c2:6': 'red', 'r2c1:2': 'red', 'r2c1:7': 'blue', 'r2c4:7': 'red', 'r5c4:8': 'blue', 'r8c4:8': 'red',
-  }, 'alternating blue/red along strong edges, got ' + JSON.stringify(Object.fromEntries(strongPlan.colors)))
+    'r1c2:2': 'blue', 'r1c2:6': 'orange', 'r2c1:2': 'orange', 'r2c1:7': 'blue', 'r2c4:7': 'orange', 'r5c4:8': 'blue', 'r8c4:8': 'orange',
+  }, 'default pair blue/orange alternating along strong edges, got ' + JSON.stringify(Object.fromEntries(strongPlan.colors)))
   assert.deepEqual(strongPlan.conflicts, [], 'classic strong graph is bipartite')
   assert.equal(strongPlan.nodes.includes('r1c3:9') || strongPlan.nodes.includes('r2c2:9'), false, 'three 9s in box1 are not a strong relation → not coloured')
+  // start-cell scoping on Mefr: starting at r2c1 (bivalue {2,7}) colours only its component
+  // {r1c2:2,r1c2:6,r2c1:2,r2c1:7,r2c4:7}; r5c4:8/r8c4:8 are a separate component and stay uncoloured.
+  // Roots are r2c1:2 (blue) and r2c1:7; BFS from r2c1:2 re-roots the component.
+  const startMefr = T.strongTwoColorPlan(biModel, ['r2c1'])
+  assert.deepEqual(startMefr.nodes, ['r1c2:2', 'r1c2:6', 'r2c1:2', 'r2c1:7', 'r2c4:7'], 'start r2c1 → only its strong component, got ' + JSON.stringify(startMefr.nodes))
+  assert.deepEqual(startMefr.roots, ['r2c1:2', 'r2c1:7'], 'start cell strong candidates are both roots')
+  assert.deepEqual(Object.fromEntries(startMefr.colors), {
+    'r2c1:2': 'blue', 'r1c2:2': 'orange', 'r1c2:6': 'blue', 'r2c1:7': 'orange', 'r2c4:7': 'blue',
+  }, 'start-scoped BFS re-roots at r2c1:2 (blue), got ' + JSON.stringify(Object.fromEntries(startMefr.colors)))
+  assert.equal(startMefr.nodes.includes('r5c4:8') || startMefr.nodes.includes('r8c4:8'), false, 'other component (8s in col4) is NOT coloured when starting at r2c1')
+  const startCol8 = T.strongTwoColorPlan(biModel, ['r5c4'])
+  assert.deepEqual(startCol8.nodes, ['r5c4:8', 'r8c4:8'], 'start r5c4 → only the col4 conjugate 8 pair')
+  assert.deepEqual(Object.fromEntries(startCol8.colors), { 'r5c4:8': 'blue', 'r8c4:8': 'orange' })
+  const startNine = T.strongTwoColorPlan(biModel, ['r1c3'])
+  assert.deepEqual(startNine.nodes, [], 'start r1c3 (only non-strong candidate 9) → empty network')
+  // custom pair: green + purple
+  const customPair = T.strongTwoColorPlan(biModel, ['r5c4'], { a: 'green', b: 'purple' })
+  assert.deepEqual(Object.fromEntries(customPair.colors), { 'r5c4:8': 'green', 'r8c4:8': 'purple' }, '双色 can use another cool/warm pair (green/purple)')
+  assert.equal(T.isStrongTwoColorActive({ r5c4: { '8': 'green' }, r8c4: { '8': 'purple' } }, biModel, ['r5c4'], { a: 'green', b: 'purple' }), true, 'active follows the chosen pair')
+  assert.equal(T.isStrongTwoColorActive({ r5c4: { '8': 'blue' }, r8c4: { '8': 'orange' } }, biModel, ['r5c4'], { a: 'green', b: 'purple' }), false, 'old blue/orange network is not active after switching pair')
   let strongEd = biEd
   for (const node of strongPlan.nodes) {
     const [cell, digit] = node.split(':')
     strongEd = T.withCandColor(strongEd, cell, Number(digit), strongPlan.colors.get(node))
   }
   const strongModel = T.editorToModel(base, strongEd)
-  assert.equal(T.isStrongTwoColorActive(strongEd.candColors, strongModel), true, 'all strong nodes blue/red → 双色 active')
+  assert.equal(T.isStrongTwoColorActive(strongEd.candColors, strongModel), true, 'all strong nodes blue/orange → 双色 active')
+  assert.equal(T.isStrongTwoColorActive(strongEd.candColors, strongModel, ['r2c1']), true, 'r2c1 network is coloured → active for start r2c1')
   assert.equal(T.isStrongTwoColorActive({}, strongModel), false, 'no candidate colours → 双色 inactive')
+  assert.equal(T.isStrongTwoColorActive(strongEd.candColors, strongModel, ['r1c3']), false, 'start cell without strong candidates → inactive')
   const strongSnap = T.makeSnapshot(base, strongEd, strongModel, 'record')
   assert.equal(strongSnap.stateId, biModel.state.stateId, '强关系双色 is a candidate-colour annotation: stateId unchanged')
-  assert.deepEqual(strongSnap.candColors.r1c2, { '2': 'blue', '6': 'red' }, 'snapshot persists blue/red candidate colours')
+  assert.deepEqual(strongSnap.candColors.r1c2, { '2': 'blue', '6': 'orange' }, 'snapshot persists blue/orange candidate colours')
   const strongRender = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, theme: T.LIGHT_THEME }))
   assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.fill, T.SOFT.blue, 'blue side box fill = SOFT.blue')
-  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT.red, 'red side box fill = SOFT.red')
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT.orange, 'B side box fill = SOFT.orange')
   assert.equal(strongRender.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#16202c', 'strong-blue glyph uses dark ink')
-  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c4:7').props.fill, T.SOFT.red, 'row-2 conjugate 7s alternate red')
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c4:7').props.fill, T.SOFT.orange, 'row-2 conjugate 7s alternate orange')
   assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r1c3:9'), undefined, 'non-strong candidate has no box')
   const strongDark = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, theme: T.DARK_THEME }))
   assert.equal(strongDark.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.fill, T.SOFT_DARK.blue, 'dark theme strong-blue box uses SOFT_DARK.blue')
-  assert.equal(strongDark.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT_DARK.red, 'dark theme strong-red box uses SOFT_DARK.red')
+  assert.equal(strongDark.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT_DARK.orange, 'dark theme strong-orange box uses SOFT_DARK.orange')
   assert.equal(strongDark.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#f8fafc', 'dark theme strong boxes use light ink')
   const strongHl = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, highlightDigit: 2, theme: T.LIGHT_THEME }))
   assert.equal(strongHl.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#16202c', 'highlighted strong-box candidate keeps dark ink')
   assert.equal(strongHl.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.stroke, T.LIGHT_THEME.accent, 'highlight outlines a strong box with the accent border')
   const strongTb = renderToolbar('r2c1', 'candcolor', strongEd, {
     candBrush: 'blue', candColorCount: T.countCandColors(strongEd.candColors), biLocalActive: false, strongTwoActive: true,
-    onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => kCalls.push('two'),
+    twoColors: { a: 'blue', b: 'orange' }, twoSlot: null,
+    onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => kCalls.push('two'), onTwoSlot: () => {},
   })
-  assert.equal(strongTb.find((node) => node.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], true, '双色 pressed when strong nodes are blue/red')
-  assert.ok(/强关系双色/.test(textOf(strongTb)) && /蓝\/红/.test(textOf(strongTb)), '候选色 note explains 强关系双色 blue/red')
+  assert.equal(strongTb.find((node) => node.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], true, '双色 pressed when strong nodes are blue/orange')
+  assert.ok(/强关系双色/.test(textOf(strongTb)) && /蓝/.test(textOf(strongTb)) && /橙/.test(textOf(strongTb)), '候选色 note explains 强关系双色 blue/orange')
+  assert.equal(strongTb.filter((node) => hasAttr(node, 'data-sb-option')).length, 12, 'K options stay 12 (A/B chips are not options)')
+  const strongChips = strongTb.filter((node) => hasAttr(node, 'data-sb-two-slot'))
+  assert.deepEqual(strongChips.map((node) => [node.props['data-sb-two-slot'], node.props['data-sb-two-color']]), [['a', 'blue'], ['b', 'orange']], 'A/B chips default to blue/orange')
+  // custom pair + armed slot: A armed → pressed; green/purple note
+  const pairTb = renderToolbar('r2c1', 'candcolor', strongEd, {
+    candBrush: 'blue', candColorCount: T.countCandColors(strongEd.candColors), biLocalActive: false, strongTwoActive: true,
+    twoColors: { a: 'green', b: 'purple' }, twoSlot: 'a',
+    onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => {}, onTwoSlot: (slot) => kCalls.push('slot:' + slot),
+  })
+  assert.deepEqual(pairTb.filter((node) => hasAttr(node, 'data-sb-two-slot')).map((node) => [node.props['data-sb-two-slot'], node.props['data-sb-two-color']]), [['a', 'green'], ['b', 'purple']], 'A/B chips reflect custom pair green/purple')
+  assert.equal(pairTb.find((node) => node.props['data-sb-two-slot'] === 'a').props['aria-pressed'], true, 'armed A chip is pressed')
+  assert.ok(/绿/.test(textOf(pairTb)) && /紫/.test(textOf(pairTb)), 'note shows the custom pair (绿/紫)')
+  pairTb.find((node) => node.props['data-sb-two-slot'] === 'b').props.onClick()
+  assert.deepEqual(kCalls, ['bilocal', 'slot:b'], 'clicking a chip toggles that colour slot')
   strongTb.find((node) => node.props['data-sb-option'] === 'candcolor:two').props.onClick()
-  assert.deepEqual(kCalls, ['bilocal', 'two'], '双色 button invokes the strong-relation two-colour action')
+  assert.deepEqual(kCalls, ['bilocal', 'slot:b', 'two'], '双色 button invokes the strong-relation two-colour action')
 }
 
 // ---- classic auto-clean after fill: row/column/3×3 box candidates lose the placed digit ----

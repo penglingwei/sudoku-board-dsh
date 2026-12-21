@@ -2920,11 +2920,47 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, biOff.pressed === 'false' && biOff.marks.length === 0 && biOff.boxes.length === 0 && biOff.colored === 0 && biOff.highlights === 0, 'clicking 双值 again removes the white boxes (annotation off), got ' + JSON.stringify({ pressed: biOff.pressed, marks: biOff.marks.length }))
     add('classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / B），与高亮独立；再点取消', errs.length === 0, biExpected.length + ' bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; B off/on; second click off; no tint nodes', errs)
   }
-  // 强关系双色着色 (候选色 K → 双色): strong relations = same-cell exactly-2-candidates
-  // pair + same-digit exactly-2-candidate-cells in a row/column/3×3 box; BFS two-colours
-  // each component blue/red alternating as background-colour boxes in candColors. It is
-  // a candidate-colour annotation, independent from 高亮; conflicts (odd cycle) noted.
-  const strongPlan = await evalAsync(cdp, `(() => {
+  // 双值 must NOT overwrite candidates that already have another candidate colour:
+  // paint the first bi-local candidate blue, click 双值 → only the remaining (uncoloured)
+  // bi-local candidates turn white; the blue one stays blue; 再点双值 removes whites only.
+  const skipId = biExpected[0]
+  const readCand = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
+    const boxes = [...svg.querySelectorAll('[data-sb-cand-box]')].map((el) => ({ id: el.getAttribute('data-sb-cand-box'), color: el.getAttribute('data-sb-cand-box-color'), fill: el.getAttribute('fill') })).sort((a, b) => a.id.localeCompare(b.id));
+    return {
+      boxes, whites: svg.querySelectorAll('[data-sb-cand-color="white"]').length, marks: svg.querySelectorAll('[data-sb-bilocal]').length, colored: svg.querySelectorAll('[data-sb-cand-color]').length,
+      pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:bilocal"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      feedback: fb ? fb.textContent : '', activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+    };
+  })()`)
+  await clickSel('[data-sb-candidate-hit="' + skipId + '"]', 'figure'); await sleep2(180)
+  const skipPainted = await readCand()
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(220)
+  const skipOn = await readCand()
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(200)
+  const skipOff = await readCand()
+  await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(160)
+  const skipCleared = await readCand()
+  {
+    const errs = []
+    const expWhites = biExpected.filter((id) => id !== skipId)
+    classicAssert(errs, skipPainted.boxes.length === 1 && skipPainted.boxes[0].id === skipId && skipPainted.boxes[0].color === 'blue' && skipPainted.boxes[0].fill === '#86c2f6', 'painted ' + skipId + ' blue before 双值, got ' + JSON.stringify(skipPainted.boxes))
+    classicAssert(errs, skipOn.pressed === 'true' && skipOn.whites === expWhites.length && skipOn.marks === expWhites.length && JSON.stringify(skipOn.boxes.map((b) => b.id)) === JSON.stringify([skipId].concat(expWhites).sort()), '双值 whites only the uncoloured bi-local candidates and keeps ' + skipId + ' blue, got ' + JSON.stringify(skipOn.boxes))
+    classicAssert(errs, skipOn.boxes.every((b) => b.id === skipId ? (b.color === 'blue' && b.fill === '#86c2f6') : (b.color === 'white' && b.fill === '#ffffff')), 'skipped candidate stays a blue box; others are white boxes, got ' + JSON.stringify(skipOn.boxes))
+    classicAssert(errs, /保留未覆盖/.test(skipOn.feedback || '') && /1 个/.test(skipOn.feedback || ''), 'feedback says 1 coloured bi-local candidate was kept (保留未覆盖), got ' + JSON.stringify(skipOn.feedback))
+    classicAssert(errs, skipOn.clearDisabled === false && skipOn.colored === biExpected.length, '清除 enabled and all bi-local candidates keep a colour box (blue + white), got ' + JSON.stringify({ clear: skipOn.clearDisabled, colored: skipOn.colored }))
+    classicAssert(errs, skipOff.pressed === 'false' && skipOff.whites === 0 && skipOff.marks === 0 && skipOff.colored === 1 && skipOff.boxes.length === 1 && skipOff.boxes[0].id === skipId && skipOff.boxes[0].color === 'blue', '再点双值 removes only white boxes; the blue candidate stays blue, got ' + JSON.stringify(skipOff.boxes))
+    classicAssert(errs, /已取消/.test(skipOff.feedback || ''), 'feedback announces the white boxes were cancelled, got ' + JSON.stringify(skipOff.feedback))
+    classicAssert(errs, skipCleared.boxes.length === 0 && skipCleared.colored === 0 && skipCleared.clearDisabled === true, '清除 finally removes the remaining blue candidate colour, got ' + JSON.stringify(skipCleared.boxes))
+    add('classic 双值格不覆盖其它候选色: 既有其它色的双值候选保留原色（跳过），只给未着色的双值候选加白框；再点双值只清白框，其它色保留；反馈提示保留未覆盖', errs.length === 0, 'skipped ' + skipId + ' (blue kept), ' + expWhites.length + ' white boxes; off keeps blue; 清除 clears', errs)
+  }
+  // 强关系双色着色 (候选色 K → 双色): start cell(s) are REQUIRED; only the strong
+  // network reachable from the selected start cell(s) is coloured; the two colours are
+  // selectable via A/B chips (default cool blue + warm orange); click a chip then a
+  // swatch. A candidate already coloured with another palette colour inside the network
+  // is overwritten; candidates outside the network are untouched.
+  const strongPlans = await evalAsync(cdp, `(() => {
     const svg = document.querySelector('figure svg[data-sb-svg]');
     const values = new Set(); svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
     const candidates = {}; svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const p = el.getAttribute('data-sb-candidate').split(':'); (candidates[p[0]] || (candidates[p[0]] = [])).push(Number(p[1])); });
@@ -2938,27 +2974,43 @@ async function runClassicChecks({ cdp, outDir }) {
     const addEdge = (a, b) => { if (!a || !b || a === b) return; if (!adj.has(a)) adj.set(a, new Set()); if (!adj.has(b)) adj.set(b, new Set()); adj.get(a).add(b); adj.get(b).add(a); };
     for (let i = 0; i < 81; i += 1) { const cell = cellOf(Math.floor(i / 9), i % 9); if (values.has(cell)) continue; const list = candidates[cell] || []; if (list.length === 2) addEdge(cell + ':' + list[0], cell + ':' + list[1]); }
     for (let d = 1; d <= 9; d += 1) for (const unit of units) { const hits = []; for (const cell of unit) { if (values.has(cell)) continue; if ((candidates[cell] || []).indexOf(d) >= 0) hits.push(cell); } if (hits.length === 2) addEdge(hits[0] + ':' + d, hits[1] + ':' + d); }
-    const colors = {}; const conflicts = []; const seen = {}; const nodes = [...adj.keys()].sort();
-    const other = (c) => (c === 'blue' ? 'red' : 'blue');
-    for (const start of nodes) { if (colors[start]) continue; colors[start] = 'blue'; const q = [start]; for (let qi = 0; qi < q.length; qi += 1) { const cur = q[qi]; for (const nb of [...adj.get(cur)].sort()) { if (!colors[nb]) { colors[nb] = other(colors[cur]); q.push(nb); } else if (colors[nb] === colors[cur]) { const key = cur < nb ? cur + '|' + nb : nb + '|' + cur; if (!seen[key]) { seen[key] = true; conflicts.push(key); } } } } }
-    conflicts.sort();
-    return { nodes, colors, conflicts };
+    const bfs = (startCells, pa, pb) => {
+      const all = [...adj.keys()].sort(); const set = new Set(startCells);
+      const roots = all.filter((id) => set.has(id.split(':')[0]));
+      const colors = {}; const reached = new Set(); const conflicts = []; const seen = {};
+      for (const st of roots) {
+        if (colors[st]) continue;
+        colors[st] = pa; reached.add(st); const q = [st];
+        for (let qi = 0; qi < q.length; qi += 1) { const cur = q[qi]; for (const nb of [...adj.get(cur)].sort()) { if (!colors[nb]) { colors[nb] = colors[cur] === pa ? pb : pa; reached.add(nb); q.push(nb); } else if (colors[nb] === colors[cur]) { const key = cur < nb ? cur + '|' + nb : nb + '|' + cur; if (!seen[key]) { seen[key] = true; conflicts.push(key); } } } }
+      }
+      conflicts.sort();
+      return { nodes: [...reached].sort(), colors, conflicts, roots };
+    };
+    return { r1c4: bfs(['r1c4'], 'blue', 'orange'), r3c1: bfs(['r3c1'], 'blue', 'orange'), both: bfs(['r1c4', 'r3c1'], 'blue', 'orange'), green: bfs(['r1c4'], 'green', 'purple'), allNodes: [...adj.keys()].sort() };
   })()`)
   const cbRead = async () => evalAsync(cdp, `(() => {
-    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
     const boxes = [...svg.querySelectorAll('[data-sb-cand-box]')].map((el) => ({ id: el.getAttribute('data-sb-cand-box'), color: el.getAttribute('data-sb-cand-box-color'), fill: el.getAttribute('fill'), stroke: el.getAttribute('stroke') })).sort((a, b) => a.id.localeCompare(b.id));
     const glyphs = [...svg.querySelectorAll('[data-sb-cand-color]')].map((el) => ({ id: el.getAttribute('data-sb-candidate'), color: el.getAttribute('data-sb-cand-color'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight') })).sort((a, b) => a.id.localeCompare(b.id));
+    const chip = (slot) => { const el = tb ? tb.querySelector('[data-sb-two-slot="' + slot + '"]') : null; return el ? { color: el.getAttribute('data-sb-two-color'), pressed: el.getAttribute('aria-pressed') } : null; };
     return {
       boxes, glyphs, whites: svg.querySelectorAll('[data-sb-bilocal-box]').length, highlights: svg.querySelectorAll('[data-sb-highlight]').length,
       pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:two"]') : null)?.getAttribute('aria-pressed') || null,
       clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
       note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
-      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      feedback: fb ? fb.textContent : '', activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      selected: [...fig.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+      multi: (fig.querySelector('[data-sb-multi-toggle]') || {}).getAttribute ? fig.querySelector('[data-sb-multi-toggle]').getAttribute('aria-pressed') : null,
+      twoA: chip('a'), twoB: chip('b'), optionCount: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
     };
   })()`)
+  const boxFillOf = { blue: '#86c2f6', orange: '#f7b96b', green: '#89d4ac', purple: '#b59bf0' }
+  await pressKey('Escape'); await sleep2(140)
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(200)
+  const cbNoSel = await cbRead()
+  await clickCell('r1c4', 'figure'); await sleep2(160)
   await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(220)
   const cbOn = await cbRead()
-  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-strongcolor-760.png')))
   await pressKey('h'); await sleep2(160)
   await pressKey('4'); await sleep2(200)
   const cbWithHl4 = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { boxes: svg.querySelectorAll('[data-sb-cand-box]').length, hlValues: svg.querySelectorAll('[data-sb-highlight="value"]').length, hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length } })()`)
@@ -2966,25 +3018,66 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickSel('[data-cell="r1c4"]', 'figure'); await sleep2(140)
   await pressKey('k'); await sleep2(160)
   const cbAfterHl = await cbRead()
+  await clickSel('[data-sb-multi-toggle]', 'figure'); await sleep2(140)
+  await clickCell('r3c1', 'figure'); await sleep2(160)
+  const cbMultiPicked = await cbRead()
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(220)
+  const cbBoth = await cbRead()
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-strongcolor-760.png')))
   await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(200)
-  const cbOff = await cbRead()
+  const cbBothOff = await cbRead()
+  await pressKey('Escape'); await sleep2(140)
+  // custom pair: A green / B purple via chips + swatches
+  await clickCell('r1c4', 'figure'); await sleep2(140)
+  await clickSel('[data-sb-two-slot="a"]', 'figure'); await sleep2(140)
+  const cbSlotArmed = await cbRead()
+  await clickSel('[data-sb-option="candcolor:green"]', 'figure'); await sleep2(160)
+  const cbPairA = await cbRead()
+  await clickSel('[data-sb-two-slot="b"]', 'figure'); await sleep2(140)
+  await clickSel('[data-sb-option="candcolor:purple"]', 'figure'); await sleep2(160)
+  const cbPairSet = await cbRead()
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(220)
+  const cbPairOn = await cbRead()
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(200)
+  await clickSel('[data-sb-two-slot="a"]', 'figure'); await sleep2(120)
+  await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(140)
+  await clickSel('[data-sb-two-slot="b"]', 'figure'); await sleep2(120)
+  await clickSel('[data-sb-option="candcolor:orange"]', 'figure'); await sleep2(160)
+  const cbPairReset = await cbRead()
   {
     const errs = []
-    const expColors = strongPlan && strongPlan.colors ? strongPlan.colors : {}
-    const expNodes = strongPlan && strongPlan.nodes ? strongPlan.nodes : []
-    const boxFill = (color) => (color === 'blue' ? '#86c2f6' : '#f09088')
-    classicAssert(errs, expNodes.length > 0, 'the classic board must have strong-relation candidates at this point, got 0')
-    classicAssert(errs, cbOn.activeTab === 'candcolor' && cbOn.pressed === 'true' && cbOn.clearDisabled === false, '候选色 K → 双色 pressed when strong nodes are blue/red; 清除 enabled; got ' + JSON.stringify({ tab: cbOn.activeTab, pressed: cbOn.pressed, clear: cbOn.clearDisabled }))
-    classicAssert(errs, JSON.stringify(cbOn.boxes.map((b) => b.id)) === JSON.stringify(expNodes), '双色 boxes exactly the strong-relation candidates (bivalue + conjugate), got ' + JSON.stringify(cbOn.boxes.map((b) => b.id)) + ' expected ' + JSON.stringify(expNodes))
-    classicAssert(errs, cbOn.boxes.every((b) => b.color === expColors[b.id] && b.fill === boxFill(expColors[b.id])), 'each strong node gets an alternating blue (#86c2f6) / red (#f09088) background box, got ' + JSON.stringify(cbOn.boxes.slice(0, 5)))
-    classicAssert(errs, JSON.stringify(cbOn.glyphs.map((g) => g.id)) === JSON.stringify(expNodes) && cbOn.glyphs.every((g) => g.fill === '#16202c' && g.weight === '800' && g.color === expColors[g.id]), 'strong-coloured glyphs use dark ink #16202c + 800 on their boxes, got ' + JSON.stringify(cbOn.glyphs.slice(0, 4)))
-    classicAssert(errs, cbOn.whites === 0 && cbOn.highlights === 0, '双色 uses candidate-colour boxes only (no white 双值 boxes / no highlight tint nodes), got ' + JSON.stringify({ whites: cbOn.whites, highlights: cbOn.highlights }))
-    classicAssert(errs, /强关系双色/.test(cbOn.note || '') && /蓝/.test(cbOn.note || '') && /红/.test(cbOn.note || ''), '候选色 note explains 强关系双色 blue/red, got ' + JSON.stringify(cbOn.note))
-    classicAssert(errs, (expColors[cbOn.boxes[0] && cbOn.boxes[0].id] || 'blue') && strongPlan.conflicts.length === 0 ? !/奇环/.test(cbOn.note || '') : /奇环/.test(cbOn.note || ''), 'note mentions 奇环 conflict only when the strong graph has an odd cycle, got ' + JSON.stringify({ conflicts: strongPlan.conflicts, note: cbOn.note }))
-    classicAssert(errs, cbWithHl4.boxes === expNodes.length && cbWithHl4.hlValues === 4 && cbWithHl4.hlRings === 4, '高亮 4 tints values while the strong-colour boxes stay (independent from 高亮), got ' + JSON.stringify(cbWithHl4))
-    classicAssert(errs, cbAfterHl.activeTab === 'candcolor' && cbAfterHl.pressed === 'true' && JSON.stringify(cbAfterHl.boxes.map((b) => b.id)) === JSON.stringify(expNodes), 'after 高亮 4 → 0 and back to K the strong-colour boxes remain, got ' + JSON.stringify({ tab: cbAfterHl.activeTab, pressed: cbAfterHl.pressed, boxes: cbAfterHl.boxes.length }))
-    classicAssert(errs, cbOff.pressed === 'false' && cbOff.boxes.length === 0 && cbOff.glyphs.length === 0 && cbOff.clearDisabled === true, 'clicking 双色 again removes the strong-colour boxes (annotation off), got ' + JSON.stringify({ pressed: cbOff.pressed, boxes: cbOff.boxes.length, glyphs: cbOff.glyphs.length, clear: cbOff.clearDisabled }))
-    add('classic 强关系双色: 候选色 K → 双色 — 同格 2 候选 / 同数字共轭对强关系链 BFS 交替蓝/红背景色小方框；与高亮独立；再点取消', errs.length === 0, expNodes.length + ' strong candidates boxed blue/red; independent from 高亮 4; second click off', errs)
+    const planR1 = strongPlans.r1c4
+    const plan3 = strongPlans.r3c1
+    const planBoth = strongPlans.both
+    const planGreen = strongPlans.green
+    classicAssert(errs, planR1.nodes.length > 0 && planR1.nodes.includes('r1c4:3') && planR1.nodes.includes('r1c4:6') && !planR1.nodes.includes('r3c1:7'), 'r1c4 start network = its own strong component only, got ' + JSON.stringify(planR1.nodes))
+    classicAssert(errs, plan3.nodes.length > 0 && plan3.nodes.includes('r3c1:7') && plan3.nodes.includes('r3c2:7') && !plan3.nodes.includes('r1c4:3'), 'r3c1 start network = its own strong component only, got ' + JSON.stringify(plan3.nodes))
+    classicAssert(errs, planBoth.nodes.length === planR1.nodes.length + plan3.nodes.length && planBoth.nodes.length === strongPlans.allNodes.length, 'multi start r1c4+r3c1 covers both components (= all strong nodes here), got ' + JSON.stringify(planBoth.nodes))
+    // no selection → clear feedback, no colouring
+    classicAssert(errs, cbNoSel.activeTab === 'candcolor' && cbNoSel.pressed === 'false' && cbNoSel.boxes.length === 0 && /先选/.test(cbNoSel.feedback || '') && /起始格/.test(cbNoSel.feedback || ''), '双色 without a selected start cell asks to select one and changes nothing, got ' + JSON.stringify({ pressed: cbNoSel.pressed, boxes: cbNoSel.boxes.length, feedback: cbNoSel.feedback }))
+    // start r1c4 → only its component; colours default blue/orange
+    classicAssert(errs, cbOn.activeTab === 'candcolor' && cbOn.pressed === 'true' && cbOn.clearDisabled === false && cbOn.selected.includes('r1c4'), 'start r1c4: 双色 pressed, 清除 enabled, r1c4 selected, got ' + JSON.stringify({ pressed: cbOn.pressed, clear: cbOn.clearDisabled, sel: cbOn.selected }))
+    classicAssert(errs, JSON.stringify(cbOn.boxes.map((b) => b.id)) === JSON.stringify(planR1.nodes), 'start r1c4 colours ONLY its strong network (r3c1/r3c2 stay unboxed), got ' + JSON.stringify(cbOn.boxes.map((b) => b.id)) + ' expected ' + JSON.stringify(planR1.nodes))
+    classicAssert(errs, cbOn.boxes.every((b) => b.color === planR1.colors[b.id] && b.fill === boxFillOf[planR1.colors[b.id]]), 'each network node alternates blue (#86c2f6) / orange (#f7b96b), got ' + JSON.stringify(cbOn.boxes))
+    classicAssert(errs, JSON.stringify(cbOn.glyphs.map((g) => g.id)) === JSON.stringify(planR1.nodes) && cbOn.glyphs.every((g) => g.fill === '#16202c' && g.weight === '800' && g.color === planR1.colors[g.id]), 'strong-coloured glyphs use dark ink #16202c + 800 on their boxes, got ' + JSON.stringify(cbOn.glyphs))
+    classicAssert(errs, cbOn.whites === 0 && cbOn.highlights === 0 && /强关系双色/.test(cbOn.note || '') && /r1c4/.test(cbOn.note || '') && /蓝/.test(cbOn.note || '') && /橙/.test(cbOn.note || '') && /自 r1c4 起始/.test(cbOn.feedback || '') && /蓝 1/.test(cbOn.feedback || '') && /橙 1/.test(cbOn.feedback || ''), 'note/feedback name the start cell + A=蓝/B=橙, got ' + JSON.stringify({ note: cbOn.note, feedback: cbOn.feedback, whites: cbOn.whites, hl: cbOn.highlights }))
+    classicAssert(errs, cbOn.optionCount === 12 && cbOn.twoA && cbOn.twoA.color === 'blue' && cbOn.twoB && cbOn.twoB.color === 'orange', 'K options stay 12; A/B chips show blue/orange, got ' + JSON.stringify({ n: cbOn.optionCount, a: cbOn.twoA, b: cbOn.twoB }))
+    // highlight independence
+    classicAssert(errs, cbWithHl4.boxes === planR1.nodes.length && cbWithHl4.hlValues === 4 && cbWithHl4.hlRings === 4, '高亮 4 tints its 4 values while the strong boxes stay (independent from 高亮), got ' + JSON.stringify(cbWithHl4))
+    classicAssert(errs, cbAfterHl.activeTab === 'candcolor' && cbAfterHl.pressed === 'true' && JSON.stringify(cbAfterHl.boxes.map((b) => b.id)) === JSON.stringify(planR1.nodes) && cbAfterHl.selected.includes('r1c4'), 'after 高亮 4 → 0 and back to K the r1c4 network stays and 双色 pressed, got ' + JSON.stringify({ tab: cbAfterHl.activeTab, pressed: cbAfterHl.pressed, boxes: cbAfterHl.boxes.length, sel: cbAfterHl.selected }))
+    // multi-start: r1c4 already coloured; selecting r3c1 makes the union incomplete → pressed false; clicking colours both networks
+    classicAssert(errs, cbMultiPicked.multi === 'true' && JSON.stringify(cbMultiPicked.selected) === JSON.stringify(['r1c4', 'r3c1']) && cbMultiPicked.pressed === 'false' && cbMultiPicked.boxes.length === planR1.nodes.length, 'adding r3c1 as second start: selection [r1c4,r3c1], 双色 not pressed yet (r3c1 network uncoloured), boxes still 2, got ' + JSON.stringify({ sel: cbMultiPicked.selected, pressed: cbMultiPicked.pressed, boxes: cbMultiPicked.boxes.length }))
+    classicAssert(errs, cbBoth.pressed === 'true' && JSON.stringify(cbBoth.boxes.map((b) => b.id)) === JSON.stringify(planBoth.nodes) && cbBoth.boxes.every((b) => b.color === planBoth.colors[b.id] && b.fill === boxFillOf[planBoth.colors[b.id]]), 'multi start r1c4+r3c1 colours both networks alternately, got ' + JSON.stringify(cbBoth.boxes.map((b) => [b.id, b.color])))
+    classicAssert(errs, /r1c4/.test(cbBoth.note || '') && /r3c1/.test(cbBoth.note || '') && /自 r1c4、r3c1 起始/.test(cbBoth.feedback || '') && /蓝 2/.test(cbBoth.feedback || '') && /橙 2/.test(cbBoth.feedback || ''), 'note/feedback name both start cells + 蓝 2 / 橙 2, got ' + JSON.stringify({ note: cbBoth.note, feedback: cbBoth.feedback }))
+    // second click cancels only the selected start network (both nodes here) → 0 boxes
+    classicAssert(errs, cbBothOff.pressed === 'false' && cbBothOff.boxes.length === 0 && cbBothOff.glyphs.length === 0 && cbBothOff.clearDisabled === true && /已取消/.test(cbBothOff.feedback || ''), '再点双色 cancels the selected network (all 4 boxes gone, 清除 disabled), got ' + JSON.stringify({ pressed: cbBothOff.pressed, boxes: cbBothOff.boxes.length, feedback: cbBothOff.feedback }))
+    // custom pair: arm A → green, arm B → purple; then 双色 uses green/purple
+    classicAssert(errs, cbSlotArmed.twoA && cbSlotArmed.twoA.pressed === 'true' && /双色颜色 A/.test(cbSlotArmed.note || '') && /蓝/.test(cbSlotArmed.note || ''), 'clicking chip A arms it and note asks for the A colour, got ' + JSON.stringify({ a: cbSlotArmed.twoA, note: cbSlotArmed.note }))
+    classicAssert(errs, cbPairA.twoA && cbPairA.twoA.color === 'green' && cbPairA.twoA.pressed === 'false' && cbPairA.twoB.color === 'orange', 'A chip + green swatch sets A=绿 (armed state cleared), B stays orange, got ' + JSON.stringify({ a: cbPairA.twoA, b: cbPairA.twoB }))
+    classicAssert(errs, cbPairSet.twoA.color === 'green' && cbPairSet.twoB.color === 'purple' && cbPairSet.twoB.pressed === 'false', 'B chip + purple swatch sets B=紫, got ' + JSON.stringify({ a: cbPairSet.twoA, b: cbPairSet.twoB }))
+    classicAssert(errs, cbPairOn.pressed === 'true' && JSON.stringify(cbPairOn.boxes.map((b) => b.id)) === JSON.stringify(planGreen.nodes) && cbPairOn.boxes.every((b) => (b.color === 'green' && b.fill === '#89d4ac') || (b.color === 'purple' && b.fill === '#b59bf0')) && /A=绿/.test(cbPairOn.note || '') && /B=紫/.test(cbPairOn.note || '') && /绿 1/.test(cbPairOn.feedback || '') && /紫 1/.test(cbPairOn.feedback || ''), '双色 with A=绿 / B=紫 paints green (#89d4ac) + purple (#b59bf0) boxes, got ' + JSON.stringify({ boxes: cbPairOn.boxes, note: cbPairOn.note, feedback: cbPairOn.feedback }))
+    classicAssert(errs, cbPairReset.twoA.color === 'blue' && cbPairReset.twoB.color === 'orange' && cbPairReset.boxes.length === 0, 'pair reset back to default blue/orange; boxes off, got ' + JSON.stringify({ a: cbPairReset.twoA, b: cbPairReset.twoB, boxes: cbPairReset.boxes.length }))
+    add('classic 强关系双色: 候选色 K → 双色 — 先选起始格（r1c4 / r3c1 / 多选），只涂起始格可达的强关系网；A/B 两色（默认蓝/橙，可点 A/B 再点色块换色）交替背景色小方框；与高亮独立；再点取消', errs.length === 0, 'start r1c4 → ' + planR1.nodes.length + ' boxes only; +r3c1 multi → ' + planBoth.nodes.length + ' boxes; custom green/purple; independent from 高亮 4; off', errs)
   }
   // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
   await pressKey('Escape'); await sleep2(100)

@@ -91,7 +91,7 @@ assert.equal(typeof effects[0], 'function', 'apply registers disposers with ctx.
 effects.forEach((dispose) => dispose())
 
 const T = mod.__test
-const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, isStrongTwoColorActive } = T
+const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, normalizeTwoPair } = T
 const code = JSON.stringify(example)
 
 // --- example spec: normalized model ----------------------------------------
@@ -642,31 +642,82 @@ const biBarOff = walk(renderEditorToolbar({
 assert.equal(biBarOff.find((n) => n.props['data-sb-option'] === 'candcolor:bilocal').props['aria-pressed'], false, '双值 unpressed with no white candidate colour')
 assert.equal(biBarOff.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, '清除 disabled with no candidate colours')
 
+// 双值 must NOT overwrite candidates that already have another candidate colour:
+// biLocalWhitePlan returns white-box targets (uncoloured) and skipped (already coloured).
+const biWhiteClean = biLocalWhitePlan(biModel, {})
+assert.deepEqual(biWhiteClean.keys, biKeys, 'biLocalWhitePlan lists every bi-local candidate')
+assert.deepEqual(biWhiteClean.target, biKeys, 'all uncoloured bi-local candidates are white targets')
+assert.deepEqual(biWhiteClean.skipped, [], 'nothing skipped when there are no other colours')
+assert.deepEqual(biWhiteClean.whites, [], 'no white candidates yet')
+const biWhiteSkip = biLocalWhitePlan(biModel, { r2c1: { '5': 'red' }, r1c1: { '2': 'white' } })
+assert.deepEqual(biWhiteSkip.skipped, ['r2c1:5'], 'a bi-local candidate with another colour (red) is skipped / preserved')
+assert.deepEqual(biWhiteSkip.whites, ['r1c1:2'], 'existing white candidates are reported as whites')
+assert.deepEqual(biWhiteSkip.target, ['r1c1:2', 'r2c1:2', 'r2c2:5'], 'targets = uncoloured + already-white; red r2c1:5 is not overwritten')
+// 双值 toggling off removes whites only; a skipped colour stays
+const biSkipEditor = withCandColor(withCandColor(hlEditor, 'r5c2', 4, 'red'), 'r5c2', 5, 'white')
+assert.equal(countCandColorName(biSkipEditor.candColors, 'white'), 1)
+const biSkipAfter = biLocalWhitePlan(biModel, { r2c1: { '5': 'red' } })
+assert.equal(biSkipAfter.skipped.length, 1)
+
 // 强关系双色着色: strong relations = same-cell exactly-2-candidates pair + same-digit
 // exactly-2-candidate-cells in a row/col/3×3 box. BFS 2-colours each component blue/red
 // alternating; isolated candidates are not coloured; odd cycles surface as conflicts.
 const strongModel = parseSpec(JSON.stringify({
   id: 'StT', title: '强关系双色测试',
-  candidates: { r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 4], r3c3: [7, 8], r4c4: [5, 6, 9], r4c5: [5] },
+  candidates: { r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 4], r3c3: [7, 8], r4c4: [5, 6, 9], r4c5: [5], r6c6: [1, 2, 3] },
 }))
 const strongPlan = strongTwoColorPlan(strongModel)
 assert.deepEqual(strongPlan.nodes, ['r1c1:1', 'r1c1:2', 'r1c2:1', 'r1c2:3', 'r2c1:2', 'r2c1:4', 'r3c3:7', 'r3c3:8', 'r4c4:5', 'r4c5:5'], 'strong graph nodes: bivalue cells + conjugate pairs, got ' + JSON.stringify(strongPlan.nodes))
 assert.deepEqual(Object.fromEntries(strongPlan.colors), {
-  'r1c1:1': 'blue', 'r1c1:2': 'red', 'r1c2:1': 'red', 'r1c2:3': 'blue', 'r2c1:2': 'blue', 'r2c1:4': 'red',
-  'r3c3:7': 'blue', 'r3c3:8': 'red', 'r4c4:5': 'blue', 'r4c5:5': 'red',
-}, 'alternating blue/red along strong relations (same-cell bivalue + conjugate pairs), got ' + JSON.stringify(Object.fromEntries(strongPlan.colors)))
+  'r1c1:1': 'blue', 'r1c1:2': 'orange', 'r1c2:1': 'orange', 'r1c2:3': 'blue', 'r2c1:2': 'blue', 'r2c1:4': 'orange',
+  'r3c3:7': 'blue', 'r3c3:8': 'orange', 'r4c4:5': 'blue', 'r4c5:5': 'orange',
+}, 'default pair = cool blue + warm orange, alternating along strong relations (same-cell bivalue + conjugate pairs), got ' + JSON.stringify(Object.fromEntries(strongPlan.colors)))
+assert.deepEqual(strongPlan.roots, strongPlan.nodes, 'without start cells every strong node is a root')
+// start-cell scoping: only the connected components containing strong candidates of the start cell
+const startPlanA = strongTwoColorPlan(strongModel, ['r1c1'])
+assert.deepEqual(startPlanA.nodes, ['r1c1:1', 'r1c1:2', 'r1c2:1', 'r1c2:3', 'r2c1:2', 'r2c1:4'], 'start r1c1 → only its strong component, got ' + JSON.stringify(startPlanA.nodes))
+assert.deepEqual(startPlanA.roots, ['r1c1:1', 'r1c1:2'], 'start cell strong candidates are the roots')
+assert.deepEqual(Object.fromEntries(startPlanA.colors), {
+  'r1c1:1': 'blue', 'r1c1:2': 'orange', 'r1c2:1': 'orange', 'r1c2:3': 'blue', 'r2c1:2': 'blue', 'r2c1:4': 'orange',
+}, 'start-scoped component alternates from the start roots')
+const startPlanB = strongTwoColorPlan(strongModel, ['r4c4'])
+assert.deepEqual(startPlanB.nodes, ['r4c4:5', 'r4c5:5'], 'start r4c4 → only the r4c4:5/r4c5:5 component (r4c4:6/r4c4:9 stay outside), got ' + JSON.stringify(startPlanB.nodes))
+assert.deepEqual(Object.fromEntries(startPlanB.colors), { 'r4c4:5': 'blue', 'r4c5:5': 'orange' })
+const startPlanNone = strongTwoColorPlan(strongModel, ['r6c6'])
+assert.deepEqual(startPlanNone.nodes, [], 'start cell without strong candidates → empty network')
+assert.deepEqual(startPlanNone.roots, [])
+assert.deepEqual(strongTwoColorPlan(strongModel, []).nodes, [], 'empty start selection → empty network')
+assert.deepEqual(strongTwoColorPlan(strongModel, ['r1c1', 'r4c4']).nodes, ['r1c1:1', 'r1c1:2', 'r1c2:1', 'r1c2:3', 'r2c1:2', 'r2c1:4', 'r4c4:5', 'r4c5:5'], 'multiple start cells → union of their components')
+// custom colour pair (e.g. green + purple) and pair normalization
+const customPlan = strongTwoColorPlan(strongModel, ['r4c4'], { a: 'green', b: 'purple' })
+assert.deepEqual(Object.fromEntries(customPlan.colors), { 'r4c4:5': 'green', 'r4c5:5': 'purple' }, '双色 can use any two palette colours')
+assert.deepEqual(normalizeTwoPair({ a: 'green', b: 'purple' }), { a: 'green', b: 'purple' })
+assert.deepEqual(normalizeTwoPair({ a: 'green', b: 'green' }), T.DEFAULT_TWO_COLORS, 'equal pair falls back to default')
+assert.deepEqual(normalizeTwoPair({ a: 'white', b: 'red' }), T.DEFAULT_TWO_COLORS, 'white is reserved for 双值; pair falls back to default')
+assert.deepEqual(T.DEFAULT_TWO_COLORS, { a: 'blue', b: 'orange' }, 'default pair is cool blue + warm orange')
 assert.deepEqual(strongPlan.conflicts, [], 'this strong graph is bipartite (no same-colour strong edge)')
 assert.equal(strongPlan.nodes.includes('r4c4:6') || strongPlan.nodes.includes('r4c4:9'), false, 'r4c4:6 / r4c4:9 are not in any strong relation (cell has 3 candidates, no conjugate) → not coloured')
 let strongCols = {}
 for (const node of strongPlan.nodes) { const [cell, d] = node.split(':'); if (!strongCols[cell]) strongCols[cell] = {}; strongCols[cell][d] = strongPlan.colors.get(node) }
-assert.equal(isStrongTwoColorActive(strongCols, strongModel), true, 'all strong nodes blue/red → 双色 active')
+assert.equal(isStrongTwoColorActive(strongCols, strongModel), true, 'all strong nodes blue/orange → 双色 active (all components, no start)')
+assert.equal(isStrongTwoColorActive(strongCols, strongModel, ['r1c1']), true, 'start r1c1 network is coloured blue/orange → active')
+assert.equal(isStrongTwoColorActive(strongCols, strongModel, ['r4c4']), true, 'start r4c4 network is coloured blue/orange → active')
+assert.equal(isStrongTwoColorActive(strongCols, strongModel, ['r6c6']), false, 'start cell with no strong candidates → inactive')
+assert.equal(isStrongTwoColorActive(strongCols, strongModel, []), false, 'no start selection → inactive')
 assert.equal(isStrongTwoColorActive({}, strongModel), false, 'no candidate colours → 双色 inactive')
 assert.equal(isStrongTwoColorActive({ r1c1: { '1': 'blue' } }, strongModel), false, 'only some strong nodes coloured → 双色 inactive')
+assert.equal(isStrongTwoColorActive({ r4c4: { '5': 'green' }, r4c5: { '5': 'purple' } }, strongModel, ['r4c4'], { a: 'green', b: 'purple' }), true, 'active check follows the chosen pair')
+assert.equal(isStrongTwoColorActive({ r4c4: { '5': 'blue' }, r4c5: { '5': 'orange' } }, strongModel, ['r4c4'], { a: 'green', b: 'purple' }), false, 'old pair colours are not active after switching pair')
+// start-scoped colouring: only r1c1 component coloured → start r4c4 network still uncoloured → inactive
+let startOnlyCols = {}
+for (const node of startPlanA.nodes) { const [cell, d] = node.split(':'); if (!startOnlyCols[cell]) startOnlyCols[cell] = {}; startOnlyCols[cell][d] = startPlanA.colors.get(node) }
+assert.equal(isStrongTwoColorActive(startOnlyCols, strongModel, ['r1c1']), true, 'r1c1 network coloured → active for r1c1')
+assert.equal(isStrongTwoColorActive(startOnlyCols, strongModel, ['r4c4']), false, 'r4c4 network not coloured → inactive for r4c4')
 const strongSvg = walk(renderBoardSvg(strongModel, { candColors: strongCols, theme: LIGHT_THEME }))
 const strongBlueBox = strongSvg.find((n) => n.props['data-sb-cand-box'] === 'r1c1:1')
 const strongRedBox = strongSvg.find((n) => n.props['data-sb-cand-box'] === 'r1c2:1')
-assert.equal(strongBlueBox && strongBlueBox.props.fill, T.SOFT.blue, 'blue side of the strong component gets a blue background box')
-assert.equal(strongRedBox && strongRedBox.props.fill, T.SOFT.red, 'red side gets a red background box')
+assert.equal(strongBlueBox && strongBlueBox.props.fill, T.SOFT.blue, 'A side (blue) gets a light-blue background box')
+assert.equal(strongRedBox && strongRedBox.props.fill, T.SOFT.orange, 'B side (orange) gets a light-orange background box')
 assert.equal(strongSvg.find((n) => n.props['data-sb-candidate'] === 'r1c1:1').props.fill, '#16202c', 'blue box glyph uses dark ink')
 assert.equal(strongSvg.find((n) => n.props['data-sb-candidate'] === 'r4c4:6').props.fill, T.LIGHT_THEME.candidate, 'unrelated candidate keeps normal ink (no box)')
 // odd cycle (7 strong edges) → BFS still colours, conflicts report exactly the same-colour strong edge
@@ -676,15 +727,18 @@ const conflictModel = parseSpec(JSON.stringify({
 }))
 const conflictPlan = strongTwoColorPlan(conflictModel)
 assert.deepEqual(conflictPlan.conflicts, ['r5c3:6|r5c3:7'], 'odd strong cycle is reported as a same-colour conflict edge, got ' + JSON.stringify(conflictPlan.conflicts))
-assert.equal(conflictPlan.colors.get('r5c3:6'), 'red', 'conflict edge endpoints share a colour')
-assert.equal(conflictPlan.colors.get('r5c3:7'), 'red', 'conflict edge endpoints share a colour')
+assert.equal(conflictPlan.colors.get('r5c3:6'), 'orange', 'conflict edge endpoints share a colour')
+assert.equal(conflictPlan.colors.get('r5c3:7'), 'orange', 'conflict edge endpoints share a colour')
 const conflictBar = walk(renderEditorToolbar({
   editor: withCandColor(hlEditor, 'r5c2', 4, 'blue'), selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 1,
   biLocalActive: false, strongTwoActive: true, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => {},
   edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
-assert.equal(conflictBar.find((n) => n.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], true, '双色 pressed when strong nodes are blue/red')
-assert.ok(/强关系双色/.test(flattenText(conflictBar)) && /蓝\/红/.test(flattenText(conflictBar)), '候选色 note explains 强关系双色 blue/red alternating')
+assert.equal(conflictBar.find((n) => n.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], true, '双色 pressed when strong nodes are blue/orange')
+assert.ok(/强关系双色/.test(flattenText(conflictBar)) && /蓝/.test(flattenText(conflictBar)) && /橙/.test(flattenText(conflictBar)), '候选色 note explains 强关系双色 blue/orange alternating')
+assert.equal(conflictBar.filter((n) => n.props['data-sb-two-slot']).length, 2, 'two A/B colour chips rendered in the info row (not counted as options)')
+assert.deepEqual(conflictBar.filter((n) => n.props['data-sb-two-slot']).map((n) => n.props['data-sb-two-color']), ['blue', 'orange'], 'A/B chips default to blue/orange')
+assert.equal(conflictBar.filter((n) => n.props['data-sb-option']).length, 12, 'K still has 12 options (A/B chips live in the info row)')
 assert.equal(hlNodes.find((n) => n.props['data-sb-candidate'] === 'r5c2:4').props.fill, LIGHT_THEME.accent, 'highlighted candidate uses the accent colour')
 assert.equal(walk(renderBoardSvg(hlModel, { theme: LIGHT_THEME })).filter((n) => has(n, 'data-sb-highlight')).length, 0, 'no highlight nodes when highlightDigit is absent')
 assert.equal(hlModel.state.stateId, editorToModel(model, hlEditor).state.stateId, 'highlight is a view-only state (not part of stateId)')
