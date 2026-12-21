@@ -155,22 +155,34 @@ export function listTechniques(query) {
 /* ------------------------------------------------------------ vibe quote */
 
 /**
- * Parse a vibe selection quote embedded in a user message, e.g.
- *   [r4c8,r5c8@Mefr#369e2254]  or  > [r4c8,r5c8@Mefr#369e2254]
- * Returns { cells, puzzle, stateId, raw } or null. The quote is only parsed —
- * the Host reference file (references/<stateId>.json) remains the source of truth.
+ * Parse a selection reference embedded in a user message. Supported forms:
+ *   [r4c8,r5c8@Mefr#369e2254]                    legacy selection quote
+ *   > [r4c8,r5c8@Mefr#369e2254]                  ... as a markdown blockquote
+ *   @Mefr#369e2254:analyze[r4c8,r5c8]            tag-with-cells inserted by 记录/分析/提示
+ *   @Mefr#369e2254:analyze                       plain tag (no cells; cells = [])
+ * Returns { cells, puzzle, stateId, raw, purpose?, format } or null. Parsing only —
+ * the Host key-state snapshot (snapshots/<stateId>.json) / reference is the source of truth.
  */
 export function parseVibeQuote(text) {
-  const m = /\[\s*([^\]@]+?)\s*@\s*([A-Za-z0-9_]+)\s*#\s*([0-9a-fA-F]{8})\s*\]/.exec(String(text || ''))
-  if (!m) return null
-  const cells = parseCellList(m[1])
-  if (!cells.length) return null
-  return { cells, puzzle: m[2], stateId: m[3].toLowerCase(), raw: m[0] }
+  const src = String(text || '')
+  const m = /\[\s*([^\]@]+?)\s*@\s*([A-Za-z0-9_]+)\s*#\s*([0-9a-fA-F]{8})\s*\]/.exec(src)
+  if (m) {
+    const cells = parseCellList(m[1])
+    if (!cells.length) return null
+    return { cells, puzzle: m[2], stateId: m[3].toLowerCase(), raw: m[0] }
+  }
+  const tag = /@\s*([A-Za-z0-9_]+)\s*#\s*([0-9a-fA-F]{8})\s*:\s*(record|analyze|hint)\s*(?:\[\s*([^\]]*?)\s*\])?/.exec(src)
+  if (!tag) return null
+  const cells = tag[4] ? parseCellList(tag[4]) : []
+  return { cells, puzzle: tag[1], stateId: tag[2].toLowerCase(), raw: tag[0], purpose: tag[3] }
 }
 
-/** Remove selection quotes / markdown quote markers so only the user's own words remain. */
+/** Remove selection quotes / tags with cells / markdown quote markers so only the user's own words remain. */
 export function stripVibeQuotes(text) {
-  return String(text || '').replace(/\[\s*[^\]@]+?\s*@\s*[A-Za-z0-9_]+\s*#\s*[0-9a-fA-F]{8}\s*\]/g, ' ').replace(/^\s*>\s?/gm, '').trim()
+  return String(text || '')
+    .replace(/\[\s*[^\]@]+?\s*@\s*[A-Za-z0-9_]+\s*#\s*[0-9a-fA-F]{8}\s*\]/g, ' ')
+    .replace(/@\s*[A-Za-z0-9_]+\s*#\s*[0-9a-fA-F]{8}\s*:\s*(?:record|analyze|hint)\s*(?:\[[^\]]*\])?/g, ' ')
+    .replace(/^\s*>\s?/gm, '').trim()
 }
 
 /* ----------------------------------------------------------------- board */

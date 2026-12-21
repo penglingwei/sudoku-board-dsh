@@ -294,6 +294,38 @@ async function runFast(sessionId, text, extra = []) {
   assert.equal(entry.rule, 'technique:skyscraper')
 }
 
+// 2b) tag-with-cells + snapshot-only (no reference file): new 记录/分析/提示 protocol
+{
+  const tagState = mkState({ values: { r9c9: 9 }, candidates: fullCandidates({ r8c3: [5], r8c7: [5], r2c3: [5], r3c7: [5], r2c9: [5], r3c2: [5] }, { r9c9: 9 }, [9]) })
+  fs.mkdirSync(path.join(stateDir, 'snapshots'), { recursive: true })
+  fs.writeFileSync(path.join(stateDir, 'snapshots', tagState.stateId + '.json'), JSON.stringify(Object.assign({}, tagState, {
+    purpose: 'analyze', purposes: ['analyze'], ref: '@Tst#' + tagState.stateId + ':analyze', selection: ['r8c3', 'r8c7', 'r2c3', 'r3c7'],
+    candColors: { r1c1: { '9': 'green' } }, // current key snapshot annotations
+    receivedAt: new Date().toISOString(),
+  })))
+  // A stale same-stateId selection reference (older annotations + old selection): the tag path
+  // must use the key snapshot for the board and the tag cells for the selection.
+  fs.writeFileSync(path.join(refDir, tagState.stateId + '.json'), JSON.stringify({
+    stateId: tagState.stateId, puzzle: 'Tst', selection: ['r1c1'], sessionId: 's-tag',
+    state: Object.assign({}, tagState, { candColors: { r1c1: { '9': 'red' } } }), at: new Date(Date.now() - 60000).toISOString(), source: 'test',
+  }))
+  writeLive('s-tag', tagState) // session already has sudoku state (card live sync) → fast path enabled
+  const text = '@Tst#' + tagState.stateId + ':analyze[r8c3,r8c7,r2c3,r3c7]\n使用摩天楼结构排除'
+  const r = await runFast('s-tag', text)
+  assert.equal(r.nextCalled, false, 'tag-with-cells + technique is handled locally from the snapshot (no reference)')
+  assert.ok(r.out.includes('摩天楼结构') && r.out.includes('r2c9:5') && r.out.includes('r3c2:5'), 'tag path matches the skyscraper from snapshots/<stateId>.json')
+  assert.ok(r.out.includes('```sudoku-board\n'), 'tag path appends the new card fence')
+  const refs = fs.readdirSync(refDir).map((n) => JSON.parse(fs.readFileSync(path.join(refDir, n), 'utf8'))).filter((x) => x.sessionId === 's-tag')
+  const applied = refs.find((x) => x.stateId !== tagState.stateId)
+  assert.ok(applied, 'tag path persisted the applied state reference')
+  assert.deepEqual(applied.selection, ['r2c3', 'r3c7', 'r8c3', 'r8c7'], 'applied reference carries the cells from the tag (canonical order)')
+  assert.deepEqual(applied.state.candColors, { r1c1: { '9': 'green' } }, 'tag path took the board/annotations from the key snapshot (green), not the stale same-stateId reference (red)')
+  const entry = readLog().filter((e) => e.sessionId === 's-tag').pop()
+  assert.equal(entry.mode, 'fast')
+  assert.equal(entry.rule, 'technique:skyscraper')
+  assert.equal(entry.stateIdBefore, tagState.stateId)
+}
+
 // 3) inert technique: closed naked triple → matched + inert, text only, no apply, no card
 {
   const inert = mkState({ candidates: fullCandidates({ r4c8: [1, 8, 9], r5c8: [8, 9], r6c8: [1, 8] }, {}, [2]) })

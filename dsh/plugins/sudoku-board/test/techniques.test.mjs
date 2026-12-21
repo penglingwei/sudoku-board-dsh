@@ -649,6 +649,27 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
   assert.equal(r.code, 0, r.err)
   assert.ok(/inert|成立.*无可排除/.test(r.out) || /matched=true/.test(r.out))
 
+  // tag-with-cells + snapshot-only (no reference file): @Mefr#stateId:analyze[cells]
+  fs.mkdirSync(path.join(stateDir, 'snapshots'), { recursive: true })
+  const tagState = { stateId: 'beefcafe', puzzle: 'Mefr', variant: 'classic', values: {}, candidates: skyCands, selection: ['r8c3', 'r8c7', 'r2c3', 'r3c7'], tag: '@Mefr#beefcafe', ref: '@Mefr#beefcafe:analyze', purpose: 'analyze' }
+  fs.writeFileSync(path.join(stateDir, 'snapshots', 'beefcafe.json'), JSON.stringify(tagState))
+  // stale same-stateId reference (old selection + old annotations) must not shadow the key
+  // snapshot for a tag-with-cells message: tag cells + snapshot.selection are authoritative.
+  fs.writeFileSync(path.join(stateDir, 'references', 'beefcafe.json'), JSON.stringify({ stateId: 'beefcafe', puzzle: 'Mefr', selection: ['r1c1'], state: Object.assign({}, tagState, { candColors: { r1c1: { '1': 'red' } } }), at: '2026-12-20T00:00:00.000Z', source: 'test' }))
+  r = run(['match', '--text', '@Mefr#beefcafe:analyze[r8c3,r8c7,r2c3,r3c7]\n用摩天楼', '--auto', 'none', '--json'])
+  assert.equal(r.code, 0, r.err)
+  m = JSON.parse(r.out)
+  assert.equal(m.matched, true, 'tag-with-cells resolves the board from snapshots/<stateId>.json')
+  assert.equal(m.source, 'quote-ref')
+  assert.equal(m.stateId, 'beefcafe')
+  assert.deepEqual(m.selection, ['r8c3', 'r8c7', 'r2c3', 'r3c7'], 'selection parsed from tag [cells]')
+  assert.deepEqual(m.ops, [{ op: 'removeCandidates', cells: ['r2c9', 'r3c2'], digits: [5] }])
+  r = run(['match', '--text', '@Mefr#beefcafe:analyze\n用摩天楼', '--auto', 'none', '--json'])
+  assert.equal(r.code, 0, r.err)
+  m = JSON.parse(r.out)
+  assert.equal(m.matched, true, 'plain tag (no cells) still loads the snapshot; snapshot.selection is used')
+  assert.deepEqual(m.selection, ['r8c3', 'r8c7', 'r2c3', 'r3c7'])
+
   // missing reference → exit 1 + JSON error (fast-think falls back)
   r = run(['match', '--text', '[r1c1@Mefr#deadbeef] 用摩天楼', '--json'])
   assert.equal(r.code, 1)

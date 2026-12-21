@@ -3025,7 +3025,7 @@ async function runClassicChecks({ cdp, outDir }) {
   }
   // 双色 = dedicated toolbar tab (T): 3 preset colour pairs, each bound to one candidate
   // start; networks are derived from the current candidates on every render (reactive),
-  // multiple networks coexist (blue/orange + green/purple), network colours override
+  // multiple networks coexist (blue/orange + green/magenta), each pair button toggles that network's display (no 清除 button), network colours override
   // manual candColors inside the network, others stay. 双值 (white) stays independent.
   const twoInfo = await evalAsync(cdp, `(() => {
     const svg = document.querySelector('figure svg[data-sb-svg]');
@@ -3053,22 +3053,24 @@ async function runClassicChecks({ cdp, outDir }) {
     return {
       allNodes: [...adj.keys()].sort(),
       blue: bfs('r1c4:3', 'blue', 'orange'),
-      green: bfs('r3c1:7', 'green', 'purple'),
+      green: bfs('r3c1:7', 'green', 'magenta'),
       hits: hitIds,
       nonStrong: hitIds.find((id) => !strongNodes.has(id)) || '',
     };
   })()`)
-  const twoFillOf = { blue: '#86c2f6', orange: '#f7b96b', green: '#89d4ac', purple: '#b59bf0' }
+  const twoFillOf = { blue: '#86c2f6', orange: '#f7b96b', green: '#89d4ac', magenta: '#f2a0d2', purple: '#b59bf0', yellow: '#f1dd7d' }
   const twoRead = async () => evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
     const boxes = [...svg.querySelectorAll('[data-sb-cand-box]')].map((el) => ({ id: el.getAttribute('data-sb-cand-box'), color: el.getAttribute('data-sb-cand-box-color'), fill: el.getAttribute('fill'), stroke: el.getAttribute('stroke'), net: el.getAttribute('data-sb-two-net') || '' })).sort((a, b) => a.id.localeCompare(b.id));
     const glyphs = [...svg.querySelectorAll('[data-sb-cand-color]')].map((el) => ({ id: el.getAttribute('data-sb-candidate'), color: el.getAttribute('data-sb-cand-color'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight'), net: el.getAttribute('data-sb-two-net') || '' })).sort((a, b) => a.id.localeCompare(b.id));
-    const presets = [...fig.querySelectorAll('[data-sb-two-preset]')].map((el) => ({ id: el.getAttribute('data-sb-two-preset'), start: el.getAttribute('data-sb-two-start'), pressed: el.getAttribute('aria-pressed'), text: el.textContent }));
+    const presets = [...fig.querySelectorAll('[data-sb-two-preset]')].map((el) => ({ id: el.getAttribute('data-sb-two-preset'), start: el.getAttribute('data-sb-two-start'), pressed: el.getAttribute('aria-pressed'), hidden: el.getAttribute('data-sb-two-hidden'), active: el.getAttribute('data-sb-two-active'), text: el.textContent }));
     return {
       boxes, glyphs, presets,
       options: tb ? [...tb.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')) : [],
       activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
-      clearDisabled: (tb && tb.querySelector('[data-sb-option="two:clear"]')) ? tb.querySelector('[data-sb-option="two:clear"]').disabled : null,
+      clearPresent: Boolean(tb && tb.querySelector('[data-sb-option="two:clear"]')),
+      candClearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      biPressed: (fig.querySelector('[data-sb-bilocal-toggle]') || {}).getAttribute ? fig.querySelector('[data-sb-bilocal-toggle]').getAttribute('aria-pressed') : null,
       note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
       feedback: fb ? fb.textContent : '',
       selected: [...fig.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
@@ -3076,14 +3078,16 @@ async function runClassicChecks({ cdp, outDir }) {
       hlValues: svg.querySelectorAll('[data-sb-highlight="value"]').length, hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
     };
   })()`)
+  const clickPreset = async (id) => { await clickSel('[data-sb-two-preset="' + id + '"]', 'figure'); await sleep2(160) }
+  const clickCand = async (id) => { await clickSel('[data-sb-candidate-hit="' + id + '"]', 'figure'); await sleep2(240) }
   // selection r3c2 (from the 双值 auto check) keeps the card toolbar open; candidate taps
   // stop propagation and do not change the selected cell.
   await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(220)
   const twoEmpty = await twoRead()
-  await clickSel('[data-sb-two-preset="green-purple"]', 'figure'); await sleep2(140)
+  await clickPreset('green-magenta')
   const twoGreenSel = await twoRead()
-  await clickSel('[data-sb-two-preset="blue-orange"]', 'figure'); await sleep2(140)
-  await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await sleep2(240)
+  await clickPreset('blue-orange')
+  await clickCand('r1c4:3')
   const twoOne = await twoRead()
   // highlight independence: H+4 stays while switching back to 双色; then H+0 clears only highlight/selection
   await pressKey('h'); await sleep2(160)
@@ -3095,11 +3099,26 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('0'); await sleep2(160)
   await clickCell('r3c2', 'figure'); await sleep2(140)
   await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(180)
-  await clickSel('[data-sb-two-preset="green-purple"]', 'figure'); await sleep2(140)
-  await clickSel('[data-sb-candidate-hit="r3c1:7"]', 'figure'); await sleep2(240)
+  await clickPreset('green-magenta')
+  await clickCand('r3c1:7')
   const twoBoth = await twoRead()
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-strongcolor-760.png')))
-  // reactive: remove candidate 7 from r3c2 → the green/purple network (start r3c1:7) breaks;
+  // ---- pair buttons toggle show/hide (no 清除 button): hide a shown NON-active pair ----
+  await clickPreset('blue-orange')
+  const twoHideOne = await twoRead()
+  await clickPreset('blue-orange')
+  const twoShowAgain = await twoRead()
+  // hide the ACTIVE pair: active selection clears, other shown pair stays; clicking it again shows + re-selects
+  await clickPreset('blue-orange')
+  const twoHideActive = await twoRead()
+  await clickPreset('blue-orange')
+  const twoShowActive = await twoRead()
+  // hide/show the other pair (green-magenta) and make it active for the reactive + cancel checks
+  await clickPreset('green-magenta')
+  const twoHideOther = await twoRead()
+  await clickPreset('green-magenta')
+  const twoActiveGreen = await twoRead()
+  // reactive: remove candidate 7 from r3c2 → the green/magenta network (start r3c1:7) breaks;
   // blue/orange (r1c4:3) stays; start stays visible as "无强关系"; candidate back → network returns.
   await clickSel('[data-sb-tool="candidate"]', 'figure'); await sleep2(160)
   await clickCell('r3c2', 'figure'); await sleep2(160)
@@ -3113,69 +3132,93 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(200)
   const twoAfterOn = await twoRead()
   // invalid start: click a candidate that is in no strong relation → feedback, no start change, no boxes
-  await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(180)
-  await clickSel('[data-sb-two-preset="blue-orange"]', 'figure'); await sleep2(140)
-  const twoBeforeBad = await twoRead()
-  await clickSel('[data-sb-candidate-hit="' + twoInfo.nonStrong + '"]', 'figure'); await sleep2(240)
+  await clickCand(twoInfo.nonStrong)
   const twoBad = await twoRead()
-  // 清除 all networks
-  await clickSel('[data-sb-option="two:clear"]', 'figure'); await sleep2(220)
-  const twoCleared = await twoRead()
-  // remove ONE network by clicking its start candidate again (selected green-purple)
-  await clickSel('[data-sb-two-preset="blue-orange"]', 'figure'); await sleep2(140)
-  await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await sleep2(220)
-  await clickSel('[data-sb-two-preset="green-purple"]', 'figure'); await sleep2(140)
-  await clickSel('[data-sb-candidate-hit="r3c1:7"]', 'figure'); await sleep2(220)
-  const twoAgain = await twoRead()
-  await clickSel('[data-sb-candidate-hit="r3c1:7"]', 'figure'); await sleep2(220)
+  // cancel ONE network by clicking its start candidate again (active green-magenta); blue/orange stays
+  await clickCand('r3c1:7')
   const twoRemovedOne = await twoRead()
-  await clickSel('[data-sb-option="two:clear"]', 'figure'); await sleep2(180)
+  // re-add it, then hide with start retained and show again
+  await clickCand('r3c1:7')
+  const twoAgain = await twoRead()
+  await clickPreset('green-magenta')
+  const twoHideStart = await twoRead()
+  await clickPreset('green-magenta')
+  const twoRestored = await twoRead()
+  // hide blue-orange (hidden flag should be reset by 候选色 K 清除), then in 候选色 K:
+  // paint a manual blue candidate, enable 双值 auto (whites exist, here covered by the
+  // green/magenta net), and check that K 清除 is enabled with only nets/whites and clears
+  // manual colours + white boxes + all 双色 nets and turns 双值 auto-follow OFF (otherwise
+  // whites would be re-added instantly and 清除 would look broken — the exact user report).
+  await clickPreset('blue-orange')
+  const twoHideBeforeK = await twoRead()
+  await clickSel('[data-sb-tool="candcolor"]', 'figure'); await sleep2(200)
+  await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(220)
+  const twoKBefore = await twoRead()
+  await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(300)
+  const twoWithBi = await twoRead()
+  await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(320)
+  const twoKCleared = await twoRead()
+  await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(220)
   const twoFinal = await twoRead()
-  await clickSel('[data-sb-tool="candcolor"]', 'figure'); await sleep2(160)
   {
     const errs = []
     const planBlue = twoInfo.blue
     const planGreen = twoInfo.green
-    const names = ['blue', 'orange', 'green', 'purple']
     const twoIds = (read) => read.boxes.filter((b) => b.net).map((b) => b.id)
     const netBoxes = (read, net) => read.boxes.filter((b) => b.net === net)
+    const presetsOf = (read) => read.presets.map((p) => [p.id, p.start, p.pressed, p.hidden, p.active])
     classicAssert(errs, planBlue.nodes.length === 2 && planBlue.nodes.indexOf('r1c4:3') >= 0 && planBlue.nodes.indexOf('r1c4:6') >= 0, 'r1c4:3 start network = bivalue r1c4 {3,6} only, got ' + JSON.stringify(planBlue.nodes))
     classicAssert(errs, planGreen.nodes.length === 2 && planGreen.nodes.indexOf('r3c1:7') >= 0 && planGreen.nodes.indexOf('r3c2:7') >= 0, 'r3c1:7 start network = {r3c1:7,r3c2:7} only, got ' + JSON.stringify(planGreen.nodes))
     classicAssert(errs, Boolean(twoInfo.nonStrong), 'there is a candidate outside the strong graph for the invalid-start check, got ' + JSON.stringify(twoInfo.nonStrong))
-    // empty tab
-    classicAssert(errs, twoEmpty.activeTab === 'two' && JSON.stringify(twoEmpty.options) === JSON.stringify(['two:pair:blue-orange', 'two:pair:green-purple', 'two:pair:magenta-lime', 'two:clear']) && twoEmpty.clearDisabled === true, '双色 is its own tab: 3 preset pairs + 清除 = 4 options; 清除 disabled with no starts, got ' + JSON.stringify({ tab: twoEmpty.activeTab, opts: twoEmpty.options, clear: twoEmpty.clearDisabled }))
-    classicAssert(errs, JSON.stringify(twoEmpty.presets.map((p) => [p.id, p.start, p.pressed])) === JSON.stringify([['blue-orange', '', 'true'], ['green-purple', '', 'false'], ['magenta-lime', '', 'false']]) && twoEmpty.boxes.length === 0, 'empty 双色: no starts/boxes; first pair selected, got ' + JSON.stringify(twoEmpty.presets.map((p) => [p.id, p.start, p.pressed])))
-    classicAssert(errs, /3 个预设颜色对/.test(twoEmpty.note || '') && /先点颜色对/.test(twoEmpty.note || '') && /当前 蓝\/橙/.test(twoEmpty.note || '') && /再点盘面候选数/.test(twoEmpty.note || ''), 'empty 双色 note explains presets + candidate-start workflow, got ' + JSON.stringify(twoEmpty.note))
-    classicAssert(errs, (twoGreenSel.presets.find((p) => p.id === 'green-purple') || {}).pressed === 'true' && /当前 绿\/紫/.test(twoGreenSel.note || '') && twoGreenSel.boxes.length === 0, 'clicking a preset pair selects it (no network yet), got ' + JSON.stringify({ presets: twoGreenSel.presets, note: twoGreenSel.note, tab: twoGreenSel.activeTab, opts: twoGreenSel.options, empty: twoEmpty.presets }))
+    // empty tab: 3 preset pair buttons only, no 清除; default selected blue-orange (unset, not pressed)
+    classicAssert(errs, twoEmpty.activeTab === 'two' && JSON.stringify(twoEmpty.options) === JSON.stringify(['two:pair:blue-orange', 'two:pair:green-magenta', 'two:pair:purple-yellow']) && twoEmpty.clearPresent === false, '双色 is its own tab: exactly the 3 preset pairs, NO 清除 button, got ' + JSON.stringify({ tab: twoEmpty.activeTab, opts: twoEmpty.options, clear: twoEmpty.clearPresent }))
+    classicAssert(errs, JSON.stringify(presetsOf(twoEmpty)) === JSON.stringify([['blue-orange', '', 'false', 'false', 'true'], ['green-magenta', '', 'false', 'false', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && twoEmpty.boxes.length === 0, 'empty 双色: no starts/boxes; first pair selected but not pressed (nothing shown), got ' + JSON.stringify(presetsOf(twoEmpty)))
+    classicAssert(errs, /双色 · 蓝\/橙：未设起点/.test(twoEmpty.note || '') && /点盘面候选数/.test(twoEmpty.note || '') && /再点该颜色对可隐藏/.test(twoEmpty.note || ''), 'empty 双色 note explains the selected unset pair + candidate-start/toggle workflow, got ' + JSON.stringify(twoEmpty.note))
+    classicAssert(errs, (twoGreenSel.presets.find((p) => p.id === 'green-magenta') || {}).active === 'true' && (twoGreenSel.presets.find((p) => p.id === 'green-magenta') || {}).pressed === 'false' && /双色 · 绿\/品红：未设起点/.test(twoGreenSel.note || '') && twoGreenSel.boxes.length === 0, 'clicking an unset pair selects it for editing (not pressed; no network yet), got ' + JSON.stringify({ presets: presetsOf(twoGreenSel), note: twoGreenSel.note }))
     // one network
     classicAssert(errs, JSON.stringify(twoOne.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && twoOne.boxes.every((b) => b.fill === twoFillOf[b.color]), 'start r1c4:3 colours ONLY the blue/orange network (r3c1/r3c2 unboxed), got ' + JSON.stringify(twoOne.boxes.map((b) => [b.id, b.color, b.net])))
-    classicAssert(errs, JSON.stringify(twoOne.presets.map((p) => [p.id, p.start])) === JSON.stringify([['blue-orange', 'r1c4:3'], ['green-purple', ''], ['magenta-lime', '']]) && twoOne.clearDisabled === false, 'blue/orange preset shows its start r1c4:3; 清除 enabled, got ' + JSON.stringify(twoOne.presets.map((p) => [p.id, p.start])))
+    classicAssert(errs, JSON.stringify(presetsOf(twoOne)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'true'], ['green-magenta', '', 'false', 'false', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]), 'blue/orange pair pressed+active with start r1c4:3; unset pairs off, got ' + JSON.stringify(presetsOf(twoOne)))
     classicAssert(errs, twoOne.glyphs.every((g) => g.fill === '#16202c' && g.weight === '800' && g.net === 'blue-orange') && twoOne.glyphs.length === 2, 'network glyphs use dark ink + 800 + data-sb-two-net, got ' + JSON.stringify(twoOne.glyphs))
     classicAssert(errs, /双色 · 蓝\/橙/.test(twoOne.note || '') && /起点 r1c4:3/.test(twoOne.note || '') && /蓝 1 \/ 橙 1/.test(twoOne.note || '') && /自|起点 r1c4:3/.test(twoOne.feedback || '') && /蓝 1/.test(twoOne.feedback || '') && /橙 1/.test(twoOne.feedback || ''), 'note/feedback name the preset, start candidate and A/B counts, got ' + JSON.stringify({ note: twoOne.note, feedback: twoOne.feedback }))
     classicAssert(errs, JSON.stringify(twoOne.selected) === JSON.stringify(['r3c2']) && twoOne.highlights === 0, 'candidate-start tap keeps the existing cell selection and adds no highlight nodes, got ' + JSON.stringify({ sel: twoOne.selected, hl: twoOne.highlights }))
     // highlight independence
     classicAssert(errs, twoHl.activeTab === 'highlight' && twoHl.hlValues === 4 && twoHl.hlRings === 4 && twoHl.boxes.length === 2 && twoHl.boxes.every((b) => b.net === 'blue-orange'), '高亮 4 keeps the 2 network boxes (independent from 高亮), got ' + JSON.stringify({ boxes: twoHl.boxes.length, hl: twoHl.hlValues, tab: twoHl.activeTab }))
-    classicAssert(errs, twoAfterHl.activeTab === 'two' && twoAfterHl.boxes.length === 2 && twoAfterHl.presets.find((p) => p.id === 'blue-orange').start === 'r1c4:3' && twoAfterHl.hlValues === 4, 'switching 高亮 4 → 双色 keeps both the network/start and the highlight, got ' + JSON.stringify({ tab: twoAfterHl.activeTab, boxes: twoAfterHl.boxes.length, presets: twoAfterHl.presets, hl: twoAfterHl.hlValues }))
-    // two networks
-    const bothExpect = planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange']).concat(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-purple'])).sort((a, b) => a[0].localeCompare(b[0]))
-    classicAssert(errs, JSON.stringify(twoBoth.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect), 'two presets → two networks at once (blue/orange from r1c4:3 + green/purple from r3c1:7), got ' + JSON.stringify(twoBoth.boxes.map((b) => [b.id, b.color, b.net])))
-    classicAssert(errs, JSON.stringify(twoBoth.presets.map((p) => [p.id, p.start])) === JSON.stringify([['blue-orange', 'r1c4:3'], ['green-purple', 'r3c1:7'], ['magenta-lime', '']]) && twoBoth.presets.find((p) => p.id === 'green-purple').pressed === 'true', 'each preset keeps its own start; selected green-purple pressed, got ' + JSON.stringify(twoBoth.presets))
-    classicAssert(errs, netBoxes(twoBoth, 'blue-orange').length === 2 && netBoxes(twoBoth, 'green-purple').length === 2 && twoBoth.boxes.every((b) => b.fill === twoFillOf[b.color]), 'both networks render with their own pair fills, got ' + JSON.stringify(twoBoth.boxes))
-    classicAssert(errs, /双色 · 绿\/紫/.test(twoBoth.note || '') && /起点 r3c1:7/.test(twoBoth.note || '') && /绿 1 \/ 紫 1/.test(twoBoth.note || '') && /起点 r3c1:7/.test(twoBoth.feedback || '') && /绿 1/.test(twoBoth.feedback || '') && /紫 1/.test(twoBoth.feedback || ''), 'selected-pair note/feedback name green/purple + r3c1:7 + counts, got ' + JSON.stringify({ note: twoBoth.note, feedback: twoBoth.feedback }))
-    // reactive: candidate change breaks only green/purple; start stays; restore brings it back
+    classicAssert(errs, twoAfterHl.activeTab === 'two' && twoAfterHl.boxes.length === 2 && twoAfterHl.presets.find((p) => p.id === 'blue-orange').start === 'r1c4:3' && twoAfterHl.hlValues === 4, 'switching 高亮 4 → 双色 keeps both the network/start and the highlight, got ' + JSON.stringify({ tab: twoAfterHl.activeTab, boxes: twoAfterHl.boxes.length, presets: presetsOf(twoAfterHl), hl: twoAfterHl.hlValues }))
+    // two networks (blue/orange + green/magenta) coexist
+    const bothExpect = planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange']).concat(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-magenta'])).sort((a, b) => a[0].localeCompare(b[0]))
+    classicAssert(errs, JSON.stringify(twoBoth.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect), 'two presets → two networks at once (blue/orange from r1c4:3 + green/magenta from r3c1:7), got ' + JSON.stringify(twoBoth.boxes.map((b) => [b.id, b.color, b.net])))
+    classicAssert(errs, JSON.stringify(presetsOf(twoBoth)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]), 'both started pairs pressed (shown); green-magenta is the active pair, got ' + JSON.stringify(presetsOf(twoBoth)))
+    classicAssert(errs, netBoxes(twoBoth, 'blue-orange').length === 2 && netBoxes(twoBoth, 'green-magenta').length === 2 && twoBoth.boxes.every((b) => b.fill === twoFillOf[b.color]), 'both networks render with their own pair fills (blue/orange + green/magenta), got ' + JSON.stringify(twoBoth.boxes))
+    classicAssert(errs, /双色 · 绿\/品红/.test(twoBoth.note || '') && /起点 r3c1:7/.test(twoBoth.note || '') && /绿 1 \/ 品红 1/.test(twoBoth.note || '') && /起点 r3c1:7/.test(twoBoth.feedback || '') && /绿 1/.test(twoBoth.feedback || '') && /品红 1/.test(twoBoth.feedback || ''), 'selected-pair note/feedback name green/magenta + r3c1:7 + counts, got ' + JSON.stringify({ note: twoBoth.note, feedback: twoBoth.feedback }))
+    // ---- toggle show/hide via pair buttons ----
+    classicAssert(errs, JSON.stringify(twoHideOne.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-magenta'])) && twoHideOne.presets.find((p) => p.id === 'blue-orange').start === 'r1c4:3' && twoHideOne.presets.find((p) => p.id === 'blue-orange').hidden === 'true' && twoHideOne.presets.find((p) => p.id === 'blue-orange').pressed === 'false', 'clicking a shown non-active pair hides ONLY its network; start r1c4:3 is retained, got ' + JSON.stringify({ boxes: twoHideOne.boxes.map((b) => [b.id, b.net]), presets: presetsOf(twoHideOne) }))
+    classicAssert(errs, /已隐藏「蓝\/橙」双色网/.test(twoHideOne.feedback || '') && /起点 r1c4:3 保留/.test(twoHideOne.feedback || '') && /已隐藏 1 个颜色对/.test(twoHideOne.note || '') && /点颜色对重新显示/.test(twoHideOne.note || '') && JSON.stringify(twoHideOne.selected) === JSON.stringify(['r3c2']), 'feedback/note explain the hide + retained start; selection untouched, got ' + JSON.stringify({ fb: twoHideOne.feedback, note: twoHideOne.note }))
+    classicAssert(errs, JSON.stringify(twoShowAgain.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && JSON.stringify(presetsOf(twoShowAgain)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'true'], ['green-magenta', 'r3c1:7', 'true', 'false', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已显示「蓝\/橙」双色网/.test(twoShowAgain.feedback || ''), 'clicking the hidden pair again shows the same network (start retained) and makes it active, got ' + JSON.stringify({ presets: presetsOf(twoShowAgain), fb: twoShowAgain.feedback }))
+    classicAssert(errs, JSON.stringify(twoHideActive.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-magenta'])) && JSON.stringify(presetsOf(twoHideActive)) === JSON.stringify([['blue-orange', 'r1c4:3', 'false', 'true', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && /点颜色对切换显示\/隐藏/.test(twoHideActive.note || ''), 'hiding the ACTIVE pair clears the active selection while the other network stays shown; note falls back to the toggle hint, got ' + JSON.stringify({ presets: presetsOf(twoHideActive), note: twoHideActive.note }))
+    classicAssert(errs, JSON.stringify(twoShowActive.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && twoShowActive.presets.find((p) => p.id === 'blue-orange').active === 'true' && twoShowActive.presets.find((p) => p.id === 'blue-orange').pressed === 'true' && /双色 · 蓝\/橙/.test(twoShowActive.note || ''), 'showing a hidden pair makes it active again (candidate taps edit it); both nets shown, got ' + JSON.stringify({ presets: presetsOf(twoShowActive), note: twoShowActive.note }))
+    classicAssert(errs, JSON.stringify(twoHideOther.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && twoHideOther.presets.find((p) => p.id === 'green-magenta').pressed === 'false' && twoHideOther.presets.find((p) => p.id === 'green-magenta').start === 'r3c1:7' && twoHideOther.presets.find((p) => p.id === 'blue-orange').active === 'true', 'hide/show also toggles the other pair (green/magenta hidden keeps start; active stays blue/orange), got ' + JSON.stringify(presetsOf(twoHideOther)))
+    classicAssert(errs, JSON.stringify(twoActiveGreen.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && twoActiveGreen.presets.find((p) => p.id === 'green-magenta').active === 'true' && twoActiveGreen.presets.find((p) => p.id === 'green-magenta').pressed === 'true', 'showing green/magenta again restores its network and selects it, got ' + JSON.stringify(presetsOf(twoActiveGreen)))
+    // reactive: candidate change breaks only green/magenta; start stays; restore brings it back
     classicAssert(errs, cand7BeforeTwo && cand7BeforeTwo.pressed === 'true' && cand7BeforeTwo.disabled === false, 'r3c2 has candidate 7 pressed before toggling it off, got ' + JSON.stringify(cand7BeforeTwo))
-    classicAssert(errs, JSON.stringify(twoAfterOff.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && twoAfterOff.presets.find((p) => p.id === 'green-purple').start === 'r3c1:7' && twoAfterOff.presets.find((p) => p.id === 'green-purple').pressed === 'true', 'candidate change recomputes networks: green/purple boxes vanish, blue/orange stays, start r3c1:7 stays recorded, got ' + JSON.stringify({ boxes: twoAfterOff.boxes.map((b) => [b.id, b.color, b.net]), presets: twoAfterOff.presets }))
-    classicAssert(errs, /不在强关系网中/.test(twoAfterOff.note || '') && /网络暂不显示/.test(twoAfterOff.note || '') && /再点 r3c1:7 取消/.test(twoAfterOff.note || ''), 'note explains the stale start is currently hidden and how to clear it, got ' + JSON.stringify(twoAfterOff.note))
-    classicAssert(errs, JSON.stringify(twoAfterOn.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && /绿 1 \/ 紫 1/.test(twoAfterOn.note || ''), 'candidate 7 back → green/purple network returns automatically, got ' + JSON.stringify(twoAfterOn.boxes.map((b) => [b.id, b.color, b.net])))
+    classicAssert(errs, JSON.stringify(twoAfterOff.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && JSON.stringify(presetsOf(twoAfterOff)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]), 'candidate change recomputes networks: green/magenta boxes vanish, blue/orange stays, start r3c1:7 stays recorded + pressed (shown intent), got ' + JSON.stringify({ boxes: twoAfterOff.boxes.map((b) => [b.id, b.color, b.net]), presets: presetsOf(twoAfterOff) }))
+    classicAssert(errs, /双色 · 绿\/品红/.test(twoAfterOff.note || '') && /不在强关系网中/.test(twoAfterOff.note || '') && /网络暂不显示/.test(twoAfterOff.note || '') && /再点 r3c1:7 取消/.test(twoAfterOff.note || ''), 'note explains the stale start is currently hidden and how to cancel it, got ' + JSON.stringify(twoAfterOff.note))
+    classicAssert(errs, JSON.stringify(twoAfterOn.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && /绿 1 \/ 品红 1/.test(twoAfterOn.note || ''), 'candidate 7 back → green/magenta network returns automatically, got ' + JSON.stringify(twoAfterOn.boxes.map((b) => [b.id, b.color, b.net])))
     // invalid start rejected
-    classicAssert(errs, JSON.stringify(twoBad.presets.map((p) => [p.id, p.start])) === JSON.stringify(twoBeforeBad.presets.map((p) => [p.id, p.start])) && JSON.stringify(twoBad.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(twoBeforeBad.boxes.map((b) => [b.id, b.color, b.net])) && /不在强关系网中/.test(twoBad.feedback || '') && /未设置起点/.test(twoBad.feedback || ''), 'candidate outside the strong graph (' + twoInfo.nonStrong + ') is rejected: no start change, no boxes, feedback explains, got ' + JSON.stringify({ feedback: twoBad.feedback, presets: twoBad.presets }))
-    // clear all
-    classicAssert(errs, twoCleared.boxes.length === 0 && twoCleared.glyphs.length === 0 && twoCleared.clearDisabled === true && twoCleared.presets.every((p) => p.start === '') && /已清除全部双色网/.test(twoCleared.feedback || ''), '清除 removes all 双色 networks (and 清除 disabled), got ' + JSON.stringify({ boxes: twoCleared.boxes.length, presets: twoCleared.presets, feedback: twoCleared.feedback }))
-    // remove one network by clicking its start candidate again
-    classicAssert(errs, JSON.stringify(twoAgain.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect), 'both networks re-created after 清除, got ' + JSON.stringify(twoAgain.boxes.map((b) => [b.id, b.color, b.net])))
-    classicAssert(errs, JSON.stringify(twoRemovedOne.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && JSON.stringify(twoRemovedOne.presets.map((p) => [p.id, p.start])) === JSON.stringify([['blue-orange', 'r1c4:3'], ['green-purple', ''], ['magenta-lime', '']]) && /已取消「绿\/紫」双色网/.test(twoRemovedOne.feedback || ''), 'clicking the same start candidate (r3c1:7) cancels only the green/purple network; blue/orange stays, got ' + JSON.stringify({ boxes: twoRemovedOne.boxes.map((b) => [b.id, b.net]), presets: twoRemovedOne.presets, feedback: twoRemovedOne.feedback }))
-    classicAssert(errs, twoFinal.boxes.length === 0 && twoFinal.clearDisabled === true && twoFinal.presets.every((p) => p.start === ''), 'final 清除 leaves no 双色 boxes/starts, got ' + JSON.stringify(twoFinal.presets))
-    add('classic 双色: 独立页签（T）— 3 个预设颜色对，各配 1 个候选数起点（r1c4:3 蓝/橙、r3c1:7 绿/紫）；多网并存；网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；再点同候选取消；清除清全部；与高亮独立', errs.length === 0, 'empty tab 4 opts; one net 2 boxes; two nets 4 boxes (blue/orange + green/purple); stale start hides green/purple on candidate change and returns; invalid start rejected; same-start click cancels one; 清除 clears all; independent from 高亮 4', errs)
+    classicAssert(errs, JSON.stringify(presetsOf(twoBad)) === JSON.stringify(presetsOf(twoAfterOn)) && JSON.stringify(twoBad.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(twoAfterOn.boxes.map((b) => [b.id, b.color, b.net])) && /不在强关系网中/.test(twoBad.feedback || '') && /未设置起点/.test(twoBad.feedback || ''), 'candidate outside the strong graph (' + twoInfo.nonStrong + ') is rejected: no start change, no boxes, feedback explains, got ' + JSON.stringify({ feedback: twoBad.feedback, presets: presetsOf(twoBad) }))
+    // cancel one network by clicking its start candidate again
+    classicAssert(errs, JSON.stringify(twoRemovedOne.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && JSON.stringify(presetsOf(twoRemovedOne)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', '', 'false', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已取消「绿\/品红」双色网/.test(twoRemovedOne.feedback || '') && /双色 · 绿\/品红：未设起点/.test(twoRemovedOne.note || ''), 'clicking the same start candidate (r3c1:7) cancels only the green/magenta network; blue/orange stays; pair stays selected unset, got ' + JSON.stringify({ boxes: twoRemovedOne.boxes.map((b) => [b.id, b.net]), presets: presetsOf(twoRemovedOne), feedback: twoRemovedOne.feedback }))
+    classicAssert(errs, JSON.stringify(twoAgain.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && twoAgain.presets.find((p) => p.id === 'green-magenta').start === 'r3c1:7' && twoAgain.presets.find((p) => p.id === 'green-magenta').pressed === 'true', 'clicking r3c1:7 again re-creates the green/magenta network on the selected pair, got ' + JSON.stringify({ presets: presetsOf(twoAgain), boxes: twoAgain.boxes.map((b) => [b.id, b.net]) }))
+    // hide with start retained, show restores it
+    classicAssert(errs, JSON.stringify(twoHideStart.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && JSON.stringify(presetsOf(twoHideStart)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'false', 'true', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已隐藏「绿\/品红」/.test(twoHideStart.feedback || ''), 'hiding a pair hides its network but retains its start (r3c1:7); blue/orange stays, got ' + JSON.stringify({ presets: presetsOf(twoHideStart), feedback: twoHideStart.feedback }))
+    classicAssert(errs, JSON.stringify(twoRestored.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && JSON.stringify(presetsOf(twoRestored)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已显示「绿\/品红」/.test(twoRestored.feedback || ''), 'clicking the hidden pair again restores its network with the retained start and selects it, got ' + JSON.stringify({ presets: presetsOf(twoRestored), feedback: twoRestored.feedback }))
+    // ---- 候选色 K 清除 = global candidate-colour reset (fixes the '清除失效' report) ----
+    classicAssert(errs, JSON.stringify(twoHideBeforeK.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-magenta'])), 'before K 清除: blue/orange hidden, green/magenta shown, got ' + JSON.stringify(twoHideBeforeK.boxes.map((b) => [b.id, b.net])))
+    classicAssert(errs, twoKBefore.activeTab === 'candcolor' && twoKBefore.candClearDisabled === false && /2 个双色网\/起点/.test(twoKBefore.note || '') && /一并清除/.test(twoKBefore.note || '') && twoKBefore.boxes.some((b) => b.id === 'r2c1:4' && b.color === 'blue') && netBoxes(twoKBefore, 'green-magenta').length === 2 && twoKBefore.biPressed === 'false', '候选色 K: manual blue r2c1:4 + 2 双色网; 清除 enabled, note says 清除 clears the 2 双色网/起点 too, got ' + JSON.stringify({ clear: twoKBefore.candClearDisabled, note: twoKBefore.note, boxes: twoKBefore.boxes.map((b) => [b.id, b.color]), bi: twoKBefore.biPressed }))
+    classicAssert(errs, twoWithBi.activeTab === 'candcolor' && twoWithBi.biPressed === 'true' && twoWithBi.candClearDisabled === false && /已开启双值格自动白框/.test(twoWithBi.feedback || '') && /2 个候选 white/.test(twoWithBi.feedback || '') && twoWithBi.boxes.some((b) => b.id === 'r2c1:4' && b.color === 'blue') && netBoxes(twoWithBi, 'green-magenta').length === 2 && /2 个双色网\/起点/.test(twoWithBi.note || ''), '双值 auto enabled while nets exist: 2 white candidates (hidden under the green/magenta net) + manual blue + net stay; 清除 still enabled, got ' + JSON.stringify({ bi: twoWithBi.biPressed, clear: twoWithBi.candClearDisabled, feedback: twoWithBi.feedback, note: twoWithBi.note, boxes: twoWithBi.boxes.map((b) => [b.id, b.color]) }))
+    classicAssert(errs, twoKCleared.activeTab === 'candcolor' && twoKCleared.boxes.length === 0 && twoKCleared.glyphs.length === 0 && twoKCleared.biPressed === 'false' && twoKCleared.candClearDisabled === true && /已清除全部候选色/.test(twoKCleared.feedback || '') && /2 个双色网\/起点/.test(twoKCleared.feedback || '') && /并关闭双值自动跟随/.test(twoKCleared.feedback || ''), 'K 清除 removes manual colours + white 双值 boxes + all 双色 nets, disables 双值 auto-follow (so whites are not re-added), and disables itself; feedback reports all, got ' + JSON.stringify({ boxes: twoKCleared.boxes.length, bi: twoKCleared.biPressed, disabled: twoKCleared.candClearDisabled, feedback: twoKCleared.feedback }))
+    classicAssert(errs, twoFinal.activeTab === 'two' && twoFinal.boxes.length === 0 && twoFinal.glyphs.length === 0 && twoFinal.biPressed === 'false' && twoFinal.clearPresent === false && JSON.stringify(twoFinal.presets.map((p) => [p.id, p.start, p.pressed, p.hidden])) === JSON.stringify([['blue-orange', '', 'false', 'false'], ['green-magenta', '', 'false', 'false'], ['purple-yellow', '', 'false', 'false']]) && twoFinal.options.length === 3 && /双色 · 绿\/品红：未设起点/.test(twoFinal.note || ''), 'after K 清除: all 双色 starts removed, hidden flags reset, no boxes/whites, 双值 auto off, 双色 still shows just the 3 pairs (no 清除 button), got ' + JSON.stringify({ presets: presetsOf(twoFinal), bi: twoFinal.biPressed, boxes: twoFinal.boxes.length, note: twoFinal.note }))
+    add('classic 双色: 独立页签（T）— 3 个高对比预设颜色对（蓝/橙、绿/品红、紫/黄），各配 1 个候选数起点；点颜色对切换该网显示/隐藏（隐藏保留起点，再点恢复；无清除按钮），再点同候选取消该网；多网并存、网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；与高亮独立；候选色 K 的「清除」会一并清掉双色网/白框并关闭双值自动跟随', errs.length === 0, '3 preset pairs, no 清除; one net 2 boxes; two nets 4 boxes (blue/orange + green/magenta); pair click hides/shows (start kept; active cleared when its own pair hidden; re-click shows+selects); cancel via same start; reactive stale start hides/returns; invalid start rejected; independent from 高亮 4; K 清除 with only whites + 2 nets: enabled → clears everything + auto off, hidden reset, starts empty', errs)
   }
   // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
   await pressKey('Escape'); await sleep2(100)
@@ -3494,6 +3537,66 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic reset: two-step 恢复原盘 restores givens-only base (links/colours/selection cleared)', errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errs)
   }
 
+  // ---- 无选格时 填数/候选 的 1–9 数字键（和数字按钮）触发/切换高亮 ----
+  // After reset there is no selected cell and no highlight. In 填数 / 候选 with no
+  // selection, 1–9 (keyboard or the digit option buttons) toggle the shared 高亮 for
+  // that digit (same as the 高亮 tab; press same digit again → off), never edit the board
+  // and never select a cell. With a selected cell these keys still fill / toggle candidates.
+  {
+    const readHlOnly = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+      const tv = fig.querySelector('[data-sb-tag-value]');
+      return {
+        tag: tv ? tv.textContent : null,
+        activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+        selected: [...fig.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')),
+        hlValues: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(),
+        hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+        pressed: tb ? [...tb.querySelectorAll('[data-sb-option][aria-pressed="true"]')].map((el) => el.getAttribute('data-sb-option')) : [],
+        valueCount: svg.querySelectorAll('[data-sb-value]').length,
+      };
+    })()`)
+    const key = async (k) => { await pressKey(k); await sleep2(150) }
+    const start = await readHlOnly()
+    await key('q')
+    await key('4')
+    const digit4 = await readHlOnly()
+    await key('h')
+    const digit4HlTab = await readHlOnly()
+    await key('q')
+    await key('4')
+    const digit4Off = await readHlOnly()
+    await key('w')
+    await key('6')
+    const cand6 = await readHlOnly()
+    await key('h')
+    const cand6HlTab = await readHlOnly()
+    await key('w')
+    await key('6')
+    const cand6Off = await readHlOnly()
+    await key('q')
+    await clickSel('[data-sb-option="digit:5"]', 'figure'); await sleep2(200)
+    const btn5 = await readHlOnly()
+    await clickSel('[data-sb-option="digit:5"]', 'figure'); await sleep2(180)
+    const btn5Off = await readHlOnly()
+    {
+      const errs = []
+      const four = ['r3c5', 'r4c9', 'r7c3']
+      const six = ['r5c6', 'r7c8', 'r8c1']
+      const five = ['r1c1', 'r3c8', 'r9c6']
+      classicAssert(errs, start.selected.length === 0 && start.hlValues.length === 0 && start.tag === baseTag, 'baseline after reset: no selection, no highlight, base tag, got ' + JSON.stringify({ selected: start.selected, hl: start.hlValues, tag: start.tag }))
+      classicAssert(errs, digit4.activeTab === 'digit' && digit4.selected.length === 0 && JSON.stringify(digit4.hlValues) === JSON.stringify(four) && digit4.hlRings === 3 && digit4.pressed.join(',') === 'digit:4' && digit4.tag === baseTag && digit4.valueCount === 23, '填数 + no selection + key 4 → highlights the 3 fours (values/rings), digit:4 pressed, no selection, no board edit, got ' + JSON.stringify(digit4))
+      classicAssert(errs, digit4HlTab.activeTab === 'highlight' && JSON.stringify(digit4HlTab.hlValues) === JSON.stringify(four) && digit4HlTab.pressed.join(',') === 'highlight:4' && digit4HlTab.selected.length === 0, 'switching to 高亮 shows 4 pressed (same shared highlight), got ' + JSON.stringify(digit4HlTab))
+      classicAssert(errs, digit4Off.activeTab === 'digit' && digit4Off.hlValues.length === 0 && digit4Off.hlRings === 0 && digit4Off.pressed.length === 0 && digit4Off.selected.length === 0, 'pressing 4 again in 填数 toggles the highlight off (no selection, no board edit), got ' + JSON.stringify(digit4Off))
+      classicAssert(errs, cand6.activeTab === 'candidate' && cand6.selected.length === 0 && JSON.stringify(cand6.hlValues) === JSON.stringify(six) && cand6.hlRings === 3 && cand6.pressed.join(',') === 'candidate:6' && cand6.tag === baseTag && cand6.valueCount === 23, '候选 + no selection + key 6 → highlights the 3 sixes, candidate:6 pressed, no selection, no board edit, got ' + JSON.stringify(cand6))
+      classicAssert(errs, cand6HlTab.activeTab === 'highlight' && JSON.stringify(cand6HlTab.hlValues) === JSON.stringify(six) && cand6HlTab.pressed.join(',') === 'highlight:6', 'switching to 高亮 shows 6 pressed, got ' + JSON.stringify(cand6HlTab))
+      classicAssert(errs, cand6Off.activeTab === 'candidate' && cand6Off.hlValues.length === 0 && cand6Off.hlRings === 0 && cand6Off.pressed.length === 0 && cand6Off.selected.length === 0, 'pressing 6 again in 候选 toggles the highlight off, got ' + JSON.stringify(cand6Off))
+      classicAssert(errs, btn5.activeTab === 'digit' && btn5.selected.length === 0 && JSON.stringify(btn5.hlValues) === JSON.stringify(five) && btn5.hlRings === 3 && btn5.pressed.join(',') === 'digit:5' && btn5.tag === baseTag, 'no selection + clicking the digit:5 BUTTON also highlights the 3 fives (same as key 5), got ' + JSON.stringify(btn5))
+      classicAssert(errs, btn5Off.activeTab === 'digit' && btn5Off.selected.length === 0 && btn5Off.hlValues.length === 0 && btn5Off.pressed.length === 0 && btn5Off.selected.length === 0 && btn5Off.tag === baseTag, 'clicking digit:5 again toggles the highlight off; no board edit, got ' + JSON.stringify(btn5Off))
+      add('classic 无选格数字键高亮: 填数/候选下未选格时 1–9（键盘与数字按钮）触发/切换该数字高亮（再按同数字取消；高亮页签同步 pressed）；不选格、不改盘；选格后仍为填数/候选', errs.length === 0, '填数+4 → 3 fours; 候选+6 → 3 sixes; digit:5 button → 3 fives; second press toggles off; highlighted digit button pressed; selection stays empty; tag/values unchanged', errs)
+    }
+  }
+
   // ---- 2) right sidebar: live sync + toolbar rows + locking + record ---------
   let sb = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(seedRaw) + ', { width: 760, height: 760 })')
   await sleep2(400)
@@ -3709,7 +3812,7 @@ async function runClassicChecks({ cdp, outDir }) {
   return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
 }
 
-/* ------------------------------------------------- vibe auto-ref (Mefr card) */
+/* ------------------------------------- multi-select marking + tag-with-cells (Mefr card) */
 
 async function runVibeAutoRefChecks({ cdp, outDir }) {
   const seedText = fs.readFileSync(path.join(PLUGIN_ROOT, 'seed', 'Mefr.json'), 'utf8')
@@ -3735,7 +3838,7 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
       else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       return true;
     })()`)
-    await sleep2(140)
+    await sleep2(160)
     return ok
   }
   const readVibe = async () => evalAsync(cdp, `(() => {
@@ -3743,30 +3846,34 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
     const draft = String(window.__quoteDraft || '');
     const quotes = draft.match(/\\[[^\\]]*@[A-Za-z0-9_-]+#[0-9a-f]{8}\\]/g) || [];
     const tag = f && f.querySelector('[data-sb-tag-value]') ? f.querySelector('[data-sb-tag-value]').textContent : '';
-    const refs = (window.__vibeRefs || []).map((p) => ({
-      stateId: p.stateId, puzzle: p.puzzle, selection: Array.isArray(p.selection) ? p.selection.slice() : [],
-      stateIdInState: p.state && p.state.stateId, variant: p.state && p.state.variant,
-      givens: p.state && p.state.givens ? Object.keys(p.state.givens).length : 0,
-      candidates: p.state && p.state.candidates ? Object.keys(p.state.candidates).length : 0,
-    }));
+    const refs = (window.__vibeRefs || []).map((p) => ({ stateId: p.stateId, selection: Array.isArray(p.selection) ? p.selection.slice() : [] }));
     const live = (window.__livePosts || []).map((p) => ({
       stateId: p.state && p.state.stateId, purpose: p.state && p.state.purpose, variant: p.state && p.state.variant,
       givens: p.state && p.state.givens ? Object.keys(p.state.givens).length : 0, sessionId: p.sessionId,
     }));
     const sel = [...document.querySelectorAll('figure [data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort();
     const fb = f ? f.querySelector('[data-sb-tag-feedback]') : null;
-    const feedbacks = [...document.querySelectorAll('[data-sb-tag-feedback], [data-sb-pin-feedback]')].map((el) => el.textContent).filter(Boolean);
+    const snapshots = (window.__snapshots || []).map((p) => ({
+      purpose: p.purpose, stateId: p.stateId,
+      selection: p.snapshot && Array.isArray(p.snapshot.selection) ? p.snapshot.selection.slice() : [],
+      ref: p.snapshot && p.snapshot.ref, tag: p.snapshot && p.snapshot.tag,
+    }));
+    const active = document.activeElement;
+    const activeTag = active ? String(active.tagName || '').toUpperCase() : '';
+    const activeInFigure = Boolean(f && active && f.contains(active));
     return {
-      tag, draft, quotes, selected: sel,
-      inserted: (window.__insertedTags || []).map((x) => ({ via: x.via, text: x.text })),
-      refs, live, feedback: fb ? fb.textContent : '', feedbacks, pinCount: document.querySelectorAll('[data-sb-pin]').length,
+      tag, draft, quotes, selected: sel, snapshots,
+      inserted: (window.__insertedTags || []).map((x) => ({ via: x.via, ref: x.ref || '', text: x.text || '', cells: Array.isArray(x.cells) ? x.cells.slice() : [], label: x.label || '' })),
+      refs, live, feedback: fb ? fb.textContent : '', pinCount: document.querySelectorAll('[data-sb-pin]').length,
       multi: (f && f.querySelector('[data-sb-selected]') || {}).getAttribute ? f.querySelector('[data-sb-selected]').getAttribute('data-sb-multi-selection') : null,
+      activeTag, activeInFigure, cardFocused: Boolean(f && f.matches(':focus-within')),
+      toolbar: Boolean(f && f.querySelector('[data-sb-toolbar]')),
     };
   })()`)
 
-  // Fresh render: the latest card with a sessionId enables auto-ref + one-way live sync.
+  // Fresh render: latest card syncs live; nothing touches the composer.
   const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(seedText) + ', 760, { sessionId: "sess-vibe" })')
-  await sleep2(760)
+  await sleep2(700)
   const initial = await readVibe()
   {
     const errs = []
@@ -3776,111 +3883,148 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
     const lp = initial.live[initial.live.length - 1]
     classicAssert(errs, lp && lp.purpose === 'live' && lp.variant === 'classic' && lp.givens === 23 && lp.sessionId === 'sess-vibe', 'live post carries purpose=live, classic, 23 givens, sessionId, got ' + JSON.stringify(lp))
     classicAssert(errs, lp && initial.tag === '@Mefr#' + lp.stateId, 'live stateId matches the card tag, got ' + JSON.stringify({ tag: initial.tag, live: lp && lp.stateId }))
-    classicAssert(errs, initial.draft === '' && initial.refs.length === 0 && initial.inserted.length === 0, 'no auto quote/reference before any multi-select, got ' + JSON.stringify({ draft: initial.draft, refs: initial.refs.length, inserted: initial.inserted.length }))
-    add('vibe: latest card one-way live sync; no auto quote before multi-select', errs.length === 0, 'live purpose=live/classic/23 givens; tag matches; draft/refs empty', errs)
+    classicAssert(errs, initial.draft === '' && initial.refs.length === 0 && initial.inserted.length === 0, 'nothing inserted before selection, got ' + JSON.stringify({ draft: initial.draft, refs: initial.refs.length, inserted: initial.inserted.length }))
+    add('multi-mark: latest card one-way live sync; no composer quote before selection', errs.length === 0, 'live purpose=live/classic/23 givens; tag matches; draft/refs empty', errs)
   }
 
-  // A single click must NOT insert a selection quote.
+  // Single click selects a cell only; never inserts a quote.
   await clickCell('r1c2')
-  await sleep2(700)
+  await sleep2(650)
   const single = await readVibe()
   {
     const errs = []
     classicAssert(errs, JSON.stringify(single.selected) === JSON.stringify(['r1c2']), 'single click selects one cell, got ' + JSON.stringify(single.selected))
-    classicAssert(errs, single.draft === '' && single.quotes.length === 0 && single.inserted.length === 0 && single.refs.length === 0, 'single-cell selection inserts no quote / reference, got ' + JSON.stringify({ draft: single.draft, inserted: single.inserted.length, refs: single.refs.length }))
-    add('vibe: single select does not auto-quote (multi-select only)', errs.length === 0, 'selected r1c2; draft empty; 0 refs', errs)
+    classicAssert(errs, single.draft === '' && single.quotes.length === 0 && single.inserted.length === 0 && single.refs.length === 0, 'single-cell selection inserts no quote/reference, got ' + JSON.stringify({ draft: single.draft, inserted: single.inserted.length, refs: single.refs.length }))
+    add('multi-mark: single select does not insert anything', errs.length === 0, 'selected r1c2; draft empty; 0 refs/inserts', errs)
   }
-
-  // Clear the single-cell selection before the multi-select test so the first auto quote has exactly 2 cells.
   await evalAsync(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); true`)
   await sleep2(160)
 
-  // Multi-select two cells → quote + exact reference saved; never auto-sent (no submit hook).
+  // Multi-select two cells = marking cells to focus on: NO auto quote / reference / focus steal.
   await clickSel('figure [data-sb-multi-toggle]')
   await clickCell('r2c1')
   await clickCell('r2c2')
-  await sleep2(720)
+  await sleep2(760)
   const two = await readVibe()
   {
     const errs = []
-    const expected = '[r2c1,r2c2' + initial.tag + ']'
-    classicAssert(errs, JSON.stringify(two.selected) === JSON.stringify(['r2c1', 'r2c2']) && two.multi === 'true', 'multi-select selects r2c1+r2c2, got ' + JSON.stringify({ selected: two.selected, multi: two.multi }))
-    classicAssert(errs, two.draft === '> ' + expected, 'composer draft has the blockquote selection tag, got ' + JSON.stringify(two.draft))
-    classicAssert(errs, JSON.stringify(two.quotes) === JSON.stringify([expected]), 'exactly one selection tag in the draft, got ' + JSON.stringify(two.quotes))
-    const q = two.inserted.filter((x) => x.via === 'quote').pop()
-    classicAssert(errs, q && q.text === expected, 'quote inserted via insertQuote with cells@board tag, got ' + JSON.stringify(q))
-    classicAssert(errs, two.refs.length === 1, 'one reference POST, got ' + JSON.stringify(two.refs.length))
-    const r = two.refs[0]
-    classicAssert(errs, r && r.puzzle === 'Mefr' && r.stateId === initial.tag.slice(6) && r.stateIdInState === r.stateId, 'reference carries puzzle Mefr + matching stateId, got ' + JSON.stringify(r && { puzzle: r.puzzle, stateId: r.stateId, inState: r.stateIdInState }))
-    classicAssert(errs, r && JSON.stringify(r.selection) === JSON.stringify(['r2c1', 'r2c2']) && r.variant === 'classic' && r.givens === 23, 'reference carries sorted selection + variant/givens, got ' + JSON.stringify(r && { selection: r.selection, variant: r.variant, givens: r.givens }))
-    add('vibe auto-ref: multi-select r2c1+r2c2 → blockquote [r2c1,r2c2@Mefr#…] + reference POST (cells sorted, stateId match); not auto-sent', errs.length === 0, 'draft = > [r2c1,r2c2@Mefr#…]; 1 ref (selection sorted, classic, 23 givens); 0 submit calls', errs)
+    classicAssert(errs, JSON.stringify(two.selected) === JSON.stringify(['r2c1', 'r2c2']) && two.multi === 'true', 'multi-select marks r2c1+r2c2, got ' + JSON.stringify({ selected: two.selected, multi: two.multi }))
+    classicAssert(errs, two.draft === '' && two.quotes.length === 0 && two.inserted.length === 0 && two.refs.length === 0, 'multi-select inserts NO composer quote/reference (marking only), got ' + JSON.stringify({ draft: two.draft, inserted: two.inserted.length, refs: two.refs.length }))
+    classicAssert(errs, two.activeTag !== 'INPUT' && two.activeTag !== 'TEXTAREA' && two.cardFocused === true, 'focus stays on the board (composer not focused), got ' + JSON.stringify({ activeTag: two.activeTag, activeInFigure: two.activeInFigure, cardFocused: two.cardFocused }))
+    add('multi-mark: multi-select r2c1+r2c2 only marks cells — no auto quote/reference, focus + selection stay on the board', errs.length === 0, 'selected r2c1,r2c2; draft/refs/inserts empty; card keeps focus', errs)
   }
 
-  // Add a third cell BEFORE typing → the single auto quote is updated in place (no duplicate).
+  // Add a third cell; still no composer activity.
   await clickCell('r2c3')
-  await sleep2(720)
+  await sleep2(700)
   const three = await readVibe()
   {
     const errs = []
-    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
-    classicAssert(errs, JSON.stringify(three.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), '3 cells selected, got ' + JSON.stringify(three.selected))
-    classicAssert(errs, three.draft === '> ' + expected, 'quote replaced with 3-cell tag (draft not duplicated), got ' + JSON.stringify(three.draft))
-    classicAssert(errs, three.quotes.length === 1 && JSON.stringify(three.quotes) === JSON.stringify([expected]), 'exactly one tag after adding a cell, got ' + JSON.stringify(three.quotes))
-    const ref = three.refs[three.refs.length - 1]
-    classicAssert(errs, ref && JSON.stringify(ref.selection) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']) && ref.stateId === initial.tag.slice(6), 'latest reference updates to the 3-cell selection, got ' + JSON.stringify(ref && ref.selection))
-    add('vibe auto-ref: adding r2c3 before typing replaces the single quote in place (no duplicate tag); reference follows selection', errs.length === 0, 'draft = > [r2c1,r2c2,r2c3@Mefr#…]; 1 tag; latest ref selection 3 cells', errs)
+    classicAssert(errs, JSON.stringify(three.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), '3 cells marked, got ' + JSON.stringify(three.selected))
+    classicAssert(errs, three.draft === '' && three.inserted.length === 0 && three.refs.length === 0, 'adding a cell does not insert anything, got ' + JSON.stringify({ draft: three.draft, inserted: three.inserted.length, refs: three.refs.length }))
+    add('multi-mark: adding r2c3 keeps marking silently (no quote, no reference)', errs.length === 0, 'selected r2c1,r2c2,r2c3; draft empty; 0 inserts/refs', errs)
   }
 
-  // After the user types a vibe, a selection change must NOT rewrite the quote / text.
-  await evalAsync(cdp, `(() => { window.__quoteDraft = window.__quoteDraft + '\\n\\n使用三剑鱼、组成了三数对（排除其它格子候选数）'; return true })()`)
-  const typedBefore = await readVibe()
-  await clickCell('r2c4')
-  await sleep2(720)
-  const typed = await readVibe()
+  // 记录 with multi-selection → tag carries cells: @Mefr#stateId:record[r2c1,r2c2,r2c3]; snapshot.selection saved; selection stays.
+  await clickSel('figure [data-sb-tag-action="record"]')
+  await sleep2(420)
+  const recTag = await readVibe()
   {
     const errs = []
-    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
-    classicAssert(errs, JSON.stringify(typed.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3', 'r2c4']), '4 cells selected, got ' + JSON.stringify(typed.selected))
-    classicAssert(errs, typed.draft === typedBefore.draft, 'draft (quote + typed vibe) is unchanged after selecting another cell, got ' + JSON.stringify(typed.draft))
-    classicAssert(errs, typed.quotes.length === 1 && JSON.stringify(typed.quotes) === JSON.stringify([expected]), 'quote still pins the 3 selected-at-tag-time cells, got ' + JSON.stringify(typed.quotes))
-    classicAssert(errs, typed.draft.indexOf('使用三剑鱼、组成了三数对（排除其它格子候选数）') >= 0, 'typed vibe text preserved verbatim')
-    classicAssert(errs, typed.inserted.filter((x) => x.via === 'quote').length === 2, 'no extra quote inserted after typing (2 total: 2-cell then 3-cell), got ' + String(typed.inserted.filter((x) => x.via === 'quote').length))
-    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-vibe-autoref-760.png')))
-    add('vibe auto-ref: after typing a vibe, selecting a 4th cell never rewrites the quote/text (tag keeps 3-cell selection)', errs.length === 0, 'draft unchanged; 3-cell tag + text preserved; 4 cells highlighted; no 3rd quote', errs)
+    const expected = '@Mefr#' + initial.tag.slice(6) + ':record[r2c1,r2c2,r2c3]'
+    const ins = recTag.inserted.filter((x) => x.via === 'reference').pop()
+    classicAssert(errs, ins && ins.ref === expected && ins.cells.join(',') === 'r2c1,r2c2,r2c3' && ins.label.includes('r2c1,r2c2,r2c3'), '记录 tag includes the multi-selected cells, got ' + JSON.stringify(ins))
+    classicAssert(errs, recTag.snapshots.length === 1 && recTag.snapshots[0].purpose === 'record' && JSON.stringify(recTag.snapshots[0].selection) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), 'record snapshot saves selection, got ' + JSON.stringify(recTag.snapshots))
+    classicAssert(errs, JSON.stringify(recTag.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']) && recTag.multi === 'true' && /已插入「记录」tag/.test(recTag.feedback || ''), 'selection survives the tag click; feedback confirms insert, got ' + JSON.stringify({ sel: recTag.selected, multi: recTag.multi, fb: recTag.feedback }))
+    classicAssert(errs, recTag.draft === '' && recTag.quotes.length === 0 && recTag.refs.length === 0, 'tag click inserts a reference chip, not a composer quote, got ' + JSON.stringify({ draft: recTag.draft, refs: recTag.refs.length }))
+    add('tag-cells: 记录 with r2c1,r2c2,r2c3 marked → @Mefr#…:record[r2c1,r2c2,r2c3]; snapshot.selection saved; selection kept', errs.length === 0, 'ref = ' + expected + '; selection preserved; no composer quote', errs)
   }
 
-  // Reference failure: no quote inserted, user sees feedback; retry after recovery inserts the new quote.
-  await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(seedText) + ', 760, { sessionId: "sess-vibe" })')
-  await sleep2(760)
-  await evalAsync(cdp, `(() => { window.__vibeRefMode = 'fail'; return true })()`)
-  // Focus the card first (toolbar is hidden at rest), then turn on 多选 and add the second cell.
-  await clickCell('r2c1')
+  // 分析 with the same multi-selection → tag includes cells too; sorted regardless of click order.
+  await clickSel('figure [data-sb-tag-action="analyze"]')
+  await sleep2(420)
+  const anTag = await readVibe()
+  {
+    const errs = []
+    const expected = '@Mefr#' + initial.tag.slice(6) + ':analyze[r2c1,r2c2,r2c3]'
+    const ins = anTag.inserted.filter((x) => x.via === 'reference').pop()
+    classicAssert(errs, ins && ins.ref === expected && ins.cells.join(',') === 'r2c1,r2c2,r2c3', '分析 tag includes the marked cells, got ' + JSON.stringify(ins))
+    const anSnap = anTag.snapshots[anTag.snapshots.length - 1]
+    classicAssert(errs, anTag.snapshots.length === 2 && anSnap.purpose === 'analyze' && JSON.stringify(anSnap.selection) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), 'analyze snapshot saves selection, got ' + JSON.stringify(anTag.snapshots))
+    classicAssert(errs, JSON.stringify(anTag.selected) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), 'selection still present after 分析, got ' + JSON.stringify(anTag.selected))
+    add('tag-cells: 分析 with marked cells → @Mefr#…:analyze[r2c1,r2c2,r2c3]; snapshot.selection; selection kept', errs.length === 0, 'ref = ' + expected + '; snapshot selection 3 cells', errs)
+  }
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-tag-cells-760.png')))
+
+  // 提示 with an out-of-order multi-selection (r2c3 then r2c1) → cells sorted row-major; tag includes them.
+  await clickCell('r2c2') // toggle r2c2 off → r2c1+r2c3
+  await clickCell('r2c2') // back on (deterministic 3 cells regardless of prior state)
+  await clickCell('r2c1') // toggle off
+  await clickCell('r2c1') // back on
+  await clickCell('r2c3') // toggle off
+  await clickCell('r2c3') // back on
+  await sleep2(160)
+  await clickSel('figure [data-sb-tag-action="hint"]')
+  await sleep2(420)
+  const hintTag = await readVibe()
+  {
+    const errs = []
+    const expected = '@Mefr#' + initial.tag.slice(6) + ':hint[r2c1,r2c2,r2c3]'
+    const ins = hintTag.inserted.filter((x) => x.via === 'reference').pop()
+    classicAssert(errs, ins && ins.ref === expected && ins.cells.join(',') === 'r2c1,r2c2,r2c3', '提示 tag includes the marked cells sorted row-major, got ' + JSON.stringify(ins))
+    const hintSnap = hintTag.snapshots[hintTag.snapshots.length - 1]
+    classicAssert(errs, hintTag.snapshots.length === 3 && hintSnap.purpose === 'hint' && JSON.stringify(hintSnap.selection) === JSON.stringify(['r2c1', 'r2c2', 'r2c3']), 'hint snapshot saves selection, got ' + JSON.stringify(hintTag.snapshots))
+    classicAssert(errs, hintTag.selected.length === 3 && /已插入「提示」tag/.test(hintTag.feedback || ''), 'selection survives 提示; feedback confirms, got ' + JSON.stringify({ sel: hintTag.selected, fb: hintTag.feedback }))
+    add('tag-cells: 提示 with marked cells → @Mefr#…:hint[r2c1,r2c2,r2c3] (cells sorted, snapshot.selection)', errs.length === 0, 'ref = ' + expected + '; selection 3 cells kept', errs)
+  }
+
+  // Single-cell selection → plain tag without cells (backward compatible).
+  await evalAsync(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); true`)
+  await sleep2(140)
+  await clickCell('r1c2')
+  await sleep2(140)
+  // single click on a filled cell switches highlight; click an empty cell to select it if needed
+  await clickCell('r3c1')
+  await sleep2(160)
+  // leave multi-select off? multi is still on from before; Escape turned it off; ensure single plain selection
+  await clickSel('figure [data-sb-tag-action="hint"]')
+  await sleep2(420)
+  const singleTag = await readVibe()
+  {
+    const errs = []
+    const plain = '@Mefr#' + initial.tag.slice(6) + ':hint'
+    const ins = singleTag.inserted.filter((x) => x.via === 'reference').pop()
+    classicAssert(errs, ins && ins.ref === plain && ins.cells.length === 0, 'single-cell selection keeps the plain tag without [cells], got ' + JSON.stringify(ins))
+    const singleSnap = singleTag.snapshots[singleTag.snapshots.length - 1]
+    classicAssert(errs, singleTag.snapshots.length === 4 && singleSnap.purpose === 'hint' && singleSnap.selection.length === 0, 'single-cell snapshot has no selection array, got ' + JSON.stringify(singleTag.snapshots))
+    add('tag-cells: single-cell / no multi-selection keeps plain @Mefr#…:hint (no [cells])', errs.length === 0, 'ref = ' + plain + '; no cells', errs)
+  }
+
+  // Fallback plain-text insertion (addReferences unavailable) also carries the cells.
+  await evalAsync(cdp, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); true`)
+  await sleep2(160)
   await clickSel('figure [data-sb-multi-toggle]')
   await clickCell('r2c2')
-  await sleep2(740)
-  const failed = await readVibe()
+  await clickCell('r2c4')
+  await sleep2(180)
+  await evalAsync(cdp, `(() => { window.__tagMode = 'fallback'; return true })()`)
+  await clickSel('figure [data-sb-tag-action="analyze"]')
+  await sleep2(420)
+  const fallbackTag = await readVibe()
   {
     const errs = []
-    classicAssert(errs, failed.draft === '' && failed.inserted.length === 0 && failed.refs.length === 0, 'failed reference save inserts no quote and records no ref, got ' + JSON.stringify({ draft: failed.draft, inserted: failed.inserted.length, refs: failed.refs.length }))
-    classicAssert(errs, /引用保存失败/.test(failed.feedback || failed.feedbacks.join(' ')), 'feedback explains the reference save failure, got ' + JSON.stringify({ feedback: failed.feedback, feedbacks: failed.feedbacks, pin: failed.pinCount }))
-    add('vibe auto-ref failure: reference POST failure inserts no quote; feedback shown; selection remains', errs.length === 0, 'draft empty; 0 refs/inserts; feedback 引用保存失败; 2 cells selected', errs)
-  }
-  await evalAsync(cdp, `(() => { window.__vibeRefMode = 'ok'; return true })()`)
-  await clickCell('r2c3')
-  await sleep2(720)
-  const recovered = await readVibe()
-  {
-    const errs = []
-    const expected = '[r2c1,r2c2,r2c3' + initial.tag + ']'
-    classicAssert(errs, recovered.draft === '> ' + expected && recovered.refs.length === 1, 'after recovery the new selection inserts the 3-cell quote, got ' + JSON.stringify({ draft: recovered.draft, refs: recovered.refs.length }))
-    classicAssert(errs, recovered.refs[0] && recovered.refs[0].selection.length === 3, 'recovered reference has 3 selected cells')
-    add('vibe auto-ref recovery: after reference endpoint recovers, next selection inserts the quote + reference', errs.length === 0, 'draft = > [r2c1,r2c2,r2c3@Mefr#…]; 1 ref (3 cells)', errs)
+    const expected = '@Mefr#' + initial.tag.slice(6) + ':analyze[r2c2,r2c4]'
+    const ins = fallbackTag.inserted.filter((x) => x.via === 'text').pop()
+    classicAssert(errs, ins && ins.text.trim() === expected, 'fallback plain-text insertion keeps cells in the tag, got ' + JSON.stringify(ins))
+    classicAssert(errs, fallbackTag.draft.trim() === expected && /已插入纯文本 tag/.test(fallbackTag.feedback || ''), 'draft gets the plain-text tag with cells; feedback says 纯文本, got ' + JSON.stringify({ draft: fallbackTag.draft, fb: fallbackTag.feedback }))
+    classicAssert(errs, JSON.stringify(fallbackTag.selected) === JSON.stringify(['r2c2', 'r2c4']), 'selection survives fallback insertion, got ' + JSON.stringify(fallbackTag.selected))
+    add('tag-cells: fallback plain-text tag also keeps [r2c2,r2c4]; draft + selection preserved', errs.length === 0, 'draft = ' + expected + '; selection 2 cells', errs)
   }
 
   {
     const errs = []
     const pageErrors = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
-    classicAssert(errs, pageErrors.length === 0, 'no CDP exceptions/console errors during vibe flow: ' + pageErrors.slice(0, 5).join(' | '))
+    classicAssert(errs, pageErrors.length === 0, 'no CDP exceptions/console errors during multi-mark/tag flow: ' + pageErrors.slice(0, 5).join(' | '))
     add('vibe errors', errs.length === 0, 'no CDP exceptions/console errors', errs)
   }
   return { ok: checks.every((c) => c.ok), checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }

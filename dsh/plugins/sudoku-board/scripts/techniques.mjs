@@ -115,17 +115,20 @@ function extractStateId(spec) {
   return m2 ? m2[1].toLowerCase() : null
 }
 
-function loadReference(stateId) {
+function loadReference(stateId, preferSnapshot = false) {
   const id = extractStateId(stateId)
   if (!id) return null
-  const candidates = [
-    path.join(STATE_DIR, 'references', id + '.json'),
-    path.join(STATE_DIR, 'snapshots', id + '.json'),
-  ]
+  const refFile = path.join(STATE_DIR, 'references', id + '.json')
+  const snapFile = path.join(STATE_DIR, 'snapshots', id + '.json')
+  // Tag-with-cells (`@Puzzle#id:analyze[cells]`) → the key snapshot is the current board
+  // (a same-stateId selection reference may carry stale annotations). A legacy quote
+  // `[cells@Puzzle#id]` keeps preferring its saved reference.
+  const candidates = preferSnapshot ? [snapFile, refFile] : [refFile, snapFile]
   for (const file of candidates) {
     if (!fs.existsSync(file)) continue
     const obj = readJsonFile(file)
     const u = unwrapState(obj)
+    if (!u.state) continue // lightweight reference pointer → fall through to snapshots/<id>.json
     return { state: u.state, selection: u.selection, stateId: id, puzzle: u.puzzle || u.state.puzzle || null, source: file }
   }
   return null
@@ -170,11 +173,11 @@ function resolveStateAndSelection(flags, text) {
     if (!loaded) throw new Error('no current/sidebar state found in ' + STATE_DIR)
     source = flags.sidebar ? 'sidebar' : 'current'
   } else if (quote) {
-    loaded = loadReference(quote.stateId)
-    if (!loaded) throw new Error('reference not found for quote stateId ' + quote.stateId + ' in ' + STATE_DIR + ' (re-select the cells on the card)')
+    loaded = loadReference(quote.stateId, Boolean(quote.purpose))
+    if (!loaded) throw new Error('reference not found for quote stateId ' + quote.stateId + ' in ' + STATE_DIR + ' (no references/ or snapshots/ file; click a tag on the card)')
     source = 'quote-ref'
   } else {
-    throw new Error('no state given: pass --ref <stateId>, --state <file|->, --current, or include a [cells@Puzzle#stateId] quote in --text')
+    throw new Error('no state given: pass --ref <stateId>, --state <file|->, --current, or include a [cells@Puzzle#stateId] quote / @Puzzle#stateId:analyze[cells] tag in --text')
   }
   let selection = []
   if (flags['no-selection']) selection = []

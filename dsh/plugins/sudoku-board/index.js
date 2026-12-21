@@ -7,21 +7,27 @@
  * (记录 / 分析 / 提示) and stores them for the agent under
  * `~/.dsh/state/sudoku-board/`:
  *
- *   snapshots/<stateId>.json   one snapshot per edited board (stateId is the
- *                              content hash shown in the tag)
- *   latest.json                the most recent snapshot
- *   history.jsonl              append-only log of tag clicks
+ *   snapshots/<stateId>.json   canonical key boards (one full state per stateId,
+ *                              content hash shown in the tag); bounded by lib/store.mjs
+ *   latest.json                the most recent key snapshot
+ *   history.jsonl              compact tag-click index (no board bodies; `cells` for
+ *                              tags created with 2+ selected cells); bounded
+ *   references/<stateId>.json  selection pointers into snapshots/** (full `state` only
+ *                              for vibe base/undo/live selections not in the key store)
+ *   live*.json / sidebar*.json working caches (per-session files bounded)
  *
  * It also registers the `sudoku_board` tool (read snapshots/live references and
- * apply vibe ops) and a system-prompt guide so a tag like `@MaEw#1a2b3c4d:analyze`
- * resolves to the right board, and a selection quote `[cells@Mefr#stateId]` resolves
- * to the exact board + selection saved by the card.
+ * apply vibe ops) and a system-prompt guide so a tag like `@MaEw#1a2b3c4d:analyze` or
+ * `@Mefr#1a2b3c4d:analyze[r2c1,r2c8]` resolves to the right board (+ selection), and a
+ * legacy selection quote `[cells@Mefr#stateId]` still resolves via reference/snapshot.
+ * `lib/store.mjs` + `scripts/cleanup.mjs` prune/compact the directory (see action cleanup).
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applyOpsToState } from './lib/vibe-ops.mjs'
+import { cleanupStateStore, STORE_LIMITS } from './lib/store.mjs'
 import { planFastTurn, classifyFastText, findCurrentUserText, FAST_AGENT, FAST_THINK_VERSION } from './lib/fast-think.mjs'
 
 export const inject = ['tools', 'webServer', 'commands', 'llm']
@@ -42,7 +48,8 @@ const LIVE_FILE = join(STATE_DIR, 'live.json')
 const FAST_SESSIONS_FILE = join(STATE_DIR, 'fast-think-sessions.json')
 const FAST_LOG_FILE = join(STATE_DIR, 'fast-think-log.jsonl')
 const VIBE_LOG_FILE = join(STATE_DIR, 'vibe-log.jsonl')
-const REFERENCE_LIMIT = 200
+const CLEANUP_INTERVAL_MS = 60_000
+let lastCleanupAt = 0
 const BACKTRACK_PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSES = ['record', 'analyze', 'hint']
 const PURPOSE_LABEL = { record: '记录', analyze: '分析', hint: '提示' }
@@ -50,7 +57,7 @@ const MAX_BODY = 1_000_000
 
 const GUIDE = `## Sudoku board card editor (sudoku-board)
 
-\`sudoku-board\` cards in chat are editable. The user can focus/hover a card to reveal a compact toolbar (options row above function tabs; default tool is 候选; fill digits, toggle candidates; both families offer 高亮 H / 链 L / 候选色 K; chaos boards also offer 9 colours + 边界; classic boards offer 填数/候选/着色/高亮/链/候选色, no 边界), then click one of three tag buttons: 记录 / 分析 / 提示. Clicking saves the **edited** board as a snapshot on the Host and inserts a tag \`@<id>#<stateId>:<purpose>\` into the composer (\`purpose\` = \`record\` | \`analyze\` | \`hint\`). The \`stateId\` is a hash of the edited marks and the displayed tag updates as the user edits. Tool shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 (chaos only) / H 高亮 / L 链 / K 候选色 (in 候选色 K: B toggles 双值 white boxes; 双色 = 强关系双色着色). A 多选 toggle (button in the toolbar info row) turns on tap-to-toggle multi-selection and drag-rectangle selection; Ctrl/Cmd+click and Shift+click rectangle also multi-select, and long-press enters 多选 on touch. Filling a digit **always auto-cleans** that digit from peer candidates (classic: row/column/3×3 box; chaos: row/column/same-colour region group) in the same action. Highlight has ONE shared state (0 / 1–9 / 'xy'): clicking a filled cell sets it to that digit exactly like clicking the matching 高亮 digit button (the 高亮 tab button shows pressed; re-clicking filled cells switches); filling a digit sets the highlight to that digit; selecting an EMPTY cell — single, multi-select add/toggle, drag, long-press — or pressing Escape **keeps** the current highlight (sticky: only the next highlight button, filling a digit, selecting a filled cell, or 清除/0 changes/clears it; Escape only clears selection/multi). 清除/0 clears highlight + selection. **XY** (key X; 候选数恰 2 的格 / 双候选格 — do NOT call this 双值格) tints unfilled cells with exactly 2 candidates + accent ring + both candidate glyphs accent. 高亮 has 11 options (1–9 + XY + 清除); 双值 is NOT a highlight mode anymore — it belongs to candidate colouring (候选色 K). **Candidate colouring (候选色 K)** renders every coloured candidate as a **small box with a background colour** behind the digit (palette colours blue..lime: light/dark soft fill + readable ink; \`data-sb-cand-box\` / \`data-sb-cand-box-color\` on the box, \`data-sb-cand-color\` on glyph); stored per candidate in \`candColors\` (annotation, saved in snapshots/current-card/live, pruned when the candidate is removed, never changes \`stateId\`); 清除 clears all candidate colours. **双值** (in 候选色 K; key **B**; bi-local / 双位 / 共轭对; user's "双值格") = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box (chaos: row / column / same-colour group) → colours **uncoloured** candidate placements \`white\` (candidates that already have another candidate colour are skipped/preserved; 双值 never overwrites other colours), rendering **white background boxes** behind those candidate digits only (\`data-sb-bilocal-box\` white rect + \`data-sb-bilocal\` dark bold glyph); candidate-level, no whole-cell tint; **auto-follow**: once 双值 is enabled (preference in localStorage; a board with white boxes counts as enabled), any board/candidate change re-syncs the white layer (whites on candidates that are no longer bi-local are removed; uncoloured new bi-local candidates get white; candidates with another colour stay preserved; no loop when unchanged); clicking 双值 / pressing B again turns auto-follow off and removes all whites (other colours kept); 恢复原盘 also turns it off; 清除 clears all; independent from 高亮. **双色** (in 候选色 K) = **强关系双色着色**: strong relations = same-cell exactly-2-candidates pair (bivalue) OR same-digit exactly-2-candidate-cells in a unit (conjugate pair). **Requires selected start cell(s)**: only the connected components containing strong candidates of the selected start cell(s) are coloured (no selection → feedback prompt, no change; selecting r1c2 when only r1c2:4 is in the strong graph means start r1c2:4; multi-select = multiple start cells/unions). **Two colours are choosable**: default cool **blue + orange**; in K the info/tabs row shows two small A/B colour chips (\`[data-sb-two-slot]\`, not options; K stays 12 options): click A or B then a palette swatch to set that slot (same colour swaps; white is reserved for 双值); the pair is saved in localStorage; A/B alternate along strong edges (sorted BFS from the start roots; isolated candidates not coloured; odd-cycle same-colour edges reported as 奇环). Colours are written as candidate colours (background boxes) for the reachable network only; inside the network existing colours (including white boxes) are overwritten, outside colours/other start networks are kept; button pressed when the current start network is fully A/B; click again removes only A/B on that network; 清除 clears all candidate colours; independent from 高亮.
+\`sudoku-board\` cards in chat are editable. The user can focus/hover a card to reveal a compact toolbar (options row above function tabs; default tool is 候选; fill digits, toggle candidates; both families offer 高亮 H / 链 L / 候选色 K / 双色 T; chaos boards also offer 9 colours + 边界; classic boards offer 填数/候选/着色/高亮/链/候选色/双色, no 边界), then click one of three tag buttons: 记录 / 分析 / 提示. Clicking saves the **edited** board as a snapshot on the Host and inserts a tag \`@<id>#<stateId>:<purpose>\` into the composer (\`purpose\` = \`record\` | \`analyze\` | \`hint\`); when 2+ cells are selected at click time the tag also carries them, e.g. \`@Mefr#<stateId>:analyze[r2c1,r2c8]\` (cells sorted row-major; single/no selection keeps the plain tag). The \`stateId\` is a hash of the edited marks and the displayed tag updates as the user edits. **多选 is a marking tool only**: selecting 2+ cells never inserts a composer quote/reference and never steals focus from the board — it just marks cells to keep an eye on; tags carry the marked cells, and selection/multi survive clicking tag buttons. Tool shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 (chaos only) / H 高亮 / L 链 / K 候选色 / T 双色; **B** globally toggles 双值 auto-follow; **X** toggles XY highlight. **No-selection digits**: when NO cell is selected, in 填数 and 候选 modes the 1–9 keys (and clicking the 1–9 option buttons) trigger/toggle that digit's 高亮 — same shared highlight as the 高亮 tab (the digit button shows pressed; pressing the same digit again clears it; no cell gets selected, no board edit). With a selected cell the same keys/buttons still fill or toggle candidates instead. A 多选 toggle (button in the toolbar info row, immediately after the 双值 quick button) turns on tap-to-toggle multi-selection and drag-rectangle selection; Ctrl/Cmd+click and Shift+click rectangle also multi-select, and long-press enters 多选 on touch. Filling a digit **always auto-cleans** that digit from peer candidates (classic: row/column/3×3 box; chaos: row/column/same-colour region group) in the same action. Highlight has ONE shared state (0 / 1–9 / 'xy'): clicking a filled cell sets it to that digit exactly like clicking the matching 高亮 digit button (the 高亮 tab button shows pressed; re-clicking filled cells switches); filling a digit sets the highlight to that digit; selecting an EMPTY cell — single, multi-select add/toggle, drag, long-press — or pressing Escape **keeps** the current highlight (sticky: only the next highlight button, filling a digit, selecting a filled cell, or 清除/0 changes/clears it; Escape only clears selection/multi). 清除/0 clears highlight + selection. **XY** (key X; 候选数恰 2 的格 / 双候选格 — do NOT call this 双值格) tints unfilled cells with exactly 2 candidates + accent ring + both candidate glyphs accent. 高亮 has 11 options (1–9 + XY + 清除); 双值 is NOT a highlight mode. **Candidate colouring (候选色 K)** has **10 options** (9 palette colours + 清除; 双值/双色 live outside K) and renders every coloured candidate as a **small box with a background colour** behind the digit (palette colours blue..lime: light/dark soft fill + readable ink; \`data-sb-cand-box\` / \`data-sb-cand-box-color\` on the box, \`data-sb-cand-color\` on glyph); stored per candidate in \`candColors\` (annotation, saved in snapshots/current-card/live, pruned when the candidate is removed, never changes \`stateId\`); 清除 is the **global candidate-colour reset**: it clears manual \`candColors\` (incl. white 双值 boxes) AND every 双色 net/start (\`twoNets\`) and turns 双值 auto-follow off (otherwise auto-follow would immediately re-add whites and the clear would look broken); it is enabled whenever any manual colour or any 双色 start exists (even if only derived nets/whites are visible). **双值** (quick button in the info/tabs row immediately before 多选, always visible; key **B**; bi-local / 双位 / 共轭对; user's "双值格") = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box (chaos: row / column / same-colour group) → colours **uncoloured** candidate placements \`white\` (candidates that already have another candidate colour are skipped/preserved; 双值 never overwrites other colours), rendering **white background boxes** behind those candidate digits only (\`data-sb-bilocal-box\` white rect + \`data-sb-bilocal\` dark bold glyph); candidate-level, no whole-cell tint; **auto-follow**: once 双值 is enabled (preference in localStorage; a board with white boxes counts as enabled), any board/candidate change re-syncs the white layer (whites on candidates that are no longer bi-local are removed; uncoloured new bi-local candidates get white; candidates with another colour stay preserved; no loop when unchanged); clicking 双值 / pressing B again turns auto-follow off and removes all whites (other colours kept); 恢复原盘 also turns it off; K 清除 clears all; independent from 高亮. **双色** is its own function tab (key **T**, classic and chaos) = **强关系双色着色**: strong relations = same-cell exactly-2-candidates pair (bivalue) OR same-digit exactly-2-candidate-cells in a unit (conjugate pair). It is **multi-network**: the tab offers **3 high-contrast preset colour pairs** — 蓝/橙 \`blue-orange\` (default), 绿/品红 \`green-magenta\`, 紫/黄 \`purple-yellow\` — and each pair holds ONE candidate start, stored as \`twoNets: {"blue-orange":"r1c2:4", ...}\` (annotation layer, saved in snapshots/current-card/live, never changes \`stateId\`; legacy ids green-purple / magenta-lime are aliased to the new presets). **Each pair button toggles that net's display**: shown → hidden (\`aria-pressed=false\`, start retained in \`twoNets\`, hidden preference in localStorage; clicking the pair again shows the same network and selects it); hidden/unset pair clicked → shown + selected for candidate taps; hiding the currently selected pair clears the active selection (candidate taps then prompt to pick a pair). There is **NO 清除 button in 双色**: hide a net via its pair, or click its start candidate again to cancel that net (removes its start). In 双色 mode click a candidate (with a pair active): same start for that preset → cancel that net; a candidate not on a strong relation to its partner → feedback, no change; the component already used by another preset → move it to this preset (remove the other start); otherwise set/replace this preset's start. A net is the strong-relation component reachable from its start candidate (sorted BFS alternating A/B; isolated candidate → empty net; odd-cycle same-colour edges reported as 奇环); **no cell selection is needed**. Nets are a **derived overlay recomputed from the current candidates on every change** (board/candidate edits make them follow automatically; a hidden pair keeps its start but paints nothing); multiple nets coexist, a net overwrites existing candidate colours (incl. white boxes) inside the network and keeps outside colours; if nets overlap, the later preset in the order blue-orange → green-magenta → purple-yellow wins; K 清除 clears all nets + starts + hidden flags (and all manual candidate colours + 双值 auto). Legacy A/B candColors networks in old boards are migrated to \`twoNets\` on load (blue/orange). Background boxes are candidate-level: no cell fill and no highlight tint nodes.
 
 ### Two card families — inspect \`variant\` / \`givens\` / \`clues\` first
 
@@ -60,22 +67,20 @@ const GUIDE = `## Sudoku board card editor (sudoku-board)
 
 ### Annotation layers (not part of \`stateId\`)
 
-- **高亮** (highlight): view-only, not saved in snapshots; ONE shared state (\`highlightDigit\`: 0 off / 1–9 digit / 'xy' candidate-count-2 cells). Clicking a filled cell = clicking that digit's 高亮 button (same state; pressed sync; re-clicking filled cells switches); filling a digit selects that digit; selecting empty cells (single / multi add-or-toggle / drag / long-press) never clears or switches the highlight — it is sticky; only the next highlight button, filling a digit, selecting a filled cell, or 清除/0 changes it; \`Escape\` clears selection/multi only and keeps the highlight; 清除/0 clears highlight + selection. \`XY\` (key X): unfilled cells with exactly 2 candidates → tint + accent ring + both candidate glyphs accent (this is 候选数只剩两个的格 / 双候选格; do NOT call it 双值格). 高亮 has 11 options (1–9 + XY + 清除); 双值 is not a highlight option.
+- **高亮** (highlight): view-only, not saved in snapshots; ONE shared state (\`highlightDigit\`: 0 off / 1–9 digit / 'xy' candidate-count-2 cells). Clicking a filled cell = clicking that digit's 高亮 button (same state; pressed sync; re-clicking filled cells switches); filling a digit selects that digit; selecting empty cells (single / multi add-or-toggle / drag / long-press) never clears or switches the highlight — it is sticky; only the next highlight button, filling a digit, selecting a filled cell, or 清除/0 changes it; \`Escape\` clears selection/multi only and keeps the highlight; 清除/0 clears highlight + selection. \`XY\` (key X): unfilled cells with exactly 2 candidates → tint + accent ring + both candidate glyphs accent (this is 候选数只剩两个的格 / 双候选格; do NOT call it 双值格). **No selection**: in 填数/候选 modes, pressing 1–9 (or clicking the 1–9 option button) when no cell is selected toggles the shared 高亮 for that digit (the digit button shows pressed; same digit again clears; selection stays empty, board unchanged). 高亮 has 11 options (1–9 + XY + 清除); 双值 is not a highlight option.
 - **链 \`links\`**: candidate-to-candidate links drawn with 链 (L) by clicking **candidate glyphs** (the same hit targets as 候选色; no need to pre-select a digit). Endpoints are candidate cells, e.g. \`r1c4:3\`: either two different candidates in the **same cell** or the **same digit** in two peer cells. The toolbar offers explicit **强链 / 弱链 / 自动 / 清除** buttons: strong = bivalue cell (that cell has exactly 2 candidates) OR same-digit conjugate pair in a shared row/column/3×3 box (complete colour group in chaos); weak = any two candidates in the same cell OR same-digit peers. 自动 (default) picks strong if the pair is strong, else weak; explicit 强链 is rejected with an explanation when the pair is not logically strong (weak on a strong pair is allowed). Visuals: strong = solid blue thick line, weak = dashed orange; the first endpoint gets a blue source ring; clicking the source again cancels; 0/清除 clears all links; an unrelated second candidate simply moves the source there for starting a new chain. Stored in snapshots/current-card/live as \`links: [{from:{cell,digit}, to:{cell,digit}, kind:"strong"|"weak"}]\` (different digits only when from.cell === to.cell). Links are annotations, **not** rule claims, and do not change \`stateId\`; stale links whose endpoint candidate is removed/filled are pruned automatically.
-- **候选色 \`candColors\`** (候选色 K): per-candidate annotations \`candColors: {r1c2: {"4": "red"}}\` using the standard colour names (blue, magenta, green, orange, yellow, red, purple, grey, lime) plus \`white\` (双值格 white box). Every coloured candidate renders as a **small background-colour box behind the digit** (\`rect[data-sb-cand-box]\` with \`data-sb-cand-box-color\`; glyph \`data-sb-cand-color\`; light theme soft fill + dark ink #16202c; dark theme dark soft fill + light ink #f8fafc; if 高亮 also covers that candidate the glyph keeps ink and the box gets an accent border). \`candColors\` is stored in snapshots/current-card/live, pruned when the candidate is removed, ignored for rule validity, and never changes \`stateId\`. \`双值\` (key B, in K): colours **uncoloured** bi-local candidates white — bi-local = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box (chaos: row / column / same-colour group) = conjugate pair, NOT "cell with 2 candidates" (that is XY); candidates that already have another candidate colour are skipped/preserved (never overwritten; feedback reports 保留未覆盖); renders white background boxes (\`data-sb-bilocal-box\` + \`data-sb-bilocal\` dark bold glyph), candidate-level, no whole-cell tint; **auto-follow**: once enabled, board/candidate changes automatically re-sync white boxes (stale whites removed, uncoloured new bi-local candidates get white, candidates with another colour skipped/preserved; preference in localStorage, existing whites count as enabled); second click / B turns auto off and removes all whites, 恢复原盘 turns auto off, 清除 clears all candidate colours; independent from 高亮. In user wording, 双值格 means this bi-local rule. \`双色\` (in K): **强关系双色着色** — graph whose edges are strong relations (same cell with exactly 2 candidates → edge between those two candidates; the same digit in exactly 2 candidate cells of a unit → edge between those placements); **select start cell(s) first** (click or 多选); only the components containing strong candidates of those start cells are coloured; no start cell → prompt & no change; two colours selectable via the small A/B chips in the info row (default blue + orange; click A or B then a palette swatch; not K options, K stays 12 options); sorted BFS alternates A/B from the start roots (isolated candidates not coloured; odd-cycle conflicting edges reported as 奇环 in feedback); stored as A/B candidate colours on the network only (inside network overwrites existing colours incl. white boxes; outside kept); button pressed when the current start network is fully A/B; second click removes A/B on that network; 清除 clears all. Background boxes are candidate-level: no cell fill and no highlight tint nodes.
+- **候选色 \`candColors\`** (候选色 K): per-candidate annotations \`candColors: {r1c2: {"4": "red"}}\` using the standard colour names (blue, magenta, green, orange, yellow, red, purple, grey, lime) plus \`white\` (双值格 white box). Every coloured candidate renders as a **small background-colour box behind the digit** (\`rect[data-sb-cand-box]\` with \`data-sb-cand-box-color\`; glyph \`data-sb-cand-color\`; light theme soft fill + dark ink #16202c; dark theme dark soft fill + light ink #f8fafc; if 高亮 also covers that candidate the glyph keeps ink and the box gets an accent border). \`candColors\` is stored in snapshots/current-card/live, pruned when the candidate is removed, ignored for rule validity, and never changes \`stateId\`. \`双值\` (quick button before 多选, key B; NOT in K): colours **uncoloured** bi-local candidates white — bi-local = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box (chaos: row / column / same-colour group) = conjugate pair, NOT "cell with 2 candidates" (that is XY); candidates that already have another candidate colour are skipped/preserved (never overwritten; feedback reports 保留未覆盖); renders white background boxes (\`data-sb-bilocal-box\` + \`data-sb-bilocal\` dark bold glyph), candidate-level, no whole-cell tint; **auto-follow**: once enabled, board/candidate changes automatically re-sync white boxes (stale whites removed, uncoloured new bi-local candidates get white, candidates with another colour skipped/preserved; preference in localStorage, existing whites count as enabled); second click / B turns auto off and removes all whites, 恢复原盘 turns auto off, 清除 clears all candidate colours; independent from 高亮. In user wording, 双值格 means this bi-local rule. \`双色\` (separate tab, key T; NOT in K): **强关系双色着色**, multi-network with 3 high-contrast preset pairs (蓝/橙、绿/品红、紫/黄) and one candidate start per pair (\`twoNets\`); the pair button toggles that net's display (hidden keeps its start; pressed = shown); there is no 清除 button in 双色 — click a pair to hide/show or click its start candidate again to cancel that net; click a candidate to set/cancel/move the active preset's start; the reachable strong-relation component is coloured A/B by sorted BFS; nets are derived from the current candidates on every change (responsive); multiple nets coexist, overlap → later preset wins; isolated/empty → nothing; odd-cycle → 奇环 feedback; K 清除 clears all candidate colours incl. nets/whites/auto-follow; legacy A/B candColors are migrated to \`twoNets\` on load. See the first paragraph for the full interaction.
 - On \`:analyze\`, do not report link/candidate-colour annotations as errors; you may validate claimed links (strong = bivalue cell or conjugate pair, weak = same-cell pair or same-digit peers) and candidate colours only as annotations. Remember fill auto-clean removes only the filled digit from peers, so stale candidates can still come from a pasted card/old snapshot or manually added candidates — keep checking stale/impossible candidates. On \`:hint\`, links and candidate colours can be used to understand the user's chain work; do not reveal the solution.
 
-## Vibe sudoku (Mefr demo): selection quote → read reference → verify → apply → new board card
+## Vibe sudoku (Mefr demo): tag/quote with cells → read → verify → apply → new board card
 
-**Input protocol.** When the user multi-selects 2+ cells on the latest card (or pinned view), the card automatically inserts an atomic quote into the composer and saves the **exact board + selection** on the Host: \`POST /sudoku-board/reference\` → \`~/.dsh/state/sudoku-board/references/<stateId>.json\` (not in history/backtrack). The composer then shows something like:
-\`> [r3c1,r3c2,r3c3@Mefr#<stateId>]\`
-followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（排除其它格子候选数）\`. The tag is **not** sent automatically; the user sends it. Treat \`[cells@<puzzle>#<stateId>]\` as a **vibe reference**: the cells are the user's selection and the stateId pins the exact board they selected on. It may arrive as a Markdown blockquote (\`> [...]\`); strip \`> \` when parsing. Existing \`@<puzzle>#<stateId>:record|analyze|hint\` snapshots keep their old meaning.
+**Input protocol.** Multi-select (2+ cells) is a **marking tool**: the card does NOT auto-insert any composer quote, does NOT POST a reference and does NOT steal focus; the marked cells simply stay selected/highlighted (selection + 多选 survive focus moves and clicking tag buttons). When the user then clicks 记录 / 分析 / 提示, the inserted tag carries the marked cells: \`@Mefr#<stateId>:analyze[r2c1,r2c8]\` (cells sorted row-major; no/single selection → plain \`@Mefr#<stateId>:analyze\`). The Host snapshot for that stateId is the key board; the tag cells are the user's selection. A legacy selection quote \`[cells@<puzzle>#<stateId>]\` (possibly \`> [...]\` Markdown blockquote) is still accepted when present as a **vibe reference** — its cells are the selection and the stateId pins the board — and reference files under \`references/<stateId>.json\` or the key snapshot \`snapshots/<stateId>.json\` are both accepted sources (lightweight reference files only point at snapshots/**; full \`state\` is kept only for vibe base/undo/live selections not in the key store). Existing plain \`@<puzzle>#<stateId>:record|analyze|hint\` snapshots keep their meaning.
 
-**Reading.** With a selection quote, call \`sudoku_board({action:"reference", id:"<stateId>"})\` (accepts the stateId or the whole tag) to get \`selection\` + \`state\`; **do not** substitute the right-sidebar live state or an older snapshot. If there is no quote, call \`sudoku_board({action:"current"})\` for the latest card/sidebar state (the latest card syncs one-way to \`/sudoku-board/live\`; sidebar keeps using \`sidebar\`). If a reference is missing, tell the user to re-select the cells (or re-open the card) instead of guessing the board.
+**Reading.** With a tag-with-cells (or a selection quote), call \`sudoku_board({action:"reference", id:"<stateId or whole tag/quote>"})\` to get \`selection\` + \`state\`; **do not** substitute the right-sidebar live state or an older snapshot. **Precedence**: for a tag-with-cells, a plain tag or a bare stateId, the **key snapshot** \`snapshots/<stateId>.json\` is the current board (a same-stateId selection reference can carry older annotations, e.g. a pre-migration A/B net instead of the current \`twoNets\`); only a legacy \`[cells@Puzzle#stateId]\` quote prefers its selection reference (the board as it was when the cells were selected). \`selection\` = cells written in the tag/quote (authoritative); for a tag without cells / bare stateId: snapshot.selection if present, else reference selection (a legacy quote uses reference selection first). Apply the same precedence when passing \`base\` (pass the whole tag, or \`args.selection\`): never apply onto a stale selection reference just because it shares the stateId. If there is no tag/quote, call \`sudoku_board({action:"current"})\` for the latest card/sidebar state (the latest card syncs one-way to \`/sudoku-board/live\`; sidebar keeps using \`sidebar\`). If neither snapshot nor reference exists for the stateId (e.g. pruned by retention), tell the user to click a tag button on the card again instead of guessing the board.
 
 **Vibe vs. proof.** \`vibe proof\` has a kernel that decides a formal step; here the user's **instruction** and a **derived deduction** are different:
 - A direct instruction ("填 r5c9=5", "把所选格的候选 3 删掉", "把选出这 3 格染绿", "画一条强链…") → apply it with \`apply\`; hard validation (givens locked, values 1–9, duplicate values in row/column/3×3 box, valid cells/colours/links) still applies; stale candidates are warnings, not blockers.
-- A **technique/derivation** (e.g. "使用三剑鱼、组成了三数对（排除其它格子候选数）") → first verify it against the **current** candidates (technique names are user vocabulary; never trust the name alone; e.g. check the fish/triple cells actually restrict the digit as claimed). The foreground fast path handles matched quote+technique turns before you (see below); if the turn reaches you, it fell back (e.g. unmatched/unsupported/question/selection mismatch), so verify against the current candidates. For named sudoku.coach techniques run the local deterministic script first: \`node dsh/plugins/sudoku-board/scripts/techniques.mjs match --text "<full user message including the quote>" --json\` — it loads the quoted reference, resolves 中文/English names (三剑鱼→Swordfish, 三数对→Naked Triple, X-Wing/X翼（二阶鱼）, 剑鱼（三阶鱼）, 摩天楼结构, Y翼/XY-Wing, W翼, BUG+1 …), verifies them on the current candidates and returns \`{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation, warnings}\`. If it does not hold, explain which cell/unit/candidate breaks it and make **no** board change. If it holds and returns non-empty \`ops\`, call \`apply\` with the returned ops / eliminations (and optionally \`candColor\` to mark the pattern cells) and cite the reason briefly. **If \`matched:true\` but \`inert:true\` (or \`ops\` is empty), the selected cells do form a valid pattern but there is nothing to eliminate/place (e.g. a closed naked triple whose units have no other candidates): reply that the technique holds, state which units/other cells have no candidates to remove, and make NO board change — do not call apply and do not invent eliminations.** This is different from \`matched:false\` (the named pattern does not hold). For catalog-only names (AIC, 3D Medusa, WXYZ-Wing, Empty Rectangle, UR type 3–5, forcing chains) the script returns \`unsupportedTechniques\` → verify manually or fall back to the model. Selection is authoritative: a pattern that exists elsewhere but not on the selected cells is reported as \`matched:false\` with \`foundElsewhere\`.
+- A **technique/derivation** (e.g. "使用三剑鱼、组成了三数对（排除其它格子候选数）") → first verify it against the **current** candidates (technique names are user vocabulary; never trust the name alone; e.g. check the fish/triple cells actually restrict the digit as claimed). The foreground fast path handles matched quote+technique turns before you (see below); if the turn reaches you, it fell back (e.g. unmatched/unsupported/question/selection mismatch), so verify against the current candidates. For named sudoku.coach techniques run the local deterministic script first: \`node dsh/plugins/sudoku-board/scripts/techniques.mjs match --text "<full user message including the quote>" --json\` — it loads the quoted reference, resolves 中文/English names (三剑鱼→Swordfish, 三数对→Naked Triple, X-Wing/X翼（二阶鱼）, 剑鱼（三阶鱼）, 摩天楼结构, Y翼/XY-Wing, W翼, BUG+1 …), verifies them on the current candidates and returns \`{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation, warnings}\`. The script accepts both tag-with-cells and legacy quotes in \`--text\`; it loads \`references/<stateId>.json\` (pointer or full state) or falls back to \`snapshots/<stateId>.json\`, and uses the cells in the tag/quote (else the saved selection) as the authoritative selection. If it does not hold, explain which cell/unit/candidate breaks it and make **no** board change. If it holds and returns non-empty \`ops\`, call \`apply\` with the returned ops / eliminations (and optionally \`candColor\` to mark the pattern cells) and cite the reason briefly. **If \`matched:true\` but \`inert:true\` (or \`ops\` is empty), the selected cells do form a valid pattern but there is nothing to eliminate/place (e.g. a closed naked triple whose units have no other candidates): reply that the technique holds, state which units/other cells have no candidates to remove, and make NO board change — do not call apply and do not invent eliminations.** This is different from \`matched:false\` (the named pattern does not hold). For catalog-only names (AIC, 3D Medusa, WXYZ-Wing, Empty Rectangle, UR type 3–5, forcing chains) the script returns \`unsupportedTechniques\` → verify manually or fall back to the model. Selection is authoritative: a pattern that exists elsewhere but not on the selected cells is reported as \`matched:false\` with \`foundElsewhere\`.
 - Do not silently change the board for a question ("为什么/怎么推/下一步/能不能"); hints/explanations are text only unless the user asks you to act. A hypothesis ("假设这格是 3") is P0 read-only reasoning — do not write it into the board; offer to test it if the user wants.
 - Never reveal the complete solution or unfilled digits beyond the specific step/technique/eliminations asked for. Keep "下一步/提示" to one logical step.
 
@@ -95,8 +100,8 @@ followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（
 - Result: \`{ok, changed, stateId, tag, undoStateId, diff, changes, warnings, errors, card, cardFence}\`. If \`ok:false\` → nothing was written; explain the errors (e.g. duplicate digit / locked given / invalid op) and do not retry with a hand-made card. If \`warnings\` mention stale candidates or pre-existing board issues, mention them briefly. If \`changed:false\`, no card is returned; answer in text.
 - **Output form** when \`changed:true\`: short reason + **\`cardFence\` verbatim** (a \`sudoku-board\` fence for the new state; it becomes the latest card; old cards stay in history; never hand-write the 81-cell JSON). The new card's stateId/tag is computed by the Client from the card, matching \`stateId\` in the result. User continues editing/selecting on the new card. The Host also mirrors the new state into \`current-card.json\`, sidebar live and \`/live\`, so the right sidebar shows it after refresh.
 - **Undo**: to undo the last vibe change, call \`apply\` with \`base\` = \`undoStateId\` from the previous result and \`ops:[{"op":"restore"}]\` (or \`base\` = the old stateId from the quote); it returns the restored card. A plain "撤销/回到上一步" from the user right after an apply should use this. Existing \`backtrack\` still scans only record/analyze/hint tag snapshots (vibe states are not tag snapshots) — if the user asks to go back to a saved tag, use backtrack as before.
-- **Foreground sudokuagent fast-think path (live)**: the Host intercepts high-confidence Sudoku turns in \`llm/stream\` and answers them locally **without calling the model**. The current session auto-enables once it has Sudoku state (live/sidebar/reference); other sessions (including subagent sessions without Sudoku state) are not intercepted. Toggle per session with \`/sudoku-fast-think on|off|status\`, or the \`sudoku_fast_think\` tool (\`status\` / \`explain\` / \`log\` / \`enable\` / \`disable\`); decisions are logged to \`~/.dsh/state/sudoku-board/fast-think-log.jsonl\` (mode fast / fallback / error, why, ms, stateIds). Fast-handled turns: (a) selection quote + recognised technique name where the script returns \`matched:true\` → local apply + short reason + new card fence; \`inert:true\` → text-only "成立，但无可排除项，盘面不变"; if some named techniques match and others don't (e.g. 三剑鱼+三数对 where only 三数对 holds), the matched ops are applied and the unmatched name is reported as 未命中; if a named technique is catalog-only/unsupported, or nothing matched, or the pattern is on other cells than the quote, the turn **falls back to you**; (b) short built-in commands: 清理失效候选 / 全标候选 / 重标候选 / 填 rNcM=d / 删除所选候选 d (quote required) / 撤销 / 下一步 (strict single only, hint only, no fill) / 检查 (no apply). Write-command validation failures are explained locally (no fallback). If you receive a turn, the fast path did not handle it (question/long prose, unmatched/unsupported technique, selection mismatch, missing reference, no simple single, apply failed on technique, ambiguous undo, or fast-think off) — verify with the script and act normally. **Do not claim a fast path answered a turn unless \`sudoku_fast_think log\` / fast-think-log shows it**; if a user asks to "remember/fix this phrase as fast thinking", say built-in fast commands + techniques are live, while learned recipes/self-evolution (P2) are still on the roadmap.
-- Worked example: user selects r3c1,r3c2,r3c3, quote \`[r3c1,r3c2,r3c3@Mefr#<id>]\` + "使用三剑鱼、组成了三数对（排除其它格子候选数）" → normally the **fast path** verifies and applies the matched technique locally (and reports an unmatched name) before you; if you receive the turn, it fell back → \`reference\` → verify candidates → if valid \`apply\` with \`removeCandidates\` for the true eliminations + optional \`candColor\` on pattern cells → reply "三剑鱼成立：…；排除 r2c4:5、r5c5:5" + \`cardFence\`. If not valid → "不成立：…（例如列/宫还多一个候选位置）" and no card.
+- **Foreground sudokuagent fast-think path (live)**: the Host intercepts high-confidence Sudoku turns in \`llm/stream\` and answers them locally **without calling the model**. The current session auto-enables once it has Sudoku state (live/sidebar/reference); other sessions (including subagent sessions without Sudoku state) are not intercepted. Toggle per session with \`/sudoku-fast-think on|off|status\`, or the \`sudoku_fast_think\` tool (\`status\` / \`explain\` / \`log\` / \`enable\` / \`disable\`); decisions are logged to \`~/.dsh/state/sudoku-board/fast-think-log.jsonl\` (mode fast / fallback / error, why, ms, stateIds). Fast-handled turns: (a) selection quote or tag-with-cells + recognised technique name where the script returns \`matched:true\` → local apply + short reason + new card fence; \`inert:true\` → text-only "成立，但无可排除项，盘面不变"; if some named techniques match and others don't (e.g. 三剑鱼+三数对 where only 三数对 holds), the matched ops are applied and the unmatched name is reported as 未命中; if a named technique is catalog-only/unsupported, or nothing matched, or the pattern is on other cells than the selected cells, the turn **falls back to you**; (b) short built-in commands: 清理失效候选 / 全标候选 / 重标候选 / 填 rNcM=d / 删除所选候选 d (quote required) / 撤销 / 下一步 (strict single only, hint only, no fill) / 检查 (no apply). Write-command validation failures are explained locally (no fallback). If you receive a turn, the fast path did not handle it (question/long prose, unmatched/unsupported technique, selection mismatch, missing snapshot/reference, no simple single, apply failed on technique, ambiguous undo, or fast-think off) — verify with the script and act normally. **Do not claim a fast path answered a turn unless \`sudoku_fast_think log\` / fast-think-log shows it**; if a user asks to "remember/fix this phrase as fast thinking", say built-in fast commands + techniques are live, while learned recipes/self-evolution (P2) are still on the roadmap.
+- Worked example: user multi-selects r3c1,r3c2,r3c3, clicks 分析 (tag \`@Mefr#<id>:analyze[r3c1,r3c2,r3c3]\`) and types "使用三剑鱼、组成了三数对（排除其它格子候选数）" → normally the **fast path** verifies and applies the matched technique locally (and reports an unmatched name) before you; if you receive the turn, it fell back → \`reference\` with that tag/stateId → verify candidates → if valid \`apply\` with \`removeCandidates\` for the true eliminations + optional \`candColor\` on pattern cells → reply "三剑鱼成立：…；排除 r2c4:5、r5c5:5" + \`cardFence\`. If not valid → "不成立：…（例如列/宫还多一个候选位置）" and no card. A legacy message with \`> [r3c1,r3c2,r3c3@Mefr#<id>]\` works the same way.
 
 ## Technique script for fast-think (sudoku.coach catalog)
 
@@ -104,7 +109,7 @@ followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（
 
 - \`node scripts/techniques.mjs list [--text <query>] [--json]\` / \`show <name>\` — browse 47 techniques with EN/中文 names, aliases, tier, tutorial URL, detector status.
 - \`node scripts/techniques.mjs resolve "<sentence>" [--json]\` — which technique names/aliases occur in a vibe sentence (longest match; generic "排除" is not 排除法).
-- \`node scripts/techniques.mjs match --text "<message>" [--ref <stateId> | --state <file|-> | --current] [--selection ...] --json\` — fast-think entry point. A quote \`[cells@Puzzle#stateId]\` in --text auto-loads \`references/<stateId>.json\` and its selection; it returns matched/unmatched/unsupported techniques, eliminations, placements, patternCells, \`ops\` (ready for \`apply\`), explanation and warnings. Selection is authoritative (best-covering patterns only; an instance elsewhere → \`matched:false\` + \`foundElsewhere\`). \`inert:true\` means the selected cells form a valid pattern with nothing to eliminate/place → \`matched:true\`, \`ops:[]\`; explain it holds but is closed and make no board change. Without a selection / in \`find\`, inert patterns are not reported (only active patterns); \`ops\` is empty when nothing matched.
+- \`node scripts/techniques.mjs match --text "<message>" [--ref <stateId> | --state <file|-> | --current] [--selection ...] --json\` — fast-think entry point. A tag-with-cells \`@Puzzle#stateId:analyze[cells]\` or a legacy quote \`[cells@Puzzle#stateId]\` in --text auto-loads \`references/<stateId>.json\` or \`snapshots/<stateId>.json\` and its selection; it returns matched/unmatched/unsupported techniques, eliminations, placements, patternCells, \`ops\` (ready for \`apply\`), explanation and warnings. Selection is authoritative (best-covering patterns only; an instance elsewhere → \`matched:false\` + \`foundElsewhere\`). \`inert:true\` means the selected cells form a valid pattern with nothing to eliminate/place → \`matched:true\`, \`ops:[]\`; explain it holds but is closed and make no board change. Without a selection / in \`find\`, inert patterns are not reported (only active patterns); \`ops\` is empty when nothing matched.
 - \`node scripts/techniques.mjs detect <name> --ref <stateId> --json\` — run one technique (all matches or selection-filtered).
 - \`node scripts/techniques.mjs find --ref <stateId> --json\` — run every implemented detector (hints/overview; not a full solver).
 
@@ -122,7 +127,9 @@ The right-sidebar tab (title **数独**, formerly "数独 · MaEw") is the **sam
 
 ## When a user message contains a card tag
 
-- The snapshot is the source of truth — **not** the original card fence and **not** the right-sidebar live state. Read it with \`sudoku_board({"action":"latest"})\` or \`sudoku_board({"action":"snapshot","id":"<stateId>"})\`; the same JSON is on disk at \`~/.dsh/state/sudoku-board/snapshots/<stateId>.json\`, latest at \`~/.dsh/state/sudoku-board/latest.json\`, history at \`~/.dsh/state/sudoku-board/history.jsonl\`. It contains \`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`borders\`, \`clues\`, optional annotation layers \`links\` / \`candColors\`, \`summary\`, \`edited\`, \`originalTag\`, and for classic cards \`variant\` / \`givens\`, etc. If the snapshot for the tag's \`stateId\` is missing, tell the user the snapshot wasn't received and ask them to click a tag button again; do not quietly reason from the unedited card.
+- A tag may carry the cells the user multi-selected when clicking the button: \`@Mefr#<stateId>:analyze[r2c1,r2c8]\`. Parse those cells as the user's selection (and pass the whole tag as \`reference\` / \`base\` or \`--text\` to the script). The board is still resolved by \`stateId\` from the snapshot/reference; the cells are not rule data.
+- The snapshot is the source of truth — **not** the original card fence and **not** the right-sidebar live state. Read it with \`sudoku_board({"action":"latest"})\` or \`sudoku_board({"action":"snapshot","id":"<stateId>"})\`, or \`reference\` with the tag so the cells come along; the same JSON is on disk at \`~/.dsh/state/sudoku-board/snapshots/<stateId>.json\`, latest at \`~/.dsh/state/sudoku-board/latest.json\`, history at \`~/.dsh/state/sudoku-board/history.jsonl\` (compact index; entries include \`cells\` when the tag had multi-selected cells). For tags/bare stateIds the key snapshot at \`snapshots/<stateId>.json\` is the current board (references with the same stateId may hold older annotations/selection); the snapshot also keeps \`selection\` when the tag was clicked with 2+ cells. Snapshots contain \`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`borders\`, \`clues\`, optional annotation layers \`links\` / \`candColors\` / \`twoNets\`, \`summary\`, \`edited\`, \`originalTag\`, optional \`selection\` (when tagged with 2+ cells), and for classic cards \`variant\` / \`givens\`, etc. If the snapshot for the tag's \`stateId\` is missing, tell the user the snapshot wasn't received (or aged out of retention) and ask them to click a tag button again; do not quietly reason from the unedited card.
+- **Bounded key-state store** (\`~/.dsh/state/sudoku-board\`): \`snapshots/\` holds canonical key boards (one full state per stateId, max **40**, only states referenced by retained history + latest/backtrack anchors); \`history.jsonl\` is a compact tag-click index (max **120** lines, no board bodies); \`references/\` holds selection pointers (max **8**; \`state\` body only for vibe base/undo/live selections not in the key store, otherwise \`stateRef\` points at \`snapshots/<stateId>.json\`); live/sidebar working caches are unchanged, per-session \`live-<session>.json\` / \`sidebar-<session>.json\` keep newest **8**; \`vibe-log.jsonl\` / \`fast-think-log.jsonl\` keep last **100** lines. Cleanup runs at plugin load, after snapshot/apply writes and on a throttled live/sidebar write; call \`sudoku_board({"action":"cleanup"})\` (or \`node dsh/plugins/sudoku-board/scripts/cleanup.mjs [--dry-run] [--json]\`) for an explicit prune/compaction report. Old tags beyond retention are no longer resolvable — that is expected.
 - \`:record\` (记录): purely a history record. The Host has already appended it to \`history.jsonl\`; optionally update the workspace current-board files if it maintains them (e.g. \`.browser/user-state.json\`, \`.browser/current-board.json\`). Acknowledge the id, stateId/summary and what changed; do not start analyzing or hinting unless asked.
 - \`:analyze\` (分析): check the user's marks for logical validity / invalid deductions. If the user states a deduction, check each step against the snapshot. Report what is valid and what is not; **do not reveal the puzzle's solution or unfilled digits**.
   - **Classic**: every given still matches \`givens\` (and none was erased); filled digits 1–9 never repeat in a row, column or 3×3 box; candidates never sit on a filled cell and never contain a digit already placed in the same row/column/3×3 box (stale/impossible); candidate sets aren't narrowed past what the current marks/box sums allow. Colour groups / borders are annotations only — do not treat them as region claims or report them as errors.
@@ -133,7 +140,7 @@ The right-sidebar tab (title **数独**, formerly "数独 · MaEw") is the **sam
 
 When the user says something like **"回到之前没错误的盘面" / "回溯" / "回到上一个正确的盘面" / "退回到没出错的时候"** (go back to a previous error-free board): call \`sudoku_board({"action":"backtrack"})\` directly. The Host picks the **current puzzle** (newly written current-card → else newest tag snapshot's puzzle → else sidebar seed) and scans only that puzzle's tag snapshots of types \`record\` / \`analyze\` / \`hint\` (from \`history.jsonl\` / \`snapshots/\`, newest first), validates each board for errors, picks the **most recent error-free** snapshot, and restores it as the live board: it rewrites \`current-card.json\` + the right-sidebar live state (\`sidebar.json\` / \`sidebar-<sessionId>.json\`) so the sidebar loads that board after a page refresh. Newer broken tags are skipped and reported with their errors; the restore does not use the API solution. Classic validation checks givens unchanged + row/column/3×3 box duplicates + stale candidates (ignores colour/border annotations); chaos validation adds clue sums, canonical region borders and colour groups. Snapshots of other puzzles are never auto-selected.
 
-- If the user message contains a **specific tag** and asks to return to that board ("能回到这个盘面吗？ @MaEw#<stateId>:record"), call \`sudoku_board({"action":"backtrack","id":"<tag>"})\`; it validates that snapshot (of that tag's puzzle) and refuses to restore it if it has errors.
+- If the user message contains a **specific tag** (plain or with cells, e.g. \`@MaEw#<stateId>:record\` / \`@Mefr#<stateId>:analyze[r2c1,r2c8]\`) and asks to return to that board, call \`sudoku_board({"action":"backtrack","id":"<tag>"})\`; it validates that snapshot (of that tag's puzzle) and refuses to restore it if it has errors. The restored board keeps its marks; the tag cells are not a saved selection after restore. Only snapshots still retained (max 40 key states) can be restored.
 - Use \`"dryRun":"true"\` to only inspect which tag would be chosen and why others are skipped, without restoring.
 - Report: the chosen tag/ref, stateId, summary (e.g. 12/81 · 28 candidates · 24 borders), which newer tags were skipped and why (short), and that the user should **refresh the page** so the open right-sidebar editor reloads the restored \`current-card\` (old open tabs keep heartbeating their previous state). Do not use the current sidebar state as the source for a backtrack if it is broken; the Host already picks the latest error-free saved tag.
 - Only do this when the user asks to go back / backtrack; do not silently roll back on ordinary analysis or hint turns.`
@@ -174,10 +181,13 @@ function ensureDir(dir) {
 
 function normalizeStateId(raw) {
   const text = String(raw || '').trim()
-  const m = /#([0-9a-f]{8})(?::(record|analyze|hint))?$/.exec(text)
+  // Accept plain 8-hex, legacy @id#hex:record tags, tag-with-cells
+  // (@Mefr#hex:record[r2c1,r2c8]) and selection quotes ([r2c1@Mefr#hex]).
+  const m = /#([0-9a-f]{8})(?::(?:record|analyze|hint))?(?:\[[^\]]*\])?$/.exec(text)
   if (m) return m[1]
   if (/^[0-9a-f]{8}$/.test(text)) return text
-  return ''
+  const anywhere = /#([0-9a-f]{8})(?![0-9a-f])/.exec(text)
+  return anywhere ? anywhere[1] : ''
 }
 
 function readJson(file) {
@@ -404,6 +414,7 @@ function saveSidebarState(body) {
   } catch (error) {
     return { status: 500, error: 'cannot write sidebar state: ' + String(error && error.message ? error.message : error) }
   }
+  maybeCleanup(sessionId)
   return { status: 200, record }
 }
 
@@ -423,16 +434,66 @@ function normalizeSelection(raw) {
   return cells.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
-/** Accept 8 hex, a legacy @id#hex:record tag, or a vibe reference [cells@id#hex]. */
+/** Accept 8 hex, a tag @id#hex:record, tag-with-cells @id#hex:analyze[r2c1,r2c8], or a quote [cells@id#hex]. */
 function extractStateId(raw) {
   const text = String(raw === undefined || raw === null ? '' : raw).trim()
   if (text === '') return ''
   const exact = /^[0-9a-f]{8}$/.exec(text)
   if (exact) return exact[0]
-  const legacy = /#([0-9a-f]{8})(?::(?:record|analyze|hint))?$/.exec(text)
-  if (legacy) return legacy[1]
-  const anywhere = /#([0-9a-f]{8})(?![0-9a-f])/.exec(text)
-  return anywhere ? anywhere[1] : ''
+  const legacy = /#([0-9a-f]{8})(?![0-9a-f])/.exec(text)
+  return legacy ? legacy[1] : ''
+}
+
+/** Selected cells carried by a tag (@id#hex:purpose[cells]) or a selection quote ([cells@id#hex]). */
+function extractSelectionFromRaw(raw) {
+  const text = String(raw === undefined || raw === null ? '' : raw)
+  let m = /#[0-9a-f]{8}:(?:record|analyze|hint)\s*\[([^\]]*)\]/.exec(text)
+  if (!m) m = /\[\s*([^\]@]*?)\s*@[A-Za-z0-9_]+#[0-9a-f]{8}\s*\]/.exec(text)
+  if (!m) return []
+  return normalizeSelection(String(m[1] || '').split(','))
+}
+
+/** Legacy selection quote `[cells@Puzzle#stateId]` (may be prefixed by `> `). */
+function isQuoteRef(raw) {
+  return /^\s*>?\s*\[[^\]]*@[A-Za-z0-9_]+#\s*[0-9a-f]{8}\s*\]/.test(String(raw || ''))
+}
+
+/** Card tag `@Puzzle#stateId:purpose` or `@Puzzle#stateId:purpose[cells]`. */
+function isTagRef(raw) {
+  return /@\s*[A-Za-z0-9_]+\s*#\s*[0-9a-f]{8}\s*:\s*(?:record|analyze|hint)/.test(String(raw || ''))
+}
+
+/**
+ * Selection to use with a tag/quote/stateId. Cells written in the tag/quote always win.
+ * A tag snapshot's `selection` (current tag click) beats an older selection reference;
+ * a legacy quote prefers its reference's selection; a bare stateId prefers the reference
+ * selection (explicit reference semantics) and falls back to snapshot.selection.
+ */
+function pickSelectionForRef(rawId, rawCells, ref, snap) {
+  if (Array.isArray(rawCells) && rawCells.length) return rawCells
+  const refSel = ref && ref.state ? normalizeSelection(ref.selection) : []
+  const snapSel = snap ? normalizeSelection(snap.selection) : []
+  if (isTagRef(rawId)) return snapSel.length ? snapSel : refSel
+  if (isQuoteRef(rawId)) return refSel.length ? refSel : snapSel
+  return refSel.length ? refSel : snapSel
+}
+
+/** Stable signature of the rule-relevant board fields (annotations included) for dedupe. */
+function stateSignature(state) {
+  if (!isPlainObject(state)) return ''
+  const keys = ['id', 'puzzle', 'variant', 'givens', 'values', 'candidates', 'fills', 'colors', 'borders', 'borderColor', 'frames', 'clues', 'links', 'candColors', 'twoNets']
+  const canonical = (value) => {
+    if (Array.isArray(value)) return value.map(canonical)
+    if (isPlainObject(value)) {
+      const out = {}
+      for (const key of Object.keys(value).sort()) out[key] = canonical(value[key])
+      return out
+    }
+    return value
+  }
+  const picked = {}
+  for (const key of keys) if (state[key] !== undefined) picked[key] = canonical(state[key])
+  return JSON.stringify(picked)
 }
 
 function saveReference(body) {
@@ -446,12 +507,17 @@ function saveReference(body) {
   if (!isPlainObject(state.values)) return { status: 400, error: 'reference.state.values missing' }
   if (!ensureDir(VIBE_REF_DIR)) return { status: 500, error: 'cannot create reference directory' }
   const now = typeof (body && body.at) === 'string' && body.at ? body.at : new Date().toISOString()
+  // Reference records are selection pointers whenever an identical key board already
+  // exists in snapshots/**; only a board that is NOT in the key-state store (vibe base /
+  // undo / live selection) carries a full `state`. This avoids duplicating 5KB boards.
+  const existing = loadSnapshot(stateId)
+  const dedupe = Boolean(existing && stateSignature(existing) === stateSignature(state))
   const record = {
     stateId,
     puzzle,
     selection: normalizeSelection(body && body.selection),
     sessionId: safeSession(body && body.sessionId),
-    state,
+    ...(dedupe ? { stateRef: 'snapshots/' + stateId + '.json' } : { state }),
     at: now,
     source: typeof (body && body.source) === 'string' && body.source ? body.source : 'selection',
   }
@@ -460,28 +526,45 @@ function saveReference(body) {
   } catch (error) {
     return { status: 500, error: 'cannot write reference: ' + String(error && error.message ? error.message : error) }
   }
-  pruneReferences()
+  maybeCleanup(body && body.sessionId, { force: true })
   return { status: 200, record }
 }
 
 function loadReference(stateId) {
   const id = extractStateId(stateId)
   if (!id) return null
-  return readJson(vibeRefFile(id))
+  const record = readJson(vibeRefFile(id))
+  if (!record) return null
+  // Newer reference files are lightweight pointers into snapshots/**.
+  if (!isPlainObject(record.state)) {
+    const snap = loadSnapshot(id)
+    if (!snap) return null
+    record.state = snap
+    if (!Array.isArray(record.selection) || record.selection.length === 0) record.selection = normalizeSelection(snap.selection)
+    record.stateSource = 'snapshot'
+  }
+  return record
 }
 
-function pruneReferences() {
+/** Run the bounded-store cleanup; logs never block writes. */
+function runStoreCleanup(opts) {
   try {
-    const names = readdirSync(VIBE_REF_DIR).filter((name) => /^[0-9a-f]{8}\.json$/.test(name))
-    if (names.length <= REFERENCE_LIMIT) return
-    const rows = names.map((name) => {
-      const record = readJson(join(VIBE_REF_DIR, name))
-      return { name, at: Date.parse(record && record.at ? record.at : '') || 0 }
-    }).sort((a, b) => b.at - a.at)
-    for (const row of rows.slice(REFERENCE_LIMIT)) {
-      try { unlinkSync(join(VIBE_REF_DIR, row.name)) } catch { /* best effort */ }
-    }
-  } catch { /* best effort */ }
+    lastCleanupAt = Date.now()
+    return cleanupStateStore(Object.assign({ stateDir: STATE_DIR }, opts || {}))
+  } catch {
+    return null
+  }
+}
+
+/** Force cleanup on key writes (tag/apply/backtrack); throttle heartbeat/live writes. */
+function maybeCleanup(session, opts) {
+  const options = opts || {}
+  if (!options.force && Date.now() - lastCleanupAt < CLEANUP_INTERVAL_MS) return null
+  const keepSessions = []
+  const safe = safeSession(session)
+  if (safe && safe !== 'sidebar' && safe !== 'card') keepSessions.push(safe)
+  const keepStateIds = Array.isArray(options.keepStateIds) ? options.keepStateIds.filter(Boolean) : []
+  return runStoreCleanup({ keepSessions, keepStateIds })
 }
 
 function latestReferenceForSession(session) {
@@ -492,7 +575,13 @@ function latestReferenceForSession(session) {
     let bestAt = -1
     for (const name of names) {
       const record = readJson(join(VIBE_REF_DIR, name))
-      if (!record || !record.state) continue
+      if (!record) continue
+      if (!isPlainObject(record.state)) {
+        const snap = loadSnapshot(extractStateId(record.stateId))
+        if (!snap) continue
+        record.state = snap
+        if (!Array.isArray(record.selection) || record.selection.length === 0) record.selection = normalizeSelection(snap.selection)
+      }
       if (want && record.sessionId && record.sessionId !== want) continue
       const at = Date.parse(record.at || '') || 0
       if (at > bestAt) { best = record; bestAt = at }
@@ -534,6 +623,7 @@ function saveLiveState(body) {
   } catch (error) {
     return { status: 500, error: 'cannot write live state: ' + String(error && error.message ? error.message : error) }
   }
+  maybeCleanup(sessionId)
   return { status: 200, record }
 }
 
@@ -542,14 +632,27 @@ function resolveApplyBase(args, session) {
   const rawBase = args && args.base !== undefined && args.base !== null ? String(args.base).trim() : ''
   const explicit = rawBase !== '' && rawBase !== 'latest' && rawBase !== 'live' && rawBase !== 'current' ? extractStateId(rawBase) : ''
   if (explicit) {
+    const tagSelection = extractSelectionFromRaw(rawBase)
+    const quoteLike = isQuoteRef(rawBase)
     const ref = loadReference(explicit)
-    if (ref && ref.state) return { state: ref.state, stateId: explicit, source: 'reference', selection: ref.selection || [], at: ref.at || '' }
     const snap = loadSnapshot(explicit)
-    if (snap) return { state: snap, stateId: explicit, source: 'snapshot', selection: [], at: snap.receivedAt || snap.savedAt || '' }
+    const refOk = Boolean(ref && ref.state)
+    const selection = pickSelectionForRef(rawBase, tagSelection, ref, snap)
+    // Tag-with-cells / plain tags / bare stateIds resolve to the key snapshot first: a
+    // selection reference with the same stateId can carry older annotations (e.g. a
+    // pre-migration A/B candColors net instead of the current twoNets). Only a legacy
+    // selection quote `[cells@Puzzle#stateId]` prefers its saved selection reference.
+    if (quoteLike) {
+      if (refOk) return { state: ref.state, stateId: explicit, source: ref.stateSource === 'snapshot' ? 'snapshot' : 'reference', selection, at: ref.at || '' }
+      if (snap) return { state: snap, stateId: explicit, source: 'snapshot', selection, at: snap.receivedAt || snap.savedAt || '' }
+    } else {
+      if (snap) return { state: snap, stateId: explicit, source: 'snapshot', selection, at: snap.receivedAt || snap.savedAt || '' }
+      if (refOk) return { state: ref.state, stateId: explicit, source: ref.stateSource === 'snapshot' ? 'snapshot' : 'reference', selection, at: ref.at || '' }
+    }
     const live = loadLiveState(session)
-    if (live && live.state && String(live.state.stateId || '') === explicit) return { state: live.state, stateId: explicit, source: 'live', selection: [], at: live.at || '' }
+    if (live && live.state && String(live.state.stateId || '') === explicit) return { state: live.state, stateId: explicit, source: 'live', selection: tagSelection, at: live.at || '' }
     const sb = loadSidebar(session)
-    if (sb && sb.state && String(sb.state.stateId || '') === explicit) return { state: sb.state, stateId: explicit, source: 'sidebar', selection: [], at: sb.at || '' }
+    if (sb && sb.state && String(sb.state.stateId || '') === explicit) return { state: sb.state, stateId: explicit, source: 'sidebar', selection: tagSelection, at: sb.at || '' }
     return { error: 'no reference or snapshot for stateId ' + explicit + '; ask the user to select the cells again (or use base="current" / omit base)' }
   }
   const rows = []
@@ -601,7 +704,8 @@ function applyAction(args, session) {
   const baseStateId = String(baseState.stateId || baseInfo.stateId || '')
   const restore = ops.some((op) => op && typeof op === 'object' && op.op === 'restore')
   const meta = isPlainObject(args.meta) ? args.meta : {}
-  const selection = normalizeSelection(Array.isArray(args.selection) ? args.selection : (Array.isArray(meta.selection) ? meta.selection : baseInfo.selection))
+  const baseSelection = extractSelectionFromRaw(args && args.base)
+  const selection = normalizeSelection(Array.isArray(args.selection) ? args.selection : (Array.isArray(meta.selection) ? meta.selection : (baseSelection.length ? baseSelection : baseInfo.selection)))
   const applied = applyOpsToState(baseState, ops, { now })
   if (!applied.ok) return { ok: false, errors: applied.errors || ['ops rejected'], warnings: applied.warnings || [], baseStateId, baseSource: baseInfo.source }
   const state = applied.state
@@ -647,6 +751,7 @@ function applyAction(args, session) {
       stateId: state.stateId, restore, ops, meta, selection, changes: applied.changes || [], warnings,
     }) + '\n')
   } catch { /* best effort */ }
+  if (wantCard) maybeCleanup(session, { force: true, keepStateIds: [state.stateId, baseStateId] })
   const fence = wantCard ? '```sudoku-board\n' + JSON.stringify(card) + '\n```' : null
   return {
     ok: true,
@@ -1270,16 +1375,28 @@ function saveSnapshot(body) {
   const previous = loadSnapshot(stateId) || {}
   const purposes = Array.isArray(previous.purposes) ? previous.purposes.slice() : []
   if (purposes.indexOf(purpose) === -1) purposes.push(purpose)
+  const tagCells = normalizeSelection(snapshot && snapshot.selection)
   const record = Object.assign({}, snapshot, {
     purpose,
     purposes,
     receivedAt: now,
   })
+  if (tagCells.length > 1) record.selection = tagCells
+  else delete record.selection
   if (!record.savedAt) record.savedAt = now
   const text = JSON.stringify(record, null, 2) + '\n'
   try {
     writeFileSync(join(SNAPSHOT_DIR, stateId + '.json'), text)
     writeFileSync(LATEST_FILE, text)
+    // The tag snapshot is now the key state: strip a duplicate full `state` from a
+    // matching reference record (keep the selection; it resolves through snapshots/**).
+    const refFile = vibeRefFile(stateId)
+    const refRecord = readJson(refFile)
+    if (refRecord && isPlainObject(refRecord.state) && stateSignature(refRecord.state) === stateSignature(record)) {
+      delete refRecord.state
+      refRecord.stateRef = 'snapshots/' + stateId + '.json'
+      writeFileSync(refFile, JSON.stringify(refRecord, null, 2) + '\n')
+    }
     appendFileSync(HISTORY_FILE, JSON.stringify({
       at: now,
       stateId,
@@ -1289,11 +1406,13 @@ function saveSnapshot(body) {
       puzzle: record.puzzle,
       summary: record.summary || '',
       edited: record.edited === true,
+      ...(tagCells.length > 1 ? { cells: tagCells } : {}),
       ...countMarks(record),
     }) + '\n')
   } catch (error) {
     return { status: 500, error: 'cannot write snapshot: ' + String(error && error.message ? error.message : error) }
   }
+  maybeCleanup(null, { force: true, keepStateIds: [stateId] })
   return { status: 200, record }
 }
 
@@ -1336,7 +1455,7 @@ function sessionHasSudokuState(session) {
     for (const name of readdirSync(VIBE_REF_DIR)) {
       if (!/^[0-9a-f]{8}\.json$/.test(name)) continue
       const ref = readJson(join(VIBE_REF_DIR, name))
-      if (ref && ref.state && safeSession(ref.sessionId) === safe) return true
+      if (ref && safeSession(ref.sessionId) === safe && (isPlainObject(ref.state) || loadSnapshot(extractStateId(ref.stateId)))) return true
     }
   } catch { /* best effort */ }
   return false
@@ -1565,11 +1684,29 @@ function runFastTurn(text, sessionId) {
   let stateId = null
   let selection = []
   if (candidate.quote) {
-    const ref = loadReference(candidate.quote.stateId)
-    if (!ref || !ref.state) return { fallback: true, why: 'reference-missing', rule: candidate.rule }
-    state = ref.state
-    stateId = candidate.quote.stateId
-    selection = candidate.quote.cells.length ? candidate.quote.cells.slice() : (Array.isArray(ref.selection) ? ref.selection.slice() : [])
+    const quote = candidate.quote
+    const snap = loadSnapshot(quote.stateId)
+    const ref = loadReference(quote.stateId)
+    const refSel = ref && Array.isArray(ref.selection) ? normalizeSelection(ref.selection) : []
+    const snapSel = snap ? normalizeSelection(snap.selection) : []
+    // Tag-with-cells (`@Mefr#id:analyze[cells]`) → the key snapshot is the current board
+    // (a same-stateId reference may carry stale annotations); selection = tag cells →
+    // snapshot.selection → reference selection. Legacy `[cells@...]` quote → reference first.
+    if (quote.purpose && snap) {
+      state = snap
+      stateId = quote.stateId
+      selection = quote.cells.length ? quote.cells.slice() : (snapSel.length ? snapSel : refSel)
+    } else if (ref && ref.state) {
+      state = ref.state
+      stateId = quote.stateId
+      selection = quote.cells.length ? quote.cells.slice() : refSel
+    } else if (snap) {
+      state = snap
+      stateId = quote.stateId
+      selection = quote.cells.length ? quote.cells.slice() : snapSel
+    } else {
+      return { fallback: true, why: 'reference-missing', rule: candidate.rule }
+    }
   } else {
     const current = fastCurrentState(sessionId)
     if (current) { state = current.state; stateId = current.stateId || null }
@@ -1611,6 +1748,7 @@ function fastLogSummary(entry) {
 }
 
 export function apply(ctx) {
+  runStoreCleanup({}) // prune/compact the key-state store once at plugin load
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: PREFIX,
@@ -1761,23 +1899,23 @@ export function apply(ctx) {
     name: 'sudoku_board',
     description: 'Read snapshots of edited Sudoku boards saved by interactive `sudoku-board` cards AND the live state of the same interactive editor in the right sidebar ("数独", formerly "数独 · MaEw"; the old sudoku.coach mirror / sudoku_live tool is retired). '
       + 'Boards are either chaos-construction (e.g. MaEw: unknown regions, 9-colour fills, region borders, outer clue sums) or classic Sudoku (`variant:"classic"`, e.g. Mefr: locked `givens`, fixed 3×3 boxes, optional no outer clues; snapshots carry `variant`/`givens`). '
-      + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` or `@Mefr#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. '
+      + 'With a card tag like `@MaEw#1a2b3c4d:record|analyze|hint` or `@Mefr#1a2b3c4d:record|analyze|hint` in the user message, read the snapshot: it is the source of truth for the edited marks, not the original fence and not the sidebar live state. Multi-select is marking only: it never auto-inserts a composer quote/reference; when 2+ cells were selected at tag click time the tag carries them (e.g. `@Mefr#1a2b3c4d:analyze[r2c1,r2c8]`, cells sorted row-major; plain tag when single/no selection) — parse those cells as the user selection and pass the whole tag to `reference`/`apply`/script `--text`. '
       + 'With NO card tag (e.g. the user asks about their current board / where stuck), call action "sidebar" first for the live marks auto-synced from the right-sidebar editor; if absent ask them to open the right-sidebar tab "数独". '
       + 'Snapshots/sidebar states include values, candidates, colours, borders, clues, summary, edited/originalTag. '
-      + 'VIBE SUDOKU (Mefr demo): a selection quote `[cells@Mefr#<stateId>]` (e.g. `[r3c1,r3c2,r3c3@Mefr#1a2b3c4d]`, possibly inside a Markdown blockquote) arrives after the user multi-selected cells and typed a vibe. Read the exact saved reference with action "reference" (NEVER substitute the sidebar/live board when a quote is present). Action "current" gives the latest card/sidebar state when there is no quote. '
-      + 'Then verify any claimed technique on the current candidates; if it does not hold, explain and do NOT change the board. To change the board call action "apply" with base=<stateId from the quote or "current">, ops=[...] and optional meta={intent,technique,selection,label}. Ops: fill{cell,digit} (auto-cleans peer candidates), candidate{cell,digit,on}, addCandidates/removeCandidates{cells,digits}, clearCell{cells}, autoCandidates{mode:"fill"|"replace"}, cleanCandidates{}, color{cells,color}, candColor{cell,digit,color}, link{from:{cell,digit},to:{cell,digit},kind:"auto"|"strong"|"weak"}, clearLinks, clearCandColors, restore (with base=previous stateId to undo). Colours: blue/magenta/green/orange/yellow/red/purple/grey/lime or "". Apply hard-validates (givens locked, 1–9, row/column/3×3 duplicates, valid cells/links); stale candidates are warnings. On ok:true + changed:true, reply with a short reason + the returned `cardFence` VERBATIM (new `sudoku-board` card; it becomes the latest card; do not hand-edit it). On ok:false nothing was written — explain and stop. For pure questions/hints reply text only. Never reveal the complete solution; hints give at most one logical step. Hints/explanations are read-only by default; only act when the user asks for an operation. Undo: apply base=<undoStateId> with ops:[{op:"restore"}]. '
-      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), reference (pass id: stateId or the whole selection tag; reads the exact selection-time board saved by the card), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, '
+      + 'VIBE SUDOKU (Mefr demo): the user marks 2+ cells with 多选 (marking only — the card no longer auto-inserts a composer quote/reference and never steals focus), then clicks 记录/分析/提示; the inserted tag carries the cells, e.g. `@Mefr#1a2b3c4d:analyze[r3c1,r3c2,r3c3]`. A legacy selection quote `[cells@Mefr#<stateId>]` (possibly inside a Markdown blockquote) is still accepted. Read the exact board + selection with action "reference" (pass the whole tag or the stateId; selection = cells in the tag/quote, else tag snapshot.selection, else reference selection; for tags/plain stateIds the key snapshot snapshots/<stateId>.json is the current board — a same-stateId selection reference may carry stale annotations; only a legacy [cells@Puzzle#stateId] quote prefers its saved reference; NEVER substitute the sidebar/live board when a tag/quote is present). Action "current" gives the latest card/sidebar state when there is no tag/quote. '
+      + 'Then verify any claimed technique on the current candidates; if it does not hold, explain and do NOT change the board. To change the board call action "apply" with base=<stateId or tag from the user (cells in the tag are used as selection) or "current">, ops=[...] and optional meta={intent,technique,selection,label}. Ops: fill{cell,digit} (auto-cleans peer candidates), candidate{cell,digit,on}, addCandidates/removeCandidates{cells,digits}, clearCell{cells}, autoCandidates{mode:"fill"|"replace"}, cleanCandidates{}, color{cells,color}, candColor{cell,digit,color}, link{from:{cell,digit},to:{cell,digit},kind:"auto"|"strong"|"weak"}, clearLinks, clearCandColors, restore (with base=previous stateId to undo). Colours: blue/magenta/green/orange/yellow/red/purple/grey/lime or "". Apply hard-validates (givens locked, 1–9, row/column/3×3 duplicates, valid cells/links); stale candidates are warnings. On ok:true + changed:true, reply with a short reason + the returned `cardFence` VERBATIM (new `sudoku-board` card; it becomes the latest card; do not hand-edit it). On ok:false nothing was written — explain and stop. For pure questions/hints reply text only. Never reveal the complete solution; hints give at most one logical step. Hints/explanations are read-only by default; only act when the user asks for an operation. Undo: apply base=<undoStateId> with ops:[{op:"restore"}]. '
+      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag, with/without [cells]), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), reference (pass id: stateId, a tag with/without [cells], or a legacy quote; reads the pinned board + selection; tags/bare ids use the key snapshot first, legacy quotes use the selection reference first), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, cleanup (prune/compact the bounded key-state store; dryRun:"true" to inspect), '
       + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots of the current puzzle newest-first, validates each for errors (classic: givens unchanged + row/column/3×3 box duplicates + stale candidates; chaos: clues/borders/colour groups too), restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
-      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json.',
+      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json. Bounded key-state store: snapshots max 40 (only states referenced by retained history + latest/backtrack anchors), history max 120 compact lines, references max 8 (selection pointers; full state only when not in snapshots), per-session caches max 8 per kind, logs 100 lines; cleanup runs at load + after tag/apply writes; action cleanup or scripts/cleanup.mjs gives the report.',
     parameters: {
-      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
-      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze). For action=reference: the 8-hex stateId or the whole selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId to restore instead of the automatic newest error-free pick for the current puzzle' },
-      base: { type: 'string', description: 'For action=apply: stateId from the selection quote (or the tag), or "current"/"latest" to use the newest live/reference state. Required when the quote pins a specific board; omit only for plain commands.' },
+      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | cleanup | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
+      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze) — tags with multi-selected cells like @Mefr#1a2b3c4d:analyze[r2c1,r2c8] are accepted too. For action=reference: the 8-hex stateId, a tag with/without [cells], or the whole legacy selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId (tag-with-cells accepted) to restore instead of the automatic newest error-free pick for the current puzzle' },
+      base: { type: 'string', description: 'For action=apply: stateId or tag (with/without [cells], e.g. @Mefr#1a2b3c4d:analyze[r2c1,r2c8]) from the user, or "current"/"latest" to use the newest live/reference state. Cells in the tag/quote become the selection. Required when the tag/quote pins a specific board; omit only for plain commands.' },
       ops: { type: 'array', description: 'For action=apply: non-empty ops array, e.g. [{"op":"removeCandidates","cells":["r2c4"],"digits":[5]}, {"op":"candColor","cell":"r3c1","digit":5,"color":"red"}]. Supported: fill, candidate, addCandidates, removeCandidates, clearCell, autoCandidates, cleanCandidates, color, candColor, link, clearLinks, clearCandColors, restore.' },
       meta: { type: 'object', description: 'For action=apply: optional provenance, e.g. {"intent":"eliminate","technique":"swordfish","selection":["r3c1","r3c2","r3c3"],"label":"三剑鱼/三数对"} (does not affect validation).' },
       selection: { type: 'array', description: 'For action=apply: optional selected cells (rNcM) for the reference/trace; usually parsed from the quote.' },
       limit: { type: 'string', description: 'For action=history: how many recent clicks to return (default 20, max 100)' },
-      dryRun: { type: 'string', description: 'For action=backtrack: set "true" to only report which snapshot would be restored and which newer tags were skipped (no writes)' },
+      dryRun: { type: 'string', description: 'For action=backtrack: set "true" to only report which snapshot would be restored and which newer tags were skipped (no writes). For action=cleanup: set "true" to compute the prune/compaction report without writing.' },
     },
     output: {
       schema: { type: 'string' },
@@ -1800,6 +1938,8 @@ export function apply(ctx) {
             historyCount: (() => { try { return readFileSync(HISTORY_FILE, 'utf8').split('\n').filter(Boolean).length } catch { return 0 } })(),
             currentCardSource: current.source,
             currentCardUpdatedAt: current.updatedAt || '',
+            referencesCount: (() => { try { return readdirSync(VIBE_REF_DIR).filter((n) => /^[0-9a-f]{8}\.json$/.test(n)).length } catch { return 0 } })(),
+            storeLimits: STORE_LIMITS,
             sidebar: sidebarStatus(),
             lastBacktrack: (() => {
               const record = readJson(BACKTRACK_FILE)
@@ -1807,34 +1947,49 @@ export function apply(ctx) {
             })(),
           })
         }
+        if (action === 'cleanup') {
+          const dryRun = args && (args.dryRun === true || args.dryRun === 'true' || args.dryRun === '1' || args.dryRun === 1)
+          const report = runStoreCleanup({ dryRun, keepSessions: session ? [safeSession(session)] : [] })
+          return JSON.stringify(Object.assign({ ok: Boolean(report) }, report || { error: 'cleanup failed' }))
+        }
         if (action === 'backtrack' || action === 'rollback' || action === 'restore') {
           return JSON.stringify(backtrackAction(args, session))
         }
         if (action === 'reference') {
-          const stateId = extractStateId(args && (args.id || args.stateId))
-          if (!stateId) return JSON.stringify({ ok: false, error: 'pass id = 8-hex stateId or the whole selection quote [cells@Mefr#stateId]' })
+          const rawId = args && (args.id || args.stateId)
+          const stateId = extractStateId(rawId)
+          if (!stateId) return JSON.stringify({ ok: false, error: 'pass id = 8-hex stateId, a tag such as @Mefr#6a03d54b:analyze[r2c1,r2c8], or a selection quote [cells@Mefr#stateId]' })
+          const rawCells = extractSelectionFromRaw(rawId)
+          const quoteLike = isQuoteRef(rawId)
           const ref = loadReference(stateId)
-          if (ref && ref.state) {
-            return JSON.stringify({
-              ok: true, source: 'reference', stateId, puzzle: ref.puzzle || ref.state.puzzle || '',
-              selection: Array.isArray(ref.selection) ? ref.selection : [], at: ref.at || '',
-              state: ref.state,
-              note: 'Exact board + selection saved when the user selected cells (not live/sidebar). Use selection for "这些格".',
-            })
-          }
           const snap = loadSnapshot(stateId)
-          if (snap) {
-            return JSON.stringify({ ok: true, source: 'snapshot', stateId, puzzle: snap.puzzle || '', selection: [], state: snap, note: 'Tag snapshot fallback (no selection reference saved).' })
+          const refOk = Boolean(ref && ref.state)
+          const selection = pickSelectionForRef(rawId, rawCells, ref, snap)
+          const notes = {
+            reference: 'Board + selection from the saved selection reference (fixes the stateId; selection = cells in the tag/quote or saved reference).',
+            snapshot: 'Board from the key snapshot snapshots/<stateId>.json (current annotations); selection = cells in the tag/quote, snapshot.selection, or the saved reference selection.',
+          }
+          // Tags (with or without cells) and bare stateIds → the key snapshot is the current
+          // board; a same-stateId selection reference may carry stale annotations. Legacy
+          // quotes prefer the selection reference (the board as it was when the cells were selected).
+          const preferRef = quoteLike
+          const order = preferRef ? [['reference', refOk, ref && ref.state], ['snapshot', Boolean(snap), snap]] : [['snapshot', Boolean(snap), snap], ['reference', refOk, ref && ref.state]]
+          for (const [source, ok, state] of order) {
+            if (!ok) continue
+            if (source === 'reference') {
+              return JSON.stringify({ ok: true, source: 'reference', stateId, puzzle: (ref && (ref.puzzle || (ref.state && ref.state.puzzle))) || (snap && snap.puzzle) || '', selection, at: (ref && ref.at) || (snap && (snap.receivedAt || snap.savedAt)) || '', state, note: notes.reference })
+            }
+            return JSON.stringify({ ok: true, source: 'snapshot', stateId, puzzle: (snap && snap.puzzle) || (ref && (ref.puzzle || (ref.state && ref.state.puzzle))) || '', selection, at: (snap && (snap.receivedAt || snap.savedAt)) || (ref && ref.at) || '', state, note: notes.snapshot })
           }
           const live = loadLiveState(session)
           if (live && live.state && String(live.state.stateId || '') === stateId) {
-            return JSON.stringify({ ok: true, source: 'live', stateId, puzzle: live.state.puzzle || '', selection: [], state: live.state, note: 'Live state fallback by matching stateId.' })
+            return JSON.stringify({ ok: true, source: 'live', stateId, puzzle: live.state.puzzle || '', selection: rawCells, state: live.state, note: 'Live state fallback by matching stateId.' })
           }
           const sb = loadSidebar(session)
           if (sb && sb.state && String(sb.state.stateId || '') === stateId) {
-            return JSON.stringify({ ok: true, source: 'sidebar', stateId, puzzle: sb.state.puzzle || '', selection: [], state: sb.state, note: 'Sidebar fallback by matching stateId.' })
+            return JSON.stringify({ ok: true, source: 'sidebar', stateId, puzzle: sb.state.puzzle || '', selection: rawCells, state: sb.state, note: 'Sidebar fallback by matching stateId.' })
           }
-          return JSON.stringify({ ok: false, error: 'reference ' + stateId + ' not found; ask the user to re-select the cells (or re-open the card) so the selection reference is saved again' })
+          return JSON.stringify({ ok: false, error: 'reference/snapshot ' + stateId + ' not found; ask the user to click a tag button on the card again (or re-select the cells)' })
         }
         if (action === 'current' || action === 'board') {
           const rows = []

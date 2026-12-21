@@ -352,10 +352,10 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   // 强关系双色着色 (dedicated 双色 tab): strong relations here = bivalue cells r1c2{2,6} & r2c1{2,7}
   // + conjugate pairs (2 in box1 r1c2/r2c1; 7 in row2 r2c1/r2c4; 8 in col4 r5c4/r8c4).
   // Components: 5-node 2/6/7 network + separate col4 8-pair; 3-in-a-row 9s are not strong.
-  const mefrNets = { 'blue-orange': 'r1c2:2', 'green-purple': 'r5c4:8' }
+  const mefrNets = { 'blue-orange': 'r1c2:2', 'green-magenta': 'r5c4:8' }
   const mefrBaseCols = { r2c1: { '7': 'white' }, r1c3: { '9': 'lime' } }
   const mefrResolved = T.resolveTwoColorLayers(biModel, mefrNets, mefrBaseCols)
-  assert.deepEqual(mefrResolved.layers.map((l) => [l.preset.id, l.start, l.nodes.length]), [['blue-orange', 'r1c2:2', 5], ['green-purple', 'r5c4:8', 2], ['magenta-lime', '', 0]], 'Mefr networks: start r1c2:2 → 5 nodes; start r5c4:8 → col4 8 pair; third preset unset')
+  assert.deepEqual(mefrResolved.layers.map((l) => [l.preset.id, l.start, l.nodes.length]), [['blue-orange', 'r1c2:2', 5], ['green-magenta', 'r5c4:8', 2], ['purple-yellow', '', 0]], 'Mefr networks: start r1c2:2 → 5 nodes; start r5c4:8 → col4 8 pair; third preset unset')
   assert.equal(mefrResolved.networkCount, 2)
   assert.equal(mefrResolved.netNodeCount, 7)
   assert.deepEqual(mefrResolved.overlaps, [], 'the two Mefr networks are disjoint')
@@ -364,24 +364,24 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   assert.equal(mefrResolved.colors.r1c2['2'], 'blue', 'start candidate r1c2:2 is blue (A)')
   assert.equal(mefrResolved.colors.r2c1['4'], undefined, 'non-candidate / non-network nodes untouched')
   assert.equal(mefrResolved.colors.r5c4['8'], 'green', 'second preset paints col4 8 pair green')
-  assert.equal(mefrResolved.colors.r8c4['8'], 'purple', 'second preset B colour purple on r8c4:8')
+  assert.equal(mefrResolved.colors.r8c4['8'], 'magenta', 'second preset B colour magenta on r8c4:8')
   assert.equal(mefrResolved.colors.r1c3['9'], 'lime', 'manual lime outside networks is preserved')
   assert.equal(mefrResolved.owner['r2c1:7'], 'blue-orange', 'owner tags blue/orange nodes')
-  assert.equal(mefrResolved.owner['r5c4:8'], 'green-purple', 'owner tags green/purple nodes')
+  assert.equal(mefrResolved.owner['r5c4:8'], 'green-magenta', 'owner tags green/magenta nodes')
   assert.equal(mefrResolved.owner['r1c3:9'], undefined, 'manual colour has no network owner')
   // start candidate plan (same component re-rooted via candidate, isolated start → empty)
   const mefrStart = T.strongTwoColorPlan(biModel, 'r2c1:2', T.TWO_COLOR_PRESETS[0])
   assert.deepEqual(mefrStart.nodes, ['r1c2:2', 'r1c2:6', 'r2c1:2', 'r2c1:7', 'r2c4:7'], 'candidate start r2c1:2 → its 5-node component, got ' + JSON.stringify(mefrStart.nodes))
   assert.deepEqual(Object.fromEntries(mefrStart.colors), { 'r2c1:2': 'blue', 'r2c1:7': 'orange', 'r1c2:2': 'orange', 'r1c2:6': 'blue', 'r2c4:7': 'blue' }, 're-rooting at r2c1:2 alternates from the candidate start, got ' + JSON.stringify(Object.fromEntries(mefrStart.colors)))
   assert.equal(mefrStart.nodes.includes('r5c4:8'), false, 'col4 8 pair stays outside the 2/6/7 network')
-  const mefr8 = T.strongTwoColorPlan(biModel, 'r5c4:8', { a: 'green', b: 'purple' })
+  const mefr8 = T.strongTwoColorPlan(biModel, 'r5c4:8', { a: 'green', b: 'magenta' })
   assert.deepEqual(mefr8.nodes, ['r5c4:8', 'r8c4:8'], 'candidate start r5c4:8 → col4 conjugate 8 pair')
-  assert.deepEqual(Object.fromEntries(mefr8.colors), { 'r5c4:8': 'green', 'r8c4:8': 'purple' })
+  assert.deepEqual(Object.fromEntries(mefr8.colors), { 'r5c4:8': 'green', 'r8c4:8': 'magenta' })
   assert.deepEqual(T.strongTwoColorPlan(biModel, 'r1c3:9', T.TWO_COLOR_PRESETS[0]).nodes, [], 'start r1c3:9 (not in any strong relation) → empty network')
   // reactive overlay: removing r5c4:8 breaks only the green/purple network; blue/orange stays
   const mefrChanged = T.parseSpec(JSON.stringify({ id: 'Mefr2', variant: 'classic', givens: {}, values: {}, candidates: { r1c2: [2, 6], r2c1: [2, 7], r2c4: [7], r5c4: [4], r8c4: [8] } }))
   const mefrChangedRes = T.resolveTwoColorLayers(mefrChanged, mefrNets, { r1c3: { '9': 'lime' } })
-  assert.deepEqual(mefrChangedRes.layers.map((l) => [l.preset.id, l.active, l.nodes.length]), [['blue-orange', true, 5], ['green-purple', false, 0], ['magenta-lime', false, 0]], 'candidate change recomputes networks: col4 8 pair broken → green/purple inactive, blue/orange active')
+  assert.deepEqual(mefrChangedRes.layers.map((l) => [l.preset.id, l.active, l.nodes.length]), [['blue-orange', true, 5], ['green-magenta', false, 0], ['purple-yellow', false, 0]], 'candidate change recomputes networks: col4 8 pair broken → green/magenta inactive, blue/orange active')
   assert.equal((mefrChangedRes.colors.r8c4 || {})['8'], undefined, 'broken network leaves no colour behind')
   // render: two networks + manual colour; boxes tagged with data-sb-two-net; white overridden
   const mefrSvg = walk(T.renderBoardSvg(biModel, { candColors: mefrBaseCols, twoNets: mefrNets, theme: T.LIGHT_THEME }))
@@ -392,8 +392,8 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r2c1:7').props['data-sb-cand-box-color'], 'blue', 'overridden box reports blue')
   assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r2c4:7').props.fill, T.SOFT.orange, 'row-2 conjugate 7s alternate orange')
   assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r5c4:8').props.fill, T.SOFT.green, 'network 2 A side box = SOFT.green')
-  assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r8c4:8').props.fill, T.SOFT.purple, 'network 2 B side box = SOFT.purple')
-  assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r8c4:8').props['data-sb-two-net'], 'green-purple', 'network 2 box tagged green-purple')
+  assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r8c4:8').props.fill, T.SOFT.magenta, 'network 2 B side box = SOFT.magenta')
+  assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r8c4:8').props['data-sb-two-net'], 'green-magenta', 'network 2 box tagged green-magenta')
   assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r1c3:9').props.fill, T.SOFT.lime, 'manual lime box outside networks stays')
   assert.equal(mefrSvg.find((node) => node.props['data-sb-cand-box'] === 'r1c3:9').props['data-sb-two-net'], undefined, 'manual box is not tagged as a network')
   assert.equal(mefrSvg.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#16202c', 'network-blue glyph uses dark ink')
@@ -421,22 +421,33 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   // 双色 toolbar: 3 preset pair buttons + 清除 = 4 options; starts shown per pair; selected pair note/callback
   const twoTb = renderToolbar('r2c1', 'two', strongEd, {
     twoPair: 'blue-orange', twoLayers: mefrResolved.layers, twoOverlapCount: 0,
-    onTwoPair: (id) => kCalls.push('pair:' + id), onClearTwoNets: () => kCalls.push('clear-two'),
+    onTwoPair: (id) => kCalls.push('pair:' + id),
   })
-  assert.equal(twoTb.filter((node) => hasAttr(node, 'data-sb-option')).length, 4, '双色 toolbar: 4 options (3 preset pairs + 清除)')
+  assert.equal(twoTb.filter((node) => hasAttr(node, 'data-sb-option')).length, 3, '双色 toolbar: 3 preset pairs only, no 清除 button')
+  assert.equal(twoTb.find((node) => node.props['data-sb-option'] === 'two:clear'), undefined, '双色 has no 清除 option')
   const presets = twoTb.filter((node) => hasAttr(node, 'data-sb-two-preset'))
-  assert.deepEqual(presets.map((node) => [node.props['data-sb-two-preset'], node.props['data-sb-two-start'], node.props['aria-pressed']]), [['blue-orange', 'r1c2:2', true], ['green-purple', 'r5c4:8', false], ['magenta-lime', '', false]], 'presets show their own candidate start; selected pair pressed')
-  assert.ok(/双色 · 蓝\/橙/.test(textOf(twoTb)) && /起点 r1c2:2/.test(textOf(twoTb)) && /蓝 2 \/ 橙 3/.test(textOf(twoTb)), 'note names selected pair, start candidate and A/B counts, got ' + JSON.stringify(textOf(twoTb)))
-  presets.find((node) => node.props['data-sb-two-preset'] === 'green-purple').props.onClick()
-  twoTb.find((node) => node.props['data-sb-option'] === 'two:clear').props.onClick()
-  assert.deepEqual(kCalls, ['bilocal', 'pair:green-purple', 'clear-two'], '二色 preset + 清除 callbacks fire')
-  const twoTbEmpty = renderToolbar('r2c1', 'two', biColEd, { twoPair: 'blue-orange', twoLayers: T.resolveTwoColorLayers(biModel, {}, {}).layers, onTwoPair: () => {}, onClearTwoNets: () => {} })
-  assert.equal(twoTbEmpty.find((node) => node.props['data-sb-option'] === 'two:clear').props.disabled, true, '清除 disabled with no 双色 starts')
-  assert.ok(/3 个预设颜色对/.test(textOf(twoTbEmpty)) && /再点盘面候选数/.test(textOf(twoTbEmpty)), 'empty 双色 note explains presets + candidate start workflow')
+  assert.deepEqual(presets.map((node) => [node.props['data-sb-two-preset'], node.props['data-sb-two-start'], node.props['aria-pressed'], node.props['data-sb-two-hidden'], node.props['data-sb-two-active']]), [['blue-orange', 'r1c2:2', true, 'false', 'true'], ['green-magenta', 'r5c4:8', true, 'false', 'false'], ['purple-yellow', '', false, 'false', 'false']], 'presets show their own candidate start; pressed=shown, active=selected for candidate taps')
+  assert.ok(/双色 · 蓝\/橙/.test(textOf(twoTb)) && /起点 r1c2:2/.test(textOf(twoTb)) && /蓝 2 \/ 橙 3/.test(textOf(twoTb)) && /点颜色对切换显示\/隐藏/.test(textOf(twoTb)), 'note names selected pair, start candidate, A/B counts and toggle rule, got ' + JSON.stringify(textOf(twoTb)))
+  presets.find((node) => node.props['data-sb-two-preset'] === 'green-magenta').props.onClick()
+  assert.deepEqual(kCalls, ['bilocal', 'pair:green-magenta'], '二色 preset click invokes onTwoPair (toggle handler); no clear callback')
+  // hidden pair: start preserved, pressed=false, 已隐藏 · start label
+  const twoTbHidden = renderToolbar('r2c1', 'two', strongEd, { twoPair: 'blue-orange', twoLayers: mefrResolved.layers, twoOverlapCount: 0, twoHidden: ['green-magenta'], onTwoPair: () => {} })
+  const hiddenPair = twoTbHidden.find((node) => node.props['data-sb-two-preset'] === 'green-magenta')
+  assert.equal(hiddenPair.props['aria-pressed'], false, 'hidden pair pressed=false')
+  assert.equal(hiddenPair.props['data-sb-two-start'], 'r5c4:8', 'hidden pair keeps its start')
+  assert.equal(hiddenPair.props['data-sb-two-hidden'], 'true', 'hidden pair flagged data-sb-two-hidden')
+  assert.ok(/已隐藏 · r5c4:8/.test(textOf(hiddenPair)) && /已隐藏 1 个颜色对/.test(textOf(twoTbHidden)), 'hidden pair label + note show hidden state/start, got ' + JSON.stringify(textOf(twoTbHidden)))
+  const twoTbEmpty = renderToolbar('r2c1', 'two', biColEd, { twoPair: 'blue-orange', twoLayers: T.resolveTwoColorLayers(biModel, {}, {}).layers, onTwoPair: () => {} })
+  assert.equal(twoTbEmpty.find((node) => node.props['data-sb-option'] === 'two:clear'), undefined, 'no 清除 option in 双色')
+  assert.ok(/双色 · 蓝\/橙：未设起点/.test(textOf(twoTbEmpty)) && /点盘面候选数/.test(textOf(twoTbEmpty)) && /再点该颜色对可隐藏/.test(textOf(twoTbEmpty)), 'unset selected pair note prompts for a candidate start')
+  // no active pair (its pair was hidden) → generic toggle instructions
+  const twoTbNoActive = renderToolbar('r2c1', 'two', strongEd, { twoPair: '', twoLayers: mefrResolved.layers, twoOverlapCount: 0, twoHidden: ['blue-orange'], onTwoPair: () => {} })
+  assert.ok(twoTbNoActive.filter((node) => hasAttr(node, 'data-sb-two-preset')).every((node) => node.props['data-sb-two-active'] === 'false'), 'no pair is active after the active pair was hidden')
+  assert.ok(/3 个预设颜色对/.test(textOf(twoTbNoActive)) && /点颜色对切换显示\/隐藏/.test(textOf(twoTbNoActive)) && /再点同候选取消该网/.test(textOf(twoTbNoActive)), 'no-active note explains toggle + cancel workflow')
   // overlap: both presets starting in the same 2/6/7 component → later preset wins, note warns
-  const overlapRes = T.resolveTwoColorLayers(biModel, { 'blue-orange': 'r1c2:2', 'green-purple': 'r2c1:2' }, {})
+  const overlapRes = T.resolveTwoColorLayers(biModel, { 'blue-orange': 'r1c2:2', 'green-magenta': 'r2c1:2' }, {})
   assert.equal(overlapRes.overlaps.length, 5, 'same component → 5 overlapping nodes')
-  const overlapTb = renderToolbar('r2c1', 'two', biColEd, { twoPair: 'green-purple', twoLayers: overlapRes.layers, twoOverlapCount: overlapRes.overlaps.length, onTwoPair: () => {}, onClearTwoNets: () => {} })
+  const overlapTb = renderToolbar('r2c1', 'two', biColEd, { twoPair: 'green-magenta', twoLayers: overlapRes.layers, twoOverlapCount: overlapRes.overlaps.length, onTwoPair: () => {} })
   assert.ok(/网络重叠 5 个候选/.test(textOf(overlapTb)), 'note warns about overlapping networks (later preset wins)')
   // legacy blue/orange painted into candColors (no twoNets) migrates to a reactive preset network
   const legacyMefr = T.parseSpec(JSON.stringify({ id: 'MefrL', variant: 'classic', givens: {}, values: {}, candidates: { r1c2: [2, 6], r2c1: [2, 7], r2c4: [7], r5c4: [8], r8c4: [8] }, candColors: { r1c2: { '2': 'blue', '6': 'orange' }, r2c1: { '2': 'orange', '7': 'blue' }, r2c4: { '7': 'orange' }, r1c3: { '9': 'red' } } }))

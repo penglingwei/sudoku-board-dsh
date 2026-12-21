@@ -874,13 +874,17 @@ window.__ModuleLoader__.load({
      * Preset colour pairs for 双色 networks. Each pair can be bound to one candidate
      * start (e.g. r1c2:4) to paint its strong-relation network with A/B alternating;
      * several presets → several networks at once. Pairs use six distinct palette
-     * colours (blue/orange, green/purple, magenta/lime).
+     * colours and each pair is a high-contrast, hue-opposite combo (blue/orange,
+     * green/magenta, purple/yellow) so the alternating A/B boxes read clearly even
+     * at candidate-box size. Legacy ids (green-purple / magenta-lime) are aliased
+     * to the new presets so a stored twoNets start survives the palette change.
      */
     const TWO_COLOR_PRESETS = [
       { id: 'blue-orange', a: 'blue', b: 'orange', label: '蓝/橙' },
-      { id: 'green-purple', a: 'green', b: 'purple', label: '绿/紫' },
-      { id: 'magenta-lime', a: 'magenta', b: 'lime', label: '品红/青柠' },
+      { id: 'green-magenta', a: 'green', b: 'magenta', label: '绿/品红' },
+      { id: 'purple-yellow', a: 'purple', b: 'yellow', label: '紫/黄' },
     ]
+    const TWO_PRESET_ALIASES = { 'green-purple': 'green-magenta', 'magenta-lime': 'purple-yellow' }
     const DEFAULT_TWO_COLORS = { a: 'blue', b: 'orange' }
     const TWO_NET_START_RE = /^(r[1-9]c[1-9]):([1-9])$/
 
@@ -893,7 +897,8 @@ window.__ModuleLoader__.load({
     }
 
     function twoPresetById(id) {
-      return TWO_COLOR_PRESETS.find((preset) => preset.id === id) || TWO_COLOR_PRESETS[0]
+      const canonical = TWO_PRESET_ALIASES[id] || id
+      return TWO_COLOR_PRESETS.find((preset) => preset.id === canonical) || TWO_COLOR_PRESETS[0]
     }
 
     /** Normalize 双色 network definitions: `{ [presetId]: 'rNcM:D' }` (one candidate start per preset). */
@@ -901,7 +906,9 @@ window.__ModuleLoader__.load({
       const out = {}
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
       for (const preset of TWO_COLOR_PRESETS) {
-        const value = raw[preset.id]
+        // canonical id first, then legacy alias ids (green-purple / magenta-lime)
+        const legacyKey = Object.keys(TWO_PRESET_ALIASES).find((oldId) => TWO_PRESET_ALIASES[oldId] === preset.id)
+        const value = typeof raw[preset.id] === 'string' ? raw[preset.id] : (legacyKey && typeof raw[legacyKey] === 'string' ? raw[legacyKey] : null)
         if (typeof value !== 'string') continue
         const m = TWO_NET_START_RE.exec(value.trim())
         if (m) out[preset.id] = m[1] + ':' + m[2]
@@ -911,6 +918,45 @@ window.__ModuleLoader__.load({
 
     function cloneTwoNets(raw) {
       return normalizeTwoNets(raw)
+    }
+
+    /**
+     * 双色 display toggles: each preset pair button shows/hides ITS network. Hiding is a
+     * view preference (`localStorage`), NOT a start deletion — the start candidate stays in
+     * `twoNets`, so clicking the pair again restores the same network. 清除 is intentionally
+     * not offered in 双色: cancel one net by clicking its start candidate again, or hide it
+     * with its colour pair.
+     */
+    const TWO_HIDDEN_KEY = 'sudoku-board:two-hidden:v1'
+    function normalizeTwoHidden(raw) {
+      const out = []
+      if (!Array.isArray(raw)) return out
+      for (const item of raw) {
+        const id = TWO_PRESET_ALIASES[item] || item
+        if (TWO_COLOR_PRESETS.some((preset) => preset.id === id) && out.indexOf(id) < 0) out.push(id)
+      }
+      return out
+    }
+    function loadTwoHidden() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return []
+        return normalizeTwoHidden(JSON.parse(window.localStorage.getItem(TWO_HIDDEN_KEY) || '[]'))
+      } catch { return [] }
+    }
+    function saveTwoHidden(list) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(TWO_HIDDEN_KEY, JSON.stringify(normalizeTwoHidden(list)))
+      } catch { /* best-effort */ }
+    }
+    /** Networks the overlay actually paints: have a start AND are not hidden. */
+    function visibleTwoNetsFor(twoNets, hidden) {
+      const nets = normalizeTwoNets(twoNets)
+      const hiddenList = normalizeTwoHidden(hidden)
+      const out = {}
+      for (const preset of TWO_COLOR_PRESETS) {
+        if (nets[preset.id] && hiddenList.indexOf(preset.id) < 0) out[preset.id] = nets[preset.id]
+      }
+      return out
     }
 
     /**
@@ -1783,6 +1829,22 @@ window.__ModuleLoader__.load({
       return '@' + id + '#' + stateId + ':' + purpose
     }
 
+    /**
+     * Multi-selected cells carried by a tag: only a real multi-selection (2+ cells)
+     * is appended to 记录/分析/提示 tags as `[r2c1,r2c8]`; single/no selection keeps the
+     * plain `@id#stateId:purpose` tag. Cells are deduped and sorted row-major.
+     */
+    function selectionCellsForTag(cells) {
+      const list = Array.from(new Set((cells || []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
+        .sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      return list.length > 1 ? list : []
+    }
+
+    function tagRefWithCells(ref, cells) {
+      const list = selectionCellsForTag(cells)
+      return list.length ? String(ref) + '[' + list.join(',') + ']' : String(ref)
+    }
+
     function snapshotClues(clues) {
       if (clues === null) return null
       return {
@@ -2281,15 +2343,16 @@ window.__ModuleLoader__.load({
       const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
       const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
       const candColorCount = Number(props.candColorCount) || 0
+      const twoNetCount = Number(props.twoNetCount) || 0
       const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
       const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
       const biLocalActive = Boolean(props.biLocalActive)
       const biLocalAuto = Boolean(props.biLocalAuto)
       const onBiLocalColor = typeof props.onBiLocalColor === 'function' ? props.onBiLocalColor : () => {}
-      const twoPair = twoPresetById(props.twoPair).id
+      const twoPair = props.twoPair ? twoPresetById(props.twoPair).id : ''
       const twoLayers = Array.isArray(props.twoLayers) ? props.twoLayers : []
+      const twoHidden = normalizeTwoHidden(props.twoHidden)
       const onTwoPair = typeof props.onTwoPair === 'function' ? props.onTwoPair : () => {}
-      const onClearTwoNets = typeof props.onClearTwoNets === 'function' ? props.onClearTwoNets : () => {}
       const multiOn = Boolean(props.multiMode)
       const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
@@ -2361,10 +2424,22 @@ window.__ModuleLoader__.load({
       let options = null
       let note = ''
       if (mode === 'digit') {
-        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'digit:' + d, multi ? cells.every((c) => editor.values[c] === d) : value === d, lockedSelection, () => onAction({ type: 'fill', digit: d }), '填入 ' + d) })
+        // No cell selected → 1–9 (keys and these buttons) trigger/toggle 高亮 for that digit
+        // (same shared highlight as the 高亮 tab; a filled cell selection keeps fill behaviour).
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
+          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d
+          return option(String(d), 'digit:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
+        })
         options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' })))
       } else if (mode === 'candidate') {
-        options = Array.from({ length: 9 }, (_, i) => { const d = i + 1; return option(String(d), 'candidate:' + d, multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0, lockedSelection, () => onAction({ type: 'candidate', digit: d }), '切换候选 ' + d) })
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
+          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为切换候选）' : '切换候选 ' + d
+          return option(String(d), 'candidate:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'candidate', digit: d }) }, title)
+        })
         options.push(clearButton('清空', 'candidate:clear', !selected || (!anyValue && !anyCands), () => onAction({ type: 'clearCandidates' })))
       } else if (mode === 'color') {
         if (colorOptions.length === 0) note = '这张卡没有可用的颜色'
@@ -2406,54 +2481,68 @@ window.__ModuleLoader__.load({
               : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
           })
         })
-        options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0, () => onClearCandColors()))
-        note = biLocalActive
+        // 清除 in 候选色 K clears ALL candidate colours: manual candColors (incl. white 双值
+        // boxes) AND every 双色 network/start (a derived overlay lives in twoNets, not in
+        // candColors — clearing only candColors used to leave the 双色 boxes on the board,
+        // which looked like the clear button was broken). Enabled when either exists.
+        options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0 && twoNetCount === 0, () => onClearCandColors()))
+        const twoSuffix = twoNetCount > 0 ? '；另有 ' + String(twoNetCount) + ' 个双色网/起点（点「清除」会连同候选色一并清除）' : ''
+        note = (biLocalActive
           ? (biLocalAuto
             ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框，或清除全部候选色'
             : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框，或清除全部候选色')
-          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）'
+          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留；「清除」会一并清除双色网）') + twoSuffix
       } else if (mode === 'two') {
-        // Dedicated 双色 tool: several preset colour pairs; each pair can be bound to a
-        // candidate start. Networks are derived from the current candidates (reactive).
+        // Dedicated 双色 tool: 3 preset colour pairs, each pair button toggles THAT
+        // network's display (start kept while hidden); clicking a pair that is off
+        // selects it, then clicking a candidate sets its start. No 清除 button: hide a
+        // net via its pair, or click its start candidate again to cancel that net.
         const layerById = {}
         for (const layer of twoLayers) { if (layer && layer.preset) layerById[layer.preset.id] = layer }
         options = TWO_COLOR_PRESETS.map((preset) => {
           const layer = layerById[preset.id] || null
           const start = layer && layer.start ? layer.start : ''
-          const active = twoPair === preset.id
+          const selected = twoPair === preset.id
+          const hidden = twoHidden.indexOf(preset.id) >= 0
+          const on = Boolean(start) && !hidden
           const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
           const valid = Boolean(layer && layer.active)
-          const title = '预设颜色对 ' + preset.label + '（A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：' + (start ? '起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') : '未设起点') + '；点此选中，再点盘面候选数设为起点'
+          const title = '预设颜色对 ' + preset.label + '（A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
+            + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
+              : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
+                : '未设起点；点此选中，再点盘面候选数设为起点')
           const style = sidebar
-            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
           const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
           return h('button', {
             key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
-            'data-sb-two-start': start, 'aria-pressed': active, title, onClick: () => onTwoPair(preset.id), style,
+            'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, title, onClick: () => onTwoPair(preset.id), style,
           },
           h('span', { key: 'top', style: { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: sidebar ? (large ? '12px' : '11.5px') : '12px', fontWeight: 700 } }, swatch(preset.a), swatch(preset.b), preset.label),
-          h('span', { key: 'start', 'data-sb-two-start-label': '', style: { fontSize: sidebar ? (large ? '10px' : '9.5px') : '10px', fontWeight: 600, opacity: start ? 0.95 : 0.62, fontVariantNumeric: 'tabular-nums', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, start ? (start + (valid ? '' : ' · 无强关系')) : '未设起点'))
+          h('span', { key: 'start', 'data-sb-two-start-label': '', style: { fontSize: sidebar ? (large ? '10px' : '9.5px') : '10px', fontWeight: 600, opacity: start ? 0.95 : 0.62, fontVariantNumeric: 'tabular-nums', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, start ? (hidden ? '已隐藏 · ' + start : (start + (valid ? '' : ' · 无强关系'))) : '未设起点'))
         })
-        const anyStart = twoLayers.some((layer) => layer && layer.start)
-        options.push(clearButton('清除', 'two:clear', !anyStart, onClearTwoNets))
         const totalOverlaps = twoLayers.reduce((sum, layer) => sum + (layer && Array.isArray(layer.conflicts) ? layer.conflicts.length : 0), 0)
         const selLayer = layerById[twoPair] || null
         const overlapCount = Number(props.twoOverlapCount) || 0
         const overlapNote = overlapCount > 0 ? '；注意：网络重叠 ' + String(overlapCount) + ' 个候选（颜色对顺序靠后的优先）' : ''
         const conflictNote = totalOverlaps > 0 ? '；奇环提示 ' + String(totalOverlaps) + ' 条' : ''
-        if (selLayer && selLayer.start) {
+        const hiddenCount = twoHidden.filter((id) => layerById[id] && layerById[id].start).length
+        const hiddenNote = hiddenCount > 0 ? '；已隐藏 ' + String(hiddenCount) + ' 个颜色对（点颜色对重新显示，起点保留）' : ''
+        if (selLayer && selLayer.start && twoHidden.indexOf(selLayer.preset.id) < 0) {
           const preset = selLayer.preset
           if (selLayer.active) {
             let aCount = 0
             let bCount = 0
             for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点或设其它颜色对；再点同候选取消；点其它颜色对切换；盘面变化自动重算' + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
           } else {
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消' + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；点该颜色对可隐藏' + hiddenNote + overlapNote
           }
+        } else if (selLayer) {
+          note = '双色 · ' + selLayer.preset.label + '：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；再点该颜色对可隐藏；点其它颜色对切换；盘面变化自动重算' + hiddenNote + overlapNote
         } else {
-          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；先点颜色对（当前 ' + twoPresetById(twoPair).label + '），再点盘面候选数（如 r1c2:4）设为起点；多个颜色对可同时画多张网；盘面变化自动重算；再点同候选取消；清除清全部' + overlapNote
+          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
         }
       } else if (mode === 'highlight') {
         options = Array.from({ length: 9 }, (_, i) => {
@@ -2666,9 +2755,9 @@ window.__ModuleLoader__.load({
           edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
-          candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
+          candBrush: opts.candBrush, candColorCount: opts.candColorCount, twoNetCount: opts.twoNetCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
-          twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, onTwoPair: opts.onTwoPair, onClearTwoNets: opts.onClearTwoNets,
+          twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
           onMultiToggle: opts.onMultiToggle,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
@@ -2792,8 +2881,6 @@ window.__ModuleLoader__.load({
       const rootPointerRef = React.useRef(0)
       const longPressRef = React.useRef(null)
       const suppressCellClickRef = React.useRef(false)
-      const autoRefTimerRef = React.useRef(null)
-      const autoRefRef = React.useRef({ key: '', tag: '' })
       const pinPointerRef = React.useRef(0)
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
@@ -2816,8 +2903,11 @@ window.__ModuleLoader__.load({
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
       const [twoPair, setTwoPair] = React.useState(TWO_COLOR_PRESETS[0].id)
+      const [twoHidden, setTwoHidden] = React.useState(() => loadTwoHidden())
       const twoPairRef = React.useRef(twoPair)
       twoPairRef.current = twoPair
+      const twoHiddenRef = React.useRef(twoHidden)
+      twoHiddenRef.current = twoHidden
       const [linkKind, setLinkKind] = React.useState('auto')
       const [linkFrom, setLinkFrom] = React.useState(null)
       const [selectedCells, setSelectedCells] = React.useState([])
@@ -2925,59 +3015,9 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true; clearTimeout(timer); clearInterval(interval) }
       }, [liveSync, base, editor, displayModel, sessionId])
 
-      // Vibe sudoku: multi-select (2+ cells) on the latest card automatically inserts an
-      // atomic quote `[cells@Mefr#stateId]` into the composer (never auto-sent) and saves the
-      // exact board + selection on the Host (`/sudoku-board/reference`). No user text is
-      // rewritten: while the draft is only the previous auto quote it is replaced; once the
-      // user has typed a vibe after it, selection changes leave the quote (and text) alone.
-      React.useEffect(() => {
-        if (!(props && props.autoRef !== false) || !sessionId || sessionId === 'sidebar') return undefined
-        if (selectedCells.length < 2) return undefined
-        if (sidebarMode) { /* the right-sidebar editor is always the active board */ }
-        else if (!rootRef.current || !isLatestBoardCard(rootRef.current)) return undefined
-        if (autoRefTimerRef.current) clearTimeout(autoRefTimerRef.current)
-        autoRefTimerRef.current = setTimeout(() => {
-          autoRefTimerRef.current = null
-          const current = selectedCellsRef.current.slice()
-          if (current.length < 2) return
-          const tagInfo = selectionQuoteFor(base.id, displayModel.state.stateId, current)
-          if (!tagInfo) return
-          const prev = autoRefRef.current || { key: '', tag: '' }
-          let state
-          try { state = makeSnapshot(base, editor, displayModel, 'vibe') } catch { return }
-          const finish = (result) => {
-            if (result && result.ok) { autoRefRef.current = { key: tagInfo.raw, tag: tagInfo.raw }; return }
-            if (result && result.skipped) return
-            showFeedback(result && result.error ? ('引用未插入：' + result.error) : '引用未插入', false, Boolean(pin))
-          }
-          const dispatch = () => {
-            if (props && typeof props.insertSelectionQuote === 'function') {
-              return props.insertSelectionQuote({ raw: tagInfo.raw, summary: tagInfo.summary, prevTag: prev.tag, cells: tagInfo.cells, stateId: tagInfo.stateId })
-            }
-            return insertSelectionQuoteViaActions(props.inputActions, tagInfo.raw, prev.tag, tagInfo.summary)
-          }
-          const run = async () => {
-            if (typeof fetch === 'function') {
-              try {
-                const response = await fetch('/sudoku-board/reference', {
-                  method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
-                  body: JSON.stringify({ stateId: tagInfo.stateId, puzzle: tagInfo.puzzle, selection: tagInfo.cells, state, sessionId, at: new Date().toISOString() }),
-                })
-                const data = response && typeof response.json === 'function' ? await response.json().catch(() => null) : null
-                if (!response || response.ok === false || (data && data.ok === false)) { showFeedback('引用保存失败：盘面未同步，请再选一次', false, Boolean(pin)); return }
-              } catch {
-                showFeedback('引用保存失败：盘面未同步，请再选一次', false, Boolean(pin)); return
-              }
-            }
-            // The selection/board may have changed while the reference POST was in flight.
-            const nowCells = selectedCellsRef.current.slice().sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
-            if (nowCells.join(',') !== tagInfo.cells.join(',') || displayModel.state.stateId !== tagInfo.stateId) return
-            finish(dispatch())
-          }
-          run()
-        }, 420)
-        return () => { if (autoRefTimerRef.current) { clearTimeout(autoRefTimerRef.current); autoRefTimerRef.current = null } }
-      }, [selectedCells, displayModel.state.stateId, sessionId, sidebarMode, base, editor, displayModel])
+      // 多选 is purely a selection tool for the user (mark cells to focus on): it never
+      // inserts a composer quote/reference and never steals focus. Selected cells are
+      // carried by the 记录/分析/提示 tag (e.g. @Mefr#stateId:analyze[r2c1,r2c8]).
 
       // Latest-card one-way live sync: lets a no-quote command ("全标候选", "下一步") read the
       // current board from `sudoku_board({action:"current"})` / `apply` without a selection tag.
@@ -3475,33 +3515,55 @@ window.__ModuleLoader__.load({
       }
       // 双色 tool (T): presets + candidate starts. Networks are NOT stored as painted
       // candColors; only {presetId: 'rNcM:D'} lives in editor.twoNets and the overlay is
-      // derived from the current candidates on every render (reactive). Clicking a
-      // candidate sets it as the selected pair's start; clicking the same candidate again
-      // removes that network; a network component can belong to only one preset (assigning
-      // a start in a component used by another pair moves it).
+      // derived from the current candidates on every render (reactive). Each preset pair
+      // button toggles THAT network's display: shown → hidden (start kept), hidden/unset →
+      // shown + selected for candidate editing. There is no 清除 button: cancel a net by
+      // clicking its start candidate again, or hide it with its colour pair.
+      const updateTwoHidden = (next) => {
+        const list = normalizeTwoHidden(next)
+        twoHiddenRef.current = list
+        setTwoHidden(list)
+        saveTwoHidden(list)
+      }
       const handleTwoPair = (id) => {
         const preset = twoPresetById(id)
-        setTwoPair(preset.id)
         setResetArmed(false)
         const nets = normalizeTwoNets(editor.twoNets)
         const start = nets[preset.id] || ''
-        showFeedback('双色：已选颜色对 ' + preset.label + (start ? '（起点 ' + start + '；点其它候选可换起点，再点 ' + start + ' 取消）' : '；点盘面候选数设为起点'), true, Boolean(pin))
-      }
-      const handleTwoClear = () => {
-        setResetArmed(false)
-        const nets = normalizeTwoNets(editor.twoNets)
-        const count = Object.keys(nets).length
-        if (count === 0) return
-        setEditor((prev) => {
-          if (Object.keys(normalizeTwoNets(prev.twoNets)).length === 0) return prev
-          return Object.assign({}, prev, { twoNets: {} })
-        })
-        showFeedback('已清除全部双色网（' + String(count) + ' 个起点；其它候选色与双值白框不受影响）', true, Boolean(pin))
+        const hiddenNow = twoHiddenRef.current.indexOf(preset.id) >= 0
+        const on = Boolean(start) && !hiddenNow
+        if (on) {
+          updateTwoHidden(twoHiddenRef.current.concat([preset.id]))
+          if (twoPairRef.current === preset.id) { twoPairRef.current = ''; setTwoPair('') }
+          showFeedback('已隐藏「' + preset.label + '」双色网（起点 ' + start + ' 保留；再点该颜色对重新显示）', true, Boolean(pin))
+          return
+        }
+        if (hiddenNow) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
+        twoPairRef.current = preset.id
+        setTwoPair(preset.id)
+        if (start) showFeedback('已显示「' + preset.label + '」双色网（起点 ' + start + '；点其它候选可换起点，再点 ' + start + ' 取消该网；再点该颜色对可隐藏）', true, Boolean(pin))
+        else showFeedback('已选颜色对 ' + preset.label + '：点盘面候选数设为起点（再点该颜色对可隐藏）', true, Boolean(pin))
       }
       const handleCandColorClear = () => {
-        setEditor((prev) => { if (countCandColors(prev.candColors) === 0) return prev; return Object.assign({}, prev, { candColors: {} }) })
+        // 清除 = global candidate-colour reset: manual candColors (incl. white 双值 boxes)
+        // AND every 双色 network/start (twoNets) + hidden-pair view flags. Works even when
+        // candColors is empty and the only visible colours are derived 双色 networks.
+        const netsBefore = normalizeTwoNets(editor.twoNets)
+        const netCount = Object.keys(netsBefore).length
+        setEditor((prev) => {
+          const hasColors = countCandColors(prev.candColors) > 0
+          const hasNets = Object.keys(normalizeTwoNets(prev.twoNets)).length > 0
+          if (!hasColors && !hasNets) return prev
+          const next = Object.assign({}, prev, { candColors: {} })
+          if (hasNets) next.twoNets = {}
+          return next
+        })
+        if (twoHiddenRef.current.length > 0) updateTwoHidden([])
+        // Turning auto-follow off is essential: with 双值 auto still on, syncBiLocalWhites would
+        // immediately re-add the white boxes right after clearing → the clear button would look broken.
+        if (biLocalAuto) { setBiLocalAuto(false); saveBiLocalAuto(false) }
         setResetArmed(false)
-        showFeedback('已清除全部候选色（含白色背景方框）', true)
+        showFeedback('已清除全部候选色（含白色背景方框' + (netCount ? '与 ' + String(netCount) + ' 个双色网/起点' : '') + (biLocalAuto ? '，并关闭双值自动跟随' : '') + '）', true)
       }
       // 双值 quick toggle (next to 多选, any mode, key B): colour every current bi-local candidate 'white' (white background
       // box). Stored in editor.candColors / snapshot.candColors / live, independent of the
@@ -3546,6 +3608,10 @@ window.__ModuleLoader__.load({
       }
       const handleTwoCandidateTap = (cell, digit, pushPin) => {
         const note = (text, ok) => showFeedback(text, ok, pushPin !== undefined ? pushPin : Boolean(pin))
+        if (!twoPairRef.current) {
+          note('请先点一个颜色对（显示它）再点盘面候选数设为起点；已显示的再点颜色对会隐藏', false)
+          return
+        }
         const preset = twoPresetById(twoPairRef.current)
         const start = cell + ':' + String(digit)
         const nets = normalizeTwoNets(editor.twoNets)
@@ -3555,7 +3621,7 @@ window.__ModuleLoader__.load({
           delete next[preset.id]
           setEditor(Object.assign({}, editor, { twoNets: next }))
           setResetArmed(false)
-          note('已取消「' + preset.label + '」双色网（起点 ' + start + '）；其它颜色对保留', true)
+          note('已取消「' + preset.label + '」双色网（起点 ' + start + ' 已移除）；其它颜色对保留', true)
           return
         }
         const plan = strongTwoColorPlan(displayModel, start, preset)
@@ -3575,6 +3641,7 @@ window.__ModuleLoader__.load({
         }
         next[preset.id] = start
         setEditor(Object.assign({}, editor, { twoNets: next }))
+        if (twoHiddenRef.current.indexOf(preset.id) >= 0) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
         setResetArmed(false)
         let aCount = 0
         let bCount = 0
@@ -3585,7 +3652,7 @@ window.__ModuleLoader__.load({
         const oldNote = existing && existing !== start ? '（起点从 ' + existing + ' 改为 ' + start + '）' : ''
         note('双色 · ' + preset.label + '：起点 ' + start + '，' + cnA + ' ' + String(aCount) + ' / ' + cnB + ' ' + String(bCount) + ' 个候选' + oldNote
           + (movedFrom ? '；原 ' + movedFrom + ' 起点已移除（同一强关系网只保留一个颜色对）' : '')
-          + '（盘面变化自动重算；再点同候选取消）' + conflictNote, plan.conflicts.length === 0)
+          + '（盘面变化自动重算；再点同候选取消该网；点颜色对可隐藏）' + conflictNote, plan.conflicts.length === 0)
       }
       const handleCandidateTap = (cell, digit, event) => {
         if (mode !== 'candcolor' && mode !== 'link' && mode !== 'two') return
@@ -3667,12 +3734,14 @@ window.__ModuleLoader__.load({
           if (clearKey) { handleLinkClear(); kill(event); return }
           return
         }
-        if (mode === 'two') {
-          if (clearKey) { handleTwoClear(); kill(event); return }
+        if (mode === 'two') return // no 清除 in 双色: toggle a net via its colour pair or cancel its start candidate
+        if (mode === 'candcolor') return
+        if (!selected) {
+          // No cell selected → 1–9 in 填数/候选 trigger/toggle 高亮 for that digit (same shared
+          // highlight as the 高亮 tab; no board edit). Pressing the same digit again clears it.
+          if (digit && (mode === 'digit' || mode === 'candidate')) { handleHighlight(digit); kill(event); return }
           return
         }
-        if (mode === 'candcolor') return
-        if (!selected) return
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
         const anyValue = cells.some((c) => editor.values[c] !== undefined)
@@ -3717,11 +3786,18 @@ window.__ModuleLoader__.load({
         const notify = (text, ok) => showFeedback(text, ok, fromPin)
         setBusy(purpose)
         try {
+          const tagCells = selectionCellsForTag(selectedCellsRef.current)
           const snapshot = makeSnapshot(base, editor, displayModel, purpose)
+          if (tagCells.length > 0) snapshot.selection = tagCells
           await saveSnapshotPayload({ purpose, stateId: snapshot.stateId, snapshot })
           const info = PURPOSES[purpose]
-          const ref = snapshot.ref
-          const payload = { ref, label: base.id + '#' + snapshot.stateId + ' · ' + info.label, puzzle: base.id, stateId: snapshot.stateId, purpose, summary: snapshot.summary, tag: snapshot.tag }
+          const ref = tagRefWithCells(snapshot.ref, tagCells)
+          const payload = {
+            ref,
+            label: base.id + '#' + snapshot.stateId + ' · ' + info.label + (tagCells.length ? ' · ' + tagCells.join(',') : ''),
+            puzzle: base.id, stateId: snapshot.stateId, purpose, summary: snapshot.summary, tag: snapshot.tag,
+            cells: tagCells,
+          }
           let result = null
           try { if (typeof props.insertBoardTag === 'function') result = props.insertBoardTag(payload) } catch (error) { result = { ok: false, error: error && error.message ? error.message : String(error) } }
           let ok = Boolean(result && result.ok === true)
@@ -3835,24 +3911,27 @@ window.__ModuleLoader__.load({
       const candColorMode = mode === 'candcolor'
       const linkMode = mode === 'link'
       const twoMode = mode === 'two'
+      const visibleTwoNets = visibleTwoNetsFor(editor.twoNets, twoHidden)
+      const twoNetCount = Object.keys(normalizeTwoNets(editor.twoNets)).length
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, twoNets: editor.twoNets, linkSource: linkFrom,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linkFrom,
         onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
         touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, editor.twoNets, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const biLocalActive = biLocalAuto || countCandColorName(editor.candColors, 'white') > 0
       const twoResolved = resolveTwoColorLayers(displayModel, editor.twoNets, editor.candColors)
+      const twoVisibleResolved = twoHidden.length ? resolveTwoColorLayers(displayModel, visibleTwoNets, editor.candColors) : twoResolved
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
         linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
-        candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+        candBrush, candColorCount: countCandColors(editor.candColors), twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
-        twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoResolved.overlaps.length, onTwoPair: handleTwoPair, onClearTwoNets: handleTwoClear,
+        twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
         onMultiToggle: handleMultiToggle,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
@@ -3881,10 +3960,10 @@ window.__ModuleLoader__.load({
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
-            candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+            candBrush, candColorCount: countCandColors(editor.candColors), twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
-            twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoResolved.overlaps.length, onTwoPair: handleTwoPair, onClearTwoNets: handleTwoClear,
-            candColors: editor.candColors, twoNets: editor.twoNets, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
+            twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
+            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
@@ -4183,11 +4262,11 @@ window.__ModuleLoader__.load({
         BoardFence, BoardCard, SidebarBoard, SIDEBAR_TAB_ID, SIDEBAR_TAB_KIND, insertBoardTagFor, insertSelectionQuoteFor, insertSelectionQuoteViaActions, planSelectionQuote, selectionQuoteFor, saveSnapshotPayload,
         shortHash, parseSpec, parseGrid, parseCell, parseClues, SpecError,
         createEditorState, applyEditorAction, editorToModel, makeSnapshot,
-        normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,
+        normalizeEditorState, tagRefFor, selectionCellsForTag, tagRefWithCells, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
-        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
+        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }
   },
