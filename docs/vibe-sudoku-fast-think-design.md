@@ -1,6 +1,6 @@
 # vibe sudoku 与可自进化快思考：调研、需求拆解与设计
 
-> 2026-12-20 · 状态：**调研与设计完成；P0 demo 已实现（见 §0.1）；sudoku.coach 技巧目录 + 检测脚本已实现（2026-12-21，见 §0.1 / §4.6.4）**；P1 快思考拦截 / P2 自进化尚未实现
+> 2026-12-20 · 状态：**调研与设计完成；P0 demo 已实现（见 §0.1）；sudoku.coach 技巧目录 + 检测脚本已实现（2026-12-21）；P1 快思考（`llm/stream` + 内置命令 + 技巧引用 + `/sudoku-fast-think` + `sudoku_fast_think` + 日志）已接线（2026-12-21 晚，见 §0.1 / §4.5）**；P2 自进化（轨迹/配方/审批/回滚）与 `记录`/`回溯` 快命令尚未实现
 > 参考对象：`sokonanoda-lang` 的 vibe proof + 快思考、`chess-class` 的选格插 tag + 快判、当前 `sudoku-board` 基础编辑器。
 > 一句话：**卡片只管“手”的基础编辑；复杂的事用户在卡片上选格、自动带出引用 tag，然后在 tag 后写一句自己的 vibe；主模型替你验证并操作盘面；重复出现的机械操作/技巧，逐步沉淀为本地快思考脚本，以后不再调主模型。**
 
@@ -15,12 +15,14 @@
 - **当前盘面**：最新聊天卡片单向同步到 `/sudoku-board/live`（`live.json` / `live-<session>.json`；侧栏可见时暂停，侧栏仍写 `sidebar`）；`sudoku_board({action:"current"})` 取最新 live/侧栏。
 - **写盘**：`sudoku_board({action:"apply", base, ops, meta})`，支持 `fill`（自动清 peer 候选）、`clearCell`、`candidate`、`addCandidates`/`removeCandidates`、`autoCandidates`（fill/replace）、`cleanCandidates`、`color`、`candColor`、`link`（auto/strong/weak）、`clearLinks`、`clearCandColors`、`restore`（配 `base=旧 stateId` 撤销）。硬校验（给定锁定、重复值、结构）失败不落盘；失效候选/盘面原有问题为 warning；`restore` 用于撤销。返回 `card`、`cardFence`、`diff`、`changes`、`warnings`、`stateId`、`tag`、`undoStateId`。
 - **结果落地**：`apply` 成功且 changed → 返回 `cardFence`；主模型回复「简短理由 + 原样 cardFence」→ 新 `sudoku-board` 卡成为最新卡。Host 同时把新状态写 `references/`、`current-card.json`、`sidebar*.json`、`live*.json`（侧栏刷新/重载可见），`vibe-log.jsonl` 记录 base/ops/meta/changes。
-- **主模型 guide**：新增 `Vibe sudoku (Mefr demo)` 段（选区 tag 解析、读 reference、用户指令 vs 推导、技巧验证后排除、apply ops、新卡回复、撤销、不剧透、无快思考声明）。
-- **测试（实跑 2026-12-21）**：`npm test` 7 文件全过（含 `test/techniques.test.mjs`）；`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败、reference 路由、apply 各 ops、硬/软校验、新卡 fence 在 Client 反解析出的 stateId 与 Host 一致、fill 自动清候选、颜色/候选色/链、undo、current/live、guide 断言）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（live 同步、单格不插、双选插 quote+reference、加选替换、有正文不改写、引用失败反馈、恢复后重试、无错误）；经典总计 **43/43 + 10 图**；默认 MaEw 回归 **6 runs/60 checks + 3/3 pin + 3/3 sidebar**。
+- **主模型 guide**：新增 `Vibe sudoku (Mefr demo)` 段（选区 tag 解析、读 reference、用户指令 vs 推导、技巧验证后排除、apply ops、新卡回复、撤销、不剧透；快思考接线后已改为「Foreground sudokuagent fast-think path (live)」段）。
+- **快思考 P1 接线（2026-12-21 晚）**：`lib/fast-think.mjs`（纯 planner：`classifyFastText`/`planFastTurn`/`findCurrentUserText`）+ `index.js`（`inject` 加 `commands`/`llm`；`ctx.on('llm/stream')` 拦截 → 本地验证/`applyAction`/短答/新卡 fence，未命中 `yield* next()`；`/sudoku-fast-think on|off|status` 按 session；`sudoku_fast_think` 工具 status/explain/log/enable/disable；`fast-think-sessions.json` + `fast-think-log.jsonl`）。会话默认：显式 on/off 优先，否则有数独状态（live/sidebar/reference 的 sessionId）自动开启，无状态 session（含子代理）不拦截。命中：quote+已实现技巧（活跃→apply+卡；inert→纯文本；混名句部分命中+未命中提示；仅目录/选区不匹配/问句/长文→回落）；内置 `清理失效候选`/`全标候选`/`重标候选`/`填 rNcM=d`/`删除所选候选 d`(quote)/`撤销`/`下一步`/`检查`；写命令校验失败本地报错不回落；技巧 apply 失败/无单数/撤销不安全→回落或本地说明。安全：agent-loop 形状（frozen/purpose/sessionId/messages）+ `findCurrentUserText` 要求末尾第一条非注入消息是 user（tool continuation 不拦）+ abort 直返；无 quote 写命令用 live/sidebar `stateId` 精确 base；不读解/不剧透。真实会话（live `71d5fe47`）`sudoku_fast_think status` 自动开启；`explain` 真实 `87853f95` 三数对 → inert 无卡；插件 reload 激活成功。产品/架构/指标见 [`docs/product-fast-think-architecture.md`](product-fast-think-architecture.md)。
+- **测试（实跑 2026-12-21）**：`npm test` 当时 7 文件全过（含 `test/techniques.test.mjs`；**现 8 文件**：+`test/fastthink.test.mjs`）；`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败、reference 路由、apply 各 ops、硬/软校验、新卡 fence 在 Client 反解析出的 stateId 与 Host 一致、fill 自动清候选、颜色/候选色/链、undo、current/live、guide 断言）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（live 同步、单格不插、双选插 quote+reference、加选替换、有正文不改写、引用失败反馈、恢复后重试、无错误）；经典总计 **45/45 + 10 图**（含失焦 2 项）；默认 MaEw 回归 **6 runs/60 checks + 3/3 pin + 3/3 sidebar**。
+- **高亮/多选抗失焦（2026-12-21 下午）**：卡片内 `pointerdown` 后的 blur 视为内部焦点移动（`rootPointerRef` 600ms 窗口，覆盖 Safari 点「多选」时 `relatedTarget=null` 的 blur）；`keepEditorState = multiMode || selectedCells.length>1 || highlightDigit!==0`（显式 H+数字、点已填格自动高亮、XY）时 blur/点外部保留选区+多选+高亮、工具条 sticky；显式清除仍走 `Escape`/`0`/`清除`，普通空格单选与右侧栏保持旧行为（点外仍清）；置顶浮层点外只收工具条、保留多选/高亮状态。`ui-check --classic` 新增 `classic 多选失焦`、`classic 高亮失焦` → **45/45 + 10 图**（详见根 README「高亮/多选抗失焦」）。
 
-**2026-12-21 已实现（快思考执行层的前置部分）**：sudoku.coach 技巧目录 + 本地确定性检测器 + CLI，见 [`docs/sudoku-coach-techniques.md`](sudoku-coach-techniques.md)：`lib/techniques-catalog.mjs`（47 条，官方 EN + 简体中文名 + 别名/用户术语：三剑鱼→Swordfish、三数对→Naked Triple、XY-Wing/XY翼→Y-Wing 等）、`lib/techniques.mjs`（`resolveTechniques` 最长匹配、`buildBoard`、`detectTechnique`、`matchTechniques`、`findAllTechniques`、`parseVibeQuote`；30 个 detector：单数/数组/区块/鱼/带鳍鱼/摩天楼/双线风筝/起重机/染色/X链/XY链/Y翼/XYZ翼/W翼/UR1-2/BUG+1）、`scripts/techniques.mjs`（`match --text '<含 quote 的消息>' --json` → `{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation}`；选区为准；不成立 `ops:[]`；仅目录技巧回落主模型）、`test/techniques.test.mjs`（已入 `npm test`，7 文件）。真实 Mefr 盘「三剑鱼、三数对」例：三数对命中第 8 列 r4c8/r5c8/r6c8、三剑鱼不成立；封闭数组（`87853f95` 选区 r4c8/r5c8/r6c8「三数对」）返回 `matched:true, inert:true, ops:[]`（成立但无可排除项，不 apply），见文档。这层就是 §4.6.4/§4.5.4 要调用的技巧脚本；**`llm/stream` 拦截、会话开关、`sudoku_fast_think` 工具、轨迹/审批/沙箱仍未接线**。
+**2026-12-21 已实现（快思考执行层的前置部分）**：sudoku.coach 技巧目录 + 本地确定性检测器 + CLI，见 [`docs/sudoku-coach-techniques.md`](sudoku-coach-techniques.md)：`lib/techniques-catalog.mjs`（47 条，官方 EN + 简体中文名 + 别名/用户术语：三剑鱼→Swordfish、三数对→Naked Triple、XY-Wing/XY翼→Y-Wing 等）、`lib/techniques.mjs`（`resolveTechniques` 最长匹配、`buildBoard`、`detectTechnique`、`matchTechniques`、`findAllTechniques`、`parseVibeQuote`；30 个 detector：单数/数组/区块/鱼/带鳍鱼/摩天楼/双线风筝/起重机/染色/X链/XY链/Y翼/XYZ翼/W翼/UR1-2/BUG+1）、`scripts/techniques.mjs`（`match --text '<含 quote 的消息>' --json` → `{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation}`；选区为准；不成立 `ops:[]`；仅目录技巧回落主模型）、`test/techniques.test.mjs`（已入 `npm test`；当时 7 文件，现 8 文件含 `fastthink`）。真实 Mefr 盘「三剑鱼、三数对」例：三数对命中第 8 列 r4c8/r5c8/r6c8、三剑鱼不成立；封闭数组（`87853f95` 选区 r4c8/r5c8/r6c8「三数对」）返回 `matched:true, inert:true, ops:[]`（成立但无可排除项，不 apply），见文档。这层就是 §4.6.4/§4.5.4 要调用的技巧脚本；**2026-12-21 晚已接线**：`llm/stream` 拦截、会话开关、`sudoku_fast_think` 工具、`test/fastthink.test.mjs`（`npm test` 8 文件）均已落地；**轨迹/审批/沙箱/自进化仍 P2 未做**。
 
-**尚未实现（下一步）**：`llm/stream` 快思考拦截与会话开关；`sudoku_fast_think` 工具 / `/fast` `/selftest` / `manifest`；轨迹聚类、`suggest`/`propose`/`approve`/`rollback`、技巧脚本沙箱（P1/P2）；`backtrack` 仍只扫 record/analyze/hint 快照（vibe 状态用 `apply base=… restore` 撤销）；无原地更新当前卡（P0 新卡模式）；空矩形/WXYZ/3D美杜莎/AIC/UR3–6/强制链 等仅目录技巧仍由主模型 + 本地分析完成（已实现 32 个目录条目/30 个 detector，其余见 `docs/sudoku-coach-techniques.md`）；假设/分支仍只读。右侧栏自动引用也已接上（`SidebarBoard` 注入 `insertSelectionQuote`），但未单独做 UI 自动引用检查（卡片端已覆盖）。
+**尚未实现（下一步）**：`sudoku_fast_think` 的 `selftest`/`recipes`/`suggest`/`propose`/`approve`/`rollback` 与 `/fast` `/selftest` `/manifest` HTTP 端点；`记录`/`回溯` 内置快命令；`下一步` 的非单数技巧；轨迹聚类、`suggest`/`propose`/`approve`/`rollback`、技巧脚本沙箱（P2）；`backtrack` 仍只扫 record/analyze/hint 快照（vibe 状态用 `apply base=… restore` 撤销）；无原地更新当前卡（P0 新卡模式）；空矩形/WXYZ/3D美杜莎/AIC/UR3–6/强制链 等仅目录技巧仍由主模型 + 本地分析完成（已实现 32 个目录条目/30 个 detector，其余见 `docs/sudoku-coach-techniques.md`）；假设/分支仍只读。右侧栏自动引用也已接上（`SidebarBoard` 注入 `insertSelectionQuote`），但未单独做 UI 自动引用检查（卡片端已覆盖）。
 
 ---
 
@@ -132,20 +134,20 @@
 
 | 编号 | 需求 | 层 | 优先级 | 验收（可测） |
 |---|---|---|---|---|
-| FR-1 | **基础编辑不回退**：保留填数/候选/着色/高亮/链/候选色/多选/边界/恢复原盘/记录分析提示；不新增复杂面板 | 卡片 | P0 | `--classic` 41/41（原 33 + vibe 8）、默认 6 runs/60 checks 不变；卡片尺寸/工具条不变量通过 |
+| FR-1 | **基础编辑不回退**：保留填数/候选/着色/高亮/链/候选色/多选/边界/恢复原盘/记录分析提示；不新增复杂面板 | 卡片 | P0 | `--classic` 45/45（原 33 + vibe 8 + 失焦 2）、默认 6 runs/60 checks 不变；卡片尺寸/工具条不变量通过 |
 | FR-2 | **多选自动引用 tag**：选择稳定后把 `[cells@Mefr#stateId]` 原子插入输入框；不自动发送；可一键删除；多选才自动（单格可选显式引用），不覆盖已输入正文 | 卡片/Client | P0 | 多选 3 格 → 输入框出现 quote（含 stateId/cells）；改选/改盘在无正文时更新；有正文时不篡改；发送原文含完整 tag；清空/删除后不重插；不把卡/盘面顶动 |
 | FR-3 | **引用状态**：自动引用时 Host 保存该 stateId 的精确盘面+选区（ref，不进历史/回溯）；`sudoku_board` 可读；缺失时可回落 live（仅当 stateId 匹配） | Host | P0 | 选格后即使盘面继续改/刷新，`reference` 仍返回选格时的值；缺失给出错误 |
 | FR-4 | **vibe 输入协议**：`[cells@board]` / `[@board]` + 自由文本；无 tag 的精确短命令也可走；文本可含技巧名、坐标、候选、操作动词、指代“这些格”；不要求固定句式 | Host/模型 | P0 | 解析函数单测：tag+文本、纯文本、quote `>` 前缀、多 tag/多格/非法格；guide 能据此读 ref + 选区 |
 | FR-5 | **vibe 慢路径执行**：主模型读 ref → 识别意图/技巧 → 验证 → 只读回答或 `apply` 改盘 → 回短解释 +（如有改动）新盘面卡 | 模型+Host | P0 | 假 LLM 集成测试：三剑鱼例成立 → 排除 ops + 新卡 + 解释；不成立 → 不改盘 + 说明原因；只问答 → 不改盘 |
 | FR-6 | **`apply` 操作与校验**：ops DSL（fill/candidate/clear/着色/候选色/链/自动候选/清理）；硬约束（给定锁定、范围、重复值）报错；软问题（失效候选）警告；`dryRun`；返回 diff/stateId/新卡；写入 refs/current-card；atomics 可回退 | Host | P0 | 每个 op 单测 + 校验矩阵；冲突指令拒绝；部分失败不半落盘；`backtrack`/撤销可回到上一好盘 |
 | FR-7 | **结果落地**：P0 推荐“新盘面卡”（最新卡）+ 短解释；`current-card`/侧栏镜像同步（刷新可见）；**P1 可选**原地更新/实时同步 | 模型/Client | P0/P1 | 回复后新卡出现且可继续编辑/多选；旧卡保留可回溯；侧栏刷新/（P1）自动跟随 |
-| FR-8 | **快思考分类/决策/执行**：`llm/stream` 拦截用户回合；只匹配精确命令/已启用配方；未命中/工具续步/辅助调用/空文本直接 `next()`；会话开关 | Host | P1 | 假请求单测：命中不调模型；未命中/续步不拦截；开关关时不拦截；日志有决策 |
-| FR-9 | **内置快命令**：首批 `全标候选`、`清理失效候选`、`填 r5c9=5`、`删除所选候选 X`、`撤销/回到上一步`，第二批 `下一步/提示`（本地唯一余数/隐藏单数）、`检查`、`记录`、`回溯` 等 | Host | P1 | 每条命令：本地执行结果与人工操作/预期一致；不调模型；失败给明确提示或回落；有单测/自检 |
+| FR-8 | **快思考分类/决策/执行**：`llm/stream` 拦截用户回合；只匹配精确命令/已启用配方；未命中/工具续步/辅助调用/空文本直接 `next()`；会话开关 | Host | P1 ✅ | 假请求单测：命中不调模型；未命中/续步不拦截；开关关时不拦截；日志有决策（`test/fastthink.test.mjs`） |
+| FR-9 | **内置快命令**：首批 `全标候选`、`清理失效候选`、`填 r5c9=5`、`删除所选候选 X`、`撤销/回到上一步`，第二批 `下一步/提示`（本地唯一余数/隐藏单数）、`检查`、`记录`、`回溯` 等 | Host | P1 部分 ✅ | 首批 + 重标候选 + 下一步/检查已实现并单测；**`记录`/`回溯` 未做**；每条命令：本地执行结果与预期一致；不调模型；失败给明确提示或回落 |
 | FR-10 | **自进化闭环**：轨迹记录 → 聚类/候选 → 主模型起草 recipe/script + 回放测试 → 用户确认 → 启用 → 统计/负反馈 → 禁用/回滚；支持用户私人术语映射 | Host+模型 | P2 | 3 条模拟轨迹 → `suggest` 给出候选；`propose` 生成草稿+测试；`approve` 后同输入本地命中；模拟“不对”自动/手动禁用；回滚恢复 |
-| FR-11 | **可观测/工具**：`sudoku_fast_think`（status/explain/log/recipes/suggest/propose/approve/reject/disable/rollback/selftest）；HTTP `/sudoku-board/fast`、`/selftest`、`/manifest`；日志/轨迹文件 | Host | P1 | 工具调用返回可读结果；决策含 rule/why/ms/mode；`explain` 对样例给出命中/不命中；selftest 覆盖内置与已学配方 |
+| FR-11 | **可观测/工具**：`sudoku_fast_think`（status/explain/log/recipes/suggest/propose/approve/reject/disable/rollback/selftest）；HTTP `/sudoku-board/fast`、`/selftest`、`/manifest`；日志/轨迹文件 | Host | P1 部分 ✅ | 已实现 status/explain/log/enable/disable + `fast-think-log.jsonl` + `/sudoku-fast-think on|off|status`；**recipes/suggest/propose/approve/rollback/selftest 与 HTTP 观测端点未做** |
 | FR-12 | **安全/剧透/回退**：不输出完整解；不自动启用未审批脚本；脚本在沙箱内无网络/无 fs/超时；不改仓库；失败不改状态；用户可随时停/撤销 | 全层 | P0–P2 | 反向测试：脚本访问 fs/网络被拒；完整解不出现在回复/日志；越权/坏 ops 拒绝；回滚/禁用有效 |
 | FR-13 | **多题/多端/并发**：classic + chaos 都可用（先 Mefr 后 MaEw）；会话内有效；卡片/侧栏/引用不串题；引用 stateId 与 puzzle 校验；新旧 tag 兼容 | Host | P0/P1 | 跨题 tag 拒绝/不误用；多 session 隔离；旧快照/tag/backtrack 全回归 |
-| FR-14 | **测试/回归/文档**：单测、快路径 selftest、假 LLM/假流集成、UI 交互、trace 回放；README/skill/guide 同步 | 全层 | P0–P2 | `npm test` 5 文件全过；`ui-check` 原检查全过 + 新引用/新卡检查；selftest 通过 |
+| FR-14 | **测试/回归/文档**：单测、快路径 selftest、假 LLM/假流集成、UI 交互、trace 回放；README/skill/guide 同步 | 全层 | P0–P2 | `npm test` **8 文件全过**（2026-12-21 含 classic/vibe/techniques/**fastthink**）；`ui-check` 原检查全过 + 新引用/新卡检查（经典 45/45）；selftest 通过（P1 内建命令/技巧由 `test/fastthink.test.mjs` 覆盖；`selftest` 动作/HTTP 未做） |
 
 ### 2.4 非功能需求
 
@@ -414,6 +416,7 @@
 
 ### 4.5 快思考（本地）
 
+> **实现状态（2026-12-21 晚）**：P1 内置快路径已接线，实际实现见 `lib/fast-think.mjs` + `index.js`（`llm/stream` hook、`/sudoku-fast-think`、`sudoku_fast_think`、`fast-think-sessions.json`/`fast-think-log.jsonl`）与 [`docs/product-fast-think-architecture.md`](product-fast-think-architecture.md) §4；本节为设计原文，与实现的差异（默认自动开启策略、`记录`/`回溯` 未做、P2 未做）以 §0.1 与产品文档为准。
 #### 4.5.1 拦截与分类
 
 - **拦截点**：`sudoku-board/index.js` 里 `ctx.on('llm/stream', ...)`（与 sokonanoda/chess 同款），只在：

@@ -2,7 +2,7 @@
   "name": "sudoku-board",
   "version": "0.4.0",
   "private": true,
-  "description": "Interactive chat card + right-sidebar editor for annotated Sudoku boards, sticky pin overlay, vibe reference/apply, and a sudoku.coach technique engine + CLI for fast-think.",
+  "description": "Interactive chat card + right-sidebar editor for annotated Sudoku boards, sticky pin overlay, vibe reference/apply, sudoku.coach technique engine + CLI, and a foreground sudokuagent fast-think path (llm/stream) for low-latency local replies.",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -46,7 +46,7 @@
     }
   },
   "scripts": {
-    "test": "node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/classic.test.mjs && node test/vibe.test.mjs && node test/techniques.test.mjs && node test/lint.test.mjs",
+    "test": "node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/classic.test.mjs && node test/vibe.test.mjs && node test/techniques.test.mjs && node test/fastthink.test.mjs && node test/lint.test.mjs",
     "lint": "node lint.mjs examples/hint-H.json",
     "ui-check": "node ui-check/run.mjs",
     "techniques": "node scripts/techniques.mjs"

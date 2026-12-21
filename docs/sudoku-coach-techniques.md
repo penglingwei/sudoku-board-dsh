@@ -1,6 +1,6 @@
 # sudoku.coach 技巧目录 + 快思考脚本工具（中英文名 / 检测器 / CLI）
 
-> 2026-12-21 · 状态：**目录 + 本地检测器 + CLI 已实现**（`lib/techniques-catalog.mjs`、`lib/techniques.mjs`、`scripts/techniques.mjs`、`test/techniques.test.mjs`）；`llm/stream` 快思考拦截（P1）尚未接入，本工具是它将要调用的确定性执行层。
+> 2026-12-21 · 状态：**目录 + 本地检测器 + CLI 已实现**（`lib/techniques-catalog.mjs`、`lib/techniques.mjs`、`scripts/techniques.mjs`、`test/techniques.test.mjs`）；**`llm/stream` 快思考（P1）已接线（2026-12-21 晚）**：`lib/fast-think.mjs` + `index.js` 的 sudokuagent 快路径会调用本工具做 quote+技巧回合的验证/ops（命中活跃 → 本地 apply + 新卡；inert → 纯文本无卡；未命中/仅目录/选区不匹配/问句 → 回落主模型），见根 README「sudokuagent 快思考」与 [`docs/product-fast-think-architecture.md`](product-fast-think-architecture.md)。
 > 数据来源：sudoku.coach 教程（`https://sudoku.coach/en/learn/*`、sitemap 45 个 learn 页面）与官方简体中文翻译表 `https://sudoku.coach/transClient/zh-cn.json`（本地镜像备份：`dsh/plugins/sudoku-live/public/sudoku-coach/api/transClient/zh-cn.json`）。英文名/中文名以该翻译表为准；`别名 / 用户术语` 里补了常见中文叫法和用户自己的说法（如「三剑鱼」「三数对」「XY」「XY翼」）。
 
 ## 一句话
@@ -228,7 +228,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 
 ## 测试
 
-`test/techniques.test.mjs`（已加入 `npm test`，7 个文件全过）覆盖：
+`test/techniques.test.mjs`（已加入 `npm test`；当时 7 个文件、现 8 个含 `fastthink` 全过）覆盖：
 - 目录：47 条均有 id/EN/中文名/别名/层级/教程链接/中英文说明；官方译名核对（X翼（二阶鱼）、剑鱼（三阶鱼）、排除法、唯一余数、摩天楼结构、Y翼、BUG（全双值坟墓）+1…）；中英文/别名解析（三剑鱼、三数对、XY-Wing→Y翼、UR/第一类…、排除法（宫）…）；「排除其它候选」不误识别为排除法；`parseVibeQuote`/`stripVibeQuotes`。
 - 检测器：最后数、排除法（宫/行列范围）、唯一余数、显性/隐性 2/3/4 数组与隐性数组、区块 Pointing/Claiming、X-Wing/Swordfish/Jellyfish、带鳍 X-Wing/Swordfish/Jellyfish（含“鳍宫外不删”反例）、摩天楼（两种方向）、双线风筝、X链、Y翼/XYZ翼/W翼、UR1/UR2、BUG+1（完整 81 格双解构造 + 破坏条件反例）、基础染色（同色冲突 + 见两色）、XY链（4 格链 + 落子）、候选自动补全/失效候选警告/--clean、混沌盘拒绝、未知/仅目录技巧。
 - `match`：选区覆盖优先、选区不在 pattern → `matched:false + foundElsewhere`、技巧不成立 → 不产 ops、多技巧句不成立/成立、仅目录技巧 → `unsupportedTechniques`、`find`、`makeOps` 分组。
@@ -241,3 +241,13 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 1. 把 `matchTechniques` 接到 `llm/stream` 快思考拦截：会话开关、命中 → 本地 `apply`（`base`=quote stateId）→ 回新卡/短答 + 一行来源；未命中/仅目录/选区不符 → 回落主模型；记录 `decisions.jsonl`。
 2. 补检测器：`空矩形`、`WXYZ`、`3D美杜莎`、`AIC`（通用候选链）、`UR3–5`、强制链/网；`Crane` 若需严格形状可对照教程补专用检测。
 3. 轨迹/配方：`suggest`/`propose`/`approve`/`rollback`；把用户术语（如「三数对」「三剑鱼」）沉淀进 `aliases.json`（当前已内置常见别名，但还没做从 trace 学习新词）。
+
+
+## 与快思考（sudokuagent）的接线（2026-12-21）
+
+`lib/fast-think.mjs` 的 `planFastTurn` 在「quote + 技巧名」分支调用 `matchTechniques({state, text, selection, autoCandidates:'missing'})`：
+- `matched:true` 且活跃、`ops` 非空 → Host 调 `applyAction({base: quote.stateId, ops, meta})`，回复 = `explanation` + 未命中提示 + 可选失效候选提示 + `（快思考·术语）` + `cardFence`；
+- `matched:true, inert:true` → 只回文字（`explanation` + `（快思考·术语）`），**不 apply、无卡**；
+- `matched:false`、选区不匹配、含 `unsupportedTechniques`（仅目录）、问句/长文、reference 缺失、apply 失败 → 整句回落主模型；日志 `mode:'fallback'` + `why`；
+- 混名句：至少一个已实现技巧命中 → 本地应用命中项，并在回复写「未命中：<术语>：…」；只要有点名技巧属于仅目录/unsupported 或全不中 → 整句回落（不静默忽略未支持项）；
+- 日志：`fast-think-log.jsonl`（`mode, kind, rule, ms, stateIdBefore, stateIdAfter, inert, card, why` 等）；`sudoku_fast_think({action:'explain', text})` 可 dry-run 看候选/plan（不落盘）；`test/fastthink.test.mjs` 覆盖上述分支。

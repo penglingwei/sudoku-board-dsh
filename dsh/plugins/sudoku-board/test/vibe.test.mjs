@@ -145,10 +145,12 @@ const ctx = {
   webServer: { register(options) { routes.push(options); return () => {} } },
   inject(names, cb) { cb({ effect(fn) { return fn() }, systemPrompt: { section(section) { guides.push(section); return () => {} } } }) },
   tools: { register(tool) { tools.push(tool); return () => {} } },
+  commands: { register() { return () => {} } },
+  on() { return () => {} },
 }
 host.apply(ctx)
 assert.equal(routes.length, 1)
-assert.equal(tools.length, 1)
+assert.equal(tools.length, 2)
 const handler = routes[0].handler
 const tool = tools[0]
 async function request(method, url, body) {
@@ -175,7 +177,7 @@ const stateFile = (stateId) => path.join(tmpDir, 'references', stateId + '.json'
 
 // Guide describes vibe + apply + verification + no-spoiler + fast-think boundary.
 const guideText = guides[0].text()
-for (const needle of ['Vibe sudoku', 'vibe reference', 'reference', 'cardFence', '三剑鱼', 'reveal the complete solution', 'no automatic fast path']) {
+for (const needle of ['Vibe sudoku', 'vibe reference', 'reference', 'cardFence', '三剑鱼', 'reveal the complete solution', 'sudokuagent fast-think path', 'sudoku_fast_think', '/sudoku-fast-think', 'fast-think-log.jsonl', 'inert:true', 'falls back to you']) {
   assert.ok(guideText.includes(needle), 'guide mentions ' + JSON.stringify(needle))
 }
 

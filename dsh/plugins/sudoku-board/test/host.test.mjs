@@ -38,24 +38,32 @@ assert.deepEqual(snapshot.candidates.r1c1, [2])
 
 // ---- import the Host half (after env override) ----------------------------
 const host = await import('../index.js')
-assert.deepEqual(Array.from(host.inject), ['tools', 'webServer'])
+assert.deepEqual(Array.from(host.inject), ['tools', 'webServer', 'commands', 'llm'])
 
 const routes = []
 const tools = []
 const guides = []
 const effects = []
+const commands = []
+const streams = []
 const ctx = {
   effect(fn) { const dispose = fn(); effects.push(dispose) },
   webServer: { register(options) { routes.push(options); return () => {} } },
   inject(names, cb) { cb({ effect(fn) { effects.push(fn()) }, systemPrompt: { section(section) { guides.push(section); return () => {} } } }) },
   tools: { register(tool) { tools.push(tool); return () => {} } },
+  commands: { register(command) { commands.push(command); return () => {} } },
+  on(event, fn) { if (event === 'llm/stream') streams.push(fn); return () => {} },
 }
 host.apply(ctx)
 assert.equal(routes.length, 1)
 assert.equal(routes[0].kind, 'prefix')
 assert.equal(routes[0].path, '/sudoku-board')
-assert.equal(tools.length, 1)
+assert.equal(tools.length, 2)
 assert.equal(tools[0].name, 'sudoku_board')
+assert.equal(tools[1].name, 'sudoku_fast_think')
+assert.equal(commands.length, 1)
+assert.equal(commands[0].name, 'sudoku-fast-think')
+assert.equal(streams.length, 1, 'llm/stream fast path listener registered')
 assert.equal(guides.length, 1)
 assert.equal(guides[0].name, 'sudoku-board:guide')
 assert.equal(guides[0].order, 2440)

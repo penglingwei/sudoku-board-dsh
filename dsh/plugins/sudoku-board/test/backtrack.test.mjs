@@ -74,9 +74,11 @@ const ctx = {
   webServer: { register(options) { routes.push(options); return () => {} } },
   inject(names, cb) { cb({ effect(fn) { effects.push(fn()) }, systemPrompt: { section(section) { guides.push(section); return () => {} } } }) },
   tools: { register(tool) { tools.push(tool); return () => {} } },
+  commands: { register() { return () => {} } },
+  on() { return () => {} },
 }
 host.apply(ctx)
-assert.equal(tools.length, 1)
+assert.equal(tools.length, 2)
 assert.equal(tools[0].name, 'sudoku_board')
 const tool = tools[0]
 const handler = routes[0].handler

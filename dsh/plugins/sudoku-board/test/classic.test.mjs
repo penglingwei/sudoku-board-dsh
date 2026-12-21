@@ -328,6 +328,8 @@ const ctx = {
   webServer: { register(options) { routes.push(options); return () => {} } },
   inject(names, cb) { cb({ effect(fn) { fn() }, systemPrompt: { section(section) { guides.push(section); return () => {} } } }) },
   tools: { register(tool) { tools.push(tool); return () => {} } },
+  commands: { register() { return () => {} } },
+  on() { return () => {} },
 }
 host.apply(ctx)
 const tool = tools[0]

@@ -22,8 +22,9 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applyOpsToState } from './lib/vibe-ops.mjs'
+import { planFastTurn, classifyFastText, findCurrentUserText, FAST_AGENT, FAST_THINK_VERSION } from './lib/fast-think.mjs'
 
-export const inject = ['tools', 'webServer']
+export const inject = ['tools', 'webServer', 'commands', 'llm']
 
 const PREFIX = '/sudoku-board'
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
@@ -38,6 +39,8 @@ const REFERENCE_DIR = join(PLUGIN_DIR, 'reference')
 const BACKTRACK_FILE = join(STATE_DIR, 'backtrack.json')
 const VIBE_REF_DIR = join(STATE_DIR, 'references')
 const LIVE_FILE = join(STATE_DIR, 'live.json')
+const FAST_SESSIONS_FILE = join(STATE_DIR, 'fast-think-sessions.json')
+const FAST_LOG_FILE = join(STATE_DIR, 'fast-think-log.jsonl')
 const VIBE_LOG_FILE = join(STATE_DIR, 'vibe-log.jsonl')
 const REFERENCE_LIMIT = 200
 const BACKTRACK_PURPOSES = ['record', 'analyze', 'hint']
@@ -72,7 +75,7 @@ followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（
 
 **Vibe vs. proof.** \`vibe proof\` has a kernel that decides a formal step; here the user's **instruction** and a **derived deduction** are different:
 - A direct instruction ("填 r5c9=5", "把所选格的候选 3 删掉", "把选出这 3 格染绿", "画一条强链…") → apply it with \`apply\`; hard validation (givens locked, values 1–9, duplicate values in row/column/3×3 box, valid cells/colours/links) still applies; stale candidates are warnings, not blockers.
-- A **technique/derivation** (e.g. "使用三剑鱼、组成了三数对（排除其它格子候选数）") → first verify it against the **current** candidates (technique names are user vocabulary; never trust the name alone; e.g. check the fish/triple cells actually restrict the digit as claimed). For named sudoku.coach techniques run the local deterministic script first: \`node dsh/plugins/sudoku-board/scripts/techniques.mjs match --text "<full user message including the quote>" --json\` — it loads the quoted reference, resolves 中文/English names (三剑鱼→Swordfish, 三数对→Naked Triple, X-Wing/X翼（二阶鱼）, 剑鱼（三阶鱼）, 摩天楼结构, Y翼/XY-Wing, W翼, BUG+1 …), verifies them on the current candidates and returns \`{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation, warnings}\`. If it does not hold, explain which cell/unit/candidate breaks it and make **no** board change. If it holds and returns non-empty \`ops\`, call \`apply\` with the returned ops / eliminations (and optionally \`candColor\` to mark the pattern cells) and cite the reason briefly. **If \`matched:true\` but \`inert:true\` (or \`ops\` is empty), the selected cells do form a valid pattern but there is nothing to eliminate/place (e.g. a closed naked triple whose units have no other candidates): reply that the technique holds, state which units/other cells have no candidates to remove, and make NO board change — do not call apply and do not invent eliminations.** This is different from \`matched:false\` (the named pattern does not hold). For catalog-only names (AIC, 3D Medusa, WXYZ-Wing, Empty Rectangle, UR type 3–5, forcing chains) the script returns \`unsupportedTechniques\` → verify manually or fall back to the model. Selection is authoritative: a pattern that exists elsewhere but not on the selected cells is reported as \`matched:false\` with \`foundElsewhere\`.
+- A **technique/derivation** (e.g. "使用三剑鱼、组成了三数对（排除其它格子候选数）") → first verify it against the **current** candidates (technique names are user vocabulary; never trust the name alone; e.g. check the fish/triple cells actually restrict the digit as claimed). The foreground fast path handles matched quote+technique turns before you (see below); if the turn reaches you, it fell back (e.g. unmatched/unsupported/question/selection mismatch), so verify against the current candidates. For named sudoku.coach techniques run the local deterministic script first: \`node dsh/plugins/sudoku-board/scripts/techniques.mjs match --text "<full user message including the quote>" --json\` — it loads the quoted reference, resolves 中文/English names (三剑鱼→Swordfish, 三数对→Naked Triple, X-Wing/X翼（二阶鱼）, 剑鱼（三阶鱼）, 摩天楼结构, Y翼/XY-Wing, W翼, BUG+1 …), verifies them on the current candidates and returns \`{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation, warnings}\`. If it does not hold, explain which cell/unit/candidate breaks it and make **no** board change. If it holds and returns non-empty \`ops\`, call \`apply\` with the returned ops / eliminations (and optionally \`candColor\` to mark the pattern cells) and cite the reason briefly. **If \`matched:true\` but \`inert:true\` (or \`ops\` is empty), the selected cells do form a valid pattern but there is nothing to eliminate/place (e.g. a closed naked triple whose units have no other candidates): reply that the technique holds, state which units/other cells have no candidates to remove, and make NO board change — do not call apply and do not invent eliminations.** This is different from \`matched:false\` (the named pattern does not hold). For catalog-only names (AIC, 3D Medusa, WXYZ-Wing, Empty Rectangle, UR type 3–5, forcing chains) the script returns \`unsupportedTechniques\` → verify manually or fall back to the model. Selection is authoritative: a pattern that exists elsewhere but not on the selected cells is reported as \`matched:false\` with \`foundElsewhere\`.
 - Do not silently change the board for a question ("为什么/怎么推/下一步/能不能"); hints/explanations are text only unless the user asks you to act. A hypothesis ("假设这格是 3") is P0 read-only reasoning — do not write it into the board; offer to test it if the user wants.
 - Never reveal the complete solution or unfilled digits beyond the specific step/technique/eliminations asked for. Keep "下一步/提示" to one logical step.
 
@@ -92,8 +95,8 @@ followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（
 - Result: \`{ok, changed, stateId, tag, undoStateId, diff, changes, warnings, errors, card, cardFence}\`. If \`ok:false\` → nothing was written; explain the errors (e.g. duplicate digit / locked given / invalid op) and do not retry with a hand-made card. If \`warnings\` mention stale candidates or pre-existing board issues, mention them briefly. If \`changed:false\`, no card is returned; answer in text.
 - **Output form** when \`changed:true\`: short reason + **\`cardFence\` verbatim** (a \`sudoku-board\` fence for the new state; it becomes the latest card; old cards stay in history; never hand-write the 81-cell JSON). The new card's stateId/tag is computed by the Client from the card, matching \`stateId\` in the result. User continues editing/selecting on the new card. The Host also mirrors the new state into \`current-card.json\`, sidebar live and \`/live\`, so the right sidebar shows it after refresh.
 - **Undo**: to undo the last vibe change, call \`apply\` with \`base\` = \`undoStateId\` from the previous result and \`ops:[{"op":"restore"}]\` (or \`base\` = the old stateId from the quote); it returns the restored card. A plain "撤销/回到上一步" from the user right after an apply should use this. Existing \`backtrack\` still scans only record/analyze/hint tag snapshots (vibe states are not tag snapshots) — if the user asks to go back to a saved tag, use backtrack as before.
-- **P0 fast-think boundary**: only the main model handles vibe turns; there is no automatic fast path/self-evolution yet. If a user asks to "remember/fix this as fast thinking", say it is on the roadmap (trace collection is not enabled in this demo). Do not claim a fast path handled the turn. The technique script (\`lib/techniques.mjs\` + \`scripts/techniques.mjs\`, catalog in \`lib/techniques-catalog.mjs\`) is the deterministic local layer available now and the execution layer future fast-think will call; it does not intercept turns by itself.
-- Worked example: user selects r3c1,r3c2,r3c3, quote \`[r3c1,r3c2,r3c3@Mefr#<id>]\` + "使用三剑鱼、组成了三数对（排除其它格子候选数）" → \`reference\` → verify candidates → if valid \`apply\` with \`removeCandidates\` for the true eliminations + optional \`candColor\` on pattern cells → reply "三剑鱼成立：…；排除 r2c4:5、r5c5:5" + \`cardFence\`. If not valid → "不成立：…（例如列/宫还多一个候选位置）" and no card.
+- **Foreground sudokuagent fast-think path (live)**: the Host intercepts high-confidence Sudoku turns in \`llm/stream\` and answers them locally **without calling the model**. The current session auto-enables once it has Sudoku state (live/sidebar/reference); other sessions (including subagent sessions without Sudoku state) are not intercepted. Toggle per session with \`/sudoku-fast-think on|off|status\`, or the \`sudoku_fast_think\` tool (\`status\` / \`explain\` / \`log\` / \`enable\` / \`disable\`); decisions are logged to \`~/.dsh/state/sudoku-board/fast-think-log.jsonl\` (mode fast / fallback / error, why, ms, stateIds). Fast-handled turns: (a) selection quote + recognised technique name where the script returns \`matched:true\` → local apply + short reason + new card fence; \`inert:true\` → text-only "成立，但无可排除项，盘面不变"; if some named techniques match and others don't (e.g. 三剑鱼+三数对 where only 三数对 holds), the matched ops are applied and the unmatched name is reported as 未命中; if a named technique is catalog-only/unsupported, or nothing matched, or the pattern is on other cells than the quote, the turn **falls back to you**; (b) short built-in commands: 清理失效候选 / 全标候选 / 重标候选 / 填 rNcM=d / 删除所选候选 d (quote required) / 撤销 / 下一步 (strict single only, hint only, no fill) / 检查 (no apply). Write-command validation failures are explained locally (no fallback). If you receive a turn, the fast path did not handle it (question/long prose, unmatched/unsupported technique, selection mismatch, missing reference, no simple single, apply failed on technique, ambiguous undo, or fast-think off) — verify with the script and act normally. **Do not claim a fast path answered a turn unless \`sudoku_fast_think log\` / fast-think-log shows it**; if a user asks to "remember/fix this phrase as fast thinking", say built-in fast commands + techniques are live, while learned recipes/self-evolution (P2) are still on the roadmap.
+- Worked example: user selects r3c1,r3c2,r3c3, quote \`[r3c1,r3c2,r3c3@Mefr#<id>]\` + "使用三剑鱼、组成了三数对（排除其它格子候选数）" → normally the **fast path** verifies and applies the matched technique locally (and reports an unmatched name) before you; if you receive the turn, it fell back → \`reference\` → verify candidates → if valid \`apply\` with \`removeCandidates\` for the true eliminations + optional \`candColor\` on pattern cells → reply "三剑鱼成立：…；排除 r2c4:5、r5c5:5" + \`cardFence\`. If not valid → "不成立：…（例如列/宫还多一个候选位置）" and no card.
 
 ## Technique script for fast-think (sudoku.coach catalog)
 
@@ -105,7 +108,7 @@ followed by the user's own words, e.g. \`使用三剑鱼、组成了三数对（
 - \`node scripts/techniques.mjs detect <name> --ref <stateId> --json\` — run one technique (all matches or selection-filtered).
 - \`node scripts/techniques.mjs find --ref <stateId> --json\` — run every implemented detector (hints/overview; not a full solver).
 
-Implemented detectors: last-digit, hidden/naked single (+ hidden-single box/line), hidden/naked pair/triple/quad, hidden-groups, locked candidates (pointing/claiming), X-Wing / Swordfish / Jellyfish, Finned/Sashimi X-Wing/Swordfish/Jellyfish, Skyscraper, Two-String-Kite, Crane, Simple Coloring, X-Chain, XY-Chain, Y-Wing (XY-Wing), XYZ-Wing, W-Wing, Unique Rectangle Type 1/2 (+ generic), BUG+1. Catalog-only (resolved by name, no deterministic detector yet → \`unsupportedTechniques\`, fall back to model/manual): Empty Rectangle, WXYZ-Wing, UR type 3–5, 3D Medusa, AIC, Forcing Chains/Nets, Nishio, Disjoint Groups. Classic 9×9 only; chaos boards are rejected with a clear reason. Candidate marks are preserved as-is; stale candidates are reported as warnings (\`--clean\` removes them). \`--auto missing|all|none\` controls filling missing candidate marks (default: fill missing cells with legal candidates).
+Implemented detectors: last-digit, hidden/naked single (+ hidden-single box/line), hidden/naked pair/triple/quad, hidden-groups, locked candidates (pointing/claiming), X-Wing / Swordfish / Jellyfish, Finned/Sashimi X-Wing/Swordfish/Jellyfish, Skyscraper, Two-String-Kite, Crane, Simple Coloring, X-Chain, XY-Chain, Y-Wing (XY-Wing), XYZ-Wing, W-Wing, Unique Rectangle Type 1/2 (+ generic), BUG+1. Catalog-only (resolved by name, no deterministic detector yet → \`unsupportedTechniques\`, fall back to model/manual): Empty Rectangle, WXYZ-Wing, UR type 3–5, 3D Medusa, AIC, Forcing Chains/Nets, Nishio, Disjoint Groups. This script is the verification engine behind the live sudokuagent fast path: matched quote+technique turns are applied locally and you won't receive them; unmatched/unsupported/selection-mismatch/question turns fall back to you. Classic 9×9 only; chaos boards are rejected with a clear reason. Candidate marks are preserved as-is; stale candidates are reported as warnings (\`--clean\` removes them). \`--auto missing|all|none\` controls filling missing candidate marks (default: fill missing cells with legal candidates).
 
 Example (real card): \`match --text "> [r4c8,r5c8@Mefr#369e2254] 使用三剑鱼、组成了三数对（排除其它格子候选数）" --json\` → matched Naked Triple (\`显性三数组\`: r4c8,r5c8,r6c8 = [1,8,9]) → eliminates r1c8:8, r1c8:9, r2c8:9, r8c8:9; Swordfish (\`剑鱼（三阶鱼）\`) is reported unmatched. Only apply the matched technique's ops and say which named technique did not hold.
 
@@ -1292,6 +1295,319 @@ function saveSnapshot(body) {
   return { status: 200, record }
 }
 
+/* ------------------------------------------------- sudokuagent fast-think */
+
+/** True for one agent-loop LLM request (same shape test as the sokonanoda fast path). */
+function isLoopRequestShape(options) {
+  return options !== null && typeof options === 'object'
+    && options.purpose === undefined
+    && Array.isArray(options.messages) && options.messages.length > 0
+    && typeof options.sessionId === 'string' && options.sessionId !== ''
+    && Object.isFrozen(options)
+}
+
+function loadFastSessions() {
+  const data = readJson(FAST_SESSIONS_FILE)
+  if (data && isPlainObject(data) && isPlainObject(data.sessions)) return data
+  return { schema: 'sudoku-board/fast-think-sessions@1', sessions: {} }
+}
+
+function saveFastSessions(data) {
+  if (!ensureDir(STATE_DIR)) return false
+  try { writeFileSync(FAST_SESSIONS_FILE, JSON.stringify(data, null, 2) + '\n'); return true } catch { return false }
+}
+
+/** Does this session already have Sudoku state (per-session live/sidebar or a reference)? */
+function sessionHasSudokuState(session) {
+  const safe = safeSession(session)
+  if (!safe) return false
+  for (const file of [liveFileFor(session), sidebarFileFor(session)]) {
+    if (!file) continue
+    const found = readJson(file)
+    if (found && found.state) return true
+  }
+  for (const file of [LIVE_FILE, SIDEBAR_FILE]) {
+    const found = readJson(file)
+    if (found && found.state && safeSession(found.sessionId) === safe) return true
+  }
+  try {
+    for (const name of readdirSync(VIBE_REF_DIR)) {
+      if (!/^[0-9a-f]{8}\.json$/.test(name)) continue
+      const ref = readJson(join(VIBE_REF_DIR, name))
+      if (ref && ref.state && safeSession(ref.sessionId) === safe) return true
+    }
+  } catch { /* best effort */ }
+  return false
+}
+
+/**
+ * Current board for THIS session only: per-session live/sidebar, or the global
+ * live/sidebar when its sessionId matches. Never falls back to another
+ * session's board (explicit /sudoku-fast-think on must not write a foreign card).
+ */
+function fastCurrentState(session) {
+  const safe = safeSession(session)
+  if (!safe) return null
+  for (const file of [liveFileFor(session), sidebarFileFor(session)]) {
+    if (!file) continue
+    const data = readJson(file)
+    if (data && data.state) return { state: data.state, stateId: String(data.state.stateId || '') || null }
+  }
+  for (const file of [LIVE_FILE, SIDEBAR_FILE]) {
+    const data = readJson(file)
+    if (data && data.state && safeSession(data.sessionId) === safe) return { state: data.state, stateId: String(data.state.stateId || '') || null }
+  }
+  return null
+}
+
+/**
+ * Session policy: explicit on/off wins; otherwise auto-enable sessions that
+ * already have Sudoku state (the current chat with a card/live/reference).
+ * Subagent sessions have no Sudoku state → never auto-enabled.
+ */
+function fastSessionState(session) {
+  const safe = safeSession(session)
+  if (!safe) return { enabled: false, explicit: null, auto: false }
+  const data = loadFastSessions()
+  const explicit = data.sessions[safe] === true ? true : (data.sessions[safe] === false ? false : null)
+  const auto = sessionHasSudokuState(session)
+  let enabled = explicit === null ? auto : explicit
+  if (process.env.SUDOKU_FAST_THINK === '0' || process.env.SUDOKU_FAST_THINK === 'off') enabled = false
+  return { enabled, explicit, auto }
+}
+
+function setFastSessionState(session, enable) {
+  const safe = safeSession(session)
+  if (!safe) return { ok: false, error: 'session id unavailable' }
+  const data = loadFastSessions()
+  data.sessions[safe] = enable === true
+  const saved = saveFastSessions(data)
+  return saved ? { ok: true, sessions: data.sessions } : { ok: false, error: 'cannot write ' + FAST_SESSIONS_FILE }
+}
+
+function appendFastLog(entry) {
+  try {
+    if (!ensureDir(STATE_DIR)) return
+    appendFileSync(FAST_LOG_FILE, JSON.stringify({ at: new Date().toISOString(), agent: FAST_AGENT, version: FAST_THINK_VERSION, ...entry }) + '\n')
+  } catch { /* best effort */ }
+}
+
+function readFastLog(limit) {
+  try {
+    const raw = readFileSync(FAST_LOG_FILE, 'utf8').trim()
+    if (!raw) return []
+    const rows = raw.split('\n').slice(-Math.max(1, Math.min(100, Number(limit) || 10)))
+    return rows.map((line) => { try { return JSON.parse(line) } catch { return null } }).filter(Boolean)
+  } catch { return [] }
+}
+
+/**
+ * Base state to restore for "撤销": only safe when the live board is exactly the
+ * result of the latest non-restore apply/vibe-log entry for this session (so
+ * manual edits after that apply are never silently discarded). Returns null
+ * when undo is ambiguous/unavailable.
+ */
+function fastUndoBase(session) {
+  try {
+    const raw = readFileSync(VIBE_LOG_FILE, 'utf8').trim()
+    if (!raw) return null
+    const want = safeSession(session)
+    const current = fastCurrentState(session)
+    const liveId = current && current.stateId ? current.stateId : ''
+    if (!liveId) return null // no current board of this session → never guess from another session
+    const lines = raw.split('\n')
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+      let entry
+      try { entry = JSON.parse(lines[i]) } catch { continue }
+      if (!entry || typeof entry !== 'object' || !entry.baseStateId || !entry.stateId) continue
+      if (want && entry.sessionId && safeSession(entry.sessionId) !== want) continue
+      if (entry.restore === true) continue
+      if (liveId && entry.stateId !== liveId) return null // manual edits happened after the latest apply
+      return entry.baseStateId
+    }
+  } catch { /* best effort */ }
+  return null
+}
+
+/** Short note for pre-existing/stale warnings returned by applyAction (never more than 2, never a full dump). */
+function fastWarningsNote(warnings, skipStale = false) {
+  const list = (Array.isArray(warnings) ? warnings : [])
+    .filter((w) => typeof w === 'string' && w.trim() !== '' && !(skipStale && /失效候选|stale candidates?/i.test(w)))
+    .slice(0, 2)
+    .map((w) => w.trim().slice(0, 120))
+  return list.length ? '提示：' + list.join('；') : ''
+}
+
+/** Apply a planned fast decision through the same applyAction validation/persistence path as the tool. */
+function executeFastDecision(decision, ctx) {
+  const session = ctx && ctx.sessionId ? ctx.sessionId : ''
+  const source = decision.source || '（快思考）'
+  const baseId = ctx && ctx.stateId ? ctx.stateId : null
+
+  if (decision.textOnly) {
+    if (decision.kind === 'check') {
+      let body
+      try {
+        const validation = validateSnapshot(decision.state || ctx.state)
+        const list = Array.isArray(validation.errors) ? validation.errors : []
+        if (validation.ok === true || list.length === 0) body = '盘面检查通过：没有发现给定/重复/候选冲突。'
+        else {
+          const shown = list.slice(0, 8).map((e) => '- ' + e).join('\n')
+          body = '盘面检查发现 ' + String(list.length) + ' 个问题：\n' + shown + (list.length > 8 ? '\n- …' : '')
+        }
+      } catch (error) {
+        body = '盘面检查失败：' + String(error && error.message ? error.message : error)
+      }
+      return { handled: true, kind: 'check', rule: 'check', mode: 'fast', stateIdBefore: baseId, stateIdAfter: null, text: body + '\n\n' + source }
+    }
+    return {
+      handled: true, kind: decision.kind, rule: decision.rule, mode: 'fast', inert: Boolean(decision.inert),
+      stateIdBefore: baseId, stateIdAfter: null, text: decision.text || '',
+    }
+  }
+
+  let base = decision.baseStateId || null
+  if (decision.kind === 'undo') {
+    base = fastUndoBase(session)
+    if (!base) {
+      return {
+        handled: true, kind: 'undo', rule: 'undo', mode: 'fast', stateIdBefore: baseId, stateIdAfter: null,
+        text: '暂时无法自动撤销：可能还没有可撤销的改盘记录，或盘面在最近一次改盘后又手动改过。请说明要撤销到哪一步，或说「回溯」回到历史 tag。\n\n' + source,
+      }
+    }
+  }
+  // No-quote commands use the exact live/sidebar state the planner read; never
+  // let resolveApplyBase('current') pick a newer reference (or another session's
+  // board) over the live board.
+  if (!base) base = baseId || null
+  if (!base) {
+    return {
+      handled: true, kind: decision.kind, rule: decision.rule, mode: 'fast-error', stateIdBefore: null, stateIdAfter: null,
+      text: '未执行：没有找到当前盘面，请先在最新卡片上选格或打开右侧栏「数独」再试。\n\n' + source,
+    }
+  }
+  let result
+  try {
+    result = applyAction({ base, ops: decision.ops, meta: decision.meta, selection: decision.selection || [] }, session)
+  } catch (error) {
+    result = { ok: false, errors: [String(error && error.message ? error.message : error)] }
+  }
+  if (!result || result.ok !== true) {
+    const detail = (result && Array.isArray(result.errors) ? result.errors : ['apply failed']).join('；')
+    if (decision.kind === 'technique') return { fallback: true, why: 'apply-failed', rule: decision.rule, detail }
+    return {
+      handled: true, kind: decision.kind, rule: decision.rule, mode: 'fast-error', stateIdBefore: baseId, stateIdAfter: null,
+      text: '未执行：' + detail + '\n\n' + source,
+    }
+  }
+  const changed = result.changed === true
+  const before = result.baseStateId || baseId || base
+  const after = result.stateId || null
+  const changes = Array.isArray(result.changes) ? result.changes : []
+  const warningNote = fastWarningsNote(result.warnings, decision.kind === 'technique')
+  if (!changed) {
+    let body
+    switch (decision.kind) {
+      case 'technique': body = (decision.prefix || '盘面没有变化。') + '\n盘面没有变化，未生成新卡。'; break
+      case 'clean-candidates': body = '没有失效候选，盘面不变。'; break
+      case 'auto-candidates': body = decision.mode === 'replace' ? '候选已经是合法状态，盘面不变。' : '候选无需补全，盘面不变。'; break
+      case 'fill': body = '填入后盘面没有变化（该格已是这个数字）。'; break
+      case 'remove-candidates': body = '所选格没有这些候选，盘面不变。'; break
+      case 'undo': body = '盘面已经处于目标状态。'; break
+      default: body = '盘面没有变化。'
+    }
+    return {
+      handled: true, kind: decision.kind, rule: decision.rule, mode: 'fast-noop', stateIdBefore: before, stateIdAfter: after,
+      text: body + (warningNote ? '\n' + warningNote : '') + '\n\n' + source,
+    }
+  }
+  let body
+  switch (decision.kind) {
+    case 'technique':
+      body = decision.prefix || '已应用。'
+      break
+    case 'clean-candidates': {
+      const items = changes.map((c) => String(c).replace(/^删候选\s*/, '')).filter(Boolean)
+      body = '已清理 ' + String(changes.length) + ' 个失效候选' + (items.length ? '：' + items.slice(0, 16).join('、') + (items.length > 16 ? ' …' : '') : '') + '。'
+      break
+    }
+    case 'auto-candidates':
+      body = (decision.mode === 'replace' ? '已重新标注候选' : '已补全候选') + '（' + String(changes.length) + ' 处改动）。'
+      break
+    case 'fill': {
+      const fills = Array.isArray(decision.fills) && decision.fills.length
+        ? decision.fills.map((f) => f.cell + '=' + f.digit).join('、')
+        : changes.map((c) => String(c).replace(/^填\s*/, '')).join('、')
+      body = '已填 ' + fills + '。'
+      break
+    }
+    case 'remove-candidates':
+      body = '已从所选格删除候选 ' + (Array.isArray(decision.digits) ? decision.digits.join('、') : '') + '（' + String(changes.length) + ' 处改动）。'
+      break
+    case 'undo':
+      body = '已撤销，回到 ' + String(after || result.stateId || '') + '。'
+      break
+    default:
+      body = '已应用。'
+  }
+  const text = body + (warningNote ? '\n' + warningNote : '') + '\n\n' + source + '\n\n' + (result.cardFence || '')
+  return { handled: true, kind: decision.kind, rule: decision.rule, mode: 'fast', stateIdBefore: before, stateIdAfter: after, text, card: Boolean(result.cardFence) }
+}
+
+/** Resolve the state for a fast turn: quoted reference first, else current live/sidebar. */
+function runFastTurn(text, sessionId) {
+  let candidate
+  try { candidate = classifyFastText(text) } catch { candidate = null }
+  if (!candidate) return { fallback: true, why: 'not-fast' }
+  let state = null
+  let stateId = null
+  let selection = []
+  if (candidate.quote) {
+    const ref = loadReference(candidate.quote.stateId)
+    if (!ref || !ref.state) return { fallback: true, why: 'reference-missing', rule: candidate.rule }
+    state = ref.state
+    stateId = candidate.quote.stateId
+    selection = candidate.quote.cells.length ? candidate.quote.cells.slice() : (Array.isArray(ref.selection) ? ref.selection.slice() : [])
+  } else {
+    const current = fastCurrentState(sessionId)
+    if (current) { state = current.state; stateId = current.stateId || null }
+    selection = []
+  }
+  let decision
+  try {
+    decision = planFastTurn({ text, state, stateId, selection })
+  } catch (error) {
+    return { fallback: true, why: 'plan-error', rule: candidate.rule, detail: String(error && error.message ? error.message : error) }
+  }
+  if (!decision || decision.fallback) return { fallback: true, why: (decision && decision.why) || 'not-fast', rule: candidate.rule, detail: decision && decision.detail ? String(decision.detail) : '' }
+  // A no-quote write/next/check needs this session's own board; without it we
+  // fall back instead of letting applyAction('current') pick another state.
+  if (decision.apply === true && decision.base === 'current' && !candidate.quote && !stateId) {
+    return { fallback: true, why: 'no-state', rule: decision.rule }
+  }
+  try {
+    return executeFastDecision(decision, { text, sessionId, quote: candidate.quote, state, stateId, selection, candidate })
+  } catch (error) {
+    return { fallback: true, why: 'execute-error', rule: candidate.rule, detail: String(error && error.message ? error.message : error) }
+  }
+}
+
+/** Stream a plain assistant reply in the same chunk protocol as the model path. */
+async function* synthesizeTextChunks(text, size = 160) {
+  const content = typeof text === 'string' ? text : String(text == null ? '' : text)
+  yield { type: 'block-start', index: 0, blockType: 'text' }
+  for (let offset = 0; offset < content.length; offset += size) {
+    yield { type: 'text-delta', index: 0, text: content.slice(offset, offset + size) }
+  }
+  yield { type: 'block-end', index: 0, block: { type: 'text', text: content } }
+  yield { type: 'finish', reason: { kind: 'stop' } }
+}
+
+function fastLogSummary(entry) {
+  const e = entry && typeof entry === 'object' ? entry : {}
+  return { at: e.at || '', mode: e.mode || '', kind: e.kind || '', rule: e.rule || '', ms: Number.isFinite(e.ms) ? e.ms : null, stateIdBefore: e.stateIdBefore || null, stateIdAfter: e.stateIdAfter || null, why: e.why || '', text: e.text || '' }
+}
+
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
@@ -1579,6 +1895,203 @@ export function apply(ctx) {
         return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | current | reference | apply | history | status | backtrack)' })
       } catch (error) {
         return JSON.stringify({ ok: false, error: String(error && error.message ? error.message : error) })
+      }
+    },
+  })
+
+  /* ---- sudokuagent fast path: local llm/stream interception + command + tool ---- */
+
+  ctx.effect(() => ctx.on('llm/stream', (options, next) => {
+    if (!isLoopRequestShape(options)) return next()
+    const sessionId = options.sessionId
+    let policy
+    try { policy = fastSessionState(sessionId) } catch { policy = { enabled: false } }
+    if (!policy.enabled) return next()
+    return (async function* sudokuFastPath() {
+      const started = Date.now()
+      let candidate = null
+      try {
+        const text = findCurrentUserText(options.messages)
+        if (!text) { yield* next(); return }
+        candidate = classifyFastText(text)
+        if (!candidate) { yield* next(); return }
+        if (options.signal && options.signal.aborted === true) return
+        const result = runFastTurn(text, sessionId)
+        if (!result || result.handled !== true) {
+          const why = result && result.why ? String(result.why) : 'unknown'
+          appendFastLog({
+            sessionId, mode: 'fallback', kind: candidate.kind, rule: candidate.rule, why,
+            detail: result && result.detail ? String(result.detail).slice(0, 240) : '',
+            text: text.slice(0, 80), ms: Date.now() - started,
+          })
+          yield* next()
+          return
+        }
+        const ms = Date.now() - started
+        appendFastLog({
+          sessionId, mode: result.mode === 'fast-error' ? 'error' : 'fast',
+          kind: result.kind, rule: result.rule, ms, stateIdBefore: result.stateIdBefore || null,
+          stateIdAfter: result.stateIdAfter || null, inert: Boolean(result.inert), card: Boolean(result.card),
+          noop: result.mode === 'fast-noop',
+          text: text.slice(0, 80), chars: result.text.length,
+        })
+        yield* synthesizeTextChunks(result.text)
+      } catch (error) {
+        appendFastLog({
+          sessionId, mode: 'error', kind: candidate ? candidate.kind : '', rule: candidate ? candidate.rule : '',
+          why: String(error && error.message ? error.message : error), ms: Date.now() - started,
+        })
+        yield* next()
+      }
+    })()
+  }), 'sudoku-board: sudokuagent fast path')
+
+  ctx.effect(() => ctx.commands.register({
+    name: 'sudoku-fast-think',
+    description: '按会话开关 sudokuagent 快思考（仅本插件：引用 + 技巧名、清理失效候选、填数、删候选、撤销、下一步、检查等短指令本地直答；其它消息仍走主模型）',
+    input: { hint: 'on | off | status' },
+    handler(invocation) {
+      const agent = invocation !== null && typeof invocation === 'object' ? invocation.agent : undefined
+      const session = agent !== null && typeof agent === 'object' ? agent.session : undefined
+      const sessionId = session !== null && typeof session === 'object' && typeof session.id === 'string' ? session.id : ''
+      const action = String(invocation && invocation.rawInput !== undefined ? invocation.rawInput : '').trim().toLowerCase()
+      if (action === '' || action === 'status') {
+        const st = fastSessionState(sessionId)
+        const src = st.explicit === null ? (st.auto ? '自动开启（本会话已有数独盘面）' : '自动关闭（本会话还没有数独盘面）') : (st.explicit ? '已手动开启' : '已手动关闭')
+        return {
+          kind: 'success',
+          text: 'sudokuagent 快思考：' + (st.enabled ? '已开启' : '已关闭') + '（' + src + '）。'
+            + '用法：/sudoku-fast-think on | off | status。开启后：带选区 quote 的技巧（命中时）、清理失效候选、全标候选、填 rNcM=d、删除所选候选 d、撤销、下一步、检查由本地直答，不调主模型；未命中/不支持的技巧/问句自动回落主模型。',
+        }
+      }
+      if (action !== 'on' && action !== 'off') return { kind: 'error', text: '用法：/sudoku-fast-think on | off | status' }
+      if (!sessionId) return { kind: 'error', text: '当前会话不可用，无法切换快思考。' }
+      const saved = setFastSessionState(sessionId, action === 'on')
+      if (!saved.ok) return { kind: 'error', text: '保存快思考开关失败：' + String(saved.error || 'unknown') }
+      return {
+        kind: 'success',
+        text: action === 'on'
+          ? '本会话 sudokuagent 快思考已开启：高置信度数独短指令/技巧引用由本地直答，其它消息仍走主模型。'
+          : '本会话 sudokuagent 快思考已关闭：所有消息都走主模型（临时关闭可设 SUDOKU_FAST_THINK=off）。',
+      }
+    },
+  }), 'sudoku-board: /sudoku-fast-think command')
+
+  ctx.tools.register({
+    name: 'sudoku_fast_think',
+    description: 'Inspect and control the foreground sudokuagent fast path of the sudoku-board plugin. High-confidence Sudoku turns (a selection quote + recognised technique that actually holds, or short built-in commands such as 清理失效候选 / 全标候选 / 填 rNcM=d / 删除所选候选 d / 撤销 / 下一步 / 检查) are answered locally through the llm/stream waterfall without calling the model; everything else falls back to the main model. '
+      + 'Actions: status (session policy + recent fast/fallback log), explain (classify a message and show the planned action without executing), log (recent decisions), enable / disable (toggle for the current session). The fast path auto-enables for sessions that already have Sudoku state (live/sidebar/reference); subagent sessions without Sudoku state are never auto-enabled. Fast decisions are logged to fast-think-log.jsonl; applied changes go through the same apply validation as sudoku_board apply.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['status', 'explain', 'log', 'enable', 'disable'], description: 'status | explain | log | enable | disable' },
+        text: { type: 'string', description: 'For action="explain": the user message to classify (may include a selection quote).' },
+        limit: { type: 'number', description: 'For action="log": how many recent decisions (1-100, default 10).' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          ok: { type: 'boolean' }, action: { type: 'string' }, enabled: { type: 'boolean' }, auto: { type: 'boolean' },
+          sessionId: { type: 'string' }, logPath: { type: 'string' }, entries: { type: 'array' }, candidate: { type: 'boolean' },
+          kind: { type: 'string' }, rule: { type: 'string' }, why: { type: 'string' }, quote: { type: 'object', additionalProperties: true },
+          names: { type: 'array' }, plan: { type: 'object', additionalProperties: true }, error: { type: 'string' }, note: { type: 'string' },
+        },
+        required: ['ok'],
+        additionalProperties: true,
+      },
+      render(_args, value) {
+        const data = value !== null && typeof value === 'object' ? value : {}
+        if (data.ok !== true) return [{ type: 'text', text: 'sudoku_fast_think 失败：' + String(data.error || 'unknown') }]
+        const lines = []
+        if (data.action === 'status') {
+          lines.push('sudokuagent 快思考：' + (data.enabled === true ? '本会话开启' : '本会话关闭') + (data.auto ? '（会话已有数独盘面 → 自动开启）' : '') + (data.explicit === null ? '' : '（手动' + (data.explicit ? '开启' : '关闭') + '）'))
+          lines.push('日志：' + String(data.logPath || ''))
+          const entries = Array.isArray(data.entries) ? data.entries : []
+          for (const e of entries.slice(-6)) {
+            lines.push('- ' + String(e.at || '').slice(11, 19) + ' ' + String(e.mode || '?') + ' ' + String(e.rule || e.kind || '') + (Number.isFinite(e.ms) ? ' ' + String(e.ms) + 'ms' : '') + (e.why ? ' · ' + e.why : '') + (e.text ? ' · ' + String(e.text).slice(0, 36) : ''))
+          }
+          return [{ type: 'text', text: lines.join('\n') }]
+        }
+        if (data.action === 'explain') {
+          if (data.candidate !== true) { lines.push('不是快思考候选：该消息会走主模型。'); return [{ type: 'text', text: lines.join('\n') }] }
+          lines.push('快思考候选：' + (data.kind || '') + ' / ' + (data.rule || ''))
+          if (data.quote) lines.push('quote：[' + (data.quote.cells || []).join(',') + '@' + (data.quote.puzzle || '') + '#' + (data.quote.stateId || '') + ']')
+          if (data.names && data.names.length) lines.push('技巧：' + data.names.map((n) => n.terms + '→' + n.id + (n.supported ? '' : '（仅目录）')).join('；'))
+          if (data.plan) {
+            const p = data.plan
+            lines.push(p.fallback ? ('预计回落主模型：' + (p.why || 'unknown') + (p.detail ? '（' + String(p.detail).slice(0, 120) + '）' : '')) : ('预计本地直答：' + (p.kind || '') + (p.inert ? '（成立但无可排除项，无卡）' : '') + (p.textOnly ? '（仅文字）' : p.ops && p.ops.length ? '（' + p.ops.length + ' 个 op）' : '')))
+          }
+          return [{ type: 'text', text: lines.join('\n') }]
+        }
+        if (data.action === 'enable' || data.action === 'disable') {
+          lines.push(data.enabled === true ? '本会话 sudokuagent 快思考已开启。' : '本会话 sudokuagent 快思考已关闭。')
+          return [{ type: 'text', text: lines.join('\n') }]
+        }
+        const entries = Array.isArray(data.entries) ? data.entries : []
+        for (const e of entries) lines.push(JSON.stringify(e))
+        return [{ type: 'text', text: lines.join('\n') || '（暂无快思考日志）' }]
+      },
+    },
+    async execute(args, exec) {
+      try {
+        const action = args !== null && typeof args === 'object' && typeof args.action === 'string' ? args.action : 'status'
+        const sessionId = exec && exec.agent && exec.agent.session ? exec.agent.session.id : ''
+        if (action === 'status') {
+          const st = fastSessionState(sessionId)
+          return { ok: true, action, enabled: st.enabled, auto: st.auto, explicit: st.explicit, sessionId, logPath: FAST_LOG_FILE, entries: readFastLog(6) }
+        }
+        if (action === 'log') {
+          const limit = Math.max(1, Math.min(100, Math.floor(Number(args && args.limit) || 10)))
+          return { ok: true, action, entries: readFastLog(limit), logPath: FAST_LOG_FILE }
+        }
+        if (action === 'enable' || action === 'disable') {
+          if (!sessionId) return { ok: false, action, error: 'session id unavailable' }
+          const saved = setFastSessionState(sessionId, action === 'enable')
+          if (!saved.ok) return { ok: false, action, error: saved.error || 'cannot save session switch' }
+          const st = fastSessionState(sessionId)
+          return { ok: true, action, enabled: st.enabled, auto: st.auto, explicit: st.explicit, sessionId }
+        }
+        if (action === 'explain') {
+          const text = args && typeof args.text === 'string' ? args.text : ''
+          const cand = classifyFastText(text)
+          if (!cand) return { ok: true, action, candidate: false, note: 'not a fast candidate → main model' }
+          let state = null
+          let stateId = null
+          let selection = []
+          let why = ''
+          if (cand.quote) {
+            const ref = loadReference(cand.quote.stateId)
+            if (ref && ref.state) { state = ref.state; stateId = cand.quote.stateId; selection = cand.quote.cells.length ? cand.quote.cells.slice() : (Array.isArray(ref.selection) ? ref.selection.slice() : []) }
+            else why = 'reference-missing for ' + cand.quote.stateId
+          } else {
+            const current = fastCurrentState(sessionId)
+            if (current) { state = current.state; stateId = current.stateId || null }
+          }
+          let plan = null
+          if (!why) {
+            try {
+              const p = planFastTurn({ text, state, stateId, selection })
+              plan = p && p.fallback ? { fallback: true, why: p.why || 'fallback', detail: p.detail || '' } : { fallback: false, handled: true, kind: p.kind, rule: p.rule, textOnly: Boolean(p.textOnly), inert: Boolean(p.inert), ops: p.ops || [], opsCount: Array.isArray(p.ops) ? p.ops.length : 0 }
+            } catch (error) { plan = { fallback: true, why: 'plan-error', detail: String(error && error.message ? error.message : error) } }
+          }
+          const out = {
+            ok: true, action, candidate: true, kind: cand.kind, rule: cand.rule,
+            names: (cand.names || []).map((n) => ({ id: n.id, terms: n.terms, supported: Boolean(n.supported) })),
+            plan: why ? { fallback: true, why } : plan,
+          }
+          if (cand.quote) out.quote = { cells: cand.quote.cells, puzzle: cand.quote.puzzle, stateId: cand.quote.stateId }
+          if (Array.isArray(cand.fills)) out.fills = cand.fills.map((f) => ({ cell: f.cell, digit: f.digit }))
+          if (Array.isArray(cand.digits)) out.digits = cand.digits.slice()
+          if (cand.mode) out.mode = cand.mode
+          return out
+        }
+        return { ok: false, action, error: 'unknown action; use status | explain | log | enable | disable' }
+      } catch (error) {
+        return { ok: false, error: String(error && error.message ? error.message : error) }
       }
     },
   })
