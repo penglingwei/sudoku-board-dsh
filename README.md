@@ -379,7 +379,7 @@ python3 analysis/solve_regions.py
 
 ### 验证结果
 
-- `npm test`：client + host + backtrack + classic + **vibe** + lint 全过（6 个测试文件）。
+- `npm test`：client + host + backtrack + classic + **vibe** + techniques + lint 全过（7 个测试文件）。
 - MaEw 回归：`node ui-check/run.mjs` → `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`，`dark` 通过。
 - 经典 UI（真实 React 19 + Chrome）：`node ui-check/run.mjs --classic` → **`PASS: 43/43 classic checks, 10 screenshots`**：23 给定/4 宫线/无 clue、给定锁定（点击/键盘/编辑后仍锁）、候选/填数/用户蓝色、Q/W/E/H/L/K 切页签 + R 忽略、`着色` 绿块涂 r1c2 与给定 r1c1、`高亮` H+4（3 给定 + 用户填数 + 1 候选，4 环、候选 accent）、**高亮共用状态**（选中给定 r1c1=5 自动点亮三个 5 且高亮页 5 pressed；选中空格清除；填入 r1c2=4 自动点亮四个 4；高亮模式点已填 r1c2=4/r1c1=5 等价于点 高亮 4/5；XY 只点亮 r1c4:{3,6} 且两候选 accent、选空格保持、点已填切到 5、再点 XY 切回、0 清空）、**链**（`强链/弱链/自动/清除` 四按钮；自动 + 双值格强链 r1c4:3–r1c4:6；手动弱链 r2c1:4–r2c2:4 虚线橙；手动强链 r3c1:7–r3c2:7 实线蓝；非共轭强链被拒并提示 3 个候选位置；0 清空）、`候选色` 真实鼠标命中候选涂蓝/红/再点取消/清除、`多选` 开关 + 点选两格批量着色 + 拖框 r1c1→r1c3、**自动消候选**（填 r3c3=7 清掉 r3c1/r3c2 的 7 与 r3c3 的 4，无关候选保留）、记录快照（`variant:"classic"`、23 `givens`、`values` 含填数、`newCells:[]`、可选 `links`/`candColors`）、两步恢复原盘清标注、侧栏 760/420（6 页签、固定 4 行、无溢出、live sync 带 `variant/givens`、记录反馈在 note 行）、置顶 420（经典盘 6 页签 + 3 个 tag 按钮）、**侧栏 420 暗色**（外边缘 `rgb(21,21,23)`、卡片 `rgb(25,33,44)`、盘面 `rgb(15,21,29)`，无白框）、**vibe 自动引用**（最新卡单向 `/live`、单格不插 quote、多选 r2c1+r2c2 自动插 `> [r2c1,r2c2@Mefr#…]` + `/reference`、加选 r2c3 原地替换不重复、有正文后改选不改写/不重插、`/reference` 失败不插 quote 并反馈、恢复后重试成功）。截图：
   - `artifacts/ui-card/classic-mefr-card-760.png`
@@ -420,17 +420,32 @@ python3 analysis/solve_regions.py
 - **快照/实时状态**：`links` / `candColors` 是可选字段；`stateId` 仍只由盘面数字/候选/格子颜色/边界/框/提示等规则数据决定，画链/候选色/高亮**不改 stateId**；只改标注时 `edited` 仍为 true、tag 不变。`lint` 已允许这两个字段；Host `snapshotToCard` / `buildLiveStateFromSnapshot` 透传给侧栏与恢复。
 - **测试**：`npm test` 全过（`test/run.mjs` 新增候选端点链/双值格强链/显式强弱/自动清理/候选色/多选/自动高亮渲染断言；`test/classic.test.mjs` 新增经典六页签 + 候选端点链 + 自动清候选 + 快照断言；`test/vibe.test.mjs` 见下一节）；`node ui-check/run.mjs --classic` **43/43 + 10 图**（含高亮共用状态/XY 双值格、链的候选点击/自动双值格强链/手动弱链与强链/错误拒绝、填数自动消候选、真实鼠标候选色、拖框多选、暗色侧栏、vibe 自动引用 8 项）；默认 `node ui-check/run.mjs` **6 runs/60 checks/6 图 + 3/3 pin + 3/3 sidebar**。
 
+### sudoku.coach 技巧目录 + 快思考脚本工具（2026-12-21）
+
+- **学自 sudoku.coach 教程**：从官网 sitemap 的 45 个 learn 页面 + 官方简体中文翻译表 `transClient/zh-cn.json` 整理出 **47 条技巧**（EN 官方名 + 中文官方译名 + 常见别名/用户术语 + 层级 + 教程链接 + 中英文说明）。官方译名例：`X-Wing` = X翼（二阶鱼）、`Swordfish` = 剑鱼（三阶鱼）、`Jellyfish` = 水母（四阶鱼）、`Hidden Single` = 排除法、`Naked Single` = 唯一余数、`Naked Triple` = 显性三数组、`Skyscraper` = 摩天楼结构、`Two-String-Kite` = 双线风筝结构、`Y-Wing` = Y翼（XY-Wing 是常见别名）、`W-Wing` = W翼、`BUG+1` = BUG（全双值坟墓）+1、`X-Chain` = X链（同数链）、`XY-Chain` = XY链（进阶Y翼）…
+- **用户术语别名**：「三剑鱼」→ `swordfish`；「三数对」→ `naked-triple`（显性三数组）；「XY-Wing / XY翼」→ `y-wing`；「二阶鱼/三阶鱼/四阶鱼」「带鳍/退化」「显性数对/三数组/四数组」「隐性数对/三数组/四数组」「唯余」「区块」「摩天楼」「双线风筝」「起重机」「唯一矩形」「BUG+1」「标准链/AIC」「强制链/强制网」「西尾强制链」等都可解析；**最长匹配**避免「三数对」同时命中「数对」、「排除其它候选」里的「排除」不误命中排除法。
+- **确定性检测器（32 个目录条目 / 30 个 detector）**：最后数、排除法（宫/行列）、唯一余数、显性/隐性数对/三数组/四数组、隐性数组、区块排除法（Pointing/Claiming）、X翼/剑鱼/水母、带鳍/退化 X翼/剑鱼/水母、摩天楼、双线风筝、起重机（Turbot 三链）、基础染色、X链（3/5 链强-弱-强）、XY链、Y翼、XYZ翼、W翼、唯一矩形 1/2 类（+通用入口）、BUG+1。**仅目录**（识别名字、暂无检测器 → `unsupportedTechniques` 回落主模型）：空矩形、WXYZ翼、UR3–6、3D美杜莎、AIC、强制链/短强制链/单元格强制链/区域强制链/强制网、西尾强制链、跨区数组。
+- **脚本工具**：`dsh/plugins/sudoku-board/lib/techniques-catalog.mjs`（目录）、`lib/techniques.mjs`（检测器 + `matchTechniques`/`detectTechnique`/`findAllTechniques`/`resolveTechniques`/`parseVibeQuote`）、`scripts/techniques.mjs`（CLI）；**快思考入口**：
+  ```bash
+  node dsh/plugins/sudoku-board/scripts/techniques.mjs match --text '> [r4c8,r5c8@Mefr#369e2254]
+  使用三剑鱼、组成了三数对（排除其它格子候选数）' --json
+  ```
+  自动从 `--text` 里的选区 quote 读 `references/<stateId>.json` + 选区，用**当前候选**验证点名技巧；返回 `{matched, allNamedMatched, selectionMatched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation, warnings, errors}`；`ops` 可直接给 `sudoku_board({action:'apply', base:<stateId>, ops})`；不成立时 `ops:[]`、不落盘。选区为准：技巧在别处成立但不在所选格 → `matched:false` + `foundElsewhere`。也支持 `--ref <stateId>` / `--state <file|->` / `--current` / `--selection` / `--auto missing|all|none` / `--clean`；子命令 `list/show/resolve/detect/match/find`；`SUDOKU_STATE_DIR` 可覆盖状态目录。混沌盘（MaEw 有 clues）明确拒绝；经典 9×9 适用。
+- **真实 Mefr 盘实测**（`references/369e2254.json`，选区 `r4c8,r5c8`）：`match` 命中**三数对**——第 8 列 `r4c8,r5c8,r6c8 = {1,8,9}`，排除 `r1c8:8`、`r1c8:9`、`r2c8:9`、`r8c8:9`（`ops` 两条 `removeCandidates`）；**三剑鱼不成立**（当前候选没有 3×3 鱼）→ `allNamedMatched:false`，回复只对成立的三数对 `apply` 并说明三剑鱼没找到；`warnings` 同时列出 10 个与已填冲突的失效候选。
+- **验证**：`npm test` **7 个测试文件全过**（新增 `test/techniques.test.mjs`：目录/译名/别名解析、全部已实现检测器的合成盘断言（含带鳍鱼不误删鳍宫外、摩天楼双向、BUG+1 完整 81 格构造、基础染色同色冲突/见两色、XY链）、选区严格性、`match` 多技巧句、`--auto`/失效候选、混沌盘拒绝、仅目录回落、CLI JSON 契约/quote 自动加载/缺 reference 退出码）；真实 Mefr reference 手工验证见上。默认/经典 UI 测试不受影响（`6 runs/60 checks + 3/3 pin + 3/3 sidebar`；`--classic` `43/43 + 10 图`）。
+- **尚未做（按设计文档 P1/P2）**：`llm/stream` 快思考拦截与会话开关、`sudoku_fast_think` 工具、轨迹聚类/`suggest`/`propose`/`approve`/`rollback`、从 trace 学习新别名；当前脚本/库就是未来快思考要调用的确定性执行层（P1 未接入，P0 仍由主模型处理 vibe turn）。详见 [`docs/sudoku-coach-techniques.md`](docs/sudoku-coach-techniques.md)。
+
 ### 高亮共用状态 + XY 双值格高亮 + 浮层标题条 / 悬浮窗 80% 触发（2026-12-21 早）
 
 - **高亮共用状态（点已填数 = 点对应「高亮」按钮）**：高亮只保留一个 `highlightDigit` 状态：`0` 关闭、`1–9` 高亮该数字、`'xy'` 高亮双值格。点盘面上已填数字的格 = 点了对应的「高亮」数字按钮：高亮状态立刻变成该数字，切到「高亮」页签时对应数字按钮 `aria-pressed=true`；再点已填数字格会切换状态；**填入/清除所选格时状态跟随**（选中空格填入 4 → 状态变 4；清空 → 0）。选中空格会清掉数字高亮（回到 0，`清除` 可用）；`'xy'` 是模式视图，选中空格时保持 XY（方便点选双值格）；点已填格会把 XY 切到该数字；清除/0 同时清选择并回到 0。键盘在「高亮」页签内按 `X` 等价于点 XY。旧代码的隐式 `selectedValueDigit` 自动高亮 fallback 已删除，只有一个状态来源，卡片/置顶浮层/右侧栏一致。
 - **XY 高亮（候选数只剩两个的格子）**：「高亮」页签新增 `XY` 选项（11 个选项 = 1–9 + XY + 清除），高亮所有**未填且当前候选数恰好为 2** 的格：整格浅蓝 tint + accent 环，且该格的两个候选数字用 accent 加粗（`data-sb-highlight="xy"`、`data-sb-highlight-xy="true"`、环 `data-sb-highlight-ring`）。单候选/三候选格不受影响；`data-sb-highlight-digit` 不出现。`XY` 再点取消；`0`/清除清空；切回数字/填入/点已填格共享同一状态。
 - **浮层顶部标题条（悬浮按钮不再挡格）**：展开的置顶浮层顶部增加 32px 标题条 `[data-sb-pin-head]`（左侧 `编号 Mefr`、右上角仍是 34×34 whale 按钮），棋盘从按钮下方开始；按钮仍在浮层精确右上角（收起/展开仍逐像素同一位置、不跳），但不再覆盖 r1c9/r1c1 等任何格（测试断言 `toggleOverlapsCells === false` 且 `toggle.bottom <= board.top`）；默认 420/760/1400 布局下浮层高度仍在限制内。
-- **验证**：`npm test` 6 个测试文件全过；默认 MaEw `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；经典 Mefr `PASS: 43/43 classic checks, 10 screenshots`（新增：选中已填数字后切高亮页按钮 pressed/空选清除、高亮模式点已填 r1c2=4/r1c1=5 等价于点 高亮 4/5、XY 只点亮 r1c4:{3,6} 且两个候选 accent、选空格保持 XY、点已填切到 5、XY 再切回、0 清空；经典/桌面 pin 与经典置顶浮层含标题条无挡格 + 浮层内点已填 r1c1=5 后 H 按 5）。
+- **验证**：`npm test` 7 个测试文件全过；默认 MaEw `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`；经典 Mefr `PASS: 43/43 classic checks, 10 screenshots`（新增：选中已填数字后切高亮页按钮 pressed/空选清除、高亮模式点已填 r1c2=4/r1c1=5 等价于点 高亮 4/5、XY 只点亮 r1c4:{3,6} 且两个候选 accent、选空格保持 XY、点已填切到 5、XY 再切回、0 清空；经典/桌面 pin 与经典置顶浮层含标题条无挡格 + 浮层内点已填 r1c1=5 后 H 按 5）。
 
 ### 悬浮窗触发改为「遮住 80% 再弹出」+ 浮层多选失焦修复（2026-12-21 早）
 
 - **现象 1（触发太敏感）**：盘面刚滚出顶部一点就弹浮动窗，遮住聊天。**修复**：`updatePin` 改为按遮住比例判定：`hiddenRatio = (vp.top - board.top) / board.height`；未置顶时 `hiddenRatio >= 0.8` 才显示浮层（盘面被遮住 80%，只剩底部约 20% 可见），已置顶后 `hiddenRatio >= 0.6` 保持、`< 0.6` 才释放（20% 滞回 ≈ 80–120px，覆盖工具条显隐/scroll anchoring 位移，防止边界闪烁）；滚回顶部一定释放。删除旧 `PIN_TRIGGER=8` / `PIN_RELEASE_GAP=220`。**测试**：默认 pin 流程按 covered ratio 覆盖 74% 不 pin、88% pin、60–80% 带内连续保持 1（不闪）、52% 释放、释放后 70% 不再 pin、90% 重新 pin、回顶 0；经典/桌面 pin 流程改为滚到遮住 ~90%。
-- **验证**：默认 MaEw `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`（pin 检查含 80% 触发/滞回 + `pinMultiProbe`）；`--classic` `PASS: 43/43 classic checks, 10 screenshots`；`npm test` 6 个测试文件全过。
+- **验证**：默认 MaEw `PASS: 6 runs, 60 checks, 6 screenshots, 3/3 pin checks, 3/3 sidebar checks`（pin 检查含 80% 触发/滞回 + `pinMultiProbe`）；`--classic` `PASS: 43/43 classic checks, 10 screenshots`；`npm test` 7 个测试文件全过。
 - **现象 2（浮层里点「多选」失去 focus、工具条消失）**：浮层在 `document.body` portal 里，工具按钮不在卡片 `figure` DOM 内；真实点击把焦点从 figure 移到 portal 按钮，触发 `onRootBlur(relatedTarget=button)`。旧逻辑用 `root.contains(relatedTarget)` 判 false → `setFocused(false); clearSelection()`；`renderPinnedBoard` 只在 `opts.editing && selCells.length > 0` 时渲染工具条，选区一空工具条整条消失。程序化 `.click()` 不迁移焦点，所以旧测试没抓到。**修复**：`onRootBlur` 把 `relatedTarget.closest('[data-sb-pin]')` 视为仍在同一编辑器内（并加 600ms 内浮层内 pointerdown 兜底，覆盖点到 span/标签等不可聚焦元素）；`renderPinnedBoard` frame pointerdown 通知 `onPinPointerDown`；`handleMultiToggle` 的提示在浮层内走 `pinFeedback`（文案按 pin 改为“点格勾选/取消；Escape 退出”）。**回归**：pin 流程新增 `pinMultiProbe`：点 r5c1 开工具条 → `多选.focus()` 模拟真实焦点迁移（断言选区 1、工具条仍在）→ `.click()` 后 `aria-pressed=true`、`data-sb-multi-selection=true`、选区仍 1、工具条仍在、提示出现在浮层 → 再点 r1c2 加选 2 格且工具条仍在 → Escape 清选区/收工具条但浮层仍置顶；全程无 CDP 异常。
 
 ### vibe sudoku + 可自进化快思考（2026-12-20 晚设计；P0 demo 已落地，快思考/自进化待做）

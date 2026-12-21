@@ -1,6 +1,6 @@
 # vibe sudoku 与可自进化快思考：调研、需求拆解与设计
 
-> 2026-12-20 · 状态：**调研与设计完成；P0 demo 已实现（见 §0.1）**；P1 快思考 / P2 自进化尚未实现
+> 2026-12-20 · 状态：**调研与设计完成；P0 demo 已实现（见 §0.1）；sudoku.coach 技巧目录 + 检测脚本已实现（2026-12-21，见 §0.1 / §4.6.4）**；P1 快思考拦截 / P2 自进化尚未实现
 > 参考对象：`sokonanoda-lang` 的 vibe proof + 快思考、`chess-class` 的选格插 tag + 快判、当前 `sudoku-board` 基础编辑器。
 > 一句话：**卡片只管“手”的基础编辑；复杂的事用户在卡片上选格、自动带出引用 tag，然后在 tag 后写一句自己的 vibe；主模型替你验证并操作盘面；重复出现的机械操作/技巧，逐步沉淀为本地快思考脚本，以后不再调主模型。**
 
@@ -16,9 +16,11 @@
 - **写盘**：`sudoku_board({action:"apply", base, ops, meta})`，支持 `fill`（自动清 peer 候选）、`clearCell`、`candidate`、`addCandidates`/`removeCandidates`、`autoCandidates`（fill/replace）、`cleanCandidates`、`color`、`candColor`、`link`（auto/strong/weak）、`clearLinks`、`clearCandColors`、`restore`（配 `base=旧 stateId` 撤销）。硬校验（给定锁定、重复值、结构）失败不落盘；失效候选/盘面原有问题为 warning；`restore` 用于撤销。返回 `card`、`cardFence`、`diff`、`changes`、`warnings`、`stateId`、`tag`、`undoStateId`。
 - **结果落地**：`apply` 成功且 changed → 返回 `cardFence`；主模型回复「简短理由 + 原样 cardFence」→ 新 `sudoku-board` 卡成为最新卡。Host 同时把新状态写 `references/`、`current-card.json`、`sidebar*.json`、`live*.json`（侧栏刷新/重载可见），`vibe-log.jsonl` 记录 base/ops/meta/changes。
 - **主模型 guide**：新增 `Vibe sudoku (Mefr demo)` 段（选区 tag 解析、读 reference、用户指令 vs 推导、技巧验证后排除、apply ops、新卡回复、撤销、不剧透、无快思考声明）。
-- **测试（实跑 2026-12-20 深夜）**：`npm test` 6 文件全过；`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败、reference 路由、apply 各 ops、硬/软校验、新卡 fence 在 Client 反解析出的 stateId 与 Host 一致、fill 自动清候选、颜色/候选色/链、undo、current/live、guide 断言）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（live 同步、单格不插、双选插 quote+reference、加选替换、有正文不改写、引用失败反馈、恢复后重试、无错误）；经典总计 **41/41 + 10 图**；默认 MaEw 回归 **6 runs/60 checks + 3/3 pin + 3/3 sidebar**。
+- **测试（实跑 2026-12-21）**：`npm test` 7 文件全过（含 `test/techniques.test.mjs`）；`test/vibe.test.mjs`（quote 计划/插入/替换/跳过/失败、reference 路由、apply 各 ops、硬/软校验、新卡 fence 在 Client 反解析出的 stateId 与 Host 一致、fill 自动清候选、颜色/候选色/链、undo、current/live、guide 断言）；`ui-check --classic` 追加 8 项 vibe 自动引用检查（live 同步、单格不插、双选插 quote+reference、加选替换、有正文不改写、引用失败反馈、恢复后重试、无错误）；经典总计 **43/43 + 10 图**；默认 MaEw 回归 **6 runs/60 checks + 3/3 pin + 3/3 sidebar**。
 
-**尚未实现（下一步）**：`llm/stream` 快思考拦截与会话开关；`sudoku_fast_think` 工具 / `/fast` `/selftest` / `manifest`；轨迹聚类、`suggest`/`propose`/`approve`/`rollback`、技巧脚本沙箱（P1/P2）；`backtrack` 仍只扫 record/analyze/hint 快照（vibe 状态用 `apply base=… restore` 撤销）；无原地更新当前卡（P0 新卡模式）；“三剑鱼/三数对”等技巧校验目前由主模型 + 本地分析完成，未固化成脚本；假设/分支仍只读。右侧栏自动引用也已接上（`SidebarBoard` 注入 `insertSelectionQuote`），但未单独做 UI 自动引用检查（卡片端已覆盖）。
+**2026-12-21 已实现（快思考执行层的前置部分）**：sudoku.coach 技巧目录 + 本地确定性检测器 + CLI，见 [`docs/sudoku-coach-techniques.md`](sudoku-coach-techniques.md)：`lib/techniques-catalog.mjs`（47 条，官方 EN + 简体中文名 + 别名/用户术语：三剑鱼→Swordfish、三数对→Naked Triple、XY-Wing/XY翼→Y-Wing 等）、`lib/techniques.mjs`（`resolveTechniques` 最长匹配、`buildBoard`、`detectTechnique`、`matchTechniques`、`findAllTechniques`、`parseVibeQuote`；30 个 detector：单数/数组/区块/鱼/带鳍鱼/摩天楼/双线风筝/起重机/染色/X链/XY链/Y翼/XYZ翼/W翼/UR1-2/BUG+1）、`scripts/techniques.mjs`（`match --text '<含 quote 的消息>' --json` → `{matched, matchedTechniques, unmatchedTechniques, unsupportedTechniques, eliminations, placements, patternCells, ops, explanation}`；选区为准；不成立 `ops:[]`；仅目录技巧回落主模型）、`test/techniques.test.mjs`（已入 `npm test`，7 文件）。真实 Mefr 盘「三剑鱼、三数对」例：三数对命中第 8 列 r4c8/r5c8/r6c8、三剑鱼不成立（见文档）。这层就是 §4.6.4/§4.5.4 要调用的技巧脚本；**`llm/stream` 拦截、会话开关、`sudoku_fast_think` 工具、轨迹/审批/沙箱仍未接线**。
+
+**尚未实现（下一步）**：`llm/stream` 快思考拦截与会话开关；`sudoku_fast_think` 工具 / `/fast` `/selftest` / `manifest`；轨迹聚类、`suggest`/`propose`/`approve`/`rollback`、技巧脚本沙箱（P1/P2）；`backtrack` 仍只扫 record/analyze/hint 快照（vibe 状态用 `apply base=… restore` 撤销）；无原地更新当前卡（P0 新卡模式）；空矩形/WXYZ/3D美杜莎/AIC/UR3–6/强制链 等仅目录技巧仍由主模型 + 本地分析完成（已实现 32 个目录条目/30 个 detector，其余见 `docs/sudoku-coach-techniques.md`）；假设/分支仍只读。右侧栏自动引用也已接上（`SidebarBoard` 注入 `insertSelectionQuote`），但未单独做 UI 自动引用检查（卡片端已覆盖）。
 
 ---
 

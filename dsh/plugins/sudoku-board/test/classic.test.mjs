@@ -237,8 +237,14 @@ assert.equal(paintedTb.find((node) => node.props['data-sb-option'] === 'color:' 
 // classic 高亮: digits 1–9 + clear, view-only, works with/without selection
 const hlCalls = []
 const hlTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 4, onHighlight: (d) => hlCalls.push(d) })
-assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:clear'])
+assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear'])
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props['aria-pressed'], true)
+assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY is not pressed while a digit is highlighted')
+assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props.disabled, false, 'XY option is enabled without a selected cell')
+const xyTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 'xy', onHighlight: () => {} })
+assert.equal(xyTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], true, 'XY button pressed for the shared state xy')
+assert.equal(xyTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled while XY is active')
+assert.ok(xyTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props['aria-pressed'] === false), 'no digit pressed while XY is active')
 assert.ok(hlTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props.disabled === false), 'classic highlight digits work without a selected cell')
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props.onClick()
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.onClick()
