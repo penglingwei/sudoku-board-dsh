@@ -171,6 +171,54 @@ assert.ok(listTechniques('剑鱼').some((t) => t.id === 'swordfish'))
   assert.ok(ids.has('hidden-groups'))
 }
 
+{
+  // Closed ("inert") naked triple: r4c8 {1,8,9}, r5c8 {8,9}, r6c8 {1,8} in column 8 and box 6.
+  // The three cells form a valid naked triple, but no other cell in those units has 1/8/9 → nothing to eliminate.
+  const state = candState({ r4c8: [1, 8, 9], r5c8: [8, 9], r6c8: [1, 8] })
+  const sel = ['r4c8', 'r5c8', 'r6c8']
+  assert.equal(det(state, 'naked-triple').matched, false, 'without a selection, an inert subset is not reported as an active match')
+  assert.equal(det(state, 'hidden-triple').matched, false, 'inert hidden triple is also filtered without a selection')
+  const d = det(state, 'naked-triple', { selection: sel })
+  assert.equal(d.matched, true, 'selected closed triple still counts as the named technique')
+  assert.equal(d.inert, true)
+  assert.deepEqual(d.eliminations, [])
+  assert.deepEqual(d.ops, [], 'inert pattern produces no ops')
+  patSet(d, sel)
+  assert.ok(d.matches.every((m) => m.inert === true))
+  assert.ok(/成立/.test(d.matches[0].explanation) && /无可排除项|无需排除/.test(d.matches[0].explanation), 'explanation says it holds but there is nothing to eliminate')
+  const h = det(state, 'hidden-triple', { selection: sel })
+  assert.equal(h.matched, true)
+  assert.equal(h.inert, true)
+  assert.deepEqual(h.ops, [])
+  const m = match(state, '三数对', { selection: sel })
+  assert.equal(m.matched, true)
+  assert.equal(m.inert, true)
+  assert.equal(m.allNamedMatched, true)
+  assert.equal(m.selectionMatched, true)
+  assert.deepEqual(m.matchedTechniques.map((t) => t.id), ['naked-triple'])
+  assert.equal(m.matchedTechniques[0].inert, true)
+  assert.deepEqual(m.patternCells.slice().sort(), sel.slice().sort())
+  assert.deepEqual(m.eliminations, [])
+  assert.deepEqual(m.ops, [])
+  assert.ok(/成立/.test(m.explanation) && /无可排除项|无需排除/.test(m.explanation))
+  const allInert = findAllTechniques(state, { autoCandidates: 'none' })
+  assert.ok(!allInert.techniques.some((t) => t.id === 'naked-triple'), 'find/findAll only report active patterns, never inert ones')
+
+  // Selection coverage wins over an active instance elsewhere: selecting the closed triple must NOT apply
+  // eliminations from an unrelated active triple in row 1.
+  const state2 = candState({ r4c8: [1, 8, 9], r5c8: [8, 9], r6c8: [1, 8], r1c2: [2, 3, 4], r1c3: [2, 3, 4], r1c4: [2, 3, 4], r1c5: [2, 3] })
+  const m2 = match(state2, '三数对', { selection: sel })
+  assert.equal(m2.matched, true)
+  assert.equal(m2.inert, true)
+  assert.deepEqual(m2.ops, [], 'must not apply the active triple elsewhere when the selected cells form an inert instance')
+  assert.ok(m2.allNamedMatched)
+  // Without a selection, the active instance elsewhere is what gets reported.
+  const m2NoSel = match(state2, '三数对')
+  assert.equal(m2NoSel.matched, true)
+  assert.equal(m2NoSel.inert, false)
+  assert.ok(m2NoSel.ops.length > 0, 'no selection → active pattern elsewhere provides ops')
+}
+
 /* ------------------------------------------------------- locked candidate */
 
 {
@@ -584,6 +632,22 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
   r = run(['find', '--state', path.join(tmp, 'sky.json'), '--auto', 'none', '--json'])
   assert.equal(r.code, 0, r.err)
   assert.ok(JSON.parse(r.out).techniques.some((t) => t.id === 'x-chain' || t.id === 'x-wing' || t.id === 'skyscraper'))
+
+  // inert pattern via CLI: closed triple with quote → matched:true, inert:true, ops:[]
+  const inertState = { variant: 'classic', values: {}, candidates: { r4c8: [1, 8, 9], r5c8: [8, 9], r6c8: [1, 8] } }
+  fs.writeFileSync(path.join(stateDir, 'references', 'beef1234.json'), JSON.stringify({ stateId: 'beef1234', puzzle: 'Mefr', selection: ['r4c8', 'r5c8', 'r6c8'], state: inertState }))
+  r = run(['match', '--text', '> [r4c8,r5c8,r6c8@Mefr#beef1234]\n三数对', '--auto', 'none', '--json'])
+  assert.equal(r.code, 0, r.err)
+  m = JSON.parse(r.out)
+  assert.equal(m.matched, true)
+  assert.equal(m.inert, true)
+  assert.equal(m.allNamedMatched, true)
+  assert.deepEqual(m.ops, [])
+  assert.deepEqual(m.eliminations, [])
+  assert.ok(/成立/.test(m.explanation) && /无可排除项|无需排除/.test(m.explanation))
+  r = run(['match', '--text', '> [r4c8,r5c8,r6c8@Mefr#beef1234]\n三数对', '--auto', 'none'])
+  assert.equal(r.code, 0, r.err)
+  assert.ok(/inert|成立.*无可排除/.test(r.out) || /matched=true/.test(r.out))
 
   // missing reference → exit 1 + JSON error (fast-think falls back)
   r = run(['match', '--text', '[r1c1@Mefr#deadbeef] 用摩天楼', '--json'])

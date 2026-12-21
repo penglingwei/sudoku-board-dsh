@@ -48,9 +48,10 @@ node scripts/techniques.mjs find --ref 369e2254 --json  # 跑所有已实现检�
   "selection": ["r4c8","r5c8"],
   "namedTerms": ["三剑鱼","三数对"],
   "matched": true,
+  "inert": false,
   "allNamedMatched": false,
   "selectionMatched": true,
-  "matchedTechniques": [{ "id": "naked-triple", "en": "Naked Triple", "zh": "显性三数组", "terms": ["三数对"] }],
+  "matchedTechniques": [{ "id": "naked-triple", "en": "Naked Triple", "zh": "显性三数组", "terms": ["三数对"], "inert": false }],
   "unmatchedTechniques": [{ "id": "swordfish", "en": "Swordfish", "zh": "剑鱼（三阶鱼）", "terms": ["三剑鱼"], "reason": "no occurrence found on the current candidates" }],
   "unsupportedTechniques": [],
   "eliminations": [{ "cell": "r1c8", "digit": 8 }, { "cell": "r1c8", "digit": 9 }, { "cell": "r2c8", "digit": 9 }, { "cell": "r8c8", "digit": 9 }],
@@ -68,6 +69,7 @@ node scripts/techniques.mjs find --ref 369e2254 --json  # 跑所有已实现检�
 ```
 
 - `matched`：至少一个被点名的且已实现检测器的技巧在当前候选上成立。`allNamedMatched`：所有被点名的已实现技巧都成立（上例「三剑鱼」不成立 → false）。
+- `inert`（**成立但无可排除项**）：选区里的格确实构成合法模式（例如已封闭的显性三数组/数对，或隐性数组），但所在单元其它格已经没有可删候选 → `matched:true`、`inert:true`、`eliminations:[]`、`placements:[]`、`ops:[]`。此时应只回复「三数对成立，但…已无可排除项，盘面不变」，**不要调用 apply，也不要编造排除**；这与 `matched:false`（模式不成立）不同。无选区时惰性模式不参与 `match`/`find`（只报告能产生排除或落子的活跃模式），只有选区覆盖到该模式时才返回。`matchedTechniques[].inert` 同样标记。
 - `ops`：`matched:true` 时给快思考直接 `apply`（`base` 用 `stateId`；`{op:'fill'}` 对应唯一余数/排除法/BUG+1 等落子，`{op:'removeCandidates'}` 对应排除）；**不成立时 `ops` 为空数组**，不要改盘。
 - `selection` 语义（重要）：**选区为准**。有选区时只采用覆盖选区最多（覆盖全部最好）的匹配；如果技巧在别处成立、但与所选格无关 → `matched:false`、`selectionMatched:false`、`techniques[].foundElsewhere` 列出别处实例，`ops` 为空（让主模型解释“你选的格不构成这个技巧”，而不是偷偷应用别处实例）。无选区时用全部匹配。
 - 多技巧句：如「三剑鱼、组成了三数对」会**分别**检测两个技巧；每个技巧的 `matched` / 原因在 `techniques[]` 里。只应用成立且与选区相关的技巧；不成立的要在回复里说明（如「三剑鱼不成立：…；三数对成立：…」）。
@@ -99,6 +101,15 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8@Mefr#369e2254]
 - **三剑鱼不成立**：当前候选上没有满足条件的 3×3 鱼；`unmatchedTechniques` 会明确给出。回复应说明「三数对成立并排除…；三剑鱼在当前盘面没找到」——只对成立的部分 `apply`。
 - 同时 `warnings` 会提示 10 个与已填冲突的失效候选（`r4c4:8`、`r5c2:8`… `r7c9:5` 等）；这不影响三数对（1/8/9）的判断，但回复里可顺带提醒清理。
 
+**封闭/惰性模式例子（`87853f95`）**：用户在后续盘面选中 `r4c8,r5c8,r6c8`（候选分别为 `[1,8,9]`、`[8,9]`、`[1,8]`）说「三数对」：
+
+```bash
+node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
+三数对' --json
+```
+
+结果：**三数对成立**（第 8 列 / 第 6 宫的 `r4c8,r5c8,r6c8` 合起来恰为 `[1,8,9]`），但 `inert:true`、`eliminations:[]`、`ops:[]`——第 8 列其它格候选是 `r1c8 [2,3,4]`、`r2c8 [2,3,7]`、`r8c8 [2,3]`、`r9c8 [2,3,4,7]`，没有 1/8/9；第 6 宫其它格全是已填数字。因此**没有可排除项，盘面不变，不调用 `apply`**。`warnings` 仍提示 `r5c8:8` 与已填 `r5c5=8` 冲突（失效候选）。若巡回到这一轮之前的状态（`369e2254`），同一三数对会排除 `r1c8:8`、`r1c8:9`、`r2c8:9`、`r8c8:9`——这正是上一条例子的 eliminations。
+
 ## 目录与覆盖
 
 - **已实现确定性检测器（32 个目录条目 / 30 个 detector）**：
@@ -116,6 +127,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8@Mefr#369e2254]
 - **经典 9×9 限定**：`X翼/剑鱼/水母/带鳍鱼/区块/数组` 都依赖 3×3 宫；`MaEw` 这类无宫混沌盘返回错误，不硬套。`Mefr` 经典盘全部适用。
 - **候选来源**：默认 `autoCandidates:'missing'` — 只给“没有候选标记”的空格补合法候选；已有候选（哪怕来自旧快照、手标、或包含失效候选）**原样保留**并在 `warnings.staleCandidates` 列出与已填冲突的候选；`--clean` / `cleanCandidates:true` 才清理。这样快思考验证的是“用户眼前的候选”，不会偷偷把用户没标的候选补进来改变结论（除非该格完全没候选标记，这时补全并在 warnings 说明）。
 - **不泄露答案 / 不充当完整求解器**：检测器只做被点名技巧的局部模式匹配与排除/落子，不读 API 解、不解完整盘；`find` 仅列当前可用的已实现技巧（按目录顺序），`:hint` 仍只给一步。
+- **数组的惰性匹配**：`naked-pair/triple/quad`、`hidden-pair/triple/quad`、`hidden-groups` 检测器会计算 zero-elimination 的封闭数组并标 `inert:true`；默认（无选区 / `find`）只报告有排除的活跃模式；`match` 带选区时会保留与选区相交的惰性模式，因此能区分「所选格确实构成三数对，只是已经没东西可删」和「所选格不是三数对」。当同一选区同时覆盖一个惰性模式和一个活跃模式且覆盖数相同时，优先采用活跃模式；但选区覆盖数更高的惰性模式优先（不把别处的排除套到选区上）。`detect --selection` 同样会报 `inert:true`；`--json` 与人类输出都会标出。
 - **Crane 的边界**：`crane` 检测器按 sudoku.coach 描述（强-弱-强三链、Turbot 家族）实现，并排除 Skyscraper（平行强链+地板线）与 Two-String-Kite（行列强链+宫弱链）形态；极端形状若未被识别，优先归到 `X链`（任何 3/5 链强-弱-强都是有效 X链/AIC 特例）。`crane` 不成立时可用 `x-chain` 复核。
 - **fin 鱼的形状**：要求所有鳍格同宫、每条基线至少有 1 个候选落在覆盖线上；覆盖带鳍与退化（sashimi）形态；不要求基线恰 2 候选（所以能覆盖“某基线只靠鳍才成立”的退化形态）。`finned-swordfish`/`finned-jellyfish` 同理。
 - **唯一矩形**：四格必须落在 2 行 2 列且恰好 2 宫（致命矩形条件）；UR1 要求三格恰为 `{a,b}`；UR2 要求两格为 `{a,b}`、两格恰为 `{a,b,x}`，且两个 x 格至少一个为真，删掉同时看见两个 x 格的 x（不限定必须在同一单元；对角 x 格也可通过共同 peer 删数）。UR3–6 只识别名称。
@@ -221,7 +233,8 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8@Mefr#369e2254]
 - 检测器：最后数、排除法（宫/行列范围）、唯一余数、显性/隐性 2/3/4 数组与隐性数组、区块 Pointing/Claiming、X-Wing/Swordfish/Jellyfish、带鳍 X-Wing/Swordfish/Jellyfish（含“鳍宫外不删”反例）、摩天楼（两种方向）、双线风筝、X链、Y翼/XYZ翼/W翼、UR1/UR2、BUG+1（完整 81 格双解构造 + 破坏条件反例）、基础染色（同色冲突 + 见两色）、XY链（4 格链 + 落子）、候选自动补全/失效候选警告/--clean、混沌盘拒绝、未知/仅目录技巧。
 - `match`：选区覆盖优先、选区不在 pattern → `matched:false + foundElsewhere`、技巧不成立 → 不产 ops、多技巧句不成立/成立、仅目录技巧 → `unsupportedTechniques`、`find`、`makeOps` 分组。
 - CLI：`resolve/list/show/match --state/--ref/quote 自动加载/detect/find`、JSON 契约、缺 reference → 退出码 1 + JSON error。
-- 真实 Mefr reference 的「三剑鱼/三数对」例子（`scripts/techniques.mjs match --text ...`）手工验证：三数对命中、三剑鱼不成立。
+- 真实 Mefr reference 的「三剑鱼/三数对」例子（`369e2254`：三数对命中并排除、三剑鱼不成立）与封闭三数对例子（`87853f95`：`matched:true, inert:true, ops:[]`，并验证同选区下不会误用别处的活跃三数对、无选区时活跃实例照常返回）手工验证。
+- 惰性模式：封闭三数对（显性/隐性）、无选区时过滤、`find` 不列惰性模式、选区覆盖优先于别处活跃实例、活跃模式与惰性模式同覆盖时优先活跃、CLI 的 `inert` JSON 与人类输出。
 
 ## 下一步（P1/P2）
 

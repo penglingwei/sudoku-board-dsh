@@ -409,7 +409,10 @@ function detectNakedSubset(board, k) {
         if (inSet.has(other) || board.values.has(other)) continue
         for (const d of digits) if (hasCand(board, other, d)) elims.push({ cell: other, digit: d })
       }
-      if (!elims.length) continue
+      // Keep zero-elimination ("inert") patterns too: a user may select a closed
+      // triple/pair and say "三数对" even though nothing can be eliminated. These
+      // are filtered out unless they overlap the selection (see detectTechnique).
+      const inert = elims.length === 0
       const key = unit.id + '|' + combo.slice().sort().join(',') + '|' + digits.join('') + '|' + eliminationsSignature(elims)
       if (seen.has(key)) continue
       seen.add(key)
@@ -418,7 +421,10 @@ function detectNakedSubset(board, k) {
         digit: null, kind: 'naked-' + (k === 2 ? 'pair' : k === 3 ? 'triple' : 'quad'),
         patternCells: combo.slice(), units: [{ kind: unit.kind, index: unit.index }],
         placements: [], eliminations: dedupeElims(elims), digits,
-        explanation: `${name}：${fmtUnit(unit)}的 ${combo.join('、')} 候选合起来只有 ${digitsText(digits)}，这几格被 ${digitsText(digits)} 占满；排除${fmtUnit(unit)}其它格的这些候选：${elimText(elims)}。`,
+        ...(inert ? { inert: true } : {}),
+        explanation: `${name}：${fmtUnit(unit)}的 ${combo.join('、')} 候选合起来只有 ${digitsText(digits)}，这几格被 ${digitsText(digits)} 占满；${inert
+          ? `${fmtUnit(unit)}其它格已经没有这些候选，无需排除（技巧成立，但无可排除项，盘面不变）。`
+          : `排除${fmtUnit(unit)}其它格的这些候选：${elimText(elims)}。`}`,
       })
     }
   }
@@ -444,7 +450,7 @@ function detectHiddenSubset(board, k) {
       const digitSet = new Set(combo)
       const elims = []
       for (const c of cells) for (const d of cands(board, c)) if (!digitSet.has(d)) elims.push({ cell: c, digit: d })
-      if (!elims.length) continue
+      const inert = elims.length === 0
       const key = unit.id + '|' + combo.join(',') + '|' + cells.slice().sort().join(',') + '|' + eliminationsSignature(elims)
       if (seen.has(key)) continue
       seen.add(key)
@@ -454,7 +460,10 @@ function detectHiddenSubset(board, k) {
         digit: null, kind: 'hidden-' + (k === 2 ? 'pair' : k === 3 ? 'triple' : 'quad'),
         patternCells: cells.slice(), units: [{ kind: unit.kind, index: unit.index }],
         placements: [], eliminations: dedupeElims(elims), digits: comboD,
-        explanation: `${name}：${fmtUnit(unit)}内数字 ${digitsText(comboD)} 只出现在 ${cells.join('、')} 这 ${k} 格；这几格只能放 ${digitsText(comboD)}，删掉格内其它候选：${elimText(elims)}。`,
+        ...(inert ? { inert: true } : {}),
+        explanation: `${name}：${fmtUnit(unit)}内数字 ${digitsText(comboD)} 只出现在 ${cells.join('、')} 这 ${k} 格；${inert
+          ? `这几格也恰好只含这些候选，无需删除（技巧成立，但无可排除项，盘面不变）。`
+          : `这几格只能放 ${digitsText(comboD)}，删掉格内其它候选：${elimText(elims)}。`}`,
       })
     }
   }
@@ -1265,9 +1274,12 @@ function finalizeMatch(entry, raw) {
     ...(raw.finBox ? { finBox: raw.finBox } : {}),
     ...(raw.pair ? { pair: raw.pair } : {}),
     ...(raw.cover ? { cover: raw.cover } : {}),
+    ...(raw.inert ? { inert: true } : {}),
     explanation: raw.explanation || '',
   }
 }
+
+const isActiveMatch = (m) => Boolean(m) && ((m.eliminations && m.eliminations.length > 0) || (m.placements && m.placements.length > 0))
 
 function makeOps({ eliminations, placements }) {
   const ops = []
@@ -1295,13 +1307,20 @@ function preferMatches(allMatches, selection) {
   const cov = allMatches.map((m) => selection.filter((c) => m.patternCells.includes(c)).length)
   const maxCov = Math.max(...cov)
   let used = []
-  if (maxCov > 0) used = allMatches.filter((_, i) => cov[i] === maxCov)
-  else {
+  if (maxCov > 0) {
+    used = allMatches.filter((_, i) => cov[i] === maxCov)
+    // If an active (eliminating/placing) pattern ties with an inert one on coverage,
+    // prefer the active one so the user gets the deduction they can act on.
+    const active = used.filter(isActiveMatch)
+    if (active.length) used = active
+  } else {
     const et = allMatches.filter((m) => m.eliminations.some((e) => selection.includes(e.cell)) || m.placements.some((p) => selection.includes(p.cell)))
     if (et.length) used = et
   }
   if (used.length) return { used, selectionMatched: true, foundElsewhere: null }
-  return { used: [], selectionMatched: false, foundElsewhere: allMatches }
+  // Report active instances elsewhere first; fall back to inert ones only if no active pattern exists.
+  const activeElsewhere = allMatches.filter(isActiveMatch)
+  return { used: [], selectionMatched: false, foundElsewhere: activeElsewhere.length ? activeElsewhere : allMatches }
 }
 
 const coerceState = (state, options) => {
@@ -1358,11 +1377,19 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
     }
   }
   const raw = detector(board, entry) || []
-  let matches = raw.map((m) => finalizeMatch(entry, m))
-  // Optional selection filtering for direct detect(): prefer matches touching the selected cells.
+  const allMatches = raw.map((m) => finalizeMatch(entry, m))
+  // Inert patterns (valid pattern, zero eliminations/placements) are only surfaced
+  // when they overlap the selection, or when includeInert is requested (match uses
+  // that to distinguish "holds but nothing to eliminate" from "does not hold").
   const selection = parseCellList(options.selection)
-  const picked = preferMatches(matches, selection)
+  let pool = allMatches
+  if (!options.includeInert) {
+    if (selection.length) pool = allMatches.filter((m) => isActiveMatch(m) || m.patternCells.some((c) => selection.includes(c)))
+    else pool = allMatches.filter(isActiveMatch)
+  }
+  const picked = preferMatches(pool, selection)
   const used = picked.used
+  const inert = used.length > 0 && used.every((m) => !isActiveMatch(m))
   const eliminations = dedupeElims(used.flatMap((m) => m.eliminations))
   const placements = []
   for (const m of used) for (const p of m.placements) if (!placements.some((x) => x.cell === p.cell && x.digit === p.digit)) placements.push(p)
@@ -1370,8 +1397,8 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
   const digitSet = new Set(used.map((m) => m.digit).filter((d) => d !== null && d !== undefined))
   const digit = digitSet.size === 1 ? [...digitSet][0] : null
   return {
-    ...techniqueMeta(entry), supported: true, matched: used.length > 0, count: used.length, digit,
-    totalMatches: matches.length, matches,
+    ...techniqueMeta(entry), supported: true, matched: used.length > 0, inert, count: used.length, digit,
+    totalMatches: pool.length, totalRawMatches: allMatches.length, matches: pool,
     ...(selection.length ? { selection, selectionMatched: picked.selectionMatched, ...(picked.foundElsewhere ? { foundElsewhere: picked.foundElsewhere.map((m) => ({ patternCells: m.patternCells, eliminations: m.eliminations, explanation: m.explanation })) } : {}) } : {}),
     eliminations, placements, patternCells,
     ops: makeOps({ eliminations, placements }),
@@ -1411,10 +1438,13 @@ export function matchTechniques({ state, text, selection, autoCandidates, cleanC
   }
   const techniques = []
   for (const entry of resolved.unique) {
-    const det = detectTechnique(state, entry, { autoCandidates, cleanCandidates, variant })
-    // For match, selection filtering is handled strictly below; detectTechnique gets no selection here.
+    // includeInert: get every pattern (active + inert) so selection coverage can tell
+    // "selected cells form a valid but closed pattern" from "pattern does not hold".
+    const det = detectTechnique(state, entry, { autoCandidates, cleanCandidates, variant, includeInert: true })
     const allMatches = det.matches || []
-    const picked = preferMatches(allMatches, sel)
+    // Without a selection, only active patterns count; inert ones never produce ops.
+    const pool = sel.length ? allMatches : allMatches.filter(isActiveMatch)
+    const picked = preferMatches(pool, sel)
     const usedMatches = picked.used
     const selectionMatched = picked.selectionMatched
     const foundElsewhere = picked.foundElsewhere
@@ -1423,10 +1453,12 @@ export function matchTechniques({ state, text, selection, autoCandidates, cleanC
     for (const m of usedMatches) for (const p of m.placements) if (!placements.some((x) => x.cell === p.cell && x.digit === p.digit)) placements.push(p)
     const patternCells = [...new Set(usedMatches.flatMap((m) => m.patternCells))]
     const digitSet = new Set(usedMatches.map((m) => m.digit).filter((d) => d !== null && d !== undefined))
+    const matchedInert = usedMatches.length > 0 && usedMatches.every((m) => !isActiveMatch(m))
     const rawForInfo = {
       id: entry.id, en: entry.en, zh: entry.zh, terms: entry.matchedTerms.slice(),
       supported: Boolean(DETECTORS[entry.detector]) && entry.supported !== false,
       matched: usedMatches.length > 0,
+      inert: matchedInert,
       count: usedMatches.length,
       digit: digitSet.size === 1 ? [...digitSet][0] : null,
       selectionMatched,
@@ -1438,7 +1470,7 @@ export function matchTechniques({ state, text, selection, autoCandidates, cleanC
     }
     techniques.push(rawForInfo)
     if (!rawForInfo.supported) base.unsupportedTechniques.push({ id: entry.id, en: entry.en, zh: entry.zh, terms: entry.matchedTerms.slice(), reason: det.reason })
-    else if (rawForInfo.matched) base.matchedTechniques.push({ id: entry.id, en: entry.en, zh: entry.zh, terms: entry.matchedTerms })
+    else if (rawForInfo.matched) base.matchedTechniques.push({ id: entry.id, en: entry.en, zh: entry.zh, terms: entry.matchedTerms, inert: matchedInert })
     else base.unmatchedTechniques.push({ id: entry.id, en: entry.en, zh: entry.zh, terms: entry.matchedTerms.slice(), reason: selectionMatched === false ? 'technique exists elsewhere, but not on the selected cells' : (det.reason || 'no occurrence found on the current candidates') })
   }
   const matched = techniques.some((t) => t.matched)
@@ -1459,6 +1491,7 @@ export function matchTechniques({ state, text, selection, autoCandidates, cleanC
   return {
     ...base,
     matched,
+    inert: matchedList.length > 0 && matchedList.every((t) => t.inert === true),
     allNamedMatched: resolved.unique.every((e) => base.matchedTechniques.some((m) => m.id === e.id)),
     selectionMatched: sel.length ? matchedList.some((t) => t.selectionMatched !== false) : null,
     techniques,
