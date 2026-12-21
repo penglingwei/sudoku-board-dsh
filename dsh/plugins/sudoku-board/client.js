@@ -701,7 +701,9 @@ window.__ModuleLoader__.load({
           const digit = Number(key)
           const name = entry[key]
           if (!Number.isInteger(digit) || digit < 1 || digit > 9 || typeof name !== 'string' || name === '') return
-          if (allowed && !allowed.has(name)) return
+          // 'white' is the special candidate colour that renders as a white background
+          // box behind the candidate glyph (双值格 / bi-local colouring); always allowed.
+          if (name !== 'white' && allowed && !allowed.has(name)) return
           clean[String(digit)] = name
         })
         if (Object.keys(clean).length > 0) out[cell] = clean
@@ -726,6 +728,18 @@ window.__ModuleLoader__.load({
       let count = 0
       if (!isPlainObject(map)) return 0
       Object.keys(map).forEach((cell) => { if (isPlainObject(map[cell])) count += Object.keys(map[cell]).length })
+      return count
+    }
+
+    /** Count candidate-colour entries whose value === name (e.g. 'white' 双值格 boxes). */
+    function countCandColorName(map, name) {
+      let count = 0
+      if (!isPlainObject(map)) return 0
+      Object.keys(map).forEach((cell) => {
+        const entry = map[cell]
+        if (!isPlainObject(entry)) return
+        Object.keys(entry).forEach((digit) => { if (entry[digit] === name) count += 1 })
+      })
       return count
     }
 
@@ -776,20 +790,8 @@ window.__ModuleLoader__.load({
      * `cell:digit` candidate placements are bi-local (conjugate pair endpoints).
      * Returns a Set of `rNcM:digit` strings. Pure view projection; never mutates.
      */
-    function biLocalKeysForModel(model) {
-      const out = new Set()
-      const cands = model && model.candidates
-      const values = model && model.values
-      if (!cands || typeof cands.get !== 'function' || !values || typeof values.has !== 'function') return out
-      const mark = (unit, digit) => {
-        const hits = []
-        for (const cell of unit) {
-          if (values.has(cell)) continue
-          const list = cands.get(cell)
-          if (Array.isArray(list) && list.indexOf(digit) >= 0) hits.push(cell)
-        }
-        if (hits.length === 2) for (const cell of hits) out.add(cell + ':' + digit)
-      }
+    /** Units scanned for strong relations: rows, columns, plus 3×3 boxes (classic) or complete same-colour groups (chaos). */
+    function strongUnitsForModel(model) {
       const rows = []
       const cols = []
       for (let r = 0; r < 9; r += 1) { const row = []; for (let c = 0; c < 9; c += 1) row.push(cellKey(r, c)); rows.push(row) }
@@ -809,8 +811,107 @@ window.__ModuleLoader__.load({
         }
         for (const group of groups.values()) if (group.length >= 2) units.push(group)
       }
-      for (let d = 1; d <= 9; d += 1) for (const unit of units) mark(unit, d)
+      return units
+    }
+
+    function biLocalKeysForModel(model) {
+      const out = new Set()
+      const cands = model && model.candidates
+      const values = model && model.values
+      if (!cands || typeof cands.get !== 'function' || !values || typeof values.has !== 'function') return out
+      const mark = (unit, digit) => {
+        const hits = []
+        for (const cell of unit) {
+          if (values.has(cell)) continue
+          const list = cands.get(cell)
+          if (Array.isArray(list) && list.indexOf(digit) >= 0) hits.push(cell)
+        }
+        if (hits.length === 2) for (const cell of hits) out.add(cell + ':' + digit)
+      }
+      for (let d = 1; d <= 9; d += 1) for (const unit of strongUnitsForModel(model)) mark(unit, d)
       return out
+    }
+
+    /**
+     * Strong-relation graph over candidate placements (for 强关系双色着色):
+     * - same cell with EXACTLY two candidates → strong edge between its two candidates (bivalue/bilocal);
+     * - same digit with candidates in EXACTLY two cells of a unit (row/col/3×3 box; chaos: same-colour
+     *   group) → strong edge between those two candidate placements (conjugate pair).
+     * Nodes are `cell:digit`; returns Map<node, Set<neighbor>> for nodes with at least one strong edge.
+     */
+    function strongRelationGraph(model) {
+      const adj = new Map()
+      const cands = model && model.candidates
+      const values = model && model.values
+      if (!cands || typeof cands.get !== 'function' || !values || typeof values.has !== 'function') return adj
+      const addEdge = (a, b) => {
+        if (!a || !b || a === b) return
+        if (!adj.has(a)) adj.set(a, new Set())
+        if (!adj.has(b)) adj.set(b, new Set())
+        adj.get(a).add(b)
+        adj.get(b).add(a)
+      }
+      for (let i = 0; i < 81; i += 1) {
+        const cell = cellKey(Math.floor(i / 9), i % 9)
+        if (values.has(cell)) continue
+        const list = cands.get(cell)
+        if (Array.isArray(list) && list.length === 2) addEdge(cell + ':' + list[0], cell + ':' + list[1])
+      }
+      const units = strongUnitsForModel(model)
+      for (let d = 1; d <= 9; d += 1) for (const unit of units) {
+        const hits = []
+        for (const cell of unit) {
+          if (values.has(cell)) continue
+          const list = cands.get(cell)
+          if (Array.isArray(list) && list.indexOf(d) >= 0) hits.push(cell)
+        }
+        if (hits.length === 2) addEdge(hits[0] + ':' + d, hits[1] + ':' + d)
+      }
+      return adj
+    }
+
+    /**
+     * 强关系双色着色 plan: BFS two-colour every connected component of the strong-relation
+     * graph (blue / red alternating along strong edges). Only candidates in at least one
+     * strong relation are included; isolated candidates are not coloured. Odd cycles (an
+     * edge joining two same-coloured nodes) are reported in `conflicts` (deduped pairs).
+     */
+    function strongTwoColorPlan(model) {
+      const adj = strongRelationGraph(model)
+      const colors = new Map()
+      const conflicts = []
+      const seen = new Set()
+      const nodes = [...adj.keys()].sort()
+      const other = (c) => (c === 'blue' ? 'red' : 'blue')
+      for (const start of nodes) {
+        if (colors.has(start)) continue
+        colors.set(start, 'blue')
+        const queue = [start]
+        for (let qi = 0; qi < queue.length; qi += 1) {
+          const cur = queue[qi]
+          const curColor = colors.get(cur)
+          for (const nb of [...adj.get(cur)].sort()) {
+            if (!colors.has(nb)) { colors.set(nb, other(curColor)); queue.push(nb) }
+            else if (colors.get(nb) === curColor) {
+              const key = cur < nb ? cur + '|' + nb : nb + '|' + cur
+              if (!seen.has(key)) { seen.add(key); conflicts.push(key) }
+            }
+          }
+        }
+      }
+      conflicts.sort()
+      return { nodes, colors, conflicts }
+    }
+
+    /** True when every strong-relation candidate is coloured blue/red (the 双色 toggle is active). */
+    function isStrongTwoColorActive(candColors, model) {
+      const plan = strongTwoColorPlan(model)
+      if (!plan.nodes.length) return false
+      return plan.nodes.every((id) => {
+        const parts = id.split(':')
+        const color = candColorAt(candColors, parts[0], Number(parts[1]))
+        return color === 'blue' || color === 'red'
+      })
     }
 
     /**
@@ -1667,12 +1768,11 @@ window.__ModuleLoader__.load({
         })
       }
 
-      // 双值格 (bi-local) highlight: the same digit appears in EXACTLY two candidate
-      // cells of a row / column / 3×3 box (chaos: same-colour group). Each such
-      // candidate placement gets a white background box behind its glyph (dark ink,
-      // readable in both themes); the cell itself is not filled.
-      const hlBi = opts.highlightDigit === 'bilocal'
-      const biLocalSet = hlBi ? biLocalKeysForModel(model) : null
+      // 双值格白底方框 is a candidate COLOUR ('white' in editor.candColors), applied by
+      // the 候选色 toolbar's 双值 action for bi-local candidates. Rendering is purely
+      // per-candidate: any candidate coloured 'white' gets a white background box behind
+      // its glyph (dark ink, readable in both themes); the cell itself is not filled.
+      // White boxes are independent of the 高亮 state (digit/XY) and persist with candColors.
 
       // clickable cell fills
       for (let r = 0; r < 9; r += 1) {
@@ -1755,21 +1855,36 @@ window.__ModuleLoader__.load({
           const cx = x0 + pos.c * CELL + inset + (sc + 0.5) * slotW
           const cy = y0 + pos.r * CELL + inset + (sr + 0.5) * slotW
           const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
-          const colored = colorName && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
+          const whiteColor = colorName === 'white'
+          // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
+          // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
+          // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
+          const boxHex = colorName ? (whiteColor ? '#ffffff' : (SOFT[colorName] || null)) : null
+          const boxed = Boolean(boxHex)
+          const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
           const hlMatch = hlDigit === digit || hlXYCells.has(key)
-          const biLocal = Boolean(biLocalSet && biLocalSet.has(key + ':' + digit))
-          const fill = hlMatch ? theme.accent : biLocal ? (colored ? CAND_COLOR_INKS[colorName][0] : '#16202c') : colored ? colored[dark ? 1 : 0] : ink.candidate
-          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || colored || biLocal ? 800 : 700, fill }
-          if (colored) { textProps['data-sb-cand-color'] = colorName }
-          if (biLocal) {
-            // White background square behind this bi-local candidate digit.
+          const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
+          const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
+          const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+          // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
+          // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
+          // border on the box (white box + highlight: dark accent glyph as before).
+          const fill = boxed
+            ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : (dark ? '#f8fafc' : '#16202c'))
+            : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
+          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || boxed || colored ? 800 : 700, fill }
+          if (colorName) { textProps['data-sb-cand-color'] = colorName }
+          if (boxed) {
+            // Small rounded background-colour box behind this candidate digit.
             const boxSize = Math.max(13, Math.min(slotW - 1.5, 22))
-            textProps['data-sb-bilocal'] = key + ':' + digit
-            overlay.push(h('rect', {
-              key: 'bilocalbox:' + key + ':' + digit, 'data-sb-bilocal-box': key + ':' + digit,
+            if (whiteColor) textProps['data-sb-bilocal'] = key + ':' + digit
+            const rectProps = {
+              key: 'candbox:' + key + ':' + digit, 'data-sb-cand-box': key + ':' + digit, 'data-sb-cand-box-color': colorName,
               x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
-              rx: Math.min(5, boxSize * 0.27), fill: '#ffffff', stroke: dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)', strokeWidth: 1.1,
-            }))
+              rx: Math.min(5, boxSize * 0.27), fill: boxFill, stroke: boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
+            }
+            if (whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
+            overlay.push(h('rect', rectProps))
           }
           overlay.push(h('text', textProps, String(digit)))
           if (candHit) {
@@ -1949,9 +2064,9 @@ window.__ModuleLoader__.load({
       const tagFeedback = props.tagFeedback || null
       const classic = Boolean(props.classic)
       // One shared highlight state: 0 = off, 1..9 = highlight that digit,
-      // 'xy' = bivalent/bivalue cells (exactly 2 candidates), 'bilocal' = 双值格
-      // (same digit exactly 2 candidate cells in a row/column/box).
-      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : props.highlightDigit === 'bilocal' ? 'bilocal' : (Number(props.highlightDigit) || 0)
+      // 'xy' = bivalent/bivalue cells (exactly 2 candidates). 双值格 white boxes are
+      // NOT a highlight mode: they are the 'white' candidate colour (候选色 K → 双值).
+      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
       const linkFrom = props.linkFrom || null
@@ -1962,6 +2077,10 @@ window.__ModuleLoader__.load({
       const candColorCount = Number(props.candColorCount) || 0
       const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
       const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
+      const biLocalActive = Boolean(props.biLocalActive)
+      const onBiLocalColor = typeof props.onBiLocalColor === 'function' ? props.onBiLocalColor : () => {}
+      const strongTwoActive = Boolean(props.strongTwoActive)
+      const onStrongTwoColor = typeof props.onStrongTwoColor === 'function' ? props.onStrongTwoColor : () => {}
       const multiOn = Boolean(props.multiMode)
       const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
@@ -2078,23 +2197,26 @@ window.__ModuleLoader__.load({
               : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
           })
         })
+        options.push(option('双值', 'candcolor:bilocal', biLocalActive, false, onBiLocalColor, '给所有双值格候选加白色背景方框：同一数字在行/列/宫恰好只有 2 格候选（共轭对）→ 这些候选数字的候选色设为 white；再点取消；清除也清（快捷键 B）'))
+        options.push(option('双色', 'candcolor:two', strongTwoActive, false, onStrongTwoColor, '强关系双色着色：同格恰 2 候选 / 同一数字在行/列/宫恰 2 格候选（共轭对）的强关系链交替涂蓝、红背景色小方框；再点取消；清除也清'))
         options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0, () => onClearCandColors()))
-        note = '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色，再点同色取消；点色块换色'
+        note = strongTwoActive
+          ? '候选色：强关系双色已开（蓝/红交替；候选数带背景色小方框）；再点双色取消或清除全部候选色'
+          : biLocalActive
+            ? '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色）；再点双值取消白框，或清除全部候选色；点候选数可改色'
+            : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（带背景色小方框），再点同色取消；点色块换色；双值=双值格白色方框；双色=强关系双色（同格 2 候选/同数字共轭对交替蓝/红）'
       } else if (mode === 'highlight') {
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
         })
-        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）'))
-        options.push(option('双值', 'highlight:bilocal', highlightDigit === 'bilocal', false, () => onHighlight('bilocal'), '双值格（双位）：同一数字在行/列/宫恰好只有 2 格候选（共轭对）；给这两个候选数字加白色背景方框；再点取消（快捷键 B）'))
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）；双值格白框在 候选色 K → 双值'))
         options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
         note = highlightDigit === 'xy'
-          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮'
-          : highlightDigit === 'bilocal'
-            ? '双值格：同一数字在行/列/宫恰好只有 2 格候选 → 两个候选数字加白色背景方框；再点双值或清除取消；点已填数字格切到该数字高亮'
-            : highlightDigit
-              ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消'
-              : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；双值 标注同一数字在行/列/宫恰好两格候选（白色背景方框；快捷键 B）；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消'
+          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 候选色 K）'
+          : highlightDigit
+            ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮'
+            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框请到 候选色 K → 双值'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -2281,6 +2403,8 @@ window.__ModuleLoader__.load({
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
+          biLocalActive: opts.biLocalActive, onBiLocalColor: opts.onBiLocalColor,
+          strongTwoActive: opts.strongTwoActive, onStrongTwoColor: opts.onStrongTwoColor,
           onMultiToggle: opts.onMultiToggle,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
@@ -2448,7 +2572,7 @@ window.__ModuleLoader__.load({
       const selectedEntry = selected ? displayModel.values.get(selected) : null
       const selectedValueDigit = selectedEntry ? Number(selectedEntry.digit) : 0
       const autoHlSigRef = React.useRef('')
-      const patternHighlight = (prev) => (prev === 'xy' || prev === 'bilocal' ? prev : 0)
+      const patternHighlight = (prev) => (prev === 'xy' ? 'xy' : 0)
       React.useEffect(() => {
         const sig = (selected || '') + ':' + String(selectedValueDigit || 0)
         if (autoHlSigRef.current === sig) return
@@ -3017,7 +3141,7 @@ window.__ModuleLoader__.load({
         if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
       const handleHighlight = (digit) => {
-        const d = digit === 'xy' ? 'xy' : digit === 'bilocal' ? 'bilocal' : (Number(digit) || 0)
+        const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
         if (d === 0) {
           setHighlightDigit(0)
           clearSelection()
@@ -3077,7 +3201,88 @@ window.__ModuleLoader__.load({
       const handleCandColorClear = () => {
         setEditor((prev) => { if (countCandColors(prev.candColors) === 0) return prev; return Object.assign({}, prev, { candColors: {} }) })
         setResetArmed(false)
-        showFeedback('已清除全部候选色', true)
+        showFeedback('已清除全部候选色（含白色背景方框）', true)
+      }
+      // 候选色 K → 双值: colour every current bi-local candidate 'white' (white background
+      // box). Stored in editor.candColors / snapshot.candColors / live, independent of the
+      // 高亮 state; clicking again removes all white entries (other colours kept); 清除
+      // clears every candidate colour including white.
+      const handleBiLocalColor = () => {
+        setResetArmed(false)
+        const whiteCount = countCandColorName(editor.candColors, 'white')
+        if (whiteCount > 0) {
+          setEditor((prev) => {
+            const next = cloneCandColors(prev.candColors)
+            let removed = 0
+            for (const cell of Object.keys(next)) {
+              for (const d of Object.keys(next[cell])) if (next[cell][d] === 'white') { delete next[cell][d]; removed += 1 }
+              if (Object.keys(next[cell]).length === 0) delete next[cell]
+            }
+            if (removed === 0) return prev
+            return Object.assign({}, prev, { candColors: next })
+          })
+          showFeedback('已取消双值格白色背景方框（' + String(whiteCount) + ' 个候选）', true, Boolean(pin))
+          return
+        }
+        const keys = [...biLocalKeysForModel(displayModel)].sort()
+        if (!keys.length) {
+          showFeedback('当前没有双值格（同一数字在行/列/宫恰好只有 2 格候选；候选不全可先「全标候选」）', false, Boolean(pin))
+          return
+        }
+        setEditor((prev) => {
+          const next = cloneCandColors(prev.candColors)
+          for (const id of keys) {
+            const [cell, digit] = id.split(':')
+            if (!next[cell]) next[cell] = {}
+            next[cell][digit] = 'white'
+          }
+          return Object.assign({}, prev, { candColors: next })
+        })
+        showFeedback('已给 ' + String(keys.length) + ' 个双值格候选加白色背景方框（候选色 white；再点双值或清除取消）', true, Boolean(pin))
+      }
+      // 候选色 K → 双色: 强关系双色着色 — two-colour the strong-relation graph (bivalue
+      // cells + same-digit conjugate pairs) blue/red alternating; stored in candColors,
+      // persisted like any candidate colour, independent from 双值 white boxes and 高亮.
+      const handleStrongTwoColor = () => {
+        setResetArmed(false)
+        const plan = strongTwoColorPlan(displayModel)
+        if (!plan.nodes.length) {
+          showFeedback('当前没有强关系候选可双色（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）', false, Boolean(pin))
+          return
+        }
+        if (isStrongTwoColorActive(editor.candColors, displayModel)) {
+          const nodeSet = new Set(plan.nodes)
+          setEditor((prev) => {
+            const next = cloneCandColors(prev.candColors)
+            let removed = 0
+            for (const cell of Object.keys(next)) {
+              for (const d of Object.keys(next[cell])) {
+                if ((next[cell][d] === 'blue' || next[cell][d] === 'red') && nodeSet.has(cell + ':' + d)) { delete next[cell][d]; removed += 1 }
+              }
+              if (Object.keys(next[cell]).length === 0) delete next[cell]
+            }
+            if (removed === 0) return prev
+            return Object.assign({}, prev, { candColors: next })
+          })
+          showFeedback('已取消强关系双色（保留其它候选色）', true, Boolean(pin))
+          return
+        }
+        setEditor((prev) => {
+          const next = cloneCandColors(prev.candColors)
+          for (const node of plan.nodes) {
+            const parts = node.split(':')
+            const cell = parts[0]
+            const d = parts[1]
+            if (!next[cell]) next[cell] = {}
+            next[cell][d] = plan.colors.get(node)
+          }
+          return Object.assign({}, prev, { candColors: next })
+        })
+        let blue = 0
+        let red = 0
+        for (const color of plan.colors.values()) { if (color === 'blue') blue += 1; else red += 1 }
+        const conflictNote = plan.conflicts.length ? '；注意：' + String(plan.conflicts.length) + ' 条强链两端同色（强关系图含奇环）' : ''
+        showFeedback('强关系双色：蓝 ' + String(blue) + ' / 红 ' + String(red) + ' 个候选（强关系链交替着色' + conflictNote + '；再点双色取消）', plan.conflicts.length === 0, Boolean(pin))
       }
       const handleCandidateTap = (cell, digit, event) => {
         if (mode !== 'candcolor' && mode !== 'link') return
@@ -3149,7 +3354,6 @@ window.__ModuleLoader__.load({
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
           if (key.toLowerCase() === 'x') { handleHighlight('xy'); kill(event); return }
-          if (key.toLowerCase() === 'b') { handleHighlight('bilocal'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
           if (clearKey) { handleHighlight(0); kill(event); return }
           return
@@ -3158,7 +3362,10 @@ window.__ModuleLoader__.load({
           if (clearKey) { handleLinkClear(); kill(event); return }
           return
         }
-        if (mode === 'candcolor') return
+        if (mode === 'candcolor') {
+          if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
+          return
+        }
         if (!selected) return
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
@@ -3333,6 +3540,8 @@ window.__ModuleLoader__.load({
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
         linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
         candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+        biLocalActive: countCandColorName(editor.candColors, 'white') > 0, onBiLocalColor: handleBiLocalColor,
+        strongTwoActive: isStrongTwoColorActive(editor.candColors, displayModel), onStrongTwoColor: handleStrongTwoColor,
         onMultiToggle: handleMultiToggle,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
@@ -3362,6 +3571,8 @@ window.__ModuleLoader__.load({
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+            biLocalActive: countCandColorName(editor.candColors, 'white') > 0, onBiLocalColor: handleBiLocalColor,
+            strongTwoActive: isStrongTwoColorActive(editor.candColors, displayModel), onStrongTwoColor: handleStrongTwoColor,
             candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
@@ -3664,7 +3875,8 @@ window.__ModuleLoader__.load({
         normalizeEditorState, tagRefFor, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        strongRelationGraph, strongTwoColorPlan, isStrongTwoColorActive,
       },
     }
   },

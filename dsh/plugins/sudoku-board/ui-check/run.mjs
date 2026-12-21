@@ -2674,7 +2674,7 @@ async function runClassicChecks({ cdp, outDir }) {
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-colour-highlight-760.png')))
   {
     const errs = []
-    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 12, 'H + 4 switches to 高亮 4 with 12 options (9 digits + XY + 双值 + 清除), got ' + JSON.stringify(hlInfo))
+    classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 11, 'H + 4 switches to 高亮 4 with 11 options (9 digits + XY + 清除; 双值格 boxes live in 候选色 K), got ' + JSON.stringify(hlInfo))
     classicAssert(errs, JSON.stringify(hlInfo.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']), '高亮 4 tints the 4 placed 4s (r1c2 user fill + 3 givens), got ' + JSON.stringify(hlInfo.values))
     classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify(['r2c1']), '高亮 4 tints the r2c1 candidate cell, got ' + JSON.stringify(hlInfo.candidates))
     classicAssert(errs, hlInfo.rings === 4 && JSON.stringify(hlInfo.digits) === JSON.stringify(['4']), '4 value rings, all highlight nodes carry digit 4, got rings=' + hlInfo.rings + ' digits=' + JSON.stringify(hlInfo.digits))
@@ -2822,7 +2822,7 @@ async function runClassicChecks({ cdp, outDir }) {
   // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
   await pressKey('k')
   await sleep2(120)
-  const candColorStart = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: document.querySelectorAll('figure [data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null } })()`)
+  const candColorStart = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: document.querySelectorAll('figure [data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null, two: Boolean(tb && tb.querySelector('[data-sb-option="candcolor:two"]')), bilocal: Boolean(tb && tb.querySelector('[data-sb-option="candcolor:bilocal"]')) } })()`)
   const hitPoint = await evalAsync(cdp, `(() => { const el = document.querySelector('figure [data-sb-candidate-hit="r2c1:4"]'); if (!el) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, topHit: top ? top.getAttribute('data-sb-candidate-hit') : null } })()`)
   if (hitPoint) {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hitPoint.x, y: hitPoint.y, button: 'none' })
@@ -2830,31 +2830,161 @@ async function runClassicChecks({ cdp, outDir }) {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: hitPoint.x, y: hitPoint.y, button: 'left', clickCount: 1 })
     await sleep2(180)
   }
-  const ccBlue = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const el = fig.querySelector('text[data-sb-candidate="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null, weight: el ? el.getAttribute('font-weight') : null, selected: (fig.querySelector('[data-sb-selected]') || {}).getAttribute ? fig.querySelector('[data-sb-selected]').getAttribute('data-sb-selected') : null } })()`)
+  const ccBlue = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const el = fig.querySelector('text[data-sb-candidate="r2c1:4"]'); const box = fig.querySelector('[data-sb-cand-box="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null, weight: el ? el.getAttribute('font-weight') : null, boxFill: box ? box.getAttribute('fill') : null, boxColor: box ? box.getAttribute('data-sb-cand-box-color') : null, selected: (fig.querySelector('[data-sb-selected]') || {}).getAttribute ? fig.querySelector('[data-sb-selected]').getAttribute('data-sb-selected') : null } })()`)
   await clickSel('[data-sb-option="candcolor:red"]', 'figure'); await sleep2(100)
   await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
-  const ccRed = await evalAsync(cdp, `(() => { const el = document.querySelector('figure text[data-sb-candidate="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null } })()`)
+  const ccRed = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const el = fig.querySelector('text[data-sb-candidate="r2c1:4"]'); const box = fig.querySelector('[data-sb-cand-box="r2c1:4"]'); return { fill: el ? el.getAttribute('fill') : null, color: el ? el.getAttribute('data-sb-cand-color') : null, boxFill: box ? box.getAttribute('fill') : null, boxColor: box ? box.getAttribute('data-sb-cand-box-color') : null } })()`)
   await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
-  const ccOff = await evalAsync(cdp, `(() => { const el = document.querySelector('figure text[data-sb-candidate="r2c1:4"]'); return { color: el ? el.getAttribute('data-sb-cand-color') : null } })()`)
+  const ccOff = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const el = fig.querySelector('text[data-sb-candidate="r2c1:4"]'); return { color: el ? el.getAttribute('data-sb-cand-color') : null, box: Boolean(fig.querySelector('[data-sb-cand-box="r2c1:4"]')) } })()`)
   await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(100)
   await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(160)
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-candcolor-760.png')))
   {
     const errs = []
-    classicAssert(errs, candColorStart.activeTab === 'candcolor' && candColorStart.options === 10 && candColorStart.hits >= 5 && candColorStart.pressed === 'true', 'K opens 候选色: 9 swatches + 清除, candidate hit targets, blue brush active, got ' + JSON.stringify(candColorStart))
+    classicAssert(errs, candColorStart.activeTab === 'candcolor' && candColorStart.options === 12 && candColorStart.hits >= 5 && candColorStart.pressed === 'true' && candColorStart.two && candColorStart.bilocal, 'K opens 候选色: 9 swatches + 双值 + 双色 + 清除 = 12 options, candidate hit targets, blue brush active, got ' + JSON.stringify(candColorStart))
     classicAssert(errs, hitPoint && hitPoint.topHit === 'r2c1:4', 'real hit-test at candidate centre lands on the r2c1:4 hit target, got ' + JSON.stringify(hitPoint))
-    classicAssert(errs, ccBlue.fill === '#1d4ed8' && ccBlue.color === 'blue' && ccBlue.weight === '800', 'tapping r2c1:4 with blue brush paints the candidate blue (#1d4ed8, bold), got ' + JSON.stringify(ccBlue))
+    classicAssert(errs, ccBlue.fill === '#16202c' && ccBlue.color === 'blue' && ccBlue.weight === '800' && ccBlue.boxFill === '#86c2f6' && ccBlue.boxColor === 'blue', 'tapping r2c1:4 with blue brush paints a light-blue background box (#86c2f6) with dark ink (#16202c, bold), got ' + JSON.stringify(ccBlue))
     classicAssert(errs, ccBlue.selected === 'r1c4', 'colour-tapping a candidate does not change the selected cell (stays r1c4), got ' + JSON.stringify(ccBlue.selected))
-    classicAssert(errs, ccRed.fill === '#b91c1c' && ccRed.color === 'red', 'red brush recolours the candidate to #b91c1c, got ' + JSON.stringify(ccRed))
-    classicAssert(errs, ccOff.color === null, 'tapping the same colour removes the candidate colour, got ' + JSON.stringify(ccOff))
-    add('classic 候选色: K → tap candidate paints blue/red, same colour toggles off, accent glyph bold', errs.length === 0, '10 options; blue #1d4ed8; red #b91c1c; toggle off; repainted blue', errs)
+    classicAssert(errs, ccRed.fill === '#16202c' && ccRed.color === 'red' && ccRed.boxFill === '#f09088' && ccRed.boxColor === 'red', 'red brush recolours the candidate to a red background box (#f09088) + dark ink, got ' + JSON.stringify(ccRed))
+    classicAssert(errs, ccOff.color === null && ccOff.box === false, 'tapping the same colour removes the candidate colour and its box, got ' + JSON.stringify(ccOff))
+    add('classic 候选色: K → tap candidate paints blue/red 背景色小方框（深色字）, same colour toggles off', errs.length === 0, '12 options (9 swatches + 双值 + 双色 + 清除); boxes #86c2f6 / #f09088 + ink #16202c; toggle off; repainted blue', errs)
   }
   await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(150)
-  const ccCleared = await evalAsync(cdp, `(() => ({ colored: document.querySelectorAll('figure [data-sb-cand-color]').length, optionDisabled: (document.querySelector('figure [data-sb-option="candcolor:clear"]') || {}).disabled }))()`)
+  const ccCleared = await evalAsync(cdp, `(() => ({ colored: document.querySelectorAll('figure [data-sb-cand-color]').length, boxes: document.querySelectorAll('figure [data-sb-cand-box]').length, optionDisabled: (document.querySelector('figure [data-sb-option="candcolor:clear"]') || {}).disabled }))()`)
   {
     const errs = []
-    classicAssert(errs, ccCleared.colored === 0, '清除 removes all candidate colours, got ' + JSON.stringify(ccCleared))
-    add('classic 候选色: 清除 removes all candidate colours', errs.length === 0, '0 coloured candidates', errs)
+    classicAssert(errs, ccCleared.colored === 0 && ccCleared.boxes === 0, '清除 removes all candidate colours and their background boxes, got ' + JSON.stringify(ccCleared))
+    add('classic 候选色: 清除 removes all candidate colours + boxes', errs.length === 0, '0 coloured candidates; 0 boxes', errs)
+  }
+  // 双值格 = candidate colour 'white' (候选色 K → 双值): every bi-local candidate
+  // (the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box)
+  // gets a white background box behind its glyph (candidate-level, not cell tint).
+  // It is a candidate-colour annotation (candColors white), independent from 高亮.
+  const biExpected = await evalAsync(cdp, `(() => {
+    const svg = document.querySelector('figure svg[data-sb-svg]');
+    const candidates = {}; const values = new Set();
+    svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
+    svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const parts = el.getAttribute('data-sb-candidate').split(':'); const cell = parts[0]; const d = Number(parts[1]); (candidates[cell] || (candidates[cell] = [])).push(d); });
+    const cellOf = (r, c) => 'r' + (r + 1) + 'c' + (c + 1);
+    const expected = new Set();
+    const mark = (cells, d) => { const hits = cells.filter((cell) => !values.has(cell) && (candidates[cell] || []).indexOf(d) >= 0); if (hits.length === 2) hits.forEach((cell) => expected.add(cell + ':' + d)); };
+    for (let d = 1; d <= 9; d += 1) {
+      for (let r = 0; r < 9; r += 1) mark(Array.from({ length: 9 }, (_, c) => cellOf(r, c)), d);
+      for (let c = 0; c < 9; c += 1) mark(Array.from({ length: 9 }, (_, r) => cellOf(r, c)), d);
+      for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) { const box = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) box.push(cellOf(br * 3 + i, bc * 3 + j)); mark(box, d); }
+    }
+    return [...expected].sort();
+  })()`)
+  const biRead = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const marks = [...svg.querySelectorAll('[data-sb-bilocal]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight'), color: el.getAttribute('data-sb-cand-color') })).sort((a, b) => a.id.localeCompare(b.id));
+    const boxes = [...svg.querySelectorAll('[data-sb-bilocal-box]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal-box'), fill: el.getAttribute('fill') })).sort((a, b) => a.id.localeCompare(b.id));
+    return {
+      marks, boxes, whites: svg.querySelectorAll('[data-sb-cand-color="white"]').length, colored: svg.querySelectorAll('[data-sb-cand-color]').length,
+      pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:bilocal"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      bluePressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      highlights: svg.querySelectorAll('[data-sb-highlight]').length, activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+    };
+  })()`)
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(220)
+  const biOn = await biRead()
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-bilocal-760.png')))
+  await pressKey('h'); await sleep2(160)
+  await pressKey('4'); await sleep2(200)
+  const biWithHl4 = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); const tb = document.querySelector('figure [data-sb-toolbar]'); return { marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length, hlValues: svg.querySelectorAll('[data-sb-highlight="value"]').length, hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length, activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, hl4: (tb ? tb.querySelector('[data-sb-option="highlight:4"]') : null)?.getAttribute('aria-pressed') || null } })()`)
+  await pressKey('0'); await sleep2(160)
+  await clickSel('[data-cell="r1c4"]', 'figure'); await sleep2(140)
+  await pressKey('k'); await sleep2(160)
+  const biAfterHl = await biRead()
+  await pressKey('b'); await sleep2(180)
+  const biKeyOff = await biRead()
+  await pressKey('b'); await sleep2(180)
+  const biKeyOn = await biRead()
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(180)
+  const biOff = await biRead()
+  {
+    const errs = []
+    classicAssert(errs, biExpected.length > 0, 'the classic board must have bi-local candidates at this point, got 0')
+    classicAssert(errs, biOn.activeTab === 'candcolor' && biOn.pressed === 'true' && biOn.bluePressed === 'true' && biOn.clearDisabled === false, '候选色 K: 双值 pressed when white boxes exist; brush blue stays pressed; 清除 enabled; got ' + JSON.stringify({ tab: biOn.activeTab, pressed: biOn.pressed, blue: biOn.bluePressed, clear: biOn.clearDisabled }))
+    classicAssert(errs, JSON.stringify(biOn.marks.map((m) => m.id)) === JSON.stringify(biExpected), '双值 marks every bi-local candidate (same digit exactly 2 candidate cells per row/col/3×3 box), got ' + JSON.stringify(biOn.marks.map((m) => m.id)) + ' expected ' + JSON.stringify(biExpected))
+    classicAssert(errs, biOn.marks.every((m) => m.fill === '#16202c' && m.weight === '800' && m.color === 'white') && biOn.whites === biExpected.length, 'bi-local candidates are candidate-colour white: dark ink + 800 on white boxes; got ' + JSON.stringify(biOn.marks.slice(0, 4)))
+    classicAssert(errs, JSON.stringify(biOn.boxes.map((b) => b.id)) === JSON.stringify(biExpected) && biOn.boxes.every((b) => b.fill === '#ffffff'), 'one white (#ffffff) background box per bi-local candidate, got ' + JSON.stringify(biOn.boxes.slice(0, 4)))
+    classicAssert(errs, biOn.colored === biExpected.length && biOn.highlights === 0, '双值 boxes are a candidate-colour layer (no other candidate colours, no digit/XY highlight tint nodes), got ' + JSON.stringify({ colored: biOn.colored, highlights: biOn.highlights }))
+    classicAssert(errs, /双值格/.test(biOn.note || '') && /白色背景方框/.test(biOn.note || ''), '候选色 note explains 双值格 white background boxes, got ' + JSON.stringify(biOn.note))
+    classicAssert(errs, biWithHl4.activeTab === 'highlight' && biWithHl4.hl4 === 'true' && biWithHl4.hlValues === 4 && biWithHl4.hlRings === 4 && biWithHl4.marks === biExpected.length && biWithHl4.boxes === biExpected.length, '高亮 4 tints its 4 values while the white boxes stay (independent from 高亮), got ' + JSON.stringify(biWithHl4))
+    classicAssert(errs, biAfterHl.activeTab === 'candcolor' && biAfterHl.pressed === 'true' && JSON.stringify(biAfterHl.marks.map((m) => m.id)) === JSON.stringify(biExpected) && biAfterHl.clearDisabled === false, 'after 高亮 4 → 0, back in 候选色 K the white boxes are still there and 双值 pressed, got ' + JSON.stringify({ tab: biAfterHl.activeTab, pressed: biAfterHl.pressed, marks: biAfterHl.marks.length, clear: biAfterHl.clearDisabled }))
+    classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks.length === 0 && biKeyOff.boxes.length === 0 && biKeyOff.colored === 0 && biKeyOff.clearDisabled === true, 'B toggles 双值 off (removes only white candidate colours; no other colours remain), got ' + JSON.stringify(biKeyOff))
+    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks.length === biExpected.length && biKeyOn.boxes.length === biExpected.length && biKeyOn.clearDisabled === false, 'B toggles 双值 back on (all bi-local candidates white-boxed), got ' + JSON.stringify({ pressed: biKeyOn.pressed, marks: biKeyOn.marks.length, boxes: biKeyOn.boxes.length }))
+    classicAssert(errs, biOff.pressed === 'false' && biOff.marks.length === 0 && biOff.boxes.length === 0 && biOff.colored === 0 && biOff.highlights === 0, 'clicking 双值 again removes the white boxes (annotation off), got ' + JSON.stringify({ pressed: biOff.pressed, marks: biOff.marks.length }))
+    add('classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / B），与高亮独立；再点取消', errs.length === 0, biExpected.length + ' bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; B off/on; second click off; no tint nodes', errs)
+  }
+  // 强关系双色着色 (候选色 K → 双色): strong relations = same-cell exactly-2-candidates
+  // pair + same-digit exactly-2-candidate-cells in a row/column/3×3 box; BFS two-colours
+  // each component blue/red alternating as background-colour boxes in candColors. It is
+  // a candidate-colour annotation, independent from 高亮; conflicts (odd cycle) noted.
+  const strongPlan = await evalAsync(cdp, `(() => {
+    const svg = document.querySelector('figure svg[data-sb-svg]');
+    const values = new Set(); svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
+    const candidates = {}; svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const p = el.getAttribute('data-sb-candidate').split(':'); (candidates[p[0]] || (candidates[p[0]] = [])).push(Number(p[1])); });
+    const cellOf = (r, c) => 'r' + (r + 1) + 'c' + (c + 1);
+    const rows = []; const cols = [];
+    for (let r = 0; r < 9; r += 1) { const u = []; for (let c = 0; c < 9; c += 1) u.push(cellOf(r, c)); rows.push(u); }
+    for (let c = 0; c < 9; c += 1) { const u = []; for (let r = 0; r < 9; r += 1) u.push(cellOf(r, c)); cols.push(u); }
+    const units = rows.concat(cols);
+    for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) { const u = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) u.push(cellOf(br * 3 + i, bc * 3 + j)); units.push(u); }
+    const adj = new Map();
+    const addEdge = (a, b) => { if (!a || !b || a === b) return; if (!adj.has(a)) adj.set(a, new Set()); if (!adj.has(b)) adj.set(b, new Set()); adj.get(a).add(b); adj.get(b).add(a); };
+    for (let i = 0; i < 81; i += 1) { const cell = cellOf(Math.floor(i / 9), i % 9); if (values.has(cell)) continue; const list = candidates[cell] || []; if (list.length === 2) addEdge(cell + ':' + list[0], cell + ':' + list[1]); }
+    for (let d = 1; d <= 9; d += 1) for (const unit of units) { const hits = []; for (const cell of unit) { if (values.has(cell)) continue; if ((candidates[cell] || []).indexOf(d) >= 0) hits.push(cell); } if (hits.length === 2) addEdge(hits[0] + ':' + d, hits[1] + ':' + d); }
+    const colors = {}; const conflicts = []; const seen = {}; const nodes = [...adj.keys()].sort();
+    const other = (c) => (c === 'blue' ? 'red' : 'blue');
+    for (const start of nodes) { if (colors[start]) continue; colors[start] = 'blue'; const q = [start]; for (let qi = 0; qi < q.length; qi += 1) { const cur = q[qi]; for (const nb of [...adj.get(cur)].sort()) { if (!colors[nb]) { colors[nb] = other(colors[cur]); q.push(nb); } else if (colors[nb] === colors[cur]) { const key = cur < nb ? cur + '|' + nb : nb + '|' + cur; if (!seen[key]) { seen[key] = true; conflicts.push(key); } } } } }
+    conflicts.sort();
+    return { nodes, colors, conflicts };
+  })()`)
+  const cbRead = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const boxes = [...svg.querySelectorAll('[data-sb-cand-box]')].map((el) => ({ id: el.getAttribute('data-sb-cand-box'), color: el.getAttribute('data-sb-cand-box-color'), fill: el.getAttribute('fill'), stroke: el.getAttribute('stroke') })).sort((a, b) => a.id.localeCompare(b.id));
+    const glyphs = [...svg.querySelectorAll('[data-sb-cand-color]')].map((el) => ({ id: el.getAttribute('data-sb-candidate'), color: el.getAttribute('data-sb-cand-color'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight') })).sort((a, b) => a.id.localeCompare(b.id));
+    return {
+      boxes, glyphs, whites: svg.querySelectorAll('[data-sb-bilocal-box]').length, highlights: svg.querySelectorAll('[data-sb-highlight]').length,
+      pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:two"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+    };
+  })()`)
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(220)
+  const cbOn = await cbRead()
+  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-strongcolor-760.png')))
+  await pressKey('h'); await sleep2(160)
+  await pressKey('4'); await sleep2(200)
+  const cbWithHl4 = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { boxes: svg.querySelectorAll('[data-sb-cand-box]').length, hlValues: svg.querySelectorAll('[data-sb-highlight="value"]').length, hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length } })()`)
+  await pressKey('0'); await sleep2(160)
+  await clickSel('[data-cell="r1c4"]', 'figure'); await sleep2(140)
+  await pressKey('k'); await sleep2(160)
+  const cbAfterHl = await cbRead()
+  await clickSel('[data-sb-option="candcolor:two"]', 'figure'); await sleep2(200)
+  const cbOff = await cbRead()
+  {
+    const errs = []
+    const expColors = strongPlan && strongPlan.colors ? strongPlan.colors : {}
+    const expNodes = strongPlan && strongPlan.nodes ? strongPlan.nodes : []
+    const boxFill = (color) => (color === 'blue' ? '#86c2f6' : '#f09088')
+    classicAssert(errs, expNodes.length > 0, 'the classic board must have strong-relation candidates at this point, got 0')
+    classicAssert(errs, cbOn.activeTab === 'candcolor' && cbOn.pressed === 'true' && cbOn.clearDisabled === false, '候选色 K → 双色 pressed when strong nodes are blue/red; 清除 enabled; got ' + JSON.stringify({ tab: cbOn.activeTab, pressed: cbOn.pressed, clear: cbOn.clearDisabled }))
+    classicAssert(errs, JSON.stringify(cbOn.boxes.map((b) => b.id)) === JSON.stringify(expNodes), '双色 boxes exactly the strong-relation candidates (bivalue + conjugate), got ' + JSON.stringify(cbOn.boxes.map((b) => b.id)) + ' expected ' + JSON.stringify(expNodes))
+    classicAssert(errs, cbOn.boxes.every((b) => b.color === expColors[b.id] && b.fill === boxFill(expColors[b.id])), 'each strong node gets an alternating blue (#86c2f6) / red (#f09088) background box, got ' + JSON.stringify(cbOn.boxes.slice(0, 5)))
+    classicAssert(errs, JSON.stringify(cbOn.glyphs.map((g) => g.id)) === JSON.stringify(expNodes) && cbOn.glyphs.every((g) => g.fill === '#16202c' && g.weight === '800' && g.color === expColors[g.id]), 'strong-coloured glyphs use dark ink #16202c + 800 on their boxes, got ' + JSON.stringify(cbOn.glyphs.slice(0, 4)))
+    classicAssert(errs, cbOn.whites === 0 && cbOn.highlights === 0, '双色 uses candidate-colour boxes only (no white 双值 boxes / no highlight tint nodes), got ' + JSON.stringify({ whites: cbOn.whites, highlights: cbOn.highlights }))
+    classicAssert(errs, /强关系双色/.test(cbOn.note || '') && /蓝/.test(cbOn.note || '') && /红/.test(cbOn.note || ''), '候选色 note explains 强关系双色 blue/red, got ' + JSON.stringify(cbOn.note))
+    classicAssert(errs, (expColors[cbOn.boxes[0] && cbOn.boxes[0].id] || 'blue') && strongPlan.conflicts.length === 0 ? !/奇环/.test(cbOn.note || '') : /奇环/.test(cbOn.note || ''), 'note mentions 奇环 conflict only when the strong graph has an odd cycle, got ' + JSON.stringify({ conflicts: strongPlan.conflicts, note: cbOn.note }))
+    classicAssert(errs, cbWithHl4.boxes === expNodes.length && cbWithHl4.hlValues === 4 && cbWithHl4.hlRings === 4, '高亮 4 tints values while the strong-colour boxes stay (independent from 高亮), got ' + JSON.stringify(cbWithHl4))
+    classicAssert(errs, cbAfterHl.activeTab === 'candcolor' && cbAfterHl.pressed === 'true' && JSON.stringify(cbAfterHl.boxes.map((b) => b.id)) === JSON.stringify(expNodes), 'after 高亮 4 → 0 and back to K the strong-colour boxes remain, got ' + JSON.stringify({ tab: cbAfterHl.activeTab, pressed: cbAfterHl.pressed, boxes: cbAfterHl.boxes.length }))
+    classicAssert(errs, cbOff.pressed === 'false' && cbOff.boxes.length === 0 && cbOff.glyphs.length === 0 && cbOff.clearDisabled === true, 'clicking 双色 again removes the strong-colour boxes (annotation off), got ' + JSON.stringify({ pressed: cbOff.pressed, boxes: cbOff.boxes.length, glyphs: cbOff.glyphs.length, clear: cbOff.clearDisabled }))
+    add('classic 强关系双色: 候选色 K → 双色 — 同格 2 候选 / 同数字共轭对强关系链 BFS 交替蓝/红背景色小方框；与高亮独立；再点取消', errs.length === 0, expNodes.length + ' strong candidates boxed blue/red; independent from 高亮 4; second click off', errs)
   }
   // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
   await pressKey('Escape'); await sleep2(100)
@@ -3106,60 +3236,6 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 高亮 XY: 高亮候选数只剩两个的格子（r1c4:{3,6}）— XY pressed、整格 tint+环+候选 accent；选空格保持 XY；点已填 r1c1=5 切到数字 5；再点 XY 回 XY；0 清空', errs.length === 0, 'XY cells [r1c4]; candidates accent; empty selection keeps XY; filled click → 5; XY toggle; 0 clears', errs)
   }
 
-  // 双值格 (bi-local) highlight + sticky highlight (empty clicks / multi-select keep it).
-  // 双值格 = the SAME digit has candidates in EXACTLY two cells of a row / column / 3×3 box
-  // (bi-local / conjugate pair, NOT "cell with 2 candidates" = XY). Each bi-local candidate
-  // digit gets a white background box; only the candidate glyphs are marked.
-  await clickSel('[data-sb-option="highlight:bilocal"]', 'figure'); await sleep2(200)
-  const biProbe = await evalAsync(cdp, `(() => {
-    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
-    const candidates = {}; const values = new Set();
-    svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
-    svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const parts = el.getAttribute('data-sb-candidate').split(':'); const cell = parts[0]; const d = Number(parts[1]); (candidates[cell] || (candidates[cell] = [])).push(d); });
-    const cellOf = (r, c) => 'r' + (r + 1) + 'c' + (c + 1);
-    const expected = new Set();
-    const mark = (cells, d) => { const hits = cells.filter((cell) => !values.has(cell) && (candidates[cell] || []).indexOf(d) >= 0); if (hits.length === 2) hits.forEach((cell) => expected.add(cell + ':' + d)); };
-    for (let d = 1; d <= 9; d += 1) {
-      for (let r = 0; r < 9; r += 1) mark(Array.from({ length: 9 }, (_, c) => cellOf(r, c)), d);
-      for (let c = 0; c < 9; c += 1) mark(Array.from({ length: 9 }, (_, r) => cellOf(r, c)), d);
-      for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) { const box = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) box.push(cellOf(br * 3 + i, bc * 3 + j)); mark(box, d); }
-    }
-    const expectedList = [...expected].sort();
-    const marks = [...svg.querySelectorAll('[data-sb-bilocal]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal'), fill: el.getAttribute('fill'), weight: el.getAttribute('font-weight') })).sort((a, b) => a.id.localeCompare(b.id));
-    const boxes = [...svg.querySelectorAll('[data-sb-bilocal-box]')].map((el) => ({ id: el.getAttribute('data-sb-bilocal-box'), fill: el.getAttribute('fill') })).sort((a, b) => a.id.localeCompare(b.id));
-    const allCand = [...svg.querySelectorAll('[data-sb-candidate]')].map((el) => el.getAttribute('data-sb-candidate'));
-    const unmarked = allCand.filter((id) => !expected.has(id));
-    const unmarkedMarked = unmarked.filter((id) => { const el = svg.querySelector('[data-sb-candidate="' + id + '"]'); return Boolean(el && el.hasAttribute('data-sb-bilocal')); });
-    const pressedEl = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null;
-    return {
-      expected: expectedList, marks, boxes, unmarkedCount: unmarked.length, unmarkedMarked,
-      pressed: pressedEl ? pressedEl.getAttribute('data-sb-option') : null,
-      xyPressed: (tb ? tb.querySelector('[data-sb-option="highlight:xy"]') : null)?.getAttribute('aria-pressed') || null,
-      clearDisabled: (tb && tb.querySelector('[data-sb-option="highlight:clear"]')) ? tb.querySelector('[data-sb-option="highlight:clear"]').disabled : null,
-      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
-      tintNodes: svg.querySelectorAll('[data-sb-highlight]').length,
-    };
-  })()`)
-  shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-bilocal-760.png')))
-  // keyboard B toggles 双值 on/off (in 高亮 mode); 0 clears.
-  await pressKey('b'); await sleep2(160)
-  const biKeyOff = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const svg = document.querySelector('figure svg[data-sb-svg]'); return { pressed: (tb ? tb.querySelector('[data-sb-option="highlight:bilocal"]') : null)?.getAttribute('aria-pressed') || null, marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length } })()`)
-  await pressKey('b'); await sleep2(160)
-  const biKeyOn = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const svg = document.querySelector('figure svg[data-sb-svg]'); return { pressed: (tb ? tb.querySelector('[data-sb-option="highlight:bilocal"]') : null)?.getAttribute('aria-pressed') || null, marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length } })()`)
-  {
-    const errs = []
-    classicAssert(errs, biProbe.expected.length > 0, 'the classic board must have bi-local candidates at this point, got 0')
-    classicAssert(errs, biProbe.pressed === 'highlight:bilocal' && biProbe.xyPressed === 'false' && biProbe.clearDisabled === false, '双值 button pressed + 清除 enabled; XY not pressed, got ' + JSON.stringify({ pressed: biProbe.pressed, xy: biProbe.xyPressed, clear: biProbe.clearDisabled }))
-    classicAssert(errs, JSON.stringify(biProbe.marks.map((m) => m.id)) === JSON.stringify(biProbe.expected), 'marked candidate glyphs must equal same-digit-exactly-two-cells per row/col/3×3-box, got ' + JSON.stringify(biProbe.marks.map((m) => m.id)) + ' expected ' + JSON.stringify(biProbe.expected))
-    classicAssert(errs, biProbe.marks.every((m) => m.fill === '#16202c' && m.weight === '800'), 'bi-local glyphs use dark ink + 800 on white boxes, got ' + JSON.stringify(biProbe.marks.slice(0, 4)))
-    classicAssert(errs, JSON.stringify(biProbe.boxes.map((b) => b.id)) === JSON.stringify(biProbe.expected) && biProbe.boxes.every((b) => b.fill === '#ffffff'), 'one white (#ffffff) background box per bi-local candidate, got ' + JSON.stringify(biProbe.boxes.slice(0, 4)))
-    classicAssert(errs, biProbe.unmarkedCount > 0 && biProbe.unmarkedMarked.length === 0, 'non-bi-local candidates must not be marked, got ' + JSON.stringify(biProbe.unmarkedMarked))
-    classicAssert(errs, biProbe.tintNodes === 0, '双值 mode must not paint digit/XY cell tint nodes, got ' + String(biProbe.tintNodes))
-    classicAssert(errs, /双值格/.test(biProbe.note || '') && /白色背景方框/.test(biProbe.note || ''), '双值 note should explain the bi-local rule + white boxes, got ' + JSON.stringify(biProbe.note))
-    classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks === 0 && biKeyOff.boxes === 0, 'B toggles 双值 off (no marks/boxes), got ' + JSON.stringify(biKeyOff))
-    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks === biProbe.expected.length && biKeyOn.boxes === biProbe.expected.length, 'B toggles 双值 back on (marks/boxes restored), got ' + JSON.stringify(biKeyOn))
-    add('classic 双值格: 同一数字在行/列/宫恰有 2 格候选 → 只给这些候选数字加白色背景方框（不是 XY 的 2 候选格）；B 键开关；0 清', errs.length === 0, biProbe.expected.length + ' bi-local candidates marked with white boxes; non-bi-local untouched; B off/on; no tint nodes', errs)
-  }
   // Sticky highlight: empty-cell clicks (single or multi) never clear it; only another
   // highlight / fill / filled-cell click / 清除/0 changes it. Escape exits multi and KEEPS it.
   const stickyProbe = await evalAsync(cdp, `(async () => {
@@ -3170,7 +3246,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const key = async (k) => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: /^[0-9]$/.test(k) ? 'Digit' + k : 'Key' + k.toUpperCase(), bubbles: true, cancelable: true })); await sleep(150); };
     const state = () => { const f = fig(); const b = f.querySelector('[data-sb-multi-toggle]'); const tb = f.querySelector('[data-sb-toolbar]'); const sv = svg(); const pressed = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null; return { multiPressed: b ? b.getAttribute('aria-pressed') : null, selectedCells: [...f.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(), pressedHl: pressed ? pressed.getAttribute('data-sb-option') : null, hlValues: [...sv.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(), hlRings: sv.querySelectorAll('[data-sb-highlight-ring]').length, toolbar: f.querySelectorAll('[data-sb-toolbar]').length }; };
     const out = {};
-    await key('0'); // clear highlight + selection from the 双值 check
+    await key('0'); // clear highlight + selection from the XY check
     await key('4'); // 高亮 4
     await clickCell('r2c1'); // plain single empty click while 高亮 4 is active → must keep 4
     out.singleEmpty = state();

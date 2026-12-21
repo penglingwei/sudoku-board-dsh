@@ -237,7 +237,8 @@ assert.equal(paintedTb.find((node) => node.props['data-sb-option'] === 'color:' 
 // classic 高亮: digits 1–9 + clear, view-only, works with/without selection
 const hlCalls = []
 const hlTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 4, onHighlight: (d) => hlCalls.push(d) })
-assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:bilocal', 'highlight:clear'])
+assert.deepEqual(hlTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear'], 'highlight: 9 digits + XY + clear (双值格 is candidate colour 候选色 K)')
+assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:bilocal'), undefined, '双值 is not a highlight option')
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props['aria-pressed'], true)
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY is not pressed while a digit is highlighted')
 assert.equal(hlTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props.disabled, false, 'XY option is enabled without a selected cell')
@@ -247,14 +248,9 @@ assert.equal(xyTb.find((node) => node.props['data-sb-option'] === 'highlight:cle
 assert.ok(xyTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props['aria-pressed'] === false), 'no digit pressed while XY is active')
 assert.ok(hlTb.filter((node) => /^highlight:[1-9]$/.test(node.props['data-sb-option'] || '')).every((node) => node.props.disabled === false), 'classic highlight digits work without a selected cell')
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:4').props.onClick()
-hlTb.find((node) => node.props['data-sb-option'] === 'highlight:bilocal').props.onClick()
 hlTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.onClick()
-assert.deepEqual(hlCalls, [4, 'bilocal', 0], 'highlight options report the digit / bilocal / 0 to clear')
-const biTb = renderToolbar(null, 'highlight', editor, { highlightDigit: 'bilocal', onHighlight: () => {} })
-assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:bilocal').props['aria-pressed'], true, '双值 button pressed when the shared state is bilocal')
-assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], false, 'XY not pressed while 双值 is active')
-assert.equal(biTb.find((node) => node.props['data-sb-option'] === 'highlight:clear').props.disabled, false, 'clear enabled while 双值 is active')
-assert.ok(/双值格/.test(textOf(biTb)) && /白色背景方框/.test(textOf(biTb)), '双值 note explains the bi-local rule + white background boxes')
+assert.deepEqual(hlCalls, [4, 0], 'highlight options report the digit / 0 to clear')
+assert.ok(/候选色/.test(textOf(hlTb)), 'highlight note points 双值格 white boxes to 候选色 K')
 const hlSvg = walk(T.renderBoardSvg(base, { highlightDigit: 4, theme: T.LIGHT_THEME }))
 const hlValues = hlSvg.filter((node) => node.props && node.props['data-sb-highlight'] === 'value').map((node) => node.props['data-sb-highlight-cell']).sort()
 assert.deepEqual(hlValues, ['r3c5', 'r4c9', 'r7c3'], 'Mefr highlight 4 tints the three placed 4s')
@@ -274,30 +270,112 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   const biModel = T.editorToModel(base, biEd)
   const biKeys = [...T.biLocalKeysForModel(biModel)].sort()
   assert.deepEqual(biKeys, ['r1c2:2', 'r2c1:2', 'r2c1:7', 'r2c4:7', 'r5c4:8', 'r8c4:8'], 'classic bi-local: box (2s), row (7s), column (8s); 3-in-a-row 6s and 3-in-box 9s excluded, got ' + JSON.stringify(biKeys))
-  const biSvg = walk(T.renderBoardSvg(biModel, { highlightDigit: 'bilocal', theme: T.LIGHT_THEME }))
+  // 双值格 white boxes are candidate colour 'white' (候选色 K → 双值): colouring every
+  // bi-local candidate white renders a white box + dark ink; 双值 action stores it in candColors.
+  let biColEd = biEd
+  for (const id of biKeys) {
+    const [cell, digit] = id.split(':')
+    biColEd = T.withCandColor(biColEd, cell, Number(digit), 'white')
+  }
+  const biColModel = T.editorToModel(base, biColEd)
+  const biSvg = walk(T.renderBoardSvg(biColModel, { candColors: biColEd.candColors, theme: T.LIGHT_THEME }))
   const biMarks = biSvg.filter((node) => hasAttr(node, 'data-sb-bilocal')).map((node) => node.props['data-sb-bilocal']).sort()
-  assert.deepEqual(biMarks, biKeys, 'only bi-local candidate glyphs carry data-sb-bilocal')
+  assert.deepEqual(biMarks, biKeys, 'white candidate colours mark exactly the bi-local candidate glyphs')
+  assert.ok(biSvg.filter((node) => hasAttr(node, 'data-sb-bilocal')).every((node) => node.props['data-sb-cand-color'] === 'white' && node.props.fill === '#16202c' && node.props.fontWeight === 800), 'white candidate colour = dark ink + 800 on a white box')
   const biBoxes = biSvg.filter((node) => hasAttr(node, 'data-sb-bilocal-box')).map((node) => ({ id: node.props['data-sb-bilocal-box'], fill: node.props.fill })).sort((a, b) => a.id.localeCompare(b.id))
   assert.deepEqual(biBoxes.map((b) => b.id), biKeys, 'one white box per bi-local candidate')
   assert.ok(biBoxes.every((b) => b.fill === '#ffffff'), 'bi-local background boxes are white')
-  const biMark = biSvg.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
-  assert.equal(biMark && biMark.props.fill, '#16202c', 'bi-local glyph uses dark ink on the white box (light theme)')
-  assert.equal(biMark && biMark.props.fontWeight, 800, 'bi-local glyph is bold')
   const biNon = biSvg.find((node) => node.props['data-sb-candidate'] === 'r1c2:6')
   assert.equal(biNon && hasAttr(biNon, 'data-sb-bilocal'), false, 'r1c2:6 is not marked (three 6s in row1)')
-  assert.equal(biSvg.filter((node) => hasAttr(node, 'data-sb-highlight')).length, 0, '双值 mode does not use digit/XY tint nodes')
-  // candidate colour on a bi-local digit still reads on white: dark variant of the colour ink
-  const biColEd = T.withCandColor(biEd, 'r2c1', 7, 'red')
-  const biColModel = T.editorToModel(base, biColEd)
-  const biColSvg = walk(T.renderBoardSvg(biColModel, { highlightDigit: 'bilocal', candColors: biColEd.candColors, theme: T.LIGHT_THEME }))
-  const biColMark = biColSvg.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
-  assert.equal(biColMark && biColMark.props.fill, T.CAND_COLOR_INKS.red[0], 'bi-local + candColor uses the dark colour ink on the white box')
-  // dark theme keeps the white box and dark glyph ink
-  const biDark = walk(T.renderBoardSvg(biModel, { highlightDigit: 'bilocal', theme: T.DARK_THEME }))
+  assert.equal(biSvg.filter((node) => hasAttr(node, 'data-sb-highlight')).length, 0, '双值格 colouring uses its own white-box layer, not digit/XY tint nodes')
+  // candidate colours are one value per candidate and ALL render as background-colour boxes:
+  // painting a white candidate red replaces its white box with a red box + dark ink
+  const biRedEd = T.withCandColor(biColEd, 'r2c1', 7, 'red')
+  const biRedSvg = walk(T.renderBoardSvg(T.editorToModel(base, biRedEd), { candColors: biRedEd.candColors, theme: T.LIGHT_THEME }))
+  const biRed = biRedSvg.find((node) => node.props['data-sb-candidate'] === 'r2c1:7')
+  assert.equal(biRed && hasAttr(biRed, 'data-sb-bilocal'), false, 'painting r2c1:7 red removes its white 双值格 box')
+  assert.equal(biRed && biRed.props.fill, '#16202c', 'r2c1:7 red uses dark ink on its red box')
+  assert.equal(biRed && biRed.props['data-sb-cand-color'], 'red', 'r2c1:7 keeps data-sb-cand-color red')
+  const biRedBox = biRedSvg.find((node) => node.props['data-sb-cand-box'] === 'r2c1:7')
+  assert.equal(biRedBox && biRedBox.props.fill, T.SOFT.red, 'r2c1:7 red candidate gets a red background box')
+  assert.equal(biRedBox && hasAttr(biRedBox, 'data-sb-bilocal-box'), false, 'red box is not a 双值格 white box')
+  assert.ok(biRedSvg.filter((node) => hasAttr(node, 'data-sb-bilocal')).every((node) => node.props['data-sb-bilocal'] !== 'r2c1:7'), 'only the remaining white candidates stay white-boxed')
+  assert.equal(biRedSvg.filter((node) => hasAttr(node, 'data-sb-cand-box')).length, biKeys.length, 'every coloured candidate (remaining white + red) has exactly one background box')
+  // white boxes are independent from the 高亮 state: H+2 keeps them; a highlighted white candidate uses the dark accent on its box
+  const biHlSvg = walk(T.renderBoardSvg(biColModel, { candColors: biColEd.candColors, highlightDigit: 2, theme: T.LIGHT_THEME }))
+  assert.equal(biHlSvg.filter((node) => hasAttr(node, 'data-sb-bilocal-box')).length, biKeys.length, 'highlighting digit 2 does not remove the white background boxes')
+  assert.equal(biHlSvg.find((node) => node.props['data-sb-bilocal'] === 'r1c2:2').props.fill, T.LIGHT_THEME.accent, 'highlighted white candidate uses the dark accent on its white box')
+  assert.ok(biHlSvg.filter((node) => hasAttr(node, 'data-sb-highlight')).length > 0, 'digit highlight still paints its own tint nodes')
+  // dark theme keeps the white box + dark glyph
+  const biDark = walk(T.renderBoardSvg(biColModel, { candColors: biColEd.candColors, theme: T.DARK_THEME }))
   const biDarkBox = biDark.find((node) => node.props['data-sb-bilocal-box'] === 'r2c1:7')
-  assert.equal(biDarkBox && biDarkBox.props.fill, '#ffffff', 'dark theme still gives bi-local candidates a white background box')
-  const biDarkMark = biDark.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7')
-  assert.equal(biDarkMark && biDarkMark.props.fill, '#16202c', 'dark theme bi-local glyph stays dark on the white box')
+  assert.equal(biDarkBox && biDarkBox.props.fill, '#ffffff', 'dark theme still gives white-coloured candidates a white background box')
+  assert.equal(biDarkBox && biDarkBox.props.stroke, 'rgba(15,21,29,.32)', 'dark theme white box gets a dark hairline border')
+  assert.equal(biDark.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7').props.fill, '#16202c', 'dark theme white-coloured glyph stays dark on the white box')
+  // persistence: white lives in candColors, carried by snapshot (stateId unchanged), accepted by parseSpec
+  const biSnap = T.makeSnapshot(base, biColEd, biColModel, 'record')
+  assert.deepEqual(biSnap.candColors.r1c2, { '2': 'white' }, 'snapshot persists the white candidate colour')
+  assert.equal(biSnap.stateId, biModel.state.stateId, 'white candidate colour is an annotation: stateId unchanged')
+  assert.equal(T.parseSpec(JSON.stringify({ ...seed, candColors: { r1c2: { '2': 'white' } } })).candColors.r1c2['2'], 'white', 'parseSpec accepts white candidate colours')
+  // 候选色 K toolbar: 9 swatches + 双值 + 清除 = 11; pressed reflects white boxes; click invokes the bi-local action
+  const kCalls = []
+  const biK = renderToolbar('r2c1', 'candcolor', biColEd, {
+    candBrush: 'blue', candColorCount: T.countCandColors(biColEd.candColors), biLocalActive: true, strongTwoActive: false,
+    onCandBrush: () => {}, onClearCandColors: () => kCalls.push('clear'), onBiLocalColor: () => kCalls.push('bilocal'), onStrongTwoColor: () => kCalls.push('two'),
+  })
+  const kOpts = biK.filter((node) => hasAttr(node, 'data-sb-option'))
+  assert.deepEqual(kOpts.map((node) => node.props['data-sb-option']), ['candcolor:blue', 'candcolor:magenta', 'candcolor:green', 'candcolor:orange', 'candcolor:yellow', 'candcolor:red', 'candcolor:purple', 'candcolor:grey', 'candcolor:lime', 'candcolor:bilocal', 'candcolor:two', 'candcolor:clear'], '候选色 K: 9 swatches + 双值 + 双色 + 清除 = 12 options')
+  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], false, '双色 unpressed while only white boxes exist')
+  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:bilocal').props['aria-pressed'], true, '双值 pressed when white candidate colours exist')
+  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, '清除 enabled when white candidate colours exist')
+  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:blue').props['aria-pressed'], true, 'brush blue stays pressed independently of white boxes')
+  biK.find((node) => node.props['data-sb-option'] === 'candcolor:bilocal').props.onClick()
+  assert.deepEqual(kCalls, ['bilocal'], '双值 button invokes the bi-local white-colour action')
+  assert.ok(/双值格/.test(textOf(biK)) && /白色背景方框/.test(textOf(biK)), '候选色 note explains the 双值格 white background boxes')
+  const biKOff = renderToolbar(null, 'candcolor', editor, { candBrush: 'blue', candColorCount: 0, biLocalActive: false, strongTwoActive: false, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => {} })
+  assert.equal(biKOff.find((node) => node.props['data-sb-option'] === 'candcolor:bilocal').props['aria-pressed'], false, '双值 unpressed without white candidate colours')
+  assert.equal(biKOff.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, '清除 disabled without candidate colours')
+  // 强关系双色着色: strong relations here = bivalue cells r1c2{2,6} & r2c1{2,7} + conjugate pairs
+  // (2 in box1 r1c2/r2c1; 7 in row2 r2c1/r2c4; 8 in col4 r5c4/r8c4); 3-in-a-row 6s/9s are not strong.
+  const strongPlan = T.strongTwoColorPlan(biModel)
+  assert.deepEqual(strongPlan.nodes, ['r1c2:2', 'r1c2:6', 'r2c1:2', 'r2c1:7', 'r2c4:7', 'r5c4:8', 'r8c4:8'], 'classic strong graph: bivalue + conjugate nodes only, got ' + JSON.stringify(strongPlan.nodes))
+  assert.deepEqual(Object.fromEntries(strongPlan.colors), {
+    'r1c2:2': 'blue', 'r1c2:6': 'red', 'r2c1:2': 'red', 'r2c1:7': 'blue', 'r2c4:7': 'red', 'r5c4:8': 'blue', 'r8c4:8': 'red',
+  }, 'alternating blue/red along strong edges, got ' + JSON.stringify(Object.fromEntries(strongPlan.colors)))
+  assert.deepEqual(strongPlan.conflicts, [], 'classic strong graph is bipartite')
+  assert.equal(strongPlan.nodes.includes('r1c3:9') || strongPlan.nodes.includes('r2c2:9'), false, 'three 9s in box1 are not a strong relation → not coloured')
+  let strongEd = biEd
+  for (const node of strongPlan.nodes) {
+    const [cell, digit] = node.split(':')
+    strongEd = T.withCandColor(strongEd, cell, Number(digit), strongPlan.colors.get(node))
+  }
+  const strongModel = T.editorToModel(base, strongEd)
+  assert.equal(T.isStrongTwoColorActive(strongEd.candColors, strongModel), true, 'all strong nodes blue/red → 双色 active')
+  assert.equal(T.isStrongTwoColorActive({}, strongModel), false, 'no candidate colours → 双色 inactive')
+  const strongSnap = T.makeSnapshot(base, strongEd, strongModel, 'record')
+  assert.equal(strongSnap.stateId, biModel.state.stateId, '强关系双色 is a candidate-colour annotation: stateId unchanged')
+  assert.deepEqual(strongSnap.candColors.r1c2, { '2': 'blue', '6': 'red' }, 'snapshot persists blue/red candidate colours')
+  const strongRender = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, theme: T.LIGHT_THEME }))
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.fill, T.SOFT.blue, 'blue side box fill = SOFT.blue')
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT.red, 'red side box fill = SOFT.red')
+  assert.equal(strongRender.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#16202c', 'strong-blue glyph uses dark ink')
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r2c4:7').props.fill, T.SOFT.red, 'row-2 conjugate 7s alternate red')
+  assert.equal(strongRender.find((node) => node.props['data-sb-cand-box'] === 'r1c3:9'), undefined, 'non-strong candidate has no box')
+  const strongDark = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, theme: T.DARK_THEME }))
+  assert.equal(strongDark.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.fill, T.SOFT_DARK.blue, 'dark theme strong-blue box uses SOFT_DARK.blue')
+  assert.equal(strongDark.find((node) => node.props['data-sb-cand-box'] === 'r2c1:2').props.fill, T.SOFT_DARK.red, 'dark theme strong-red box uses SOFT_DARK.red')
+  assert.equal(strongDark.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#f8fafc', 'dark theme strong boxes use light ink')
+  const strongHl = walk(T.renderBoardSvg(strongModel, { candColors: strongEd.candColors, highlightDigit: 2, theme: T.LIGHT_THEME }))
+  assert.equal(strongHl.find((node) => node.props['data-sb-candidate'] === 'r1c2:2').props.fill, '#16202c', 'highlighted strong-box candidate keeps dark ink')
+  assert.equal(strongHl.find((node) => node.props['data-sb-cand-box'] === 'r1c2:2').props.stroke, T.LIGHT_THEME.accent, 'highlight outlines a strong box with the accent border')
+  const strongTb = renderToolbar('r2c1', 'candcolor', strongEd, {
+    candBrush: 'blue', candColorCount: T.countCandColors(strongEd.candColors), biLocalActive: false, strongTwoActive: true,
+    onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {}, onStrongTwoColor: () => kCalls.push('two'),
+  })
+  assert.equal(strongTb.find((node) => node.props['data-sb-option'] === 'candcolor:two').props['aria-pressed'], true, '双色 pressed when strong nodes are blue/red')
+  assert.ok(/强关系双色/.test(textOf(strongTb)) && /蓝\/红/.test(textOf(strongTb)), '候选色 note explains 强关系双色 blue/red')
+  strongTb.find((node) => node.props['data-sb-option'] === 'candcolor:two').props.onClick()
+  assert.deepEqual(kCalls, ['bilocal', 'two'], '双色 button invokes the strong-relation two-colour action')
 }
 
 // ---- classic auto-clean after fill: row/column/3×3 box candidates lose the placed digit ----
@@ -351,7 +429,8 @@ assert.equal(coloredSnap.stateId, linkedDisplay.state.stateId, 'candidate colour
 const colorSvgC = walk(T.renderBoardSvg(T.editorToModel(base, coloredEd), { candColors: coloredEd.candColors, theme: T.LIGHT_THEME }))
 const candNodeC = colorSvgC.find((node) => node.props && node.props['data-sb-candidate'] === 'r2c1:4')
 assert.equal(candNodeC.props['data-sb-cand-color'], 'green')
-assert.equal(candNodeC.props.fill, T.CAND_COLOR_INKS.green[0])
+assert.equal(candNodeC.props.fill, '#16202c', 'green candidate glyph uses dark ink on its box')
+assert.equal(colorSvgC.find((node) => node.props['data-sb-cand-box'] === 'r2c1:4').props.fill, T.SOFT.green, 'green candidate colour renders a green background box')
 const greenRemoved = T.pruneEditorAnnotations(T.applyEditorAction(coloredEd, { type: 'candidate', cell: 'r2c1', digit: 4 }))
 assert.equal(T.countCandColors(greenRemoved.candColors), 0, 'classic candidate colour pruned with its candidate')
 // toolbar: classic link/candcolor options + 多选 button
@@ -359,8 +438,8 @@ const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', li
 assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:clear'], 'classic 链: 强链/弱链/自动 + 清除')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'linkkind:strong').props['aria-pressed'], true, 'classic explicit 强链 active')
 assert.ok(linkTbC.find((node) => hasAttr(node, 'data-sb-multi-toggle')), 'classic toolbar includes 多选 toggle')
-const ccTbC = renderToolbar(null, 'candcolor', coloredEd, { candBrush: 'green', candColorCount: 1, onCandBrush() {}, onClearCandColors() {} })
-assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 10, 'classic 候选色: 9 swatches + clear')
+const ccTbC = renderToolbar(null, 'candcolor', coloredEd, { candBrush: 'green', candColorCount: 1, onCandBrush() {}, onClearCandColors() {}, biLocalActive: false, onBiLocalColor() {}, strongTwoActive: false, onStrongTwoColor() {} })
+assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 12, 'classic 候选色: 9 swatches + 双值 + 双色 + clear')
 assert.equal(ccTbC.find((node) => node.props['data-sb-option'] === 'candcolor:green').props['aria-pressed'], true)
 
 // ---- Host half -------------------------------------------------------------

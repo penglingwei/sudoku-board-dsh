@@ -326,6 +326,7 @@ let firstApply
     ops: [
       { op: 'color', cells: ['r1c2', 'r1c3'], color: 'green' },
       { op: 'candColor', cell: 'r1c2', digit: 3, color: 'red' },
+      { op: 'candColor', cell: 'r1c2', digit: 2, color: 'white' },
       { op: 'link', from: { cell: 'r1c2', digit: 3 }, to: { cell: 'r1c3', digit: 3 }, kind: 'auto' },
     ],
   })
@@ -334,7 +335,8 @@ let firstApply
   assert.equal(parsed.state.stateId, res.stateId)
   assert.equal(parsed.fills[1], '#89d4ac', 'green fill is encoded in the card and matches the Hash input')
   assert.equal(parsed.fills[9 * 0 + 1], '#89d4ac', 'r1c2 green fill')
-  assert.deepEqual(parsed.candColors, { r1c2: { '3': 'red' } })
+  assert.deepEqual(parsed.candColors, { r1c2: { '2': 'white', '3': 'red' } }, 'white (双值格 box) and red candidate colours both round-trip; annotations do not change stateId')
+  assert.deepEqual(parsed.candColors, { r1c2: { '2': 'white', '3': 'red' } })
   assert.equal(parsed.links.length, 1)
   assert.equal(parsed.links[0].kind, 'strong')
 }

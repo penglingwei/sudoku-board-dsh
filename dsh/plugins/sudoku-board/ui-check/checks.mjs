@@ -1617,9 +1617,10 @@ function checkInteraction(expected, snapshot, interaction) {
     ['w', interaction.modeKeyW, 'candidate', 10],
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
-    ['h', interaction.modeKeyH, 'highlight', 12],
+    ['h', interaction.modeKeyH, 'highlight', 11],
     ['l', interaction.modeKeyL, 'link', 4],
-    ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
+    // 候选色: 9 swatches + 双值 (white box colour) + 双色 (strong-relation two-colour) + 清除 = color options + 2
+    ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount + 2],
   ]
   for (const [key, got, tool, opts] of modeKeys) {
     if (!got) { errors.push('mode key ' + key.toUpperCase() + ': not captured'); continue }

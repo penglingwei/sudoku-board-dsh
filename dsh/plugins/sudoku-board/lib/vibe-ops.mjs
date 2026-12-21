@@ -537,7 +537,7 @@ export function applyOpsToState(baseState, ops, opts) {
       if (!ensureCell(op.cell, where) || !ensureDigit(op.digit, where)) continue
       const digit = Number(op.digit)
       const raw = op.color === undefined || op.color === null ? '' : String(op.color)
-      if (raw !== '' && !STANDARD_COLOR_NAMES.includes(raw)) { push(where + ': color must be one of ' + STANDARD_COLOR_NAMES.join('/') + ' or "" to clear'); continue }
+      if (raw !== '' && raw !== 'white' && !STANDARD_COLOR_NAMES.includes(raw)) { push(where + ': color must be one of ' + STANDARD_COLOR_NAMES.join('/') + ', white (双值格 white box / 候选色), or "" to clear'); continue }
       if (!(work.candidates[op.cell] || []).includes(digit)) { push(where + ': ' + op.cell + ':' + digit + ' is not a candidate'); continue }
       if (raw === '') {
         if (work.candColors[op.cell]) { delete work.candColors[op.cell][String(digit)]; if (!Object.keys(work.candColors[op.cell]).length) delete work.candColors[op.cell] }
