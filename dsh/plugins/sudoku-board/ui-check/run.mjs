@@ -2931,6 +2931,7 @@ async function runClassicChecks({ cdp, outDir }) {
       boxes, whites: svg.querySelectorAll('[data-sb-cand-color="white"]').length, marks: svg.querySelectorAll('[data-sb-bilocal]').length, colored: svg.querySelectorAll('[data-sb-cand-color]').length,
       pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:bilocal"]') : null)?.getAttribute('aria-pressed') || null,
       clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
       feedback: fb ? fb.textContent : '', activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
     };
   })()`)
@@ -2942,6 +2943,58 @@ async function runClassicChecks({ cdp, outDir }) {
   const skipOff = await readCand()
   await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(160)
   const skipCleared = await readCand()
+  // 双值自动跟随盘面: once enabled, candidate/board changes re-sync the white boxes to
+  // the current bi-local set (stale whites removed; newly bi-local candidates get white;
+  // other colours preserved). Toggle candidate 7 off at r3c2, then back on.
+  const readAutoBi = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
+    const candidates = {}; const values = new Set();
+    svg.querySelectorAll('[data-sb-value]').forEach((el) => values.add(el.getAttribute('data-sb-value')));
+    svg.querySelectorAll('[data-sb-candidate]').forEach((el) => { const p = el.getAttribute('data-sb-candidate').split(':'); (candidates[p[0]] || (candidates[p[0]] = [])).push(Number(p[1])); });
+    const cellOf = (r, c) => 'r' + (r + 1) + 'c' + (c + 1);
+    const expected = new Set();
+    const mark = (cells, d) => { const hits = cells.filter((cell) => !values.has(cell) && (candidates[cell] || []).indexOf(d) >= 0); if (hits.length === 2) hits.forEach((cell) => expected.add(cell + ':' + d)); };
+    for (let d = 1; d <= 9; d += 1) {
+      for (let r = 0; r < 9; r += 1) mark(Array.from({ length: 9 }, (_, c) => cellOf(r, c)), d);
+      for (let c = 0; c < 9; c += 1) mark(Array.from({ length: 9 }, (_, r) => cellOf(r, c)), d);
+      for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) { const box = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) box.push(cellOf(br * 3 + i, bc * 3 + j)); mark(box, d); }
+    }
+    const marks = [...svg.querySelectorAll('[data-sb-bilocal]')].map((el) => el.getAttribute('data-sb-bilocal')).sort();
+    const boxIds = [...svg.querySelectorAll('[data-sb-bilocal-box]')].map((el) => el.getAttribute('data-sb-bilocal-box')).sort();
+    const c7 = tb ? tb.querySelector('[data-sb-option="candidate:7"]') : null;
+    return {
+      expected: [...expected].sort(), marks, boxIds,
+      whites: svg.querySelectorAll('[data-sb-cand-color="white"]').length,
+      colored: svg.querySelectorAll('[data-sb-cand-color]').length,
+      pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:bilocal"]') : null)?.getAttribute('aria-pressed') || null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="candcolor:clear"]')) ? tb.querySelector('[data-sb-option="candcolor:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      feedback: (fig.querySelector('[data-sb-tag-feedback]') || {}).textContent || '',
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      cand7: c7 ? { pressed: c7.getAttribute('aria-pressed'), disabled: Boolean(c7.disabled) } : null,
+    };
+  })()`)
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(220)
+  const autoOn = await readCand()
+  await pressKey('w'); await sleep2(140)
+  await clickCell('r3c2', 'figure'); await sleep2(160)
+  const cand7Before = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-option="candidate:7"]'); return b ? { pressed: b.getAttribute('aria-pressed'), disabled: Boolean(b.disabled) } : null })()`)
+  await clickSel('[data-sb-option="candidate:7"]', 'figure'); await sleep2(320)
+  const autoAfterOff = await readAutoBi()
+  // Create a NEW bi-local pair: add candidate 7 at r2c1 (r3c1:7 is already there in col1/box1).
+  await clickCell('r2c1', 'figure'); await sleep2(160)
+  const cand7R2C1Before = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-option="candidate:7"]'); return b ? { pressed: b.getAttribute('aria-pressed'), disabled: Boolean(b.disabled) } : null })()`)
+  await clickSel('[data-sb-option="candidate:7"]', 'figure'); await sleep2(320)
+  const autoAfterAdd = await readAutoBi()
+  // Restore: remove r2c1:7, re-add r3c2:7 → original bi-local set returns.
+  await clickSel('[data-sb-option="candidate:7"]', 'figure'); await sleep2(220)
+  await clickCell('r3c2', 'figure'); await sleep2(160)
+  await clickSel('[data-sb-option="candidate:7"]', 'figure'); await sleep2(320)
+  const autoAfterRestore = await readAutoBi()
+  await pressKey('k'); await sleep2(160)
+  const autoBackK = await readCand()
+  await clickSel('[data-sb-option="candcolor:bilocal"]', 'figure'); await sleep2(200)
+  const autoStopped = await readCand()
   {
     const errs = []
     const expWhites = biExpected.filter((id) => id !== skipId)
@@ -2953,7 +3006,19 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, skipOff.pressed === 'false' && skipOff.whites === 0 && skipOff.marks === 0 && skipOff.colored === 1 && skipOff.boxes.length === 1 && skipOff.boxes[0].id === skipId && skipOff.boxes[0].color === 'blue', '再点双值 removes only white boxes; the blue candidate stays blue, got ' + JSON.stringify(skipOff.boxes))
     classicAssert(errs, /已取消/.test(skipOff.feedback || ''), 'feedback announces the white boxes were cancelled, got ' + JSON.stringify(skipOff.feedback))
     classicAssert(errs, skipCleared.boxes.length === 0 && skipCleared.colored === 0 && skipCleared.clearDisabled === true, '清除 finally removes the remaining blue candidate colour, got ' + JSON.stringify(skipCleared.boxes))
-    add('classic 双值格不覆盖其它候选色: 既有其它色的双值候选保留原色（跳过），只给未着色的双值候选加白框；再点双值只清白框，其它色保留；反馈提示保留未覆盖', errs.length === 0, 'skipped ' + skipId + ' (blue kept), ' + expWhites.length + ' white boxes; off keeps blue; 清除 clears', errs)
+    // reactive auto-follow assertions
+    const autoNewIds = autoAfterOff.expected.filter((id) => biExpected.indexOf(id) < 0)
+    const autoGoneIds = biExpected.filter((id) => autoAfterOff.expected.indexOf(id) < 0)
+    classicAssert(errs, autoOn.pressed === 'true' && autoOn.whites === biExpected.length && autoOn.marks === biExpected.length && /自动/.test(autoOn.note || '') && /自动/.test(autoOn.feedback || ''), '双值 now enables auto-follow (note/feedback say 自动/自动跟随), got ' + JSON.stringify({ pressed: autoOn.pressed, whites: autoOn.whites, note: autoOn.note, feedback: autoOn.feedback }))
+    classicAssert(errs, cand7Before && cand7Before.pressed === 'true' && cand7Before.disabled === false, 'r3c2 has candidate 7 pressed before toggling it off, got ' + JSON.stringify(cand7Before))
+    const autoAddedIds = autoAfterAdd.expected.filter((id) => biExpected.indexOf(id) < 0)
+    classicAssert(errs, autoGoneIds.length > 0 && autoGoneIds.indexOf('r3c2:7') >= 0 && JSON.stringify(autoAfterOff.marks) === JSON.stringify(autoAfterOff.expected) && JSON.stringify(autoAfterOff.boxIds) === JSON.stringify(autoAfterOff.expected) && autoAfterOff.whites === autoAfterOff.expected.length && autoAfterOff.expected.indexOf('r3c2:7') < 0, 'candidate change re-syncs whites (stale ' + JSON.stringify(autoGoneIds) + ' removed; r3c2:7 unboxed; now ' + JSON.stringify(autoAfterOff.expected) + '), got ' + JSON.stringify({ expected: autoAfterOff.expected, marks: autoAfterOff.marks, whites: autoAfterOff.whites }))
+    classicAssert(errs, cand7R2C1Before && cand7R2C1Before.pressed === 'false' && cand7R2C1Before.disabled === false, 'r2c1 has no candidate 7 before adding it, got ' + JSON.stringify(cand7R2C1Before))
+    classicAssert(errs, autoAddedIds.length > 0 && autoAddedIds.indexOf('r2c1:7') >= 0 && JSON.stringify(autoAfterAdd.marks) === JSON.stringify(autoAfterAdd.expected) && JSON.stringify(autoAfterAdd.boxIds) === JSON.stringify(autoAfterAdd.expected) && autoAfterAdd.whites === autoAfterAdd.expected.length, 'newly bi-local candidates ' + JSON.stringify(autoAddedIds) + ' automatically get white boxes (r2c1:7 + r3c1:7), got ' + JSON.stringify({ expected: autoAfterAdd.expected, marks: autoAfterAdd.marks }))
+    classicAssert(errs, autoAfterRestore.cand7 && autoAfterRestore.cand7.pressed === 'true' && JSON.stringify(autoAfterRestore.marks) === JSON.stringify(biExpected) && JSON.stringify(autoAfterRestore.expected) === JSON.stringify(biExpected) && autoAfterRestore.whites === biExpected.length, 'restoring candidates restores the original bi-local whites automatically, got ' + JSON.stringify({ marks: autoAfterRestore.marks, expected: biExpected, cand7: autoAfterRestore.cand7 }))
+    classicAssert(errs, autoBackK.activeTab === 'candcolor' && autoBackK.pressed === 'true' && autoBackK.whites === biExpected.length && /自动/.test(autoBackK.note || ''), 'back in 候选色 K the auto white boxes remain and note says 自动, got ' + JSON.stringify({ tab: autoBackK.activeTab, pressed: autoBackK.pressed, whites: autoBackK.whites, note: autoBackK.note }))
+    classicAssert(errs, autoStopped.pressed === 'false' && autoStopped.whites === 0 && autoStopped.colored === 0 && autoStopped.clearDisabled === true && /自动/.test(autoStopped.feedback || '') && /已取消/.test(autoStopped.feedback || ''), 'clicking 双值 again turns auto-follow off and removes whites, got ' + JSON.stringify({ pressed: autoStopped.pressed, whites: autoStopped.whites, colored: autoStopped.colored, feedback: autoStopped.feedback }))
+    add('classic 双值格不覆盖其它候选色 + 自动跟随盘面: 既有其它色的双值候选保留原色（跳过），只给未着色的双值候选加白框；开启自动后候选变化自动重算（失双值移除白框、新双值自动加白框、其它色保留）；再点双值关闭自动并清白色；清除清剩余色', errs.length === 0, 'skipped ' + skipId + ' (blue kept), ' + expWhites.length + ' white boxes; off keeps blue; 清除 clears; auto-follow: r3c2:7 off → ' + autoGoneIds.length + ' stale removed; r2c1:7 added → ' + JSON.stringify(autoAddedIds) + ' auto-white; restore → ' + biExpected.length + ' whites; off removes all', errs)
   }
   // 强关系双色着色 (候选色 K → 双色): start cell(s) are REQUIRED; only the strong
   // network reachable from the selected start cell(s) is coloured; the two colours are

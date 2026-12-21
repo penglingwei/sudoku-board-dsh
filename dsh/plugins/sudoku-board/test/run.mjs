@@ -91,7 +91,7 @@ assert.equal(typeof effects[0], 'function', 'apply registers disposers with ctx.
 effects.forEach((dispose) => dispose())
 
 const T = mod.__test
-const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, normalizeTwoPair } = T
+const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, syncBiLocalWhites, normalizeTwoPair } = T
 const code = JSON.stringify(example)
 
 // --- example spec: normalized model ----------------------------------------
@@ -658,6 +658,29 @@ const biSkipEditor = withCandColor(withCandColor(hlEditor, 'r5c2', 4, 'red'), 'r
 assert.equal(countCandColorName(biSkipEditor.candColors, 'white'), 1)
 const biSkipAfter = biLocalWhitePlan(biModel, { r2c1: { '5': 'red' } })
 assert.equal(biSkipAfter.skipped.length, 1)
+
+// Reactive 双值: syncBiLocalWhites reconciles the white layer to the CURRENT bi-local set.
+const syncBase = createEditorState(biModel)
+assert.deepEqual(syncBase.candColors, {}, 'fresh editor has no candidate colours')
+const syncedEd = syncBiLocalWhites(syncBase, biModel)
+assert.notEqual(syncedEd, syncBase, 'sync adds whites when bi-local candidates are uncoloured')
+assert.deepEqual(syncedEd.candColors, { r1c1: { '2': 'white' }, r2c1: { '2': 'white', '5': 'white' }, r2c2: { '5': 'white' } }, 'sync whites every uncoloured bi-local candidate, got ' + JSON.stringify(syncedEd.candColors))
+assert.equal(syncBiLocalWhites(syncedEd, biModel), syncedEd, 'no-op sync returns the same editor reference (effect safe)')
+const dirtyAuto = withCandColor(withCandColor(withCandColor(syncedEd, 'r1c1', 2, 'blue'), 'r1c1', 3, 'white'), 'r2c1', 5, 'red')
+const dirtySynced = syncBiLocalWhites(dirtyAuto, biModel)
+assert.deepEqual(dirtySynced.candColors, { r1c1: { '2': 'blue' }, r2c1: { '2': 'white', '5': 'red' }, r2c2: { '5': 'white' } }, 'sync keeps other colours (blue/red), removes stale white on non-bi-local r1c1:3, whites only uncoloured bi-local nodes, got ' + JSON.stringify(dirtySynced.candColors))
+// board/candidate change (model changes): r1c1:2 loses bi-local status and its white is removed;
+// newly bi-local 7s (row2 pair + col1 pair) get white; other colours still preserved.
+const biChangedModel = parseSpec(JSON.stringify({ title: '双值变化', candidates: { r1c1: [2, 3], r2c1: [2, 5, 7], r2c2: [5, 7], r3c1: [2, 7] } }))
+const biChangedEd = syncBiLocalWhites(syncedEd, biChangedModel)
+assert.deepEqual(biChangedEd.candColors, {
+  r2c1: { '5': 'white', '7': 'white' }, r2c2: { '5': 'white', '7': 'white' }, r3c1: { '7': 'white' },
+}, 'sync follows the changed bi-local set (r1c1:2 white removed; new row2/col1 7 pairs get white), got ' + JSON.stringify(biChangedEd.candColors))
+assert.equal(syncBiLocalWhites(biChangedEd, biChangedModel), biChangedEd, 'second sync after board change is a no-op')
+// no bi-local candidates → all whites removed (other colours keep)
+const biEmptyModel = parseSpec(JSON.stringify({ title: '无双值', candidates: { r1c1: [1, 2, 3], r1c2: [1, 2, 3], r1c3: [1, 2, 3] } }))
+const biEmptiedEd = syncBiLocalWhites(dirtyAuto, biEmptyModel)
+assert.deepEqual(biEmptiedEd.candColors, { r1c1: { '2': 'blue' }, r2c1: { '5': 'red' } }, 'when no bi-local candidates remain, sync removes all whites but keeps blue/red, got ' + JSON.stringify(biEmptiedEd.candColors))
 
 // 强关系双色着色: strong relations = same-cell exactly-2-candidates pair + same-digit
 // exactly-2-candidate-cells in a row/col/3×3 box. BFS 2-colours each component blue/red

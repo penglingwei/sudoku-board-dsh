@@ -979,6 +979,58 @@ window.__ModuleLoader__.load({
       return { keys, target, skipped, whites }
     }
 
+    const BILOCAL_AUTO_KEY = 'sudoku-board:bilocal-auto:v1'
+
+    /** 双值 auto-follow preference: explicit stored flag, else existing white boxes mean enabled. */
+    function loadBiLocalAuto(candColors) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          const raw = window.localStorage.getItem(BILOCAL_AUTO_KEY)
+          if (raw === '1') return true
+          if (raw === '0') return false
+        }
+      } catch { /* ignore */ }
+      return countCandColorName(candColors, 'white') > 0
+    }
+
+    function saveBiLocalAuto(on) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(BILOCAL_AUTO_KEY, on ? '1' : '0')
+      } catch { /* ignore */ }
+    }
+
+    /**
+     * Reactive 双值 whites: re-evaluate the current bi-local set and reconcile ONLY the
+     * `white` candidate colours — whites on candidates that are no longer bi-local are
+     * removed; uncoloured bi-local candidates get white; candidates with another colour
+     * are never overwritten (skipped/preserved). Other colours are untouched; returns the
+     * same editor reference when nothing changes (safe for effects).
+     */
+    function syncBiLocalWhites(editor, model) {
+      const keys = biLocalKeysForModel(model)
+      const next = cloneCandColors(editor.candColors)
+      let changed = false
+      for (const cell of Object.keys(next)) {
+        for (const d of Object.keys(next[cell])) {
+          if (next[cell][d] === 'white' && !keys.has(cell + ':' + d)) { delete next[cell][d]; changed = true }
+        }
+        if (Object.keys(next[cell]).length === 0) delete next[cell]
+      }
+      for (const id of [...keys].sort()) {
+        const parts = id.split(':')
+        const cell = parts[0]
+        const d = parts[1]
+        const existing = next[cell] && next[cell][d]
+        if (existing === undefined) {
+          if (!next[cell]) next[cell] = {}
+          next[cell][d] = 'white'
+          changed = true
+        }
+      }
+      if (!changed) return editor
+      return Object.assign({}, editor, { candColors: next })
+    }
+
     /**
      * Relation between two candidate endpoints:
      * - same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
@@ -2143,6 +2195,7 @@ window.__ModuleLoader__.load({
       const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
       const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
       const biLocalActive = Boolean(props.biLocalActive)
+      const biLocalAuto = Boolean(props.biLocalAuto)
       const onBiLocalColor = typeof props.onBiLocalColor === 'function' ? props.onBiLocalColor : () => {}
       const strongTwoActive = Boolean(props.strongTwoActive)
       const onStrongTwoColor = typeof props.onStrongTwoColor === 'function' ? props.onStrongTwoColor : () => {}
@@ -2265,7 +2318,7 @@ window.__ModuleLoader__.load({
               : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
           })
         })
-        options.push(option('双值', 'candcolor:bilocal', biLocalActive, false, onBiLocalColor, '给所有双值格候选加白色背景方框：同一数字在行/列/宫恰好只有 2 格候选（共轭对）→ 这些候选数字的候选色设为 white；再点取消；清除也清（快捷键 B）'))
+        options.push(option('双值', 'candcolor:bilocal', biLocalActive, false, onBiLocalColor, '双值格自动白框：同一数字在行/列/宫恰好只有 2 格候选（共轭对）→ 未着色的这些候选设为 white 白色背景方框；盘面/候选变化时自动跟随（失双值即移除）；已有其它候选色保留不覆盖；再点关闭并移除白框；清除也清（快捷键 B）'))
         options.push(option('双色', 'candcolor:two', strongTwoActive, false, onStrongTwoColor, '强关系双色着色（先选起始格，A/B 两色）：自所选起始格出发，沿强关系（同格 2 候选 / 同数字共轭对）链用 A/B 两色交替涂背景色小方框；只涂该起始格强关系网；再点取消；清除也清'))
         options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0, () => onClearCandColors()))
         const cnA = CAND_COLOR_CN[twoColors.a] || twoColors.a
@@ -2275,8 +2328,10 @@ window.__ModuleLoader__.load({
           : twoSlot
             ? '双色颜色 ' + twoSlot.toUpperCase() + '（当前 ' + (twoSlot === 'a' ? cnA : cnB) + '）：点一个色块设为 ' + twoSlot.toUpperCase() + '；再点 ' + twoSlot.toUpperCase() + ' 取消'
             : biLocalActive
-              ? '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点双值取消白框，或清除全部候选色'
-              : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；A/B 两色（点 A/B 再点色块）用于双色；双值=双值格白色方框；双色=先选起始格，只涂该格强关系网；双值不覆盖已有其它候选色'
+              ? (biLocalAuto
+                ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点双值关闭自动并移除白框，或清除全部候选色'
+                : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点双值取消白框，或清除全部候选色')
+              : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；A/B 两色（点 A/B 再点色块）用于双色；双值=双值格自动白框（随盘面跟随；不覆盖已有其它候选色）；双色=先选起始格，只涂该格强关系网'
       } else if (mode === 'highlight') {
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
@@ -2491,7 +2546,7 @@ window.__ModuleLoader__.load({
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
-          biLocalActive: opts.biLocalActive, onBiLocalColor: opts.onBiLocalColor,
+          biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
           strongTwoActive: opts.strongTwoActive, strongTwoStart: opts.strongTwoStart, onStrongTwoColor: opts.onStrongTwoColor,
           twoColors: opts.twoColors, twoSlot: opts.twoSlot, onTwoSlot: opts.onTwoSlot,
           onMultiToggle: opts.onMultiToggle,
@@ -2629,6 +2684,14 @@ window.__ModuleLoader__.load({
       }
       const initial = React.useMemo(() => createEditorState(base), [base])
       const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
+      const [biLocalAuto, setBiLocalAuto] = React.useState(() => loadBiLocalAuto(editor.candColors))
+      // Reactive 双值: once enabled, every board/candidate change re-syncs the white boxes
+      // to the CURRENT bi-local set (stale whites removed, new uncoloured bi-local candidates
+      // get white, candidates with another colour are preserved).
+      React.useEffect(() => {
+        if (!biLocalAuto) return
+        setEditor((prev) => syncBiLocalWhites(prev, editorToModel(base, prev)))
+      }, [editor, biLocalAuto, base])
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
@@ -3317,8 +3380,10 @@ window.__ModuleLoader__.load({
       // clears every candidate colour including white.
       const handleBiLocalColor = () => {
         setResetArmed(false)
-        const plan = biLocalWhitePlan(displayModel, editor.candColors)
-        if (plan.whites.length > 0) {
+        const whiteCount = countCandColorName(editor.candColors, 'white')
+        if (biLocalAuto || whiteCount > 0) {
+          setBiLocalAuto(false)
+          saveBiLocalAuto(false)
           setEditor((prev) => {
             const next = cloneCandColors(prev.candColors)
             let removed = 0
@@ -3329,29 +3394,26 @@ window.__ModuleLoader__.load({
             if (removed === 0) return prev
             return Object.assign({}, prev, { candColors: next })
           })
-          showFeedback('已取消双值格白色背景方框（' + String(plan.whites.length) + ' 个候选；其它候选色保留）', true, Boolean(pin))
+          showFeedback('已取消双值格白框并关闭自动跟随（移除 ' + String(whiteCount) + ' 个 white；其它候选色保留）', true, Boolean(pin))
           return
         }
+        // Enable auto-follow and sync immediately.
+        setBiLocalAuto(true)
+        saveBiLocalAuto(true)
+        const plan = biLocalWhitePlan(displayModel, editor.candColors)
+        const next = syncBiLocalWhites(editor, displayModel)
+        if (next !== editor) setEditor(next)
         if (!plan.keys.length) {
-          showFeedback('当前没有双值格（同一数字在行/列/宫恰好只有 2 格候选；候选不全可先「全标候选」）', false, Boolean(pin))
+          showFeedback('已开启双值格自动白框；当前没有双值格（同一数字在行/列/宫恰好 2 格候选；候选变化会自动跟随；再点双值关闭）', true, Boolean(pin))
           return
         }
         if (!plan.target.length) {
-          showFeedback('双值格候选都已有其它候选色，保留未覆盖（' + String(plan.skipped.length) + ' 个）', false, Boolean(pin))
+          showFeedback('已开启双值格自动白框；当前 ' + String(plan.skipped.length) + ' 个双值格候选都已有其它候选色，保留未覆盖（盘面变化会自动跟随；再点双值关闭）', true, Boolean(pin))
           return
         }
-        setEditor((prev) => {
-          const next = cloneCandColors(prev.candColors)
-          for (const id of plan.target) {
-            const [cell, digit] = id.split(':')
-            if (!next[cell]) next[cell] = {}
-            next[cell][digit] = 'white'
-          }
-          return Object.assign({}, prev, { candColors: next })
-        })
-        showFeedback('已给 ' + String(plan.target.length) + ' 个双值格候选加白色背景方框'
+        showFeedback('已开启双值格自动白框：' + String(plan.target.length) + ' 个候选 white'
           + (plan.skipped.length ? '；' + String(plan.skipped.length) + ' 个已有其它候选色，保留未覆盖' : '')
-          + '（候选色 white；再点双值或清除取消）', true, Boolean(pin))
+          + '；盘面变化自动跟随（再点双值关闭）', true, Boolean(pin))
       }
       // 候选色 K → 双色: 强关系双色着色 — two-colour the strong-relation graph (bivalue
       // cells + same-digit conjugate pairs) blue/red alternating; stored in candColors,
@@ -3516,6 +3578,8 @@ window.__ModuleLoader__.load({
         if (resetArmed) {
           if (resetTimer.current) clearTimeout(resetTimer.current)
           setResetArmed(false)
+          setBiLocalAuto(false)
+          saveBiLocalAuto(false)
           setEditor(initial)
           setLinkFrom(null)
           clearSelection()
@@ -3663,12 +3727,13 @@ window.__ModuleLoader__.load({
       }, boardSvg)
       const strongStartCells = selectedCells.length > 0 ? selectedCells.slice() : (selected ? [selected] : [])
       const strongTwoActive = isStrongTwoColorActive(editor.candColors, displayModel, strongStartCells, twoColors)
+      const biLocalActive = biLocalAuto || countCandColorName(editor.candColors, 'white') > 0
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
         linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
         candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
-        biLocalActive: countCandColorName(editor.candColors, 'white') > 0, onBiLocalColor: handleBiLocalColor,
+        biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
         strongTwoActive, strongTwoStart: strongStartCells.join(','), onStrongTwoColor: handleStrongTwoColor,
         twoColors, twoSlot, onTwoSlot: handleTwoSlot,
         onMultiToggle: handleMultiToggle,
@@ -3700,7 +3765,7 @@ window.__ModuleLoader__.load({
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
-            biLocalActive: countCandColorName(editor.candColors, 'white') > 0, onBiLocalColor: handleBiLocalColor,
+            biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
             strongTwoActive, strongTwoStart: strongStartCells.join(','), onStrongTwoColor: handleStrongTwoColor,
             twoColors, twoSlot, onTwoSlot: handleTwoSlot,
             candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,
@@ -4006,7 +4071,7 @@ window.__ModuleLoader__.load({
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
-        strongRelationGraph, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, normalizeTwoPair, DEFAULT_TWO_COLORS,
+        strongRelationGraph, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, syncBiLocalWhites, normalizeTwoPair, DEFAULT_TWO_COLORS,
       },
     }
   },
