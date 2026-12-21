@@ -176,6 +176,7 @@ function normalizeCandidates(engine, payload, mode) {
       explanationClean: cleanSummary,
       hintFlow: it.hintFlow || null,
       pattern: it.pattern || null,
+      als: it.als || null,
       raw: it,
     }
   })
@@ -300,12 +301,19 @@ function fmtStep(x) {
   const elim = (x.eliminations || []).map((e) => `${e.cell}:${e.digit}`).join(', ')
   const plac = (x.placements || []).map((e) => `${e.cell}=${e.digit}`).join(', ')
   const what = elim ? `删 ${elim}` : (plac ? `落 ${plac}` : '')
+  let alsSuffix = ''
+  if (x.als && x.als.groups) {
+    const g = x.als.groups
+    const xr = (x.als.rc || []).find((r) => r.id === 'X')
+    const yr = (x.als.rc || []).find((r) => r.id === 'Y')
+    alsSuffix = `\n    ALS notation: A ${g.A.cells.join(',')} {${g.A.digits.join('')}} · B ${g.B.cells.join(',')} {${g.B.digits.join('')}} · C ${g.C.cells.join(',')} {${g.C.digits.join('')}} · X=${xr ? xr.digit : '?'} (A–C) · Y=${yr ? yr.digit : '?'} (B–C) · Z=${(x.als.z || []).join(',')} → 删 ${(x.als.targets || []).map((t) => `${t.cell}:${(t.digits || []).join('/')}`).join(', ')}`
+  }
   let diff = ''
   if (x.engine === 'coach' && x.tier != null) diff = ` · tier ${x.tier}`
   else if (x.engine === 'hodoku' && x.difficulty != null) diff = ` · 难度 ${x.difficulty}`
   else if (x.difficulty != null) diff = ` · ${x.difficulty}${typeof x.difficulty === 'number' ? ' 步' : ''}`
   const tech = x.techniqueZh || x.technique
-  return `    - [${tech}${diff}] ${what}`
+  return `    - [${tech}${diff}] ${what}${alsSuffix}`
 }
 
 function printHuman(result) {

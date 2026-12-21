@@ -189,3 +189,14 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 - **HoDoKu**：`hoDoKu` 的 `getHint()` 是「默认顺序第一个命中」；本盘面 user 模式第一个命中是 ALS XY-Wing，full 模式是 Locked Candidates Pointing。若关闭 ALS，下一档是 Forcing Chain Contradiction `r1c2<>6`（user 模式）/ `r1c2<>3`（full 模式）等；再往后 Forcing Net Verity `r1c4=6`。HoDoKu 的 ALS XY-Wing 删 `r4c3:7` 与官方 `r4c3:7` 一致；`r4c3:8` 由官方 `r4c3:7` 之后的下一 Nishio 候选（row 4 无 5，len 6）对应。
 - **ours**：`find` 的 47 技巧目录里 Nishio/强制链只有目录项、没有检测器；`forcing.mjs` 是独立搜索（按步数排序），不是官方实现。full 模式下 `find` 的 15 条与官方/HoDoKu 的简单技巧互补（例如隐性数对在 full 下与官方一致删 `r4c4:7, r6c5:1`）。
 - `r4c3:7` / `r4c3:8` 都是**真解之外的候选**（已被程序复核为假）；本文不给出真值/完整解。
+
+---
+
+## 9. ALS XY-Wing 提示卡 + `als` notation（2026-12-21 晚）
+
+用户选择把 **HoDoKu 的 ALS XY-Wing 作为提示**，并指出插件现有 notation（links / candColors / twoNets）不足以表达 ALS XY-Wing；因此新增独立注解层 `als`（设计、schema、视觉记号、校验、限制见 [`als-notation.md`](als-notation.md)）。落地：
+
+- **HoDoKu harness 自动生成记号**：`HodokuNext.java` 的 `alsNotation` 输出 `{type:"als-xy-wing", groups:{A,B,C}, rc:[X=5 A–C, Y=9 B–C], z:[7,8], targets:[{r4c3,[7,8]}]}`；`next-step.mjs --text` 增 `als-notation:` 行；`candidates.mjs` 带 `als`/`ALS notation:` 行。
+- **提示卡**：`sudoku_board apply` on `@Mefr#d23164c4:record`（直播盘，带旧链③填色/8 链/67 双值白框/2 双色网）→ ops `clearFills, clearLinks, clearCandColors, clearTwoNets, clearAls, removeCandidates r4c3:7/8, als{…}` → 新卡 **`@Mefr#dca55633`**（候选 146→144；无 fills/links/candColors/twoNets，只有 `als`；`undoStateId: d23164c4`）。旧卡 `d23164c4`/旧快照 `71064506` 保留全部旧注解；`apply base=d23164c4 ops:[{op:"restore"}]` 可回退（另见 `vibe-log.jsonl`）。当前盘面提示从 `71064506` 的 `user` 候选 → 删 `r4c3:7`、`r4c3:8`，已落盘；`current-card`/`live` 已镜像 `dca55633`，`sidebar` 旧标签页刷新后会载入新 current-card。
+- **视觉**（截图 `artifacts/ui-card/classic-mefr-als-notation-760.png`、`-420.png`、`classic-mefr-als-dark-760.png`、`classic-mefr-als-sidebar-760/420.png`）：A 蓝 / B 绿 / C 紫组框 + 组字母水印；X=5 金框+`X` 徽标在 `r4c4:5`(A)、`r2c4:5`(C)；Y=9 金框+`Y` 徽标在 `r1c3:9`(B)、`r2c2:9`(C)；A∪B 中 7/8 共 10 个红框（Z）；`r4c3` 红框 + 幽灵 `×7 ×8`（已删；虚线环+删除线）；图例：`A r4c1468 {12578}` / `B r135689c3 {2356789}` / `C r2c124789 {2345679}`、`X=5 A–C (r4c4↔r2c4)`、`Y=9 B–C (r1c3↔r2c2)`、`Z=7,8 红框`、`⇒ 删 r4c3:7、r4c3:8`、矛盾说明。
+- **逻辑**：若 `r4c3` 的 Z=7 或 8 为真 → Z 不在 A/B（目标格看见全部出现）→ A 必含 5（`r4c4=5`）→ C 的 `r2c4:5` 假；B 必含 9（`r1c3=9`）→ C 的 `r2c2:9` 假；C 6 格 7 候选同时缺 5、9 → 5 候选填 6 格矛盾。故删 `r4c3:7,8`。`Z` 不含 2 是因为 `r4c3:2` 已在 user 候选中被手删（full 下 `Z=2,7,8`，记号/校验同样支持）。

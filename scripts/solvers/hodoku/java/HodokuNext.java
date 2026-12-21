@@ -22,6 +22,100 @@ public class HodokuNext {
     return b.toString();
   }
   static String cell(int idx) { return "r" + (idx / 9 + 1) + "c" + (idx % 9 + 1); }
+
+  /**
+   * Structured ALS XY-Wing notation (matches the plugin's `als` layer):
+   * groups A/B/C = the three ALS (A/B wings, C hub), rc X (A–C) / Y (B–C),
+   * z = common A∩B elimination digits (HoDoKu's fins), targets = HoDoKu's
+   * candidatesToDelete grouped by cell. endoFins carry the restricted commons
+   * (HoDoKu does not put RCs into SolutionStep.restrictedCommons for XY-Wings):
+   * X is the digit whose endoFins sit in A & C, Y the one in B & C.
+   * Returns {"supported":false,"reason":...} when the step is not a single-RC
+   * XY-Wing our notation can express (e.g. doubly-linked RCs, missing fin data).
+   */
+  static String alsNotation(SolutionStep st) {
+    try {
+      List<AlsInSolutionStep> alses = st.getAlses();
+      if (alses == null || alses.size() != 3) return "{\"supported\":false,\"reason\":\"expected 3 ALS, got " + (alses == null ? 0 : alses.size()) + "\"}";
+      String[] ids = { "A", "B", "C" };
+      TreeMap<Integer, TreeSet<Integer>> digitAlses = new TreeMap<Integer, TreeSet<Integer>>();
+      List<Candidate> endo = st.getEndoFins();
+      if (endo != null) {
+        for (Candidate c : endo) {
+          int g = -1;
+          for (int ai = 0; ai < 3; ai++) {
+            if (alses.get(ai).getIndices().contains(Integer.valueOf(c.getIndex()))) { g = ai; break; }
+          }
+          if (g < 0) return "{\"supported\":false,\"reason\":\"endo fin " + cell(c.getIndex()) + ":" + c.getValue() + " outside the ALS\"}";
+          Integer d = Integer.valueOf(c.getValue());
+          if (!digitAlses.containsKey(d)) digitAlses.put(d, new TreeSet<Integer>());
+          digitAlses.get(d).add(Integer.valueOf(g));
+        }
+      }
+      Integer xDigit = null, yDigit = null;
+      for (Map.Entry<Integer, TreeSet<Integer>> e : digitAlses.entrySet()) {
+        TreeSet<Integer> groups = e.getValue();
+        if (groups.size() == 2 && groups.contains(0) && groups.contains(2)) {
+          if (xDigit != null) return "{\"supported\":false,\"reason\":\"more than one A–C restricted common\"}";
+          xDigit = e.getKey();
+        } else if (groups.size() == 2 && groups.contains(1) && groups.contains(2)) {
+          if (yDigit != null) return "{\"supported\":false,\"reason\":\"more than one B–C restricted common\"}";
+          yDigit = e.getKey();
+        } else {
+          return "{\"supported\":false,\"reason\":\"endo fin digit " + e.getKey() + " connects unexpected ALS " + groups + "\"}";
+        }
+      }
+      if (xDigit == null || yDigit == null) return "{\"supported\":false,\"reason\":\"missing X/Y restricted common in endoFins\"}";
+      if (xDigit.equals(yDigit)) return "{\"supported\":false,\"reason\":\"X and Y share a digit\"}";
+      TreeSet<Integer> zs = new TreeSet<Integer>();
+      List<Candidate> fins = st.getFins();
+      if (fins != null) for (Candidate c : fins) zs.add(Integer.valueOf(c.getValue()));
+      TreeMap<Integer, TreeSet<Integer>> targets = new TreeMap<Integer, TreeSet<Integer>>();
+      List<Candidate> dels = st.getCandidatesToDelete();
+      if (dels != null) {
+        for (Candidate c : dels) {
+          Integer idx = Integer.valueOf(c.getIndex());
+          if (!targets.containsKey(idx)) targets.put(idx, new TreeSet<Integer>());
+          targets.get(idx).add(Integer.valueOf(c.getValue()));
+        }
+      }
+      if (zs.isEmpty()) return "{\"supported\":false,\"reason\":\"no Z fins\"}";
+      if (targets.isEmpty()) return "{\"supported\":false,\"reason\":\"no elimination targets\"}";
+      for (TreeSet<Integer> ds : targets.values()) for (Integer d : ds) if (!zs.contains(d)) return "{\"supported\":false,\"reason\":\"target digit " + d + " is not a Z fin\"}";
+      StringBuilder b = new StringBuilder();
+      b.append("{\"type\":\"als-xy-wing\",\"groups\":{");
+      for (int ai = 0; ai < 3; ai++) {
+        if (ai > 0) b.append(",");
+        AlsInSolutionStep als = alses.get(ai);
+        b.append("\"").append(ids[ai]).append("\":{\"cells\":[");
+        TreeSet<Integer> cells = new TreeSet<Integer>(als.getIndices());
+        boolean first = true;
+        for (Integer idx : cells) { if (!first) b.append(","); first = false; b.append("\"").append(cell(idx.intValue())).append("\""); }
+        b.append("],\"digits\":[");
+        TreeSet<Integer> digits = new TreeSet<Integer>(als.getCandidates());
+        first = true;
+        for (Integer d : digits) { if (!first) b.append(","); first = false; b.append(d); }
+        b.append("]}");
+      }
+      b.append("},\"rc\":[{\"id\":\"X\",\"digit\":").append(xDigit).append(",\"between\":[\"A\",\"C\"]},{\"id\":\"Y\",\"digit\":").append(yDigit).append(",\"between\":[\"B\",\"C\"]}],\"z\":[");
+      boolean first = true;
+      for (Integer d : zs) { if (!first) b.append(","); first = false; b.append(d); }
+      b.append("],\"targets\":[");
+      first = true;
+      for (Map.Entry<Integer, TreeSet<Integer>> e : targets.entrySet()) {
+        if (!first) b.append(","); first = false;
+        b.append("{\"cell\":\"").append(cell(e.getKey().intValue())).append("\",\"digits\":[");
+        boolean firstD = true;
+        for (Integer d : e.getValue()) { if (!firstD) b.append(","); firstD = false; b.append(d); }
+        b.append("]}");
+      }
+      b.append("]}");
+      return b.toString();
+    } catch (Throwable t) {
+      return "{\"supported\":false,\"reason\":\"" + esc(t.toString()) + "\"}";
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     String values = null, dels = "", mode = "user";
     for (int i = 0; i < args.length; i++) {
@@ -102,6 +196,9 @@ public class HodokuNext {
         sb.append("{\"index\":").append(i).append(",\"start\":").append(ch.getStart()).append(",\"end\":").append(ch.getEnd()).append(",\"length\":").append(ch.getLength()).append(",\"text\":\"").append(esc(str)).append("\"}");
       }
       sb.append("],\"text\":\"").append(esc(st.toString(2))).append("\"},");
+      String alsJson = "null";
+      try { if (type == SolutionType.ALS_XY_WING) alsJson = alsNotation(st); } catch (Throwable t) { alsJson = "{\"supported\":false,\"reason\":\"" + esc(t.toString()) + "\"}"; }
+      sb.append("\"als\":").append(alsJson).append(",");
       sb.append("\"explanation\":\"").append(esc(st.toString(2))).append("\"");
     } else {
       sb.append("\"technique\":null,\"eliminations\":[],\"placements\":[]");

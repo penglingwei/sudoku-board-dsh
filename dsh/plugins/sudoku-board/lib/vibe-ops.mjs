@@ -271,6 +271,7 @@ function cloneWork(base) {
     links: clone(Array.isArray(base.links) ? base.links : []),
     candColors: clone(isPlainObject(base.candColors) ? base.candColors : {}),
     twoNets: clone(isPlainObject(base.twoNets) ? base.twoNets : {}),
+    als: clone(Array.isArray(base.als) ? base.als : []),
     newCells: Array.isArray(base.newCells) ? base.newCells.slice() : [],
   }
 }
@@ -290,7 +291,7 @@ function diffWork(before, after) {
   const diff = {
     filled: [], changed: [], cleared: [],
     candidatesAdded: [], candidatesRemoved: [],
-    colors: [], candColors: [], linksAdded: [], linksRemoved: [],
+    colors: [], candColors: [], linksAdded: [], linksRemoved: [], als: [], twoNets: [],
   }
   const cells = new Set([...Object.keys(before.values), ...Object.keys(after.values)])
   for (const cell of [...cells].sort()) {
@@ -332,6 +333,12 @@ function diffWork(before, after) {
     else if (old.kind !== link.kind) { diff.linksRemoved.push({ key, kind: old.kind }); diff.linksAdded.push({ key, kind: link.kind }) }
   }
   for (const [key, link] of beforeLinks) if (!afterLinks.has(key)) diff.linksRemoved.push({ key, kind: link.kind })
+  const beforeAls = Array.isArray(before.als) ? before.als : []
+  const afterAls = Array.isArray(after.als) ? after.als : []
+  if (JSON.stringify(beforeAls) !== JSON.stringify(afterAls)) diff.als.push({ from: beforeAls, to: afterAls })
+  const beforeNets = isPlainObject(before.twoNets) ? before.twoNets : {}
+  const afterNets = isPlainObject(after.twoNets) ? after.twoNets : {}
+  if (JSON.stringify(sortedKeys(beforeNets).map((k) => [k, beforeNets[k]])) !== JSON.stringify(sortedKeys(afterNets).map((k) => [k, afterNets[k]]))) diff.twoNets.push({ from: beforeNets, to: afterNets })
   const changed = Object.values(diff).some((list) => list.length > 0)
   return { diff, changed }
 }
@@ -382,6 +389,7 @@ function buildState(work, base, opts) {
   if (work.links.length) state.links = clone(work.links)
   if (isPlainObject(work.candColors) && Object.keys(work.candColors).length) state.candColors = clone(work.candColors)
   if (isPlainObject(work.twoNets) && Object.keys(work.twoNets).length) state.twoNets = clone(work.twoNets)
+  if (Array.isArray(work.als) && work.als.length) state.als = clone(work.als)
   state.stateId = stateIdOfState(state)
   state.tag = '@' + state.puzzle + '#' + state.stateId
   state.ref = state.tag + ':vibe'
@@ -393,6 +401,128 @@ function buildState(work, base, opts) {
     + (state.frames.length ? ' · 标注框 ' + String(state.frames.length) : '')
   state.edited = state.stateId !== (base.stateId || '')
   return state
+}
+
+/**
+ * Validate + canonicalise one ALS XY-Wing notation against the CURRENT board:
+ *  - groups A/B/C: N empty cells each, N+1 digits, digits == union of those cells' candidates;
+ *    the three groups are pairwise disjoint ALS;
+ *  - rc: exactly X (between A–C) and Y (between B–C); digit in both groups; every occurrence
+ *    of the RC digit in one group sees every occurrence in the other (restricted common);
+ *  - z: non-empty, subset of A∩B digits minus RC digits, and present in both A and B;
+ *  - targets: cells not in A/B (C is allowed), each target digit ∈ z, target sees every
+ *    occurrence of that digit in A and B (so the ALS-XY-Wing elimination is sound).
+ * Target digits may already be absent (e.g. after removeCandidates in the same apply):
+ * the notation stays valid and renders as ghost/struck marks.
+ */
+function normalizeAlsForWork(raw, work, where, push) {
+  if (!isPlainObject(raw)) { push(where + ': notation must be an object'); return null }
+  if (raw.type !== undefined && raw.type !== 'als-xy-wing') { push(where + ': notation.type must be "als-xy-wing"'); return null }
+  const byCell = (a, b) => cellIndexOf(a) - cellIndexOf(b)
+  const byDigit = (a, b) => a - b
+  const groupsRaw = raw.groups
+  if (!isPlainObject(groupsRaw)) { push(where + ': notation.groups must be an object with A, B, C'); return null }
+  const groups = {}
+  for (const gid of ['A', 'B', 'C']) {
+    const g = groupsRaw[gid]
+    if (!isPlainObject(g)) { push(where + ': groups.' + gid + ' is missing'); return null }
+    const rawCells = Array.isArray(g.cells) ? g.cells : []
+    const cells = []
+    for (const cell of rawCells) { if (!validCell(cell)) { push(where + ': groups.' + gid + ' has invalid cell ' + JSON.stringify(cell)); return null } if (!cells.includes(cell)) cells.push(cell) }
+    cells.sort(byCell)
+    const rawDigits = Array.isArray(g.digits) ? g.digits : []
+    const digits = []
+    for (const d of rawDigits) { const n = Number(d); if (!validDigit(n)) { push(where + ': groups.' + gid + ' has invalid digit ' + JSON.stringify(d)); return null } if (!digits.includes(n)) digits.push(n) }
+    digits.sort(byDigit)
+    if (cells.length === 0) { push(where + ': groups.' + gid + ' needs at least one cell'); return null }
+    if (digits.length !== cells.length + 1) { push(where + ': groups.' + gid + ' is not an ALS: ' + String(cells.length) + ' cells / ' + String(digits.length) + ' digits (need N+1)'); return null }
+    const union = new Set()
+    for (const cell of cells) {
+      if (work.values[cell] !== undefined) { push(where + ': groups.' + gid + ' cell ' + cell + ' is filled; ALS cells must be empty'); return null }
+      const cands = work.candidates[cell] || []
+      if (cands.length === 0) { push(where + ': groups.' + gid + ' cell ' + cell + ' has no candidate marks'); return null }
+      for (const d of cands) union.add(d)
+    }
+    const unionList = [...union].sort(byDigit)
+    if (unionList.join(',') !== digits.join(',')) {
+      push(where + ': groups.' + gid + ' digits {' + digits.join('') + '} do not match the current candidates of its cells (union {' + unionList.join('') + '})')
+      return null
+    }
+    groups[gid] = { cells, digits }
+  }
+  // pairwise disjoint ALS groups
+  const used = new Map()
+  for (const gid of ['A', 'B', 'C']) for (const cell of groups[gid].cells) {
+    if (used.has(cell)) { push(where + ': groups.' + used.get(cell) + ' and ' + gid + ' overlap at ' + cell); return null }
+    used.set(cell, gid)
+  }
+  const sees = (a, b) => a === b || peersOf(a, work).has(b)
+  // restricted commons
+  const rcRaw = Array.isArray(raw.rc) ? raw.rc : []
+  const rc = []
+  const occ = (gid, digit) => groups[gid].cells.filter((cell) => (work.candidates[cell] || []).includes(digit))
+  for (const r of rcRaw) {
+    if (!isPlainObject(r)) { push(where + ': rc entries must be objects'); return null }
+    const id = String(r.id || '')
+    if (id !== 'X' && id !== 'Y') { push(where + ': rc.id must be "X" or "Y"'); return null }
+    const digit = Number(r.digit)
+    if (!validDigit(digit)) { push(where + ': rc.' + id + '.digit must be 1..9'); return null }
+    const wing = id === 'X' ? 'A' : 'B'
+    const pair = (Array.isArray(r.between) && r.between.length === 2 ? r.between.map(String) : [wing, 'C']).sort().join('')
+    if (pair !== wing + 'C') { push(where + ': rc.' + id + ' must connect ' + wing + ' and C'); return null }
+    if (!groups[wing].digits.includes(digit) || !groups.C.digits.includes(digit)) { push(where + ': rc.' + id + ' digit ' + String(digit) + ' is not a candidate of both ' + wing + ' and C'); return null }
+    const sideA = occ(wing, digit)
+    const sideC = occ('C', digit)
+    if (sideA.length === 0 || sideC.length === 0) { push(where + ': rc.' + id + ' digit ' + String(digit) + ' has no occurrence in ' + (sideA.length === 0 ? wing : 'C')); return null }
+    for (const a of sideA) for (const c of sideC) {
+      if (!sees(a, c)) { push(where + ': rc.' + id + '=' + String(digit) + ' is not restricted: ' + a + ' and ' + c + ' do not see each other'); return null }
+    }
+    rc.push({ id, digit, between: [wing, 'C'] })
+  }
+  rc.sort((a, b) => (a.id === 'X' ? -1 : 1))
+  if (rc.length !== 2 || rc[0].id !== 'X' || rc[1].id !== 'Y') { push(where + ': rc needs exactly X (A–C) and Y (B–C)'); return null }
+  if (rc[0].digit === rc[1].digit) { push(where + ': rc X and Y must be different digits'); return null }
+  // Z digits
+  const rawZ = Array.isArray(raw.z) ? raw.z : []
+  const z = []
+  for (const d of rawZ) {
+    const n = Number(d)
+    if (!validDigit(n)) { push(where + ': z has invalid digit ' + JSON.stringify(d)); return null }
+    if (!z.includes(n)) z.push(n)
+  }
+  z.sort(byDigit)
+  if (z.length === 0) { push(where + ': z must list at least one elimination digit'); return null }
+  for (const d of z) {
+    if (!groups.A.digits.includes(d) || !groups.B.digits.includes(d)) { push(where + ': z digit ' + String(d) + ' must be common to A and B'); return null }
+    if (d === rc[0].digit || d === rc[1].digit) { push(where + ': z digit ' + String(d) + ' must not be an RC digit'); return null }
+    if (occ('A', d).length === 0 || occ('B', d).length === 0) { push(where + ': z digit ' + String(d) + ' has no occurrence in ' + (occ('A', d).length === 0 ? 'A' : 'B')); return null }
+  }
+  // targets
+  const targetsRaw = Array.isArray(raw.targets) ? raw.targets : []
+  const targetMap = new Map()
+  for (const t of targetsRaw) {
+    if (!isPlainObject(t) || !validCell(t.cell)) { push(where + ': targets entries need a valid cell'); return null }
+    const cell = t.cell
+    if (used.has(cell)) { push(where + ': target ' + cell + ' is inside ALS ' + used.get(cell) + ' (only C may be a target); eliminate from A/B is unsound'); return null }
+    if (work.values[cell] !== undefined) { push(where + ': target ' + cell + ' is filled; cannot eliminate candidates from it'); return null }
+    const digits = []
+    for (const d of (Array.isArray(t.digits) ? t.digits : [])) {
+      const n = Number(d)
+      if (!validDigit(n)) { push(where + ': target ' + cell + ' has invalid digit ' + JSON.stringify(d)); return null }
+      if (!z.includes(n)) { push(where + ': target ' + cell + ' digit ' + String(n) + ' is not in z (' + z.join(',') + ')'); return null }
+      if (!digits.includes(n)) digits.push(n)
+    }
+    digits.sort(byDigit)
+    if (digits.length === 0) { push(where + ': target ' + cell + ' needs at least one digit'); return null }
+    for (const d of digits) {
+      for (const other of [...occ('A', d), ...occ('B', d)]) if (!sees(cell, other)) { push(where + ': target ' + cell + ' does not see ' + other + ':' + String(d) + '; Z elimination is not sound'); return null }
+    }
+    const merged = targetMap.has(cell) ? [...new Set([...targetMap.get(cell), ...digits])].sort(byDigit) : digits
+    targetMap.set(cell, merged)
+  }
+  const targets = [...targetMap.entries()].map(([cell, digits]) => ({ cell, digits })).sort((a, b) => cellIndexOf(a.cell) - cellIndexOf(b.cell))
+  if (targets.length === 0) { push(where + ': targets must list at least one elimination cell/digit'); return null }
+  return { type: 'als-xy-wing', groups: { A: groups.A, B: groups.B, C: groups.C }, rc, z, targets }
 }
 
 /**
@@ -564,7 +694,25 @@ export function applyOpsToState(baseState, ops, opts) {
     }
     if (name === 'clearLinks') { work.links = []; continue }
     if (name === 'clearCandColors') { work.candColors = {}; continue }
-    push(where + ': unknown op "' + name + '" (supported: fill, clearCell, candidate, addCandidates, removeCandidates, cleanCandidates, autoCandidates, color, candColor, link, clearLinks, clearCandColors, restore)')
+    if (name === 'clearTwoNets') { work.twoNets = {}; continue }
+    if (name === 'clearFills') { work.fills = new Array(81).fill(''); work.colors = {}; continue }
+    if (name === 'clearAls') { work.als = []; continue }
+    if (name === 'als') {
+      const raw = op.notation !== undefined ? op.notation : op.als
+      const rawList = Array.isArray(raw) ? raw : (raw !== undefined ? [raw] : [])
+      if (rawList.length === 0) { push(where + ': als needs notation (an ALS XY-Wing object, or an array of them)'); continue }
+      if (rawList.length > 4) { push(where + ': als supports at most 4 notations'); continue }
+      const list = []
+      let bad = false
+      for (let i = 0; i < rawList.length; i += 1) {
+        const notation = normalizeAlsForWork(rawList[i], work, where + (rawList.length > 1 ? '.notation[' + i + ']' : '.notation'), push)
+        if (!notation) bad = true
+        else list.push(notation)
+      }
+      if (!bad) work.als = list
+      continue
+    }
+    push(where + ': unknown op "' + name + '" (supported: fill, clearCell, candidate, addCandidates, removeCandidates, cleanCandidates, autoCandidates, color, candColor, link, clearLinks, clearCandColors, clearTwoNets, clearFills, als, clearAls, restore)')
   }
 
   if (errors.length) return { ok: false, errors, warnings, baseStateId: baseState.stateId || '' }
@@ -583,6 +731,14 @@ export function applyOpsToState(baseState, ops, opts) {
   for (const item of diff.candColors) changes.push('候选色 ' + item.cell + ':' + item.digit + '：' + (item.from || '无') + '→' + (item.to || '无'))
   for (const item of diff.linksAdded) changes.push('加链 ' + item.key + '（' + item.kind + '）')
   for (const item of diff.linksRemoved) changes.push('删链 ' + item.key + '（' + item.kind + '）')
+  for (const item of diff.als) {
+    if (item.to.length === 0) changes.push('清除 ALS 标注')
+    else changes.push('ALS 标注：' + item.to.map((n) => n.type + '（' + n.groups.A.cells.length + '/' + n.groups.B.cells.length + '/' + n.groups.C.cells.length + ' 格；X=' + String(n.rc[0].digit) + ' Y=' + String(n.rc[1].digit) + '；Z=' + n.z.join(',') + ' → 删 ' + n.targets.map((t) => t.cell + ':' + t.digits.join('/')).join('；') + '）').join('、'))
+  }
+  for (const item of diff.twoNets) {
+    const labels = Object.keys(item.to || {}).sort()
+    changes.push(labels.length ? '双色网：' + labels.map((k) => k + '=' + item.to[k]).join('、') : '清除双色网')
+  }
   return {
     ok: true,
     state: after,
@@ -594,4 +750,4 @@ export function applyOpsToState(baseState, ops, opts) {
   }
 }
 
-export const __test = { stateHashInput, cloneWork, peersOf, allowedDigits, parseFills, fillsText, LABEL_COLOR }
+export const __test = { stateHashInput, cloneWork, peersOf, allowedDigits, parseFills, fillsText, LABEL_COLOR, normalizeAlsForWork }

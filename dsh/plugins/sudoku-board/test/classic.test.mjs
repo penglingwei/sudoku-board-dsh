@@ -557,6 +557,152 @@ assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 10,
 assert.equal(ccTbC.find((node) => node.props['data-sb-option'] === 'candcolor:green').props['aria-pressed'], true)
 assert.ok(ccTbC.find((node) => hasAttr(node, 'data-sb-bilocal-toggle')), 'classic toolbar includes 双值 quick toggle next to 多选')
 
+// ---- ALS XY-Wing notation (`als`): A/B/C groups, RC X/Y, Z, target ----------
+const alsFixture = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+const alsModel = T.parseSpec(JSON.stringify(alsFixture))
+const alsNotation = alsFixture.als[0]
+assert.equal(alsModel.state.stateId, 'dca55633', 'ALS hint fixture hashes to dca55633 (r4c3:7,8 removed; no fills)')
+assert.equal(alsModel.als.length, 1, 'parseSpec accepts the als array')
+{
+  const n = alsModel.als[0]
+  assert.equal(n.type, 'als-xy-wing')
+  assert.deepEqual(n.groups.A, { cells: ['r4c1', 'r4c4', 'r4c6', 'r4c8'], digits: [1, 2, 5, 7, 8] })
+  assert.deepEqual(n.groups.B, { cells: ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'], digits: [2, 3, 5, 6, 7, 8, 9] })
+  assert.deepEqual(n.groups.C, { cells: ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'], digits: [2, 3, 4, 5, 6, 7, 9] })
+  assert.deepEqual(n.rc, [{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }], 'X connects A–C, Y connects B–C')
+  assert.deepEqual(n.z, [7, 8], 'Z digits are the common A∩B elimination digits')
+  assert.deepEqual(n.targets, [{ cell: 'r4c3', digits: [7, 8] }], 'target r4c3:7,8')
+  assert.deepEqual(alsModel.candidates.get('r4c3'), [5, 9], 'fixture already has the ALS eliminations applied')
+}
+assert.equal(T.compactCells(['r4c1', 'r4c4', 'r4c6', 'r4c8']), 'r4c1468', 'same-row cells compact like HoDoKu')
+assert.equal(T.compactCells(['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3']), 'r135689c3', 'same-column cells compact like HoDoKu')
+assert.equal(T.compactCells(['r2c1', 'r2c2', 'r2c4']), 'r2c124', 'same-row cells compact')
+assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells stay a cell list')
+{
+  // Normalisation: single object accepted; invalid notations dropped.
+  const single = T.normalizeEditorAls(alsNotation)
+  assert.equal(single.length, 1)
+  assert.deepEqual(single[0], alsModel.als[0])
+  const bad = [
+    Object.assign({}, alsNotation, { type: 'nishio' }),
+    Object.assign({}, alsNotation, { groups: Object.assign({}, alsNotation.groups, { A: { cells: ['r4c1'], digits: [1, 2, 5] } }) }),
+    Object.assign({}, alsNotation, { groups: Object.assign({}, alsNotation.groups, { B: { cells: ['r4c1'], digits: [2, 3] } }) }),
+    Object.assign({}, alsNotation, { rc: [{ id: 'X', digit: 5, between: ['A', 'B'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }] }),
+    Object.assign({}, alsNotation, { z: [2] }),
+    Object.assign({}, alsNotation, { targets: [{ cell: 'r4c1', digits: [7] }] }),
+    Object.assign({}, alsNotation, { targets: [{ cell: 'r4c3', digits: [6] }] }),
+  ]
+  assert.equal(T.normalizeEditorAls(bad).length, 0, 'dropped: wrong type / non-ALS / overlapping groups / wrong RC pair / z not in A∩B / target inside A / target digit not Z')
+  assert.equal(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: bad }))).als.length, 0)
+  assert.equal(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: alsNotation }))).als.length, 1, 'a single notation object is accepted too')
+  assert.equal(T.alsEliminationPairs(alsModel.als[0]).map((e) => e.cell + ':' + e.digit).join('|'), 'r4c3:7|r4c3:8')
+}
+{
+  // Annotation layer: als never changes stateId / candidates, but is persisted + marks the draft edited.
+  const noAls = Object.assign({}, alsFixture, { als: undefined })
+  const noAlsModel = T.parseSpec(JSON.stringify(noAls))
+  assert.equal(noAlsModel.state.stateId, alsModel.state.stateId, 'als is outside the state hash')
+  assert.equal(noAlsModel.als.length, 0)
+  const noAlsInitial = T.createEditorState(noAlsModel)
+  assert.equal(T.annotationsSignature(T.createEditorState(alsModel)) === T.annotationsSignature(noAlsInitial), false, 'annotationsSignature includes als')
+  const withAlsEd = Object.assign({}, noAlsInitial, { als: alsModel.als })
+  const withAlsDisplay = T.editorToModel(noAlsModel, withAlsEd)
+  assert.deepEqual(withAlsDisplay.als, alsModel.als, 'editorToModel carries als')
+  const withAlsSnap = T.makeSnapshot(noAlsModel, withAlsEd, withAlsDisplay, 'record')
+  assert.equal(withAlsSnap.stateId, noAlsModel.state.stateId, 'snapshot stateId stays the board hash')
+  assert.deepEqual(withAlsSnap.als, alsModel.als, 'makeSnapshot persists als')
+  assert.equal(withAlsSnap.edited, true, 'an annotation-only als change marks the snapshot edited')
+  const alsInitial = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsInitial)
+  assert.deepEqual(alsDisplay.als, alsModel.als, 'createEditorState/editorToModel keep als')
+  const alsSnap = T.makeSnapshot(alsModel, alsInitial, alsDisplay, 'record')
+  assert.equal(alsSnap.stateId, alsModel.state.stateId)
+  assert.deepEqual(alsSnap.als, alsModel.als)
+  assert.equal(alsSnap.edited, false, 'unchanged als card stays not edited')
+  // ordinary candidate edits keep the notation (never auto-pruned like links/candColors)
+  const toggled = T.applyEditorAction(alsInitial, { type: 'candidate', cell: 'r1c2', digit: 3 })
+  assert.equal(toggled.als, alsInitial.als, 'applyEditorAction passes als through untouched')
+  assert.equal(toggled.candidates.r1c2.includes(3), true)
+  assert.equal(T.pruneEditorAnnotations(toggled).als.length, 1, 'pruneEditorAnnotations leaves als alone (target ghosts must survive target removal)')
+  const draft = T.normalizeEditorState(alsModel, JSON.parse(JSON.stringify(alsInitial)))
+  assert.deepEqual(draft.als, alsModel.als, 'normalizeEditorState restores als from a draft')
+  const noAlsDraft = JSON.parse(JSON.stringify(noAlsInitial))
+  assert.deepEqual(T.normalizeEditorState(alsModel, noAlsDraft).als, [], 'a draft without als falls back to empty (draft wins)')
+}
+{
+  // Rendering: group cells/letters, RC rings + X/Y badges at occurrences, Z rings in A/B, target frame + ghost/struck digits.
+  const alsEd = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsEd)
+  const nodes = walk(T.renderBoardSvg(alsDisplay, { theme: T.LIGHT_THEME }))
+  const pick = (name) => nodes.filter((node) => hasAttr(node, name))
+  const groupNodes = pick('data-sb-als-group')
+  assert.equal(groupNodes.length, 16, '16 ALS cells get a tinted rounded outline')
+  const groupLabels = pick('data-sb-als-group-label')
+  assert.equal(groupLabels.length, 16, 'each ALS cell gets its A/B/C watermark letter')
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'A').length, 4)
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'B').length, 6)
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'C').length, 6)
+  assert.equal(groupLabels.map((node) => node.props['data-sb-als-group-label']).sort().join(''), 'AAAABBBBBBCCCCCC', '4×A + 6×B + 6×C watermark letters')
+  assert.ok(groupNodes.every((node) => node.props.fillOpacity > 0 && node.props.fillOpacity < 0.3), 'group tint is light (candidates stay readable)')
+  const rcNodes = pick('data-sb-als-rc')
+  assert.equal(rcNodes.length, 4, 'X at r4c4:5 & r2c4:5, Y at r1c3:9 & r2c2:9')
+  assert.deepEqual(rcNodes.map((node) => node.props['data-sb-als-rc'] + '@' + node.props['data-sb-als-rc-candidate']).sort(), ['X@r2c4:5', 'X@r4c4:5', 'Y@r1c3:9', 'Y@r2c2:9'])
+  assert.deepEqual(rcNodes.map((node) => node.props['data-sb-als-rc-group'] + ':' + node.props['data-sb-als-rc']).sort(), ['A:X', 'B:Y', 'C:X', 'C:Y'], 'X occurs in A/C, Y in B/C')
+  const rcBadges = pick('data-sb-als-rc-tag')
+  assert.equal(rcBadges.length, 4, 'each RC occurrence carries a solid gold X/Y badge')
+  assert.deepEqual(rcBadges.map((node) => node.props['data-sb-als-rc-tag']).sort(), ['X', 'X', 'Y', 'Y'])
+  const zNodes = pick('data-sb-als-z')
+  assert.equal(zNodes.length, 10, 'Z=7,8 occurrences in A∪B get red rings')
+  assert.deepEqual(zNodes.map((node) => node.props['data-sb-als-z-candidate']).sort(), ['r1c3:8', 'r3c3:7', 'r3c3:8', 'r4c1:7', 'r4c1:8', 'r4c6:7', 'r4c8:8', 'r5c3:7', 'r6c3:8', 'r8c3:8'])
+  assert.ok(zNodes.every((node) => node.props['data-sb-als-z'] === node.props['data-sb-als-z-candidate'].split(':')[1]), 'Z ring data matches its digit')
+  const targetNodes = pick('data-sb-als-target')
+  assert.equal(targetNodes.length, 1)
+  assert.equal(targetNodes[0].props['data-sb-als-target'], 'r4c3')
+  const targetDigits = pick('data-sb-als-target-digit')
+  assert.equal(targetDigits.length, 2)
+  assert.ok(targetDigits.every((node) => node.props['data-sb-als-target-state'] === 'ghost'), 'removed target digits render as ghosts')
+  assert.deepEqual(targetDigits.map((node) => node.props['data-sb-als-target-digit']).sort(), ['7', '8'])
+  assert.deepEqual(pick('data-sb-als-target-ghost').map((node) => node.props['data-sb-als-target-ghost']).sort(), ['7', '8'], 'ghost 7/8 drawn in place')
+  assert.equal(pick('data-sb-als-target-strike').length, 2, 'ghost digits are struck through')
+  assert.equal(pick('data-sb-als-target-glyph').length, 0, 'no present-state glyph when already removed')
+  // Before applying the elimination the same notation marks the target digits as present + struck red.
+  const presentModel = T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { candidates: Object.assign({}, alsFixture.candidates, { r4c3: [5, 7, 8, 9] }) })))
+  const presentNodes = walk(T.renderBoardSvg(T.editorToModel(presentModel, T.createEditorState(presentModel)), { theme: T.LIGHT_THEME }))
+  const presentDigits = presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-digit'))
+  assert.equal(presentDigits.length, 2)
+  assert.ok(presentDigits.every((node) => node.props['data-sb-als-target-state'] === 'present'), 'unremoved target digits render as present + struck')
+  assert.deepEqual(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-glyph')).map((node) => node.props['data-sb-als-target-glyph']).sort(), ['7', '8'], 'red target glyphs redrawn over the candidates')
+  assert.equal(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-ghost')).length, 0)
+  assert.equal(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-strike')).length, 2)
+  // No notation → no ALS nodes; dark theme uses the brightened A/B/C colours.
+  const noAlsNodes = walk(T.renderBoardSvg(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: undefined })))))
+  assert.equal(noAlsNodes.filter((node) => hasAttr(node, 'data-sb-als-group') || hasAttr(node, 'data-sb-als-rc') || hasAttr(node, 'data-sb-als-z') || hasAttr(node, 'data-sb-als-target')).length, 0, 'no ALS marks without the layer')
+  const darkNodes = walk(T.renderBoardSvg(alsDisplay, { theme: T.DARK_THEME }))
+  const darkLabel = darkNodes.find((node) => node.props && node.props['data-sb-als-group-label'] === 'A')
+  assert.equal(darkLabel.props.fill, '#93c5fd', 'dark theme uses the brightened A colour')
+  const lightLabel = groupLabels.find((node) => node.props['data-sb-als-group-label'] === 'A')
+  assert.equal(lightLabel.props.fill, '#1d4ed8', 'light theme A colour')
+}
+{
+  // Legend: groups + digits, X/Y with occurrence cells, Z, target eliminations, and the contradiction.
+  const alsEd = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsEd)
+  const legend = T.renderAlsLegend(alsEd.als, T.LIGHT_THEME, alsDisplay)
+  assert.ok(legend, 'legend rendered when als exists')
+  const legendText = textOf(legend)
+  for (const needle of ['ALS XY-Wing', 'r4c1468 {12578}', 'r135689c3 {2356789}', 'r2c124789 {2345679}', 'X=5', 'r4c4 ↔ r2c4', 'Y=9', 'r1c3 ↔ r2c2', 'Z=7,8', '删 r4c3:7、r4c3:8', '矛盾']) {
+    assert.ok(legendText.includes(needle), 'legend mentions ' + JSON.stringify(needle) + ', got ' + legendText.slice(0, 300))
+  }
+  const legendNodes = walk(legend)
+  assert.deepEqual(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-group')).map((node) => node.props['data-sb-als-legend-group']), ['A', 'B', 'C'])
+  assert.deepEqual(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-rc')).map((node) => node.props['data-sb-als-legend-rc']), ['X', 'Y'])
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-z')).length, 1)
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-target')).length, 1)
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-why')).length, 1)
+  assert.ok(/若 r4c3 的 Z 为真.*A 必含 X（5）.*B 必含 Y（9）.*C 同时缺 X、Y/.test(legendText), 'legend spells out the ALS contradiction')
+  assert.equal(T.renderAlsLegend([], T.LIGHT_THEME, alsDisplay), null, 'no legend without als')
+}
+
 // ---- Host half -------------------------------------------------------------
 const host = await import('../index.js')
 const routes = []

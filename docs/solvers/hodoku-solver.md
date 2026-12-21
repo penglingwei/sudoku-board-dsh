@@ -91,6 +91,7 @@
   - `eliminations = [r4c3:7, r4c3:8]`；`placements = []`；`chainAnz = 0`（无链式步骤，`toString(2)` 一行）。
   - `toString(2)`（= harness 的 `explanation`）：
     `Almost Locked Set XY-Wing: A=r4c1468 {12578}, B=r135689c3 {2356789}, C=r2c124789 {2345679}, X,Y=5,9, Z=7,8 => r4c3<>7, r4c3<>8`
+  - **结构化 `als` 记号**（2026-12-21 晚新增；`HodokuNext.alsNotation`）：`groups.A/B/C` 来自 `getAlses()`（添加顺序 a,b,c），`rc` 从 `getEndoFins()` 反推（`endoFins` 是 RC 数字在两侧组的全部出现；HoDoKu 的 ALS XY-Wing 步骤不写 `restrictedCommons`；只在 A/C 出现→X，只在 B/C 出现→Y），`z` = `getFins()` 的不同数字，`targets` = `getCandidatesToDelete()` 按格归并；`r4c4:5 ↔ r2c4:5` 同列互见、`r1c3:9 ↔ r2c2:9` 同宫互见（`X=5` 连 A–C、`Y=9` 连 B–C）。双 RC 连接/缺 X/Y/无 fins 等不可表达情形输出 `{"supported":false,"reason":…}`。`next-step.mjs --json` 带 `als`；`--text` 多一行 `als-notation: …`；`candidates.mjs` 人读输出也带 `ALS notation:` 行。映射/记号规范见 [`als-notation.md`](als-notation.md)。
   - 三个 ALS（按**你的 user 候选**逐格并集核对，与 HoDoKu 输出一致）：
     - `A = r4c1,r4c4,r4c6,r4c8`（4 格）：r4c1{2,7,8} ∪ r4c4{2,5} ∪ r4c6{1,7} ∪ r4c8{1,8} = **{1,2,5,7,8}**（5 候选，N+1）✓
     - `B = r1c3,r3c3,r5c3,r6c3,r8c3,r9c3`（6 格）：{2,6,8,9}∪{3,6,7,8}∪{3,7}∪{2,5,6,8}∪{2,3,5,8}∪{2,3} = **{2,3,5,6,7,8,9}**（7 候选，N+1）✓
@@ -135,7 +136,7 @@
 - **默认配置**：harness 用 `Options.resetAll()`（默认 `solverSteps`、默认启用/禁用）；用户若在 GUI 改过技巧开关/难度阈值/训练模式，命中会变。`getHint` 只返回**一条** next step；不输出 solution path/后续步骤（避免剧透完整解）。
 - **不验证盘面合法性**：`Sudoku2.setSudoku`/`delCandidate` 假定输入 values/candidates 合法；本盘面 `checkSudoku()=true`、候选含真解（`status=VALID`）。错误输入行为未覆盖（HoDoKu 的校验/状态 API 未包装进 harness）。
 - **未在 HoDoKu GUI 里逐点击验证**：harness 直接调用 `getHint`（与 GUI「提示」按钮同一入口 `SudokuSolver.getHint`）；`indices/values` 语义按 `type.isSingle()`/Verity 过滤，属实现级判断（对 lock/fish 等已在 `out260` 探针核对过不是落子）。
-- **ALS XY-Wing 的「X,Y / Z」解释**：报告只引用 HoDoKu 自己的 `toString(2)` 与集合；不额外展开其 ALS 逻辑（避免误述）；删数 `r4c3:7`/`r4c3:8` 已用本地反证搜索独立确认。
+- **ALS XY-Wing 的「X,Y / Z」解释**：`toString(2)` 只给 `X,Y=5,9` 不区分哪条连 A–C / B–C；harness 按 `endoFins` 单元格归属确定 `X=5 (A–C)`、`Y=9 (B–C)`（`als-notation.md` §2.3）。删数 `r4c3:7`/`r4c3:8` 已用本地反证搜索独立确认。记号只覆盖单 RC 的 ALS XY-Wing；双 RC/ALS-XZ/ALS Chain 等留给后续（`supported:false`）。
 - **只支持 classic 9×9**；不支持 chaos（MaEw）的未知区域/颜色/和值。
 - `vendor/HoDoKu.jar` 是 GPL 开源二进制（HoDoKu），仅本机工具用途；若要公开分发请遵循其许可。`build/` 为生成物不入 git；首次运行需本机有 JDK（`javac`/`java`）。
 
@@ -158,6 +159,6 @@ node scripts/solvers/hodoku/next-step.mjs --state /path/to/state.json --mode use
 ```
 
 - `next-step.mjs`：读 state → 拼 81 位 `values`（givens+values 合并）→ `user` 模式把「全量合法候选 − state.candidates」列为 `--dels`（无候选标记的格不删）→ `java ... HodokuNext --values <81> --mode user|full --dels <...>` → 解析 JSON、补 `engine/mode/state` → 输出。
-- `java/HodokuNext.java`：`Options.resetAll()`；`Sudoku2.setSudoku(values)`；user 模式逐条 `delCandidate`；`SudokuSolver.setSudoku(s)`；`SolutionStep st = solver.getHint(s, false)`；输出 `technique/techniqueKey/difficulty/difficultyLevel/eliminations/placements/chain/explanation`。`placements` 仅 `isSingle()`/Verity/Full House 时取 `indices/values`（Locked Candidates 的 `indices/values` 是定义域，不是落子）；`chain` 对 `getChains()` 长度做保护（某些技巧 `chainAnz` 与 list 长度不一致）。
+- `java/HodokuNext.java`：`Options.resetAll()`；`Sudoku2.setSudoku(values)`；user 模式逐条 `delCandidate`；`SudokuSolver.setSudoku(s)`；`SolutionStep st = solver.getHint(s, false)`；输出 `technique/techniqueKey/difficulty/difficultyLevel/eliminations/placements/chain/als/explanation`。`placements` 仅 `isSingle()`/Verity/Full House 时取 `indices/values`（Locked Candidates 的 `indices/values` 是定义域，不是落子）；`chain` 对 `getChains()` 长度做保护（某些技巧 `chainAnz` 与 list 长度不一致）；`als` 仅 `ALS_XY_WING` 步骤计算（`alsNotation`：`getAlses()`/`getEndoFins()`/`getFins()`/`getCandidatesToDelete()` → A/B/C、X/Y、Z、targets；其它技巧为 `null`）。
 - 依赖：`vendor/HoDoKu.jar`（已随仓库；可用 `HODOKU_JAR` 覆盖）、JDK（`JAVA_HOME`/`JAVA_BIN`/`JAVAC_BIN`/`/opt/homebrew/opt/openjdk@21/bin` 等；本机 PATH 上的 `java` 是坏 stub）。
 - 自测：`candidates.mjs --ref 71064506 --mode user --engines hodoku` 与 `--mode full` 应分别输出 ALS XY-Wing（`r4c3:7,r4c3:8`）与 LC1（`r2c1:7`）；另 `369e2254`（旧快照）应命中 Naked/Hidden Single 一类（可作第二 case）。

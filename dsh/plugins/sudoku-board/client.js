@@ -59,6 +59,24 @@ window.__ModuleLoader__.load({
       yellow: ['#a16207', '#fde047'], red: ['#b91c1c', '#fca5a5'], purple: ['#7e22ce', '#d8b4fe'], grey: ['#475569', '#cbd5e1'], lime: ['#4d7c0f', '#bef264'],
     }
     const CAND_COLOR_CN = { blue: '蓝', magenta: '品红', green: '绿', orange: '橙', yellow: '黄', red: '红', purple: '紫', grey: '灰', lime: '青柠' }
+
+    /**
+     * ALS XY-Wing notation (`als` annotation layer). A notation describes three ALS
+     * groups A/B/C, two restricted commons X/Y (X between A–C, Y between B–C), the
+     * eliminated digits Z (common to A & B) and the target cell(s)/digits. It is a
+     * pure annotation: never changes `stateId`, saved in snapshots/current-card/live.
+     * Colours: A blue, B green, C purple, RC amber/gold, Z/target red.
+     */
+    const ALS_STYLE = {
+      A: ['#1d4ed8', '#93c5fd'],
+      B: ['#15803d', '#86efac'],
+      C: ['#7e22ce', '#d8b4fe'],
+      rc: ['#b45309', '#fbbf24'],
+      z: ['#b91c1c', '#fca5a5'],
+      target: ['#dc2626', '#f87171'],
+    }
+    const ALS_GROUP_IDS = ['A', 'B', 'C']
+    const ALS_MAX_NOTATIONS = 4
     /**
      * Sticky-board tuning: the latest card pins its board only once at least
      * 80% of the board has scrolled above the scrollport top ("遮住 80% 再弹出"),
@@ -724,6 +742,112 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    /** A role colour for the ALS notation layer (light/dark variants). */
+    function alsRoleColor(role, dark) {
+      const pair = ALS_STYLE[role] || ALS_STYLE.target
+      return pair[dark ? 1 : 0]
+    }
+
+    /** Row-major unique valid cell names. */
+    function alsSortedCells(raw) {
+      return [...new Set((Array.isArray(raw) ? raw : []).filter(cellFromKey))].sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+    }
+
+    /** Unique valid digits 1..9, ascending. */
+    function alsSortedDigits(raw) {
+      return [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 9))].sort((a, b) => a - b)
+    }
+
+    /**
+     * Compact cell list in the HoDoKu style: same row -> `r4c1468` (r4c1,r4c4,r4c6,r4c8);
+     * same column -> `r135689c3`; otherwise a comma-separated `rNcM` list.
+     */
+    function compactCells(cells) {
+      const list = alsSortedCells(cells)
+      if (list.length === 0) return ''
+      const parsed = list.map((cell) => { const m = /^r([1-9])c([1-9])$/.exec(cell); return m ? { r: m[1], c: m[2] } : null })
+      if (parsed.every((p) => p && p.r === parsed[0].r)) return 'r' + parsed[0].r + 'c' + parsed.map((p) => p.c).join('')
+      if (parsed.every((p) => p && p.c === parsed[0].c)) return 'r' + parsed.map((p) => p.r).join('') + 'c' + parsed[0].c
+      return list.join(',')
+    }
+
+    /** Normalise/validate the `als` annotation layer (tolerant: invalid notations are dropped). */
+    function normalizeEditorAls(raw) {
+      const list = Array.isArray(raw) ? raw : (isPlainObject(raw) ? [raw] : [])
+      const out = []
+      for (const item of list) {
+        if (out.length >= ALS_MAX_NOTATIONS) break
+        if (!isPlainObject(item) || (item.type !== undefined && item.type !== 'als-xy-wing')) continue
+        const groupsRaw = item.groups
+        if (!isPlainObject(groupsRaw)) continue
+        const groups = {}
+        let ok = true
+        for (const gid of ALS_GROUP_IDS) {
+          const g = groupsRaw[gid]
+          if (!isPlainObject(g)) { ok = false; break }
+          const cells = alsSortedCells(g.cells)
+          const digits = alsSortedDigits(g.digits)
+          // an ALS has N cells and N+1 candidates
+          if (cells.length === 0 || digits.length !== cells.length + 1) { ok = false; break }
+          groups[gid] = { cells, digits }
+        }
+        if (!ok) continue
+        const used = new Set()
+        let overlap = false
+        for (const gid of ALS_GROUP_IDS) for (const cell of groups[gid].cells) { if (used.has(cell)) overlap = true; used.add(cell) }
+        if (overlap) continue
+        const rc = []
+        for (const r of (Array.isArray(item.rc) ? item.rc : [])) {
+          if (!isPlainObject(r)) continue
+          const id = String(r.id || '')
+          if (id !== 'X' && id !== 'Y') continue
+          const digit = Number(r.digit)
+          if (!Number.isInteger(digit) || digit < 1 || digit > 9) continue
+          const wing = id === 'X' ? 'A' : 'B'
+          const between = Array.isArray(r.between) && r.between.length === 2 ? r.between.map(String).sort().join('') : wing + 'C'
+          if (between !== wing + 'C') continue
+          if (!groups[wing].digits.includes(digit) || !groups.C.digits.includes(digit)) continue
+          rc.push({ id, digit, between: [wing, 'C'] })
+        }
+        rc.sort((a, b) => (a.id === b.id ? 0 : a.id === 'X' ? -1 : 1))
+        if (rc.length !== 2 || rc[0].id !== 'X' || rc[1].id !== 'Y' || rc[0].digit === rc[1].digit) continue
+        const z = alsSortedDigits(item.z)
+        if (z.length === 0) continue
+        if (z.some((d) => !groups.A.digits.includes(d) || !groups.B.digits.includes(d) || d === rc[0].digit || d === rc[1].digit)) continue
+        const targetMap = new Map()
+        for (const t of (Array.isArray(item.targets) ? item.targets : [])) {
+          if (!isPlainObject(t) || !cellFromKey(t.cell) || used.has(t.cell)) continue
+          const digits = alsSortedDigits(t.digits)
+          if (digits.length === 0 || digits.some((d) => !z.includes(d))) continue
+          const merged = targetMap.has(t.cell) ? [...new Set([...targetMap.get(t.cell), ...digits])].sort((a, b) => a - b) : digits
+          targetMap.set(t.cell, merged)
+        }
+        const targets = [...targetMap.entries()].map(([cell, digits]) => ({ cell, digits })).sort((a, b) => cellIndexOf(a.cell) - cellIndexOf(b.cell))
+        if (targets.length === 0) continue
+        out.push({ type: 'als-xy-wing', groups, rc, z, targets })
+      }
+      return out
+    }
+
+    function cloneAls(list) {
+      return JSON.parse(JSON.stringify(normalizeEditorAls(list)))
+    }
+
+    /** Cells of one ALS group that currently carry `digit` as a candidate (for RC / Z marks + legend). */
+    function alsOccurrenceCells(notation, groupId, digit, model) {
+      const grp = notation && notation.groups ? notation.groups[groupId] : null
+      if (!grp) return []
+      const cands = model && model.candidates && typeof model.candidates.get === 'function' ? model.candidates : null
+      return grp.cells.filter((cell) => cands && cands.has(cell) && cands.get(cell).includes(digit))
+    }
+
+    /** Flat target elimination pairs `[{cell,digit}]` for a notation. */
+    function alsEliminationPairs(notation) {
+      const out = []
+      for (const t of (notation && Array.isArray(notation.targets) ? notation.targets : [])) for (const d of t.digits || []) out.push({ cell: t.cell, digit: d })
+      return out
+    }
+
     function countCandColors(map) {
       let count = 0
       if (!isPlainObject(map)) return 0
@@ -1274,7 +1398,8 @@ window.__ModuleLoader__.load({
       }).sort()
       const colors = Object.keys(editor.candColors || {}).sort().map((cell) => [cell, Object.keys(editor.candColors[cell]).sort().map((digit) => [digit, editor.candColors[cell][digit]])])
       const nets = Object.keys(normalizeTwoNets(editor.twoNets)).sort().map((id) => [id, normalizeTwoNets(editor.twoNets)[id]])
-      return JSON.stringify({ links, colors, nets })
+      const als = normalizeEditorAls(editor.als)
+      return JSON.stringify({ links, colors, nets, als })
     }
 
     /**
@@ -1517,6 +1642,8 @@ window.__ModuleLoader__.load({
       // `twoNets` is optional: absent means "legacy card" (BoardCard may migrate an old
       // blue/orange strong network into the new 双色 tool); explicit {} means no networks.
       const twoNets = raw.twoNets !== undefined ? normalizeTwoNets(raw.twoNets) : undefined
+      // ALS XY-Wing notation layer: annotation only (never changes stateId).
+      const als = normalizeEditorAls(raw.als)
 
       // The tag identifies one board snapshot: lock in everything that changes
       // what the card shows (puzzle id, marks, fills, edges, frames, clues).
@@ -1531,7 +1658,7 @@ window.__ModuleLoader__.load({
         id, variant, givens, status: computed.resolvedStatus, statusInput: status,
         state: computed.state,
         title, subtitle, alt, width, fills, values, candidates, borders, borderColor,
-        fillLabels, colorOptions, edgeKeys, links, candColors,
+        fillLabels, colorOptions, edgeKeys, links, candColors, als,
         ...(twoNets !== undefined ? { twoNets } : {}),
         frames, clues, legend, notes,
       }
@@ -1556,7 +1683,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors), twoNets: cloneTwoNets(model.twoNets) }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors), twoNets: cloneTwoNets(model.twoNets), als: cloneAls(model.als) }
     }
 
     function cellIndexOf(cell) {
@@ -1644,6 +1771,7 @@ window.__ModuleLoader__.load({
       if (editor.links) next.links = editor.links
       if (editor.candColors) next.candColors = editor.candColors
       if (editor.twoNets) next.twoNets = editor.twoNets
+      if (editor.als) next.als = editor.als
       if (editor.variant) next.variant = editor.variant
       const digit = Number(action.digit)
       const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
@@ -1764,6 +1892,7 @@ window.__ModuleLoader__.load({
         fillLabels: editor.fills.slice(),
         candColors: cloneCandColors(editor.candColors),
         twoNets: cloneTwoNets(editor.twoNets),
+        als: cloneAls(editor.als),
       })
     }
 
@@ -1785,6 +1914,7 @@ window.__ModuleLoader__.load({
         links: initial.links.slice(),
         candColors: cloneCandColors(initial.candColors),
         twoNets: cloneTwoNets(initial.twoNets),
+        als: cloneAls(initial.als),
         variant: baseModel.variant || '',
       }
       if (isPlainObject(candidate.values)) {
@@ -1831,6 +1961,7 @@ window.__ModuleLoader__.load({
       out.links = candidate.links !== undefined ? normalizeEditorLinks(candidate.links) : initial.links.slice()
       out.candColors = candidate.candColors !== undefined ? normalizeCandColors(candidate.candColors, new Set(baseModel.colorOptions.map((option) => option.name))) : cloneCandColors(initial.candColors)
       out.twoNets = candidate.twoNets !== undefined ? normalizeTwoNets(candidate.twoNets) : cloneTwoNets(initial.twoNets)
+      out.als = candidate.als !== undefined ? normalizeEditorAls(candidate.als) : cloneAls(initial.als)
       // Locked givens always win over stale/tampered drafts.
       Object.keys(out.givens).forEach((cell) => {
         out.values[cell] = out.givens[cell]
@@ -1943,7 +2074,9 @@ window.__ModuleLoader__.load({
       if (countCandColors(candColors) > 0) snapshot.candColors = candColors
       const twoNets = cloneTwoNets(editor.twoNets)
       if (Object.keys(twoNets).length > 0) snapshot.twoNets = twoNets
-      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors, twoNets: baseModel.twoNets })
+      const als = cloneAls(editor.als)
+      if (als.length > 0) snapshot.als = als
+      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors, twoNets: baseModel.twoNets, als: baseModel.als })
       if (snapshot.edited === false && annotationsSignature(editor) !== baseAnnot) snapshot.edited = true
       return snapshot
     }
@@ -2116,6 +2249,46 @@ window.__ModuleLoader__.load({
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
       const framed = new Set()
       model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
+
+      // ALS XY-Wing notation (`als`) — background part: group cell tint, rounded outline
+      // and big translucent A/B/C watermark. Drawn before the candidate digits so the
+      // numbers stay readable on top; pure annotation (no cell fill / state hash change).
+      const alsList = Array.isArray(model.als) ? model.als : []
+      const alsCandPoint = (cell, digit) => {
+        const pos = cellXY(cell)
+        if (!pos) return null
+        const tight = framed.has(cell)
+        const inset = tight ? 9 : 0
+        const box = CELL - 2 * inset
+        const d = Number(digit)
+        return { x: x0 + pos.c * CELL + inset + (((d - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((d - 1) / 3) + 0.5) * (box / 3) }
+      }
+      const alsRoundRect = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'h' + (-(w - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'v' + (-(h - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'Z'
+      alsList.forEach((notation, ai) => {
+        if (!notation || !notation.groups) return
+        for (const gid of ALS_GROUP_IDS) {
+          const group = notation.groups[gid]
+          if (!group) continue
+          const color = alsRoleColor(gid, dark)
+          for (const cell of group.cells) {
+            if (!cellFromKey(cell) || model.values.has(cell)) continue
+            const pos = cellXY(cell)
+            if (!pos) continue
+            const gx = x0 + pos.c * CELL
+            const gy = y0 + pos.r * CELL
+            overlay.push(h('path', {
+              key: 'als:cell:' + ai + ':' + cell, 'data-sb-als-group': gid, 'data-sb-als-cell': cell, 'data-sb-als-notation': String(ai),
+              d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
+              fill: color, fillOpacity: dark ? 0.17 : 0.11, stroke: color, strokeWidth: 2.4, strokeLinejoin: 'round',
+            }))
+            overlay.push(h('text', {
+              key: 'als:letter:' + ai + ':' + cell, 'data-sb-als-group-label': gid, 'data-sb-als-cell': cell, 'data-sb-als-notation': String(ai),
+              x: gx + CELL / 2, y: gy + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 32, fontWeight: 900,
+              fill: color, opacity: dark ? 0.30 : 0.22, style: { pointerEvents: 'none', userSelect: 'none' },
+            }, gid))
+          }
+        }
+      })
       // Candidate colours = manual candColors + derived 双色 network overlay. Networks are
       // recomputed from the CURRENT candidates for every render (reactive), override
       // manual colours inside the network, and keep everything outside untouched.
@@ -2186,6 +2359,98 @@ window.__ModuleLoader__.load({
             }))
           }
         })
+      })
+
+
+      // ALS XY-Wing notation (`als`) — foreground part: RC candidate boxes + X/Y tags,
+      // Z candidate boxes + Z tags, target cell frame, and struck (or ghost) target digits.
+      alsList.forEach((notation, ai) => {
+        if (!notation || !notation.groups) return
+        const groups = notation.groups
+        const rcColor = alsRoleColor('rc', dark)
+        for (const rc of (Array.isArray(notation.rc) ? notation.rc : [])) {
+          for (const gid of (rc.between || [])) {
+            const group = groups[gid]
+            if (!group) continue
+            for (const cell of group.cells) {
+              const list = model.candidates.get(cell)
+              if (!list || !list.includes(rc.digit)) continue
+              const pt = alsCandPoint(cell, rc.digit)
+              if (!pt) continue
+              const cand = cell + ':' + String(rc.digit)
+              overlay.push(h('path', {
+                key: 'als:rc:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc': rc.id, 'data-sb-als-rc-candidate': cand, 'data-sb-als-rc-group': gid, 'data-sb-als-notation': String(ai),
+                d: alsRoundRect(pt.x - 11, pt.y - 11, 22, 22, 6), fill: rcColor, fillOpacity: dark ? 0.22 : 0.16, stroke: rcColor, strokeWidth: 2.3, strokeLinejoin: 'round',
+              }))
+              // solid gold X/Y badge overlapping the box's top-right corner: legible at card + sidebar sizes
+              overlay.push(h('path', {
+                key: 'als:rcbadge:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag': rc.id, 'data-sb-als-rc-candidate': cand, 'data-sb-als-notation': String(ai),
+                d: alsRoundRect(pt.x + 3.4, pt.y - 14.6, 11.6, 11.6, 3.6), fill: rcColor, stroke: theme.boardBg || '#ffffff', strokeWidth: 1.2,
+              }))
+              overlay.push(h('text', {
+                key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
+              }, rc.id))
+            }
+          }
+        }
+        const zColor = alsRoleColor('z', dark)
+        const zSet = new Set(Array.isArray(notation.z) ? notation.z : [])
+        for (const gid of ['A', 'B']) {
+          const group = groups[gid]
+          if (!group) continue
+          for (const cell of group.cells) {
+            const list = model.candidates.get(cell) || []
+            for (const digit of list) {
+              if (!zSet.has(digit)) continue
+              const pt = alsCandPoint(cell, digit)
+              if (!pt) continue
+              const cand = cell + ':' + String(digit)
+              overlay.push(h('path', {
+                key: 'als:z:' + ai + ':' + cand, 'data-sb-als-z': String(digit), 'data-sb-als-z-candidate': cand, 'data-sb-als-z-group': gid, 'data-sb-als-notation': String(ai),
+                d: alsRoundRect(pt.x - 10, pt.y - 10, 20, 20, 5.2), fill: zColor, fillOpacity: dark ? 0.24 : 0.13, stroke: zColor, strokeWidth: 2.2, strokeLinejoin: 'round',
+              }))
+            }
+          }
+        }
+        const targetColor = alsRoleColor('target', dark)
+        for (const target of (Array.isArray(notation.targets) ? notation.targets : [])) {
+          const pos = cellXY(target.cell)
+          if (!pos) continue
+          const gx = x0 + pos.c * CELL
+          const gy = y0 + pos.r * CELL
+          overlay.push(h('path', {
+            key: 'als:target:' + ai + ':' + target.cell, 'data-sb-als-target': target.cell, 'data-sb-als-notation': String(ai),
+            d: alsRoundRect(gx + 2, gy + 2, CELL - 4, CELL - 4, 8), fill: targetColor, fillOpacity: dark ? 0.14 : 0.07, stroke: targetColor, strokeWidth: 3, strokeLinejoin: 'round',
+          }))
+          for (const digit of (target.digits || [])) {
+            const pt = alsCandPoint(target.cell, digit)
+            if (!pt) continue
+            const list = model.candidates.get(target.cell) || []
+            const present = list.includes(digit)
+            const outerKey = 'als:targetdigit:' + ai + ':' + target.cell + ':' + digit
+            overlay.push(h('path', {
+              key: outerKey, 'data-sb-als-target-digit': String(digit), 'data-sb-als-target-state': present ? 'present' : 'ghost', 'data-sb-als-target-cell': target.cell, 'data-sb-als-notation': String(ai),
+              d: alsRoundRect(pt.x - 10, pt.y - 10, 20, 20, 5.2),
+              fill: targetColor, fillOpacity: present ? (dark ? 0.30 : 0.22) : (dark ? 0.10 : 0.06), stroke: targetColor, strokeWidth: present ? 2.6 : 2.1,
+              strokeDasharray: present ? undefined : '3.5 2.5', strokeLinejoin: 'round',
+            }))
+            if (present) {
+              overlay.push(h('text', {
+                key: 'als:targetglyph:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-glyph': String(digit), x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central',
+                fontSize: 16, fontWeight: 900, fill: targetColor, style: { pointerEvents: 'none', userSelect: 'none' },
+              }, String(digit)))
+            } else {
+              overlay.push(h('text', {
+                key: 'als:targetghost:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-ghost': String(digit), x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central',
+                fontSize: 15, fontWeight: 800, fill: targetColor, opacity: dark ? 0.78 : 0.68, style: { pointerEvents: 'none', userSelect: 'none' },
+              }, String(digit)))
+            }
+            overlay.push(h('line', {
+              key: 'als:targetstrike:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-strike': target.cell + ':' + digit,
+              x1: pt.x - 5.8, y1: pt.y - 5.8, x2: pt.x + 5.8, y2: pt.y + 5.8, stroke: targetColor, strokeWidth: present ? 2.6 : 2.2, strokeLinecap: 'round', opacity: present ? 0.95 : 0.72,
+            }))
+          }
+        }
       })
 
       // Candidate links: strong = solid blue thick; weak = dashed orange. Endpoints can be
@@ -2309,6 +2574,63 @@ window.__ModuleLoader__.load({
       else if (item.kind === 'line') swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 18px', width: '18px', height: '14px' }, box) }, h('span', { style: { width: '12px', height: '0', borderTop: '4px solid ' + strongForTheme(item.color, dark), display: 'block' } }))
       else swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 16px', width: '16px', height: '16px' }, box) }, h('span', { style: { width: '10px', height: '10px', borderRadius: '2px', border: '2.5px solid ' + strongForTheme(item.color, dark), display: 'block', boxSizing: 'border-box' } }))
       return h('span', { key: 'legend:' + index, style: { display: 'inline-flex', alignItems: 'center', gap: '7px', maxWidth: '100%' } }, swatch, h('span', { style: { overflowWrap: 'anywhere' } }, item.label))
+    }
+
+    /**
+     * ALS XY-Wing notation legend (under the board). Reads like the HoDoKu step,
+     * but with the on-board symbols spelled out:
+     *   A/B/C = the three ALS (cells + candidate set); X/Y = restricted commons
+     *   (X A–C, Y B–C); Z = common candidates of A∩B; target(s) = cells seeing all
+     *   Z in A/B → eliminate. Rows carry data-sb-als-legend-* hooks for tests.
+     */
+    function renderAlsLegend(als, theme, model) {
+      const list = Array.isArray(als) ? als : []
+      if (list.length === 0) return null
+      const dark = Boolean(theme && theme.dark)
+      const box = (color) => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', flex: '0 0 18px', borderRadius: '5px', background: color, color: '#ffffff', fontSize: '11px', fontWeight: 900, lineHeight: 1 })
+      const chipText = { overflowWrap: 'anywhere' }
+      const rows = []
+      list.forEach((n, ai) => {
+        if (!n || !n.groups) return
+        const groupChips = ALS_GROUP_IDS.map((gid) => {
+          const g = n.groups[gid]
+          if (!g) return null
+          const color = alsRoleColor(gid, dark)
+          return h('span', { key: 'alsg:' + ai + ':' + gid, 'data-sb-als-legend-group': gid, style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+            h('span', { style: box(color) }, gid),
+            h('span', { style: chipText }, h('b', null, gid + ' '), compactCells(g.cells) + ' {' + g.digits.join('') + '}'))
+        })
+        rows.push(h('div', { key: 'alsgrow:' + ai, 'data-sb-als-legend-row': 'groups', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 12px' } },
+          h('span', { 'data-sb-als-legend-title': '', style: { fontWeight: 800, color: TEXT_PRIMARY, letterSpacing: '0.01em' } }, 'ALS XY-Wing'),
+          ...groupChips))
+        const rcChips = (n.rc || []).map((rc) => {
+          const wing = rc.id === 'X' ? 'A' : 'B'
+          const color = alsRoleColor('rc', dark)
+          const occA = alsOccurrenceCells(n, wing, rc.digit, model)
+          const occC = alsOccurrenceCells(n, 'C', rc.digit, model)
+          return h('span', { key: 'alsrc:' + ai + ':' + rc.id, 'data-sb-als-legend-rc': rc.id, style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+            h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + color, color, boxSizing: 'border-box' }) }, rc.id),
+            h('span', { style: chipText }, h('b', null, rc.id + '=' + String(rc.digit)), ' ' + wing + '–C 受限公共候选（' + occA.join(',') + ' ↔ ' + occC.join(',') + '）'))
+        })
+        const zColor = alsRoleColor('z', dark)
+        const targetColor = alsRoleColor('target', dark)
+        const targetCells = (n.targets || []).map((t) => t.cell)
+        const zChip = h('span', { key: 'alsz:' + ai, 'data-sb-als-legend-z': '', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+          h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + zColor, color: zColor, boxSizing: 'border-box' }) }, 'Z'),
+          h('span', { style: chipText }, h('b', null, 'Z=' + (n.z || []).join(',')), ' 红框 · A∩B 公共候选（' + targetCells.join('、') + ' 看见 A/B 中全部 Z）'))
+        const elims = alsEliminationPairs(n).map((e) => e.cell + ':' + String(e.digit))
+        const targetChip = h('span', { key: 'alst:' + ai, 'data-sb-als-legend-target': '', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+          h('span', { style: Object.assign(box(targetColor), { width: 'auto', padding: '0 6px', flex: '0 0 auto' }) }, '⇒'),
+          h('span', { style: chipText }, h('b', null, '删 ' + elims.join('、'))))
+        rows.push(h('div', { key: 'alsrow:' + ai, 'data-sb-als-legend-row': 'links', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 12px' } }, ...rcChips, zChip, targetChip))
+        const xd = (n.rc || []).find((r) => r.id === 'X')
+        const yd = (n.rc || []).find((r) => r.id === 'Y')
+        const xdTxt = xd ? String(xd.digit) : 'X'
+        const ydTxt = yd ? String(yd.digit) : 'Y'
+        rows.push(h('div', { key: 'alswhy:' + ai, 'data-sb-als-legend-why': '', style: { fontSize: '11.5px', opacity: 0.92 } },
+          '若 ' + (targetCells.join('、') || '目标格') + ' 的 Z 为真 ⇒ Z 不在 A、B ⇒ A 必含 X（' + xdTxt + '）、B 必含 Y（' + ydTxt + '）⇒ C 同时缺 X、Y（ALS 只能缺 1 个候选）⇒ 矛盾'))
+      })
+      return h('div', { key: 'als-legend', 'data-sb-als-legend': '', style: { marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', lineHeight: 1.5, color: TEXT_SECONDARY, flex: '0 0 auto' } }, ...rows)
     }
 
     /** Tag action (记录/分析/提示): saves a snapshot, inserts `@id#stateId:purpose` into the composer (falls back to plain text). */
@@ -4084,6 +4406,7 @@ window.__ModuleLoader__.load({
       }) : null
       const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
       const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map((item, index) => renderLegendItem(item, index, theme))) : null
+      const alsLegend = renderAlsLegend(editor.als, theme, displayModel)
       const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
@@ -4096,7 +4419,7 @@ window.__ModuleLoader__.load({
           color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
           boxShadow: focused ? 'var(--sb-card-focus-shadow)' : 'var(--sb-card-shadow)',
         }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
-      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, legend, notes)
+      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, alsLegend, legend, notes)
 
       let pinned = null
       if (pin) {
@@ -4413,6 +4736,7 @@ window.__ModuleLoader__.load({
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, renderAlsLegend,
         strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }

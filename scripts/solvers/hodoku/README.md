@@ -29,6 +29,12 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --engines hodoku
   "eliminations": [{"cell": "r4c3", "digit": 7}, {"cell": "r4c3", "digit": 8}],
   "placements": [],
   "chain": {"chainAnz": 0, "chainLength": 0, "chains": [], "text": "Almost Locked Set XY-Wing: ..."},
+  "als": {
+    "type": "als-xy-wing",
+    "groups": {"A": {"cells": ["r4c1","r4c4","r4c6","r4c8"], "digits": [1,2,5,7,8]}, "B": {"cells": ["r1c3","r3c3","r5c3","r6c3","r8c3","r9c3"], "digits": [2,3,5,6,7,8,9]}, "C": {"cells": ["r2c1","r2c2","r2c4","r2c7","r2c8","r2c9"], "digits": [2,3,4,5,6,7,9]}},
+    "rc": [{"id": "X", "digit": 5, "between": ["A","C"]}, {"id": "Y", "digit": 9, "between": ["B","C"]}],
+    "z": [7,8], "targets": [{"cell": "r4c3", "digits": [7,8]}]
+  },
   "explanation": "Almost Locked Set XY-Wing: A=r4c1468 {12578}, ... => r4c3<>7, r4c3<>8",
   "state": {"valuesText": "...", "delsCount": 24}
 }
@@ -38,7 +44,8 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --engines hodoku
 - `eliminations`：`getCandidatesToDelete()`（`Candidate.index/value` → `rNcM`）。
 - `placements`：仅当 `type.isSingle()` 或 Forcing Chain/Net **Verity** 等真正落子步时取 `getIndices()/getValues()`（Locked Candidates 等技巧的 `indices/values` 是定义域，不是落子，已过滤）。
 - `chain`：`getChainAnz()/getChainLength()`、逐条 `getForcingChainString`（`getChains()` 长度做了保护）、`toString(2)`。
-- `--text`：人读摘要；`--json`（默认）：上面 JSON。
+- `als`（2026-12-21 晚新增）：仅 `ALS_XY_WING` 步骤输出插件 `als` notation（`groups A/B/C` 来自 `getAlses()`；`rc` 的 X/Y 从 `getEndoFins()` 单元格归属反推——HoDoKu 的 ALS XY-Wing 步骤不写 `restrictedCommons`；`z` = `getFins()` 数字；`targets` = `getCandidatesToDelete()` 按格归并）；其它技巧为 `null`；双 RC/缺 X-Y/无 fins 等输出 `{"supported":false,"reason":"…"}`。映射/记号规范见 [`docs/solvers/als-notation.md`](../../../docs/solvers/als-notation.md)。`candidates.mjs` 会把它显示为 `ALS notation:` 行 / JSON `als` 字段。
+- `--text`：人读摘要（含 `als-notation:` 行）；`--json`（默认）：上面 JSON。
 
 ## 依赖 / 运行环境
 

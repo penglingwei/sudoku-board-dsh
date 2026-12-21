@@ -3878,6 +3878,222 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic pinned overlay', false, 'pinned flow threw', [err && err.message ? err.message : String(err)])
   }
 
+  // ---- ALS XY-Wing notation (`als`): A/B/C groups, RC X/Y badges, Z rings, target ghosts, legend ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const alsCard = JSON.parse(alsText)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 760)')
+    await sleep2(240)
+    const st = await readState('figure')
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-notation-760.png')))
+    const dom = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      const svg = figure ? figure.querySelector('[data-sb-svg]') : null;
+      if (!svg) return { error: 'no svg' };
+      const all = (sel) => Array.from(figure.querySelectorAll(sel));
+      const attr = (el, a) => el.getAttribute(a);
+      const txt = (el) => el ? el.textContent : '';
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const center = (el) => { const b = el.getBBox(); return [b.x + b.width / 2, b.y + b.height / 2] };
+      const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const cellEl = (cell) => svg.querySelector('[data-cell="' + cell + '"]');
+      const groupDev = all('[data-sb-als-group]').map((el) => dist(center(el), center(cellEl(attr(el, 'data-sb-als-cell')))));
+      const rcDev = all('[data-sb-als-rc]').map((el) => {
+        const cand = svg.querySelector('text[data-sb-candidate="' + attr(el, 'data-sb-als-rc-candidate') + '"]');
+        return cand ? dist(center(el), center(cand)) : 99;
+      });
+      const ghostDev = all('[data-sb-als-target-digit]').map((el) => {
+        const g = svg.querySelector('text[data-sb-als-target-ghost="' + attr(el, 'data-sb-als-target-digit') + '"]');
+        return g ? dist(center(el), center(g)) : 99;
+      });
+      const targetDev = (() => {
+        const el = svg.querySelector('[data-sb-als-target="r4c3"]');
+        return el ? dist(center(el), center(cellEl('r4c3'))) : 99;
+      })();
+      const targetDigits = all('[data-sb-als-target-digit]').map((el) => ({ digit: attr(el, 'data-sb-als-target-digit'), state: attr(el, 'data-sb-als-target-state') }));
+      const cands = all('text[data-sb-candidate]');
+      // group watermarks are painted before the candidate digits (so digits stay on top)
+      const overlays = Array.from(svg.querySelector('g[pointer-events="none"]').children);
+      const firstCandidate = overlays.findIndex((el) => el.hasAttribute('data-sb-candidate'));
+      const lastLetter = overlays.reduce((last, el, i) => el.hasAttribute('data-sb-als-group-label') ? i : last, -1);
+      const firstZ = overlays.findIndex((el) => el.hasAttribute('data-sb-als-z'));
+      return {
+        groups: all('[data-sb-als-group]').map((el) => attr(el, 'data-sb-als-group') + ':' + attr(el, 'data-sb-als-cell')),
+        labels: all('[data-sb-als-group-label]').map((el) => txt(el).trim() + ':' + attr(el, 'data-sb-als-cell')),
+        rc: all('[data-sb-als-rc]').map((el) => attr(el, 'data-sb-als-rc') + ':' + attr(el, 'data-sb-als-rc-candidate') + ':' + attr(el, 'data-sb-als-rc-group')),
+        rcBadges: all('[data-sb-als-rc-tag]').map((el) => attr(el, 'data-sb-als-rc-tag') + ':' + attr(el, 'data-sb-als-rc-candidate')),
+        z: all('[data-sb-als-z]').map((el) => attr(el, 'data-sb-als-z-candidate')),
+        target: all('[data-sb-als-target]').map((el) => attr(el, 'data-sb-als-target')),
+        targetDigits,
+        targetGhosts: all('[data-sb-als-target-ghost]').map((el) => txt(el).trim()),
+        targetStrikes: all('[data-sb-als-target-strike]').map((el) => attr(el, 'data-sb-als-target-strike')),
+        targetGlyphs: all('[data-sb-als-target-glyph]').length,
+        targetCands: cands.filter((el) => attr(el, 'data-sb-candidate').startsWith('r4c3:')).map((el) => attr(el, 'data-sb-candidate')),
+        legend: legend ? {
+          groupChips: all('[data-sb-als-legend-group]').map((el) => attr(el, 'data-sb-als-legend-group') + '=' + txt(el)),
+          rcChips: all('[data-sb-als-legend-rc]').map((el) => attr(el, 'data-sb-als-legend-rc') + '=' + txt(el)),
+          zChips: all('[data-sb-als-legend-z]').map((el) => txt(el)),
+          targetChips: all('[data-sb-als-legend-target]').map((el) => txt(el)),
+          why: all('[data-sb-als-legend-why]').map((el) => txt(el)),
+          height: Math.round(legend.getBoundingClientRect().height),
+        } : null,
+        groupDev: Math.max(...groupDev),
+        rcDev: Math.max(...rcDev),
+        ghostDev: Math.max(...ghostDev),
+        targetDev,
+        layerOrder: { firstCandidate, lastLetter, firstZ },
+        candCount: cands.length,
+        figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth),
+      };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure && !rendered.alert, 'ALS card renders: ' + JSON.stringify(rendered))
+    classicAssert(errs, st && st.tag === '@Mefr#dca55633', 'ALS card tag is @Mefr#dca55633, got ' + JSON.stringify(st && st.tag))
+    classicAssert(errs, st && st.idText === '编号 Mefr', 'classic meta id shown, got ' + JSON.stringify(st && st.idText))
+    classicAssert(errs, st && st.givens.length === 23 && st.values.length === 30, '23 givens + 7 user values = 30 placed, got ' + JSON.stringify(st && [st.givens.length, st.values.length]))
+    classicAssert(errs, st && st.candidates.length === 144, '144 candidate glyphs after removing r4c3:7,8 (146 → 144), got ' + JSON.stringify(st && st.candidates.length))
+    classicAssert(errs, st && Array.isArray(st.candidates) && st.candidates.filter((c) => c[0].startsWith('r4c3:')).map((c) => c[0]).join(',') === 'r4c3:5,r4c3:9', 'target cell keeps only 5,9', errs)
+    classicAssert(errs, dom && !dom.error, 'ALS DOM probe works: ' + (dom && dom.error))
+    if (dom && !dom.error) {
+      const wantA = ['r4c1', 'r4c4', 'r4c6', 'r4c8'].map((c) => 'A:' + c).sort()
+      const wantB = ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'].map((c) => 'B:' + c).sort()
+      const wantC = ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'].map((c) => 'C:' + c).sort()
+      classicAssert(errs, dom.groups.slice().sort().join('|') === [...wantA, ...wantB, ...wantC].sort().join('|'), '16 ALS group cells = A 4 + B 6 + C 6, got ' + JSON.stringify(dom.groups))
+      classicAssert(errs, dom.labels.length === 16 && dom.labels.every((x) => /^[ABC]:/.test(x)) && dom.labels.slice().sort().join('|') === [...wantA, ...wantB, ...wantC].sort().join('|'), 'each ALS cell has its A/B/C watermark letter, got ' + JSON.stringify(dom.labels))
+      classicAssert(errs, dom.rc.slice().sort().join('|') === ['X:r2c4:5:C', 'X:r4c4:5:A', 'Y:r1c3:9:B', 'Y:r2c2:9:C'].sort().join('|'), '4 RC occurrences: X at r4c4:5 (A) & r2c4:5 (C); Y at r1c3:9 (B) & r2c2:9 (C), got ' + JSON.stringify(dom.rc))
+      classicAssert(errs, dom.rcBadges.slice().sort().join('|') === ['X:r2c4:5', 'X:r4c4:5', 'Y:r1c3:9', 'Y:r2c2:9'].sort().join('|'), 'each RC occurrence carries a solid gold X/Y badge, got ' + JSON.stringify(dom.rcBadges))
+      const wantZ = ['r1c3:8', 'r3c3:7', 'r3c3:8', 'r4c1:7', 'r4c1:8', 'r4c6:7', 'r4c8:8', 'r5c3:7', 'r6c3:8', 'r8c3:8'].sort().join('|')
+      classicAssert(errs, dom.z.slice().sort().join('|') === wantZ, '10 Z rings = every 7/8 in A∪B, got ' + JSON.stringify(dom.z))
+      classicAssert(errs, dom.target.join(',') === 'r4c3' && dom.targetCands.join(',') === 'r4c3:5,r4c3:9', 'target frame on r4c3; its 7/8 candidates are gone', errs)
+      classicAssert(errs, dom.targetDigits.length === 2 && dom.targetDigits.every((d) => d.state === 'ghost') && dom.targetDigits.map((d) => d.digit).sort().join(',') === '7,8', 'ghost ×7 ×8 target marks (already eliminated), got ' + JSON.stringify(dom.targetDigits))
+      classicAssert(errs, dom.targetGhosts.sort().join(',') === '7,8' && dom.targetStrikes.sort().join(',') === 'r4c3:7,r4c3:8' && dom.targetGlyphs === 0, 'ghost 7/8 drawn in their candidate slots with a red strike, got ' + JSON.stringify({ ghosts: dom.targetGhosts, strikes: dom.targetStrikes, glyphs: dom.targetGlyphs }))
+      classicAssert(errs, dom.legend !== null, 'ALS legend is rendered under the board')
+      if (dom.legend) {
+        classicAssert(errs, dom.legend.groupChips.length === 3 && dom.legend.groupChips.every((x) => /^[ABC]=/.test(x)) && dom.legend.groupChips[0].includes('r4c1468 {12578}') && dom.legend.groupChips[1].includes('r135689c3 {2356789}') && dom.legend.groupChips[2].includes('r2c124789 {2345679}'), 'legend lists A/B/C cells + digit sets, got ' + JSON.stringify(dom.legend.groupChips))
+        classicAssert(errs, dom.legend.rcChips.length === 2 && /X=5/.test(dom.legend.rcChips[0]) && dom.legend.rcChips[0].includes('r4c4 ↔ r2c4') && /Y=9/.test(dom.legend.rcChips[1]) && dom.legend.rcChips[1].includes('r1c3 ↔ r2c2'), 'legend X=5 (r4c4↔r2c4) / Y=9 (r1c3↔r2c2), got ' + JSON.stringify(dom.legend.rcChips))
+        classicAssert(errs, dom.legend.zChips.length === 1 && /Z=7,8/.test(dom.legend.zChips[0]) && /红框/.test(dom.legend.zChips[0]) && /r4c3 看见 A\/B 中全部 Z/.test(dom.legend.zChips[0]), 'legend Z=7,8 red-box note, got ' + JSON.stringify(dom.legend.zChips))
+        classicAssert(errs, dom.legend.targetChips.length === 1 && /删 r4c3:7、r4c3:8/.test(dom.legend.targetChips[0]), 'legend target eliminations, got ' + JSON.stringify(dom.legend.targetChips))
+        classicAssert(errs, dom.legend.why.length === 1 && /A 必含 X（5）/.test(dom.legend.why[0]) && /B 必含 Y（9）/.test(dom.legend.why[0]) && /C 同时缺 X、Y/.test(dom.legend.why[0]) && /矛盾/.test(dom.legend.why[0]), 'legend spells out the ALS contradiction, got ' + JSON.stringify(dom.legend.why))
+        classicAssert(errs, dom.legend.height > 50 && dom.legend.height < 180, 'legend is compact (2 group rows + link row + why line), got ' + dom.legend.height + 'px')
+      }
+      classicAssert(errs, dom.groupDev < 1.5, 'group outlines are centred on their cells, max déviation ' + dom.groupDev.toFixed(2) + 'px')
+      classicAssert(errs, dom.rcDev < 1.5, 'RC rings are centred on their candidate glyphs, max deviation ' + dom.rcDev.toFixed(2) + 'px')
+      classicAssert(errs, dom.ghostDev < 1.5 && dom.targetDev < 1.5, 'target frame/ghost rings sit on r4c3 and its 7/8 candidate slots, max deviation ' + JSON.stringify([dom.ghostDev.toFixed(2), dom.targetDev.toFixed(2)]))
+      classicAssert(errs, dom.layerOrder.firstCandidate > dom.layerOrder.lastLetter && dom.layerOrder.firstCandidate > -1 && dom.layerOrder.firstZ > dom.layerOrder.firstCandidate, 'group tints/letters paint before candidate glyphs; RC/Z/target marks paint above candidates, got ' + JSON.stringify(dom.layerOrder))
+      classicAssert(errs, dom.candCount === 144 && dom.figureOverflow === 0, '144 candidate glyphs, no horizontal overflow, got ' + JSON.stringify([dom.candCount, dom.figureOverflow]))
+    }
+    add('classic ALS XY-Wing notation: A/B/C group cells+watermarks, gold X/Y badges at RC candidates, red Z rings (10), target r4c3 frame + ghost ×7 ×8, legend & stateId', errs.length === 0, '16 group cells (A4/B6/C6); X=5 r4c4↔r2c4; Y=9 r1c3↔r2c2; Z=7,8 10 rings; r4c3 ghosts ×7 ×8; @Mefr#dca55633', errs)
+  }
+
+  // ---- ALS notation at 420px: same marks, legend wraps inside the card, no horizontal overflow ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 420)')
+    await sleep2(240)
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-notation-420.png')))
+    const probe = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const groups = figure.querySelectorAll('[data-sb-als-group]').length;
+      const rc = figure.querySelectorAll('[data-sb-als-rc]').length;
+      const z = figure.querySelectorAll('[data-sb-als-z]').length;
+      const ghosts = figure.querySelectorAll('[data-sb-als-target-ghost]').length;
+      const svg = figure.querySelector('[data-sb-svg]');
+      const fr = figure.getBoundingClientRect();
+      const sr = svg ? svg.getBoundingClientRect() : null;
+      return { legend: Boolean(legend), legendW: legend ? Math.round(legend.getBoundingClientRect().width) : 0, legendH: legend ? Math.round(legend.getBoundingClientRect().height) : 0, groups, rc, z, ghosts, figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), svgW: sr ? Math.round(sr.width) : 0, figW: Math.round(fr.width), tag: figure.querySelector('[data-sb-tag-value]') ? figure.querySelector('[data-sb-tag-value]').textContent : null };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure, 'narrow ALS card renders')
+    classicAssert(errs, probe && probe.legend && probe.groups === 16 && probe.rc === 4 && probe.z === 10 && probe.ghosts === 2, 'all ALS marks + legend present at 420px, got ' + JSON.stringify(probe))
+    classicAssert(errs, probe && probe.figureOverflow === 0 && probe.bodyOverflow === 0, 'no horizontal overflow at 420px, got ' + JSON.stringify(probe && [probe.figureOverflow, probe.bodyOverflow]))
+    classicAssert(errs, probe && probe.legendW <= probe.figW && probe.legendH < 260, 'legend wraps within the 420px card, got ' + JSON.stringify(probe && [probe.legendW, probe.figW, probe.legendH]))
+    classicAssert(errs, probe && probe.tag === '@Mefr#dca55633', '420px tag @Mefr#dca55633, got ' + JSON.stringify(probe && probe.tag))
+    add('classic ALS XY-Wing notation @420: A/B/C + RC + Z + ghost target + legend wrap inside the card, no horizontal overflow', errs.length === 0, '16 group cells, 4 RC, 10 Z, 2 ghosts; legend within card; @Mefr#dca55633', errs)
+  }
+
+  // ---- ALS notation dark theme: brightened A/B/C, RC, Z, target colours ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const rendered = await evalAsync(cdp, `(async () => {
+      document.body.setAttribute('data-ds-dark-theme', '');
+      document.documentElement.style.colorScheme = 'dark';
+      try { window.scrollTo(0, 0) } catch {}
+      return window.__renderCard(${JSON.stringify(alsText)}, 760);
+    })()`)
+    await sleep2(240)
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-dark-760.png')))
+    const probe = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const one = (sel, attr) => { const el = figure.querySelector(sel); return el ? el.getAttribute(attr) : null };
+      return {
+        aLetter: one('[data-sb-als-group-label="A"]', 'fill'),
+        bLetter: one('[data-sb-als-group-label="B"]', 'fill'),
+        cLetter: one('[data-sb-als-group-label="C"]', 'fill'),
+        aStroke: one('[data-sb-als-group="A"]', 'stroke'),
+        rcStroke: one('[data-sb-als-rc="X"]', 'stroke'),
+        badgeFill: one('[data-sb-als-rc-tag="X"]', 'fill'),
+        zStroke: one('[data-sb-als-z]', 'stroke'),
+        targetStroke: one('[data-sb-als-target="r4c3"]', 'stroke'),
+        ghostFill: one('[data-sb-als-target-ghost="7"]', 'fill'),
+        strikeStroke: one('[data-sb-als-target-strike="r4c3:7"]', 'stroke'),
+        legend: Boolean(figure.querySelector('[data-sb-als-legend]')),
+        darkAttr: document.body.hasAttribute('data-ds-dark-theme'),
+      };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure, 'dark ALS card renders')
+    classicAssert(errs, probe && probe.darkAttr && probe.legend, 'dark attr set + legend rendered')
+    classicAssert(errs, probe && probe.aLetter === '#93c5fd' && probe.bLetter === '#86efac' && probe.cLetter === '#d8b4fe' && probe.aStroke === '#93c5fd', 'dark A/B/C = #93c5fd/#86efac/#d8b4fe, got ' + JSON.stringify(probe && [probe.aLetter, probe.bLetter, probe.cLetter, probe.aStroke]))
+    classicAssert(errs, probe && probe.rcStroke === '#fbbf24' && probe.badgeFill === '#fbbf24', 'dark RC = #fbbf24, got ' + JSON.stringify(probe && [probe.rcStroke, probe.badgeFill]))
+    classicAssert(errs, probe && probe.zStroke === '#fca5a5' && probe.targetStroke === '#f87171' && probe.ghostFill === '#f87171' && probe.strikeStroke === '#f87171', 'dark Z/target = #fca5a5/#f87171, got ' + JSON.stringify(probe && [probe.zStroke, probe.targetStroke, probe.ghostFill, probe.strikeStroke]))
+    add('classic ALS XY-Wing notation dark theme: A/B/C/RC/Z/target switch to bright colours, legend stays readable', errs.length === 0, 'A #93c5fd · B #86efac · C #d8b4fe · RC #fbbf24 · Z #fca5a5 · target #f87171', errs)
+    await evalAsync(cdp, `(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = ''; return true })()`)
+  }
+
+  // ---- ALS notation in the right sidebar (760 + 420): board marks + legend fit, live sync is clean ----
+  {
+    const errs = []
+    const alsCard = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+    for (const width of [760, 420]) {
+      const rendered = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(alsCard) + ', { width: ' + width + ', height: ' + (width === 760 ? 860 : 760) + ' })')
+      await sleep2(220)
+      shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-sidebar-' + width + '.png')))
+      const probe = await evalAsync(cdp, `(() => {
+        const shell = document.getElementById('sidebar-shell');
+        if (!shell) return { error: 'no shell' };
+        const fig = shell.querySelector('figure');
+        if (!fig) return { error: 'no figure' };
+        const legend = fig.querySelector('[data-sb-als-legend]');
+        const board = fig.querySelector('[data-sb-svg]');
+        const sr = shell.getBoundingClientRect();
+        const lr = legend ? legend.getBoundingClientRect() : null;
+        const br = board ? board.getBoundingClientRect() : null;
+        return {
+          groups: fig.querySelectorAll('[data-sb-als-group]').length,
+          rc: fig.querySelectorAll('[data-sb-als-rc]').length,
+          z: fig.querySelectorAll('[data-sb-als-z]').length,
+          ghosts: fig.querySelectorAll('[data-sb-als-target-ghost]').length,
+          legend: Boolean(legend),
+          legendW: lr ? Math.round(lr.width) : 0,
+          legendBottom: lr ? Math.round(lr.bottom - sr.top) : 0,
+          shellH: Math.round(sr.height),
+          legendInside: lr ? lr.bottom <= sr.bottom + 1 && lr.top >= sr.top : false,
+          boardH: br ? Math.round(br.height) : 0,
+          boardW: br ? Math.round(br.width) : 0,
+          figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth),
+        };
+      })()`)
+      classicAssert(errs, rendered && rendered.ok, 'sidebar renders ALS card at ' + width + 'px, got ' + JSON.stringify(rendered))
+      classicAssert(errs, probe && probe.groups === 16 && probe.rc === 4 && probe.z === 10 && probe.ghosts === 2 && probe.legend, 'sidebar @' + width + ' shows all ALS marks + legend, got ' + JSON.stringify(probe))
+      classicAssert(errs, probe && probe.legendInside && probe.legendBottom <= probe.shellH && probe.figureOverflow === 0, 'sidebar @' + width + ': legend fully inside the pane, no horizontal overflow, got ' + JSON.stringify(probe))
+      classicAssert(errs, probe && probe.boardH > 180 && probe.boardW > 180, 'sidebar @' + width + ': board keeps a usable size with the legend, got ' + JSON.stringify(probe && [probe.boardW, probe.boardH]))
+    }
+    add('classic ALS XY-Wing notation in sidebar: A/B/C + RC + Z + ghost target + legend fit 760/420 panes, board stays usable', errs.length === 0, '760 & 420: 16 groups, 4 RC, 10 Z, 2 ghosts; legend inside pane; board ≥ 180px', errs)
+  }
+
   // ---- 5) no page errors ------------------------------------------------------
   {
     const errs = []

@@ -37,10 +37,11 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 | [`scripts/solvers/candidates.mjs`](../../scripts/solvers/candidates.mjs) | 统一「解题候选」CLI：加载 state → 按 `user`/`full` 模式跑 `ours` / `coach` / `hodoku` → 归一化输出（人类可读 / `--json`） |
 | [`scripts/solvers/ours/forcing.mjs`](../../scripts/solvers/ours/forcing.mjs) | 本地引擎附加项：assume-true→单数传播→矛盾的强制链搜索（`nishio` = 单元无位置；`forcing-chain` = 格空/重复）+ 反证落子 |
 | [`scripts/solvers/coach/`](../../scripts/solvers/coach/) | sudoku.coach 官方 bundle 拆解：`next-hint.mjs`（真正跑官方压缩 bundle，Node `vm`；`--state/--ref`、`--mode user\|full`、`--json/--text`、`--verify`、`--list-techniques`）、`lib/coach-engine.mjs`、`lib/nishio.mjs`（clean-room 强制网，交叉校验）、`selftest.mjs`（42/42）、`README.md` |
-| [`scripts/solvers/hodoku/`](../../scripts/solvers/hodoku/) | HoDoKu jar harness：`next-step.mjs`（`--state/--ref`、`--mode user\|full`、`--json/--text`）、`java/HodokuNext.java`（调 `Options`/`Sudoku2`/`SudokuSolver.getHint`）、`vendor/HoDoKu.jar`（2.2.4 维护分支，GPL）、`README.md`；首次运行自动 `javac` 到 `build/` |
+| [`scripts/solvers/hodoku/`](../../scripts/solvers/hodoku/) | HoDoKu jar harness：`next-step.mjs`（`--state/--ref`、`--mode user\|full`、`--json/--text`、ALS XY-Wing 自动输出 `als` 记号）、`java/HodokuNext.java`（调 `Options`/`Sudoku2`/`SudokuSolver.getHint`；`alsNotation` 从 alses/endoFins/fins/candidatesToDelete 生成记号）、`vendor/HoDoKu.jar`（2.2.4 维护分支，GPL）、`README.md`；首次运行自动 `javac` 到 `build/` |
 | [`docs/solvers/sudoku-coach-solver.md`](sudoku-coach-solver.md) | 官方 hint 引擎拆解：两遍 pass、68 技巧表/顺序、Nishio BFS/链/高亮/文案、Mefr 实跑、快照演化、局限 |
 | [`docs/solvers/hodoku-solver.md`](hodoku-solver.md) | HoDoKu 求解器拆解：`getHint`/`solverSteps` 顺序、ALS XY-Wing / Forcing Chain·Net、Mefr user/full 实跑、构建/运行、局限 |
-| [`docs/solvers/mefr-71064506-candidates.md`](mefr-71064506-candidates.md) | 本次盘面的三引擎候选对照 + 干净版 Nishio 推导 + 快照演化 ↔ 官方提示 + 我上一轮哪里不干净 |
+| [`docs/solvers/mefr-71064506-candidates.md`](mefr-71064506-candidates.md) | 本次盘面的三引擎候选对照 + 干净版 Nishio 推导 + 快照演化 ↔ 官方提示 + 我上一轮哪里不干净；ALS XY-Wing 提示卡落地记录 |
+| [`docs/solvers/als-notation.md`](als-notation.md) | **ALS XY-Wing notation（`als` 注解层）**：为什么 links/candColors/twoNets 不够、JSON schema 与 Host 校验、HoDoKu→`als` 映射、A/B/C + X/Y + Z + 目标幽灵的视觉记号与图例、apply ops、限制、`71064506` 逻辑核对、测试/截图清单 |
 
 ## 三个引擎
 
@@ -58,7 +59,7 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 - **怎么来的**：HoDoKu（`wyzelli/HoDoKu`，`dist/HoDoKu.jar` / 2.2.4+ 源码；`solver/SudokuSolver.java`、`solver/SudokuStepFinder.java`、`solver/TablingSolver.java`、`sudoku/Options.java`）；`getHint()` 按 `Options.solverSteps` 的默认顺序逐个技巧尝试，**第一个非空 step 就是提示**。默认顺序大致：Full House → Naked/Hidden Single → Locked Pair/Triple → Locked Candidates 1/2 → Naked/Hidden Pair/Triple/Quad → X-Wing/Swordfish/Jellyfish → Remote Pair → BUG+1 → Skyscraper/2-String Kite/Turbot Fish/Empty Rectangle → W/XY/XYZ-Wing → Uniqueness 1–6/Hidden/Avoidable Rectangle → Finned/Sashimi fish → Sue de Coq → Simple/Multi Colors → X/XY-Chain → Nice Loop/AIC → Grouped NL/AIC → ALS XZ/XY-Wing/Chain → Franken/Finned/Mutant fish… → **Forcing Chain (8500) → Forcing Net (8600)** → Template → **Brute Force (8900)**；后面还有追加的 Grouped Nice Loop、Empty Rectangle、Hidden/Avoidable Rectangle、Simple/Multi Colors、Kraken Fish、Turbot Fish 等（排序见报告）。
 - **本盘面**：`user` → 前面技巧均不命中 → **ALS XY-Wing**（`0902|axy`，UNFAIR 320）：`A=r4c1468 {12578}, B=r135689c3 {2356789}, C=r2c124789 {2345679}, X,Y=5,9, Z=7,8` → 删 `r4c3:7`、`r4c3:8`；`full` → **Locked Candidates Type 1 (Pointing)**（`0100|lc1`，MEDIUM 50）：`7 in b3 => r2c1<>7`。
 - **注意**：HoDoKu 没有单独叫「Nishio」的类型；它的 Forcing Chain / Forcing Net 在 8500 / 8600，排在 ALS XY-Wing（320）之后。所以同是「用户候选」，HoDoKu 先给 ALS XY-Wing（一步删 `r4c3:7`+`r4c3:8`），官方给 Nishio `r4c3:7`；两者指向同一格，官方下一步的下一候选也是 `r4c3:8`。
-- **输出**：`technique`/`techniqueEn`/`difficulty`（base score）/`eliminations`/`placements`/`chain`（step 的 chain/steps）/`explanation`/`raw`。
+- **输出**：`technique`/`techniqueEn`/`difficulty`（base score）/`eliminations`/`placements`/`chain`（step 的 chain/steps）/`explanation`/`raw`；ALS XY-Wing 步骤另带 **`als` 结构化记号**（`groups A/B/C` + `rc X/Y` + `z` + `targets`；从 `getAlses()`/`getEndoFins()`/`getFins()`/`getCandidatesToDelete()` 反推，`restrictedCommons` 在 XY-Wing 步骤里为空；不可表达时 `{"supported":false,"reason":…}`）。映射与视觉记号见 [`als-notation.md`](als-notation.md)。
 
 ### 3) `ours` — 本地引擎（`candidates.mjs` 内联 + `scripts/solvers/ours/forcing.mjs`）
 
@@ -78,6 +79,7 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 2. 先跑 `node scripts/solvers/candidates.mjs --ref <id> --mode user`（默认 `both` 也行，但给用户看时先说清 user/full）。
 3. 输出顺序：先 **sudoku.coach 官方**（当前提示系统的 next hint），再 **HoDoKu**（不同技巧体系/顺序），再 **ours**（兜底/复核）；不一致时说明原因（候选集不同 / 技巧顺序不同 / 一步删几个不同），不要合并成一句含糊的「下一步」。
 4. 强制网/链要**结构 + 人话**都给：起点、被证伪的候选/单元、每一步是强链（恰 2 候选共轭）还是弱链（同格/同数），以及可读版推导（`coach` 的 `net.summaryZh` 已给）。不要只说「试出来矛盾」。
+5. **ALS XY-Wing 作为提示**：用 `als` 记号落卡（`apply {op:"als",notation}`；需要干净提示卡时先 `clearFills/clearLinks/clearCandColors/clearTwoNets/clearAls` + `removeCandidates`；视觉与校验见 [`als-notation.md`](als-notation.md)）。当前盘面首个 ALS XY-Wing 提示卡：`@Mefr#dca55633`（删 `r4c3:7,8`，A/B/C、X=5、Y=9、Z=7,8）。
 5. 用户要求才 `apply`；不改盘不剧透完整解。若用户问「为什么/怎么推」，按候选清单解释，不要动盘。
 6. 落盘时（如用户选 `r4c3:7` 或 `r4c3:7+r4c3:8`）：`sudoku_board({action:'apply', base:'@Mefr#<stateId>:...', ops:[{op:'removeCandidates', cells:['r4c3'], digits:[7,8]}, ...]})`；不要手工造卡。
 

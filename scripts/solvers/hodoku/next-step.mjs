@@ -165,12 +165,33 @@ function main() {
   data.engine = 'hodoku';
   data.mode = mode;
   data.state = { valuesText: vals, delsCount: dels.length };
+  const compact = (cells) => {
+    const list = (cells || []).slice().sort((a, b) => cellIdx(a) - cellIdx(b));
+    if (!list.length) return '';
+    const parsed = list.map((c) => [Number(c[1]), Number(c[3])]);
+    if (parsed.every((p) => p[0] === parsed[0][0])) return `r${parsed[0][0]}c${parsed.map((p) => p[1]).join('')}`;
+    if (parsed.every((p) => p[1] === parsed[0][1])) return `r${parsed.map((p) => p[0]).join('')}c${parsed[0][1]}`;
+    return list.join(',');
+  };
+  const cellIdx = (c) => (Number(c[1]) - 1) * 9 + (Number(c[3]) - 1);
+  const als = data.als;
+  let alsLine = 'als: (none)';
+  if (als && als.groups) {
+    const g = als.groups;
+    const x = (als.rc || []).find((r) => r.id === 'X');
+    const y = (als.rc || []).find((r) => r.id === 'Y');
+    const tgt = (als.targets || []).map((t) => `${t.cell}:${(t.digits || []).join('/')}`).join(', ');
+    alsLine = `als-notation: A=${compact(g.A.cells)} {${g.A.digits.join('')}}  B=${compact(g.B.cells)} {${g.B.digits.join('')}}  C=${compact(g.C.cells)} {${g.C.digits.join('')}}  X=${x ? x.digit : '?'} (A–C)  Y=${y ? y.digit : '?'} (B–C)  Z=${(als.z || []).join(',')} → 删 ${tgt}`;
+  } else if (als && als.supported === false) {
+    alsLine = `als-notation: unsupported (${als.reason || 'n/a'})`;
+  }
   const text = [
     `engine: hodoku   mode: ${mode}`,
     `technique: ${data.technique || '-'}  (${data.techniqueKey || '-'})  ${data.difficultyLevel || ''} base=${data.difficulty ?? '-'}`,
     `eliminations: ${(data.eliminations || []).map((e) => `${e.cell}:${e.digit}`).join(', ') || '(none)'}`,
     `placements: ${(data.placements || []).map((e) => `${e.cell}=${e.digit}`).join(', ') || '(none)'}`,
     `chain: anz=${data.chain?.chainAnz ?? 0} len=${data.chain?.chainLength ?? 0}`,
+    alsLine,
     `explanation: ${data.explanation || ''}`,
   ].join('\n');
   if (args.text) process.stdout.write(text + '\n');

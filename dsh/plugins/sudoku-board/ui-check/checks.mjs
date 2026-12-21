@@ -1618,7 +1618,8 @@ function checkInteraction(expected, snapshot, interaction) {
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
     ['h', interaction.modeKeyH, 'highlight', 11],
-    ['l', interaction.modeKeyL, 'link', 4],
+    // 链: 强链 / 弱链 / 自动 / 隐藏 / 撤销 / 清除 = 6 options (updated 2026-12-21 晚; the 4-option expectation predated 隐藏/撤销)
+    ['l', interaction.modeKeyL, 'link', 6],
     // 候选色: 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside K)
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
     // 双色: 3 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
