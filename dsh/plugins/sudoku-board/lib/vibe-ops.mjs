@@ -270,6 +270,7 @@ function cloneWork(base) {
     borders: (Array.isArray(base.borders) ? base.borders : []).map(String).filter((e) => /^r[1-9]c[1-9]\|r[1-9]c[1-9]$/.test(e)),
     links: clone(Array.isArray(base.links) ? base.links : []),
     candColors: clone(isPlainObject(base.candColors) ? base.candColors : {}),
+    twoNets: clone(isPlainObject(base.twoNets) ? base.twoNets : {}),
     newCells: Array.isArray(base.newCells) ? base.newCells.slice() : [],
   }
 }
@@ -380,6 +381,7 @@ function buildState(work, base, opts) {
   if (Object.keys(givens).length) state.givens = givens
   if (work.links.length) state.links = clone(work.links)
   if (isPlainObject(work.candColors) && Object.keys(work.candColors).length) state.candColors = clone(work.candColors)
+  if (isPlainObject(work.twoNets) && Object.keys(work.twoNets).length) state.twoNets = clone(work.twoNets)
   state.stateId = stateIdOfState(state)
   state.tag = '@' + state.puzzle + '#' + state.stateId
   state.ref = state.tag + ':vibe'

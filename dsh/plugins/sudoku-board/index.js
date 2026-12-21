@@ -305,6 +305,7 @@ function snapshotToCard(snapshot) {
   if (Array.isArray(snapshot.borders) && snapshot.borders.length > 0) card.borders = snapshot.borders.join(' ')
   if (Array.isArray(snapshot.links) && snapshot.links.length > 0) card.links = snapshot.links
   if (snapshot.candColors && typeof snapshot.candColors === 'object' && Object.keys(snapshot.candColors).length > 0) card.candColors = snapshot.candColors
+  if (snapshot.twoNets && typeof snapshot.twoNets === 'object' && !Array.isArray(snapshot.twoNets) && Object.keys(snapshot.twoNets).length > 0) card.twoNets = snapshot.twoNets
   if (Array.isArray(snapshot.frames) && snapshot.frames.length > 0) {
     // Snapshot frames only keep their bounding box; restore the rectangle.
     const frames = []
@@ -1084,6 +1085,7 @@ function buildLiveStateFromSnapshot(snapshot, card, now) {
   if (isPlainObject(snapshot.givens) && Object.keys(snapshot.givens).length > 0) live.givens = snapshot.givens
   if (Array.isArray(snapshot.links) && snapshot.links.length > 0) live.links = snapshot.links
   if (isPlainObject(snapshot.candColors) && Object.keys(snapshot.candColors).length > 0) live.candColors = snapshot.candColors
+  if (isPlainObject(snapshot.twoNets) && Object.keys(snapshot.twoNets).length > 0) live.twoNets = snapshot.twoNets
   return live
 }
 

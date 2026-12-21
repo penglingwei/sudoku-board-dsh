@@ -51,8 +51,8 @@ window.__ModuleLoader__.load({
     ]
     const DEFAULT_TOOL = 'candidate'
     /** Tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 / H 高亮 / L 链 / K 候选色. */
-    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R'], ['highlight', '高亮', 'H'], ['link', '链', 'L'], ['candcolor', '候选色', 'K']]
-    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor' }
+    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R'], ['highlight', '高亮', 'H'], ['link', '链', 'L'], ['candcolor', '候选色', 'K'], ['two', '双色', 'T']]
+    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor', t: 'two' }
     /** Candidate-colour names (the nine standard soft colours) → readable glyph ink (light, dark) + short Chinese label. */
     const CAND_COLOR_INKS = {
       blue: ['#1d4ed8', '#93c5fd'], magenta: ['#be185d', '#f9a8d4'], green: ['#15803d', '#86efac'], orange: ['#c2410c', '#fdba74'],
@@ -870,9 +870,19 @@ window.__ModuleLoader__.load({
       return adj
     }
 
-    /** Default 双色 pair: cool blue + warm orange (contrasting, colour-blind friendly); any two palette colours allowed. */
+    /**
+     * Preset colour pairs for 双色 networks. Each pair can be bound to one candidate
+     * start (e.g. r1c2:4) to paint its strong-relation network with A/B alternating;
+     * several presets → several networks at once. Pairs use six distinct palette
+     * colours (blue/orange, green/purple, magenta/lime).
+     */
+    const TWO_COLOR_PRESETS = [
+      { id: 'blue-orange', a: 'blue', b: 'orange', label: '蓝/橙' },
+      { id: 'green-purple', a: 'green', b: 'purple', label: '绿/紫' },
+      { id: 'magenta-lime', a: 'magenta', b: 'lime', label: '品红/青柠' },
+    ]
     const DEFAULT_TWO_COLORS = { a: 'blue', b: 'orange' }
-    const TWO_COLORS_KEY = 'sudoku-board:two-colors:v1'
+    const TWO_NET_START_RE = /^(r[1-9]c[1-9]):([1-9])$/
 
     function normalizeTwoPair(pair) {
       const a = pair && (Array.isArray(pair) ? pair[0] : pair.a)
@@ -882,80 +892,137 @@ window.__ModuleLoader__.load({
       return { a: DEFAULT_TWO_COLORS.a, b: DEFAULT_TWO_COLORS.b }
     }
 
-    function loadTwoColors() {
-      try {
-        if (typeof window === 'undefined' || !window.localStorage) return Object.assign({}, DEFAULT_TWO_COLORS)
-        const raw = window.localStorage.getItem(TWO_COLORS_KEY)
-        if (!raw) return Object.assign({}, DEFAULT_TWO_COLORS)
-        const parsed = JSON.parse(raw)
-        return normalizeTwoPair(parsed)
-      } catch {
-        return Object.assign({}, DEFAULT_TWO_COLORS)
-      }
+    function twoPresetById(id) {
+      return TWO_COLOR_PRESETS.find((preset) => preset.id === id) || TWO_COLOR_PRESETS[0]
     }
 
-    function saveTwoColors(pair) {
-      try {
-        if (typeof window === 'undefined' || !window.localStorage) return
-        window.localStorage.setItem(TWO_COLORS_KEY, JSON.stringify(normalizeTwoPair(pair)))
-      } catch { /* ignore */ }
+    /** Normalize 双色 network definitions: `{ [presetId]: 'rNcM:D' }` (one candidate start per preset). */
+    function normalizeTwoNets(raw) {
+      const out = {}
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+      for (const preset of TWO_COLOR_PRESETS) {
+        const value = raw[preset.id]
+        if (typeof value !== 'string') continue
+        const m = TWO_NET_START_RE.exec(value.trim())
+        if (m) out[preset.id] = m[1] + ':' + m[2]
+      }
+      return out
+    }
+
+    function cloneTwoNets(raw) {
+      return normalizeTwoNets(raw)
     }
 
     /**
-     * 强关系双色着色 plan: BFS two-colour the strong-relation graph alternating the chosen
-     * pair `{a, b}` (default cool blue + warm orange).
-     * - Without `startCells`: all connected components (all strong candidates).
-     * - With `startCells` (array of rNcM): only the connected components that contain strong
-     *   candidates of those starting cells (the "strong-relation network" from the start
-     *   cell(s)); every start node is a root (colour `a` unless already reached from an
-     *   earlier root). No strong candidates in the start cells → empty plan.
-     * Only candidates in at least one strong relation are included; isolated candidates are
-     * not coloured. Odd cycles (an edge joining two same-coloured nodes) are reported in
-     * `conflicts` (deduped `a|b` pairs).
+     * 双色 network plan from ONE candidate start: BFS the strong-relation graph from
+     * `start` (`'rNcM:D'`), alternating the pair's A/B colours. Only the connected
+     * component containing the start candidate is included; an isolated or missing
+     * start candidate → empty network. Odd-cycle same-colour edges are reported in
+     * `conflicts` (deduped `a|b` keys). The start candidate is the root and gets colour A.
      */
-    function strongTwoColorPlan(model, startCells, pair) {
+    function strongTwoColorPlan(model, start, pair) {
       const two = normalizeTwoPair(pair)
       const adj = strongRelationGraph(model)
-      const allNodes = [...adj.keys()].sort()
-      const starts = Array.isArray(startCells) ? startCells.filter((cell) => typeof cell === 'string' && cell !== '') : null
-      const startSet = starts ? new Set(starts) : null
-      const roots = startSet ? allNodes.filter((id) => startSet.has(id.split(':')[0])) : allNodes
-      if (!roots.length) return { nodes: [], colors: new Map(), conflicts: [], roots: [] }
+      const m = TWO_NET_START_RE.exec(typeof start === 'string' ? start.trim() : '')
+      const startId = m ? m[1] + ':' + m[2] : ''
+      if (!startId || !adj.has(startId)) return { start: startId, nodes: [], colors: new Map(), conflicts: [], roots: [] }
       const colors = new Map()
       const reached = new Set()
       const conflicts = []
       const seen = new Set()
-      for (const start of roots) {
-        if (colors.has(start)) continue
-        colors.set(start, two.a)
-        reached.add(start)
-        const queue = [start]
-        for (let qi = 0; qi < queue.length; qi += 1) {
-          const cur = queue[qi]
-          const curColor = colors.get(cur)
-          for (const nb of [...adj.get(cur)].sort()) {
-            if (!colors.has(nb)) { colors.set(nb, curColor === two.a ? two.b : two.a); reached.add(nb); queue.push(nb) }
-            else if (colors.get(nb) === curColor) {
-              const key = cur < nb ? cur + '|' + nb : nb + '|' + cur
-              if (!seen.has(key)) { seen.add(key); conflicts.push(key) }
-            }
+      colors.set(startId, two.a)
+      reached.add(startId)
+      const queue = [startId]
+      for (let qi = 0; qi < queue.length; qi += 1) {
+        const cur = queue[qi]
+        const curColor = colors.get(cur)
+        for (const nb of [...adj.get(cur)].sort()) {
+          if (!colors.has(nb)) { colors.set(nb, curColor === two.a ? two.b : two.a); reached.add(nb); queue.push(nb) }
+          else if (colors.get(nb) === curColor) {
+            const key = cur < nb ? cur + '|' + nb : nb + '|' + cur
+            if (!seen.has(key)) { seen.add(key); conflicts.push(key) }
           }
         }
       }
       conflicts.sort()
-      return { nodes: [...reached].sort(), colors, conflicts, roots: roots.slice() }
+      return { start: startId, nodes: [...reached].sort(), colors, conflicts, roots: [startId] }
     }
 
-    /** True when every candidate in the selected start cell(s)' strong network is coloured with the chosen pair. */
-    function isStrongTwoColorActive(candColors, model, startCells, pair) {
-      const two = normalizeTwoPair(pair)
-      const plan = strongTwoColorPlan(model, startCells, two)
-      if (!plan.nodes.length) return false
-      return plan.nodes.every((id) => {
-        const parts = id.split(':')
-        const color = candColorAt(candColors, parts[0], Number(parts[1]))
-        return color === two.a || color === two.b
+    /**
+     * Resolve the 双色 overlay for the CURRENT board:
+     * - every preset with a start gets its strong network (computed fresh from the
+     *   current candidates → automatically reactive to board/candidate changes);
+     * - network colours override manual `candColors` (including white 双值 boxes)
+     *   inside the network; candidates outside networks keep their candColors;
+     * - if two networks overlap (e.g. two components merged after a board change),
+     *   presets later in TWO_COLOR_PRESETS win and `overlaps` records the clashing nodes.
+     * Returns { colors (merged), layers, owner, overlaps, nets, networkCount, netNodeCount }.
+     */
+    function resolveTwoColorLayers(model, twoNets, candColors) {
+      const nets = normalizeTwoNets(twoNets)
+      const base = cloneCandColors(candColors)
+      const colors = cloneCandColors(candColors)
+      const owner = {}
+      const overlaps = []
+      const layers = TWO_COLOR_PRESETS.map((preset) => {
+        const start = nets[preset.id] || ''
+        const plan = start ? strongTwoColorPlan(model, start, preset) : { start: '', nodes: [], colors: new Map(), conflicts: [], roots: [] }
+        return { preset, start, nodes: plan.nodes, colors: plan.colors, conflicts: plan.conflicts, active: plan.nodes.length > 0 }
       })
+      for (const layer of layers) {
+        if (!layer.nodes.length) continue
+        for (const node of layer.nodes) {
+          const prev = owner[node]
+          if (prev && prev !== layer.preset.id) overlaps.push({ node, from: prev, to: layer.preset.id })
+          owner[node] = layer.preset.id
+          const parts = node.split(':')
+          if (!colors[parts[0]]) colors[parts[0]] = {}
+          colors[parts[0]][parts[1]] = layer.colors.get(node)
+        }
+      }
+      return { colors, base, layers, owner, overlaps, nets, networkCount: layers.filter((layer) => layer.active).length, netNodeCount: Object.keys(owner).length }
+    }
+
+    /**
+     * One-time migration for boards created before the dedicated 双色 tool: if a legacy
+     * card has no `twoNets` field but its candColors contain a complete strong network
+     * painted with a preset pair (e.g. the r1c2:4 blue/orange demo), infer the preset
+     * start(s), move those pair colours out of candColors (they become derived overlay
+     * colours) and keep all other candidate colours (e.g. white 双值 boxes).
+     */
+    function migrateLegacyTwoNets(editor, model) {
+      if (!editor || !model) return editor
+      if (model.twoNets !== undefined) return editor
+      if (Object.keys(normalizeTwoNets(editor.twoNets)).length > 0) return editor
+      if (countCandColors(editor.candColors) === 0) return editor
+      const remaining = cloneCandColors(editor.candColors)
+      const nets = {}
+      let changed = false
+      for (const preset of TWO_COLOR_PRESETS) {
+        const adj = strongRelationGraph(model)
+        let found = null
+        for (const start of [...adj.keys()].sort()) {
+          const plan = strongTwoColorPlan(model, start, preset)
+          if (plan.nodes.length < 2) continue
+          const matches = plan.nodes.every((id) => {
+            const parts = id.split(':')
+            return candColorAt(remaining, parts[0], Number(parts[1])) === plan.colors.get(id)
+          })
+          if (matches) { found = { start, plan }; break }
+        }
+        if (!found) continue
+        nets[preset.id] = found.start
+        changed = true
+        for (const node of found.plan.nodes) {
+          const parts = node.split(':')
+          if (remaining[parts[0]]) {
+            delete remaining[parts[0]][parts[1]]
+            if (Object.keys(remaining[parts[0]]).length === 0) delete remaining[parts[0]]
+          }
+        }
+      }
+      if (!changed) return editor
+      return Object.assign({}, editor, { twoNets: nets, candColors: remaining })
     }
 
     /**
@@ -1140,7 +1207,8 @@ window.__ModuleLoader__.load({
         return (ia < ib ? ia + '|' + ib : ib + '|' + ia) + ':' + link.kind
       }).sort()
       const colors = Object.keys(editor.candColors || {}).sort().map((cell) => [cell, Object.keys(editor.candColors[cell]).sort().map((digit) => [digit, editor.candColors[cell][digit]])])
-      return JSON.stringify({ links, colors })
+      const nets = Object.keys(normalizeTwoNets(editor.twoNets)).sort().map((id) => [id, normalizeTwoNets(editor.twoNets)[id]])
+      return JSON.stringify({ links, colors, nets })
     }
 
     /**
@@ -1380,6 +1448,9 @@ window.__ModuleLoader__.load({
       const notes = parseNotes(raw.notes, 'notes')
       const links = normalizeEditorLinks(raw.links)
       const candColors = normalizeCandColors(raw.candColors, new Set(colorOptions.map((option) => option.name)))
+      // `twoNets` is optional: absent means "legacy card" (BoardCard may migrate an old
+      // blue/orange strong network into the new 双色 tool); explicit {} means no networks.
+      const twoNets = raw.twoNets !== undefined ? normalizeTwoNets(raw.twoNets) : undefined
 
       // The tag identifies one board snapshot: lock in everything that changes
       // what the card shows (puzzle id, marks, fills, edges, frames, clues).
@@ -1395,6 +1466,7 @@ window.__ModuleLoader__.load({
         state: computed.state,
         title, subtitle, alt, width, fills, values, candidates, borders, borderColor,
         fillLabels, colorOptions, edgeKeys, links, candColors,
+        ...(twoNets !== undefined ? { twoNets } : {}),
         frames, clues, legend, notes,
       }
     }
@@ -1418,7 +1490,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors) }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors), twoNets: cloneTwoNets(model.twoNets) }
     }
 
     function cellIndexOf(cell) {
@@ -1505,6 +1577,7 @@ window.__ModuleLoader__.load({
       if (editor.givens) next.givens = editor.givens
       if (editor.links) next.links = editor.links
       if (editor.candColors) next.candColors = editor.candColors
+      if (editor.twoNets) next.twoNets = editor.twoNets
       if (editor.variant) next.variant = editor.variant
       const digit = Number(action.digit)
       const validDigit = Number.isInteger(digit) && digit >= 1 && digit <= 9
@@ -1623,6 +1696,8 @@ window.__ModuleLoader__.load({
         borders,
         edgeKeys: editor.borders.slice(),
         fillLabels: editor.fills.slice(),
+        candColors: cloneCandColors(editor.candColors),
+        twoNets: cloneTwoNets(editor.twoNets),
       })
     }
 
@@ -1643,6 +1718,7 @@ window.__ModuleLoader__.load({
         givens: Object.assign({}, initial.givens || {}),
         links: initial.links.slice(),
         candColors: cloneCandColors(initial.candColors),
+        twoNets: cloneTwoNets(initial.twoNets),
         variant: baseModel.variant || '',
       }
       if (isPlainObject(candidate.values)) {
@@ -1688,6 +1764,7 @@ window.__ModuleLoader__.load({
       }
       out.links = candidate.links !== undefined ? normalizeEditorLinks(candidate.links) : initial.links.slice()
       out.candColors = candidate.candColors !== undefined ? normalizeCandColors(candidate.candColors, new Set(baseModel.colorOptions.map((option) => option.name))) : cloneCandColors(initial.candColors)
+      out.twoNets = candidate.twoNets !== undefined ? normalizeTwoNets(candidate.twoNets) : cloneTwoNets(initial.twoNets)
       // Locked givens always win over stale/tampered drafts.
       Object.keys(out.givens).forEach((cell) => {
         out.values[cell] = out.givens[cell]
@@ -1782,7 +1859,9 @@ window.__ModuleLoader__.load({
       if (links.length > 0) snapshot.links = links
       const candColors = cloneCandColors(editor.candColors)
       if (countCandColors(candColors) > 0) snapshot.candColors = candColors
-      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors })
+      const twoNets = cloneTwoNets(editor.twoNets)
+      if (Object.keys(twoNets).length > 0) snapshot.twoNets = twoNets
+      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors, twoNets: baseModel.twoNets })
       if (snapshot.edited === false && annotationsSignature(editor) !== baseAnnot) snapshot.edited = true
       return snapshot
     }
@@ -1955,7 +2034,14 @@ window.__ModuleLoader__.load({
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
       const framed = new Set()
       model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
-      const candColorMap = opts.candColors && typeof opts.candColors === 'object' ? opts.candColors : null
+      // Candidate colours = manual candColors + derived 双色 network overlay. Networks are
+      // recomputed from the CURRENT candidates for every render (reactive), override
+      // manual colours inside the network, and keep everything outside untouched.
+      const baseCandColors = opts.candColors !== undefined ? opts.candColors : (model.candColors && typeof model.candColors === 'object' ? model.candColors : null)
+      const twoNetsInput = opts.twoNets !== undefined ? opts.twoNets : (model.twoNets !== undefined ? model.twoNets : null)
+      const twoResolved = twoNetsInput && typeof twoNetsInput === 'object' ? resolveTwoColorLayers(model, twoNetsInput, baseCandColors || {}) : null
+      const candColorMap = twoResolved ? twoResolved.colors : baseCandColors
+      const twoOwnerMap = twoResolved && Object.keys(twoResolved.owner).length > 0 ? twoResolved.owner : null
       const candHit = typeof opts.onSelectCandidate === 'function' ? opts.onSelectCandidate : null
       model.candidates.forEach((digits, key) => {
         if (model.values.has(key)) return
@@ -1973,6 +2059,7 @@ window.__ModuleLoader__.load({
           const cy = y0 + pos.r * CELL + inset + (sr + 0.5) * slotW
           const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
           const whiteColor = colorName === 'white'
+          const twoNetId = twoOwnerMap ? (twoOwnerMap[key + ':' + digit] || '') : ''
           // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
           // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
           // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
@@ -1991,6 +2078,7 @@ window.__ModuleLoader__.load({
             : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
           const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || boxed || colored ? 800 : 700, fill }
           if (colorName) { textProps['data-sb-cand-color'] = colorName }
+          if (twoNetId) { textProps['data-sb-two-net'] = twoNetId; textProps['data-sb-two-color'] = colorName }
           if (boxed) {
             // Small rounded background-colour box behind this candidate digit.
             const boxSize = Math.max(13, Math.min(slotW - 1.5, 22))
@@ -2001,6 +2089,7 @@ window.__ModuleLoader__.load({
               rx: Math.min(5, boxSize * 0.27), fill: boxFill, stroke: boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
             }
             if (whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
+            if (twoNetId) { rectProps['data-sb-two-net'] = twoNetId; rectProps['data-sb-two-color'] = colorName }
             overlay.push(h('rect', rectProps))
           }
           overlay.push(h('text', textProps, String(digit)))
@@ -2182,7 +2271,7 @@ window.__ModuleLoader__.load({
       const classic = Boolean(props.classic)
       // One shared highlight state: 0 = off, 1..9 = highlight that digit,
       // 'xy' = bivalent/bivalue cells (exactly 2 candidates). 双值格 white boxes are
-      // NOT a highlight mode: they are the 'white' candidate colour (候选色 K → 双值).
+      // NOT a highlight mode: they are the 'white' candidate colour (toggled by the 双值 button next to 多选 / key B).
       const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
@@ -2197,11 +2286,10 @@ window.__ModuleLoader__.load({
       const biLocalActive = Boolean(props.biLocalActive)
       const biLocalAuto = Boolean(props.biLocalAuto)
       const onBiLocalColor = typeof props.onBiLocalColor === 'function' ? props.onBiLocalColor : () => {}
-      const strongTwoActive = Boolean(props.strongTwoActive)
-      const onStrongTwoColor = typeof props.onStrongTwoColor === 'function' ? props.onStrongTwoColor : () => {}
-      const twoColors = normalizeTwoPair(props.twoColors)
-      const twoSlot = props.twoSlot === 'a' || props.twoSlot === 'b' ? props.twoSlot : null
-      const onTwoSlot = typeof props.onTwoSlot === 'function' ? props.onTwoSlot : () => {}
+      const twoPair = twoPresetById(props.twoPair).id
+      const twoLayers = Array.isArray(props.twoLayers) ? props.twoLayers : []
+      const onTwoPair = typeof props.onTwoPair === 'function' ? props.onTwoPair : () => {}
+      const onClearTwoNets = typeof props.onClearTwoNets === 'function' ? props.onClearTwoNets : () => {}
       const multiOn = Boolean(props.multiMode)
       const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
@@ -2242,7 +2330,7 @@ window.__ModuleLoader__.load({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
       }, { style: Object.assign({}, PILL, sidebar
-        ? { height: rowTabs + 'px', padding: large ? '0 13px' : '0 9px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
+        ? { height: rowTabs + 'px', padding: large ? '0 13px' : '0 6px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
         : { padding: '3px 9px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label))
 
       const reset = h('button', {
@@ -2318,32 +2406,67 @@ window.__ModuleLoader__.load({
               : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
           })
         })
-        options.push(option('双值', 'candcolor:bilocal', biLocalActive, false, onBiLocalColor, '双值格自动白框：同一数字在行/列/宫恰好只有 2 格候选（共轭对）→ 未着色的这些候选设为 white 白色背景方框；盘面/候选变化时自动跟随（失双值即移除）；已有其它候选色保留不覆盖；再点关闭并移除白框；清除也清（快捷键 B）'))
-        options.push(option('双色', 'candcolor:two', strongTwoActive, false, onStrongTwoColor, '强关系双色着色（先选起始格，A/B 两色）：自所选起始格出发，沿强关系（同格 2 候选 / 同数字共轭对）链用 A/B 两色交替涂背景色小方框；只涂该起始格强关系网；再点取消；清除也清'))
         options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0, () => onClearCandColors()))
-        const cnA = CAND_COLOR_CN[twoColors.a] || twoColors.a
-        const cnB = CAND_COLOR_CN[twoColors.b] || twoColors.b
-        note = strongTwoActive
-          ? '候选色：强关系双色已开（自起始格 ' + (props.strongTwoStart || '已选格') + '；A=' + cnA + ' / B=' + cnB + ' 交替；再点双色取消或清除全部候选色）'
-          : twoSlot
-            ? '双色颜色 ' + twoSlot.toUpperCase() + '（当前 ' + (twoSlot === 'a' ? cnA : cnB) + '）：点一个色块设为 ' + twoSlot.toUpperCase() + '；再点 ' + twoSlot.toUpperCase() + ' 取消'
-            : biLocalActive
-              ? (biLocalAuto
-                ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点双值关闭自动并移除白框，或清除全部候选色'
-                : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点双值取消白框，或清除全部候选色')
-              : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；A/B 两色（点 A/B 再点色块）用于双色；双值=双值格自动白框（随盘面跟随；不覆盖已有其它候选色）；双色=先选起始格，只涂该格强关系网'
+        note = biLocalActive
+          ? (biLocalAuto
+            ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框，或清除全部候选色'
+            : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框，或清除全部候选色')
+          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）'
+      } else if (mode === 'two') {
+        // Dedicated 双色 tool: several preset colour pairs; each pair can be bound to a
+        // candidate start. Networks are derived from the current candidates (reactive).
+        const layerById = {}
+        for (const layer of twoLayers) { if (layer && layer.preset) layerById[layer.preset.id] = layer }
+        options = TWO_COLOR_PRESETS.map((preset) => {
+          const layer = layerById[preset.id] || null
+          const start = layer && layer.start ? layer.start : ''
+          const active = twoPair === preset.id
+          const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
+          const valid = Boolean(layer && layer.active)
+          const title = '预设颜色对 ' + preset.label + '（A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：' + (start ? '起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') : '未设起点') + '；点此选中，再点盘面候选数设为起点'
+          const style = sidebar
+            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+          const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          return h('button', {
+            key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
+            'data-sb-two-start': start, 'aria-pressed': active, title, onClick: () => onTwoPair(preset.id), style,
+          },
+          h('span', { key: 'top', style: { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: sidebar ? (large ? '12px' : '11.5px') : '12px', fontWeight: 700 } }, swatch(preset.a), swatch(preset.b), preset.label),
+          h('span', { key: 'start', 'data-sb-two-start-label': '', style: { fontSize: sidebar ? (large ? '10px' : '9.5px') : '10px', fontWeight: 600, opacity: start ? 0.95 : 0.62, fontVariantNumeric: 'tabular-nums', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, start ? (start + (valid ? '' : ' · 无强关系')) : '未设起点'))
+        })
+        const anyStart = twoLayers.some((layer) => layer && layer.start)
+        options.push(clearButton('清除', 'two:clear', !anyStart, onClearTwoNets))
+        const totalOverlaps = twoLayers.reduce((sum, layer) => sum + (layer && Array.isArray(layer.conflicts) ? layer.conflicts.length : 0), 0)
+        const selLayer = layerById[twoPair] || null
+        const overlapCount = Number(props.twoOverlapCount) || 0
+        const overlapNote = overlapCount > 0 ? '；注意：网络重叠 ' + String(overlapCount) + ' 个候选（颜色对顺序靠后的优先）' : ''
+        const conflictNote = totalOverlaps > 0 ? '；奇环提示 ' + String(totalOverlaps) + ' 条' : ''
+        if (selLayer && selLayer.start) {
+          const preset = selLayer.preset
+          if (selLayer.active) {
+            let aCount = 0
+            let bCount = 0
+            for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点或设其它颜色对；再点同候选取消；点其它颜色对切换；盘面变化自动重算' + overlapNote
+          } else {
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消' + overlapNote
+          }
+        } else {
+          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；先点颜色对（当前 ' + twoPresetById(twoPair).label + '），再点盘面候选数（如 r1c2:4）设为起点；多个颜色对可同时画多张网；盘面变化自动重算；再点同候选取消；清除清全部' + overlapNote
+        }
       } else if (mode === 'highlight') {
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
         })
-        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）；双值格白框在 候选色 K → 双值'))
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）；双值格白框在 多选旁「双值」按钮（快捷键 B）'))
         options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
         note = highlightDigit === 'xy'
-          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 候选色 K）'
+          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 多选旁「双值」按钮 / B）'
           : highlightDigit
             ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮'
-            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框请到 候选色 K → 双值'
+            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
           const other = selected ? neighborFor(selected, side) : null
@@ -2369,21 +2492,19 @@ window.__ModuleLoader__.load({
           border: '1px solid ' + (multiOn ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
         }),
       }, '多选')
-      // 双色 A/B colour chips live in the info/tabs row (NOT as options): K keeps its 12
-      // options so the compact 6×2 option grid and fixed toolbar height stay unchanged.
-      const twoChips = mode === 'candcolor' ? h('span', { key: 'two-pair', 'data-sb-two-pair': '', title: '双色两种颜色：点 A 或 B，再点一个色块更换；双色按 A/B 交替', style: { display: 'inline-flex', alignItems: 'center', gap: '3px', flex: '0 0 auto' } },
-        ['a', 'b'].map((slot) => {
-          const col = twoColors[slot]
-          const on = twoSlot === slot
-          const size = sidebar && large ? 24 : 20
-          return h('button', {
-            key: 'two:' + slot, type: 'button', 'data-sb-two-slot': slot, 'data-sb-two-color': col,
-            'aria-pressed': on, 'aria-label': '双色 ' + slot.toUpperCase() + ' 当前 ' + col,
-            title: '双色颜色 ' + slot.toUpperCase() + '（当前 ' + (CAND_COLOR_CN[col] || col) + '）：点此再点色块设置；双色按 A/B 两色交替',
-            onClick: () => onTwoSlot(slot),
-            style: { width: size + 'px', height: size + 'px', minWidth: size + 'px', padding: 0, borderRadius: '6px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '10px', fontWeight: 800, lineHeight: 1, color: dark ? '#f8fafc' : '#16202c', background: fillForTheme(SOFT[col], dark), border: on ? '2px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto' },
-          }, slot.toUpperCase())
-        })) : null
+      // 双值 quick toggle lives next to 多选 in the info/tabs row (always visible, any tool);
+      // K options are now 9 swatches + 双色 + 清除 = 11 (compact 6×2 grid / large 1 row unchanged).
+      const biLocalBtn = h('button', {
+        key: 'bilocal', type: 'button', 'data-sb-bilocal-toggle': '', 'data-sb-bilocal-auto': biLocalAuto ? 'true' : 'false', 'aria-keyshortcuts': 'B',
+        'aria-pressed': Boolean(biLocalActive),
+        title: '双值格自动白框（快捷键 B）：同一数字在行/列/宫恰 2 格候选 → 未着色的候选加白色背景方框；随盘面自动更新；已有其它候选色保留不覆盖；再点关闭自动并移除白框',
+        onClick: onBiLocalColor,
+        style: Object.assign({}, PILL, {
+          height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '双值')
+      // 双色 has its own toolbar tab (T); the info row carries 双值 + 多选 + 恢复原盘.
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
@@ -2396,9 +2517,9 @@ window.__ModuleLoader__.load({
         }, options || h('span', { 'data-sb-tool-hint': '', style: { display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY } }, note))
         const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: rowTabs + 'px', marginTop: '6px', gap: '4px' } }, tabs)
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
-          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), twoChips, multiBtn, reset)
+          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), biLocalBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K 切工具' : '快捷键 Q/W/E/R/H/L/K 切工具') + (selected ? ' · 1–9 等同点选数字' : '')
+        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T 切工具' : '快捷键 Q/W/E/R/H/L/K/T 切工具') + ' · B 双值' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? (note || hint) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -2410,7 +2531,7 @@ window.__ModuleLoader__.load({
       const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', marginTop: '6px' } },
         tabs,
         h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
-        twoChips,
+        biLocalBtn,
         multiBtn,
         reset)
       return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
@@ -2547,8 +2668,7 @@ window.__ModuleLoader__.load({
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
-          strongTwoActive: opts.strongTwoActive, strongTwoStart: opts.strongTwoStart, onStrongTwoColor: opts.onStrongTwoColor,
-          twoColors: opts.twoColors, twoSlot: opts.twoSlot, onTwoSlot: opts.onTwoSlot,
+          twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, onTwoPair: opts.onTwoPair, onClearTwoNets: opts.onClearTwoNets,
           onMultiToggle: opts.onMultiToggle,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
@@ -2595,7 +2715,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -2682,7 +2802,7 @@ window.__ModuleLoader__.load({
           if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) anchorRef.current = { x: saved.x, y: saved.y }
         } catch { /* ignore malformed anchors */ }
       }
-      const initial = React.useMemo(() => createEditorState(base), [base])
+      const initial = React.useMemo(() => migrateLegacyTwoNets(createEditorState(base), base), [base])
       const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
       const [biLocalAuto, setBiLocalAuto] = React.useState(() => loadBiLocalAuto(editor.candColors))
       // Reactive 双值: once enabled, every board/candidate change re-syncs the white boxes
@@ -2695,8 +2815,9 @@ window.__ModuleLoader__.load({
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
-      const [twoColors, setTwoColors] = React.useState(loadTwoColors)
-      const [twoSlot, setTwoSlot] = React.useState(null)
+      const [twoPair, setTwoPair] = React.useState(TWO_COLOR_PRESETS[0].id)
+      const twoPairRef = React.useRef(twoPair)
+      twoPairRef.current = twoPair
       const [linkKind, setLinkKind] = React.useState('auto')
       const [linkFrom, setLinkFrom] = React.useState(null)
       const [selectedCells, setSelectedCells] = React.useState([])
@@ -3285,9 +3406,8 @@ window.__ModuleLoader__.load({
       }
 
       const changeMode = (next) => {
-        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor') return
+        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two') return
         if (isClassic && next === 'border') return
-        if (next !== 'candcolor') setTwoSlot(null)
         setMode(next)
         setLinkFrom(null)
         setResetArmed(false)
@@ -3350,31 +3470,40 @@ window.__ModuleLoader__.load({
         note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + from.cell + ':' + String(from.digit) + ' — ' + cell + ':' + String(d) + '（' + kindLabel + '；继续点候选可延长）', true)
       }
       const handleCandBrush = (name) => {
-        if (typeof name === 'string' && name !== '') {
-          setCandBrush(name)
-          if (twoSlot === 'a' || twoSlot === 'b') {
-            const other = twoSlot === 'a' ? twoColors.b : twoColors.a
-            const next = name === other
-              ? { a: twoColors.b, b: twoColors.a }
-              : Object.assign({}, twoColors, { [twoSlot]: name })
-            setTwoColors(next)
-            saveTwoColors(next)
-            setTwoSlot(null)
-          }
-        }
+        if (typeof name === 'string' && name !== '') setCandBrush(name)
         setResetArmed(false)
       }
-      const handleTwoSlot = (slot) => {
-        if (slot !== 'a' && slot !== 'b') return
-        setTwoSlot((prev) => (prev === slot ? null : slot))
+      // 双色 tool (T): presets + candidate starts. Networks are NOT stored as painted
+      // candColors; only {presetId: 'rNcM:D'} lives in editor.twoNets and the overlay is
+      // derived from the current candidates on every render (reactive). Clicking a
+      // candidate sets it as the selected pair's start; clicking the same candidate again
+      // removes that network; a network component can belong to only one preset (assigning
+      // a start in a component used by another pair moves it).
+      const handleTwoPair = (id) => {
+        const preset = twoPresetById(id)
+        setTwoPair(preset.id)
         setResetArmed(false)
+        const nets = normalizeTwoNets(editor.twoNets)
+        const start = nets[preset.id] || ''
+        showFeedback('双色：已选颜色对 ' + preset.label + (start ? '（起点 ' + start + '；点其它候选可换起点，再点 ' + start + ' 取消）' : '；点盘面候选数设为起点'), true, Boolean(pin))
+      }
+      const handleTwoClear = () => {
+        setResetArmed(false)
+        const nets = normalizeTwoNets(editor.twoNets)
+        const count = Object.keys(nets).length
+        if (count === 0) return
+        setEditor((prev) => {
+          if (Object.keys(normalizeTwoNets(prev.twoNets)).length === 0) return prev
+          return Object.assign({}, prev, { twoNets: {} })
+        })
+        showFeedback('已清除全部双色网（' + String(count) + ' 个起点；其它候选色与双值白框不受影响）', true, Boolean(pin))
       }
       const handleCandColorClear = () => {
         setEditor((prev) => { if (countCandColors(prev.candColors) === 0) return prev; return Object.assign({}, prev, { candColors: {} }) })
         setResetArmed(false)
         showFeedback('已清除全部候选色（含白色背景方框）', true)
       }
-      // 候选色 K → 双值: colour every current bi-local candidate 'white' (white background
+      // 双值 quick toggle (next to 多选, any mode, key B): colour every current bi-local candidate 'white' (white background
       // box). Stored in editor.candColors / snapshot.candColors / live, independent of the
       // 高亮 state; clicking again removes all white entries (other colours kept); 清除
       // clears every candidate colour including white.
@@ -3415,71 +3544,58 @@ window.__ModuleLoader__.load({
           + (plan.skipped.length ? '；' + String(plan.skipped.length) + ' 个已有其它候选色，保留未覆盖' : '')
           + '；盘面变化自动跟随（再点双值关闭）', true, Boolean(pin))
       }
-      // 候选色 K → 双色: 强关系双色着色 — two-colour the strong-relation graph (bivalue
-      // cells + same-digit conjugate pairs) blue/red alternating; stored in candColors,
-      // persisted like any candidate colour, independent from 双值 white boxes and 高亮.
-      const handleStrongTwoColor = () => {
-        setResetArmed(false)
-        const startCells = selectedCells.length > 0 ? selectedCells.slice() : (selected ? [selected] : [])
-        if (!startCells.length) {
-          showFeedback('强关系双色：请先选一个起始格（可多选多个起始格），再点 双色 只涂它的强关系网', false, Boolean(pin))
+      const handleTwoCandidateTap = (cell, digit, pushPin) => {
+        const note = (text, ok) => showFeedback(text, ok, pushPin !== undefined ? pushPin : Boolean(pin))
+        const preset = twoPresetById(twoPairRef.current)
+        const start = cell + ':' + String(digit)
+        const nets = normalizeTwoNets(editor.twoNets)
+        const existing = nets[preset.id] || ''
+        if (existing === start) {
+          const next = Object.assign({}, nets)
+          delete next[preset.id]
+          setEditor(Object.assign({}, editor, { twoNets: next }))
+          setResetArmed(false)
+          note('已取消「' + preset.label + '」双色网（起点 ' + start + '）；其它颜色对保留', true)
           return
         }
-        const startLabel = startCells.join('、')
-        const pair = normalizeTwoPair(twoColors)
-        const plan = strongTwoColorPlan(displayModel, startCells, pair)
+        const plan = strongTwoColorPlan(displayModel, start, preset)
         if (!plan.nodes.length) {
-          showFeedback('起始格 ' + startLabel + ' 没有强关系候选（格内候选需参与同格 2 候选，或同一数字在行/列/宫恰 2 格候选）', false, Boolean(pin))
+          note(cell + ':' + String(digit) + ' 不在强关系网中（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；未设置起点', false)
           return
         }
-        const cnA = CAND_COLOR_CN[pair.a] || pair.a
-        const cnB = CAND_COLOR_CN[pair.b] || pair.b
-        const pairLabel = 'A=' + cnA + ' / B=' + cnB
-        if (isStrongTwoColorActive(editor.candColors, displayModel, startCells, pair)) {
-          const nodeSet = new Set(plan.nodes)
-          setEditor((prev) => {
-            const next = cloneCandColors(prev.candColors)
-            let removed = 0
-            for (const cell of Object.keys(next)) {
-              for (const d of Object.keys(next[cell])) {
-                if ((next[cell][d] === pair.a || next[cell][d] === pair.b) && nodeSet.has(cell + ':' + d)) { delete next[cell][d]; removed += 1 }
-              }
-              if (Object.keys(next[cell]).length === 0) delete next[cell]
-            }
-            if (removed === 0) return prev
-            return Object.assign({}, prev, { candColors: next })
-          })
-          showFeedback('已取消强关系双色（起始 ' + startLabel + '；仅移除该网的 ' + cnA + '/' + cnB + '，其它候选色保留）', true, Boolean(pin))
-          return
-        }
-        // Colour only the strong network reachable from the start cell(s); this overwrites
-        // candidate colours inside that network (including white 双值 boxes) with the chosen
-        // pair; candidates outside the network and other networks are left untouched.
-        setEditor((prev) => {
-          const next = cloneCandColors(prev.candColors)
-          for (const node of plan.nodes) {
-            const parts = node.split(':')
-            const cell = parts[0]
-            const d = parts[1]
-            if (!next[cell]) next[cell] = {}
-            next[cell][d] = plan.colors.get(node)
+        const next = Object.assign({}, nets)
+        let movedFrom = ''
+        for (const other of TWO_COLOR_PRESETS) {
+          if (other.id === preset.id || !next[other.id]) continue
+          const otherPlan = strongTwoColorPlan(displayModel, next[other.id], other)
+          if (otherPlan.nodes.length > 0 && otherPlan.nodes.some((node) => plan.nodes.indexOf(node) >= 0)) {
+            delete next[other.id]
+            movedFrom = other.label + '（起点 ' + otherPlan.start + '）'
           }
-          return Object.assign({}, prev, { candColors: next })
-        })
+        }
+        next[preset.id] = start
+        setEditor(Object.assign({}, editor, { twoNets: next }))
+        setResetArmed(false)
         let aCount = 0
         let bCount = 0
-        for (const node of plan.nodes) { if (plan.colors.get(node) === pair.a) aCount += 1; else bCount += 1 }
-        const conflictNote = plan.conflicts.length ? '；注意：' + String(plan.conflicts.length) + ' 条强链两端同色（强关系图含奇环）' : ''
-        showFeedback('强关系双色：自 ' + startLabel + ' 起始，' + cnA + ' ' + String(aCount) + ' / ' + cnB + ' ' + String(bCount) + ' 个候选（' + pairLabel + '；强关系链交替着色' + conflictNote + '；再点双色取消）', plan.conflicts.length === 0, Boolean(pin))
+        for (const node of plan.nodes) { if (plan.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
+        const cnA = CAND_COLOR_CN[preset.a] || preset.a
+        const cnB = CAND_COLOR_CN[preset.b] || preset.b
+        const conflictNote = plan.conflicts.length ? '；奇环提示 ' + String(plan.conflicts.length) + ' 条' : ''
+        const oldNote = existing && existing !== start ? '（起点从 ' + existing + ' 改为 ' + start + '）' : ''
+        note('双色 · ' + preset.label + '：起点 ' + start + '，' + cnA + ' ' + String(aCount) + ' / ' + cnB + ' ' + String(bCount) + ' 个候选' + oldNote
+          + (movedFrom ? '；原 ' + movedFrom + ' 起点已移除（同一强关系网只保留一个颜色对）' : '')
+          + '（盘面变化自动重算；再点同候选取消）' + conflictNote, plan.conflicts.length === 0)
       }
       const handleCandidateTap = (cell, digit, event) => {
-        if (mode !== 'candcolor' && mode !== 'link') return
+        if (mode !== 'candcolor' && mode !== 'link' && mode !== 'two') return
         if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
         const d = Number(digit)
         if (!Number.isInteger(d) || d < 1 || d > 9) return
         if (editor.values[cell] !== undefined) return
         if ((editor.candidates[cell] || []).indexOf(d) < 0) return
         if (mode === 'link') { handleLinkCandidate(cell, d, Boolean(pin)); return }
+        if (mode === 'two') { handleTwoCandidateTap(cell, d, Boolean(pin)); return }
         const before = candColorAt(editor.candColors, cell, d)
         const next = withCandColor(editor, cell, d, candBrush)
         if (next === editor) return
@@ -3538,6 +3654,7 @@ window.__ModuleLoader__.load({
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
         if (modeKey && !(isClassic && modeKey === 'border')) { changeMode(modeKey); kill(event); return }
+        if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
@@ -3550,10 +3667,11 @@ window.__ModuleLoader__.load({
           if (clearKey) { handleLinkClear(); kill(event); return }
           return
         }
-        if (mode === 'candcolor') {
-          if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
+        if (mode === 'two') {
+          if (clearKey) { handleTwoClear(); kill(event); return }
           return
         }
+        if (mode === 'candcolor') return
         if (!selected) return
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
@@ -3716,26 +3834,25 @@ window.__ModuleLoader__.load({
       }), [])
       const candColorMode = mode === 'candcolor'
       const linkMode = mode === 'link'
+      const twoMode = mode === 'two'
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, linkSource: linkFrom,
-        onSelectCandidate: (candColorMode || linkMode) && showToolbar ? handleCandidateTap : null,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, twoNets: editor.twoNets, linkSource: linkFrom,
+        onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
         touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, linkFrom, candBrush, candColorMode, linkMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, editor.twoNets, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
-      const strongStartCells = selectedCells.length > 0 ? selectedCells.slice() : (selected ? [selected] : [])
-      const strongTwoActive = isStrongTwoColorActive(editor.candColors, displayModel, strongStartCells, twoColors)
       const biLocalActive = biLocalAuto || countCandColorName(editor.candColors, 'white') > 0
+      const twoResolved = resolveTwoColorLayers(displayModel, editor.twoNets, editor.candColors)
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
         linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
         candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
-        strongTwoActive, strongTwoStart: strongStartCells.join(','), onStrongTwoColor: handleStrongTwoColor,
-        twoColors, twoSlot, onTwoSlot: handleTwoSlot,
+        twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoResolved.overlaps.length, onTwoPair: handleTwoPair, onClearTwoNets: handleTwoClear,
         onMultiToggle: handleMultiToggle,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
@@ -3766,9 +3883,8 @@ window.__ModuleLoader__.load({
             linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
             candBrush, candColorCount: countCandColors(editor.candColors), onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
-            strongTwoActive, strongTwoStart: strongStartCells.join(','), onStrongTwoColor: handleStrongTwoColor,
-            twoColors, twoSlot, onTwoSlot: handleTwoSlot,
-            candColors: editor.candColors, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode) ? handleCandidateTap : null,
+            twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoResolved.overlaps.length, onTwoPair: handleTwoPair, onClearTwoNets: handleTwoClear,
+            candColors: editor.candColors, twoNets: editor.twoNets, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
@@ -4071,7 +4187,7 @@ window.__ModuleLoader__.load({
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
-        strongRelationGraph, strongTwoColorPlan, isStrongTwoColorActive, biLocalWhitePlan, syncBiLocalWhites, normalizeTwoPair, DEFAULT_TWO_COLORS,
+        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }
   },

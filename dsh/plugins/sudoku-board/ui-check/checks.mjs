@@ -1587,7 +1587,7 @@ function checkInteraction(expected, snapshot, interaction) {
     if (sel.toolbar.rect.left < -1 || sel.toolbar.rect.right > sel.viewport.width + 1) errors.push('select: toolbar outside viewport width')
     if (sel.toolbar.top < sel.board.bottom - 2) errors.push('select: toolbar overlaps the board (toolbar.top ' + r3(sel.toolbar.top) + ' < board.bottom ' + r3(sel.board.bottom) + ') — it should sit below the board')
     if (sel.toolbar.scrollWidth > sel.toolbar.clientWidth + 1) errors.push('select: toolbar overflows horizontally: scrollWidth ' + String(sel.toolbar.scrollWidth) + ' > clientWidth ' + String(sel.toolbar.clientWidth))
-    if (sel.toolbar.tabs.length !== 7) errors.push('select: expected 7 tool tabs, got ' + String(sel.toolbar.tabs.length))
+    if (sel.toolbar.tabs.length !== 8) errors.push('select: expected 8 tool tabs, got ' + String(sel.toolbar.tabs.length))
     if (!sel.toolbar.tabs.some((t) => t.key === 'candidate' && t.pressed === 'true')) errors.push('select: candidate tab should be active by default')
     if (sel.toolbar.tabs.some((t) => t.key === 'digit' && t.pressed === 'true')) errors.push('select: digit tab must not be active by default (默认候选)')
     if (!sel.optionsRect || !sel.tabsRect) errors.push('select: options row and tabs row rects missing')
@@ -1600,9 +1600,9 @@ function checkInteraction(expected, snapshot, interaction) {
   if (sel.selectionCount !== 1) errors.push('select: expected exactly 1 selection highlight, found ' + String(sel.selectionCount))
   if (sel.defaultOptions !== 10) errors.push('select: candidate mode (default) should expose 9 candidate digits + clear, got ' + String(sel.defaultOptions))
 
-  // 1a. Q/W/E/R/H/L/K switch the seven tools exactly like clicking the tabs.
+  // 1a. Q/W/E/R/H/L/K/T switch the eight tools exactly like clicking the tabs.
   const hints = interaction.keyTabHints || []
-  const wantKeys = { digit: 'Q', candidate: 'W', color: 'E', border: 'R', highlight: 'H', link: 'L', candcolor: 'K' }
+  const wantKeys = { digit: 'Q', candidate: 'W', color: 'E', border: 'R', highlight: 'H', link: 'L', candcolor: 'K', two: 'T' }
   for (const [tool, key] of Object.entries(wantKeys)) {
     const h = hints.find((x) => x.key === tool)
     if (!h) errors.push('tool key hints: missing tab ' + tool)
@@ -1619,14 +1619,16 @@ function checkInteraction(expected, snapshot, interaction) {
     ['r', interaction.modeKeyR, 'border', 4],
     ['h', interaction.modeKeyH, 'highlight', 11],
     ['l', interaction.modeKeyL, 'link', 4],
-    // 候选色: 9 swatches + 双值 (white box colour) + 双色 (strong-relation two-colour) + 清除 = color options + 2
-    ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount + 2],
+    // 候选色: 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside K)
+    ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
+    // 双色: 3 preset colour pairs + 清除 = 4 options
+    ['t', interaction.modeKeyT, 'two', 4],
   ]
   for (const [key, got, tool, opts] of modeKeys) {
     if (!got) { errors.push('mode key ' + key.toUpperCase() + ': not captured'); continue }
     if (got.active !== tool) errors.push('mode key ' + key.toUpperCase() + ' should switch to ' + tool + ' like clicking its tab, got ' + JSON.stringify(got.active))
     if (got.options !== opts) errors.push('mode key ' + key.toUpperCase() + ' (' + tool + '): expected ' + String(opts) + ' options after switching, got ' + String(got.options))
-    if (got.tabs !== 7) errors.push('mode key ' + key.toUpperCase() + ': 7 tabs should remain, got ' + String(got.tabs))
+    if (got.tabs !== 8) errors.push('mode key ' + key.toUpperCase() + ': 8 tabs should remain, got ' + String(got.tabs))
     if (got.selectionCount !== 1) errors.push('mode key ' + key.toUpperCase() + ': switching tools should keep the cell selected, got ' + String(got.selectionCount))
     if (got.tag !== interaction.baseline.tagValue) errors.push('mode key ' + key.toUpperCase() + ': switching tools must not edit the board/tag, got ' + JSON.stringify(got.tag))
   }
@@ -1819,7 +1821,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   else {
     if (rt.options !== 10) errors.push('ready: option buttons must ALWAYS be visible (no 点盘面选一格 hint state); expected 10 candidate buttons at rest, got ' + String(rt.options))
     if (rt.hint) errors.push('ready: the 点盘面选一格 hint state should be removed; option buttons should be shown directly, found hint ' + JSON.stringify(rt.hint))
-    if (rt.tabs !== 7) errors.push('ready: rest toolbar should still show the 7 tool tabs, got ' + String(rt.tabs))
+    if (rt.tabs !== 8) errors.push('ready: rest toolbar should still show the 8 tool tabs, got ' + String(rt.tabs))
     if (rt.candidateActive !== true) errors.push('ready: rest toolbar should keep 候选 as the default active tool')
     if (rt.inside !== true) errors.push('ready: rest toolbar should be visible (non-zero rect)')
     if (rt.size !== (readyLarge ? 'large' : 'small')) errors.push('ready: toolbar size should be ' + (readyLarge ? 'large' : 'small') + ' in a ' + String(width) + 'px pane, got ' + JSON.stringify(rt.size))
