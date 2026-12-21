@@ -2331,8 +2331,10 @@ window.__ModuleLoader__.load({
       const suppressClickRef = React.useRef(0)
       const endDragRef = React.useRef(null)
       const selectedCellsRef = React.useRef([])
+      const highlightDigitRef = React.useRef(0)
       const selectAnchorRef = React.useRef(null)
       const multiModeRef = React.useRef(false)
+      const rootPointerRef = React.useRef(0)
       const longPressRef = React.useRef(null)
       const suppressCellClickRef = React.useRef(false)
       const autoRefTimerRef = React.useRef(null)
@@ -2356,6 +2358,7 @@ window.__ModuleLoader__.load({
       const [multiMode, setMultiMode] = React.useState(false)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
       selectedCellsRef.current = selectedCells
+      highlightDigitRef.current = highlightDigit
       const [focused, setFocused] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
       const [feedback, setFeedback] = React.useState({ text: '', ok: true })
@@ -2390,7 +2393,12 @@ window.__ModuleLoader__.load({
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
       const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
       const edited = displayModel.state.stateId !== base.state.stateId || annotationsDirty
-      const showToolbar = alwaysShowToolbar || ((focused || hovered) && !pin)
+      // Sticky editor state: once a selection, multi-select mode or a highlight is
+      // active, the toolbar must not vanish just because focus/hover left the card
+      // (clicking 多选 in some browsers blurs the figure; clicking outside/typing
+      // in the composer also drops focus). Focus loss alone never clears them.
+      const keepEditorState = () => multiModeRef.current || selectedCellsRef.current.length > 1 || highlightDigitRef.current !== 0
+      const showToolbar = alwaysShowToolbar || (!pin && (focused || hovered || multiMode || selectedCells.length > 0 || highlightDigit !== 0))
 
       const clearSelection = () => {
         selectedCellsRef.current = []
@@ -2549,12 +2557,23 @@ window.__ModuleLoader__.load({
           let inside = false
           try { inside = root.contains(event.target) } catch { inside = false }
           if (inside || hasClass(event.target, '[data-sb-pin]')) return
+          // Focus loss / clicking outside must not kill highlight or multi-select.
+          // Keep selection + multi mode + highlight while either is active (card and
+          // pinned overlay); plain single-cell selection still clears like before,
+          // and the always-on sidebar keeps clearing on outside clicks.
+          const keep = !sidebarMode && keepEditorState()
           setFocused(false)
           setHovered(false)
-          clearSelection()
+          if (!keep) clearSelection()
           setPinEditing(false)
           setResetArmed(false)
-          try { if (root.contains(document.activeElement)) root.blur() } catch { /* ignore */ }
+          try {
+            // Blur the actual focused descendant (a toolbar button may hold focus),
+            // not just the figure; onRootBlur keeps the sticky state.
+            const active = document.activeElement
+            if (active && root.contains(active) && typeof active.blur === 'function') active.blur()
+            else if (root.contains(document.activeElement)) root.blur()
+          } catch { /* ignore */ }
         }
         document.addEventListener('pointerdown', onDocPointer, true)
         return () => document.removeEventListener('pointerdown', onDocPointer, true)
@@ -2726,10 +2745,17 @@ window.__ModuleLoader__.load({
         try { root.focus({ preventScroll: true }) } catch { try { root.focus() } catch { /* ignore */ } }
       }
       const onRootPointerDown = (event) => {
+        // Any pointerdown inside this card (cell, toolbar option, 多选 toggle, tag…)
+        // means the following blur is an in-card focus move, not leaving the editor.
+        rootPointerRef.current = Date.now()
         setFocused(true)
         if (!hasClass(event.target, 'button')) focusRoot()
       }
       const onRootBlur = (event) => {
+        // Safari/WebKit (and some touch browsers) blur the figure with
+        // relatedTarget=null when a toolbar button is clicked; a pointerdown inside
+        // the card just happened, so treat this blur as internal and keep focus.
+        if (Date.now() - (rootPointerRef.current || 0) < 600) { rootPointerRef.current = 0; return }
         let inside = false
         try {
           const related = event && event.relatedTarget ? event.relatedTarget : null
@@ -2749,8 +2775,14 @@ window.__ModuleLoader__.load({
         // portal is the same "stay in the editor" case.
         if (Date.now() - (pinPointerRef.current || 0) < 600) return
         setFocused(false)
-        clearSelection()
         setResetArmed(false)
+        // Focus loss alone must not invalidate an active highlight or multi-select:
+        // keep selection/multi/highlight in those cases (the toolbar stays sticky).
+        // Plain single-cell selection without highlight/multi still clears on blur;
+        // the sidebar keeps its always-on editor behavior (outside click clears).
+        if (sidebarMode) { clearSelection(); return }
+        if (keepEditorState()) return
+        clearSelection()
       }
 
       // Shared highlight follows the effective selected cell: a filled last-selected

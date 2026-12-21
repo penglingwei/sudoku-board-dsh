@@ -2887,6 +2887,145 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 selects 3-cell rectangle → toggle off', errs.length === 0, 'selected 2; both #89d4ac; drag 3 cells; pressed false', errs)
   }
   await pressKey('Escape'); await sleep2(120)
+
+  // --- focus-loss persistence: 多选 / 高亮 must survive blur + outside clicks ---
+  // 1) Clicking 多选 in WebKit/Safari can blur the figure with relatedTarget=null;
+  //    a pointerdown inside the card must make that blur an internal focus move (not
+  //    "leaving the editor"), and outside pointerdowns must not clear an active
+  //    multi-select or highlight. Plain single-cell selection still clears on outside.
+  const focusProbe = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fig = () => document.querySelector('figure');
+    const svg = () => fig().querySelector('svg[data-sb-svg]');
+    const state = () => {
+      const f = fig();
+      const b = f.querySelector('[data-sb-multi-toggle]');
+      const sel = f.querySelector('[data-sb-selected]');
+      const pressedHl = f.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]');
+      return {
+        multiPressed: b ? b.getAttribute('aria-pressed') : null,
+        multiAttr: f.getAttribute('data-sb-multi-selection'),
+        selectedCells: [...f.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+        selectedCount: sel ? sel.getAttribute('data-sb-selected-count') : null,
+        selectedMulti: sel ? sel.getAttribute('data-sb-multi-selection') : null,
+        toolbar: f.querySelectorAll('[data-sb-toolbar]').length,
+        activeTab: (f.querySelector('[data-sb-tool][aria-pressed="true"]') || {}).getAttribute ? f.querySelector('[data-sb-tool][aria-pressed="true"]').getAttribute('data-sb-tool') : null,
+        pressedHl: pressedHl ? pressedHl.getAttribute('data-sb-option') : null,
+        hlValues: [...svg().querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(),
+        hlRings: svg().querySelectorAll('[data-sb-highlight-ring]').length,
+        xyCells: [...svg().querySelectorAll('[data-sb-highlight="xy"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(),
+        xyRings: [...svg().querySelectorAll('[data-sb-highlight-ring]')].filter((e) => e.getAttribute('data-sb-highlight-xy') === 'true').length,
+      };
+    };
+    const clickCell = async (cell) => {
+      const el = fig().querySelector('[data-cell="' + cell + '"]');
+      if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      await sleep(120);
+    };
+    const out = {};
+    fig().focus();
+    await clickCell('r2c1');
+    out.before = state();
+    const multiBtn = fig().querySelector('[data-sb-multi-toggle]');
+    if (!multiBtn) return { error: 'no multi toggle', before: out.before };
+    // Safari-style: pointerdown on the toggle, then the figure blurs with relatedTarget=null before click.
+    multiBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 91, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 }));
+    fig().blur();
+    await sleep(40);
+    out.afterSafariBlur = state();
+    multiBtn.click();
+    await sleep(180);
+    out.afterMultiToggle = state();
+    // Outside pointerdown while multi + selection active: keep multi, selection, toolbar.
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 92, pointerType: 'mouse', button: 0 }));
+    await sleep(160);
+    out.afterOutside = state();
+    // Still in multi: tapping r2c2 adds it; Escape is the explicit exit.
+    await clickCell('r2c2');
+    out.afterAdd = state();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    await sleep(160);
+    out.afterEscape = state();
+    // Control: a plain single EMPTY selection without highlight/multi still clears on blur
+    // (proves the blur handler runs; only multi-select/highlight state is sticky).
+    await clickCell('r1c3');
+    fig().focus();
+    fig().blur();
+    await sleep(120);
+    out.plainBlur = state();
+    fig().focus();
+    await sleep(120);
+    // 2) Highlight: H + 4 → blur and outside click keep highlight + toolbar; 0 clears.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true, cancelable: true }));
+    await sleep(80);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }));
+    await sleep(160);
+    out.hlBefore = state();
+    fig().focus();
+    fig().blur();
+    await sleep(140);
+    out.hlAfterBlur = state();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 93, pointerType: 'mouse', button: 0 }));
+    await sleep(160);
+    out.hlAfterOutside = state();
+    // 3) Auto highlight from selecting filled r1c1=5 survives outside click too (and selection is kept).
+    await clickCell('r1c1');
+    out.autoBefore = state();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 94, pointerType: 'mouse', button: 0 }));
+    await sleep(160);
+    out.autoAfterOutside = state();
+    // 4) 0 clears highlight + selection and lets the toolbar collapse.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', code: 'Digit0', bubbles: true, cancelable: true }));
+    await sleep(160);
+    out.afterClear = state();
+    // 5) XY highlight is also sticky: H + X → outside pointerdown keeps XY + toolbar; 0 clears.
+    fig().focus();
+    await sleep(100);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true, cancelable: true }));
+    await sleep(80);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true, cancelable: true }));
+    await sleep(160);
+    out.xyBefore = state();
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 95, pointerType: 'mouse', button: 0 }));
+    await sleep(160);
+    out.xyAfterOutside = state();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', code: 'Digit0', bubbles: true, cancelable: true }));
+    await sleep(150);
+    out.xyCleared = state();
+    // Restore focus so the following key-driven checks start from an open toolbar.
+    fig().focus();
+    await sleep(80);
+    return out;
+  })()`)
+  const fp = focusProbe || {}
+  const fpState = (k) => fp[k] || {}
+  {
+    const errs = []
+    classicAssert(errs, !fp.error, 'focus probe ran, got ' + JSON.stringify(fp.error || fp))
+    classicAssert(errs, JSON.stringify(fpState('before').selectedCells) === JSON.stringify(['r2c1']) && fpState('before').multiPressed === 'false', 'probe starts with r2c1 selected, multi off, got ' + JSON.stringify(fp.before))
+    classicAssert(errs, JSON.stringify(fpState('afterSafariBlur').selectedCells) === JSON.stringify(['r2c1']) && fpState('afterSafariBlur').toolbar === 1, 'blur(relatedTarget=null) right after pointerdown on 多选 must NOT clear the selection or hide the toolbar, got ' + JSON.stringify(fp.afterSafariBlur))
+    classicAssert(errs, fpState('afterMultiToggle').multiPressed === 'true' && fpState('afterMultiToggle').multiAttr === 'true' && JSON.stringify(fpState('afterMultiToggle').selectedCells) === JSON.stringify(['r2c1']) && fpState('afterMultiToggle').toolbar === 1, '多选 toggles on and keeps the existing r2c1 selection even after that blur, got ' + JSON.stringify(fp.afterMultiToggle))
+    classicAssert(errs, fpState('afterOutside').multiPressed === 'true' && fpState('afterOutside').multiAttr === 'true' && JSON.stringify(fpState('afterOutside').selectedCells) === JSON.stringify(['r2c1']) && fpState('afterOutside').toolbar === 1, 'outside pointerdown while multi is on must keep multi toggle/selection/toolbar, got ' + JSON.stringify(fp.afterOutside))
+    classicAssert(errs, JSON.stringify(fpState('afterAdd').selectedCells) === JSON.stringify(['r2c1', 'r2c2']) && fpState('afterAdd').multiPressed === 'true', 'after focus loss, clicking r2c2 still adds it in multi mode, got ' + JSON.stringify(fp.afterAdd))
+    classicAssert(errs, JSON.stringify(fpState('afterEscape').selectedCells) === JSON.stringify([]) && fpState('afterEscape').multiPressed === 'false', 'Escape still explicitly clears selection and exits multi, got ' + JSON.stringify(fp.afterEscape))
+    classicAssert(errs, JSON.stringify(fpState('plainBlur').selectedCells) === JSON.stringify([]) && fpState('plainBlur').toolbar === 0, 'control: a plain single empty selection (no highlight/multi) still clears on blur and collapses the toolbar, got ' + JSON.stringify(fp.plainBlur))
+    add('classic 多选失焦: 选 r2c1 → 多选（Safari 式 blur(null)）不清选区；点外部后 多选/选区/工具条保持；再加选 r2c2 成功；Escape 才清', errs.length === 0, 'blur keeps r2c1; outside keeps multi+r2c1+toolbar; +r2c2; Escape clears', errs)
+  }
+  {
+    const errs = []
+    const isFive = (s) => JSON.stringify(s.hlValues) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && s.hlRings === 3
+    classicAssert(errs, fpState('hlBefore').activeTab === 'highlight' && fpState('hlBefore').pressedHl === 'highlight:4' && fpState('hlBefore').hlValues.length === 4 && fpState('hlBefore').hlRings === 4, 'H+4 starts with 4 highlighted values + 4 rings, got ' + JSON.stringify(fp.hlBefore))
+    classicAssert(errs, fpState('hlAfterBlur').pressedHl === 'highlight:4' && fpState('hlAfterBlur').hlValues.length === 4 && fpState('hlAfterBlur').hlRings === 4 && fpState('hlAfterBlur').toolbar === 1, 'fig.blur() must not clear 高亮 4 or hide the toolbar, got ' + JSON.stringify(fp.hlAfterBlur))
+    classicAssert(errs, fpState('hlAfterOutside').pressedHl === 'highlight:4' && fpState('hlAfterOutside').hlValues.length === 4 && fpState('hlAfterOutside').hlRings === 4 && fpState('hlAfterOutside').toolbar === 1, 'outside pointerdown must not clear 高亮 4 or hide the toolbar, got ' + JSON.stringify(fp.hlAfterOutside))
+    classicAssert(errs, fpState('autoBefore').pressedHl === 'highlight:5' && isFive(fpState('autoBefore')) && fpState('autoBefore').selectedCells.join(',') === 'r1c1', 'selecting filled r1c1=5 auto-highlights 3 fives, got ' + JSON.stringify(fp.autoBefore))
+    classicAssert(errs, fpState('autoAfterOutside').pressedHl === 'highlight:5' && isFive(fpState('autoAfterOutside')) && fpState('autoAfterOutside').toolbar === 1 && fpState('autoAfterOutside').selectedCells.join(',') === 'r1c1', 'auto highlight 5 + r1c1 selection + toolbar survive an outside click, got ' + JSON.stringify(fp.autoAfterOutside))
+    classicAssert(errs, fpState('afterClear').hlValues.length === 0 && fpState('afterClear').hlRings === 0 && fpState('afterClear').pressedHl === null && fpState('afterClear').selectedCells.length === 0 && fpState('afterClear').toolbar === 0, '0 clears highlight + selection and lets the toolbar collapse, got ' + JSON.stringify(fp.afterClear))
+    classicAssert(errs, fpState('xyBefore').pressedHl === 'highlight:xy' && JSON.stringify(fpState('xyBefore').xyCells) === JSON.stringify(['r1c4']) && fpState('xyBefore').xyRings === 1, 'H+X highlights the bivalue cell r1c4 with an XY ring, got ' + JSON.stringify(fp.xyBefore))
+    classicAssert(errs, fpState('xyAfterOutside').pressedHl === 'highlight:xy' && JSON.stringify(fpState('xyAfterOutside').xyCells) === JSON.stringify(['r1c4']) && fpState('xyAfterOutside').xyRings === 1 && fpState('xyAfterOutside').toolbar === 1, 'XY highlight + toolbar survive an outside click, got ' + JSON.stringify(fp.xyAfterOutside))
+    classicAssert(errs, fpState('xyCleared').pressedHl === null && fpState('xyCleared').xyCells.length === 0 && fpState('xyCleared').xyRings === 0 && fpState('xyCleared').toolbar === 0, '0 clears XY and lets the toolbar collapse, got ' + JSON.stringify(fp.xyCleared))
+    add('classic 高亮失焦: H+4、选已填 r1c1 自动高亮 5、XY 在 blur / 点外部后保持（高亮+工具条），选区保留；0 才清', errs.length === 0, 'H4: 4 values/4 rings; auto 5: 3 values/3 rings + r1c1; XY: r1c4 + ring; all survive outside; 0 clears', errs)
+  }
+
   // auto-clean: filling r3c3=7 removes candidate 7 from its row/box peers (r3c1:7, r3c2:7)
   // and candidate 4 from the filled cell; unrelated candidate 4s (r2c1/r2c2/r2c4, r1c4:3/6) stay.
   await pressKey('q'); await sleep2(100)
