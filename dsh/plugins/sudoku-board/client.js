@@ -960,6 +960,26 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 链 display toggle: hide ALL link lines + source ring without deleting link data
+     * (`links` stays in the editor/snapshot, stateId unchanged). A view preference in
+     * localStorage (parallel to 双色 hidden pairs). Resets to visible when the board has no
+     * links, when links are cleared / board restored, or when the user clicks a candidate in
+     * 链 mode to start/extend a chain (auto-show).
+     */
+    const LINKS_HIDDEN_KEY = 'sudoku-board:links-hidden:v1'
+    function loadLinksHidden() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return false
+        return window.localStorage.getItem(LINKS_HIDDEN_KEY) === '1'
+      } catch { return false }
+    }
+    function saveLinksHidden(hidden) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(LINKS_HIDDEN_KEY, hidden ? '1' : '0')
+      } catch { /* best-effort */ }
+    }
+
+    /**
      * 双色 network plan from ONE candidate start: BFS the strong-relation graph from
      * `start` (`'rNcM:D'`), alternating the pair's A/B colours. Only the connected
      * component containing the start candidate is included; an isolated or missing
@@ -2339,10 +2359,18 @@ window.__ModuleLoader__.load({
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
       const linkFrom = props.linkFrom || null
       const linkCount = Array.isArray(props.links) ? props.links.length : 0
+      const linksHidden = Boolean(props.linksHidden)
       const onLinkKind = typeof props.onLinkKind === 'function' ? props.onLinkKind : () => {}
       const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
+      const onToggleLinksHidden = typeof props.onToggleLinksHidden === 'function' ? props.onToggleLinksHidden : () => {}
       const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
       const candColorCount = Number(props.candColorCount) || 0
+      const candWhiteCount = Number(props.candWhiteCount) || 0
+      // K 清除 only clears candidate colours (non-white candColors). 双值 white boxes and
+      // 双色 networks (twoNets / hidden flags) are NOT removed by it.
+      const candClearableCount = props.candClearableCount !== undefined && props.candClearableCount !== null
+        ? (Number(props.candClearableCount) || 0)
+        : Math.max(0, candColorCount - candWhiteCount)
       const twoNetCount = Number(props.twoNetCount) || 0
       const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
       const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
@@ -2462,13 +2490,16 @@ window.__ModuleLoader__.load({
           option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝）：同格只有 2 个候选的格，或同数字在共享行/列/宫中恰好 2 个位置'),
           option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙）：同格任意两个候选，或同数字互为 peer'),
           option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
+          option(linksHidden ? '显示' : '隐藏', 'link:hide', linksHidden, linkCount === 0 && !linksHidden, () => onToggleLinksHidden(), linksHidden ? '显示全部链（链数据保留；也可直接点候选继续连链）' : '隐藏全部链（只隐藏显示，链数据保留；点「显示」恢复）'),
           clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()),
         ]
-        note = linkFrom
-          ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
-          : linkKind === 'auto'
-            ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)'
-            : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）')
+        note = linksHidden
+          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链或清除）'
+          : linkFrom
+            ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
+            : linkKind === 'auto'
+              ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；「隐藏」只藏链不改数据'
+              : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；「隐藏」只藏链不改数据'
       } else if (mode === 'candcolor') {
         options = colorOptions.map((entry) => {
           const on = candBrush === entry.name
@@ -2481,17 +2512,18 @@ window.__ModuleLoader__.load({
               : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
           })
         })
-        // 清除 in 候选色 K clears ALL candidate colours: manual candColors (incl. white 双值
-        // boxes) AND every 双色 network/start (a derived overlay lives in twoNets, not in
-        // candColors — clearing only candColors used to leave the 双色 boxes on the board,
-        // which looked like the clear button was broken). Enabled when either exists.
-        options.push(clearButton('清除', 'candcolor:clear', candColorCount === 0 && twoNetCount === 0, () => onClearCandColors()))
-        const twoSuffix = twoNetCount > 0 ? '；另有 ' + String(twoNetCount) + ' 个双色网/起点（点「清除」会连同候选色一并清除）' : ''
+        // 清除 in 候选色 K clears ONLY candidate-number colours (non-white candColors).
+        // 双值 white boxes (white candColors + auto-follow) and 双色 networks (twoNets / hidden
+        // flags) are intentionally preserved: remove those via the 双值 toggle / 双色 pair or
+        // start-candidate toggle instead. Enabled only when a non-white candidate colour exists.
+        options.push(clearButton('清除', 'candcolor:clear', candClearableCount === 0, () => onClearCandColors()))
+        const clearScope = '；清除只清候选色（双值白框/双色网保留）'
+        const twoSuffix = twoNetCount > 0 ? '；双色网 ' + String(twoNetCount) + ' 个不受影响（显示/隐藏点颜色对，删起点再点该候选）' : ''
         note = (biLocalActive
           ? (biLocalAuto
-            ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框，或清除全部候选色'
-            : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框，或清除全部候选色')
-          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留；「清除」会一并清除双色网）') + twoSuffix
+            ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框'
+            : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框')
+          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
       } else if (mode === 'two') {
         // Dedicated 双色 tool: 3 preset colour pairs, each pair button toggles THAT
         // network's display (start kept while hidden); clicking a pair that is off
@@ -2754,8 +2786,8 @@ window.__ModuleLoader__.load({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
           edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
-          linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks,
-          candBrush: opts.candBrush, candColorCount: opts.candColorCount, twoNetCount: opts.twoNetCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
+          linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden,
+          candBrush: opts.candBrush, candColorCount: opts.candColorCount, candWhiteCount: opts.candWhiteCount, candClearableCount: opts.candClearableCount, twoNetCount: opts.twoNetCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
           onMultiToggle: opts.onMultiToggle,
@@ -2804,7 +2836,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.linksHidden ? [] : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -2899,6 +2931,17 @@ window.__ModuleLoader__.load({
         if (!biLocalAuto) return
         setEditor((prev) => syncBiLocalWhites(prev, editorToModel(base, prev)))
       }, [editor, biLocalAuto, base])
+      // 隐藏链 only makes sense while the board HAS links: when the last link disappears
+      // (clear/reset/prune) or the card loads without links, fall back to visible so new
+      // links are never born invisible.
+      const linkCountForHide = Array.isArray(editor.links) ? editor.links.length : 0
+      React.useEffect(() => {
+        if (linkCountForHide === 0 && linksHiddenRef.current) {
+          linksHiddenRef.current = false
+          setLinksHidden(false)
+          saveLinksHidden(false)
+        }
+      }, [linkCountForHide])
       const [mode, setMode] = React.useState(DEFAULT_TOOL)
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
@@ -2910,6 +2953,9 @@ window.__ModuleLoader__.load({
       twoHiddenRef.current = twoHidden
       const [linkKind, setLinkKind] = React.useState('auto')
       const [linkFrom, setLinkFrom] = React.useState(null)
+      const [linksHidden, setLinksHidden] = React.useState(() => loadLinksHidden())
+      const linksHiddenRef = React.useRef(linksHidden)
+      linksHiddenRef.current = linksHidden
       const [selectedCells, setSelectedCells] = React.useState([])
       const [multiMode, setMultiMode] = React.useState(false)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
@@ -3473,8 +3519,25 @@ window.__ModuleLoader__.load({
       const handleLinkClear = () => {
         setEditor((prev) => { if (!prev.links || prev.links.length === 0) return prev; return Object.assign({}, prev, { links: [] }) })
         setLinkFrom(null)
+        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
         setResetArmed(false)
         showFeedback('已清除全部链', true)
+      }
+      // 隐藏/显示全部链: view-only — links stay in the editor/snapshot (not part of stateId),
+      // rendering simply omits lines + source ring. Hiding also clears the pending source.
+      const handleLinkHideToggle = () => {
+        const next = !linksHiddenRef.current
+        linksHiddenRef.current = next
+        setLinksHidden(next)
+        saveLinksHidden(next)
+        if (next) {
+          const count = Array.isArray(editor.links) ? editor.links.length : 0
+          setLinkFrom(null)
+          showFeedback('已隐藏全部链（' + String(count) + ' 条；数据保留，点「显示」恢复）', true)
+        } else {
+          showFeedback('已显示全部链', true)
+        }
+        setResetArmed(false)
       }
       // 链 tool: click candidate glyphs (not cells). First click sets the source;
       // clicking another candidate adds strong/weak link (auto or explicit) and
@@ -3484,6 +3547,8 @@ window.__ModuleLoader__.load({
         const d = Number(digit)
         if (!Number.isInteger(d) || d < 1 || d > 9) return
         if (editor.values[cell] !== undefined || (editor.candidates[cell] || []).indexOf(d) < 0) { note(cell + ' 没有候选 ' + String(d), false); return }
+        // Editing links while hidden auto-shows them (you're about to see a new chain).
+        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
         const end = { cell, digit: d }
         const from = linkFrom
         if (!from) {
@@ -3545,25 +3610,27 @@ window.__ModuleLoader__.load({
         else showFeedback('已选颜色对 ' + preset.label + '：点盘面候选数设为起点（再点该颜色对可隐藏）', true, Boolean(pin))
       }
       const handleCandColorClear = () => {
-        // 清除 = global candidate-colour reset: manual candColors (incl. white 双值 boxes)
-        // AND every 双色 network/start (twoNets) + hidden-pair view flags. Works even when
-        // candColors is empty and the only visible colours are derived 双色 networks.
-        const netsBefore = normalizeTwoNets(editor.twoNets)
-        const netCount = Object.keys(netsBefore).length
+        // 清除 in 候选色 K = clear ONLY candidate-number colours (non-white candColors).
+        // 双值 white boxes (white candColors + auto-follow) and 双色 networks (twoNets + hidden
+        // flags) are NOT touched — the user explicitly wants them preserved.
+        const cur = cloneCandColors(editor.candColors)
+        let removed = 0
+        for (const cell of Object.keys(cur)) for (const d of Object.keys(cur[cell])) if (cur[cell][d] !== 'white') removed += 1
+        if (removed === 0) return
         setEditor((prev) => {
-          const hasColors = countCandColors(prev.candColors) > 0
-          const hasNets = Object.keys(normalizeTwoNets(prev.twoNets)).length > 0
-          if (!hasColors && !hasNets) return prev
-          const next = Object.assign({}, prev, { candColors: {} })
-          if (hasNets) next.twoNets = {}
-          return next
+          const next = cloneCandColors(prev.candColors)
+          let n = 0
+          for (const cell of Object.keys(next)) {
+            for (const d of Object.keys(next[cell])) {
+              if (next[cell][d] !== 'white') { delete next[cell][d]; n += 1 }
+            }
+            if (Object.keys(next[cell]).length === 0) delete next[cell]
+          }
+          if (n === 0) return prev
+          return Object.assign({}, prev, { candColors: next })
         })
-        if (twoHiddenRef.current.length > 0) updateTwoHidden([])
-        // Turning auto-follow off is essential: with 双值 auto still on, syncBiLocalWhites would
-        // immediately re-add the white boxes right after clearing → the clear button would look broken.
-        if (biLocalAuto) { setBiLocalAuto(false); saveBiLocalAuto(false) }
         setResetArmed(false)
-        showFeedback('已清除全部候选色（含白色背景方框' + (netCount ? '与 ' + String(netCount) + ' 个双色网/起点' : '') + (biLocalAuto ? '，并关闭双值自动跟随' : '') + '）', true)
+        showFeedback('已清除 ' + String(removed) + ' 个候选色（双值白框与双色网保留）', true)
       }
       // 双值 quick toggle (next to 多选, any mode, key B): colour every current bi-local candidate 'white' (white background
       // box). Stored in editor.candColors / snapshot.candColors / live, independent of the
@@ -3769,6 +3836,7 @@ window.__ModuleLoader__.load({
           saveBiLocalAuto(false)
           setEditor(initial)
           setLinkFrom(null)
+          if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
           clearSelection()
           setPinEditing(false)
           clearDraft(base, sessionId, draftScope)
@@ -3913,11 +3981,14 @@ window.__ModuleLoader__.load({
       const twoMode = mode === 'two'
       const visibleTwoNets = visibleTwoNetsFor(editor.twoNets, twoHidden)
       const twoNetCount = Object.keys(normalizeTwoNets(editor.twoNets)).length
+      const candWhiteCount = countCandColorName(editor.candColors, 'white')
+      const candClearableCount = Math.max(0, countCandColors(editor.candColors) - candWhiteCount)
+      const visibleLinks = linksHidden ? [] : editor.links
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: editor.links, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linkFrom,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom,
         onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
         touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linksHidden, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
@@ -3928,8 +3999,8 @@ window.__ModuleLoader__.load({
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
-        linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
-        candBrush, candColorCount: countCandColors(editor.candColors), twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+        linkKind, linkFrom, links: editor.links, linksHidden, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle,
+        candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
         onMultiToggle: handleMultiToggle,
@@ -3959,11 +4030,11 @@ window.__ModuleLoader__.load({
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
-            linkKind, linkFrom, links: editor.links, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear,
-            candBrush, candColorCount: countCandColors(editor.candColors), twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
+            linkKind, linkFrom, links: editor.links, linksHidden, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle,
+            candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
-            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
+            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
             onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,

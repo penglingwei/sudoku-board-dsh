@@ -320,13 +320,21 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   // 候选色 K toolbar: 9 swatches + 清除 = 10; 双值 quick toggle next to 多选; 双色 is a dedicated tab
   const kCalls = []
   const biK = renderToolbar('r2c1', 'candcolor', biColEd, {
-    candBrush: 'blue', candColorCount: T.countCandColors(biColEd.candColors), biLocalActive: true, biLocalAuto: true,
+    candBrush: 'blue', candColorCount: T.countCandColors(biColEd.candColors), candWhiteCount: T.countCandColorName(biColEd.candColors, 'white'), candClearableCount: 0, biLocalActive: true, biLocalAuto: true,
     onCandBrush: () => {}, onClearCandColors: () => kCalls.push('clear'), onBiLocalColor: () => kCalls.push('bilocal'),
   })
   const kOpts = biK.filter((node) => hasAttr(node, 'data-sb-option'))
   assert.deepEqual(kOpts.map((node) => node.props['data-sb-option']), ['candcolor:blue', 'candcolor:magenta', 'candcolor:green', 'candcolor:orange', 'candcolor:yellow', 'candcolor:red', 'candcolor:purple', 'candcolor:grey', 'candcolor:lime', 'candcolor:clear'], '候选色 K: 9 swatches + 清除 = 10 options (双值/双色 live outside K)')
-  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, '清除 enabled when white candidate colours exist')
+  assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when only 双值 white boxes exist (清除 must not clear 双值/双色)')
+  assert.ok(/清除只清候选色/.test(textOf(biK)) && /双值白框\/双色网保留/.test(textOf(biK)), 'K note says 清除 only clears candidate colours and preserves 双值/双色, got ' + JSON.stringify(textOf(biK)))
   assert.equal(biK.find((node) => node.props['data-sb-option'] === 'candcolor:blue').props['aria-pressed'], true, 'brush blue stays pressed independently of white boxes')
+  // with a manual red candidate on top of whites, 清除 is enabled (only the red is clearable)
+  const biKRed = renderToolbar('r2c1', 'candcolor', biRedEd, {
+    candBrush: 'blue', candColorCount: T.countCandColors(biRedEd.candColors), candWhiteCount: T.countCandColorName(biRedEd.candColors, 'white'), candClearableCount: 1, biLocalActive: true, biLocalAuto: true,
+    onCandBrush: () => {}, onClearCandColors: () => kCalls.push('clear'), onBiLocalColor: () => kCalls.push('bilocal'),
+  })
+  assert.equal(biKRed.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, 'K 清除 enabled when a non-white candidate colour (red) exists alongside whites/nets')
+  assert.ok(/双色网 1 个不受影响/.test(textOf(biKRed)) === false, 'no 双色 net count suffix when twoNets is absent')
   const biToggle = biK.find((node) => hasAttr(node, 'data-sb-bilocal-toggle'))
   assert.ok(biToggle, '双值 quick toggle rendered next to 多选')
   assert.equal(biToggle.props['aria-pressed'], true, '双值 pressed when white candidate colours exist')
@@ -512,9 +520,21 @@ assert.equal(colorSvgC.find((node) => node.props['data-sb-cand-box'] === 'r2c1:4
 const greenRemoved = T.pruneEditorAnnotations(T.applyEditorAction(coloredEd, { type: 'candidate', cell: 'r2c1', digit: 4 }))
 assert.equal(T.countCandColors(greenRemoved.candColors), 0, 'classic candidate colour pruned with its candidate')
 // toolbar: classic link/candcolor options + 多选 button
-const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, multiMode: false, onMultiToggle() {} })
-assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:clear'], 'classic 链: 强链/弱链/自动 + 清除')
+const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, multiMode: false, onMultiToggle() {} })
+assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear'], 'classic 链: 强链/弱链/自动 + 隐藏 + 清除')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'linkkind:strong').props['aria-pressed'], true, 'classic explicit 强链 active')
+assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props.disabled, false, 'classic 隐藏 enabled when links exist')
+assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, 'classic 隐藏 unpressed while links visible')
+const linkHideCallsC = []
+const linkTbHiddenC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: linkedEd.links, linksHidden: true, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() { linkHideCallsC.push('toggle') }, multiMode: false, onMultiToggle() {} })
+const linkHideBtnC = linkTbHiddenC.find((node) => node.props['data-sb-option'] === 'link:hide')
+assert.equal(linkHideBtnC.props['aria-pressed'], true, 'classic hidden state: hide button pressed')
+assert.equal(textOf([linkHideBtnC]), '显示', 'classic hidden state: button label becomes 显示')
+assert.equal(linkTbHiddenC.find((node) => node.props['data-sb-option'] === 'link:clear').props.disabled, false, 'classic 清除 stays enabled with hidden links')
+assert.ok(/已隐藏 3 条/.test(textOf(linkTbHiddenC)), 'classic hidden note reports 已隐藏 3 条, got ' + JSON.stringify(textOf(linkTbHiddenC)))
+linkHideBtnC.props.onClick()
+assert.deepEqual(linkHideCallsC, ['toggle'], 'classic 显示/隐藏 calls onToggleLinksHidden')
+assert.equal(renderToolbar('r2c1', 'link', linkedEd, { links: [], onMode() {}, onAction() {}, onReset() {}, colorOptions: base.colorOptions }).find((node) => node.props['data-sb-option'] === 'link:hide').props.disabled, true, 'classic 隐藏 disabled with no links')
 assert.ok(linkTbC.find((node) => hasAttr(node, 'data-sb-multi-toggle')), 'classic toolbar includes 多选 toggle')
 const ccTbC = renderToolbar(null, 'candcolor', coloredEd, { candBrush: 'green', candColorCount: 1, onCandBrush() {}, onClearCandColors() {}, biLocalActive: false, onBiLocalColor() {} })
 assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 10, 'classic 候选色: 9 swatches + clear = 10 options')

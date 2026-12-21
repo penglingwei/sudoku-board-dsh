@@ -659,12 +659,13 @@ assert.deepEqual(parseSpec(JSON.stringify({ ...example, candColors: { r5c2: { '4
 // 双色 is a dedicated tab (T). 双值 pressed reflects white/auto, action callback fires.
 const biBarCalls = []
 const biBar = walk(renderEditorToolbar({
-  editor: whiteEd, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: countCandColors(whiteEd.candColors),
+  editor: whiteEd, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: countCandColors(whiteEd.candColors), candClearableCount: 0,
   biLocalActive: true, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => biBarCalls.push(1),
   edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
 assert.deepEqual(biBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['candcolor:blue', 'candcolor:magenta', 'candcolor:green', 'candcolor:orange', 'candcolor:yellow', 'candcolor:red', 'candcolor:purple', 'candcolor:grey', 'candcolor:lime', 'candcolor:clear'], '候选色 K: 9 swatches + 清除 = 10 options (双值/双色 live outside K)')
-assert.equal(biBar.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, '清除 enabled when white candidate colours exist')
+assert.equal(biBar.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when only 双值 white boxes exist (清除 never clears 双值/双色)')
+assert.ok(/清除只清候选色/.test(flattenText(biBar)) && /双值白框\/双色网保留/.test(flattenText(biBar)), 'K note says 清除 only clears candidate colours and keeps 双值 white boxes / 双色 nets, got ' + JSON.stringify(flattenText(biBar)))
 assert.equal(biBar.find((n) => n.props['data-sb-option'] === 'candcolor:blue').props['aria-pressed'], true, 'current brush (blue) stays pressed independently of the white boxes')
 const biToggle = biBar.find((n) => has(n, 'data-sb-bilocal-toggle'))
 assert.ok(biToggle, '双值 quick toggle rendered in the info row')
@@ -681,7 +682,7 @@ const biBarAuto = walk(renderEditorToolbar({
 assert.equal(biBarAuto.find((n) => has(n, 'data-sb-bilocal-toggle')).props['data-sb-bilocal-auto'], 'true', 'auto-follow flag exposed on the 双值 toggle')
 assert.ok(/自动/.test(flattenText(biBarAuto)) && /随盘面自动更新/.test(flattenText(biBarAuto)), 'auto-follow note says 自动/随盘面自动更新')
 const biBarOff = walk(renderEditorToolbar({
-  editor: filledEditor, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0,
+  editor: filledEditor, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0, candClearableCount: 0,
   biLocalActive: false, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {},
   edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
@@ -936,13 +937,21 @@ assert.ok(/不在强关系网中/.test(flattenText(twoBarStale)) && /网络暂�
 // 双色 tool has 3 options; K has 9 swatches + 清除 = 10
 const kBarFresh = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => {} }))
 assert.equal(kBarFresh.filter((n) => n.props['data-sb-option']).length, 10, 'K has 10 options (9 swatches + 清除)')
-assert.equal(kBarFresh.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when there are no manual colours and no 双色 nets')
+assert.equal(kBarFresh.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when there are no candidate colours')
 const kClearCalls = []
-const kBarWithNets = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0, twoNetCount: 2, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => kClearCalls.push('clear') }))
-assert.equal(kBarWithNets.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, 'K 清除 enabled when only 双色 nets exist (user can clear previous 双色 colours before starting over)')
-assert.ok(/2 个双色网\/起点/.test(flattenText(kBarWithNets)) && /一并清除/.test(flattenText(kBarWithNets)), 'K note tells the user 清除 also clears 双色 nets, got ' + JSON.stringify(flattenText(kBarWithNets)))
-kBarWithNets.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.onClick()
-assert.deepEqual(kClearCalls, ['clear'], 'K 清除 button calls onClearCandColors (which clears candColors + twoNets + auto-follow)')
+const kBarWithNets = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0, candClearableCount: 0, twoNetCount: 2, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => kClearCalls.push('clear') }))
+assert.equal(kBarWithNets.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when only 双色 nets exist (清除 must not clear 双色)')
+assert.ok(/清除只清候选色/.test(flattenText(kBarWithNets)) && /双值白框\/双色网保留/.test(flattenText(kBarWithNets)) && /双色网 2 个不受影响/.test(flattenText(kBarWithNets)), 'K note says 清除 only clears candidate colours, keeps 双值/双色, and the 2 双色 nets are unaffected, got ' + JSON.stringify(flattenText(kBarWithNets)))
+// 双值 whites + 双色 nets + one manual candidate colour → only the manual colour is clearable
+const kBarWithAll = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 4, candWhiteCount: 2, candClearableCount: 2, twoNetCount: 2, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => kClearCalls.push('clear') }))
+assert.equal(kBarWithAll.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, 'K 清除 enabled when at least one non-white candidate colour exists')
+kBarWithAll.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.onClick()
+assert.deepEqual(kClearCalls, ['clear'], 'K 清除 button calls onClearCandColors (which removes only non-white candColors)')
+// default derivation from candColorCount/candWhiteCount when candClearableCount is omitted
+const kBarWhiteOnly = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 3, candWhiteCount: 3, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => {} }))
+assert.equal(kBarWhiteOnly.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'clearable count defaults to candColorCount - candWhiteCount (3 white + 0 other → disabled)')
+const kBarMixed = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 3, candWhiteCount: 1, twoNetCount: 2, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: () => {}, onClearCandColors: () => {} }))
+assert.equal(kBarMixed.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, false, '2 non-white + 1 white → 清除 enabled')
 const hBarFresh = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'highlight', colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {} }))
 assert.equal(hBarFresh.filter((n) => n.props['data-sb-option']).length, 11, 'H stays 11 options (1–9 + XY + 清除)')
 assert.ok(/双值/.test(flattenText(kBarFresh)) && /双色/.test(flattenText(kBarFresh)), 'K note mentions both 双值 quick toggle and 双色 tab')
@@ -1070,22 +1079,46 @@ assert.equal(walk(renderBoardSvg(colorDisplay, { theme: LIGHT_THEME })).filter((
 const linkCalls = []
 const linkTb = walk(renderEditorToolbar({
   editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'strong', linkFrom: { cell: 'r1c1', digit: 1 }, links: linkEditor.links,
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']),
+  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']),
 }))
-assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:clear'], '链 offers explicit 强链/弱链/自动 + 清除')
+assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear'], '链 offers explicit 强链/弱链/自动 + 隐藏 + 清除')
+assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, '隐藏 enabled when links exist')
+assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, '隐藏 unpressed when links are visible')
+assert.equal(flattenText([linkTb.find((n) => n.props['data-sb-option'] === 'link:hide')]), '隐藏', 'hide button label is 隐藏 while links are shown')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:strong').props['aria-pressed'], true, 'active explicit 强链 reflected')
 assert.deepEqual(linkTb.filter((n) => /^linkkind:/.test(n.props['data-sb-option'] || '')).map((n) => n.props['aria-pressed']), [true, false, false], 'exactly one link kind pressed')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, false, 'link clear enabled when links/source exist')
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props.onClick()
+linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.onClick()
-assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['clear']])
+assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['hide'], ['clear']])
 const linkTbEmpty = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, 'link clear disabled when no links and no source')
+assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, true, '隐藏 disabled when there are no links (nothing to hide)')
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props['aria-pressed'], true, 'default link kind is 自动')
 const linkTbStrongNoSource = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'weak', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props['aria-pressed'], true, 'explicit 弱链 button active regardless of selection')
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true)
+assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, true)
+// hidden state: label flips to 显示, pressed reflects hidden, links count stays for 清除, note says 已隐藏
+const linkHideCalls = []
+const linkTbHidden = walk(renderEditorToolbar({
+  editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'auto', links: linkEditor.links, linksHidden: true,
+  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onToggleLinksHidden: () => linkHideCalls.push('hide'),
+}))
+const linkHiddenBtn = linkTbHidden.find((n) => n.props['data-sb-option'] === 'link:hide')
+assert.equal(flattenText([linkHiddenBtn]), '显示', 'hidden state flips the button label to 显示')
+assert.equal(linkHiddenBtn.props['aria-pressed'], true, '显示 pressed while links are hidden')
+assert.equal(linkHiddenBtn.props.disabled, false, '显示 enabled while hidden')
+assert.equal(linkTbHidden.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, false, '清除 still enabled with hidden links (link count retained)')
+assert.ok(/已隐藏 4 条/.test(flattenText(linkTbHidden)), 'hidden note reports 已隐藏 N 条, got ' + JSON.stringify(flattenText(linkTbHidden)))
+linkHiddenBtn.props.onClick()
+assert.deepEqual(linkHideCalls, ['hide'], '显示/隐藏 button calls onToggleLinksHidden')
+const linkTbHiddenEmpty = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], linksHidden: true, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
+assert.equal(flattenText([linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide')]), '显示', 'stale hidden flag with 0 links still shows 显示')
+assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, 'stale hidden flag with 0 links can be reset via 显示')
+assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, '清除 disabled with 0 links even when hidden')
 // candcolor options use palette names; brush pressed; clear count
 const ccCalls = []
 const ccTb = walk(renderEditorToolbar({

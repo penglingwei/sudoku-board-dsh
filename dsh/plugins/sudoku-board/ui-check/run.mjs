@@ -2765,13 +2765,13 @@ async function runClassicChecks({ cdp, outDir }) {
   })()`)
   {
     const errs = []
-    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 清除 buttons, got ' + JSON.stringify(linkStart))
+    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 隐藏 + 清除 buttons, got ' + JSON.stringify(linkStart))
     classicAssert(errs, linkStart.hits >= 7 && JSON.stringify(linkStart.r1c4cands) === JSON.stringify(['3', '6']), 'candidate hit targets available for link endpoints (incl. r1c4:3/6), got ' + JSON.stringify(linkStart))
-    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 4 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 4 options, got ' + JSON.stringify(autoLinkInfo))
+    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 5 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 5 options (incl. 隐藏), got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, autoLinkInfo.links.length === 1 && autoLinkInfo.links[0].kind === 'strong' && autoLinkInfo.links[0].from === 'r1c4:3' && autoLinkInfo.links[0].to === 'r1c4:6' && autoLinkInfo.links[0].dash === null, 'auto: bivalue same-cell r1c4:3–r1c4:6 is a solid STRONG link (different digits), got ' + JSON.stringify(autoLinkInfo.links))
     classicAssert(errs, autoLinkInfo.links[0].stroke === '#0b4fbd' && autoLinkInfo.links[0].width === '3.2' && autoLinkInfo.source === 'r1c4:6' && autoLinkInfo.dots === 2, 'strong link blue/thick, source ring on r1c4:6, 2 dots, got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, /强链/.test(autoLinkInfo.feedback || '') && /自动/.test(autoLinkInfo.feedback || ''), 'feedback announces 强链/自动, got ' + JSON.stringify(autoLinkInfo.feedback))
-    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell)', errs.length === 0, '4 buttons (强链/弱链/自动/清除); auto pressed; 1 strong r1c4:3–r1c4:6; blue 3.2; source r1c4:6; feedback 强链/自动', errs)
+    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell)', errs.length === 0, '5 buttons (强链/弱链/自动/隐藏/清除); auto pressed; 1 strong r1c4:3–r1c4:6; blue 3.2; source r1c4:6; feedback 强链/自动', errs)
   }
   // 2) explicit 弱链: click r2c1:4 (unrelated → moves source) then r2c2:4 → dashed WEAK
   await clickSel('[data-sb-option="linkkind:weak"]', 'figure'); await sleep2(100)
@@ -2800,8 +2800,36 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, JSON.stringify(manualLinkInfo.pressed) === JSON.stringify(['linkkind:strong']) && manualLinkInfo.source === 'r3c2:7', '强链 button active, source ring on r3c2:7, got ' + JSON.stringify(manualLinkInfo))
     add('classic 链: 手动 弱链/强链 — 弱链 dashed orange, 强链 solid blue; explicit buttons pressed; 3 links; source advances', errs.length === 0, '3 links (strong bivalue, weak same-digit, strong conjugate); weak dashed 2.3 #c7771b; strong solid 3.2 #0b4fbd; source r3c2:7', errs)
   }
+  // 隐藏/显示全部链：只隐藏显示（链数据保留，不改候选/stateId/快照）；再点恢复；隐藏时点候选自动显示并起链
+  const readLinkVisibility = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
+    const hideBtn = tb ? tb.querySelector('[data-sb-option="link:hide"]') : null;
+    return {
+      links: svg.querySelectorAll('[data-sb-link]').length, dots: svg.querySelectorAll('[data-sb-link-dot]').length,
+      source: (() => { const el = svg.querySelector('[data-sb-link-source]'); return el ? el.getAttribute('data-sb-link-source') : null })(),
+      hideLabel: hideBtn ? hideBtn.textContent : null, hidePressed: hideBtn ? hideBtn.getAttribute('aria-pressed') : null,
+      clearDisabled: (tb && tb.querySelector('[data-sb-option="link:clear"]')) ? tb.querySelector('[data-sb-option="link:clear"]').disabled : null,
+      note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+      feedback: fb ? fb.textContent : null,
+    };
+  })()`)
+  await clickSel('[data-sb-option="link:hide"]', 'figure'); await sleep2(220)
+  const linkHidden1 = await readLinkVisibility()
+  await clickSel('[data-sb-option="link:hide"]', 'figure'); await sleep2(220)
+  const linkShown = await readLinkVisibility()
+  await clickSel('[data-sb-option="link:hide"]', 'figure'); await sleep2(180)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(220)
+  const linkAutoShown = await readLinkVisibility()
+  {
+    const errs = []
+    classicAssert(errs, linkHidden1.hideLabel === '显示' && linkHidden1.hidePressed === 'true' && linkHidden1.links === 0 && linkHidden1.dots === 0 && linkHidden1.source === null && linkHidden1.clearDisabled === false && /已隐藏 3 条/.test(linkHidden1.note || '') && /已隐藏全部链/.test(linkHidden1.feedback || ''), '隐藏: button flips to 显示 (pressed), all 3 links + 6 dots + source ring vanish; 清除 stays enabled (data kept); note 已隐藏 3 条; feedback 已隐藏全部链, got ' + JSON.stringify(linkHidden1))
+    classicAssert(errs, linkShown.hideLabel === '隐藏' && linkShown.hidePressed === 'false' && linkShown.links === 3 && linkShown.dots === 6 && linkShown.source === null && linkShown.clearDisabled === false && !/已隐藏/.test(linkShown.note || '') && /已显示全部链/.test(linkShown.feedback || ''), '显示: same 3 links come back (data preserved), label 隐藏/unpressed, source stays cleared, feedback 已显示全部链, got ' + JSON.stringify(linkShown))
+    classicAssert(errs, linkAutoShown.hideLabel === '隐藏' && linkAutoShown.hidePressed === 'false' && linkAutoShown.links === 3 && linkAutoShown.source === 'r2c1:4' && /链起点 r2c1:4/.test(linkAutoShown.feedback || ''), 'hidden + click a candidate in 链 mode auto-shows the links and sets source r2c1:4, got ' + JSON.stringify(linkAutoShown))
+    add('classic 链: 隐藏/显示（只藏显示，链数据保留）— 点隐藏→线条/端点/起点环全部消失，按钮变显示且 pressed，清除/连链仍可用；再点显示原样恢复；隐藏时点候选自动显示并起链', errs.length === 0, '隐藏: 0 links/dots/source, label 显示 pressed, 清除 enabled, note 已隐藏 3 条; 显示: 3 links/6 dots back; hidden+click candidate auto-shows + source r2c1:4', errs)
+  }
   // 4) explicit 强链 on a non-conjugate pair is rejected with an explanation (no new link)
-  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await clickSel('[data-sb-candidate-hit="r2c4:4"]', 'figure'); await sleep2(170)
+  // (source is already r2c1:4 from the auto-show step above)
+  await clickSel('[data-sb-candidate-hit="r2c4:4"]', 'figure'); await sleep2(170)
   const badStrongInfo = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const fb = fig.querySelector('[data-sb-tag-feedback]'); const src = svg.querySelector('[data-sb-link-source]');
     return { links: svg.querySelectorAll('[data-sb-link]').length, source: src ? src.getAttribute('data-sb-link-source') : null, feedback: fb ? fb.textContent : null };
@@ -2813,13 +2841,16 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, badStrongInfo.source === 'r2c1:4', 'source stays on r2c1:4 after a rejected strong link, got ' + JSON.stringify(badStrongInfo.source))
     add('classic 链: 强链判定 — r2c1:4–r2c4:4 rejected (3 candidate 4s in row 2), no link added, feedback explains', errs.length === 0, 'links 3; source r2c1:4; feedback 不是强链/3 个候选位置', errs)
   }
+  await clickSel('[data-sb-option="link:hide"]', 'figure'); await sleep2(200)
+  const linkBeforeClearHidden = await readLinkVisibility()
   await pressKey('0')
-  await sleep2(150)
-  const linksCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { links: svg.querySelectorAll('[data-sb-link]').length, source: svg.querySelectorAll('[data-sb-link-source]').length } })()`)
+  await sleep2(180)
+  const linksCleared = await readLinkVisibility()
   {
     const errs = []
-    classicAssert(errs, linksCleared.links === 0 && linksCleared.source === 0, '0 clears all links and the source ring, got ' + JSON.stringify(linksCleared))
-    add('classic 链: 0 clears all links + source ring', errs.length === 0, '0 links; 0 source rings', errs)
+    classicAssert(errs, linkBeforeClearHidden.links === 0 && linkBeforeClearHidden.hidePressed === 'true', 'links hidden before 0 (0 links drawn, 显示 pressed), got ' + JSON.stringify(linkBeforeClearHidden))
+    classicAssert(errs, linksCleared.links === 0 && linksCleared.dots === 0 && linksCleared.source === null && linksCleared.hideLabel === '隐藏' && linksCleared.hidePressed === 'false' && linksCleared.clearDisabled === true && !/已隐藏/.test(linksCleared.note || ''), '0 clears all links while hidden, the source ring, and resets the hidden view (label 隐藏/unpressed, 清除 disabled, no 已隐藏 note), got ' + JSON.stringify(linksCleared))
+    add('classic 链: 0 clears all links + source ring (also resets 隐藏)', errs.length === 0, 'hidden then 0 → 0 links, 0 dots, 0 source rings, hidden reset to 隐藏/unpressed, 清除 disabled', errs)
   }
   // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
   await pressKey('k')
@@ -2909,16 +2940,16 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, biExpected.length > 0, 'the classic board must have bi-local candidates at this point, got 0')
-    classicAssert(errs, biOn.activeTab === 'candcolor' && biOn.pressed === 'true' && biOn.bluePressed === 'true' && biOn.clearDisabled === false, '候选色 K: 双值 pressed when white boxes exist; brush blue stays pressed; 清除 enabled; got ' + JSON.stringify({ tab: biOn.activeTab, pressed: biOn.pressed, blue: biOn.bluePressed, clear: biOn.clearDisabled }))
+    classicAssert(errs, biOn.activeTab === 'candcolor' && biOn.pressed === 'true' && biOn.bluePressed === 'true' && biOn.clearDisabled === true, '候选色 K: 双值 pressed when white boxes exist; brush blue stays pressed; 清除 disabled with only white boxes (K 清除 must not clear 双值); got ' + JSON.stringify({ tab: biOn.activeTab, pressed: biOn.pressed, blue: biOn.bluePressed, clear: biOn.clearDisabled }))
     classicAssert(errs, JSON.stringify(biOn.marks.map((m) => m.id)) === JSON.stringify(biExpected), '双值 marks every bi-local candidate (same digit exactly 2 candidate cells per row/col/3×3 box), got ' + JSON.stringify(biOn.marks.map((m) => m.id)) + ' expected ' + JSON.stringify(biExpected))
     classicAssert(errs, biOn.marks.every((m) => m.fill === '#16202c' && m.weight === '800' && m.color === 'white') && biOn.whites === biExpected.length, 'bi-local candidates are candidate-colour white: dark ink + 800 on white boxes; got ' + JSON.stringify(biOn.marks.slice(0, 4)))
     classicAssert(errs, JSON.stringify(biOn.boxes.map((b) => b.id)) === JSON.stringify(biExpected) && biOn.boxes.every((b) => b.fill === '#ffffff'), 'one white (#ffffff) background box per bi-local candidate, got ' + JSON.stringify(biOn.boxes.slice(0, 4)))
     classicAssert(errs, biOn.colored === biExpected.length && biOn.highlights === 0, '双值 boxes are a candidate-colour layer (no other candidate colours, no digit/XY highlight tint nodes), got ' + JSON.stringify({ colored: biOn.colored, highlights: biOn.highlights }))
     classicAssert(errs, /双值格/.test(biOn.note || '') && /白色背景方框/.test(biOn.note || ''), '候选色 note explains 双值格 white background boxes, got ' + JSON.stringify(biOn.note))
     classicAssert(errs, biWithHl4.activeTab === 'highlight' && biWithHl4.hl4 === 'true' && biWithHl4.hlValues === 4 && biWithHl4.hlRings === 4 && biWithHl4.marks === biExpected.length && biWithHl4.boxes === biExpected.length, '高亮 4 tints its 4 values while the white boxes stay (independent from 高亮), got ' + JSON.stringify(biWithHl4))
-    classicAssert(errs, biAfterHl.activeTab === 'candcolor' && biAfterHl.pressed === 'true' && JSON.stringify(biAfterHl.marks.map((m) => m.id)) === JSON.stringify(biExpected) && biAfterHl.clearDisabled === false, 'after 高亮 4 → 0, back in 候选色 K the white boxes are still there and 双值 pressed, got ' + JSON.stringify({ tab: biAfterHl.activeTab, pressed: biAfterHl.pressed, marks: biAfterHl.marks.length, clear: biAfterHl.clearDisabled }))
+    classicAssert(errs, biAfterHl.activeTab === 'candcolor' && biAfterHl.pressed === 'true' && JSON.stringify(biAfterHl.marks.map((m) => m.id)) === JSON.stringify(biExpected) && biAfterHl.clearDisabled === true, 'after 高亮 4 → 0, back in 候选色 K the white boxes are still there and 双值 pressed; 清除 stays disabled (only whites), got ' + JSON.stringify({ tab: biAfterHl.activeTab, pressed: biAfterHl.pressed, marks: biAfterHl.marks.length, clear: biAfterHl.clearDisabled }))
     classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks.length === 0 && biKeyOff.boxes.length === 0 && biKeyOff.colored === 0 && biKeyOff.clearDisabled === true, 'B toggles 双值 off (removes only white candidate colours; no other colours remain), got ' + JSON.stringify(biKeyOff))
-    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks.length === biExpected.length && biKeyOn.boxes.length === biExpected.length && biKeyOn.clearDisabled === false, 'B toggles 双值 back on (all bi-local candidates white-boxed), got ' + JSON.stringify({ pressed: biKeyOn.pressed, marks: biKeyOn.marks.length, boxes: biKeyOn.boxes.length }))
+    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks.length === biExpected.length && biKeyOn.boxes.length === biExpected.length && biKeyOn.clearDisabled === true, 'B toggles 双值 back on (all bi-local candidates white-boxed); K 清除 stays disabled (whites only), got ' + JSON.stringify({ pressed: biKeyOn.pressed, marks: biKeyOn.marks.length, boxes: biKeyOn.boxes.length, clear: biKeyOn.clearDisabled }))
     classicAssert(errs, biOff.pressed === 'false' && biOff.marks.length === 0 && biOff.boxes.length === 0 && biOff.colored === 0 && biOff.highlights === 0, 'clicking 双值 again removes the white boxes (annotation off), got ' + JSON.stringify({ pressed: biOff.pressed, marks: biOff.marks.length }))
     add('classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / B），与高亮独立；再点取消', errs.length === 0, biExpected.length + ' bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; B off/on; second click off; no tint nodes', errs)
   }
@@ -3144,22 +3175,33 @@ async function runClassicChecks({ cdp, outDir }) {
   const twoHideStart = await twoRead()
   await clickPreset('green-magenta')
   const twoRestored = await twoRead()
-  // hide blue-orange (hidden flag should be reset by 候选色 K 清除), then in 候选色 K:
-  // paint a manual blue candidate, enable 双值 auto (whites exist, here covered by the
-  // green/magenta net), and check that K 清除 is enabled with only nets/whites and clears
-  // manual colours + white boxes + all 双色 nets and turns 双值 auto-follow OFF (otherwise
-  // whites would be re-added instantly and 清除 would look broken — the exact user report).
-  await clickPreset('blue-orange')
-  const twoHideBeforeK = await twoRead()
-  await clickSel('[data-sb-tool="candcolor"]', 'figure'); await sleep2(200)
-  await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(100)
-  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(220)
-  const twoKBefore = await twoRead()
+  // ---- 候选色 K「清除」= clear ONLY candidate-number colours (non-white candColors) ----
+  // 双值 white boxes and 双色 nets (twoNets / hidden flags / 双值 auto-follow) must survive it.
+  // Enable 双值 auto while both nets are shown: whites r3c1:7/r3c2:7 are covered by the
+  // green/magenta net, so K sees 2 whites + 2 nets but no manual colour → 清除 disabled.
   await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(300)
   const twoWithBi = await twoRead()
+  await clickSel('[data-sb-tool="candcolor"]', 'figure'); await sleep2(200)
+  const twoKOnlyBi = await twoRead()
+  // paint a manual blue candidate (r2c1:4): now a non-white colour exists → 清除 enabled
+  await clickSel('[data-sb-option="candcolor:blue"]', 'figure'); await sleep2(100)
+  await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(220)
+  const twoKManual = await twoRead()
   await clickSel('[data-sb-option="candcolor:clear"]', 'figure'); await sleep2(320)
   const twoKCleared = await twoRead()
+  // back to 双色: both nets + 双值 auto still on; hide green/magenta → preserved white boxes show
   await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(220)
+  const twoAfterKClear = await twoRead()
+  await clickPreset('green-magenta')
+  const twoWhitesShown = await twoRead()
+  await clickPreset('green-magenta')
+  const twoNetsBack = await twoRead()
+  // cleanup: turn 双值 auto off (removes whites), cancel both nets via their start candidates
+  await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(240)
+  await clickCand('r3c1:7')
+  await clickPreset('blue-orange')
+  await clickPreset('blue-orange')
+  await clickCand('r1c4:3')
   const twoFinal = await twoRead()
   {
     const errs = []
@@ -3212,13 +3254,19 @@ async function runClassicChecks({ cdp, outDir }) {
     // hide with start retained, show restores it
     classicAssert(errs, JSON.stringify(twoHideStart.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planBlue.nodes.map((id) => [id, planBlue.colors[id], 'blue-orange'])) && JSON.stringify(presetsOf(twoHideStart)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'false', 'true', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已隐藏「绿\/品红」/.test(twoHideStart.feedback || ''), 'hiding a pair hides its network but retains its start (r3c1:7); blue/orange stays, got ' + JSON.stringify({ presets: presetsOf(twoHideStart), feedback: twoHideStart.feedback }))
     classicAssert(errs, JSON.stringify(twoRestored.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(bothExpect) && JSON.stringify(presetsOf(twoRestored)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已显示「绿\/品红」/.test(twoRestored.feedback || ''), 'clicking the hidden pair again restores its network with the retained start and selects it, got ' + JSON.stringify({ presets: presetsOf(twoRestored), feedback: twoRestored.feedback }))
-    // ---- 候选色 K 清除 = global candidate-colour reset (fixes the '清除失效' report) ----
-    classicAssert(errs, JSON.stringify(twoHideBeforeK.boxes.map((b) => [b.id, b.color, b.net])) === JSON.stringify(planGreen.nodes.map((id) => [id, planGreen.colors[id], 'green-magenta'])), 'before K 清除: blue/orange hidden, green/magenta shown, got ' + JSON.stringify(twoHideBeforeK.boxes.map((b) => [b.id, b.net])))
-    classicAssert(errs, twoKBefore.activeTab === 'candcolor' && twoKBefore.candClearDisabled === false && /2 个双色网\/起点/.test(twoKBefore.note || '') && /一并清除/.test(twoKBefore.note || '') && twoKBefore.boxes.some((b) => b.id === 'r2c1:4' && b.color === 'blue') && netBoxes(twoKBefore, 'green-magenta').length === 2 && twoKBefore.biPressed === 'false', '候选色 K: manual blue r2c1:4 + 2 双色网; 清除 enabled, note says 清除 clears the 2 双色网/起点 too, got ' + JSON.stringify({ clear: twoKBefore.candClearDisabled, note: twoKBefore.note, boxes: twoKBefore.boxes.map((b) => [b.id, b.color]), bi: twoKBefore.biPressed }))
-    classicAssert(errs, twoWithBi.activeTab === 'candcolor' && twoWithBi.biPressed === 'true' && twoWithBi.candClearDisabled === false && /已开启双值格自动白框/.test(twoWithBi.feedback || '') && /2 个候选 white/.test(twoWithBi.feedback || '') && twoWithBi.boxes.some((b) => b.id === 'r2c1:4' && b.color === 'blue') && netBoxes(twoWithBi, 'green-magenta').length === 2 && /2 个双色网\/起点/.test(twoWithBi.note || ''), '双值 auto enabled while nets exist: 2 white candidates (hidden under the green/magenta net) + manual blue + net stay; 清除 still enabled, got ' + JSON.stringify({ bi: twoWithBi.biPressed, clear: twoWithBi.candClearDisabled, feedback: twoWithBi.feedback, note: twoWithBi.note, boxes: twoWithBi.boxes.map((b) => [b.id, b.color]) }))
-    classicAssert(errs, twoKCleared.activeTab === 'candcolor' && twoKCleared.boxes.length === 0 && twoKCleared.glyphs.length === 0 && twoKCleared.biPressed === 'false' && twoKCleared.candClearDisabled === true && /已清除全部候选色/.test(twoKCleared.feedback || '') && /2 个双色网\/起点/.test(twoKCleared.feedback || '') && /并关闭双值自动跟随/.test(twoKCleared.feedback || ''), 'K 清除 removes manual colours + white 双值 boxes + all 双色 nets, disables 双值 auto-follow (so whites are not re-added), and disables itself; feedback reports all, got ' + JSON.stringify({ boxes: twoKCleared.boxes.length, bi: twoKCleared.biPressed, disabled: twoKCleared.candClearDisabled, feedback: twoKCleared.feedback }))
-    classicAssert(errs, twoFinal.activeTab === 'two' && twoFinal.boxes.length === 0 && twoFinal.glyphs.length === 0 && twoFinal.biPressed === 'false' && twoFinal.clearPresent === false && JSON.stringify(twoFinal.presets.map((p) => [p.id, p.start, p.pressed, p.hidden])) === JSON.stringify([['blue-orange', '', 'false', 'false'], ['green-magenta', '', 'false', 'false'], ['purple-yellow', '', 'false', 'false']]) && twoFinal.options.length === 3 && /双色 · 绿\/品红：未设起点/.test(twoFinal.note || ''), 'after K 清除: all 双色 starts removed, hidden flags reset, no boxes/whites, 双值 auto off, 双色 still shows just the 3 pairs (no 清除 button), got ' + JSON.stringify({ presets: presetsOf(twoFinal), bi: twoFinal.biPressed, boxes: twoFinal.boxes.length, note: twoFinal.note }))
-    add('classic 双色: 独立页签（T）— 3 个高对比预设颜色对（蓝/橙、绿/品红、紫/黄），各配 1 个候选数起点；点颜色对切换该网显示/隐藏（隐藏保留起点，再点恢复；无清除按钮），再点同候选取消该网；多网并存、网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；与高亮独立；候选色 K 的「清除」会一并清掉双色网/白框并关闭双值自动跟随', errs.length === 0, '3 preset pairs, no 清除; one net 2 boxes; two nets 4 boxes (blue/orange + green/magenta); pair click hides/shows (start kept; active cleared when its own pair hidden; re-click shows+selects); cancel via same start; reactive stale start hides/returns; invalid start rejected; independent from 高亮 4; K 清除 with only whites + 2 nets: enabled → clears everything + auto off, hidden reset, starts empty', errs)
+    // ---- 候选色 K 清除 = clear ONLY candidate-number colours; 双值 whites + 双色 nets stay ----
+    const bothIds = JSON.stringify(bothExpect)
+    classicAssert(errs, twoWithBi.activeTab === 'two' && twoWithBi.biPressed === 'true' && /已开启双值格自动白框/.test(twoWithBi.feedback || '') && /2 个候选 white/.test(twoWithBi.feedback || '') && JSON.stringify(twoWithBi.boxes.map((b) => [b.id, b.color, b.net])) === bothIds, '双值 auto enabled with both nets shown: 2 white candidates (r3c1:7/r3c2:7, covered by the green/magenta net) + 4 net boxes; feedback says 2 个候选 white, got ' + JSON.stringify({ bi: twoWithBi.biPressed, fb: twoWithBi.feedback, boxes: twoWithBi.boxes.map((b) => [b.id, b.color, b.net]) }))
+    classicAssert(errs, twoKOnlyBi.activeTab === 'candcolor' && twoKOnlyBi.biPressed === 'true' && twoKOnlyBi.candClearDisabled === true && /清除只清候选色/.test(twoKOnlyBi.note || '') && /双值白框\/双色网保留/.test(twoKOnlyBi.note || '') && /双色网 2 个不受影响/.test(twoKOnlyBi.note || '') && JSON.stringify(twoKOnlyBi.boxes.map((b) => [b.id, b.color, b.net])) === bothIds && /双值格自动/.test(twoKOnlyBi.note || ''), '候选色 K with ONLY 2 white 双值 boxes + 2 双色 nets: 清除 DISABLED (must not clear 双值/双色); note says 清除 only clears candidate colours and 2 双色网 unaffected, got ' + JSON.stringify({ clear: twoKOnlyBi.candClearDisabled, note: twoKOnlyBi.note, boxes: twoKOnlyBi.boxes.map((b) => [b.id, b.color]) }))
+    classicAssert(errs, twoKManual.activeTab === 'candcolor' && twoKManual.biPressed === 'true' && twoKManual.candClearDisabled === false && twoKManual.boxes.some((b) => b.id === 'r2c1:4' && b.color === 'blue') && netBoxes(twoKManual, 'blue-orange').length === 2 && netBoxes(twoKManual, 'green-magenta').length === 2 && /3 个候选色/.test(twoKManual.note || '') && /候选 r2c1:4 → 蓝色/.test(twoKManual.feedback || ''), 'manual blue r2c1:4 on top of whites+nets → 清除 enabled (only the manual colour is clearable); 3 个候选色 in note, got ' + JSON.stringify({ clear: twoKManual.candClearDisabled, note: twoKManual.note, feedback: twoKManual.feedback, boxes: twoKManual.boxes.map((b) => [b.id, b.color]) }))
+    classicAssert(errs, twoKCleared.activeTab === 'candcolor' && twoKCleared.biPressed === 'true' && twoKCleared.candClearDisabled === true && !twoKCleared.boxes.some((b) => b.id === 'r2c1:4') && netBoxes(twoKCleared, 'blue-orange').length === 2 && netBoxes(twoKCleared, 'green-magenta').length === 2 && /已清除 1 个候选色/.test(twoKCleared.feedback || '') && /双值白框与双色网保留/.test(twoKCleared.feedback || '') && /2 个候选色/.test(twoKCleared.note || ''), 'K 清除 removes ONLY the manual blue r2c1:4: 2 双色 nets stay, 双值 auto stays ON (biPressed=true), 2 white boxes stay in candColors, 清除 disables itself; feedback says 已清除 1 个候选色（双值白框与双色网保留）, got ' + JSON.stringify({ boxes: twoKCleared.boxes.map((b) => [b.id, b.color, b.net]), bi: twoKCleared.biPressed, clear: twoKCleared.candClearDisabled, feedback: twoKCleared.feedback, note: twoKCleared.note }))
+    classicAssert(errs, twoAfterKClear.activeTab === 'two' && twoAfterKClear.biPressed === 'true' && JSON.stringify(twoAfterKClear.boxes.map((b) => [b.id, b.color, b.net])) === bothIds && JSON.stringify(twoAfterKClear.presets.map((p) => [p.id, p.start, p.pressed, p.hidden])) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false'], ['purple-yellow', '', 'false', 'false']]), 'after K 清除 both 双色 nets (starts + shown) and 双值 auto are intact, got ' + JSON.stringify({ presets: presetsOf(twoAfterKClear), boxes: twoAfterKClear.boxes.map((b) => [b.id, b.net]), bi: twoAfterKClear.biPressed }))
+    // hiding the green/magenta net reveals the PRESERVED white boxes (r3c1:7 / r3c2:7) next to the blue/orange net
+    const whitesShownIds = twoWhitesShown.boxes.filter((b) => b.color === 'white').map((b) => b.id).sort()
+    classicAssert(errs, JSON.stringify(whitesShownIds) === JSON.stringify(['r3c1:7', 'r3c2:7']) && netBoxes(twoWhitesShown, 'blue-orange').length === 2 && twoWhitesShown.boxes.every((b) => b.color === 'white' || b.net === 'blue-orange') && twoWhitesShown.biPressed === 'true' && JSON.stringify(twoWhitesShown.presets.map((p) => [p.id, p.start, p.pressed, p.hidden, p.active])) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'false', 'true', 'false'], ['purple-yellow', '', 'false', 'false', 'false']]) && /已隐藏 1 个颜色对/.test(twoWhitesShown.note || ''), 'hiding green/magenta (start r3c1:7 kept) reveals the preserved 双值 white boxes r3c1:7/r3c2:7 + blue/orange net; green/magenta hidden+pressed=false+active=false, got ' + JSON.stringify({ boxes: twoWhitesShown.boxes.map((b) => [b.id, b.color, b.net]), presets: presetsOf(twoWhitesShown), note: twoWhitesShown.note }))
+    classicAssert(errs, twoNetsBack.biPressed === 'true' && JSON.stringify(twoNetsBack.boxes.map((b) => [b.id, b.color, b.net])) === bothIds && JSON.stringify(presetsOf(twoNetsBack)) === JSON.stringify([['blue-orange', 'r1c4:3', 'true', 'false', 'false'], ['green-magenta', 'r3c1:7', 'true', 'false', 'true'], ['purple-yellow', '', 'false', 'false', 'false']]), 'showing green/magenta again overlays its net over the preserved whites; both nets shown, green/magenta active, got ' + JSON.stringify({ presets: presetsOf(twoNetsBack), boxes: twoNetsBack.boxes.map((b) => [b.id, b.color, b.net]) }))
+    classicAssert(errs, twoFinal.activeTab === 'two' && twoFinal.boxes.length === 0 && twoFinal.glyphs.length === 0 && twoFinal.biPressed === 'false' && twoFinal.clearPresent === false && JSON.stringify(twoFinal.presets.map((p) => [p.id, p.start, p.pressed, p.hidden])) === JSON.stringify([['blue-orange', '', 'false', 'false'], ['green-magenta', '', 'false', 'false'], ['purple-yellow', '', 'false', 'false']]) && twoFinal.options.length === 3 && /双色 · 蓝\/橙：未设起点/.test(twoFinal.note || ''), 'cleanup: 双值 auto off (whites removed) + both nets cancelled via their start candidates; no boxes, no starts, no 清除 button in 双色, got ' + JSON.stringify({ presets: presetsOf(twoFinal), bi: twoFinal.biPressed, boxes: twoFinal.boxes.length, note: twoFinal.note }))
+    add('classic 双色: 独立页签（T）— 3 个高对比预设颜色对（蓝/橙、绿/品红、紫/黄），各配 1 个候选数起点；点颜色对切换该网显示/隐藏（隐藏保留起点，再点恢复；无清除按钮），再点同候选取消该网；多网并存、网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；与高亮独立；候选色 K 的「清除」只清候选色，保留双色网与双值白框（并保持双值自动开启）', errs.length === 0, '3 preset pairs, no 清除; one net 2 boxes; two nets 4 boxes (blue/orange + green/magenta); pair click hides/shows (start kept; active cleared when its own pair hidden; re-click shows+selects); cancel via same start; reactive stale start hides/returns; invalid start rejected; independent from 高亮 4; K 清除 disabled with only whites+nets, enabled with manual blue, removes only the manual colour, keeps both nets + 2 whites + auto-follow; hidden net reveals preserved whites', errs)
   }
   // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
   await pressKey('Escape'); await sleep2(100)
