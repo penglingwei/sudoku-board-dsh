@@ -2747,7 +2747,19 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickCell('r1c4', 'figure'); await clickSel('[data-sb-option="candidate:3"]', 'figure'); await clickSel('[data-sb-option="candidate:6"]', 'figure')
   await sleep2(180)
   await pressKey('l'); await sleep2(140)
-  const linkStart = await evalAsync(cdp, `(() => { const tb = document.querySelector('figure [data-sb-toolbar]'); const hits = [...document.querySelectorAll('figure [data-sb-candidate-hit]')]; return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? [...tb.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')) : [], hits: hits.length, r1c4cands: ['3', '6'].filter((d) => hits.some((el) => el.getAttribute('data-sb-candidate-hit') === 'r1c4:' + d)) } })()`)
+  const linkStart = await evalAsync(cdp, `(() => {
+    const tb = document.querySelector('figure [data-sb-toolbar]'); const hits = [...document.querySelectorAll('figure [data-sb-candidate-hit]')];
+    const clearEl = tb ? tb.querySelector('[data-sb-option="link:clear"]') : null; const kindEl = tb ? tb.querySelector('[data-sb-option="linkkind:strong"]') : null; const undoEl = tb ? tb.querySelector('[data-sb-option="link:undo"]') : null;
+    const cs = (el) => el ? getComputedStyle(el) : null;
+    return {
+      activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
+      options: tb ? [...tb.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')) : [],
+      hits: hits.length, r1c4cands: ['3', '6'].filter((d) => hits.some((el) => el.getAttribute('data-sb-candidate-hit') === 'r1c4:' + d)),
+      clearFont: cs(clearEl) ? cs(clearEl).fontSize : null, kindFont: cs(kindEl) ? cs(kindEl).fontSize : null,
+      clearWeight: cs(clearEl) ? cs(clearEl).fontWeight : null, kindWeight: cs(kindEl) ? cs(kindEl).fontWeight : null,
+      undoLabel: undoEl ? undoEl.textContent : null,
+    };
+  })()`)
   // 1) auto + bivalue: click r1c4:3 then r1c4:6 → strong (different digits, same cell, 2 candidates)
   await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c4:6"]', 'figure'); await sleep2(170)
   const autoLinkInfo = await evalAsync(cdp, `(() => {
@@ -2757,7 +2769,7 @@ async function runClassicChecks({ cdp, outDir }) {
       activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
       options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
       pressed: [...(tb ? tb.querySelectorAll('[data-sb-option^="linkkind:"]') : [])].filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.getAttribute('data-sb-option')),
-      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width') })),
+      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width'), shape: el.getAttribute('data-sb-link-shape'), d: el.getAttribute('d') })),
       source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null,
       dots: svg.querySelectorAll('[data-sb-link-dot]').length,
       feedback: fb ? fb.textContent : null,
@@ -2765,13 +2777,16 @@ async function runClassicChecks({ cdp, outDir }) {
   })()`)
   {
     const errs = []
-    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 隐藏 + 清除 buttons, got ' + JSON.stringify(linkStart))
+    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 隐藏 + 撤销 + 清除 buttons, got ' + JSON.stringify(linkStart))
     classicAssert(errs, linkStart.hits >= 7 && JSON.stringify(linkStart.r1c4cands) === JSON.stringify(['3', '6']), 'candidate hit targets available for link endpoints (incl. r1c4:3/6), got ' + JSON.stringify(linkStart))
-    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 5 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 5 options (incl. 隐藏), got ' + JSON.stringify(autoLinkInfo))
+    classicAssert(errs, linkStart.clearFont === linkStart.kindFont && linkStart.clearWeight === linkStart.kindWeight && linkStart.kindFont !== null, '清除 text matches sibling options in size/weight (no longer smaller): clear ' + JSON.stringify({ f: linkStart.clearFont, w: linkStart.clearWeight }) + ' vs option ' + JSON.stringify({ f: linkStart.kindFont, w: linkStart.kindWeight }))
+    classicAssert(errs, linkStart.undoLabel === '撤销', '链 toolbar has 撤销 button next to 清除, got ' + JSON.stringify(linkStart.undoLabel))
+    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 6 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 6 options (incl. 隐藏/撤销), got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, autoLinkInfo.links.length === 1 && autoLinkInfo.links[0].kind === 'strong' && autoLinkInfo.links[0].from === 'r1c4:3' && autoLinkInfo.links[0].to === 'r1c4:6' && autoLinkInfo.links[0].dash === null, 'auto: bivalue same-cell r1c4:3–r1c4:6 is a solid STRONG link (different digits), got ' + JSON.stringify(autoLinkInfo.links))
+    classicAssert(errs, autoLinkInfo.links[0].shape === 'arc' && /Q/.test(autoLinkInfo.links[0].d || '') && !/L/.test(autoLinkInfo.links[0].d || ''), 'same-cell link r1c4:3–r1c4:6 is AUTO-drawn as an arc (quadratic Q path), got ' + JSON.stringify({ shape: autoLinkInfo.links[0].shape, d: autoLinkInfo.links[0].d }))
     classicAssert(errs, autoLinkInfo.links[0].stroke === '#0b4fbd' && autoLinkInfo.links[0].width === '3.2' && autoLinkInfo.source === 'r1c4:6' && autoLinkInfo.dots === 2, 'strong link blue/thick, source ring on r1c4:6, 2 dots, got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, /强链/.test(autoLinkInfo.feedback || '') && /自动/.test(autoLinkInfo.feedback || ''), 'feedback announces 强链/自动, got ' + JSON.stringify(autoLinkInfo.feedback))
-    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell)', errs.length === 0, '5 buttons (强链/弱链/自动/隐藏/清除); auto pressed; 1 strong r1c4:3–r1c4:6; blue 3.2; source r1c4:6; feedback 强链/自动', errs)
+    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell) drawn as an ARC; 清除 same font size as options', errs.length === 0, '6 buttons (强链/弱链/自动/隐藏/撤销/清除); auto pressed; 1 strong r1c4:3–r1c4:6 arc (Q path); blue 3.2; source r1c4:6; feedback 强链/自动; 清除 font = option font', errs)
   }
   // 2) explicit 弱链: click r2c1:4 (unrelated → moves source) then r2c2:4 → dashed WEAK
   await clickSel('[data-sb-option="linkkind:weak"]', 'figure'); await sleep2(100)
@@ -2784,7 +2799,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const ls = [...svg.querySelectorAll('[data-sb-link]')];
     return {
       pressed: [...(tb ? tb.querySelectorAll('[data-sb-option^="linkkind:"]') : [])].filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.getAttribute('data-sb-option')),
-      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width') })),
+      links: ls.map((el) => ({ kind: el.getAttribute('data-sb-link-kind'), from: el.getAttribute('data-sb-link-from'), to: el.getAttribute('data-sb-link-to'), dash: el.getAttribute('stroke-dasharray'), stroke: el.getAttribute('stroke'), width: el.getAttribute('stroke-width'), shape: el.getAttribute('data-sb-link-shape'), d: el.getAttribute('d') })),
       source: (svg.querySelector('[data-sb-link-source]') || {}).getAttribute ? svg.querySelector('[data-sb-link-source]').getAttribute('data-sb-link-source') : null,
     };
   })()`)
@@ -2798,7 +2813,8 @@ async function runClassicChecks({ cdp, outDir }) {
     const strong = manualLinkInfo.links.find((l) => l.from === 'r3c1:7' && l.to === 'r3c2:7')
     classicAssert(errs, strong && strong.kind === 'strong' && !strong.dash && strong.stroke === '#0b4fbd' && strong.width === '3.2', 'explicit 强链 r3c1:7–r3c2:7 is solid blue thick, got ' + JSON.stringify(strong))
     classicAssert(errs, JSON.stringify(manualLinkInfo.pressed) === JSON.stringify(['linkkind:strong']) && manualLinkInfo.source === 'r3c2:7', '强链 button active, source ring on r3c2:7, got ' + JSON.stringify(manualLinkInfo))
-    add('classic 链: 手动 弱链/强链 — 弱链 dashed orange, 强链 solid blue; explicit buttons pressed; 3 links; source advances', errs.length === 0, '3 links (strong bivalue, weak same-digit, strong conjugate); weak dashed 2.3 #c7771b; strong solid 3.2 #0b4fbd; source r3c2:7', errs)
+    classicAssert(errs, weak && weak.shape === 'line' && /L/.test(weak.d || '') && strong && strong.shape === 'line' && /L/.test(strong.d || ''), 'cross-cell links (r2c1:4–r2c2:4, r3c1:7–r3c2:7) stay STRAIGHT (line path); only same-cell links arc, got ' + JSON.stringify([weak && { shape: weak.shape, d: weak.d }, strong && { shape: strong.shape, d: strong.d }]))
+    add('classic 链: 手动 弱链/强链 — 弱链 dashed orange, 强链 solid blue; 跨格链保持直线、同格链自动弧形; explicit buttons pressed; 3 links; source advances', errs.length === 0, '3 links (strong bivalue arc, weak same-digit line, strong conjugate line); weak dashed 2.3 #c7771b; strong solid 3.2 #0b4fbd; source r3c2:7', errs)
   }
   // 隐藏/显示全部链：只隐藏显示（链数据保留，不改候选/stateId/快照）；再点恢复；隐藏时点候选自动显示并起链
   const readLinkVisibility = async () => evalAsync(cdp, `(() => {
@@ -2809,6 +2825,7 @@ async function runClassicChecks({ cdp, outDir }) {
       source: (() => { const el = svg.querySelector('[data-sb-link-source]'); return el ? el.getAttribute('data-sb-link-source') : null })(),
       hideLabel: hideBtn ? hideBtn.textContent : null, hidePressed: hideBtn ? hideBtn.getAttribute('aria-pressed') : null,
       clearDisabled: (tb && tb.querySelector('[data-sb-option="link:clear"]')) ? tb.querySelector('[data-sb-option="link:clear"]').disabled : null,
+      undoDisabled: (tb && tb.querySelector('[data-sb-option="link:undo"]')) ? tb.querySelector('[data-sb-option="link:undo"]').disabled : null,
       note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
       feedback: fb ? fb.textContent : null,
     };
@@ -2851,6 +2868,20 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, linkBeforeClearHidden.links === 0 && linkBeforeClearHidden.hidePressed === 'true', 'links hidden before 0 (0 links drawn, 显示 pressed), got ' + JSON.stringify(linkBeforeClearHidden))
     classicAssert(errs, linksCleared.links === 0 && linksCleared.dots === 0 && linksCleared.source === null && linksCleared.hideLabel === '隐藏' && linksCleared.hidePressed === 'false' && linksCleared.clearDisabled === true && !/已隐藏/.test(linksCleared.note || ''), '0 clears all links while hidden, the source ring, and resets the hidden view (label 隐藏/unpressed, 清除 disabled, no 已隐藏 note), got ' + JSON.stringify(linksCleared))
     add('classic 链: 0 clears all links + source ring (also resets 隐藏)', errs.length === 0, 'hidden then 0 → 0 links, 0 dots, 0 source rings, hidden reset to 隐藏/unpressed, 清除 disabled', errs)
+  }
+  // 撤销：清除后撤销恢复全部链；再撤销回退最后添加的一条（并恢复当时起点）；无历史时逐条移除/取消起点
+  await clickSel('[data-sb-option="link:undo"]', 'figure'); await sleep2(240)
+  const linkUndoRestore = await readLinkVisibility()
+  await clickSel('[data-sb-option="link:undo"]', 'figure'); await sleep2(240)
+  const linkUndoAdd = await readLinkVisibility()
+  await clickSel('[data-sb-option="link:clear"]', 'figure'); await sleep2(220)
+  const linkUndoCleaned = await readLinkVisibility()
+  {
+    const errs = []
+    classicAssert(errs, linkUndoRestore.links === 3 && linkUndoRestore.dots === 6 && linkUndoRestore.source === null && linkUndoRestore.hideLabel === '隐藏' && linkUndoRestore.hidePressed === 'false' && linkUndoRestore.clearDisabled === false && linkUndoRestore.undoDisabled === false && /已撤销上一步链操作/.test(linkUndoRestore.feedback || '') && /现 3 条链/.test(linkUndoRestore.feedback || ''), '撤销 after 0 on hidden links: restores all 3 links (6 dots) visibly + hidden reset, source stays cleared (pre-clear snapshot had none), feedback 已撤销上一步链操作（现 3 条链）, got ' + JSON.stringify(linkUndoRestore))
+    classicAssert(errs, linkUndoAdd.links === 2 && linkUndoAdd.dots === 4 && linkUndoAdd.source === 'r3c1:7' && /现 2 条链/.test(linkUndoAdd.feedback || ''), 'second 撤销 pops the last ADDED link (strong r3c1:7–r3c2:7) and restores the source to r3c1:7; 2 links remain, feedback 现 2 条链, got ' + JSON.stringify({ links: linkUndoAdd.links, source: linkUndoAdd.source, feedback: linkUndoAdd.feedback }))
+    classicAssert(errs, linkUndoCleaned.links === 0 && linkUndoCleaned.source === null && linkUndoCleaned.clearDisabled === true && linkUndoCleaned.undoDisabled === false && linkUndoCleaned.hideLabel === '隐藏', '清除 after undo leaves 0 links, 清除 disabled, 撤销 still enabled (history retains the cleared 2 links) for cleanup, got ' + JSON.stringify(linkUndoCleaned))
+    add('classic 链: 撤销（不只清除）— 清除后撤销恢复 3 条链并复位隐藏；再撤销移除最后添加的强链并把起点退回 r3c1:7；清除后仍可继续撤销', errs.length === 0, 'undo after 0 → 3 links/6 dots back, feedback 现 3 条链; second undo → 2 links, source r3c1:7, feedback 现 2 条链; final 清除 → 0 links, 撤销 remains enabled', errs)
   }
   // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
   await pressKey('k')

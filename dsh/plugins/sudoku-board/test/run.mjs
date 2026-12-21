@@ -1036,6 +1036,28 @@ assert.equal(weakNodes.length, 2, 'two weak links')
 assert.equal(strongNodes.length, 2, 'two strong links (bivalue + conjugate)')
 assert.ok(weakNodes.every((n) => n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.linkWeak), 'weak links are dashed orange')
 assert.ok(strongNodes.every((n) => !n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.accent), 'strong links are solid blue')
+// auto shape: same-cell links (candidates ~20-41px apart) arc away from the cell centre; cross-cell links stay straight
+const arcNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'arc')
+const lineNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'line')
+assert.equal(arcNodes.length, 1, 'only the same-cell link is drawn as an arc')
+assert.equal(arcNodes[0].props['data-sb-link-from'], 'r1c1:1')
+assert.equal(arcNodes[0].props['data-sb-link-to'], 'r1c1:2')
+assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(arcNodes[0].props.d), 'arc link uses a quadratic Bézier path (M…Q…), got ' + JSON.stringify(arcNodes[0].props.d))
+const arcQ = /Q([\d.]+) ([\d.]+)/.exec(arcNodes[0].props.d)
+assert.ok(arcQ && Number(arcQ[2]) < 20, 'same-cell r1c1:1–r1c1:2 arc bows upward (away from the cell centre, control y < candidate y), got ' + JSON.stringify(arcQ && arcQ[0]))
+assert.equal(lineNodes.length, 3, 'cross-cell links (same digit, adjacent cells) stay straight')
+assert.ok(lineNodes.every((n) => /^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/.test(n.props.d)), 'straight links keep the M…L… path')
+assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:1-r1c2:1' && n.props['data-sb-link-shape'] === 'line'), 'weak cross-cell link r1c1:1–r1c2:1 is straight')
+// same-cell links are ALWAYS arcs, even when the two candidates are far apart (diagonal 1↔9 would cross the centre candidate 5 otherwise)
+const farLinkModel = parseSpec(JSON.stringify({ title: 'far link probe', candidates: { r1c1: [1, 9] } }))
+const farLinkEd = createEditorState(farLinkModel)
+const farLinkRes = addEditorLink(farLinkEd, farLinkModel, { cell: 'r1c1', digit: 1 }, { cell: 'r1c1', digit: 9 })
+assert.equal(farLinkRes.kind, 'strong')
+const farSvg = walk(renderBoardSvg(editorToModel(farLinkModel, farLinkRes.editor), { links: farLinkRes.editor.links, theme: LIGHT_THEME }))
+const farLinkNode = farSvg.find((n) => has(n, 'data-sb-link'))
+assert.equal(farLinkNode.props['data-sb-link-shape'], 'arc', 'far same-cell link (1↔9) is still an arc (not a straight line through the centre)')
+assert.ok(/Q/.test(farLinkNode.props.d), 'far same-cell arc uses Q')
+// a short cross-cell link (if ever created) would also arc; long cross-cell stays straight (see lineNodes above)
 assert.ok(strongNodes.some((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c1:2'), 'bivalue same-cell strong link endpoints carried in data attrs')
 assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:1-r1c2:1'), 'link key carries endpoint candidate ids')
 assert.equal(linkSvg.filter((n) => has(n, 'data-sb-link-dot')).length, 8, 'two endpoint dots per link')
@@ -1079,9 +1101,12 @@ assert.equal(walk(renderBoardSvg(colorDisplay, { theme: LIGHT_THEME })).filter((
 const linkCalls = []
 const linkTb = walk(renderEditorToolbar({
   editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'strong', linkFrom: { cell: 'r1c1', digit: 1 }, links: linkEditor.links,
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']),
+  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']), onUndoLink: () => linkCalls.push(['undo']),
 }))
-assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear'], '链 offers explicit 强链/弱链/自动 + 隐藏 + 清除')
+assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear'], '链 offers explicit 强链/弱链/自动 + 隐藏 + 撤销 + 清除')
+const linkUndoBtn = linkTb.find((n) => n.props['data-sb-option'] === 'link:undo')
+assert.equal(flattenText([linkUndoBtn]), '撤销', 'undo button label is 撤销')
+assert.equal(linkUndoBtn.props.disabled, false, '撤销 enabled when links exist')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, '隐藏 enabled when links exist')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, '隐藏 unpressed when links are visible')
 assert.equal(flattenText([linkTb.find((n) => n.props['data-sb-option'] === 'link:hide')]), '隐藏', 'hide button label is 隐藏 while links are shown')
@@ -1091,16 +1116,19 @@ assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').prop
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.onClick()
+linkTb.find((n) => n.props['data-sb-option'] === 'link:undo').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.onClick()
-assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['hide'], ['clear']])
+assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['hide'], ['undo'], ['clear']])
 const linkTbEmpty = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, 'link clear disabled when no links and no source')
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, true, '隐藏 disabled when there are no links (nothing to hide)')
+assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '撤销 disabled with no links/source/history')
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props['aria-pressed'], true, 'default link kind is 自动')
 const linkTbStrongNoSource = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'weak', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props['aria-pressed'], true, 'explicit 弱链 button active regardless of selection')
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true)
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, true)
+assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true)
 // hidden state: label flips to 显示, pressed reflects hidden, links count stays for 清除, note says 已隐藏
 const linkHideCalls = []
 const linkTbHidden = walk(renderEditorToolbar({
@@ -1119,6 +1147,15 @@ const linkTbHiddenEmpty = walk(renderEditorToolbar({ editor: linkEditor, selecte
 assert.equal(flattenText([linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide')]), '显示', 'stale hidden flag with 0 links still shows 显示')
 assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, 'stale hidden flag with 0 links can be reset via 显示')
 assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, '清除 disabled with 0 links even when hidden')
+assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '撤销 disabled with 0 links/source/history even when hidden')
+// after 清除 the history is non-empty → 撤销 can restore the cleared links even with links=[]
+const linkUndoRestoreCalls = []
+const linkTbUndoRestore = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], linkCanUndo: true, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions, onUndoLink: () => linkUndoRestoreCalls.push('undo') }))
+const undoRestoreBtn = linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:undo')
+assert.equal(undoRestoreBtn.props.disabled, false, '撤销 enabled after 清除 (linkCanUndo=true, links=[])')
+assert.equal(linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, '清除 stays disabled with 0 links')
+undoRestoreBtn.props.onClick()
+assert.deepEqual(linkUndoRestoreCalls, ['undo'], '撤销 click calls onUndoLink')
 // candcolor options use palette names; brush pressed; clear count
 const ccCalls = []
 const ccTb = walk(renderEditorToolbar({

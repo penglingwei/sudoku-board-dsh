@@ -505,6 +505,13 @@ assert.equal(linkNodesC.filter((node) => node.props['data-sb-link-kind'] === 'st
 assert.ok(linkNodesC.filter((node) => node.props['data-sb-link-kind'] === 'strong').every((node) => node.props.strokeDasharray === undefined))
 assert.ok(linkNodesC.find((node) => node.props['data-sb-link-kind'] === 'weak').props.strokeDasharray)
 assert.ok(linkNodesC.some((node) => node.props['data-sb-link-from'] === 'r2c2:4' && node.props['data-sb-link-to'] === 'r2c2:3' && node.props['data-sb-link-kind'] === 'strong'), 'classic bivalue same-cell strong link drawn with different digits')
+// auto shape: the same-cell r2c2:4–r2c2:3 link is an arc; both cross-cell links stay straight
+const sameCellLinkC = linkNodesC.find((node) => node.props['data-sb-link-from'] === 'r2c2:4' && node.props['data-sb-link-to'] === 'r2c2:3')
+assert.equal(sameCellLinkC.props['data-sb-link-shape'], 'arc', 'classic same-cell bivalue link is drawn as an arc')
+assert.ok(/Q/.test(sameCellLinkC.props.d), 'classic same-cell arc uses a quadratic Bézier path')
+const crossLinksC = linkNodesC.filter((node) => node.props['data-sb-link-from'] !== 'r2c2:4' || node.props['data-sb-link-to'] !== 'r2c2:3')
+assert.equal(crossLinksC.length, 2)
+assert.ok(crossLinksC.every((node) => node.props['data-sb-link-shape'] === 'line' && /L/.test(node.props.d)), 'classic cross-cell links stay straight')
 assert.equal(linkSvgC.filter((node) => node.props && node.props['data-sb-link-source']).length, 1)
 // candidate colour on a classic candidate + prune when it is removed
 const coloredEd = T.withCandColor(linkedEd, 'r2c1', 4, 'green')
@@ -520,11 +527,20 @@ assert.equal(colorSvgC.find((node) => node.props['data-sb-cand-box'] === 'r2c1:4
 const greenRemoved = T.pruneEditorAnnotations(T.applyEditorAction(coloredEd, { type: 'candidate', cell: 'r2c1', digit: 4 }))
 assert.equal(T.countCandColors(greenRemoved.candColors), 0, 'classic candidate colour pruned with its candidate')
 // toolbar: classic link/candcolor options + 多选 button
-const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, multiMode: false, onMultiToggle() {} })
-assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear'], 'classic 链: 强链/弱链/自动 + 隐藏 + 清除')
+const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, onUndoLink() {}, multiMode: false, onMultiToggle() {} })
+assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear'], 'classic 链: 强链/弱链/自动 + 隐藏 + 撤销 + 清除')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'linkkind:strong').props['aria-pressed'], true, 'classic explicit 强链 active')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props.disabled, false, 'classic 隐藏 enabled when links exist')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, 'classic 隐藏 unpressed while links visible')
+assert.equal(textOf([linkTbC.find((node) => node.props['data-sb-option'] === 'link:undo')]), '撤销', 'classic undo button label is 撤销')
+assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:undo').props.disabled, false, 'classic 撤销 enabled when links exist')
+const undoLinkCalls = []
+const linkTbUndoC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: [], linkCanUndo: true, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, onUndoLink() { undoLinkCalls.push('undo') }, multiMode: false, onMultiToggle() {} })
+const undoBtnC = linkTbUndoC.find((node) => node.props['data-sb-option'] === 'link:undo')
+assert.equal(undoBtnC.props.disabled, false, 'classic 撤销 enabled after 清除 (linkCanUndo)')
+undoBtnC.props.onClick()
+assert.deepEqual(undoLinkCalls, ['undo'], 'classic 撤销 calls onUndoLink')
+assert.equal(renderToolbar('r2c1', 'link', linkedEd, { links: [], onMode() {}, onAction() {}, onReset() {}, colorOptions: base.colorOptions }).find((node) => node.props['data-sb-option'] === 'link:undo').props.disabled, true, 'classic 撤销 disabled with no links/source/history')
 const linkHideCallsC = []
 const linkTbHiddenC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: linkedEd.links, linksHidden: true, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() { linkHideCallsC.push('toggle') }, multiMode: false, onMultiToggle() {} })
 const linkHideBtnC = linkTbHiddenC.find((node) => node.props['data-sb-option'] === 'link:hide')

@@ -2217,9 +2217,29 @@ window.__ModuleLoader__.load({
         const fromId = cellA + ':' + String(digitA)
         const toId = cellB + ':' + String(digitB)
         const linkKey = fromId + '-' + toId
-        const d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+        // Auto shape: same-cell links (candidates of one 3×3 mini-grid, often only ~20px
+        // apart) are drawn as an ARC bowing away from the cell centre; very short cross-cell
+        // links (< 48px) also arc; normal cross-cell links stay straight. The arc's bulge
+        // grows with distance (clamped 16..24) and never leaves the board canvas.
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const sameCell = cellA === cellB
+        const useArc = sameCell || len < 48
+        let d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+        if (useArc) {
+          const posA = cellXY(cellA)
+          const posB = cellXY(cellB)
+          const refX = sameCell ? x0 + (posA.c + 0.5) * CELL : x0 + (posA.c + posB.c + 1) * CELL / 2
+          const refY = sameCell ? y0 + (posA.r + 0.5) * CELL : y0 + (posA.r + posB.r + 1) * CELL / 2
+          const mx = (a.x + b.x) / 2
+          const my = (a.y + b.y) / 2
+          let nx = -(b.y - a.y) / len
+          let ny = (b.x - a.x) / len
+          if ((mx - refX) * nx + (my - refY) * ny < 0) { nx = -nx; ny = -ny }
+          const bulge = Math.max(16, Math.min(24, len * 0.9))
+          d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'Q' + (mx + nx * bulge).toFixed(2) + ' ' + (my + ny * bulge).toFixed(2) + ' ' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+        }
         overlay.push(h('path', {
-          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': fromId, 'data-sb-link-to': toId,
+          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': fromId, 'data-sb-link-to': toId, 'data-sb-link-shape': useArc ? 'arc' : 'line',
           d, fill: 'none', stroke, strokeWidth: strong ? 3.2 : 2.3, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '6 5', opacity: 0.94,
         }))
         ;[[a.x, a.y], [b.x, b.y]].forEach((pt, pointIndex) => {
@@ -2363,6 +2383,8 @@ window.__ModuleLoader__.load({
       const onLinkKind = typeof props.onLinkKind === 'function' ? props.onLinkKind : () => {}
       const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
       const onToggleLinksHidden = typeof props.onToggleLinksHidden === 'function' ? props.onToggleLinksHidden : () => {}
+      const linkCanUndo = props.linkCanUndo === undefined ? linkCount > 0 : Boolean(props.linkCanUndo)
+      const onUndoLink = typeof props.onUndoLink === 'function' ? props.onUndoLink : () => {}
       const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
       const candColorCount = Number(props.candColorCount) || 0
       const candWhiteCount = Number(props.candWhiteCount) || 0
@@ -2441,9 +2463,11 @@ window.__ModuleLoader__.load({
         disabled: Boolean(disabled), onClick, title: title || undefined,
         style: Object.assign({}, optionBase, { background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', borderColor: active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
       }, label)
+      // Clear/undo buttons keep the SAME font size/weight as sibling option buttons
+      // (they used to be 11.5px/13px while options were 12.5px/16px, so 清除 looked smaller).
       const clearButton = (label, key, disabled, onClick) => h('button', {
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, disabled: Boolean(disabled), onClick,
-        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, fontSize: sidebar ? '13px' : '11.5px', fontWeight: sidebar ? 650 : 600, color: 'var(--sb-muted)', opacity: disabled ? 0.38 : 1 }),
+        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, color: 'var(--sb-muted)', opacity: disabled ? 0.38 : 1 }),
       }, label)
 
       // Option buttons are always shown (no "点盘面选一格"/"该格已有数字" hint
@@ -2491,15 +2515,16 @@ window.__ModuleLoader__.load({
           option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙）：同格任意两个候选，或同数字互为 peer'),
           option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
           option(linksHidden ? '显示' : '隐藏', 'link:hide', linksHidden, linkCount === 0 && !linksHidden, () => onToggleLinksHidden(), linksHidden ? '显示全部链（链数据保留；也可直接点候选继续连链）' : '隐藏全部链（只隐藏显示，链数据保留；点「显示」恢复）'),
+          option('撤销', 'link:undo', undefined, !linkCanUndo, () => onUndoLink(), '撤销上一步链操作（可连续撤销；清除全部链后也能撤销恢复；无历史时逐条移除最后的链/取消起点）'),
           clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()),
         ]
         note = linksHidden
-          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链或清除）'
+          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链、撤销或清除）'
           : linkFrom
             ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
             : linkKind === 'auto'
-              ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；「隐藏」只藏链不改数据'
-              : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；「隐藏」只藏链不改数据'
+              ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；短链自动画弧；「隐藏/撤销」不改链数据'
+              : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；短链自动画弧；「隐藏/撤销」不改链数据'
       } else if (mode === 'candcolor') {
         options = colorOptions.map((entry) => {
           const on = candBrush === entry.name
@@ -2786,7 +2811,7 @@ window.__ModuleLoader__.load({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
           edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
-          linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden,
+          linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, linkCanUndo: opts.linkCanUndo, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden, onUndoLink: opts.onUndoLink,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, candWhiteCount: opts.candWhiteCount, candClearableCount: opts.candClearableCount, twoNetCount: opts.twoNetCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
@@ -2956,6 +2981,11 @@ window.__ModuleLoader__.load({
       const [linksHidden, setLinksHidden] = React.useState(() => loadLinksHidden())
       const linksHiddenRef = React.useRef(linksHidden)
       linksHiddenRef.current = linksHidden
+      // 链 undo history: snapshots of {links, linkFrom} taken BEFORE each add/clear.
+      // 撤销 pops the last snapshot (so 清除 can be undone too); with no history it falls
+      // back to removing the last link (for freshly loaded cards with links) / cancelling the source.
+      const linkHistoryRef = React.useRef([])
+      const [linkUndoCount, setLinkUndoCount] = React.useState(0)
       const [selectedCells, setSelectedCells] = React.useState([])
       const [multiMode, setMultiMode] = React.useState(false)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
@@ -3516,12 +3546,54 @@ window.__ModuleLoader__.load({
         if (kind === 'strong' || kind === 'weak' || kind === 'auto') setLinkKind(kind)
         setResetArmed(false)
       }
+      const pushLinkHistory = (linksBefore, sourceBefore) => {
+        const stack = linkHistoryRef.current
+        stack.push({ links: cloneLinks(linksBefore), linkFrom: sourceBefore ? { cell: sourceBefore.cell, digit: Number(sourceBefore.digit) } : null })
+        if (stack.length > 80) stack.splice(0, stack.length - 80)
+        setLinkUndoCount(stack.length)
+      }
+      // A candidate endpoint is restorable only if the cell is still empty and still has
+      // that candidate (undo after a fill/edit must not resurrect stale links).
+      const linkEndpointAlive = (end) => Boolean(end && end.cell && Number.isInteger(Number(end.digit)) && editor.values[end.cell] === undefined && Array.isArray(editor.candidates[end.cell]) && editor.candidates[end.cell].indexOf(Number(end.digit)) >= 0)
       const handleLinkClear = () => {
+        const beforeLinks = cloneLinks(editor.links)
+        if (beforeLinks.length > 0 || linkFrom) pushLinkHistory(beforeLinks, linkFrom)
         setEditor((prev) => { if (!prev.links || prev.links.length === 0) return prev; return Object.assign({}, prev, { links: [] }) })
         setLinkFrom(null)
         if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
         setResetArmed(false)
-        showFeedback('已清除全部链', true)
+        showFeedback('已清除全部链（「撤销」可恢复）', true)
+      }
+      // 撤销: restore the pre-action snapshot (removes the last added link and restores the
+      // source; undoes 清除); with an empty history remove the last link; else cancel source.
+      const handleLinkUndo = () => {
+        const stack = linkHistoryRef.current
+        // Undo is a link edit → make sure the result is visible.
+        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
+        if (stack.length > 0) {
+          const snap = stack.pop()
+          setLinkUndoCount(stack.length)
+          const restored = cloneLinks(snap.links).filter((link) => linkEndpointAlive(link.from) && linkEndpointAlive(link.to))
+          const src = snap.linkFrom && linkEndpointAlive(snap.linkFrom) ? { cell: snap.linkFrom.cell, digit: Number(snap.linkFrom.digit) } : null
+          setEditor((prev) => Object.assign({}, prev, { links: restored }))
+          setLinkFrom(src)
+          setResetArmed(false)
+          showFeedback('已撤销上一步链操作（现 ' + String(restored.length) + ' 条链）', true)
+          return
+        }
+        if (linkFrom) {
+          setLinkFrom(null)
+          setResetArmed(false)
+          showFeedback('已取消链起点', true)
+          return
+        }
+        const cur = Array.isArray(editor.links) ? editor.links : []
+        if (cur.length > 0) {
+          const next = cloneLinks(cur).slice(0, -1)
+          setEditor((prev) => Object.assign({}, prev, { links: cloneLinks(prev.links).slice(0, -1) }))
+          setResetArmed(false)
+          showFeedback('已撤销最后一条链（剩 ' + String(next.length) + ' 条）', true)
+        }
       }
       // 隐藏/显示全部链: view-only — links stay in the editor/snapshot (not part of stateId),
       // rendering simply omits lines + source ring. Hiding also clears the pending source.
@@ -3569,6 +3641,7 @@ window.__ModuleLoader__.load({
         }
         const result = addEditorLink(editor, base, from, end, linkKind)
         if (result.error) { note(result.error, false); return }
+        pushLinkHistory(editor.links, from)
         setEditor(result.editor)
         setLinkFrom(end)
         const kindLabel = linkKind === 'auto' ? '自动判为' : '手动'
@@ -3836,6 +3909,8 @@ window.__ModuleLoader__.load({
           saveBiLocalAuto(false)
           setEditor(initial)
           setLinkFrom(null)
+          linkHistoryRef.current = []
+          setLinkUndoCount(0)
           if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
           clearSelection()
           setPinEditing(false)
@@ -3984,6 +4059,7 @@ window.__ModuleLoader__.load({
       const candWhiteCount = countCandColorName(editor.candColors, 'white')
       const candClearableCount = Math.max(0, countCandColors(editor.candColors) - candWhiteCount)
       const visibleLinks = linksHidden ? [] : editor.links
+      const linkCanUndo = linkUndoCount > 0 || (Array.isArray(editor.links) && editor.links.length > 0) || Boolean(linkFrom)
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
         selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom,
         onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
@@ -3999,7 +4075,7 @@ window.__ModuleLoader__.load({
       const editorToolbar = showToolbar ? renderEditorToolbar({
         editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
-        linkKind, linkFrom, links: editor.links, linksHidden, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle,
+        linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
@@ -4030,7 +4106,7 @@ window.__ModuleLoader__.load({
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
             edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
-            linkKind, linkFrom, links: editor.links, linksHidden, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle,
+            linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
             candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
