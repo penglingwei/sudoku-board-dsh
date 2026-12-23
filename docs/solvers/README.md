@@ -41,7 +41,8 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 | [`docs/solvers/sudoku-coach-solver.md`](sudoku-coach-solver.md) | 官方 hint 引擎拆解：两遍 pass、68 技巧表/顺序、Nishio BFS/链/高亮/文案、Mefr 实跑、快照演化、局限 |
 | [`docs/solvers/hodoku-solver.md`](hodoku-solver.md) | HoDoKu 求解器拆解：`getHint`/`solverSteps` 顺序、ALS XY-Wing / Forcing Chain·Net、Mefr user/full 实跑、构建/运行、局限 |
 | [`docs/solvers/mefr-71064506-candidates.md`](mefr-71064506-candidates.md) | 本次盘面的三引擎候选对照 + 干净版 Nishio 推导 + 快照演化 ↔ 官方提示 + 我上一轮哪里不干净；ALS XY-Wing 提示卡落地记录 |
-| [`docs/solvers/als-notation.md`](als-notation.md) | **ALS XY-Wing notation（`als` 注解层）**：为什么 links/candColors/twoNets 不够、JSON schema 与 Host 校验、HoDoKu→`als` 映射、A/B/C + X/Y + Z + 目标幽灵的视觉记号与图例、apply ops、限制、`71064506` 逻辑核对、测试/截图清单 |
+| [`docs/solvers/als-notation.md`](als-notation.md) | **ALS XY-Wing notation（`als` 注解层）**：为什么 links/candColors/twoNets 不够、JSON schema 与 Host 校验、HoDoKu→`als` 映射、A/B/C + X/Y + Z + 目标幽灵的视觉记号与图例、**`ALS` 工具页签**（与 填数/双色 并行，有 `als` 记号才出现，快捷键 `A`；`隐藏/显示` + `A/B/C/X/Y/Z/目标` 逐层显隐 + **`清除`**（只清 ALS 标注）；图例只读并随层变暗/收起；显隐仅视图不改盘/stateId，清除改注解不改 stateId）、apply ops、限制、`71064506` 逻辑核对、测试/截图清单 |
+| [`docs/solvers/als-tool-guide.md`](als-tool-guide.md) | **ALS 工具使用说明（带图，2026-12-22）**：当前 ALS 工具能做什么/不能做什么（查看/分层显隐/清除，不是构建器）、记号从哪来、三步用法（打开 → 9 个选项读盘 → 验证/应用/收尾）、`隐藏` vs `清除` vs `重做`、420/侧栏/置顶、FAQ、限制与下一步；嵌 `classic-mefr-als-*.png` 截图 |
 
 ## 三个引擎
 
@@ -79,7 +80,7 @@ node scripts/solvers/candidates.mjs --ref 71064506 --mode user --json
 2. 先跑 `node scripts/solvers/candidates.mjs --ref <id> --mode user`（默认 `both` 也行，但给用户看时先说清 user/full）。
 3. 输出顺序：先 **sudoku.coach 官方**（当前提示系统的 next hint），再 **HoDoKu**（不同技巧体系/顺序），再 **ours**（兜底/复核）；不一致时说明原因（候选集不同 / 技巧顺序不同 / 一步删几个不同），不要合并成一句含糊的「下一步」。
 4. 强制网/链要**结构 + 人话**都给：起点、被证伪的候选/单元、每一步是强链（恰 2 候选共轭）还是弱链（同格/同数），以及可读版推导（`coach` 的 `net.summaryZh` 已给）。不要只说「试出来矛盾」。
-5. **ALS XY-Wing 作为提示**：用 `als` 记号落卡（`apply {op:"als",notation}`；需要干净提示卡时先 `clearFills/clearLinks/clearCandColors/clearTwoNets/clearAls` + `removeCandidates`；视觉与校验见 [`als-notation.md`](als-notation.md)）。当前盘面首个 ALS XY-Wing 提示卡：`@Mefr#dca55633`（删 `r4c3:7,8`，A/B/C、X=5、Y=9、Z=7,8）。
+5. **ALS XY-Wing 作为提示**：用 `als` 记号落卡（`apply {op:"als",notation}`；需要干净提示卡时先 `clearFills/clearLinks/clearCandColors/clearTwoNets/clearAls` + `removeCandidates`；视觉与校验见 [`als-notation.md`](als-notation.md)）。当前盘面首个 ALS XY-Wing 提示卡：`@Mefr#dca55633`（删 `r4c3:7,8`，A/B/C、X=5、Y=9、Z=7,8）。卡片/侧栏工具条（有 `als` 记号时）多一个 **`ALS` 页签**，可 `隐藏/显示` 或逐层开关 A/B/C、X/Y、Z、目标；图例只读并随层变暗/收起（仅视图，不改盘/快照；见 §3.1）。
 5. 用户要求才 `apply`；不改盘不剧透完整解。若用户问「为什么/怎么推」，按候选清单解释，不要动盘。
 6. 落盘时（如用户选 `r4c3:7` 或 `r4c3:7+r4c3:8`）：`sudoku_board({action:'apply', base:'@Mefr#<stateId>:...', ops:[{op:'removeCandidates', cells:['r4c3'], digits:[7,8]}, ...]})`；不要手工造卡。
 

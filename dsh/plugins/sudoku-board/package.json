@@ -46,7 +46,7 @@
     }
   },
   "scripts": {
-    "test": "node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/classic.test.mjs && node test/vibe.test.mjs && node test/techniques.test.mjs && node test/fastthink.test.mjs && node test/store.test.mjs && node test/lint.test.mjs",
+    "test": "node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/classic.test.mjs && node test/vibe.test.mjs && node test/techniques.test.mjs && node test/fastthink.test.mjs && node test/store.test.mjs && node test/assume.test.mjs && node test/lint.test.mjs",
     "lint": "node lint.mjs examples/hint-H.json",
     "ui-check": "node ui-check/run.mjs",
     "techniques": "node scripts/techniques.mjs"

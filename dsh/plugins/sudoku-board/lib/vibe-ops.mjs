@@ -180,9 +180,46 @@ function allowedDigits(cell, work) {
   return out
 }
 
+function linkEndInfo(end) {
+  if (!end || typeof end !== 'object') return null
+  const digit = Number(end.digit)
+  if (!validDigit(digit)) return null
+  if (Array.isArray(end.cells)) {
+    const cells = [...new Set(end.cells.filter((c) => typeof c === 'string' && validCell(c)))].sort((a, b) => {
+      const ia = (Number(a.slice(1, a.indexOf('c'))) - 1) * 9 + Number(a.slice(a.indexOf('c') + 1)) - 1
+      const ib = (Number(b.slice(1, b.indexOf('c'))) - 1) * 9 + Number(b.slice(b.indexOf('c') + 1)) - 1
+      return ia - ib
+    })
+    if (cells.length < 2) return null
+    return { group: true, cells, digit }
+  }
+  if (validCell(end.cell)) return { group: false, cells: [end.cell], digit }
+  return null
+}
+function linkEndKey(end) {
+  const info = linkEndInfo(end)
+  if (!info) return ''
+  return (info.group ? info.cells.join('+') : info.cells[0]) + ':' + String(info.digit)
+}
+function linkEndNormalized(end) {
+  const info = linkEndInfo(end)
+  if (!info) return null
+  return info.group ? { cells: info.cells.slice(), digit: info.digit } : { cell: info.cells[0], digit: info.digit }
+}
+
 function pruneWorkAnnotations(work) {
   const hasCand = (cell, digit) => Array.isArray(work.candidates[cell]) && work.candidates[cell].includes(digit)
-  work.links = work.links.filter((link) => link && hasCand(link.from.cell, link.from.digit) && hasCand(link.to.cell, link.to.digit))
+  work.links = work.links.filter((link) => {
+    if (!link || !link.from || !link.to) return false
+    const f = linkEndInfo(link.from)
+    const t = linkEndInfo(link.to)
+    if (!f || !t) return false
+    if (f.group || t.group) {
+      if (f.digit !== t.digit) return false
+      if (f.cells.some((cell) => t.cells.includes(cell))) return false
+    }
+    return f.cells.every((cell) => hasCand(cell, f.digit)) && t.cells.every((cell) => hasCand(cell, t.digit))
+  })
   for (const cell of Object.keys(work.candColors)) {
     const entry = work.candColors[cell]
     if (!isPlainObject(entry)) { delete work.candColors[cell]; continue }
@@ -201,31 +238,74 @@ function canLink(work, from, to) {
   return ''
 }
 function linkKindOf(work, from, to, requested) {
-  const err = canLink(work, from, to)
-  if (err) return { error: err }
-  let strong = false
-  let weak = true
-  if (from.cell === to.cell) {
-    strong = (work.candidates[from.cell] || []).length === 2
-  } else {
-    const [r1, c1] = rowCol(from.cell)
-    const [r2, c2] = rowCol(to.cell)
-    const units = []
-    if (r1 === r2) units.push(Array.from({ length: 9 }, (_, i) => 'r' + r1 + 'c' + (i + 1)))
-    if (c1 === c2) units.push(Array.from({ length: 9 }, (_, i) => 'r' + (i + 1) + 'c' + c1))
-    if (work.classic) {
-      const br = Math.floor((r1 - 1) / 3) * 3 + 1
-      const bc = Math.floor((c1 - 1) / 3) * 3 + 1
-      units.push(Array.from({ length: 9 }, (_, i) => 'r' + (br + Math.floor(i / 3)) + 'c' + (bc + (i % 3))))
-    } else if (typeof work.colors[from.cell] === 'string' && work.colors[from.cell] !== '' && work.colors[from.cell] === work.colors[to.cell]) {
-      units.push(Object.keys(work.colors).filter((cell) => work.colors[cell] === work.colors[from.cell]))
+  const f = linkEndInfo(from)
+  const t = linkEndInfo(to)
+  if (!f || !t) return { error: 'link endpoints need valid cell + digit 1..9' }
+  if (!f.group && !t.group) {
+    const err = canLink(work, from, to)
+    if (err) return { error: err }
+    let strong = false
+    if (from.cell === to.cell) {
+      strong = (work.candidates[from.cell] || []).length === 2
+    } else {
+      const [r1, c1] = rowCol(from.cell)
+      const [r2, c2] = rowCol(to.cell)
+      const units = []
+      if (r1 === r2) units.push(Array.from({ length: 9 }, (_, i) => 'r' + r1 + 'c' + (i + 1)))
+      if (c1 === c2) units.push(Array.from({ length: 9 }, (_, i) => 'r' + (i + 1) + 'c' + c1))
+      if (work.classic) {
+        const br = Math.floor((r1 - 1) / 3) * 3 + 1
+        const bc = Math.floor((c1 - 1) / 3) * 3 + 1
+        units.push(Array.from({ length: 9 }, (_, i) => 'r' + (br + Math.floor(i / 3)) + 'c' + (bc + (i % 3))))
+      } else if (typeof work.colors[from.cell] === 'string' && work.colors[from.cell] !== '' && work.colors[from.cell] === work.colors[to.cell]) {
+        units.push(Object.keys(work.colors).filter((cell) => work.colors[cell] === work.colors[from.cell]))
+      }
+      const digit = from.digit
+      strong = units.some((unit) => unit.filter((cell) => (work.candidates[cell] || []).includes(digit)).length === 2)
     }
-    const digit = from.digit
-    strong = units.some((unit) => unit.filter((cell) => (work.candidates[cell] || []).includes(digit)).length === 2)
-    weak = true
+    if (requested === 'strong') {
+      if (!strong) return { error: '不是强链：' + from.cell + ':' + from.digit + ' 与 ' + to.cell + ':' + to.digit + ' 既不是双值格，也不是共轭对（同数字在共享单元里只有 2 个位置）' }
+      return { kind: 'strong' }
+    }
+    if (requested === 'weak') return { kind: 'weak' }
+    if (requested !== 'auto' && requested !== undefined && requested !== null && requested !== '') return { error: 'link.kind must be auto | strong | weak' }
+    return { kind: strong ? 'strong' : 'weak' }
   }
+  // ---- grouped link endpoint path (Grouped X-Chain / 超X链) ----
+  if (f.digit !== t.digit) return { error: '分组链两端必须连接相同数字的候选（组内候选同数字）' }
+  for (const cell of [...f.cells, ...t.cells]) {
+    if (!(work.candidates[cell] || []).includes(f.digit)) return { error: cell + ':' + f.digit + ' 不是候选' }
+  }
+  if (f.cells.some((cell) => t.cells.includes(cell))) return { error: '分组链两端不能共用候选/格（两端必须互不重叠）' }
+  const digit = f.digit
+  const union = [...f.cells, ...t.cells]
+  const weak = f.cells.every((a) => t.cells.every((b) => peersOf(a, work).has(b)))
+  const units = []
+  for (let r = 1; r <= 9; r += 1) units.push(Array.from({ length: 9 }, (_, i) => 'r' + r + 'c' + (i + 1)))
+  for (let c = 1; c <= 9; c += 1) units.push(Array.from({ length: 9 }, (_, i) => 'r' + (i + 1) + 'c' + c))
+  if (work.classic) {
+    for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) {
+      const box = []
+      for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) box.push('r' + (br * 3 + r + 1) + 'c' + (bc * 3 + c + 1))
+      units.push(box)
+    }
+  } else {
+    const groups = {}
+    for (const cell of Object.keys(work.colors || {})) {
+      const label = work.colors[cell]
+      if (typeof label !== 'string' || label === '') continue
+      if (!groups[label]) groups[label] = []
+      groups[label].push(cell)
+    }
+    Object.keys(groups).sort().forEach((label) => units.push(groups[label]))
+  }
+  const strong = units.some((unit) => {
+    const list = unit.filter((cell) => (work.candidates[cell] || []).includes(digit))
+    return list.length === union.length && union.every((cell) => list.includes(cell))
+  })
+  if (!weak && !strong) return { error: '两端不能连链：分组弱链要求组内每个候选都与另一端每个候选同行/列/宫（混沌：同色区）互见；分组强链要求两端候选合起来恰好覆盖某一行/列/宫（混沌：同色区）里数字 ' + String(digit) + ' 的全部候选' }
   if (requested === 'strong') {
-    if (!strong) return { error: '不是强链：' + from.cell + ':' + from.digit + ' 与 ' + to.cell + ':' + to.digit + ' 既不是双值格，也不是共轭对（同数字在共享单元里只有 2 个位置）' }
+    if (!strong) return { error: '不是强链：分组强链要求两端候选合起来恰好覆盖某一行/列/宫（混沌：同色区）里数字 ' + String(digit) + ' 的全部候选' }
     return { kind: 'strong' }
   }
   if (requested === 'weak') return { kind: 'weak' }
@@ -272,6 +352,7 @@ function cloneWork(base) {
     candColors: clone(isPlainObject(base.candColors) ? base.candColors : {}),
     twoNets: clone(isPlainObject(base.twoNets) ? base.twoNets : {}),
     als: clone(Array.isArray(base.als) ? base.als : []),
+    assumptions: clone(Array.isArray(base.assumptions) ? base.assumptions : []),
     newCells: Array.isArray(base.newCells) ? base.newCells.slice() : [],
   }
 }
@@ -324,7 +405,7 @@ function diffWork(before, after) {
       if (from !== to) diff.candColors.push({ cell, digit: Number(digit), from, to })
     }
   }
-  const linkKey = (l) => [l.from.cell + ':' + l.from.digit, l.to.cell + ':' + l.to.digit].sort().join('|')
+  const linkKey = (l) => [linkEndKey(l.from), linkEndKey(l.to)].sort().join('|')
   const beforeLinks = new Map((before.links || []).map((l) => [linkKey(l), l]))
   const afterLinks = new Map((after.links || []).map((l) => [linkKey(l), l]))
   for (const [key, link] of afterLinks) {
@@ -390,6 +471,7 @@ function buildState(work, base, opts) {
   if (isPlainObject(work.candColors) && Object.keys(work.candColors).length) state.candColors = clone(work.candColors)
   if (isPlainObject(work.twoNets) && Object.keys(work.twoNets).length) state.twoNets = clone(work.twoNets)
   if (Array.isArray(work.als) && work.als.length) state.als = clone(work.als)
+  if (Array.isArray(work.assumptions) && work.assumptions.length) state.assumptions = clone(work.assumptions)
   state.stateId = stateIdOfState(state)
   state.tag = '@' + state.puzzle + '#' + state.stateId
   state.ref = state.tag + ':vibe'
@@ -680,13 +762,18 @@ export function applyOpsToState(baseState, ops, opts) {
       continue
     }
     if (name === 'link') {
-      const from = op.from && typeof op.from === 'object' ? { cell: op.from.cell, digit: Number(op.from.digit) } : null
-      const to = op.to && typeof op.to === 'object' ? { cell: op.to.cell, digit: Number(op.to.digit) } : null
+      // Endpoint: {cell,digit} (single) or {cells:[...],digit} (grouped, 2+ same-digit cells;
+      // Grouped X-Chain / 超X链). Grouped endpoints behave as one node: strong when the two
+      // ends together cover all digit candidates of a shared unit; weak when every candidate
+      // of one end sees every candidate of the other.
+      const from = linkEndNormalized(op.from)
+      const to = linkEndNormalized(op.to)
+      if (!from || !to) { push(where + ': link endpoints need valid cell + digit 1..9 (or cells:[...] for a grouped endpoint)'); continue }
       const res = linkKindOf(work, from, to, op.kind)
       if (res.error) { push(where + ': ' + res.error); continue }
-      const key = [from.cell + ':' + from.digit, to.cell + ':' + to.digit].sort().join('|')
-      const existing = work.links.findIndex((l) => [l.from.cell + ':' + l.from.digit, l.to.cell + ':' + l.to.digit].sort().join('|') === key)
-      const entry = { from: { cell: from.cell, digit: from.digit }, to: { cell: to.cell, digit: to.digit }, kind: res.kind }
+      const key = [linkEndKey(from), linkEndKey(to)].sort().join('|')
+      const existing = work.links.findIndex((l) => [linkEndKey(l.from), linkEndKey(l.to)].sort().join('|') === key)
+      const entry = { from: linkEndNormalized(from), to: linkEndNormalized(to), kind: res.kind }
       if (existing >= 0) work.links[existing] = entry
       else work.links.push(entry)
       if (work.links.length > 240) work.links = work.links.slice(0, 240)

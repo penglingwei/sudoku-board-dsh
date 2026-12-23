@@ -1,0 +1,741 @@
+{
+  "version": 1,
+  "kind": "sudoku-classic-supreme-bank",
+  "description": "Curated classic 9×9 puzzles generated locally; each has a unique solution and a verified human-logical solve path using the sudoku-board technique detectors. The solution is kept here for the assistant (hints/checks) — do not reveal it to the player.",
+  "generatedAt": "2026-12-23T02:09:08.202Z",
+  "solver": "puzzles/build-bank.mjs",
+  "levels": {
+    "宗师": "23–25 givens; >=5 hard steps (advanced + XY-chain), >=4 distinct advanced/brutal families, 6–9 non-basic steps"
+  },
+  "puzzles": [
+    {
+      "level": "宗师",
+      "givensCount": 24,
+      "focus": "xy-chain",
+      "focusZh": "XY链（进阶Y翼）",
+      "signature": [
+        "xy-chain"
+      ],
+      "tags": [
+        "XY链（进阶Y翼）"
+      ],
+      "grid": [
+        "...4.....",
+        "..8.....9",
+        "..5..8.71",
+        "..12.7..8",
+        ".7.9.....",
+        "3.....41.",
+        "1..3...8.",
+        "2...9...4",
+        ".8...1..."
+      ],
+      "givens": {
+        "r1c4": 4,
+        "r2c3": 8,
+        "r2c9": 9,
+        "r3c3": 5,
+        "r3c6": 8,
+        "r3c8": 7,
+        "r3c9": 1,
+        "r4c3": 1,
+        "r4c4": 2,
+        "r4c6": 7,
+        "r4c9": 8,
+        "r5c2": 7,
+        "r5c4": 9,
+        "r6c1": 3,
+        "r6c7": 4,
+        "r6c8": 1,
+        "r7c1": 1,
+        "r7c4": 3,
+        "r7c8": 8,
+        "r8c1": 2,
+        "r8c5": 9,
+        "r8c9": 4,
+        "r9c2": 8,
+        "r9c6": 1
+      },
+      "solution": [
+        "713459826",
+        "628173549",
+        "945628371",
+        "451237698",
+        "876914253",
+        "392586417",
+        "169342785",
+        "237895164",
+        "584761932"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 7
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 8
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "simple-coloring",
+          "zh": "基础染色",
+          "en": "Simple Coloring",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 9
+        }
+      ],
+      "stats": {
+        "nakedSingles": 43,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 8,
+        "advancedSteps": 4,
+        "simpleSteps": 3,
+        "brutalSteps": 1,
+        "hardSteps": 5
+      },
+      "attemptsUsed": 2533,
+      "id": "Ms01",
+      "title": "经典 9×9 · 宗师练习 undefined",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "level": "宗师",
+      "givensCount": 24,
+      "focus": "y-wing",
+      "focusZh": "Y翼",
+      "signature": [
+        "y-wing",
+        "x-wing",
+        "skyscraper",
+        "w-wing"
+      ],
+      "tags": [
+        "Y翼",
+        "X翼（二阶鱼）",
+        "摩天楼结构",
+        "W翼"
+      ],
+      "grid": [
+        "......2..",
+        "8....94..",
+        "..4....37",
+        "...7.....",
+        ".23.1....",
+        "1....29..",
+        "..82.4.7.",
+        ".1.......",
+        "5...918.2"
+      ],
+      "givens": {
+        "r1c7": 2,
+        "r2c1": 8,
+        "r2c6": 9,
+        "r2c7": 4,
+        "r3c3": 4,
+        "r3c8": 3,
+        "r3c9": 7,
+        "r4c4": 7,
+        "r5c2": 2,
+        "r5c3": 3,
+        "r5c5": 1,
+        "r6c1": 1,
+        "r6c6": 2,
+        "r6c7": 9,
+        "r7c3": 8,
+        "r7c4": 2,
+        "r7c6": 4,
+        "r7c8": 7,
+        "r8c2": 1,
+        "r9c1": 5,
+        "r9c5": 9,
+        "r9c6": 1,
+        "r9c7": 8,
+        "r9c9": 2
+      },
+      "solution": [
+        "761453289",
+        "832679415",
+        "954128637",
+        "689745123",
+        "423916758",
+        "175832946",
+        "398264571",
+        "216587394",
+        "547391862"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 11
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        }
+      ],
+      "stats": {
+        "nakedSingles": 31,
+        "hiddenSingles": 26,
+        "nonBasicSteps": 9,
+        "advancedSteps": 5,
+        "simpleSteps": 4,
+        "brutalSteps": 0,
+        "hardSteps": 5
+      },
+      "attemptsUsed": 2706,
+      "id": "Ms02",
+      "title": "经典 9×9 · 宗师练习 undefined",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "level": "宗师",
+      "givensCount": 24,
+      "focus": "xy-chain",
+      "focusZh": "XY链（进阶Y翼）",
+      "signature": [
+        "xy-chain"
+      ],
+      "tags": [
+        "XY链（进阶Y翼）"
+      ],
+      "grid": [
+        ".31.67..8",
+        ".....5...",
+        ".8....9..",
+        "...18.26.",
+        "..73.....",
+        "..4.2.3..",
+        ".2....7.9",
+        ".7.....83",
+        ".....1..."
+      ],
+      "givens": {
+        "r1c2": 3,
+        "r1c3": 1,
+        "r1c5": 6,
+        "r1c6": 7,
+        "r1c9": 8,
+        "r2c6": 5,
+        "r3c2": 8,
+        "r3c7": 9,
+        "r4c4": 1,
+        "r4c5": 8,
+        "r4c7": 2,
+        "r4c8": 6,
+        "r5c3": 7,
+        "r5c4": 3,
+        "r6c3": 4,
+        "r6c5": 2,
+        "r6c7": 3,
+        "r7c2": 2,
+        "r7c7": 7,
+        "r7c9": 9,
+        "r8c2": 7,
+        "r8c8": 8,
+        "r8c9": 3,
+        "r9c6": 1
+      },
+      "solution": [
+        "931267458",
+        "742895136",
+        "685413972",
+        "593184267",
+        "267359841",
+        "814726395",
+        "426538719",
+        "179642583",
+        "358971624"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "simple-coloring",
+          "zh": "基础染色",
+          "en": "Simple Coloring",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "simple-coloring",
+          "zh": "基础染色",
+          "en": "Simple Coloring",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 3
+        }
+      ],
+      "stats": {
+        "nakedSingles": 38,
+        "hiddenSingles": 19,
+        "nonBasicSteps": 8,
+        "advancedSteps": 4,
+        "simpleSteps": 3,
+        "brutalSteps": 1,
+        "hardSteps": 5
+      },
+      "attemptsUsed": 2745,
+      "id": "Ms03",
+      "title": "经典 9×9 · 宗师练习 undefined",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "level": "宗师",
+      "givensCount": 23,
+      "focus": "skyscraper",
+      "focusZh": "摩天楼结构",
+      "signature": [
+        "skyscraper",
+        "two-string-kite",
+        "y-wing",
+        "w-wing"
+      ],
+      "tags": [
+        "摩天楼结构",
+        "双线风筝结构",
+        "Y翼",
+        "W翼"
+      ],
+      "grid": [
+        "......8.4",
+        ".5.7.....",
+        "..4....59",
+        ".2.......",
+        "...8.71..",
+        "8.739....",
+        ".93.4...5",
+        "......4.6",
+        "1....5..."
+      ],
+      "givens": {
+        "r1c7": 8,
+        "r1c9": 4,
+        "r2c2": 5,
+        "r2c4": 7,
+        "r3c3": 4,
+        "r3c8": 5,
+        "r3c9": 9,
+        "r4c2": 2,
+        "r5c4": 8,
+        "r5c6": 7,
+        "r5c7": 1,
+        "r6c1": 8,
+        "r6c3": 7,
+        "r6c4": 3,
+        "r6c5": 9,
+        "r7c2": 9,
+        "r7c3": 3,
+        "r7c5": 4,
+        "r7c9": 5,
+        "r8c7": 4,
+        "r8c9": 6,
+        "r9c1": 1,
+        "r9c6": 5
+      },
+      "solution": [
+        "271539864",
+        "958764321",
+        "634182759",
+        "329451687",
+        "465827193",
+        "817396542",
+        "793648215",
+        "582913476",
+        "146275938"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 5
+        }
+      ],
+      "stats": {
+        "nakedSingles": 44,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 7,
+        "advancedSteps": 5,
+        "simpleSteps": 2,
+        "brutalSteps": 0,
+        "hardSteps": 5
+      },
+      "attemptsUsed": 3399,
+      "id": "Ms04",
+      "title": "经典 9×9 · 宗师练习 undefined",
+      "subtitle": "经典 9×9 · 3×3 宫 · 23 给定 · 唯一解"
+    },
+    {
+      "level": "宗师",
+      "givensCount": 25,
+      "focus": "finned-x-wing",
+      "focusZh": "带鳍/退化X翼（二阶鱼）",
+      "signature": [
+        "finned-x-wing",
+        "x-chain",
+        "skyscraper",
+        "w-wing"
+      ],
+      "tags": [
+        "带鳍/退化X翼（二阶鱼）",
+        "X链（同数链）",
+        "摩天楼结构",
+        "W翼"
+      ],
+      "grid": [
+        "9.1.2....",
+        "...4.7...",
+        "4.....2..",
+        "36.......",
+        ".49.8..1.",
+        "......45.",
+        "..3..25..",
+        "...8....3",
+        "..5.9184."
+      ],
+      "givens": {
+        "r1c1": 9,
+        "r1c3": 1,
+        "r1c5": 2,
+        "r2c4": 4,
+        "r2c6": 7,
+        "r3c1": 4,
+        "r3c7": 2,
+        "r4c1": 3,
+        "r4c2": 6,
+        "r5c2": 4,
+        "r5c3": 9,
+        "r5c5": 8,
+        "r5c8": 1,
+        "r6c7": 4,
+        "r6c8": 5,
+        "r7c3": 3,
+        "r7c6": 2,
+        "r7c7": 5,
+        "r8c4": 8,
+        "r8c9": 3,
+        "r9c3": 5,
+        "r9c5": 9,
+        "r9c6": 1,
+        "r9c7": 8,
+        "r9c8": 4
+      },
+      "solution": [
+        "931528764",
+        "258467139",
+        "476913285",
+        "362154978",
+        "549786312",
+        "817239456",
+        "783642591",
+        "194875623",
+        "625391847"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        }
+      ],
+      "stats": {
+        "nakedSingles": 44,
+        "hiddenSingles": 12,
+        "nonBasicSteps": 9,
+        "advancedSteps": 5,
+        "simpleSteps": 4,
+        "brutalSteps": 0,
+        "hardSteps": 5
+      },
+      "attemptsUsed": 4887,
+      "id": "Ms05",
+      "title": "经典 9×9 · 宗师练习 undefined",
+      "subtitle": "经典 9×9 · 3×3 宫 · 25 给定 · 唯一解"
+    }
+  ],
+  "generated": {
+    "attempts": 4887,
+    "puzzles": 5,
+    "levels": {
+      "宗师": 5
+    },
+    "elapsedMs": 108588
+  }
+}

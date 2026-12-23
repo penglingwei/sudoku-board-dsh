@@ -257,6 +257,10 @@ let firstApply
   assert.deepEqual(parsed.candidates.get('r1c2'), [3, 6, 8, 9])
   assert.deepEqual(parsed.links, [{ from: { cell: 'r1c2', digit: 3 }, to: { cell: 'r1c3', digit: 3 }, kind: 'strong' }])
   assert.deepEqual(parsed.candColors, { r1c2: { '3': 'red' } })
+  // Persistent 多选 state follows the board into the new card: the tag/ref selection cells stay marked.
+  assert.deepEqual(parsed.selection, ['r1c2', 'r1c3'], 'new card keeps the persistent selection state')
+  assert.equal(parsed.multi, true, 'new card keeps 多选 mode')
+  assert.equal(parsed.state.stateId, res.stateId, 'selection/multi do not change the stateId')
   // Persisted: reference, current-card, sidebar/live mirror, vibe log.
   assert.equal(fs.existsSync(stateFile(res.stateId)), true)
   const ref = JSON.parse(fs.readFileSync(stateFile(res.stateId), 'utf8'))
@@ -264,10 +268,16 @@ let firstApply
   assert.equal(ref.state.stateId, res.stateId)
   const currentCard = JSON.parse(fs.readFileSync(path.join(tmpDir, 'current-card.json'), 'utf8'))
   assert.equal(currentCard.card.id, 'Mefr')
+  assert.deepEqual(currentCard.card.selection, ['r1c2', 'r1c3'], 'current-card spec carries the persistent selection')
+  assert.equal(currentCard.card.multi, true)
   const sidebar = JSON.parse(fs.readFileSync(path.join(tmpDir, 'sidebar.json'), 'utf8'))
   assert.equal(sidebar.state.stateId, res.stateId)
+  assert.deepEqual(sidebar.state.selection, ['r1c2', 'r1c3'], 'sidebar live state carries selection')
+  assert.equal(sidebar.state.multi, true)
   const live = JSON.parse(fs.readFileSync(path.join(tmpDir, 'live.json'), 'utf8'))
   assert.equal(live.state.stateId, res.stateId)
+  assert.deepEqual(live.state.selection, ['r1c2', 'r1c3'], 'live state carries selection')
+  assert.equal(live.state.multi, true)
   assert.equal(fs.existsSync(path.join(tmpDir, 'vibe-log.jsonl')), true)
   // The saved reference for the old state is kept for undo.
   assert.equal(fs.existsSync(stateFile(baseSnap.stateId)), true)
@@ -281,6 +291,48 @@ let firstApply
   assert.equal(newRef.ok, true)
   assert.equal(newRef.source, 'reference')
   assert.equal(newRef.state.stateId, res.stateId)
+}
+
+// grouped chain links (Grouped X-Chain / 超X链): Host apply accepts grouped endpoints, validates
+// strong/weak over the unit candidates, persists them, and prunes the WHOLE link when any member candidate disappears.
+{
+  // Use a distinct base stateId: annotation-only applies keep the stateId, and reference
+  // files are keyed by stateId (using baseSnap would overwrite its reference for later tests).
+  const gEditor = T.applyEditorAction(editor, { type: 'candidate', cell: 'r9c9', digit: 5 })
+  const gBaseSnap = T.makeSnapshot(baseModel, gEditor, T.editorToModel(baseModel, gEditor), 'vibe')
+  assert.notEqual(gBaseSnap.stateId, baseSnap.stateId, 'grouped base state has a distinct stateId')
+  const gRef = await request('POST', '/sudoku-board/reference', { stateId: gBaseSnap.stateId, puzzle: 'Mefr', state: gBaseSnap })
+  assert.equal(gRef.status, 200)
+  const gFrom = { cells: ['r1c2', 'r1c3'], digit: 3 }
+  const gTo = { cells: ['r2c2', 'r3c3'], digit: 3 }
+  const grouped = await callTool({
+    action: 'apply', base: gBaseSnap.stateId,
+    ops: [{ op: 'link', from: gFrom, to: gTo, kind: 'auto' }],
+    meta: { intent: 'annotate', technique: 'grouped-x-chain' },
+  })
+  assert.equal(grouped.ok, true, JSON.stringify(grouped.errors))
+  assert.ok(grouped.changes.some((c) => c.startsWith('加链 r1c2+r1c3:3|r2c2+r3c3:3') && c.includes('strong')), 'group↔group strong link covers box-1 3s (4 candidates): ' + JSON.stringify(grouped.changes))
+  const parsedG = T.parseSpec(grouped.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.deepEqual(parsedG.links, [{ from: { cells: ['r1c2', 'r1c3'], digit: 3 }, to: { cells: ['r2c2', 'r3c3'], digit: 3 }, kind: 'strong' }], 'card fence carries grouped link endpoints')
+  assert.equal(parsedG.state.stateId, gBaseSnap.stateId, 'grouped link annotation does not change stateId')
+  const liveG = JSON.parse(fs.readFileSync(path.join(tmpDir, 'sidebar.json'), 'utf8'))
+  assert.deepEqual(liveG.state.links, parsedG.links, 'live/sidebar mirror carries grouped links')
+  // weak-only grouped link: {r1c2,r1c3} sees r2c2 (all members in box 1), but 4 threes in box 1 → not strong
+  const weakOnly = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cell: 'r2c2', digit: 3 }, kind: 'auto' }] })
+  assert.equal(weakOnly.ok, true, JSON.stringify(weakOnly.errors))
+  assert.ok(weakOnly.changes.some((c) => c.startsWith('加链 r1c2+r1c3:3|r2c2:3') && c.includes('weak')), 'grouped weak-only link auto-classified weak')
+  const weakStrong = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cell: 'r2c2', digit: 3 }, kind: 'strong' }] })
+  assert.equal(weakStrong.ok, false, 'explicit strong on a weak-only grouped pair is rejected')
+  assert.ok(weakStrong.errors.some((e) => /不是强链/.test(e) && /分组强链/.test(e)), 'error explains the grouped strong requirement: ' + JSON.stringify(weakStrong.errors))
+  const diffDigit = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cells: ['r2c2', 'r3c3'], digit: 6 }, kind: 'auto' }] })
+  assert.equal(diffDigit.ok, false, 'grouped endpoints must share the same digit')
+  assert.ok(diffDigit.errors.some((e) => /相同数字/.test(e)), JSON.stringify(diffDigit.errors))
+  // pruning: removing one member candidate drops the entire grouped link (not just the member)
+  const removed = await callTool({ action: 'apply', base: grouped.stateId, ops: [{ op: 'removeCandidates', cells: ['r1c2'], digits: [3] }] })
+  assert.equal(removed.ok, true, JSON.stringify(removed.errors))
+  assert.ok(removed.changes.some((c) => c.startsWith('删链 r1c2+r1c3:3|r2c2+r3c3:3')), 'removing a group member prunes the whole grouped link: ' + JSON.stringify(removed.changes))
+  const parsedRemoved = T.parseSpec(removed.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.equal(parsedRemoved.links.length, 0, 'no dangling grouped link remains')
 }
 
 // hard validation: filling a locked given or a duplicate digit is rejected and nothing is written.

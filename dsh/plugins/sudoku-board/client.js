@@ -49,10 +49,46 @@ window.__ModuleLoader__.load({
       { key: 'e', name: 'grey', hex: SOFT.grey },
       { key: 'l', name: 'lime', hex: SOFT.lime },
     ]
-    const DEFAULT_TOOL = 'candidate'
-    /** Tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 / H 高亮 / L 链 / K 候选色. */
+    const DEFAULT_TOOL = 'highlight'
+    /** Tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 / H 高亮 / L 链 / K 候选色 / T 双色; ALS tab (A) appears only when the board has `als` notation. */
     const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R'], ['highlight', '高亮', 'H'], ['link', '链', 'L'], ['candcolor', '候选色', 'K'], ['two', '双色', 'T']]
-    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor', t: 'two' }
+    const ALS_TOOL_DEF = ['als', 'ALS', 'A']
+    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor', t: 'two', a: 'als' }
+    /** Numeric keys inside each tool fire that tool's option buttons by displayed order
+     *  (1–9); 0 / Backspace / Delete = the tool's clear/无色 where one exists. Returns a
+     *  semantic command (or null); BoardCard's key handler and the UI share this mapping. */
+    function toolNumericCommand(mode, key) {
+      const k = String(key == null ? '' : key)
+      const clearKey = k === 'Backspace' || k === 'Delete' || k === '0'
+      const digit = /^[1-9]$/.test(k) ? Number(k) : 0
+      if (clearKey) {
+        if (mode === 'color') return { type: 'color-clear' }
+        if (mode === 'highlight') return { type: 'highlight-clear' }
+        if (mode === 'link') return { type: 'link-clear' }
+        if (mode === 'candcolor') return { type: 'candcolor-clear' }
+        if (mode === 'als') return { type: 'als-clear' }
+        return null
+      }
+      if (!digit) return null
+      switch (mode) {
+        case 'color': return { type: 'color', index: digit - 1 }
+        case 'highlight': return { type: 'highlight', digit }
+        case 'border': return digit <= 4 ? { type: 'border', side: ['up', 'right', 'down', 'left'][digit - 1] } : null
+        case 'link':
+          if (digit <= 3) return { type: 'link-kind', kind: ['strong', 'weak', 'auto'][digit - 1] }
+          if (digit === 4) return { type: 'link-hide' }
+          if (digit === 5) return { type: 'link-clear' }
+          if (digit === 6) return { type: 'link-undo' }
+          if (digit === 7) return { type: 'link-grouped' }
+          return null
+        case 'candcolor': return { type: 'candcolor-pick', index: digit - 1 }
+        case 'two': return digit <= 3 ? { type: 'two-pair', index: digit - 1 } : null
+        case 'als':
+          if (digit <= 8) return { type: 'als-layer', action: ['hide', 'A', 'B', 'C', 'X', 'Y', 'Z', 'target'][digit - 1] }
+          return { type: 'als-clear' }
+        default: return null
+      }
+    }
     /** Candidate-colour names (the nine standard soft colours) → readable glyph ink (light, dark) + short Chinese label. */
     const CAND_COLOR_INKS = {
       blue: ['#1d4ed8', '#93c5fd'], magenta: ['#be185d', '#f9a8d4'], green: ['#15803d', '#86efac'], orange: ['#c2410c', '#fdba74'],
@@ -77,6 +113,35 @@ window.__ModuleLoader__.load({
     }
     const ALS_GROUP_IDS = ['A', 'B', 'C']
     const ALS_MAX_NOTATIONS = 4
+    // View-only visibility layers for the ALS notation legend ("标记开关"):
+    // A/B/C = the three ALS groups (cells + watermark + their RC/Z candidate marks);
+    // X/Y = restricted-common gold marks; Z = red Z rings; target = target frame + ghosts.
+    // Hidden state is never persisted in snapshots and never changes stateId.
+    const ALS_LAYER_KEYS = ['A', 'B', 'C', 'X', 'Y', 'Z', 'target']
+    function alsAllLayers(on) {
+      const out = {}
+      for (const key of ALS_LAYER_KEYS) out[key] = on !== false
+      return out
+    }
+    function normalizeAlsLayers(raw) {
+      const out = alsAllLayers(true)
+      if (raw && typeof raw === 'object') for (const key of ALS_LAYER_KEYS) if (raw[key] === false) out[key] = false
+      return out
+    }
+    function alsAnyLayerVisible(raw) {
+      const layers = normalizeAlsLayers(raw)
+      return ALS_LAYER_KEYS.some((key) => layers[key] !== false)
+    }
+    /**
+     * True when at least one ALS mark can actually paint on the board. X/Y/Z marks only
+     * exist inside the A/B/C groups (an X/Y/Z layer switch alone paints nothing when all
+     * three groups are off); the target layer is independent. So "all marks hidden"
+     * (= compact restore bar) is A, B, C and target all off — even if X/Y/Z flags stay on.
+     */
+    function alsMarksVisible(raw) {
+      const layers = normalizeAlsLayers(raw)
+      return layers.A !== false || layers.B !== false || layers.C !== false || layers.target !== false
+    }
     /**
      * Sticky-board tuning: the latest card pins its board only once at least
      * 80% of the board has scrolled above the scrollport top ("遮住 80% 再弹出"),
@@ -114,6 +179,8 @@ window.__ModuleLoader__.load({
      * refreshes this timestamp heartbeat; closing/hiding the sidebar clears it.
      */
     const SIDEBAR_ACTIVE_KEY = 'sudoku-board:sidebar-active'
+    /** Sidebar auto-follow: poll current-card and adopt it when its updatedAt changes (apply/backtrack). */
+    const SIDEBAR_FOLLOW_POLL_MS = 1200
     const SIDEBAR_ACTIVE_TTL = 3500
     function isSidebarActive() {
       try {
@@ -663,36 +730,57 @@ window.__ModuleLoader__.load({
     }
 
 
-    /** Normalise link annotations: [{from:{cell,digit},to:{cell,digit},kind:'strong'|'weak'}]; same-digit only, unordered dedupe. */
-    function normalizeEditorLinks(raw) {
-      if (!Array.isArray(raw)) return []
-      const out = []
-      const seen = new Set()
-      raw.forEach((item) => {
-        if (!item || typeof item !== 'object') return
-        const from = item.from && typeof item.from === 'object' ? item.from : {}
-        const to = item.to && typeof item.to === 'object' ? item.to : {}
-        if (typeof from.cell !== 'string' || typeof to.cell !== 'string' || !cellFromKey(from.cell) || !cellFromKey(to.cell)) return
-        const fromDigit = Number(from.digit)
-        const toDigit = Number(to.digit)
-        if (!Number.isInteger(fromDigit) || fromDigit < 1 || fromDigit > 9 || !Number.isInteger(toDigit) || toDigit < 1 || toDigit > 9) return
-        // Valid link shapes: same cell + different digits (bivalue/cell weak-or-strong),
-        // or different cells + same digit (peers/conjugate). Anything else is dropped.
-        if (from.cell === to.cell) { if (fromDigit === toDigit) return } else if (fromDigit !== toDigit) return
-        const kind = item.kind === 'strong' ? 'strong' : item.kind === 'weak' ? 'weak' : ''
-        if (!kind) return
-        const idA = from.cell + ':' + String(fromDigit)
-        const idB = to.cell + ':' + String(toDigit)
-        const key = idA < idB ? idA + '|' + idB : idB + '|' + idA
-        if (seen.has(key)) return
-        seen.add(key)
-        out.push({ from: { cell: from.cell, digit: fromDigit }, to: { cell: to.cell, digit: toDigit }, kind })
-      })
-      return out.slice(0, 240)
+    /** Normalise one link endpoint: single {cell,digit} or grouped {cells:[...],digit} (2+ same-digit candidates). */
+    function normalizeLinkEndpoint(end) {
+      if (!end || typeof end !== 'object') return null
+      const digit = Number(end.digit)
+      if (!Number.isInteger(digit) || digit < 1 || digit > 9) return null
+      if (Array.isArray(end.cells)) {
+        const seen = new Set()
+        const cells = []
+        end.cells.forEach((raw) => {
+          if (typeof raw !== 'string') return
+          const cell = raw.trim()
+          if (!cellFromKey(cell) || seen.has(cell)) return
+          seen.add(cell)
+          cells.push(cell)
+        })
+        cells.sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+        if (cells.length < 2) return null
+        return { cells, digit }
+      }
+      if (typeof end.cell === 'string' && cellFromKey(end.cell)) return { cell: end.cell, digit }
+      return null
+    }
+
+    function isGroupLinkEndpoint(end) {
+      return Boolean(end && Array.isArray(end.cells) && end.cells.length >= 1)
+    }
+
+    function linkEndpointCells(end) {
+      if (isGroupLinkEndpoint(end)) return end.cells.slice()
+      return end && typeof end.cell === 'string' ? [end.cell] : []
+    }
+
+    function linkEndpointCandidates(end) {
+      const digit = Number(end && end.digit)
+      return linkEndpointCells(end).map((cell) => ({ cell, digit }))
+    }
+
+    /** Human-readable endpoint label: single `r1c4:3`; group `组3@r1c4+r1c5` (same-digit group node). */
+    function linkEndpointLabel(end) {
+      const digit = Number(end && end.digit)
+      if (isGroupLinkEndpoint(end)) return '组' + String(digit) + '@' + linkEndpointCells(end).join('+')
+      return linkEndpointCells(end)[0] + ':' + String(digit)
     }
 
     function linkEndpointId(end) {
+      if (isGroupLinkEndpoint(end)) return linkEndpointCells(end).join('+') + ':' + String(Number(end && end.digit))
       return String(end && end.cell) + ':' + String(Number(end && end.digit))
+    }
+
+    function linkSameEndpoint(a, b) {
+      return linkEndpointId(a) === linkEndpointId(b)
     }
 
     function linkPairKey(a, b) {
@@ -701,8 +789,50 @@ window.__ModuleLoader__.load({
       return ia < ib ? ia + '|' + ib : ib + '|' + ia
     }
 
+    function cloneLinkEndpoint(end) {
+      if (isGroupLinkEndpoint(end)) return { cells: end.cells.slice(), digit: end.digit }
+      return { cell: end && end.cell, digit: end && end.digit }
+    }
+
     function cloneLinks(links) {
-      return (Array.isArray(links) ? links : []).map((link) => ({ from: { cell: link.from.cell, digit: link.from.digit }, to: { cell: link.to.cell, digit: link.to.digit }, kind: link.kind }))
+      return (Array.isArray(links) ? links : []).map((link) => ({ from: cloneLinkEndpoint(link.from), to: cloneLinkEndpoint(link.to), kind: link.kind }))
+    }
+
+    /** Normalise link annotations: [{from,to,kind:'strong'|'weak'}]; endpoints may be single candidates or same-digit groups. */
+    function normalizeEditorLinks(raw) {
+      if (!Array.isArray(raw)) return []
+      const out = []
+      const seen = new Set()
+      raw.forEach((item) => {
+        if (!item || typeof item !== 'object') return
+        const from = normalizeLinkEndpoint(item.from)
+        const to = normalizeLinkEndpoint(item.to)
+        if (!from || !to) return
+        const fromGroup = isGroupLinkEndpoint(from)
+        const toGroup = isGroupLinkEndpoint(to)
+        if (fromGroup || toGroup) {
+          // Grouped endpoints (Grouped X-Chain / 超X链): always same digit; the two
+          // endpoints are disjoint sets of cells (a candidate cannot sit on both ends).
+          if (Number(from.digit) !== Number(to.digit)) return
+          if (fromGroup && toGroup) {
+            const overlap = from.cells.some((cell) => to.cells.includes(cell))
+            if (overlap) return
+          } else {
+            const single = fromGroup ? to : from
+            const group = fromGroup ? from : to
+            if (group.cells.includes(single.cell)) return
+          }
+        } else if (from.cell === to.cell) {
+          if (from.digit === to.digit) return
+        } else if (from.digit !== to.digit) return
+        const kind = item.kind === 'strong' ? 'strong' : item.kind === 'weak' ? 'weak' : ''
+        if (!kind) return
+        const key = linkPairKey(from, to)
+        if (seen.has(key)) return
+        seen.add(key)
+        out.push({ from, to, kind })
+      })
+      return out.slice(0, 240)
     }
 
     /** Candidate colours: { cell: { digit: colourName } }; names come from the card's colour palette. */
@@ -831,6 +961,604 @@ window.__ModuleLoader__.load({
 
     function cloneAls(list) {
       return JSON.parse(JSON.stringify(normalizeEditorAls(list)))
+    }
+
+    // ---- ALS XY-Wing builder (three cell groups → auto-complete rest) ----------
+    // The user only specifies A/B/C cell groups. Everything else is derived from the
+    // current candidates: each group's digits = union of its cells' candidates (must
+    // be N+1 = an ALS); X (A–C) / Y (B–C) = restricted commons (a digit common to both
+    // groups whose every occurrence in one group sees every occurrence in the other);
+    // Z = common A∩B digits (excluding X/Y) with at least one target cell; a target
+    // cell is empty, outside A/B, has the Z candidate and sees every A/B occurrence.
+    function alsBuildGroupInfo(editor, rawCells) {
+      const values = (editor && editor.values) || {}
+      const candidates = (editor && editor.candidates) || {}
+      const cells = []
+      const seen = new Set()
+      for (const raw of (Array.isArray(rawCells) ? rawCells : [])) {
+        if (typeof raw !== 'string' || !/^r[1-9]c[1-9]$/.test(raw) || seen.has(raw)) continue
+        seen.add(raw)
+        cells.push(raw)
+      }
+      cells.sort(cellIndexOf)
+      const union = new Set()
+      let filled = false
+      let missing = false
+      for (const cell of cells) {
+        if (values[cell] !== undefined) filled = true
+        const list = Array.isArray(candidates[cell]) ? candidates[cell] : []
+        if (list.length === 0) missing = true
+        for (const d of list) if (Number.isInteger(d) && d >= 1 && d <= 9) union.add(d)
+      }
+      const digits = [...union].sort((a, b) => a - b)
+      return {
+        cells, digits, count: cells.length, candidateCount: digits.length,
+        valid: cells.length > 0 && !filled && !missing && digits.length === cells.length + 1,
+        filled, missing,
+      }
+    }
+
+    function alsBuildPeerCells(a, b) {
+      if (a === b) return true
+      const ma = /^r([1-9])c([1-9])$/.exec(String(a))
+      const mb = /^r([1-9])c([1-9])$/.exec(String(b))
+      if (!ma || !mb) return false
+      const r1 = Number(ma[1]), c1 = Number(ma[2]), r2 = Number(mb[1]), c2 = Number(mb[2])
+      if (r1 === r2 || c1 === c2) return true
+      return Math.floor((r1 - 1) / 3) === Math.floor((r2 - 1) / 3) && Math.floor((c1 - 1) / 3) === Math.floor((c2 - 1) / 3)
+    }
+
+    /** Derive a complete ALS XY-Wing notation from A/B/C cell groups. */
+    function buildAlsXyWing(editor, rawGroups) {
+      const src = rawGroups && rawGroups.groups && typeof rawGroups.groups === 'object' ? rawGroups.groups : (rawGroups || {})
+      const info = {}
+      const groups = {}
+      for (const gid of ALS_GROUP_IDS) {
+        info[gid] = alsBuildGroupInfo(editor, src[gid])
+        const g = info[gid]
+        if (g.count === 0) return { ok: false, message: '请先为 ' + gid + ' 组选格（点「' + gid + ' 组」后点击盘面空格）' }
+        if (g.filled) return { ok: false, message: gid + ' 组含已填/给定格；ALS 组只能由空格组成' }
+        if (g.missing) return { ok: false, message: gid + ' 组含没有候选标记的格；请先补齐候选或换格' }
+        if (!g.valid) return { ok: false, message: gid + ' 组不是 ALS：' + g.count + ' 格共 ' + g.candidateCount + ' 个候选（需要 N+1 = ' + (g.count + 1) + ' 个候选）' }
+        groups[gid] = { cells: g.cells, digits: g.digits }
+      }
+      const owner = new Map()
+      for (const gid of ALS_GROUP_IDS) for (const cell of groups[gid].cells) {
+        if (owner.has(cell)) return { ok: false, message: owner.get(cell) + ' 组与 ' + gid + ' 组在 ' + cell + ' 重叠；三组必须互不重叠' }
+        owner.set(cell, gid)
+      }
+      const candidates = (editor && editor.candidates) || {}
+      const occ = (gid, digit) => groups[gid].cells.filter((cell) => (candidates[cell] || []).includes(digit))
+      const common = (g1, g2) => groups[g1].digits.filter((d) => groups[g2].digits.includes(d))
+      const restricted = (g1, g2, digit) => {
+        const a = occ(g1, digit)
+        const b = occ(g2, digit)
+        return a.length > 0 && b.length > 0 && a.every((ca) => b.every((cb) => alsBuildPeerCells(ca, cb)))
+      }
+      const xs = common('A', 'C').filter((d) => restricted('A', 'C', d))
+      const ys = common('B', 'C').filter((d) => restricted('B', 'C', d))
+      if (xs.length === 0) return { ok: false, message: 'A–C 之间没有受限公共候选 X：需要某个数字同时出现在 A、C，且一组里的每一处都与另一组的每一处互见（同行/列/宫）' }
+      if (ys.length === 0) return { ok: false, message: 'B–C 之间没有受限公共候选 Y：需要某个数字同时出现在 B、C，且一组里的每一处都与另一组的每一处互见（同行/列/宫）' }
+      const pairs = []
+      for (const x of xs) for (const y of ys) if (x !== y) pairs.push({ x, y })
+      if (pairs.length === 0) return { ok: false, message: 'A–C 与 B–C 的受限公共候选只有同一个数字 ' + String(xs[0]) + '；X 与 Y 必须是不同数字' }
+      const ab = new Set([...groups.A.cells, ...groups.B.cells])
+      const values = (editor && editor.values) || {}
+      const allCells = []
+      for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) allCells.push('r' + String(r) + 'c' + String(c))
+      const combos = []
+      const zSeen = new Set()
+      for (const pair of pairs) {
+        const zAll = common('A', 'B').filter((d) => d !== pair.x && d !== pair.y)
+        for (const d of zAll) zSeen.add(d)
+        const targetMap = new Map()
+        const z = []
+        for (const d of zAll) {
+          const occA = occ('A', d)
+          const occB = occ('B', d)
+          if (!occA.length || !occB.length) continue
+          const targets = allCells.filter((cell) => {
+            if (ab.has(cell) || values[cell] !== undefined) return false
+            if (!(candidates[cell] || []).includes(d)) return false
+            return occA.every((o) => alsBuildPeerCells(cell, o)) && occB.every((o) => alsBuildPeerCells(cell, o))
+          })
+          if (!targets.length) continue
+          z.push(d)
+          for (const cell of targets) {
+            if (!targetMap.has(cell)) targetMap.set(cell, [])
+            if (!targetMap.get(cell).includes(d)) targetMap.get(cell).push(d)
+          }
+        }
+        if (!z.length || targetMap.size === 0) continue
+        const targets = [...targetMap.entries()].map(([cell, digits]) => ({ cell, digits: digits.slice().sort((a, b) => a - b) })).sort((a, b) => cellIndexOf(a.cell) - cellIndexOf(b.cell))
+        const eliminations = targets.reduce((sum, t) => sum + t.digits.length, 0)
+        combos.push({ x: pair.x, y: pair.y, z: z.slice().sort((a, b) => a - b), targets, eliminations })
+      }
+      if (combos.length === 0) {
+        const zTxt = [...zSeen].sort((a, b) => a - b).map(String).join(',')
+        return { ok: false, message: '没有可删的目标候选：A∩B 去掉 X/Y 后的公共候选' + (zTxt ? '（' + zTxt + '）' : '') + '需要在 A/B 之外找到目标格——该格已有该候选，并且看见 A、B 中该数字的全部出现处' }
+      }
+      combos.sort((a, b) => b.eliminations - a.eliminations || a.x - b.x || a.y - b.y)
+      const best = combos[0]
+      return {
+        ok: true,
+        notation: {
+          type: 'als-xy-wing',
+          groups: { A: groups.A, B: groups.B, C: groups.C },
+          rc: [{ id: 'X', digit: best.x, between: ['A', 'C'] }, { id: 'Y', digit: best.y, between: ['B', 'C'] }],
+          z: best.z,
+          targets: best.targets,
+        },
+        combos: combos.length,
+        xCandidates: xs,
+        yCandidates: ys,
+        eliminations: best.eliminations,
+      }
+    }
+
+    /** Numeric keys while the ALS builder is open: 1/2/3 group, 4 生成, 5 清空, 6 取消. */
+    function alsBuildCommand(key) {
+      const k = String(key == null ? '' : key)
+      if (k === '0' || k === 'Backspace' || k === 'Delete') return { type: 'als-build-clear' }
+      if (k === '1') return { type: 'als-build-group', group: 'A' }
+      if (k === '2') return { type: 'als-build-group', group: 'B' }
+      if (k === '3') return { type: 'als-build-group', group: 'C' }
+      if (k === '4') return { type: 'als-build-generate' }
+      if (k === '5') return { type: 'als-build-clear' }
+      if (k === '6') return { type: 'als-build-cancel' }
+      return null
+    }
+
+    // ---- 假设 / 试数 tool (append-only trial record) -------------------------
+    // 假设法 = a special 填数 session: filling a digit starts a trial (or adds a
+    // derived fill inside the active trial), auto-cleans that digit from peers and
+    // auto-detects contradictions. `撤销` pops one step; `撤销假设` restores the
+    // pre-trial board. Both actions are appended to `steps` as well: fill and undo
+    // do NOT cancel out in the record. A trial is `{id,status,outcome?,start,steps,base?}`
+    // and the whole `assumptions` array is an annotation layer: not in `stateId`,
+    // saved in snapshots/current-card/live/reference/draft so the agent can read
+    // what the user tried even after the trial was undone.
+    const ASSUME_MAX_TRIALS = 24
+    function cloneAssumptionValue(value) {
+      return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+    }
+    function assumptionDigitOk(value) {
+      const n = Number(value)
+      return Number.isInteger(n) && n >= 1 && n <= 9
+    }
+    function normalizeAssumptionBase(raw) {
+      if (!isPlainObject(raw)) return null
+      const base = {
+        values: {}, fresh: {}, candidates: {}, fills: new Array(81).fill(''), borders: [], givens: {},
+        variant: typeof raw.variant === 'string' ? raw.variant : '',
+        links: [], candColors: {}, twoNets: {}, als: [],
+      }
+      if (isPlainObject(raw.values)) {
+        Object.keys(raw.values).forEach((cell) => { const d = Number(raw.values[cell]); if (cellFromKey(cell) && assumptionDigitOk(d)) base.values[cell] = d })
+      }
+      if (isPlainObject(raw.fresh)) {
+        Object.keys(raw.fresh).forEach((cell) => { if (raw.fresh[cell] && cell in base.values) base.fresh[cell] = true })
+      }
+      if (isPlainObject(raw.candidates)) {
+        Object.keys(raw.candidates).forEach((cell) => {
+          if (!cellFromKey(cell) || cell in base.values) return
+          const ds = Array.isArray(raw.candidates[cell]) ? [...new Set(raw.candidates[cell].map(Number).filter(assumptionDigitOk))].sort((a, b) => a - b) : []
+          if (ds.length) base.candidates[cell] = ds
+        })
+      }
+      if (Array.isArray(raw.fills) && raw.fills.length === 81) base.fills = raw.fills.map((label) => (typeof label === 'string' ? label : ''))
+      if (Array.isArray(raw.borders)) base.borders = raw.borders.filter((key) => typeof key === 'string')
+      if (isPlainObject(raw.givens)) {
+        Object.keys(raw.givens).forEach((cell) => { const d = Number(raw.givens[cell]); if (cellFromKey(cell) && assumptionDigitOk(d)) base.givens[cell] = d })
+      }
+      base.links = Array.isArray(raw.links) ? cloneAssumptionValue(raw.links) : []
+      base.candColors = isPlainObject(raw.candColors) ? cloneAssumptionValue(raw.candColors) : {}
+      base.twoNets = isPlainObject(raw.twoNets) ? cloneAssumptionValue(raw.twoNets) : {}
+      base.als = Array.isArray(raw.als) ? cloneAssumptionValue(raw.als) : []
+      return base
+    }
+    function normalizeAssumptionStep(raw) {
+      if (!isPlainObject(raw)) return null
+      const op = String(raw.op || '')
+      const cell = typeof raw.cell === 'string' && cellFromKey(raw.cell) ? raw.cell : ''
+      const digit = Number(raw.digit)
+      if (op === 'assume' || op === 'fill' || op === 'clear') {
+        if (!cell || !assumptionDigitOk(digit)) return null
+        return { op, cell, digit }
+      }
+      if (op === 'undo') {
+        const of = raw.of === 'assume' || raw.of === 'fill' || raw.of === 'clear' ? raw.of : 'fill'
+        if (!cell || !assumptionDigitOk(digit)) return { op: 'undo', of }
+        return { op: 'undo', of, cell, digit }
+      }
+      if (op === 'rollback') {
+        const ev = { op: 'rollback', reason: raw.reason === 'contradiction' ? 'contradiction' : 'manual' }
+        if (typeof raw.detail === 'string' && raw.detail) ev.detail = raw.detail
+        return ev
+      }
+      if (op === 'resolved') return { op: 'resolved' }
+      if (op === 'contradiction') {
+        const kind = raw.kind === 'duplicate' || raw.kind === 'no-candidates' || raw.kind === 'no-place' ? raw.kind : 'contradiction'
+        const cells = Array.isArray(raw.cells) ? raw.cells.filter((c) => typeof c === 'string' && cellFromKey(c)) : []
+        const ev = { op: 'contradiction', kind, cells }
+        if (typeof raw.detail === 'string' && raw.detail) ev.detail = raw.detail
+        if (typeof raw.unit === 'string' && raw.unit) ev.unit = raw.unit
+        if (assumptionDigitOk(digit)) ev.digit = digit
+        if (cell) ev.cell = cell
+        return ev
+      }
+      return null
+    }
+    /** Normalise the `assumptions` annotation layer (tolerant; malformed trials are dropped). */
+    function normalizeAssumptions(raw) {
+      let list = Array.isArray(raw) ? raw : (isPlainObject(raw) ? [raw] : [])
+      if (list.length > ASSUME_MAX_TRIALS) list = list.slice(list.length - ASSUME_MAX_TRIALS)
+      const out = []
+      const seen = new Set()
+      let auto = 1
+      list.forEach((item) => {
+        if (!isPlainObject(item)) return
+        const steps = (Array.isArray(item.steps) ? item.steps : []).map(normalizeAssumptionStep).filter(Boolean)
+        const startRaw = isPlainObject(item.start) ? item.start : null
+        let start = startRaw && typeof startRaw.cell === 'string' && cellFromKey(startRaw.cell) && assumptionDigitOk(startRaw.digit)
+          ? { cell: startRaw.cell, digit: Number(startRaw.digit) } : null
+        if (!start) {
+          const first = steps.find((step) => step.op === 'assume')
+          if (first) start = { cell: first.cell, digit: first.digit }
+        }
+        if (!start) return
+        let status = item.status === 'active' || item.status === 'contradiction' || item.status === 'undone' ? item.status : 'undone'
+        let outcome = item.outcome === 'contradiction' || item.outcome === 'manual' ? item.outcome : null
+        let base = normalizeAssumptionBase(item.base)
+        if (status !== 'undone' && !base) { status = 'undone'; outcome = outcome || 'manual' }
+        if (status === 'undone') { base = null; outcome = outcome || 'manual' }
+        let id = typeof item.id === 'string' && /^a[0-9]+$/.test(item.id) ? item.id : ''
+        if (!id || seen.has(id)) { while (seen.has('a' + String(auto))) auto += 1; id = 'a' + String(auto); auto += 1 }
+        seen.add(id)
+        const trial = { id, status, start, steps }
+        if (outcome) trial.outcome = outcome
+        if (base) trial.base = base
+        out.push(trial)
+      })
+      // Only the last non-undone trial may stay active; earlier ones are closed.
+      let lastActive = -1
+      out.forEach((trial, index) => { if (trial.status !== 'undone') lastActive = index })
+      out.forEach((trial, index) => {
+        if (index !== lastActive && trial.status !== 'undone') {
+          trial.status = 'undone'
+          trial.outcome = trial.outcome || 'manual'
+          delete trial.base
+        }
+      })
+      return out
+    }
+    function activeAssumptionTrial(editor) {
+      const list = editor && Array.isArray(editor.assumptions) ? editor.assumptions : []
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const trial = list[i]
+        if (trial && trial.status !== 'undone' && trial.base) return trial
+      }
+      return null
+    }
+    function assumptionBaseFromEditor(editor) {
+      return {
+        values: Object.assign({}, (editor && editor.values) || {}),
+        fresh: Object.assign({}, (editor && editor.fresh) || {}),
+        candidates: cloneAssumptionValue((editor && editor.candidates) || {}),
+        fills: ((editor && editor.fills) || new Array(81).fill('')).slice(),
+        borders: ((editor && editor.borders) || []).slice(),
+        givens: Object.assign({}, (editor && editor.givens) || {}),
+        variant: (editor && editor.variant) || '',
+        links: cloneAssumptionValue((editor && editor.links) || []),
+        candColors: cloneAssumptionValue((editor && editor.candColors) || {}),
+        twoNets: cloneAssumptionValue((editor && editor.twoNets) || {}),
+        als: cloneAssumptionValue((editor && editor.als) || []),
+      }
+    }
+    function editorFromAssumptionBase(base) {
+      const b = base || {}
+      return {
+        values: Object.assign({}, b.values || {}), fresh: Object.assign({}, b.fresh || {}),
+        candidates: cloneAssumptionValue(b.candidates || {}),
+        fills: (Array.isArray(b.fills) && b.fills.length === 81 ? b.fills : new Array(81).fill('')).slice(),
+        borders: Array.isArray(b.borders) ? b.borders.slice() : [],
+        givens: Object.assign({}, b.givens || {}), variant: b.variant || '',
+        links: cloneAssumptionValue(b.links || []), candColors: cloneAssumptionValue(b.candColors || {}),
+        twoNets: cloneAssumptionValue(b.twoNets || {}), als: cloneAssumptionValue(b.als || []),
+        assumptions: [],
+      }
+    }
+    /** Rows, columns and boxes (classic) / same-colour region groups (chaos) for assumption checks. */
+    function assumptionUnits(editor) {
+      const units = []
+      for (let r = 0; r < 9; r += 1) units.push({ kind: 'row', index: r + 1, name: '第' + String(r + 1) + '行', cells: Array.from({ length: 9 }, (_, c) => cellKey(r, c)) })
+      for (let c = 0; c < 9; c += 1) units.push({ kind: 'col', index: c + 1, name: '第' + String(c + 1) + '列', cells: Array.from({ length: 9 }, (_, r) => cellKey(r, c)) })
+      if ((editor && editor.variant) === 'classic') {
+        for (let br = 0; br < 9; br += 3) for (let bc = 0; bc < 9; bc += 3) {
+          const boxIndex = (br / 3) * 3 + (bc / 3) + 1
+          units.push({ kind: 'box', index: boxIndex, name: '第' + String(boxIndex) + '宫', cells: Array.from({ length: 9 }, (_, i) => cellKey(br + Math.floor(i / 3), bc + (i % 3))) })
+        }
+      } else {
+        const groups = new Map()
+        ;((editor && editor.fills) || []).forEach((label, i) => {
+          if (!label) return
+          if (!groups.has(label)) groups.set(label, [])
+          groups.get(label).push(cellKey(Math.floor(i / 9), i % 9))
+        })
+        let groupIndex = 0
+        groups.forEach((cells, label) => { groupIndex += 1; units.push({ kind: 'group', index: groupIndex, name: '颜色组 ' + label, cells }) })
+      }
+      return units
+    }
+    /**
+     * Current contradiction of the active trial (null when none):
+     *  - duplicate: a digit appears twice in a row/column/box (classic) or row/column/colour group (chaos);
+     *  - no-candidates: a cell that had candidate marks before the trial now has none;
+     *  - no-place: a unit that had candidate marks in every remaining empty cell has no place for a digit.
+     * Candidate-based checks only look at cells that carried candidate marks in the trial's base
+     * snapshot, so a fresh board without candidate marks never reports a fake soft contradiction.
+     */
+    function assumptionContradiction(editor) {
+      const trial = activeAssumptionTrial(editor)
+      if (!trial || !trial.base) return null
+      const values = (editor && editor.values) || {}
+      const units = assumptionUnits(editor)
+      for (const unit of units) {
+        const seen = new Map()
+        for (const cell of unit.cells) {
+          const v = values[cell]
+          if (v === undefined) continue
+          if (!seen.has(v)) seen.set(v, [])
+          seen.get(v).push(cell)
+        }
+        const digits = [...seen.keys()].sort((a, b) => a - b)
+        for (const digit of digits) {
+          const cells = seen.get(digit)
+          if (cells.length > 1) {
+            cells.sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+            return { kind: 'duplicate', unit: unit.name, digit, cells: cells.slice(), detail: unit.name + '数字 ' + String(digit) + ' 重复：' + cells.join('、') }
+          }
+        }
+      }
+      const markedAtBase = new Set(Object.keys((trial.base && trial.base.candidates) || {}))
+      if (markedAtBase.size === 0) return null
+      const clearedCells = assumptionClearedCells(trial)
+      const markedSorted = [...markedAtBase].sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      for (const cell of markedSorted) {
+        if (values[cell] !== undefined || clearedCells.has(cell)) continue
+        const ds = editor.candidates && editor.candidates[cell]
+        if (!Array.isArray(ds) || ds.length === 0) return { kind: 'no-candidates', cell, cells: [cell], detail: cell + ' 没有候选了（按当前候选）' }
+      }
+      for (const unit of units) {
+        const empties = unit.cells.filter((cell) => values[cell] === undefined)
+        if (empties.length === 0) continue
+        if (empties.some((cell) => clearedCells.has(cell))) continue
+        if (!empties.every((cell) => markedAtBase.has(cell))) continue
+        for (let digit = 1; digit <= 9; digit += 1) {
+          let placed = false
+          let possible = 0
+          for (const cell of unit.cells) {
+            if (values[cell] === digit) { placed = true; break }
+            if (values[cell] !== undefined) continue
+            const ds = editor.candidates && editor.candidates[cell]
+            if (Array.isArray(ds) && ds.indexOf(digit) >= 0) possible += 1
+          }
+          if (placed || possible > 0) continue
+          return { kind: 'no-place', unit: unit.name, digit, cells: empties.slice(), detail: unit.name + '没有数字 ' + String(digit) + ' 的位置（按当前候选）' }
+        }
+      }
+      return null
+    }
+    /** Replay the append-only steps from the trial base → state stack + mutating steps (for 撤销). */
+    function assumptionReplay(trial) {
+      const base = trial && trial.base ? normalizeAssumptionBase(trial.base) : null
+      if (!base) return { states: [], steps: [] }
+      const states = [editorFromAssumptionBase(base)]
+      const steps = []
+      for (const step of (Array.isArray(trial.steps) ? trial.steps : [])) {
+        if (!step || typeof step !== 'object') continue
+        const top = states[states.length - 1]
+        if (step.op === 'assume' || step.op === 'fill') {
+          const next = pruneEditorAnnotations(applyEditorAction(top, { type: 'fill', cell: step.cell, digit: step.digit }))
+          states.push(next); steps.push(step)
+        } else if (step.op === 'clear') {
+          const next = pruneEditorAnnotations(applyEditorAction(top, { type: 'clearValue', cell: step.cell }))
+          states.push(next); steps.push(step)
+        } else if (step.op === 'undo') {
+          if (states.length > 1) { states.pop(); steps.pop() }
+        } else if (step.op === 'rollback') {
+          while (states.length > 1) { states.pop(); steps.pop() }
+        }
+      }
+      return { states, steps }
+    }
+    function assumptionContradictionEvent(contra) {
+      if (!contra) return null
+      const ev = { op: 'contradiction', kind: contra.kind, cells: (contra.cells || []).slice(), detail: contra.detail || '' }
+      if (contra.unit) ev.unit = contra.unit
+      if (contra.digit) ev.digit = contra.digit
+      if (contra.cell) ev.cell = contra.cell
+      return ev
+    }
+    function assumptionContradictionKey(contra) {
+      return contra ? String(contra.kind) + '|' + String(contra.detail || '') : ''
+    }
+    function assumptionTransitionEvents(before, after) {
+      const events = []
+      const b = assumptionContradictionKey(before)
+      const a = assumptionContradictionKey(after)
+      if (a && a !== b) events.push(assumptionContradictionEvent(after))
+      else if (!a && b) events.push({ op: 'resolved' })
+      return events
+    }
+    function nextAssumptionId(trials) {
+      let n = (trials && trials.length ? trials.length : 0) + 1
+      const used = new Set((trials || []).map((trial) => trial && trial.id))
+      while (used.has('a' + String(n))) n += 1
+      return 'a' + String(n)
+    }
+    /** Render-side view of the active trial: filled cells by role + current contradiction. */
+    function assumptionViewFor(editor) {
+      const trial = activeAssumptionTrial(editor)
+      if (!trial || !trial.base) return { active: false, cells: {}, contradiction: null }
+      const baseValues = trial.base.values || {}
+      const values = (editor && editor.values) || {}
+      const cells = {}
+      Object.keys(values).forEach((cell) => {
+        const cur = values[cell]
+        if (cur === undefined || baseValues[cell] === cur) return
+        cells[cell] = cell === trial.start.cell && cur === trial.start.digit ? 'assume' : 'derive'
+      })
+      return { active: true, trialId: trial.id, start: trial.start, cells, contradiction: assumptionContradiction(editor) }
+    }
+    function assumptionNote(editor) {
+      const trial = activeAssumptionTrial(editor)
+      const list = editor && Array.isArray(editor.assumptions) ? editor.assumptions : []
+      if (trial) {
+        const replay = assumptionReplay(trial)
+        const contra = assumptionContradiction(editor)
+        if (contra) return '假设中 ' + trial.start.cell + '=' + String(trial.start.digit) + '（' + String(replay.steps.length) + ' 步 · 矛盾：' + contra.detail + '）· 撤销=回退一步 · 撤销假设=整条回退并留记录'
+        return '假设中 ' + trial.start.cell + '=' + String(trial.start.digit) + '（' + String(replay.steps.length) + ' 步）· 1–9 继续填 · 撤销=回退一步 · 撤销假设=整条回退并留记录'
+      }
+      const last = list.length ? list[list.length - 1] : null
+      if (last) {
+        const how = last.outcome === 'contradiction' ? '矛盾' : '手动'
+        return '假设记录已保留：' + last.id + ' 假设 ' + last.start.cell + '=' + String(last.start.digit) + ' → ' + how + '撤销 · 填充与撤销都在记录里（不抵消）；选格按 1–9 开始下一次假设'
+      }
+      return '假设模式：选格按 1–9 填假设/推导数（自动清同数字候选）；自动报矛盾（重复/无候选/数字无位置）；撤销=回退一步，撤销假设=整条回退；两者都记入假设记录（不抵消）'
+    }
+    /**
+     * Pure reducer for 假设 actions:
+     *   {type:'assumeFill', cell, digit} | {type:'assumeClear', cell} | {type:'assumeUndo'} | {type:'assumeRollback'}
+     * Returns a new editor (or the same one when nothing changed) + feedback message.
+     */
+    function applyAssumptionAction(editor, action) {
+      if (!editor || !action || typeof action !== 'object') return { editor, changed: false, ok: false, message: '假设：无效操作' }
+      const type = String(action.type || '')
+      const currentTrials = normalizeAssumptions(editor.assumptions)
+      let activeIndex = -1
+      for (let i = currentTrials.length - 1; i >= 0; i -= 1) { if (currentTrials[i].status !== 'undone') { activeIndex = i; break } }
+      const active = activeIndex >= 0 ? currentTrials[activeIndex] : null
+      const activeThrough = (trials) => {
+        // Only the last trial is non-undone; make sure earlier ones are closed.
+        return trials.map((trial, index) => {
+          if (index === activeIndex || trial.status === 'undone') return trial
+          const closed = Object.assign({}, trial, { status: 'undone', outcome: trial.outcome || 'manual' })
+          delete closed.base
+          return closed
+        })
+      }
+      if (type === 'assumeFill') {
+        const cell = typeof action.cell === 'string' && cellFromKey(action.cell) ? action.cell : ''
+        const digit = Number(action.digit)
+        if (!cell || !assumptionDigitOk(digit)) return { editor, changed: false, ok: false, message: '假设：请先选一格，再按 1–9' }
+        if (editor.givens && Object.prototype.hasOwnProperty.call(editor.givens, cell)) return { editor, changed: false, ok: false, message: '假设：' + cell + ' 是给定格，不能填写' }
+        if (editor.values && editor.values[cell] === digit) return { editor, changed: false, ok: true, message: cell + ' 已经是 ' + String(digit) + '（无变化）' }
+        const baseEditor = Object.assign({}, editor, { assumptions: [] })
+        const applied = pruneEditorAnnotations(applyEditorAction(baseEditor, { type: 'fill', cell, digit }))
+        if (!applied || applied.values[cell] !== digit) return { editor, changed: false, ok: false, message: '假设：无法在 ' + cell + ' 填入 ' + String(digit) }
+        if (!active) {
+          const base = assumptionBaseFromEditor(editor)
+          const trial = { id: nextAssumptionId(currentTrials), status: 'active', start: { cell, digit }, steps: [{ op: 'assume', cell, digit }], base }
+          const tempTrials = currentTrials.concat([trial])
+          const tempEditor = Object.assign({}, applied, { assumptions: tempTrials })
+          const after = assumptionContradiction(tempEditor)
+          const events = assumptionTransitionEvents(null, after)
+          const finalTrial = Object.assign({}, trial, { steps: trial.steps.concat(events), status: after ? 'contradiction' : 'active' })
+          const finalTrials = tempTrials.slice(); finalTrials[finalTrials.length - 1] = finalTrial
+          return {
+            editor: Object.assign({}, applied, { assumptions: finalTrials }), changed: true, ok: !after,
+            message: '已开始假设 ' + cell + '=' + String(digit) + '（记录 ' + finalTrial.id + '）' + (after ? '；矛盾：' + after.detail + '（可撤销假设，记录保留）' : '；继续 1–9 填推导数，或撤销假设'),
+          }
+        }
+        const trial0 = active
+        const before = assumptionContradiction(editor)
+        const newSteps = trial0.steps.concat([{ op: 'fill', cell, digit }])
+        const tempTrial = Object.assign({}, trial0, { steps: newSteps, status: 'active' })
+        const tempTrials = activeThrough(currentTrials.slice(0, activeIndex).concat([tempTrial], currentTrials.slice(activeIndex + 1)))
+        const tempEditor = Object.assign({}, applied, { assumptions: tempTrials })
+        const after = assumptionContradiction(tempEditor)
+        const events = assumptionTransitionEvents(before, after)
+        const finalTrial = Object.assign({}, tempTrial, { steps: newSteps.concat(events), status: after ? 'contradiction' : 'active' })
+        const finalTrials = tempTrials.slice(); finalTrials[activeIndex] = finalTrial
+        const replay = assumptionReplay(finalTrial)
+        return {
+          editor: Object.assign({}, applied, { assumptions: finalTrials }), changed: true, ok: !after,
+          message: '假设中填 ' + cell + '=' + String(digit) + '（第 ' + String(replay.steps.length) + ' 步）' + (after ? '；矛盾：' + after.detail + '（记录已保留；可撤销/撤销假设）' : ''),
+        }
+      }
+      if (type === 'assumeClear') {
+        if (!active) return { editor, changed: false, ok: false, message: '假设：当前没有进行中的假设（按 1–9 开始假设）' }
+        const cell = typeof action.cell === 'string' && cellFromKey(action.cell) ? action.cell : ''
+        if (!cell) return { editor, changed: false, ok: false, message: '假设：请先选要清除的格' }
+        if (editor.givens && Object.prototype.hasOwnProperty.call(editor.givens, cell)) return { editor, changed: false, ok: false, message: '假设：' + cell + ' 是给定格，不能清除' }
+        if (editor.values[cell] === undefined) return { editor, changed: false, ok: true, message: cell + ' 没有填数可清除' }
+        const old = editor.values[cell]
+        const before = assumptionContradiction(editor)
+        const baseEditor = Object.assign({}, editor, { assumptions: [] })
+        const applied = pruneEditorAnnotations(applyEditorAction(baseEditor, { type: 'clearValue', cell }))
+        if (!applied || applied.values[cell] === old) return { editor, changed: false, ok: false, message: '假设：无法清除 ' + cell }
+        const newSteps = active.steps.concat([{ op: 'clear', cell, digit: old }])
+        const tempTrial = Object.assign({}, active, { steps: newSteps, status: 'active' })
+        const tempTrials = activeThrough(currentTrials.slice(0, activeIndex).concat([tempTrial], currentTrials.slice(activeIndex + 1)))
+        const tempEditor = Object.assign({}, applied, { assumptions: tempTrials })
+        const after = assumptionContradiction(tempEditor)
+        const events = assumptionTransitionEvents(before, after)
+        const finalTrial = Object.assign({}, tempTrial, { steps: newSteps.concat(events), status: after ? 'contradiction' : 'active' })
+        const finalTrials = tempTrials.slice(); finalTrials[activeIndex] = finalTrial
+        return {
+          editor: Object.assign({}, applied, { assumptions: finalTrials }), changed: true, ok: !after,
+          message: '假设中清除 ' + cell + '=' + String(old) + (after ? '；矛盾：' + after.detail : '') + '（记录保留）',
+        }
+      }
+      if (type === 'assumeUndo') {
+        if (!active) return { editor, changed: false, ok: false, message: '假设：当前没有进行中的假设' }
+        const replay = assumptionReplay(active)
+        if (!replay.steps.length) return { editor, changed: false, ok: false, message: '假设：没有可撤销的步骤' }
+        const last = replay.steps[replay.steps.length - 1]
+        const before = assumptionContradiction(editor)
+        const undoEvent = { op: 'undo', of: last.op, cell: last.cell, digit: last.digit }
+        const actionLabel = last.op === 'clear' ? '清除 ' + last.cell + '=' + String(last.digit) : (last.op === 'assume' ? '假设 ' : '填 ') + last.cell + '=' + String(last.digit)
+        if (last.op === 'assume' && replay.steps.length === 1) {
+          const outcome = before ? 'contradiction' : 'manual'
+          const trial = Object.assign({}, active, { status: 'undone', outcome, steps: active.steps.concat([undoEvent]) })
+          delete trial.base
+          const finalTrials = currentTrials.slice(); finalTrials[activeIndex] = trial
+          const restored = editorFromAssumptionBase(normalizeAssumptionBase(active.base))
+          return {
+            editor: Object.assign({}, restored, { assumptions: finalTrials }), changed: true, ok: true,
+            message: '已撤销假设 ' + last.cell + '=' + String(last.digit) + (outcome === 'contradiction' ? '（矛盾）' : '') + '；记录保留，可开始下一次假设',
+          }
+        }
+        const prev = replay.states[replay.states.length - 2]
+        const tempTrial = Object.assign({}, active, { steps: active.steps.concat([undoEvent]), status: 'active' })
+        const tempTrials = activeThrough(currentTrials.slice(0, activeIndex).concat([tempTrial], currentTrials.slice(activeIndex + 1)))
+        const tempEditor = Object.assign({}, prev, { assumptions: tempTrials })
+        const after = assumptionContradiction(tempEditor)
+        const events = assumptionTransitionEvents(before, after)
+        const finalTrial = Object.assign({}, tempTrial, { steps: tempTrial.steps.concat(events), status: after ? 'contradiction' : 'active' })
+        const finalTrials = tempTrials.slice(); finalTrials[activeIndex] = finalTrial
+        return {
+          editor: Object.assign({}, prev, { assumptions: finalTrials }), changed: true, ok: !after,
+          message: '已撤销最后一步：' + actionLabel + '（记录保留）' + (after ? '；仍有矛盾：' + after.detail : ''),
+        }
+      }
+      if (type === 'assumeRollback') {
+        if (!active) return { editor, changed: false, ok: false, message: '假设：当前没有进行中的假设可回退' }
+        const before = assumptionContradiction(editor)
+        const outcome = before ? 'contradiction' : 'manual'
+        const event = { op: 'rollback', reason: outcome }
+        if (before && before.detail) event.detail = before.detail
+        const trial = Object.assign({}, active, { status: 'undone', outcome, steps: active.steps.concat([event]) })
+        delete trial.base
+        const finalTrials = currentTrials.slice(); finalTrials[activeIndex] = trial
+        const restored = editorFromAssumptionBase(normalizeAssumptionBase(active.base))
+        return {
+          editor: Object.assign({}, restored, { assumptions: finalTrials }), changed: true, ok: true,
+          message: '已回退假设 ' + active.start.cell + '=' + String(active.start.digit) + (outcome === 'contradiction' ? '（矛盾）' : '（手动）') + '；记录保留（填充与撤销都在记录里），可继续下一次假设',
+        }
+      }
+      return { editor, changed: false, ok: false, message: '假设：无效操作' }
     }
 
     /** Cells of one ALS group that currently carry `digit` as a candidate (for RC / Z marks + legend). */
@@ -1238,8 +1966,11 @@ window.__ModuleLoader__.load({
 
     const BILOCAL_AUTO_KEY = 'sudoku-board:bilocal-auto:v1'
 
-    /** 双值 auto-follow preference: explicit stored flag, else existing white boxes mean enabled. */
+    /** 双值 auto-follow preference: a board that already carries white boxes ALWAYS counts as
+     *  enabled (so a stored '0' from an earlier board never leaves existing whites stale on a
+     *  later white-bearing card); otherwise the stored flag decides. */
     function loadBiLocalAuto(candColors) {
+      if (countCandColorName(candColors, 'white') > 0) return true
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
           const raw = window.localStorage.getItem(BILOCAL_AUTO_KEY)
@@ -1247,12 +1978,29 @@ window.__ModuleLoader__.load({
           if (raw === '0') return false
         }
       } catch { /* ignore */ }
-      return countCandColorName(candColors, 'white') > 0
+      return false
     }
 
     function saveBiLocalAuto(on) {
       try {
         if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(BILOCAL_AUTO_KEY, on ? '1' : '0')
+      } catch { /* ignore */ }
+    }
+
+    // 只删候选 (candidate delete-only) tool preference: when ON, candidate-mode 1–9 only
+    // removes existing candidates (never adds or converts fills); 清空 clears candidate
+    // marks only; 全标 still fills; no-selection digits still toggle highlight. Persisted
+    // as a browser preference (like 双值 auto-follow), NOT board state; 重做 keeps it.
+    const CANDIDATE_DELETE_ONLY_KEY = 'sudoku-board:candidate-delete-only:v1'
+    function loadCandidateDeleteOnly() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) return window.localStorage.getItem(CANDIDATE_DELETE_ONLY_KEY) === '1'
+      } catch { /* ignore */ }
+      return false
+    }
+    function saveCandidateDeleteOnly(on) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(CANDIDATE_DELETE_ONLY_KEY, on ? '1' : '0')
       } catch { /* ignore */ }
     }
 
@@ -1288,69 +2036,401 @@ window.__ModuleLoader__.load({
       return Object.assign({}, editor, { candColors: next })
     }
 
+    const AUTO_SINGLE_INK_KEYS = null
+    /** 自动1: fill every empty cell whose remaining candidates are exactly ONE digit
+     * (naked single), and — on classic boards — every digit that has only ONE legal
+     * candidate position left inside a unit (hidden single: same 3×3 box / row / column).
+     * Naked singles are filled first (row-major), then hidden singles (row → column → box,
+     * digit 1–9) — both from the CURRENT candidate marks, so hidden singles are computed
+     * from the same candidate state as naked singles. Each fill auto-cleans that digit
+     * from peers (same rule as 填数: row/column/3×3 box classic; row/column/same-colour
+     * group chaos) and cascades until stable. A lone candidate that already conflicts with
+     * a placed peer digit is stale and is SKIPPED (skipped[]) so auto-fill never creates a
+     * duplicate; stale marked occurrences never count as a hidden-single position.
+     * Hidden singles are classic-only (chaos regions are discovered from colour groups and
+     * may be incomplete, so only naked singles are filled there).
+     * Pure; returns a new editor only when something was filled. */
+    function autoSinglePlan(editor) {
+      if (!editor || typeof editor !== 'object') return { editor, filled: [], skipped: [] }
+      const classic = editor.variant === 'classic'
+      const keyOf = (rr, cc) => 'r' + String(rr + 1) + 'c' + String(cc + 1)
+      const peerHas = (cur, cell, digit) => {
+        const m = /^r([1-9])c([1-9])$/.exec(cell)
+        if (!m) return true
+        const r = Number(m[1]) - 1
+        const c = Number(m[2]) - 1
+        const vals = cur.values || {}
+        for (let i = 0; i < 9; i += 1) {
+          if (i !== c && vals[keyOf(r, i)] === digit) return true
+          if (i !== r && vals[keyOf(i, c)] === digit) return true
+        }
+        if (classic) {
+          const br = Math.floor(r / 3) * 3
+          const bc = Math.floor(c / 3) * 3
+          for (let rr = br; rr < br + 3; rr += 1) for (let cc = bc; cc < bc + 3; cc += 1) {
+            if ((rr !== r || cc !== c) && vals[keyOf(rr, cc)] === digit) return true
+          }
+        } else {
+          const fills = cur.fills || []
+          const label = fills[r * 9 + c] || ''
+          if (label !== '') {
+            for (let i = 0; i < 81; i += 1) {
+              if (i === r * 9 + c || fills[i] !== label) continue
+              if (vals[keyOf(Math.floor(i / 9), i % 9)] === digit) return true
+            }
+          }
+        }
+        return false
+      }
+      // Classic hidden-single units: rows, columns, 3×3 boxes (deterministic order).
+      const units = []
+      if (classic) {
+        for (let r = 0; r < 9; r += 1) units.push({ id: 'row ' + String(r + 1), cells: Array.from({ length: 9 }, (_, c) => keyOf(r, c)) })
+        for (let c = 0; c < 9; c += 1) units.push({ id: 'col ' + String(c + 1), cells: Array.from({ length: 9 }, (_, r) => keyOf(r, c)) })
+        for (let b = 0; b < 9; b += 1) {
+          const br = Math.floor(b / 3) * 3
+          const bc = (b % 3) * 3
+          const cells = []
+          for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) cells.push(keyOf(br + r, bc + c))
+          units.push({ id: 'box ' + String(b + 1), cells })
+        }
+      }
+      // Hidden single: a digit appears as a legal marked candidate in exactly ONE empty
+      // cell of a unit (same box / row / column). Stale occurrences (already conflicting
+      // with a placed peer digit) are ignored so they never count as a position.
+      const hiddenSingleAt = (cur) => {
+        if (!units.length) return null
+        const vals = cur.values || {}
+        const cands = cur.candidates || {}
+        for (const unit of units) {
+          for (let digit = 1; digit <= 9; digit += 1) {
+            let onlyCell = null
+            let count = 0
+            for (const cell of unit.cells) {
+              if (vals[cell] !== undefined) continue
+              const ds = cands[cell]
+              if (!Array.isArray(ds) || ds.indexOf(digit) < 0) continue
+              if (peerHas(cur, cell, digit)) continue
+              count += 1
+              onlyCell = cell
+              if (count > 1) break
+            }
+            if (count === 1 && onlyCell) return { cell: onlyCell, digit: digit, kind: 'hidden', unit: unit.id }
+          }
+        }
+        return null
+      }
+
+      let cur = editor
+      const filled = []
+      const skipped = []
+      const skippedSeen = new Set()
+      for (let guard = 0; guard < 81; guard += 1) {
+        let target = null
+        // 1) Naked singles first (cell with exactly one remaining candidate), row-major.
+        for (let i = 0; i < 81; i += 1) {
+          const cell = keyOf(Math.floor(i / 9), i % 9)
+          if (cur.values && cur.values[cell] !== undefined) continue
+          const ds = cur.candidates && cur.candidates[cell]
+          if (!Array.isArray(ds) || ds.length !== 1) continue
+          const digit = Number(ds[0])
+          if (!Number.isInteger(digit) || digit < 1 || digit > 9) continue
+          if (peerHas(cur, cell, digit)) {
+            const k = cell + ':' + String(digit)
+            if (!skippedSeen.has(k)) { skippedSeen.add(k); skipped.push({ cell, digit }) }
+            continue
+          }
+          target = { cell, digit }
+          break
+        }
+        // 2) Then hidden singles (one position left for a digit in a row/column/box).
+        if (!target) target = hiddenSingleAt(cur)
+        if (!target) break
+        const next = pruneEditorAnnotations(applyEditorAction(cur, { type: 'fill', cell: target.cell, digit: target.digit }))
+        if (!next || next === cur) break
+        cur = next
+        filled.push(target)
+      }
+      if (!filled.length) return { editor, filled, skipped }
+      return { editor: cur, filled, skipped }
+    }
+    function autoSingleMessage(filled, skipped) {
+      const list = Array.isArray(filled) ? filled : []
+      const head = list.slice(0, 4).map((f) => f.cell + '=' + String(f.digit)).join('、')
+      const more = list.length > 4 ? ' 等共 ' + String(list.length) + ' 格' : ''
+      const hidden = list.filter((f) => f && f.kind === 'hidden').length
+      const hiddenNote = hidden > 0 ? '（含 ' + String(hidden) + ' 个区块唯一位置：同一宫/行/列只剩 1 格可填）' : ''
+      const skip = Array.isArray(skipped) && skipped.length ? '；跳过 ' + String(skipped.length) + ' 个与已填数字冲突的旧候选' : ''
+      return head + more + hiddenNote + skip
+    }
+
+    /** Concise auto1 consequence for a merged timeline label: `自动1 44 格·含 4 个区块唯一位置`. */
+    function autoSingleSummary(filled) {
+      const list = Array.isArray(filled) ? filled : []
+      if (!list.length) return ''
+      const hidden = list.filter((f) => f && f.kind === 'hidden').length
+      return '自动1 ' + String(list.length) + ' 格' + (hidden > 0 ? '·含 ' + String(hidden) + ' 个区块唯一位置' : '')
+    }
+    /** Merge an auto1 consequence into the preceding operation task's timeline label.
+     * `填 r4c1=2` + 44 auto fills → `填 r4c1=2（自动1 44 格·含 4 个区块唯一位置）`; merging
+     * again replaces the existing suffix instead of stacking it. */
+    function autoSingleMergedLabel(label, filled) {
+      const base = String(label || '修改')
+      const summary = autoSingleSummary(filled)
+      if (!summary) return base
+      const stripped = base.replace(/（自动1 \d+ 格(?:·含 \d+ 个区块唯一位置)?）$/, '')
+      return stripped + '（' + summary + '）'
+    }
+
+    /** ---- Unified history (all tools share ONE timeline + ONE 撤销 button) -------------
+     * Pure compact editor snapshots. Each history entry says what operation produced the
+     * state (`填 r1c2=6`, `候选 +4 r2c1`, `颜色 r1c2 绿`, `链 强 …`, `清除 ALS 标注`, …).
+     * Semantics (2026-12-22 evening): clicking a timeline block restores it and ERASES
+     * later entries (destructive undo); the 撤销 button appends a recorded `撤销：…` entry
+     * (kind undo), so failed/contradictory trials stay part of the solving record.
+     * Entries keep the whole solving journey (safety cap 500); drafts persist the full
+     * timeline for the same card/session; snapshots carry labels + current pointer only. */
+    const HISTORY_MAX = 500
+    function historyStateOf(editor) {
+      const e = editor || {}
+      const candidates = {}
+      for (const cell of Object.keys(e.candidates || {})) {
+        const list = e.candidates[cell]
+        if (Array.isArray(list) && list.length > 0) candidates[cell] = list.slice()
+      }
+      return {
+        values: Object.assign({}, e.values || {}),
+        fresh: Object.assign({}, e.fresh || {}),
+        candidates,
+        fills: Array.isArray(e.fills) ? e.fills.slice() : new Array(81).fill(''),
+        borders: Array.isArray(e.borders) ? e.borders.slice() : [],
+        givens: Object.assign({}, e.givens || {}),
+        variant: e.variant || '',
+        links: cloneLinks(Array.isArray(e.links) ? e.links : []),
+        candColors: cloneCandColors(e.candColors || {}),
+        twoNets: cloneTwoNets(e.twoNets || {}),
+        als: cloneAls(Array.isArray(e.als) ? e.als : []),
+        assumptions: normalizeAssumptions(Array.isArray(e.assumptions) ? e.assumptions : []),
+      }
+    }
+    function historyCloneState(state) {
+      return historyStateOf(state || {})
+    }
+    function historySummary(history) {
+      const h = history && Array.isArray(history.entries) ? history : null
+      if (!h || !h.entries.length) return null
+      const current = Math.max(0, Math.min(h.entries.length - 1, Number(h.current) || 0))
+      // Note: later entries can be kept as a dimmed "future" branch in the editor
+      // timeline (clicking an older node no longer deletes them). A snapshot describes
+      // the CURRENT board, so its history record only carries the active path up to
+      // `current` (future labels stay in the editor/draft timeline).
+      return { nodes: h.entries.slice(0, current + 1).map((entry) => String(entry.label || '修改')), current }
+    }
+    /** Replay the timeline up to the current pointer: ordinary operations push their state, recorded 撤销 nodes pop. Entries after `current` are dimmed future steps and do not affect undo. */
+    function historyEffectiveStack(history) {
+      const entries = history && Array.isArray(history.entries) ? history.entries : (Array.isArray(history) ? history : [])
+      let end = entries.length - 1
+      if (history && !Array.isArray(history)) {
+        const current = Number(history.current)
+        if (Number.isInteger(current) && current >= 0) end = Math.min(end, current)
+      }
+      const stack = []
+      for (let i = 0; i <= end; i += 1) {
+        const entry = entries[i]
+        if (!entry) continue
+        if (entry.kind === 'undo') stack.pop()
+        else stack.push(entry)
+      }
+      return stack
+    }
+    function historyFutureCount(history) {
+      const entries = history && Array.isArray(history.entries) ? history.entries : []
+      const current = Math.max(0, Math.min(entries.length - 1, Number(history && history.current) || 0))
+      return Math.max(0, entries.length - 1 - current)
+    }
+    function historyCanUndo(history) {
+      return historyEffectiveStack(history).length > 1
+    }
+    /** The state a recorded 撤销 would move to (previous effective operation), plus its label. */
+    function historyUndoTarget(history) {
+      const stack = historyEffectiveStack(history)
+      if (stack.length <= 1) return null
+      const top = stack[stack.length - 1]
+      const prev = stack[stack.length - 2]
+      return { state: historyCloneState(prev.state), undoneLabel: String(top.label || '上一步') }
+    }
+    const HISTORY_RECENT_BLOCKS = 3
+    /**
+     * Group consecutive identical operations for display. Consecutive recorded 撤销
+     * entries always merge into one `撤销 ×N` block; consecutive edits with the same
+     * label merge as `label ×N`. Blocks carry their last entry index as the jump target.
+     */
+    function historyBlocks(history) {
+      const entries = history && Array.isArray(history.entries) ? history.entries : []
+      const blocks = []
+      for (let i = 0; i < entries.length; i += 1) {
+        const entry = entries[i] || {}
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        const label = String(entry.label || '修改')
+        const key = kind === 'undo' ? 'undo' : kind === 'start' ? 'start:' + String(i) : 'edit:' + label
+        const last = blocks[blocks.length - 1]
+        if (last && kind !== 'start' && last.key === key) {
+          last.indices.push(i)
+          last.entries.push(entry)
+          last.count += 1
+          last.targetIndex = i
+          last.label = kind === 'undo' ? '撤销 ×' + String(last.count) : label + ' ×' + String(last.count)
+          continue
+        }
+        blocks.push({ key, kind, indices: [i], entries: [entry], count: 1, firstIndex: i, targetIndex: i, label, baseLabel: label })
+      }
+      blocks.forEach((block) => {
+        block.detail = block.entries.map((entry) => String(entry.label || '修改')).join('；')
+        block.title = block.count > 1 ? '合并 ' + String(block.count) + ' 步：' + block.detail : block.label
+      })
+      return blocks
+    }
+
     /**
      * Relation between two candidate endpoints:
-     * - same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
-     * - two cells, same digit: conjugate pair in a shared unit → strong; peers → weak.
+     * - single↔single same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
+     * - single↔single different cells, same digit: conjugate pair in a shared unit → strong; peers → weak.
+     * - grouped (at least one side is a group of 2+ same-digit candidates): same digit required;
+     *   weak = every candidate of one end sees every candidate of the other; strong = the two
+     *   ends are disjoint and together cover ALL candidates of the digit in some shared unit
+     *   (grouped strong link for Grouped X-Chain / 超X链). Strong implies weak.
      * Returns { strong, weak, kind, ... } or { error } when they cannot be linked at all.
      */
     function linkRelation(model, editor, from, to) {
-      const f = { cell: String(from && from.cell), digit: Number(from && from.digit) }
-      const t = { cell: String(to && to.cell), digit: Number(to && to.digit) }
-      if (!cellFromKey(f.cell) || !cellFromKey(t.cell) || !Number.isInteger(f.digit) || f.digit < 1 || f.digit > 9 || !Number.isInteger(t.digit) || t.digit < 1 || t.digit > 9) return { error: '链端点无效' }
-      for (const end of [f, t]) {
-        if (editor.values[end.cell] !== undefined) return { error: end.cell + ' 已填数字，不能作为链端点' }
-        if ((editor.candidates[end.cell] || []).indexOf(end.digit) < 0) return { error: end.cell + ' 没有候选 ' + String(end.digit) }
+      const f0 = normalizeLinkEndpoint(from)
+      const t0 = normalizeLinkEndpoint(to)
+      if (!f0 || !t0) return { error: '链端点无效' }
+      const fGroup = isGroupLinkEndpoint(f0)
+      const tGroup = isGroupLinkEndpoint(t0)
+      if (!fGroup && !tGroup) {
+        const f = { cell: f0.cell, digit: f0.digit }
+        const t = { cell: t0.cell, digit: t0.digit }
+        if (editor.values[f.cell] !== undefined) return { error: f.cell + ' 已填数字，不能作为链端点' }
+        if ((editor.candidates[f.cell] || []).indexOf(f.digit) < 0) return { error: f.cell + ' 没有候选 ' + String(f.digit) }
+        if (editor.values[t.cell] !== undefined) return { error: t.cell + ' 已填数字，不能作为链端点' }
+        if ((editor.candidates[t.cell] || []).indexOf(t.digit) < 0) return { error: t.cell + ' 没有候选 ' + String(t.digit) }
+        if (f.cell === t.cell) {
+          if (f.digit === t.digit) return { error: '同一格需连接两个不同数字的候选' }
+          const count = (editor.candidates[f.cell] || []).length
+          return { strong: count === 2, weak: true, kind: count === 2 ? 'strong' : 'weak', sameCell: true, positions: count, candidateCount: count }
+        }
+        if (f.digit !== t.digit) return { error: '不同格的链只能连接相同数字的候选（同格恰 2 个候选时可连强链）' }
+        const ia = cellIndexOf(f.cell)
+        const ib = cellIndexOf(t.cell)
+        const ra = Math.floor(ia / 9)
+        const ca = ia % 9
+        const rb = Math.floor(ib / 9)
+        const cb = ib % 9
+        const sameRow = ra === rb
+        const sameCol = ca === cb
+        const sameBox = Math.floor(ra / 3) === Math.floor(rb / 3) && Math.floor(ca / 3) === Math.floor(cb / 3)
+        const fillA = editor.fills[ia] || ''
+        const fillB = editor.fills[ib] || ''
+        const sameFill = fillA !== '' && fillA === fillB
+        const sharesChaosGroup = model.variant !== 'classic' && sameFill
+        const peers = sameRow || sameCol || (model.variant === 'classic' ? sameBox : sharesChaosGroup)
+        if (!peers) return { error: model.variant === 'classic' ? '这两格不在同行/列/宫，不能连链' : '这两格不在同行/列/同色区，不能连链' }
+        const units = []
+        if (sameRow) units.push(Array.from({ length: 9 }, (_, c) => cellKey(ra, c)))
+        if (sameCol) units.push(Array.from({ length: 9 }, (_, r) => cellKey(r, ca)))
+        if (model.variant === 'classic' && sameBox) units.push(boxCellsOf(f.cell))
+        if (model.variant !== 'classic' && sharesChaosGroup) {
+          const group = []
+          for (let i = 0; i < 81; i += 1) if ((editor.fills[i] || '') === fillA) group.push(cellKey(Math.floor(i / 9), i % 9))
+          units.push(group)
+        }
+        let strong = false
+        let positions = 0
+        for (const unit of units) {
+          const list = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(f.digit) >= 0)
+          if (list.indexOf(f.cell) >= 0 && list.indexOf(t.cell) >= 0) {
+            positions = list.length
+            if (list.length === 2) { strong = true; break }
+          }
+        }
+        if (!positions) positions = 3
+        return { strong, weak: true, kind: strong ? 'strong' : 'weak', sameCell: false, positions, digit: f.digit }
       }
-      if (f.cell === t.cell) {
-        if (f.digit === t.digit) return { error: '同一格需连接两个不同数字的候选' }
-        const count = (editor.candidates[f.cell] || []).length
-        return { strong: count === 2, weak: true, kind: count === 2 ? 'strong' : 'weak', sameCell: true, positions: count, candidateCount: count }
+      // ---- grouped endpoint path (Grouped X-Chain / 超X链) --------------------------------
+      const fCells = linkEndpointCells(f0)
+      const tCells = linkEndpointCells(t0)
+      const digit = Number(f0.digit)
+      if (digit !== Number(t0.digit)) return { error: '分组链两端必须连接相同数字的候选（组内候选同数字）' }
+      for (const cell of [...fCells, ...tCells]) {
+        if (editor.values[cell] !== undefined) return { error: cell + ' 已填数字，不能作为链端点' }
+        if ((editor.candidates[cell] || []).indexOf(digit) < 0) return { error: cell + ' 没有候选 ' + String(digit) }
       }
-      if (f.digit !== t.digit) return { error: '不同格的链只能连接相同数字的候选（同格恰 2 个候选时可连强链）' }
-      const ia = cellIndexOf(f.cell)
-      const ib = cellIndexOf(t.cell)
-      const ra = Math.floor(ia / 9)
-      const ca = ia % 9
-      const rb = Math.floor(ib / 9)
-      const cb = ib % 9
-      const sameRow = ra === rb
-      const sameCol = ca === cb
-      const sameBox = Math.floor(ra / 3) === Math.floor(rb / 3) && Math.floor(ca / 3) === Math.floor(cb / 3)
-      const fillA = editor.fills[ia] || ''
-      const fillB = editor.fills[ib] || ''
-      const sameFill = fillA !== '' && fillA === fillB
-      const sharesChaosGroup = model.variant !== 'classic' && sameFill
-      const peers = sameRow || sameCol || (model.variant === 'classic' ? sameBox : sharesChaosGroup)
-      if (!peers) return { error: model.variant === 'classic' ? '这两格不在同行/列/宫，不能连链' : '这两格不在同行/列/同色区，不能连链' }
+      if (fCells.some((cell) => tCells.includes(cell))) return { error: '分组链两端不能共用候选/格（两端必须互不重叠）' }
+      const ruleClassic = model.variant === 'classic'
+      const peerPair = (a, b) => {
+        if (a === b) return false
+        const ia = cellIndexOf(a)
+        const ib = cellIndexOf(b)
+        const ra = Math.floor(ia / 9)
+        const ca = ia % 9
+        const rb = Math.floor(ib / 9)
+        const cb = ib % 9
+        if (ra === rb || ca === cb) return true
+        if (ruleClassic) return Math.floor(ra / 3) === Math.floor(rb / 3) && Math.floor(ca / 3) === Math.floor(cb / 3)
+        const fa = editor.fills[ia] || ''
+        const fb = editor.fills[ib] || ''
+        return fa !== '' && fa === fb
+      }
+      const weak = fCells.every((a) => tCells.every((b) => peerPair(a, b)))
+      const union = [...fCells, ...tCells]
       const units = []
-      if (sameRow) units.push(Array.from({ length: 9 }, (_, c) => cellKey(ra, c)))
-      if (sameCol) units.push(Array.from({ length: 9 }, (_, r) => cellKey(r, ca)))
-      if (model.variant === 'classic' && sameBox) units.push(boxCellsOf(f.cell))
-      if (model.variant !== 'classic' && sharesChaosGroup) {
-        const group = []
-        for (let i = 0; i < 81; i += 1) if ((editor.fills[i] || '') === fillA) group.push(cellKey(Math.floor(i / 9), i % 9))
-        units.push(group)
+      for (let r = 0; r < 9; r += 1) units.push(Array.from({ length: 9 }, (_, c) => cellKey(r, c)))
+      for (let c = 0; c < 9; c += 1) units.push(Array.from({ length: 9 }, (_, r) => cellKey(r, c)))
+      if (ruleClassic) {
+        for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) {
+          const box = []
+          for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) box.push(cellKey(br * 3 + r, bc * 3 + c))
+          units.push(box)
+        }
+      } else {
+        const groups = {}
+        for (let i = 0; i < 81; i += 1) {
+          const label = editor.fills[i] || ''
+          if (!label) continue
+          if (!groups[label]) groups[label] = []
+          groups[label].push(cellKey(Math.floor(i / 9), i % 9))
+        }
+        Object.keys(groups).sort().forEach((label) => units.push(groups[label]))
       }
       let strong = false
-      let positions = 0
+      let unitPositions = 0
       for (const unit of units) {
-        const list = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(f.digit) >= 0)
-        if (list.indexOf(f.cell) >= 0 && list.indexOf(t.cell) >= 0) {
-          positions = list.length
-          if (list.length === 2) { strong = true; break }
+        const list = unit.filter((cell) => editor.values[cell] === undefined && (editor.candidates[cell] || []).indexOf(digit) >= 0)
+        if (list.length < 2) continue
+        if (list.length === union.length && union.every((cell) => list.indexOf(cell) >= 0)) { strong = true; unitPositions = list.length; break }
+      }
+      if (!weak && !strong) {
+        return {
+          error: ruleClassic
+            ? '这两端不能连链：分组弱链要求组内每个候选都与另一端每个候选同行/列/宫（互见）；分组强链要求两端候选合起来恰好覆盖某行/列/宫里数字 ' + String(digit) + ' 的全部候选'
+            : '这两端不能连链：分组弱链要求组内每个候选都与另一端每个候选同行/列/同色区（互见）；分组强链要求两端候选合起来恰好覆盖某行/列/同色区里数字 ' + String(digit) + ' 的全部候选',
         }
       }
-      if (!positions) positions = 3
-      return { strong, weak: true, kind: strong ? 'strong' : 'weak', sameCell: false, positions, digit: f.digit }
+      return { strong, weak, kind: strong ? 'strong' : 'weak', group: true, digit, positions: strong ? unitPositions : 0, groupCount: (fGroup ? fCells.length : 0) + (tGroup ? tCells.length : 0) }
     }
 
     /** Add a link pure transition. requestedKind: 'auto' (default) | 'strong' | 'weak'. Returns {editor, link, kind} or {error}. */
     function addEditorLink(editor, model, from, to, requestedKind) {
-      const relation = linkRelation(model, editor, from, to)
+      const fromEnd = normalizeLinkEndpoint(from)
+      const toEnd = normalizeLinkEndpoint(to)
+      if (!fromEnd || !toEnd) return { error: '链端点无效' }
+      const relation = linkRelation(model, editor, fromEnd, toEnd)
       if (relation.error) return relation
       const want = requestedKind === 'strong' || requestedKind === 'weak' ? requestedKind : 'auto'
       if (want === 'strong' && !relation.strong) {
+        if (relation.group) {
+          return { error: '按当前候选不是强链：分组强链要求两端候选合起来恰好覆盖某个' + (model.variant === 'classic' ? '行/列/宫' : '行/列/同色区') + '里数字 ' + String(relation.digit) + ' 的全部候选；可改画弱链' }
+        }
         return {
           error: relation.sameCell
             ? '按当前候选不是强链：同一格需恰好 2 个候选（同格 2 候选），这格有 ' + String(relation.candidateCount) + ' 个候选；可改画弱链'
@@ -1358,20 +2438,29 @@ window.__ModuleLoader__.load({
         }
       }
       const kind = want === 'auto' ? relation.kind : want
-      const fromEnd = { cell: String(from.cell), digit: Number(from.digit) }
-      const toEnd = { cell: String(to.cell), digit: Number(to.digit) }
       const key = linkPairKey(fromEnd, toEnd)
       const links = cloneLinks(editor.links)
-      if (links.some((link) => linkPairKey(link.from, link.to) === key)) return { error: '这两个候选之间已经有链了（可先点清除）' }
+      if (links.some((link) => linkPairKey(link.from, link.to) === key)) {
+        return { error: relation.group ? '这两个端点之间已经有链了（可先点清除）' : '这两个候选之间已经有链了（可先点清除）' }
+      }
       links.push({ from: fromEnd, to: toEnd, kind })
       return { editor: Object.assign({}, editor, { links }), link: links[links.length - 1], kind }
+    }
+
+    /** A link endpoint is alive while every candidate it contains still exists on an empty cell (grouped endpoints: all members; any missing member drops the whole link). */
+    function linkEndpointAlive(editor, end) {
+      const cells = linkEndpointCells(end)
+      const digit = Number(end && end.digit)
+      if (!cells.length || !Number.isInteger(digit) || digit < 1 || digit > 9) return false
+      if (isGroupLinkEndpoint(end) && cells.length < 2) return false
+      return cells.every((cell) => editor.values[cell] === undefined && Array.isArray(editor.candidates[cell]) && editor.candidates[cell].indexOf(digit) >= 0)
     }
 
     /** Drop links / candidate colours whose candidate no longer exists (after fills, candidate edits, clears). */
     function pruneEditorAnnotations(editor) {
       let changed = false
       const links = (editor.links || []).filter((link) => {
-        const keep = [link.from, link.to].every((end) => editor.values[end.cell] === undefined && (editor.candidates[end.cell] || []).indexOf(end.digit) >= 0)
+        const keep = linkEndpointAlive(editor, link.from) && linkEndpointAlive(editor, link.to)
         if (!keep) changed = true
         return keep
       })
@@ -1399,7 +2488,14 @@ window.__ModuleLoader__.load({
       const colors = Object.keys(editor.candColors || {}).sort().map((cell) => [cell, Object.keys(editor.candColors[cell]).sort().map((digit) => [digit, editor.candColors[cell][digit]])])
       const nets = Object.keys(normalizeTwoNets(editor.twoNets)).sort().map((id) => [id, normalizeTwoNets(editor.twoNets)[id]])
       const als = normalizeEditorAls(editor.als)
-      return JSON.stringify({ links, colors, nets, als })
+      // 假设 record: keep the event trail (not the active trial's pre-trial base snapshot,
+      // which is undo books only) so fill + undo/rollback both count as an edit.
+      const assumptions = normalizeAssumptions(editor.assumptions).map((trial) => ({
+        id: trial.id, status: trial.status, start: trial.start,
+        ...(trial.outcome ? { outcome: trial.outcome } : {}),
+        steps: trial.steps,
+      }))
+      return JSON.stringify({ links, colors, nets, als, assumptions })
     }
 
     /**
@@ -1644,6 +2740,26 @@ window.__ModuleLoader__.load({
       const twoNets = raw.twoNets !== undefined ? normalizeTwoNets(raw.twoNets) : undefined
       // ALS XY-Wing notation layer: annotation only (never changes stateId).
       const als = normalizeEditorAls(raw.als)
+      // 假设/试数 trial record layer: annotation only (never changes stateId).
+      const assumptions = normalizeAssumptions(raw.assumptions)
+      // Persistent multi-selection state (card/snapshot): cells the user marked with 多选
+      // (+ whether 多选 mode is on). Annotation-like UI state: never in stateId.
+      let selection = []
+      if (raw.selection !== undefined && raw.selection !== null) {
+        if (!Array.isArray(raw.selection)) fail('selection: expected an array of cells (rNcM)')
+        raw.selection.forEach((cell) => {
+          if (typeof cell !== 'string' || !cellFromKey(cell.trim())) fail('selection: invalid cell ' + JSON.stringify(cell))
+        })
+        selection = normalizeSelectedCells(raw.selection.map((cell) => cell.trim()))
+      }
+      let multi = false
+      let multiGiven = false
+      if (raw.multi !== undefined && raw.multi !== null) {
+        if (typeof raw.multi !== 'boolean') fail('multi: expected a boolean')
+        multi = raw.multi === true
+        multiGiven = true
+      }
+      if (!multiGiven && selection.length > 1) multi = true
 
       // The tag identifies one board snapshot: lock in everything that changes
       // what the card shows (puzzle id, marks, fills, edges, frames, clues).
@@ -1658,8 +2774,9 @@ window.__ModuleLoader__.load({
         id, variant, givens, status: computed.resolvedStatus, statusInput: status,
         state: computed.state,
         title, subtitle, alt, width, fills, values, candidates, borders, borderColor,
-        fillLabels, colorOptions, edgeKeys, links, candColors, als,
+        fillLabels, colorOptions, edgeKeys, links, candColors, als, assumptions,
         ...(twoNets !== undefined ? { twoNets } : {}),
+        selection, multi,
         frames, clues, legend, notes,
       }
     }
@@ -1683,7 +2800,7 @@ window.__ModuleLoader__.load({
       model.candidates.forEach((digits, cell) => { candidates[cell] = digits.slice() })
       const fills = new Array(81).fill('')
       model.fillLabels.forEach((label, index) => { if (label !== '') fills[index] = label })
-      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors), twoNets: cloneTwoNets(model.twoNets), als: cloneAls(model.als) }
+      return { values, fresh, candidates, fills, borders: model.edgeKeys.slice(), givens, variant: model.variant || '', links: cloneLinks(model.links), candColors: cloneCandColors(model.candColors), twoNets: cloneTwoNets(model.twoNets), als: cloneAls(model.als), assumptions: normalizeAssumptions(model.assumptions) }
     }
 
     function cellIndexOf(cell) {
@@ -1757,6 +2874,72 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    /** 全标候选 (fill-all-candidates): compute every empty cell's full legal candidate set
+     * from the placed values — classic excludes row/column/3×3-box values; chaos excludes
+     * row/column and same-colour region-group values — and REPLACE all candidate marks
+     * with it (filled/given cells get none). Existing candidate marks are overwritten
+     * ("全填"); stale candidate colours/links are pruned; 双色 nets are derived and 双值
+     * auto-follow re-syncs whites on the resulting candidates. Pure; returns changed=false
+     * (same editor reference) when every empty cell already has exactly its full legal
+     * candidate set. */
+    function autoCandidatesEditor(editor) {
+      if (!editor || typeof editor !== 'object') return { editor, changed: false, emptyCells: 0, candidateCells: 0, candidateDigits: 0, deadCells: 0 }
+      const classic = editor.variant === 'classic'
+      const values = editor.values || {}
+      const fills = Array.isArray(editor.fills) ? editor.fills : []
+      const nextCandidates = {}
+      let emptyCells = 0
+      let candidateCells = 0
+      let candidateDigits = 0
+      let deadCells = 0
+      for (let i = 0; i < 81; i += 1) {
+        const cell = cellKey(Math.floor(i / 9), i % 9)
+        if (values[cell] !== undefined) continue
+        emptyCells += 1
+        const used = new Set()
+        const r = Math.floor(i / 9)
+        const c = i % 9
+        for (let j = 0; j < 9; j += 1) {
+          const rv = values[cellKey(r, j)]
+          if (rv !== undefined) used.add(rv)
+          const cv = values[cellKey(j, c)]
+          if (cv !== undefined) used.add(cv)
+        }
+        if (classic) {
+          const br = Math.floor(r / 3) * 3
+          const bc = Math.floor(c / 3) * 3
+          for (let rr = br; rr < br + 3; rr += 1) for (let cc = bc; cc < bc + 3; cc += 1) {
+            const bv = values[cellKey(rr, cc)]
+            if (bv !== undefined) used.add(bv)
+          }
+        } else {
+          const label = fills[i] || ''
+          if (label !== '') {
+            for (let j = 0; j < 81; j += 1) {
+              if (j === i || fills[j] !== label) continue
+              const pv = values[cellKey(Math.floor(j / 9), j % 9)]
+              if (pv !== undefined) used.add(pv)
+            }
+          }
+        }
+        const list = []
+        for (let d = 1; d <= 9; d += 1) if (!used.has(d)) list.push(d)
+        if (list.length) { nextCandidates[cell] = list; candidateCells += 1; candidateDigits += list.length }
+        else deadCells += 1
+      }
+      const oldCandidates = editor.candidates && typeof editor.candidates === 'object' ? editor.candidates : {}
+      const keys = new Set([...Object.keys(oldCandidates), ...Object.keys(nextCandidates)])
+      let same = true
+      for (const key of keys) {
+        const a = (Array.isArray(oldCandidates[key]) ? oldCandidates[key] : []).slice().sort((x, y) => x - y)
+        const b = nextCandidates[key] || []
+        if (a.length !== b.length || a.some((value, index) => value !== b[index])) { same = false; break }
+      }
+      if (same) return { editor, changed: false, emptyCells, candidateCells, candidateDigits, deadCells }
+      const next = Object.assign({}, editor, { candidates: nextCandidates })
+      return { editor: pruneEditorAnnotations(next), changed: true, emptyCells, candidateCells, candidateDigits, deadCells }
+    }
+
     /** Pure edit transition (fill/clearValue/candidate/clearCandidates/color/border); returns a fresh state or the same object when nothing changes. */
     function applyEditorAction(editor, action) {
       if (!editor || !action || typeof action !== 'object') return editor
@@ -1816,6 +2999,18 @@ window.__ModuleLoader__.load({
       }
       if (type === 'candidate') {
         if (!validDigit) return editor
+        if (action.removeOnly) {
+          // 只删候选: only remove an existing candidate on a non-filled cell; never add,
+          // never convert/clear a fill. Absent candidate (or filled cell) = no-op (same ref).
+          if (cell in next.values) return editor
+          const current = (next.candidates[cell] || []).slice()
+          const at = current.indexOf(digit)
+          if (at < 0) return editor
+          current.splice(at, 1)
+          if (current.length === 0) delete next.candidates[cell]
+          else next.candidates[cell] = current
+          return next
+        }
         // A filled cell can switch to candidates directly: clear the fill, then toggle the candidate.
         if (cell in next.values) { delete next.values[cell]; delete next.fresh[cell] }
         const current = (next.candidates[cell] || []).slice()
@@ -1827,11 +3022,14 @@ window.__ModuleLoader__.load({
         return next
       }
       if (type === 'clearCandidates') {
-        // Candidate-mode 清空 also removes a 填数 digit in that cell.
+        // Candidate-mode 清空 normally also removes a 填数 digit in that cell. In
+        // 只删候选 mode (candidatesOnly) it clears candidate marks only and keeps values.
         let changed = false
         if (cell in next.candidates) { delete next.candidates[cell]; changed = true }
-        if (cell in next.values) { delete next.values[cell]; changed = true }
-        if (cell in next.fresh) { delete next.fresh[cell]; changed = true }
+        if (!action.candidatesOnly) {
+          if (cell in next.values) { delete next.values[cell]; changed = true }
+          if (cell in next.fresh) { delete next.fresh[cell]; changed = true }
+        }
         return changed ? next : editor
       }
       if (type === 'color') {
@@ -1850,6 +3048,20 @@ window.__ModuleLoader__.load({
         return next
       }
       return editor
+    }
+
+    /** Cells whose last state-changing trial step was an explicit clear (so an empty
+     * candidate set is expected, not a no-candidates contradiction). */
+    function assumptionClearedCells(trial) {
+      const out = new Set()
+      if (!trial) return out
+      try {
+        const replay = assumptionReplay(trial)
+        const last = new Map()
+        for (const step of replay.steps) last.set(step.cell, step.op)
+        last.forEach((op, cell) => { if (op === 'clear') out.add(cell) })
+      } catch { /* best effort */ }
+      return out
     }
 
     /** Recompute the display model (and tag) for an edited state. */
@@ -1893,6 +3105,7 @@ window.__ModuleLoader__.load({
         candColors: cloneCandColors(editor.candColors),
         twoNets: cloneTwoNets(editor.twoNets),
         als: cloneAls(editor.als),
+        assumptions: normalizeAssumptions(editor.assumptions),
       })
     }
 
@@ -1915,6 +3128,7 @@ window.__ModuleLoader__.load({
         candColors: cloneCandColors(initial.candColors),
         twoNets: cloneTwoNets(initial.twoNets),
         als: cloneAls(initial.als),
+        assumptions: normalizeAssumptions(initial.assumptions),
         variant: baseModel.variant || '',
       }
       if (isPlainObject(candidate.values)) {
@@ -1962,6 +3176,7 @@ window.__ModuleLoader__.load({
       out.candColors = candidate.candColors !== undefined ? normalizeCandColors(candidate.candColors, new Set(baseModel.colorOptions.map((option) => option.name))) : cloneCandColors(initial.candColors)
       out.twoNets = candidate.twoNets !== undefined ? normalizeTwoNets(candidate.twoNets) : cloneTwoNets(initial.twoNets)
       out.als = candidate.als !== undefined ? normalizeEditorAls(candidate.als) : cloneAls(initial.als)
+      out.assumptions = candidate.assumptions !== undefined ? normalizeAssumptions(candidate.assumptions) : normalizeAssumptions(initial.assumptions)
       // Locked givens always win over stale/tampered drafts.
       Object.keys(out.givens).forEach((cell) => {
         out.values[cell] = out.givens[cell]
@@ -1980,15 +3195,29 @@ window.__ModuleLoader__.load({
       return '@' + id + '#' + stateId + ':' + purpose
     }
 
+    /** Normalize selected cells: valid rNcM only, deduped, sorted row-major. */
+    function normalizeSelectedCells(cells) {
+      return Array.from(new Set((Array.isArray(cells) ? cells : []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
+        .sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+    }
+
     /**
      * Multi-selected cells carried by a tag: only a real multi-selection (2+ cells)
      * is appended to 记录/分析/提示 tags as `[r2c1,r2c8]`; single/no selection keeps the
      * plain `@id#stateId:purpose` tag. Cells are deduped and sorted row-major.
      */
     function selectionCellsForTag(cells) {
-      const list = Array.from(new Set((cells || []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
-        .sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      const list = normalizeSelectedCells(cells)
       return list.length > 1 ? list : []
+    }
+
+    /** Persistent multi-select state: 2+ selected cells, or any selection while 多选 is on
+     * (multi mode on with 1/0 cells persists the mode; a plain single-cell click without
+     * 多选 is transient and not written to snapshots/live). */
+    function persistentSelectionState(cells, multiMode) {
+      const list = normalizeSelectedCells(cells)
+      const multi = Boolean(multiMode)
+      return { selection: (multi || list.length > 1) ? list : [], multi }
     }
 
     function tagRefWithCells(ref, cells) {
@@ -2012,7 +3241,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Snapshot stored by the Host: explicit marks + rule data of the edited state (never the original fence). */
-    function makeSnapshot(baseModel, editor, displayModel, purpose) {
+    function makeSnapshot(baseModel, editor, displayModel, purpose, history, ui) {
       const colorNameByKey = new Map(baseModel.colorOptions.map((option) => [option.key, option.name]))
       const values = {}
       Object.keys(editor.values).sort().forEach((cell) => { values[cell] = editor.values[cell] })
@@ -2076,8 +3305,22 @@ window.__ModuleLoader__.load({
       if (Object.keys(twoNets).length > 0) snapshot.twoNets = twoNets
       const als = cloneAls(editor.als)
       if (als.length > 0) snapshot.als = als
-      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors, twoNets: baseModel.twoNets, als: baseModel.als })
+      const assumptions = normalizeAssumptions(editor.assumptions)
+      if (assumptions.length > 0) snapshot.assumptions = assumptions
+      const baseAnnot = annotationsSignature({ links: baseModel.links, candColors: baseModel.candColors, twoNets: baseModel.twoNets, als: baseModel.als, assumptions: baseModel.assumptions })
       if (snapshot.edited === false && annotationsSignature(editor) !== baseAnnot) snapshot.edited = true
+      // Unified history record (labels + current pointer only; snapshots stay in memory):
+      // lets :analyze/:hint see what was tried and undone (fills/undos do not cancel out).
+      const historyMeta = historySummary(history)
+      if (historyMeta && historyMeta.nodes.length > 1) snapshot.history = historyMeta
+      // Persistent multi-selection state: optional annotation-like fields, never in stateId.
+      // `multi` records 多选 mode explicitly (even false when 2+ marked cells were kept after
+      // turning the mode off); selection is saved for 2+ cells or while 多选 is on.
+      const uiState = persistentSelectionState(ui && ui.selection, ui && ui.multi)
+      if (uiState.multi || uiState.selection.length > 0) {
+        snapshot.multi = uiState.multi
+        if (uiState.selection.length) snapshot.selection = uiState.selection
+      }
       return snapshot
     }
 
@@ -2124,6 +3367,50 @@ window.__ModuleLoader__.load({
       })
     }
 
+    /**
+     * Classic contradiction cells (derived, view-only): empty cells with NO legal digit
+     * left after excluding the digits already placed in their row / column / 3×3 box.
+     * These are the "没有候选数" dead cells (e.g. r8c8 / r9c3 on c011a802); they render
+     * red automatically. `kind` distinguishes a truly empty cell (`no-candidates`,
+     * marked list empty) from a cell whose stale marked candidates are all illegal
+     * (`stale-candidates`). Fresh/unmarked legal cells are never flagged; chaos boards
+     * are skipped (their regions/clues are not a fixed 9×9 house system).
+     */
+    function contradictionCellsForModel(model) {
+      if (!model || model.variant !== 'classic' || !model.values || typeof model.values.forEach !== 'function') return []
+      const rowUsed = Array.from({ length: 9 }, () => new Set())
+      const colUsed = Array.from({ length: 9 }, () => new Set())
+      const boxUsed = Array.from({ length: 9 }, () => new Set())
+      model.values.forEach((entry, cell) => {
+        const pos = /^r([1-9])c([1-9])$/.exec(String(cell || ''))
+        if (!pos) return
+        const digit = entry && typeof entry === 'object' ? Number(entry.digit) : Number(entry)
+        if (!Number.isInteger(digit) || digit < 1 || digit > 9) return
+        const r = Number(pos[1]) - 1
+        const c = Number(pos[2]) - 1
+        rowUsed[r].add(digit)
+        colUsed[c].add(digit)
+        boxUsed[Math.floor(r / 3) * 3 + Math.floor(c / 3)].add(digit)
+      })
+      const candidates = model.candidates && typeof model.candidates.get === 'function' ? model.candidates : null
+      const out = []
+      for (let r = 0; r < 9; r += 1) {
+        for (let c = 0; c < 9; c += 1) {
+          const cell = 'r' + String(r + 1) + 'c' + String(c + 1)
+          if (model.values.has(cell)) continue
+          const bx = Math.floor(r / 3) * 3 + Math.floor(c / 3)
+          let hasLegal = false
+          for (let d = 1; d <= 9; d += 1) {
+            if (!rowUsed[r].has(d) && !colUsed[c].has(d) && !boxUsed[bx].has(d)) { hasLegal = true; break }
+          }
+          if (hasLegal) continue
+          const marked = candidates && candidates.has(cell) ? (candidates.get(cell) || []).length : 0
+          out.push({ cell, kind: marked > 0 ? 'stale-candidates' : 'no-candidates', marked: marked })
+        }
+      }
+      return out
+    }
+
     function renderBoardSvg(model, options) {
       const opts = options || {}
       const theme = opts.theme || (opts.dark ? DARK_THEME : LIGHT_THEME)
@@ -2135,6 +3422,26 @@ window.__ModuleLoader__.load({
       const cells = []
       const overlay = []
       const cellXY = (key) => { const m = /^r([1-9])c([1-9])$/.exec(key); return m ? { r: Number(m[1]) - 1, c: Number(m[2]) - 1 } : null }
+      // 假设/试数 visuals: assumed/derived trial fills + contradiction rings. View data
+      // comes from BoardCard (`assumptionViewFor(editor)`), never from the card fence.
+      const assumeView = opts.assumeView && typeof opts.assumeView === 'object' ? opts.assumeView : null
+      const assumeCells = assumeView && assumeView.cells && typeof assumeView.cells === 'object' ? assumeView.cells : {}
+      const assumeContra = assumeView && assumeView.contradiction ? assumeView.contradiction : null
+      const assumeInk = dark
+        ? { value: '#c4b5fd', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(167,139,250,.15)', tintDerive: 'rgba(167,139,250,.08)', ring: 'rgba(196,181,253,.65)', danger: '#f87171', dangerBg: 'rgba(248,113,113,.18)' }
+        : { value: '#6d28d9', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(124,58,237,.11)', tintDerive: 'rgba(124,58,237,.06)', ring: 'rgba(124,58,237,.55)', danger: '#dc2626', dangerBg: 'rgba(220,38,38,.10)' }
+      if (assumeView && assumeView.active) {
+        Object.keys(assumeCells).forEach((cell) => {
+          const pos = cellXY(cell)
+          if (!pos) return
+          const role = assumeCells[cell] === 'assume' ? 'assume' : 'derive'
+          overlay.push(h('path', {
+            key: 'assume-tint:' + cell, 'data-sb-assume-tint': role, 'data-sb-assume-cell': cell,
+            d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
+            fill: role === 'assume' ? assumeInk.tint : assumeInk.tintDerive, stroke: 'none',
+          }))
+        })
+      }
       const cellFills = new Array(81)
       const cellInks = new Array(81)
       for (let i = 0; i < 81; i += 1) {
@@ -2232,27 +3539,13 @@ window.__ModuleLoader__.load({
         overlay.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: strongForTheme(f.color, dark), strokeWidth: 3.2 }))
       })
 
-      // placed digits
-      const dim = { textAnchor: 'middle', dominantBaseline: 'central' }
-      model.values.forEach((entry, key) => {
-        const pos = cellXY(key)
-        if (!pos) return
-        const ink = cellInks[pos.r * 9 + pos.c]
-        const userEntry = !entry.isGiven && (entry.isNew || model.variant === 'classic')
-        overlay.push(entry.isGiven
-          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-given': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.digit }, dim), String(entry.digit))
-          : userEntry
-            ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, ...(entry.isNew ? { 'data-sb-new': '' } : { 'data-sb-user': '' }), x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
-            : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: ink.digit }, dim), String(entry.digit)))
-      })
-
       // candidates: 3×3 digit table per cell; framed cells use a tighter box
       const framed = new Set()
       model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
 
       // ALS XY-Wing notation (`als`) — background part: group cell tint, rounded outline
-      // and big translucent A/B/C watermark. Drawn before the candidate digits so the
-      // numbers stay readable on top; pure annotation (no cell fill / state hash change).
+      // and big translucent A/B/C watermark. Drawn before candidate boxes/chains/digits so
+      // the numbers stay readable on top; pure annotation (no cell fill / state hash change).
       const alsList = Array.isArray(model.als) ? model.als : []
       const alsCandPoint = (cell, digit) => {
         const pos = cellXY(cell)
@@ -2264,11 +3557,15 @@ window.__ModuleLoader__.load({
         return { x: x0 + pos.c * CELL + inset + (((d - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((d - 1) / 3) + 0.5) * (box / 3) }
       }
       const alsRoundRect = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'h' + (-(w - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'v' + (-(h - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'Z'
+      // Visibility layers (ALS 标记开关): undefined -> all visible, so pure renderBoardSvg callers/tests keep the full notation.
+      const alsLayers = normalizeAlsLayers(opts.alsLayers)
+      const alsGroupOn = (gid) => alsLayers[gid] !== false
+      const alsRoleOn = (key) => alsLayers[key] !== false
       alsList.forEach((notation, ai) => {
         if (!notation || !notation.groups) return
         for (const gid of ALS_GROUP_IDS) {
           const group = notation.groups[gid]
-          if (!group) continue
+          if (!group || !alsGroupOn(gid)) continue
           const color = alsRoleColor(gid, dark)
           for (const cell of group.cells) {
             if (!cellFromKey(cell) || model.values.has(cell)) continue
@@ -2289,6 +3586,35 @@ window.__ModuleLoader__.load({
           }
         }
       })
+      // ALS builder preview: cells assigned to A/B/C while building (dashed frame + faint
+      // colour when that group is not yet an ALS; no data stored in the editor until 生成).
+      const alsDraft = opts.alsDraft && typeof opts.alsDraft === 'object' ? opts.alsDraft : null
+      if (alsDraft) {
+        const draftGroups = alsDraft.groups && typeof alsDraft.groups === 'object' ? alsDraft.groups : {}
+        for (const gid of ALS_GROUP_IDS) {
+          const g = draftGroups[gid]
+          if (!g || !Array.isArray(g.cells)) continue
+          const color = alsRoleColor(gid, dark)
+          const valid = g.valid !== false
+          for (const cell of g.cells) {
+            if (!cellFromKey(cell) || model.values.has(cell)) continue
+            const pos = cellXY(cell)
+            if (!pos) continue
+            const gx = x0 + pos.c * CELL
+            const gy = y0 + pos.r * CELL
+            overlay.push(h('path', {
+              key: 'alsdraft:cell:' + gid + ':' + cell, 'data-sb-als-draft-group': gid, 'data-sb-als-draft-cell': cell, 'data-sb-als-draft-valid': valid ? 'true' : 'false',
+              d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
+              fill: color, fillOpacity: valid ? (dark ? 0.17 : 0.11) : (dark ? 0.08 : 0.05), stroke: color, strokeWidth: 2.4, strokeLinejoin: 'round', strokeDasharray: valid ? undefined : '5 3',
+            }))
+            overlay.push(h('text', {
+              key: 'alsdraft:letter:' + gid + ':' + cell, 'data-sb-als-draft-label': gid, 'data-sb-als-draft-cell': cell,
+              x: gx + CELL / 2, y: gy + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 32, fontWeight: 900,
+              fill: color, opacity: valid ? (dark ? 0.30 : 0.22) : (dark ? 0.16 : 0.12), style: { pointerEvents: 'none', userSelect: 'none' },
+            }, gid))
+          }
+        }
+      }
       // Candidate colours = manual candColors + derived 双色 network overlay. Networks are
       // recomputed from the CURRENT candidates for every render (reactive), override
       // manual colours inside the network, and keep everything outside untouched.
@@ -2298,6 +3624,13 @@ window.__ModuleLoader__.load({
       const candColorMap = twoResolved ? twoResolved.colors : baseCandColors
       const twoOwnerMap = twoResolved && Object.keys(twoResolved.owner).length > 0 ? twoResolved.owner : null
       const candHit = typeof opts.onSelectCandidate === 'function' ? opts.onSelectCandidate : null
+      // Candidate boxes (background colours / 双值 white), fake background masks and
+      // glyphs+hit targets are collected separately: boxes draw first, then the chain layer,
+      // then the masks (opaque cell-background/box-fill plates that cut chains around each
+      // candidate digit), then placed digits, then candidate glyphs/hit targets.
+      const candBoxLayer = []
+      const candMaskLayer = []
+      const candGlyphLayer = []
       model.candidates.forEach((digits, key) => {
         if (model.values.has(key)) return
         const pos = cellXY(key)
@@ -2322,6 +3655,9 @@ window.__ModuleLoader__.load({
           const boxed = Boolean(boxHex)
           const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
           const hlMatch = hlDigit === digit || hlXYCells.has(key)
+        // Whether the CELL carries a highlight tint behind this candidate (digit highlight:
+        // the cell contains the highlighted digit; XY: exactly-2-candidate cell).
+        const cellTinted = hlXYCells.has(key) || (hlDigit > 0 && digits.indexOf(hlDigit) >= 0)
           const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
           const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
           const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
@@ -2345,13 +3681,39 @@ window.__ModuleLoader__.load({
             }
             if (whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
             if (twoNetId) { rectProps['data-sb-two-net'] = twoNetId; rectProps['data-sb-two-color'] = colorName }
-            overlay.push(h('rect', rectProps))
+            candBoxLayer.push(h('rect', rectProps))
+            // Fake background plate over the chain layer, matching the real box fill (inset
+            // so the box border stays visible): chains never run through the candidate box.
+            const maskInset = 1
+            const maskSize = boxSize - 2 * maskInset
+            candMaskLayer.push(h('path', {
+              key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'box',
+              d: alsRoundRect(cx - maskSize / 2, cy - maskSize / 2, maskSize, maskSize, Math.min(4, maskSize * 0.25)),
+              fill: boxFill, stroke: 'none', style: { pointerEvents: 'none' },
+            }))
+          } else {
+            // Unboxed candidate: a small FAKE background square (not a candidate colour, not
+            // saved) filled with the cell's own background (+ highlight tint when tinted).
+            // It sits above chain lines and below the glyph, so chains are cut around every
+            // candidate number instead of touching/covering it.
+            const fakeSize = Math.max(13, Math.min(slotW - 4, 16))
+            const fakeD = alsRoundRect(cx - fakeSize / 2, cy - fakeSize / 2, fakeSize, fakeSize, 4)
+            candMaskLayer.push(h('path', {
+              key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'cell',
+              d: fakeD, fill: cellFills[pos.r * 9 + pos.c], stroke: 'none', style: { pointerEvents: 'none' },
+            }))
+            if (cellTinted) {
+              candMaskLayer.push(h('path', {
+                key: 'candmaskshade:' + key + ':' + digit, 'data-sb-cand-mask-shade': key + ':' + digit,
+                d: fakeD, fill: theme.highlightFill, stroke: 'none', style: { pointerEvents: 'none' },
+              }))
+            }
           }
-          overlay.push(h('text', textProps, String(digit)))
+          candGlyphLayer.push(h('text', textProps, String(digit)))
           if (candHit) {
             // Full 1/3-cell quadrant per candidate: maximal touch target without overlap (one slot each).
             const hit = Math.max(8, slotW)
-            overlay.push(h('rect', {
+            candGlyphLayer.push(h('rect', {
               key: 'candhit:' + key + ':' + digit, 'data-sb-candidate-hit': key + ':' + digit, 'data-sb-candidate-hit-cell': key, 'data-sb-candidate-hit-digit': String(digit),
               x: cx - hit / 2, y: cy - hit / 2, width: hit, height: hit, rx: 5,
               fill: 'transparent', stroke: 'none', pointerEvents: 'all', style: { cursor: 'pointer' },
@@ -2361,6 +3723,317 @@ window.__ModuleLoader__.load({
         })
       })
 
+      // Z-order inside cells: candidate background boxes → chain lines + endpoint dots →
+      // candidate fake masks (cell-bg / box-fill plates, cutting chains around every digit)
+      // → placed digits (and assume badges) → candidate glyphs + hit targets → ALS foreground
+      // → source ring → XY ring / selection / outline. Chains stay visible on candidate
+      // boxes, but never touch or cover a candidate number.
+      overlay.push(...candBoxLayer)
+
+      // Candidate links: strong = solid blue thick; weak = dashed orange. Endpoints can be
+      // same-digit peers/conjugates in different cells, or two different digits in one cell.
+      // Lines + endpoint dots go into `linkLayer` AFTER the candidate background boxes and
+      // BEFORE placed digits / candidate glyphs + hit targets: chains stay visible on
+      // candidate-colour / 双值 white boxes but never cover the numbers themselves; the
+      // hollow source ring is drawn later around the chosen candidate.
+      const linkList = Array.isArray(opts.links) ? opts.links : []
+      const linkLayer = []
+      const candPoint = (cell, digit) => {
+        const pos = cellXY(cell)
+        if (!pos) return null
+        const tight = framed.has(cell)
+        const inset = tight ? 9 : 0
+        const box = CELL - 2 * inset
+        return { x: x0 + pos.c * CELL + inset + (((digit - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((digit - 1) / 3) + 0.5) * (box / 3) }
+      }
+      // Grouped chain nodes (Grouped X-Chain / 超X链): an endpoint may be a group of 2+
+      // same-digit candidates. Each group is drawn as a teal rounded region around its
+      // candidate plates + teal rings on every member + a `组N` badge; link lines attach
+      // to the group's centroid. A pending grouped source gets an accent frame; a draft
+      // group (still being built) is dashed and never persisted.
+      const linkGroupColor = dark ? '#5eead4' : '#0f766e'
+      const linkGroupFill = dark ? 'rgba(94,234,212,0.14)' : 'rgba(15,118,110,0.09)'
+      const linkGroupNodes = new Map()
+      const linkGroupAdd = (id, cells, digit, role) => {
+        const entry = linkGroupNodes.get(id) || { id, digit, cells: cells.slice().sort((a, b) => cellIndexOf(a) - cellIndexOf(b)), roles: new Set() }
+        entry.roles.add(role)
+        linkGroupNodes.set(id, entry)
+        return entry
+      }
+      const linkGroupAlive = (cells, digit) => cells.length > 0 && cells.every((cell) => cellFromKey(cell) && !model.values.has(cell) && (model.candidates.get(cell) || []).includes(digit))
+      // Draft preview (may contain a single candidate before commit).
+      const rawGroupDraft = opts.linkGroupDraft
+      if (rawGroupDraft && typeof rawGroupDraft === 'object' && Array.isArray(rawGroupDraft.cells)) {
+        const draftDigit = Number(rawGroupDraft.digit)
+        if (Number.isInteger(draftDigit) && draftDigit >= 1 && draftDigit <= 9) {
+          const cells = rawGroupDraft.cells.filter((cell) => cellFromKey(cell) && !model.values.has(cell) && (model.candidates.get(cell) || []).includes(draftDigit)).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+          if (cells.length) linkGroupAdd(cells.join('+') + ':' + draftDigit, cells, draftDigit, 'draft')
+        }
+      }
+      // Pending grouped source (linkFrom is a group endpoint).
+      const rawLinkSource = opts.linkSource
+      if (isGroupLinkEndpoint(rawLinkSource)) {
+        const g = normalizeLinkEndpoint(rawLinkSource)
+        if (g && linkGroupAlive(g.cells, g.digit)) linkGroupAdd(linkEndpointId(g), g.cells, g.digit, 'source')
+      }
+      // Every group used as a link endpoint.
+      linkList.forEach((link) => {
+        if (!link || !link.from || !link.to) return
+        for (const end of [link.from, link.to]) {
+          const g = normalizeLinkEndpoint(end)
+          if (g && isGroupLinkEndpoint(g) && linkGroupAlive(g.cells, g.digit)) linkGroupAdd(linkEndpointId(g), g.cells, g.digit, 'link')
+        }
+      })
+      const linkGroupVisuals = []
+      linkGroupNodes.forEach((entry) => {
+        const pts = entry.cells.map((cell) => candPoint(cell, entry.digit)).filter(Boolean)
+        if (!pts.length) return
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+        let sx = 0, sy = 0
+        for (const pt of pts) { if (pt.x < minX) minX = pt.x; if (pt.x > maxX) maxX = pt.x; if (pt.y < minY) minY = pt.y; if (pt.y > maxY) maxY = pt.y; sx += pt.x; sy += pt.y }
+        const pad = 9
+        const bx = Math.max(x0 + 1.5, minX - pad)
+        const by = Math.max(y0 + 1.5, minY - pad)
+        const bw = Math.min(x0 + GRID - 1.5, maxX + pad) - bx
+        const bh = Math.min(y0 + GRID - 1.5, maxY + pad) - by
+        const role = entry.roles.has('source') ? 'source' : (entry.roles.has('draft') ? 'draft' : 'link')
+        const center = { x: sx / pts.length, y: sy / pts.length }
+        entry.center = center
+        linkGroupVisuals.push({
+          id: entry.id, digit: entry.digit, cells: entry.cells.slice(), roles: entry.roles, role,
+          members: entry.cells.map((cell) => cell + ':' + entry.digit), memberPts: pts,
+          x: bx, y: by, w: Math.max(8, bw), h: Math.max(8, bh), center,
+        })
+      })
+      // Routed links: unrelated candidate plates are obstacles. A link first tries its base
+      // shape (straight chord, or the outward auto-arc for same-cell / short links); when an
+      // unrelated candidate sits on/too close to that path, the link is re-drawn as a
+      // quadratic ARC bowing around the candidate(s) — choosing the side with more room and
+      // the shallowest clean bow that fits inside the board. If no clean arc fits, the base
+      // line/arc is kept and the fake candidate plates still cut it around the digits.
+      const linkObstacles = []
+      if (linkList.length > 0) {
+        model.candidates.forEach((digits, cell) => {
+          if (model.values.has(cell)) return
+          const pos = cellXY(cell)
+          if (!pos) return
+          const tight = framed.has(cell)
+          const inset = tight ? 9 : 0
+          const box = CELL - 2 * inset
+          const slotW = box / 3
+          digits.forEach((digit) => {
+            const pt = candPoint(cell, digit)
+            if (!pt) return
+            const colorName = candColorMap ? candColorAt(candColorMap, cell, digit) : ''
+            const half = colorName
+              ? Math.max(13, Math.min(slotW - 1.5, 22)) / 2
+              : Math.max(13, Math.min(slotW - 4, 16)) / 2
+            linkObstacles.push({ id: cell + ':' + String(digit), x: pt.x, y: pt.y, r: half + 3.2 })
+          })
+        })
+      }
+      const LINK_ROUTE_MARGIN = 3
+      const LINK_ROUTE_MAX_D = 130
+      const linkBoard = { l: x0 + LINK_ROUTE_MARGIN, r: x0 + GRID - LINK_ROUTE_MARGIN, t: y0 + LINK_ROUTE_MARGIN, b: y0 + GRID - LINK_ROUTE_MARGIN }
+      const linkDistSeg = (px, py, ax, ay, bx, by) => {
+        const dx = bx - ax
+        const dy = by - ay
+        const l2 = dx * dx + dy * dy
+        let t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0
+        if (t < 0) t = 0
+        else if (t > 1) t = 1
+        return Math.hypot(px - (ax + dx * t), py - (ay + dy * t))
+      }
+      const linkArcPoints = (a, b, ctrlX, ctrlY) => {
+        const approx = Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(ctrlX - (a.x + b.x) / 2, ctrlY - (a.y + b.y) / 2)
+        const n = Math.max(24, Math.min(96, Math.ceil(approx / 6)))
+        const pts = []
+        for (let i = 0; i <= n; i += 1) {
+          const t = i / n
+          const u = 1 - t
+          pts.push({ x: u * u * a.x + 2 * u * t * ctrlX + t * t * b.x, y: u * u * a.y + 2 * u * t * ctrlY + t * t * b.y })
+        }
+        return pts
+      }
+      const linkArcInside = (pts) => pts.every((p) => p.x >= linkBoard.l && p.x <= linkBoard.r && p.y >= linkBoard.t && p.y <= linkBoard.b)
+      const linkArcHits = (pts, obstacles) => {
+        let minX = Infinity
+        let maxX = -Infinity
+        let minY = Infinity
+        let maxY = -Infinity
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x
+          if (p.x > maxX) maxX = p.x
+          if (p.y < minY) minY = p.y
+          if (p.y > maxY) maxY = p.y
+        }
+        for (const o of obstacles) {
+          if (o.x < minX - o.r || o.x > maxX + o.r || o.y < minY - o.r || o.y > maxY + o.r) continue
+          for (let i = 1; i < pts.length; i += 1) {
+            if (linkDistSeg(o.x, o.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < o.r) return true
+          }
+        }
+        return false
+      }
+      // Try the side with more free room first (so arcs stay inside the board near edges).
+      const linkSideOrder = (a, b, nx, ny) => {
+        const mx = (a.x + b.x) / 2
+        const my = (a.y + b.y) / 2
+        const room = (sign) => {
+          const dx = nx * sign
+          const dy = ny * sign
+          let t = Infinity
+          if (dx > 0.0001) t = Math.min(t, (linkBoard.r - mx) / dx)
+          if (dx < -0.0001) t = Math.min(t, (linkBoard.l - mx) / dx)
+          if (dy > 0.0001) t = Math.min(t, (linkBoard.b - my) / dy)
+          if (dy < -0.0001) t = Math.min(t, (linkBoard.t - my) / dy)
+          return Number.isFinite(t) ? Math.max(0, t) : 0
+        }
+        return room(1) >= room(-1) ? [1, -1] : [-1, 1]
+      }
+      // Find the smallest clean bow D (apex offset; control offset = 2D) on either side.
+      const linkFindArc = (a, b, nx, ny, obstacles, startD) => {
+        const midX = (a.x + b.x) / 2
+        const midY = (a.y + b.y) / 2
+        let best = null
+        for (const side of linkSideOrder(a, b, nx, ny)) {
+          for (let D = startD; D <= LINK_ROUTE_MAX_D; D += 1) {
+            const ctrlX = midX + nx * side * 2 * D
+            const ctrlY = midY + ny * side * 2 * D
+            const pts = linkArcPoints(a, b, ctrlX, ctrlY)
+            if (!linkArcInside(pts)) continue
+            if (linkArcHits(pts, obstacles)) continue
+            if (!best || D < best.D) best = { D, side, ctrlX, ctrlY }
+            break
+          }
+        }
+        return best
+      }
+      // Group frames first (under the chain lines): teal rounded region around the
+      // group's candidate plates; pending source/draft get their own cues in the overlay.
+      linkGroupVisuals.forEach((gv) => {
+        linkLayer.push(h('path', {
+          key: 'linkgroup:' + gv.id, 'data-sb-link-group': gv.id, 'data-sb-link-group-candidates': gv.members.join(','),
+          'data-sb-link-group-role': gv.role, 'data-sb-link-group-count': String(gv.cells.length),
+          'data-sb-link-group-draft': gv.role === 'draft' ? 'true' : undefined,
+          d: alsRoundRect(gv.x, gv.y, gv.w, gv.h, 10), fill: linkGroupFill, stroke: linkGroupColor, strokeWidth: 2,
+          strokeDasharray: gv.role === 'draft' ? '5 4' : undefined, strokeLinejoin: 'round', pointerEvents: 'none',
+        }))
+      })
+      linkList.forEach((link, linkIndex) => {
+        if (!link || !link.from || !link.to) return
+        const fromRaw = normalizeLinkEndpoint(link.from)
+        const toRaw = normalizeLinkEndpoint(link.to)
+        if (!fromRaw || !toRaw) return
+        const fromGroup = isGroupLinkEndpoint(fromRaw)
+        const toGroup = isGroupLinkEndpoint(toRaw)
+        const fromCells = linkEndpointCells(fromRaw)
+        const toCells = linkEndpointCells(toRaw)
+        const cellA = fromCells[0]
+        const cellB = toCells[0]
+        const digitA = Number(fromRaw.digit)
+        const digitB = Number(toRaw.digit)
+        if (!Number.isInteger(digitA) || digitA < 1 || digitA > 9 || !Number.isInteger(digitB) || digitB < 1 || digitB > 9) return
+        if ((fromGroup || toGroup) && digitA !== digitB) return
+        if (!fromGroup && !toGroup && cellA === cellB && digitA === digitB) return
+        const allCells = [...fromCells.map((cell) => ({ cell, digit: digitA })), ...toCells.map((cell) => ({ cell, digit: digitB }))]
+        if (!allCells.every(({ cell, digit }) => cellFromKey(cell) && !model.values.has(cell) && model.candidates.has(cell) && model.candidates.get(cell).includes(digit))) return
+        const a = fromGroup ? (linkGroupNodes.get(linkEndpointId(fromRaw)) || {}).center : candPoint(cellA, digitA)
+        const b = toGroup ? (linkGroupNodes.get(linkEndpointId(toRaw)) || {}).center : candPoint(cellB, digitB)
+        if (!a || !b) return
+        const strong = link.kind === 'strong'
+        const stroke = strong ? theme.accent : theme.linkWeak
+        const fromId = linkEndpointId(fromRaw)
+        const toId = linkEndpointId(toRaw)
+        const linkKey = fromId + '-' + toId
+        const excluded = new Set(allCells.map(({ cell, digit }) => cell + ':' + String(digit)))
+        const obstacles = linkObstacles.filter((o) => !excluded.has(o.id))
+        // Auto shape: same-cell links (candidates of one 3×3 mini-grid, often only ~20px
+        // apart) are drawn as an ARC bowing away from the cell centre; very short cross-cell
+        // links (< 48px) also arc; normal cross-cell links stay straight; grouped links use
+        // a straight chord (or routed arc when an unrelated candidate blocks it). The arc's
+        // bulge grows with distance (clamped 16..24).
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const sameCell = !fromGroup && !toGroup && cellA === cellB
+        const useArc = sameCell || (!fromGroup && !toGroup && len < 48)
+        const mx = (a.x + b.x) / 2
+        const my = (a.y + b.y) / 2
+        let baseNx = -(b.y - a.y) / len
+        let baseNy = (b.x - a.x) / len
+        let ctrlX = mx
+        let ctrlY = my
+        if (useArc) {
+          const posA = cellXY(cellA)
+          const posB = cellXY(cellB)
+          const refX = sameCell ? x0 + (posA.c + 0.5) * CELL : x0 + (posA.c + posB.c + 1) * CELL / 2
+          const refY = sameCell ? y0 + (posA.r + 0.5) * CELL : y0 + (posA.r + posB.r + 1) * CELL / 2
+          if ((mx - refX) * baseNx + (my - refY) * baseNy < 0) { baseNx = -baseNx; baseNy = -baseNy }
+          const bulge = Math.max(16, Math.min(24, len * 0.9))
+          ctrlX = mx + baseNx * bulge
+          ctrlY = my + baseNy * bulge
+        }
+        let avoid = false
+        if (useArc) {
+          const basePts = linkArcPoints(a, b, ctrlX, ctrlY)
+          if (obstacles.length > 0 && linkArcHits(basePts, obstacles)) {
+            const route = linkFindArc(a, b, baseNx, baseNy, obstacles, 4)
+            if (route) { ctrlX = route.ctrlX; ctrlY = route.ctrlY; avoid = true }
+          }
+        } else if (obstacles.length > 0 && linkArcHits([a, b], obstacles)) {
+          const route = linkFindArc(a, b, baseNx, baseNy, obstacles, 4)
+          if (route) { ctrlX = route.ctrlX; ctrlY = route.ctrlY; avoid = true }
+        }
+        const isArc = useArc || avoid
+        const d = isArc
+          ? 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'Q' + ctrlX.toFixed(2) + ' ' + ctrlY.toFixed(2) + ' ' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+          : 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
+        const pathProps = {
+          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': fromId, 'data-sb-link-to': toId, 'data-sb-link-shape': isArc ? 'arc' : 'line',
+          d, fill: 'none', stroke, strokeWidth: strong ? 3.2 : 2.3, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '6 5', opacity: 0.94,
+        }
+        if (fromGroup || toGroup) {
+          pathProps['data-sb-link-grouped'] = 'true'
+          if (fromGroup) { pathProps['data-sb-link-from-group'] = 'true'; pathProps['data-sb-link-from-candidates'] = fromCells.map((cell) => cell + ':' + String(digitA)).join(',') }
+          if (toGroup) { pathProps['data-sb-link-to-group'] = 'true'; pathProps['data-sb-link-to-candidates'] = toCells.map((cell) => cell + ':' + String(digitB)).join(',') }
+        }
+        if (avoid) pathProps['data-sb-link-avoid'] = 'true'
+        linkLayer.push(h('path', pathProps))
+        ;[[a.x, a.y], [b.x, b.y]].forEach((pt, pointIndex) => {
+          linkLayer.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.4, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
+        })
+      })
+      overlay.push(...linkLayer)
+      overlay.push(...candMaskLayer)
+
+      // placed digits
+      const dim = { textAnchor: 'middle', dominantBaseline: 'central' }
+      const assumeValueCells = []
+      model.values.forEach((entry, key) => {
+        const pos = cellXY(key)
+        if (!pos) return
+        const ink = cellInks[pos.r * 9 + pos.c]
+        const userEntry = !entry.isGiven && (entry.isNew || model.variant === 'classic')
+        const assumeRole = !entry.isGiven && assumeView && assumeView.active ? (assumeCells[key] || '') : ''
+        if (assumeRole) {
+          assumeValueCells.push({ key, pos, role: assumeRole })
+          overlay.push(h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-assume': assumeRole, 'data-sb-assume-cell': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: assumeInk.value, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit)))
+          return
+        }
+        overlay.push(entry.isGiven
+          ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-given': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.digit }, dim), String(entry.digit))
+          : userEntry
+            ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, ...(entry.isNew ? { 'data-sb-new': '' } : { 'data-sb-user': '' }), x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
+            : h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 37, fontWeight: 700, fill: ink.digit }, dim), String(entry.digit)))
+      })
+      // 假/推 corner badges: 假 = the assumed cell, 推 = a fill derived inside the trial.
+      assumeValueCells.forEach(({ key, pos, role }) => {
+        const bx = x0 + pos.c * CELL + CELL - 21
+        const by = y0 + pos.r * CELL + 4
+        overlay.push(h('rect', { key: 'assume-badge-bg:' + key, 'data-sb-assume-badge-bg': role, x: bx, y: by, width: 17, height: 15, rx: 4.5, fill: assumeInk.badgeBg, stroke: 'none', opacity: role === 'assume' ? 1 : 0.82 }))
+        overlay.push(h('text', { key: 'assume-badge:' + key, 'data-sb-assume-badge': role, 'data-sb-assume-cell': key, x: bx + 8.5, y: by + 8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 9.5, fontWeight: 800, fill: assumeInk.badgeInk, style: { pointerEvents: 'none', userSelect: 'none' } }, role === 'assume' ? '假' : '推'))
+      })
+
+      overlay.push(...candGlyphLayer)
 
       // ALS XY-Wing notation (`als`) — foreground part: RC candidate boxes + X/Y tags,
       // Z candidate boxes + Z tags, target cell frame, and struck (or ghost) target digits.
@@ -2369,9 +4042,10 @@ window.__ModuleLoader__.load({
         const groups = notation.groups
         const rcColor = alsRoleColor('rc', dark)
         for (const rc of (Array.isArray(notation.rc) ? notation.rc : [])) {
+          if (!alsRoleOn(rc.id)) continue
           for (const gid of (rc.between || [])) {
             const group = groups[gid]
-            if (!group) continue
+            if (!group || !alsGroupOn(gid)) continue
             for (const cell of group.cells) {
               const list = model.candidates.get(cell)
               if (!list || !list.includes(rc.digit)) continue
@@ -2396,8 +4070,9 @@ window.__ModuleLoader__.load({
         const zColor = alsRoleColor('z', dark)
         const zSet = new Set(Array.isArray(notation.z) ? notation.z : [])
         for (const gid of ['A', 'B']) {
+          if (!alsRoleOn('Z')) break
           const group = groups[gid]
-          if (!group) continue
+          if (!group || !alsGroupOn(gid)) continue
           for (const cell of group.cells) {
             const list = model.candidates.get(cell) || []
             for (const digit of list) {
@@ -2414,6 +4089,7 @@ window.__ModuleLoader__.load({
         }
         const targetColor = alsRoleColor('target', dark)
         for (const target of (Array.isArray(notation.targets) ? notation.targets : [])) {
+          if (!alsRoleOn('target')) break
           const pos = cellXY(target.cell)
           if (!pos) continue
           const gx = x0 + pos.c * CELL
@@ -2453,70 +4129,45 @@ window.__ModuleLoader__.load({
         }
       })
 
-      // Candidate links: strong = solid blue thick; weak = dashed orange. Endpoints can be
-      // same-digit peers/conjugates in different cells, or two different digits in one cell.
-      const linkList = Array.isArray(opts.links) ? opts.links : []
-      const candPoint = (cell, digit) => {
-        const pos = cellXY(cell)
-        if (!pos) return null
-        const tight = framed.has(cell)
-        const inset = tight ? 9 : 0
-        const box = CELL - 2 * inset
-        return { x: x0 + pos.c * CELL + inset + (((digit - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((digit - 1) / 3) + 0.5) * (box / 3) }
-      }
-      linkList.forEach((link, linkIndex) => {
-        if (!link || !link.from || !link.to) return
-        const cellA = link.from.cell
-        const cellB = link.to.cell
-        const digitA = Number(link.from.digit)
-        const digitB = Number(link.to.digit)
-        if (!cellFromKey(cellA) || !cellFromKey(cellB) || !Number.isInteger(digitA) || digitA < 1 || digitA > 9 || !Number.isInteger(digitB) || digitB < 1 || digitB > 9) return
-        if (model.values.has(cellA) || model.values.has(cellB)) return
-        if (!model.candidates.has(cellA) || !model.candidates.get(cellA).includes(digitA)) return
-        if (!model.candidates.has(cellB) || !model.candidates.get(cellB).includes(digitB)) return
-        const a = candPoint(cellA, digitA)
-        const b = candPoint(cellB, digitB)
-        if (!a || !b) return
-        const strong = link.kind === 'strong'
-        const stroke = strong ? theme.accent : theme.linkWeak
-        const fromId = cellA + ':' + String(digitA)
-        const toId = cellB + ':' + String(digitB)
-        const linkKey = fromId + '-' + toId
-        // Auto shape: same-cell links (candidates of one 3×3 mini-grid, often only ~20px
-        // apart) are drawn as an ARC bowing away from the cell centre; very short cross-cell
-        // links (< 48px) also arc; normal cross-cell links stay straight. The arc's bulge
-        // grows with distance (clamped 16..24) and never leaves the board canvas.
-        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-        const sameCell = cellA === cellB
-        const useArc = sameCell || len < 48
-        let d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
-        if (useArc) {
-          const posA = cellXY(cellA)
-          const posB = cellXY(cellB)
-          const refX = sameCell ? x0 + (posA.c + 0.5) * CELL : x0 + (posA.c + posB.c + 1) * CELL / 2
-          const refY = sameCell ? y0 + (posA.r + 0.5) * CELL : y0 + (posA.r + posB.r + 1) * CELL / 2
-          const mx = (a.x + b.x) / 2
-          const my = (a.y + b.y) / 2
-          let nx = -(b.y - a.y) / len
-          let ny = (b.x - a.x) / len
-          if ((mx - refX) * nx + (my - refY) * ny < 0) { nx = -nx; ny = -ny }
-          const bulge = Math.max(16, Math.min(24, len * 0.9))
-          d = 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'Q' + (mx + nx * bulge).toFixed(2) + ' ' + (my + ny * bulge).toFixed(2) + ' ' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
-        }
-        overlay.push(h('path', {
-          key: 'link:' + linkIndex, 'data-sb-link': linkKey, 'data-sb-link-kind': strong ? 'strong' : 'weak', 'data-sb-link-from': fromId, 'data-sb-link-to': toId, 'data-sb-link-shape': useArc ? 'arc' : 'line',
-          d, fill: 'none', stroke, strokeWidth: strong ? 3.2 : 2.3, strokeLinecap: 'round', strokeDasharray: strong ? undefined : '6 5', opacity: 0.94,
-        }))
-        ;[[a.x, a.y], [b.x, b.y]].forEach((pt, pointIndex) => {
-          overlay.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.4, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
+      // Grouped endpoint overlays (above digits, pointer-events none so candidate taps
+      // still work): teal ring around every member candidate + a `组N` badge at the
+      // group's top-right; a pending grouped source gets an accent frame around the group.
+      linkGroupVisuals.forEach((gv) => {
+        gv.memberPts.forEach((pt, memberIndex) => {
+          overlay.push(h('circle', {
+            key: 'linkgroupring:' + gv.id + ':' + memberIndex, 'data-sb-link-group-member': gv.members[memberIndex] || '', 'data-sb-link-group-id': gv.id, 'data-sb-link-group-role': gv.role,
+            cx: pt.x.toFixed(2), cy: pt.y.toFixed(2), r: 9.2, fill: 'none', stroke: linkGroupColor, strokeWidth: 1.9, pointerEvents: 'none',
+          }))
         })
+        const badgeText = '组' + String(gv.cells.length)
+        const badgeW = Math.max(20, 8 + badgeText.length * 7)
+        const badgeX = Math.max(x0 + 2, Math.min(x0 + GRID - badgeW - 2, gv.x + gv.w - badgeW))
+        const badgeY = Math.max(y0 + 2, gv.y - 9)
+        overlay.push(h('path', {
+          key: 'linkgroupbadge:' + gv.id, 'data-sb-link-group-badge': gv.id, 'data-sb-link-group-role': gv.role,
+          d: alsRoundRect(badgeX, badgeY, badgeW, 14, 6), fill: linkGroupColor, stroke: theme.boardBg, strokeWidth: 1, pointerEvents: 'none',
+        }))
+        overlay.push(h('text', {
+          key: 'linkgroupbadgetext:' + gv.id, 'data-sb-link-group-badge-text': badgeText,
+          x: badgeX + badgeW / 2, y: badgeY + 7.4, textAnchor: 'middle', dominantBaseline: 'central',
+          fontSize: 8.6, fontWeight: 850, fill: dark ? '#0b1f1c' : '#ffffff', pointerEvents: 'none', style: { pointerEvents: 'none', userSelect: 'none' },
+        }, badgeText))
+        if (gv.role === 'source') {
+          overlay.push(h('path', {
+            key: 'linkgroupsource:' + gv.id, 'data-sb-link-source': 'group:' + gv.id, 'data-sb-link-source-group': 'true',
+            d: alsRoundRect(gv.x - 2.5, gv.y - 2.5, gv.w + 5, gv.h + 5, 12), fill: 'none', stroke: theme.accent, strokeWidth: 2.6, pointerEvents: 'none',
+          }))
+        }
       })
+
       // Link source marker: ring around the candidate waiting for its partner.
       const lsrc = opts.linkSource
-      if (lsrc && typeof lsrc === 'object' && cellFromKey(lsrc.cell) && Number.isInteger(Number(lsrc.digit)) && Number(lsrc.digit) >= 1 && Number(lsrc.digit) <= 9) {
+      if (lsrc && typeof lsrc === 'object' && !isGroupLinkEndpoint(lsrc) && cellFromKey(lsrc.cell) && Number.isInteger(Number(lsrc.digit)) && Number(lsrc.digit) >= 1 && Number(lsrc.digit) <= 9) {
         const sDigit = Number(lsrc.digit)
         const sPoint = candPoint(lsrc.cell, sDigit)
         if (sPoint && model.candidates.has(lsrc.cell) && model.candidates.get(lsrc.cell).includes(sDigit)) {
+          // Source ring stays above the candidate/ALS layers: a thin hollow frame AROUND
+          // the chosen digit (never a fill), visible even on boxed candidates.
           overlay.push(h('circle', { key: 'linksrc', 'data-sb-link-source': lsrc.cell + ':' + String(sDigit), cx: sPoint.x.toFixed(2), cy: sPoint.y.toFixed(2), r: 8.6, fill: 'none', stroke: theme.accent, strokeWidth: 2.4 }))
         }
       }
@@ -2542,6 +4193,41 @@ window.__ModuleLoader__.load({
           fill: 'none', stroke: theme.accent, strokeWidth: 2.8, strokeLinejoin: 'round',
         }))
       })
+
+      // 假设矛盾: red rings on the conflicting cells (duplicate pair / empty-candidate cell /
+      // the empty cells of a unit that has no place for a digit). Dashed for unit-level 无处放.
+      if (assumeContra && Array.isArray(assumeContra.cells)) {
+        assumeContra.cells.forEach((cell, ci) => {
+          const pos = cellXY(cell)
+          if (!pos) return
+          const dashed = assumeContra.kind === 'no-place'
+          overlay.push(h('rect', {
+            key: 'assume-contra:' + cell + ':' + String(ci), 'data-sb-assume-contradiction': assumeContra.kind || 'true', 'data-sb-assume-contradiction-cell': cell,
+            x: x0 + pos.c * CELL + 2.5, y: y0 + pos.r * CELL + 2.5, width: CELL - 5, height: CELL - 5, rx: 8,
+            fill: dashed ? 'none' : assumeInk.dangerBg, stroke: assumeInk.danger, strokeWidth: 3.2, strokeDasharray: dashed ? '6 4' : undefined,
+          }))
+        })
+      }
+
+      // 无候选 / 无合法候选矛盾格: auto red marking (derived view only; classic; not saved,
+      // not in stateId/edited). Pure red frame + soft red fill; no text label — the red
+      // speaks for itself (user: “UI 能 speak for itself”).
+      const contradictionList = contradictionCellsForModel(model)
+      if (contradictionList.length) {
+        const danger = dark ? '#f87171' : '#dc2626'
+        const dangerBg = dark ? 'rgba(248,113,113,.22)' : 'rgba(220,38,38,.16)'
+        contradictionList.forEach((item) => {
+          const pos = cellXY(item.cell)
+          if (!pos) return
+          const gx = x0 + pos.c * CELL
+          const gy = y0 + pos.r * CELL
+          overlay.push(h('path', {
+            key: 'contradiction:' + item.cell, 'data-sb-contradiction': item.kind, 'data-sb-contradiction-cell': item.cell,
+            d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
+            fill: dangerBg, stroke: danger, strokeWidth: 3.2, strokeLinejoin: 'round',
+          }))
+        })
+      }
 
       renderClues(model, geo, overlay, theme)
       overlay.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
@@ -2583,12 +4269,31 @@ window.__ModuleLoader__.load({
      *   (X A–C, Y B–C); Z = common candidates of A∩B; target(s) = cells seeing all
      *   Z in A/B → eliminate. Rows carry data-sb-als-legend-* hooks for tests.
      */
-    function renderAlsLegend(als, theme, model) {
+    /**
+     * ALS XY-Wing legend (under the board) — read-only reference when marks are visible.
+     * Controls live in the `ALS` tool tab (parallel to 填数/双色): 隐藏/显示 + A/B/C + X/Y/Z + 目标.
+     * Layers off dim their legend chip; all marks hidden collapses the legend to a compact
+     * read-only line pointing at the ALS tab. View-only: no editor/snapshot/stateId changes.
+     */
+    function renderAlsLegend(als, theme, model, options) {
       const list = Array.isArray(als) ? als : []
       if (list.length === 0) return null
       const dark = Boolean(theme && theme.dark)
+      const opts = options || {}
+      const layers = normalizeAlsLayers(opts.layers)
+      const allHidden = !alsMarksVisible(layers)
       const box = (color) => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', flex: '0 0 18px', borderRadius: '5px', background: color, color: '#ffffff', fontSize: '11px', fontWeight: 900, lineHeight: 1 })
       const chipText = { overflowWrap: 'anywhere' }
+      const titleNode = h('span', { 'data-sb-als-legend-title': '', style: { fontWeight: 800, color: TEXT_PRIMARY, letterSpacing: '0.01em', flex: '0 0 auto' } }, 'ALS XY-Wing')
+      if (allHidden) {
+        return h('div', { key: 'als-legend', 'data-sb-als-legend': '', 'data-sb-als-hidden': 'true', style: { marginTop: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px', fontSize: '12px', lineHeight: 1.5, color: TEXT_SECONDARY, flex: '0 0 auto' } },
+          titleNode,
+          h('span', { 'data-sb-als-hidden-note': '', style: { opacity: 0.9 } }, '标记已隐藏（在「ALS」页签点「显示」恢复）'))
+      }
+      const groupOn = (gid) => layers[gid] !== false
+      const rcOn = (id) => layers[id] !== false && (id === 'X' ? (layers.A !== false || layers.C !== false) : (layers.B !== false || layers.C !== false))
+      const zOn = layers.Z !== false && (layers.A !== false || layers.B !== false)
+      const targetOn = layers.target !== false
       const rows = []
       list.forEach((n, ai) => {
         if (!n || !n.groups) return
@@ -2596,33 +4301,35 @@ window.__ModuleLoader__.load({
           const g = n.groups[gid]
           if (!g) return null
           const color = alsRoleColor(gid, dark)
-          return h('span', { key: 'alsg:' + ai + ':' + gid, 'data-sb-als-legend-group': gid, style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+          const on = groupOn(gid)
+          return h('span', { key: 'alsg:' + ai + ':' + gid, 'data-sb-als-legend-group': gid, 'data-sb-als-legend-layer': gid, 'data-sb-als-legend-on': on ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: on ? 1 : 0.42 } },
             h('span', { style: box(color) }, gid),
             h('span', { style: chipText }, h('b', null, gid + ' '), compactCells(g.cells) + ' {' + g.digits.join('') + '}'))
         })
-        rows.push(h('div', { key: 'alsgrow:' + ai, 'data-sb-als-legend-row': 'groups', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 12px' } },
-          h('span', { 'data-sb-als-legend-title': '', style: { fontWeight: 800, color: TEXT_PRIMARY, letterSpacing: '0.01em' } }, 'ALS XY-Wing'),
+        rows.push(h('div', { key: 'alsgrow:' + ai, 'data-sb-als-legend-row': 'groups', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px' } },
+          titleNode,
           ...groupChips))
         const rcChips = (n.rc || []).map((rc) => {
           const wing = rc.id === 'X' ? 'A' : 'B'
           const color = alsRoleColor('rc', dark)
+          const on = rcOn(rc.id)
           const occA = alsOccurrenceCells(n, wing, rc.digit, model)
           const occC = alsOccurrenceCells(n, 'C', rc.digit, model)
-          return h('span', { key: 'alsrc:' + ai + ':' + rc.id, 'data-sb-als-legend-rc': rc.id, style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+          return h('span', { key: 'alsrc:' + ai + ':' + rc.id, 'data-sb-als-legend-rc': rc.id, 'data-sb-als-legend-layer': rc.id, 'data-sb-als-legend-on': on ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: on ? 1 : 0.42 } },
             h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + color, color, boxSizing: 'border-box' }) }, rc.id),
             h('span', { style: chipText }, h('b', null, rc.id + '=' + String(rc.digit)), ' ' + wing + '–C 受限公共候选（' + occA.join(',') + ' ↔ ' + occC.join(',') + '）'))
         })
         const zColor = alsRoleColor('z', dark)
         const targetColor = alsRoleColor('target', dark)
         const targetCells = (n.targets || []).map((t) => t.cell)
-        const zChip = h('span', { key: 'alsz:' + ai, 'data-sb-als-legend-z': '', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+        const zChip = h('span', { key: 'alsz:' + ai, 'data-sb-als-legend-z': '', 'data-sb-als-legend-layer': 'Z', 'data-sb-als-legend-on': zOn ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: zOn ? 1 : 0.42 } },
           h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + zColor, color: zColor, boxSizing: 'border-box' }) }, 'Z'),
           h('span', { style: chipText }, h('b', null, 'Z=' + (n.z || []).join(',')), ' 红框 · A∩B 公共候选（' + targetCells.join('、') + ' 看见 A/B 中全部 Z）'))
         const elims = alsEliminationPairs(n).map((e) => e.cell + ':' + String(e.digit))
-        const targetChip = h('span', { key: 'alst:' + ai, 'data-sb-als-legend-target': '', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%' } },
+        const targetChip = h('span', { key: 'alst:' + ai, 'data-sb-als-legend-target': '', 'data-sb-als-legend-layer': 'target', 'data-sb-als-legend-on': targetOn ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: targetOn ? 1 : 0.42 } },
           h('span', { style: Object.assign(box(targetColor), { width: 'auto', padding: '0 6px', flex: '0 0 auto' }) }, '⇒'),
           h('span', { style: chipText }, h('b', null, '删 ' + elims.join('、'))))
-        rows.push(h('div', { key: 'alsrow:' + ai, 'data-sb-als-legend-row': 'links', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 12px' } }, ...rcChips, zChip, targetChip))
+        rows.push(h('div', { key: 'alsrow:' + ai, 'data-sb-als-legend-row': 'links', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px' } }, ...rcChips, zChip, targetChip))
         const xd = (n.rc || []).find((r) => r.id === 'X')
         const yd = (n.rc || []).find((r) => r.id === 'Y')
         const xdTxt = xd ? String(xd.digit) : 'X'
@@ -2678,7 +4385,7 @@ window.__ModuleLoader__.load({
           ? { display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px', justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0 }
           : { display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0 },
       },
-      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「恢复原盘」可还原', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'var(--sb-chip-bg)', color: 'var(--sb-chip-text)', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「重做」可恢复到题目最初', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'var(--sb-chip-bg)', color: 'var(--sb-chip-text)', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
       tagChip, buttons),
       hideTag ? null : h('span', { key: 'feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0', color: feedback.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)' } }, feedback.text))
     }
@@ -2688,7 +4395,13 @@ window.__ModuleLoader__.load({
 
     function renderEditorToolbar(props) {
       const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
+      const canReset = props.canReset === undefined ? Boolean(edited) : Boolean(props.canReset)
       const dark = Boolean(props.dark)
+      // Shared 撤销 (info row, key Z): unified history across all tools; disabled at the
+      // timeline start. 填数 no longer has a 假设 mode/toggle — every fill is a node.
+      const undoDisabled = Boolean(props.undoDisabled)
+      const onUndo = typeof props.onUndo === 'function' ? props.onUndo : () => {}
+      const onFillAllCandidates = typeof props.onFillAllCandidates === 'function' ? props.onFillAllCandidates : () => {}
       const sidebar = Boolean(props.sidebarLayout)
       const large = Boolean(props.largeControls)
       const tagFeedback = props.tagFeedback || null
@@ -2702,11 +4415,14 @@ window.__ModuleLoader__.load({
       const linkFrom = props.linkFrom || null
       const linkCount = Array.isArray(props.links) ? props.links.length : 0
       const linksHidden = Boolean(props.linksHidden)
+      const linkGrouped = Boolean(props.linkGrouped)
+      const groupDraftCount = Number(props.groupDraftCount) || 0
       const onLinkKind = typeof props.onLinkKind === 'function' ? props.onLinkKind : () => {}
       const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
       const onToggleLinksHidden = typeof props.onToggleLinksHidden === 'function' ? props.onToggleLinksHidden : () => {}
-      const linkCanUndo = props.linkCanUndo === undefined ? linkCount > 0 : Boolean(props.linkCanUndo)
-      const onUndoLink = typeof props.onUndoLink === 'function' ? props.onUndoLink : () => {}
+      const onLinkGroupedToggle = typeof props.onLinkGroupedToggle === 'function' ? props.onLinkGroupedToggle : () => {}
+      const linkCanUndo = props.linkCanUndo === undefined ? (linkCount > 0 || Boolean(linkFrom) || linkGrouped || groupDraftCount > 0) : Boolean(props.linkCanUndo)
+      const onUndoLink = typeof props.onUndoLink === 'function' ? props.onUndoLink : onUndo
       const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
       const candColorCount = Number(props.candColorCount) || 0
       const candWhiteCount = Number(props.candWhiteCount) || 0
@@ -2725,8 +4441,28 @@ window.__ModuleLoader__.load({
       const twoLayers = Array.isArray(props.twoLayers) ? props.twoLayers : []
       const twoHidden = normalizeTwoHidden(props.twoHidden)
       const onTwoPair = typeof props.onTwoPair === 'function' ? props.onTwoPair : () => {}
+      // ALS 标记工具: only on boards carrying `als` notation; options = 隐藏/显示 + A/B/C + X/Y/Z + 目标.
+      const alsCount = Number(props.alsCount) || 0
+      const alsLayers = normalizeAlsLayers(props.alsLayers)
+      const alsHiddenAll = !alsMarksVisible(alsLayers)
+      const onAlsToggleLayer = typeof props.onAlsToggleLayer === 'function' ? props.onAlsToggleLayer : () => {}
+      const onAlsHideAll = typeof props.onAlsHideAll === 'function' ? props.onAlsHideAll : () => {}
+      const onAlsShowAll = typeof props.onAlsShowAll === 'function' ? props.onAlsShowAll : () => {}
+      const onClearAls = typeof props.onClearAls === 'function' ? props.onClearAls : () => {}
+      const alsBuild = props.alsBuild && typeof props.alsBuild === 'object' ? props.alsBuild : null
+      const alsBuildOn = Boolean(alsBuild)
+      const alsBuildActive = alsBuildOn && ALS_GROUP_IDS.indexOf(alsBuild.active) >= 0 ? alsBuild.active : 'A'
+      const alsBuildGroups = alsBuild && alsBuild.groups && typeof alsBuild.groups === 'object' ? alsBuild.groups : { A: [], B: [], C: [] }
+      const onAlsBuildGroup = typeof props.onAlsBuildGroup === 'function' ? props.onAlsBuildGroup : () => {}
+      const onAlsBuildGenerate = typeof props.onAlsBuildGenerate === 'function' ? props.onAlsBuildGenerate : () => {}
+      const onAlsBuildClear = typeof props.onAlsBuildClear === 'function' ? props.onAlsBuildClear : () => {}
+      const onAlsBuildCancel = typeof props.onAlsBuildCancel === 'function' ? props.onAlsBuildCancel : () => {}
       const multiOn = Boolean(props.multiMode)
       const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
+      const autoSingle = Boolean(props.autoSingle)
+      const onAutoSingleToggle = typeof props.onAutoSingleToggle === 'function' ? props.onAutoSingleToggle : () => {}
+      const candidateDeleteOnly = Boolean(props.candidateDeleteOnly)
+      const onCandidateDeleteOnlyToggle = typeof props.onCandidateDeleteOnlyToggle === 'function' ? props.onCandidateDeleteOnlyToggle : () => {}
       // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
       // grid (digit/candidate 5 cols, colours 5/6, borders 2×2). Rows keep fixed
       // heights so switching tools/selection never resizes the board.
@@ -2735,6 +4471,18 @@ window.__ModuleLoader__.load({
       const rowTabs = large ? 32 : 26
       const rowInfo = large ? 32 : 26
       const rowNote = large ? 18 : 16
+      // Shortcut letter pinned at the TOP-RIGHT corner of every tool/toggle button
+      // (填数 Q / 候选 W / 着色·颜色 E / 边界 R / 高亮 H / 链 L / 候选色 K / 双色 T /
+      // ALS A; quick toggles 假设 S / 双值 B). A real span (aria-hidden) so it is
+      // visible, does not alter click size, and stays discoverable in the DOM.
+      const keyBadge = (key, attr) => h('span', {
+        key: 'key', [attr]: key, 'aria-hidden': 'true', title: '快捷键 ' + key,
+        style: {
+          position: 'absolute', top: sidebar ? (large ? '2px' : '1px') : '1px', right: sidebar ? (large ? '4px' : '2px') : '2px',
+          fontSize: sidebar ? (large ? '9px' : '8px') : '8px', fontWeight: 850, lineHeight: 1, letterSpacing: 0, opacity: 0.66,
+          pointerEvents: 'none', color: 'inherit', fontVariantNumeric: 'tabular-nums', userSelect: 'none',
+        },
+      }, key)
       const cells = Array.isArray(props.selectedCells) && props.selectedCells.length ? props.selectedCells : (selected ? [selected] : [])
       const selCount = cells.length
       const multi = selCount > 1
@@ -2754,43 +4502,59 @@ window.__ModuleLoader__.load({
       const colorOf = (c) => { const i = cellIndexOf(c); return i >= 0 ? (editor.fills[i] || '') : '' }
       const colorLabel = index >= 0 ? (editor.fills[index] || '') : ''
       const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
-      const selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
-        : selected + ' · ' + (givenValue !== undefined ? '给定 ' + String(givenValue) : value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
+      // ALS builder: info row shows the three draft groups instead of a cell selection.
+      let selectedText
+      if (alsBuildOn) {
+        const status = ALS_GROUP_IDS.map((gid) => {
+          const info = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
+          return gid + ' ' + info.count + ' 格' + (info.count ? '·' + info.candidateCount + ' 候' + (info.valid ? ' ✓' : ' ✗') : '')
+        }).join(' / ')
+        selectedText = 'ALS 构建 · 当前 ' + alsBuildActive + ' 组 · ' + status
+      } else {
+        selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
+          : selected + ' · ' + (givenValue !== undefined ? '给定 ' + String(givenValue) : value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
+      }
       const isOn = (flag) => ({ border: '1px solid ' + (flag ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: flag ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: flag ? 'var(--sb-active-text)' : 'var(--sb-chip-text)' })
 
-      const toolDefs = classic
+      const baseToolDefs = classic
         ? TOOL_SHORTCUTS.filter(([key]) => key !== 'border').map(([key, label, shortcut]) => [key, key === 'color' ? '着色' : label, shortcut])
         : TOOL_SHORTCUTS
+      // `ALS` is a first-class tool tab parallel to 填数/…/双色, but only exists on a board
+      // that actually carries `als` notation (plain boards don't get a dead empty tool).
+      // Classic always exposes the ALS tab: with marks it is the view/clear tool, without marks it is the ALS builder. Chaos keeps the tab conditional on marks.
+      const toolDefs = (alsCount > 0 || classic) ? baseToolDefs.concat([ALS_TOOL_DEF]) : baseToolDefs
       const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
       }, { style: Object.assign({}, PILL, sidebar
-        ? { height: rowTabs + 'px', padding: large ? '0 13px' : '0 6px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
-        : { padding: '3px 9px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label))
+        ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
+        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
 
       const reset = h('button', {
-        key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !edited, onClick: onReset,
-        title: edited ? '恢复卡片原始盘面（放弃当前修改；需再点一次确认）' : '当前没有修改',
+        key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !canReset, onClick: onReset,
+        title: canReset ? '重做：重新开始本题，恢复到题目最初盘面（清空所有填数/候选/着色/链/候选色/双色/ALS/边界与时间轴；经典盘回到只有给定；需再点一次确认）' : '当前已在题目最初盘面，无需重做',
         style: Object.assign({}, PILL, sidebar
-          ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 }
-          : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: edited ? 'pointer' : 'default', opacity: edited ? 1 : 0.45 },
+          ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
+          : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
         { border: '1px solid ' + (resetArmed ? 'var(--sb-reset-armed-border)' : 'var(--sb-reset-border)'), background: resetArmed ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)', color: resetArmed ? 'var(--sb-reset-armed-text)' : 'var(--sb-muted)' }),
-      }, resetArmed ? '再点一次恢复' : '恢复原盘')
+      }, resetArmed ? '再点一次重做' : '重做')
 
       const optionBase = Object.assign({}, PILL, sidebar
         ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
         : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)' })
-      const option = (label, key, active, disabled, onClick, title) => h('button', {
+      const option = (label, key, active, disabled, onClick, title, extra) => h('button', Object.assign({
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, 'aria-pressed': active === undefined ? undefined : Boolean(active),
         disabled: Boolean(disabled), onClick, title: title || undefined,
         style: Object.assign({}, optionBase, { background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', borderColor: active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
-      }, label)
+      }, extra || {}), label)
       // Clear/undo buttons keep the SAME font size/weight as sibling option buttons
       // (they used to be 11.5px/13px while options were 12.5px/16px, so 清除 looked smaller).
-      const clearButton = (label, key, disabled, onClick) => h('button', {
+      // Optional `title` carries the tooltip; omitted when not provided so existing
+      // clear buttons keep their exact attribute set.
+      const clearButton = (label, key, disabled, onClick, title) => h('button', Object.assign({
         key: 'opt:' + key, type: 'button', 'data-sb-option': key, disabled: Boolean(disabled), onClick,
         style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, color: 'var(--sb-muted)', opacity: disabled ? 0.38 : 1 }),
-      }, label)
+      }, title ? { title } : {}), label)
 
       // Option buttons are always shown (no "点盘面选一格"/"该格已有数字" hint
       // states). Without a selection actions are no-ops; in 候选 mode 清空 also
@@ -2798,61 +4562,90 @@ window.__ModuleLoader__.load({
       let options = null
       let note = ''
       if (mode === 'digit') {
+        // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
+        // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
+        // (duplicate red rings) by the board renderer. No separate 假设 mode/按钮.
         // No cell selected → 1–9 (keys and these buttons) trigger/toggle 高亮 for that digit
         // (same shared highlight as the 高亮 tab; a filled cell selection keeps fill behaviour).
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
           const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
-          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d
+          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
           return option(String(d), 'digit:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
         })
-        options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' })))
+        options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' }), '清除所选格的填数（数字键 0 / 退格；记入时间轴，可撤销）'))
       } else if (mode === 'candidate') {
+        // 只删候选: when ON, selected-cell 1–9 only removes existing candidates; a
+        // filled-only selection disables the digit buttons (no fill conversion), and
+        // 清空 clears candidate marks only. No-selection digits remain highlight toggles.
+        const emptyEditable = editableCells.some((c) => !hasVal(c))
+        const candidateLocked = lockedSelection || (candidateDeleteOnly && selCount > 0 && !emptyEditable)
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
           const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
-          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为切换候选）' : '切换候选 ' + d
-          return option(String(d), 'candidate:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'candidate', digit: d }) }, title)
+          const title = selCount === 0
+            ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为' + (candidateDeleteOnly ? '只删候选' : '切换候选') + '）'
+            : candidateDeleteOnly
+              ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
+              : '切换候选 ' + d
+          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (selCount === 0) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
         })
-        options.push(clearButton('清空', 'candidate:clear', !selected || (!anyValue && !anyCands), () => onAction({ type: 'clearCandidates' })))
+        const fillAllDisabled = Object.keys(editor.values || {}).length >= 81
+        options.push(option('全标', 'candidate:fillAll', undefined, fillAllDisabled, onFillAllCandidates, fillAllDisabled ? '全标候选：盘面已填满' : '全标候选：给每个空格填上全部合法候选（排除' + (classic ? '同行/列/宫' : '同行/列/同色组') + '已填数字；覆盖原有候选标记；不选格也可用）'))
+        const clearDisabled = candidateDeleteOnly ? (!selected || !anyCands) : (!selected || (!anyValue && !anyCands))
+        options.push(clearButton('清空', 'candidate:clear', clearDisabled, () => onAction(candidateDeleteOnly ? { type: 'clearCandidates', candidatesOnly: true } : { type: 'clearCandidates' }), candidateDeleteOnly ? '只删候选开启时：清空只清所选格的候选标记，不动填数（数字键 0 / 退格）' : undefined))
+        options.push(option('只删', 'candidate:deleteOnly', candidateDeleteOnly, false, onCandidateDeleteOnlyToggle, candidateDeleteOnly ? '只删候选已开启（点击关闭）：1–9 只删除已有候选、不会新增；清空只清候选；全标仍可补全；未选格时数字键仍为高亮' : '只删候选（开关）：开启后选格状态下 1–9 只删除已有候选、不会新增；清空只清候选、不动填数；全标仍可补全；未选格时数字键仍为高亮', { 'data-sb-candidate-delete-only': candidateDeleteOnly ? 'true' : 'false' }))
+        if (candidateDeleteOnly) note = '只删候选已开启：1–9 只删除已有候选、不会新增；全标可补全；清空只清候选；未选格时 1–9 仍为高亮'
       } else if (mode === 'color') {
         if (colorOptions.length === 0) note = '这张卡没有可用的颜色'
         else {
-          options = colorOptions.map((entry) => {
+          options = colorOptions.map((entry, ci) => {
             const on = multi ? cells.every((c) => colorOf(c) === entry.key) : colorLabel === entry.key
             return h('button', {
               key: 'opt:color:' + entry.key, type: 'button', 'data-sb-option': 'color:' + entry.key, 'aria-pressed': on,
-              'aria-label': '填充颜色 ' + entry.name, title: '填充颜色 ' + entry.name, onClick: () => onAction({ type: 'color', label: entry.key }),
+              'aria-label': '填充颜色 ' + entry.name, ...(ci < 9 ? { 'aria-keyshortcuts': String(ci + 1) } : {}), title: '填充颜色 ' + entry.name + (ci < 9 ? '（数字键 ' + String(ci + 1) + '）' : ''), onClick: () => onAction({ type: 'color', label: entry.key }),
               style: sidebar
                 ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
                 : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
             })
           })
-          options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' })))
+          options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' }), '无色（数字键 0 / 退格）'))
+          note = '着色：数字键 1–9 选色、0 无色；选格后按数字或点色块（多选同色；给定也可着色）'
         }
       } else if (mode === 'link') {
         const kindLabel = linkKind === 'strong' ? '强链' : linkKind === 'weak' ? '弱链' : '自动'
         options = [
-          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝）：同格只有 2 个候选的格，或同数字在共享行/列/宫中恰好 2 个位置'),
-          option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙）：同格任意两个候选，或同数字互为 peer'),
-          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
-          option(linksHidden ? '显示' : '隐藏', 'link:hide', linksHidden, linkCount === 0 && !linksHidden, () => onToggleLinksHidden(), linksHidden ? '显示全部链（链数据保留；也可直接点候选继续连链）' : '隐藏全部链（只隐藏显示，链数据保留；点「显示」恢复）'),
-          option('撤销', 'link:undo', undefined, !linkCanUndo, () => onUndoLink(), '撤销上一步链操作（可连续撤销；清除全部链后也能撤销恢复；无历史时逐条移除最后的链/取消起点）'),
-          clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks()),
+          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝；数字键 1）：同格只有 2 个候选的格，或同数字在共享行/列/宫中恰好 2 个位置'),
+          option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙；数字键 2）：同格任意两个候选，或同数字互为 peer'),
+          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定（数字键 3）：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
+          option(linksHidden ? '显示' : '隐藏', 'link:hide', linksHidden, linkCount === 0 && !linksHidden, () => onToggleLinksHidden(), linksHidden ? '显示全部链（数字键 4；链数据保留；也可直接点候选继续连链）' : '隐藏全部链（数字键 4；只隐藏显示，链数据保留；点「显示」恢复）'),
+          clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks(), '清除全部链（数字键 5 / 0）；回退一条链用「撤销」（数字键 6 / 信息行撤销 Z）'),
+          clearButton('撤销', 'link:undo', !linkCanUndo, () => onUndoLink(), '撤销（数字键 6；与信息行「撤销」/ Z 共用统一历史）：回退最后一条链或恢复清除前的链，操作记入时间轴；仅选了起点/分组草稿时取消它'),
+          option(linkGrouped ? '分组' + (groupDraftCount > 0 ? ' ' + String(groupDraftCount) : '') : '分组', 'link:grouped', linkGrouped, false, () => onLinkGroupedToggle(),
+            linkGrouped
+              ? (groupDraftCount >= 2
+                ? '分组中（' + String(groupDraftCount) + ' 个同数字候选）：再点「分组」提交为链端点（有起点则连链；无起点则成为分组起点）；点候选可加入/移出；Escape 取消'
+                : '分组中：点同数字候选加入分组（至少 2 个）；再点「分组」提交为链端点或退出；Escape 取消')
+              : '分组（Grouped，数字键 7）：开启后点同数字候选组成一组（如 r1c4:3 + r1c5:3），再点「分组」提交为链端点；可 单↔组 / 组↔组，用于 Grouped X-Chain（超X链）',
+            { 'data-sb-link-grouped': linkGrouped ? 'true' : 'false', 'data-sb-group-draft-count': String(groupDraftCount) }),
         ]
+        const fromLabel = linkFrom ? linkEndpointLabel(linkFrom) : ''
         note = linksHidden
-          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链、撤销或清除）'
-          : linkFrom
-            ? '链：起点 ' + linkFrom.cell + ':' + String(linkFrom.digit) + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消）'
-            : linkKind === 'auto'
-              ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；短链自动画弧；「隐藏/撤销」不改链数据'
-              : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；短链自动画弧；「隐藏/撤销」不改链数据'
+          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链或清除；回退用「撤销」）'
+          : linkGrouped
+            ? '分组中' + (groupDraftCount > 0 ? '（' + String(groupDraftCount) + ' 个）' : '') + '：点同数字候选加入/移出；再点「分组」' + (groupDraftCount >= 2 ? '提交为链端点' : '退出/提交') + (linkFrom ? '（起点 ' + fromLabel + '）' : '') + '；Escape 取消'
+            : linkFrom
+              ? '链：起点 ' + fromLabel + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消；要点「分组」可连分组端点）'
+              : linkKind === 'auto'
+                ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；短链自动画弧；「分组」= 同数字候选分组端点（超X链）；「隐藏」不改链数据；回退用「撤销」'
+                : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；短链自动画弧；「分组」= 同数字候选分组端点（超X链）；「隐藏」不改链数据；回退用「撤销」'
+        note += '；数字键 1 强链 2 弱链 3 自动 4 隐藏 5 清除 6 撤销 7 分组'
       } else if (mode === 'candcolor') {
-        options = colorOptions.map((entry) => {
+        options = colorOptions.map((entry, ci) => {
           const on = candBrush === entry.name
           return h('button', {
             key: 'opt:candcolor:' + entry.key, type: 'button', 'data-sb-option': 'candcolor:' + entry.name, 'data-sb-color-key': entry.key,
-            'aria-pressed': on, 'aria-label': '候选色 ' + entry.name, title: '用 ' + entry.name + ' 给候选数着色',
+            'aria-pressed': on, 'aria-label': '候选色 ' + entry.name, ...(ci < 9 ? { 'aria-keyshortcuts': String(ci + 1) } : {}), title: '用 ' + entry.name + ' 给候选数着色' + (ci < 9 ? '（数字键 ' + String(ci + 1) + '）' : ''),
             onClick: () => onCandBrush(entry.name),
             style: sidebar
               ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
@@ -2863,7 +4656,7 @@ window.__ModuleLoader__.load({
         // 双值 white boxes (white candColors + auto-follow) and 双色 networks (twoNets / hidden
         // flags) are intentionally preserved: remove those via the 双值 toggle / 双色 pair or
         // start-candidate toggle instead. Enabled only when a non-white candidate colour exists.
-        options.push(clearButton('清除', 'candcolor:clear', candClearableCount === 0, () => onClearCandColors()))
+        options.push(clearButton('清除', 'candcolor:clear', candClearableCount === 0, () => onClearCandColors(), '清除候选色（数字键 0；只清非白候选色，双值白框/双色网保留）'))
         const clearScope = '；清除只清候选色（双值白框/双色网保留）'
         const twoSuffix = twoNetCount > 0 ? '；双色网 ' + String(twoNetCount) + ' 个不受影响（显示/隐藏点颜色对，删起点再点该候选）' : ''
         note = (biLocalActive
@@ -2871,6 +4664,7 @@ window.__ModuleLoader__.load({
             ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框'
             : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框')
           : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
+        note += '；数字键 1–9 选色、0 清除'
       } else if (mode === 'two') {
         // Dedicated 双色 tool: 3 preset colour pairs, each pair button toggles THAT
         // network's display (start kept while hidden); clicking a pair that is off
@@ -2878,7 +4672,7 @@ window.__ModuleLoader__.load({
         // net via its pair, or click its start candidate again to cancel that net.
         const layerById = {}
         for (const layer of twoLayers) { if (layer && layer.preset) layerById[layer.preset.id] = layer }
-        options = TWO_COLOR_PRESETS.map((preset) => {
+        options = TWO_COLOR_PRESETS.map((preset, presetIndex) => {
           const layer = layerById[preset.id] || null
           const start = layer && layer.start ? layer.start : ''
           const selected = twoPair === preset.id
@@ -2886,7 +4680,7 @@ window.__ModuleLoader__.load({
           const on = Boolean(start) && !hidden
           const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
           const valid = Boolean(layer && layer.active)
-          const title = '预设颜色对 ' + preset.label + '（A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
+          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
             + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
               : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
                 : '未设起点；点此选中，再点盘面候选数设为起点')
@@ -2896,7 +4690,7 @@ window.__ModuleLoader__.load({
           const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
           return h('button', {
             key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
-            'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, title, onClick: () => onTwoPair(preset.id), style,
+            'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, 'aria-keyshortcuts': String(presetIndex + 1), title, onClick: () => onTwoPair(preset.id), style,
           },
           h('span', { key: 'top', style: { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: sidebar ? (large ? '12px' : '11.5px') : '12px', fontWeight: 700 } }, swatch(preset.a), swatch(preset.b), preset.label),
           h('span', { key: 'start', 'data-sb-two-start-label': '', style: { fontSize: sidebar ? (large ? '10px' : '9.5px') : '10px', fontWeight: 600, opacity: start ? 0.95 : 0.62, fontVariantNumeric: 'tabular-nums', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, start ? (hidden ? '已隐藏 · ' + start : (start + (valid ? '' : ' · 无强关系'))) : '未设起点'))
@@ -2923,20 +4717,69 @@ window.__ModuleLoader__.load({
         } else {
           note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
         }
+        note += '；数字键 1–3 选颜色对（1 蓝/橙 2 绿/品红 3 紫/黄）'
+      } else if (mode === 'als') {
+        // Classic ALS tab: with no ALS marks yet (or while builder state is open) it is
+        // the builder: pick A/B/C groups → auto-complete digits/X/Y/Z/targets. With marks
+        // and no draft it keeps the original view controls (hide/show + A/B/C/X/Y/Z/target + 清除).
+        const alsBuilder = alsBuildOn || alsCount === 0
+        if (alsBuilder) {
+          const bInfo = {}
+          for (const gid of ALS_GROUP_IDS) bInfo[gid] = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
+          const allEmpty = ALS_GROUP_IDS.every((gid) => bInfo[gid].count === 0)
+          const generateDisabled = ALS_GROUP_IDS.some((gid) => bInfo[gid].count === 0)
+          options = [
+            ...ALS_GROUP_IDS.map((gid, gi) => option(gid + ' 组', 'als:group:' + gid, alsBuildActive === gid, false, () => onAlsBuildGroup(gid),
+              '把接下来点击的盘面空格加入/移出 ' + gid + ' 组（数字键 ' + String(gi + 1) + '）；A/B/C 三组互不重叠；当前 ' + gid + ' 组 ' + String(bInfo[gid].count) + ' 格 / ' + String(bInfo[gid].candidateCount) + ' 候选' + (bInfo[gid].count ? (bInfo[gid].valid ? ' ✓ ALS' : '（还不是 ALS：需要 N+1=' + String(bInfo[gid].count + 1) + ' 个候选）') : ''))),
+            option('生成', 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
+              ? '自动补全并画出（数字键 4）：先把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
+              : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
+            option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
+          ]
+          note = allEmpty
+            ? 'ALS 构建：点「A/B/C 组」(数字键 1/2/3) 选当前组，再点盘面空格加入/移出该组；三组选好后点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
+            : 'ALS 构建：当前 ' + alsBuildActive + ' 组 · ' + ALS_GROUP_IDS.map((gid) => gid + ' ' + String(bInfo[gid].count) + ' 格/' + String(bInfo[gid].candidateCount) + ' 候' + (bInfo[gid].count ? (bInfo[gid].valid ? '✓' : '✗') : '')).join(' ') + '；点盘面空格加入/移出当前组；「生成」(4) 自动补全 X/Y/Z/目标；「清空」(5)「取消」(6)'
+        } else {
+        // ALS 标记工具: hide/show the whole notation, or toggle A/B/C groups and X/Y/Z/target
+        // layers independently. View-only (BoardCard in-memory state; no board/snapshot/stateId change).
+        const layerNames = { A: 'A 组', B: 'B 组', C: 'C 组', X: 'X', Y: 'Y', Z: 'Z', target: '目标' }
+        const hiddenKeys = ALS_LAYER_KEYS.filter((key) => alsLayers[key] === false)
+        const hiddenText = hiddenKeys.map((key) => layerNames[key] || key).join('、')
+        const toggleTitle = (key) => {
+          if (key === 'A' || key === 'B' || key === 'C') return key + ' 组开关：显示/隐藏 ' + key + ' 组（格子框/水印 + 该组里的 X/Y/Z 标记）'
+          if (key === 'X' || key === 'Y') return key + ' 标记开关：显示/隐藏 ' + key + ' 的两处金框+徽标（两侧一起）'
+          if (key === 'Z') return 'Z 标记开关：显示/隐藏 A、B 中所有 Z 红框'
+          return '目标开关：显示/隐藏目标格红框与目标候选（红字/幽灵/删除线）'
+        }
+        options = [
+          option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
+            (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
+          ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
+          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 页签变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
+        ]
+        note = alsHiddenAll
+          ? 'ALS：标记已隐藏（全部层关闭，盘面只剩候选）；点「显示」恢复全部；「清除」删 ALS 标注（不动其它）；显隐只影响显示、不改盘/快照/stateId'
+          : hiddenKeys.length
+            ? 'ALS：已隐藏 ' + hiddenText + '；点 A/B/C/X/Y/Z/目标 逐层显隐；「隐藏」全部隐藏、「显示」恢复全部；「清除」删 ALS 标注；显隐只影响显示、不改盘/快照'
+            : 'ALS：点 A/B/C 显隐该组（格子框/水印 + 该组里的金/红标记）；X/Y 金框、Z 红框、目标红框/幽灵可独立开关；「隐藏」全部隐藏；「清除」删 ALS 标注（不动候选色/链/双色/填数）；显隐只影响显示、不改盘/快照/stateId'
+        note += '；数字键 1 隐藏/显示 2 A 3 B 4 C 5 X 6 Y 7 Z 8 目标 9 清除'
+        }
       } else if (mode === 'highlight') {
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
-          return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（再点取消）')
+          return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（数字键 ' + d + '；再点取消）')
         })
-        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格）；再点取消（快捷键 X）；双值格白框在 多选旁「双值」按钮（快捷键 B）'))
-        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0)))
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格；快捷键 X）；再点取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'))
+        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0), '清除高亮与选区（数字键 0 / 退格；快捷键 X 开关 XY）'))
         note = highlightDigit === 'xy'
           ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 多选旁「双值」按钮 / B）'
           : highlightDigit
             ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮'
             : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'
+        note += '；数字键 1–9 同点数字、X=XY、0/退格=清除'
       } else if (mode === 'border') {
-        options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label]) => {
+        options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label], bi) => {
           const other = selected ? neighborFor(selected, side) : null
           let active, disabled
           if (multi) {
@@ -2947,9 +4790,9 @@ window.__ModuleLoader__.load({
             disabled = other === null
             active = other !== null && editor.borders.indexOf(edgeKeyForCells(index, cellIndexOf(other))) >= 0
           }
-          return option(label, 'border:' + side, active, disabled, () => onAction({ type: 'border', side }), disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）')
+          return option(label, 'border:' + side, active, disabled, () => onAction({ type: 'border', side }), '数字键 ' + (bi + 1) + ' · ' + (disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）'))
         })
-        note = '选一格，再点方向切换该侧的边界'
+        note = '选一格，再点方向切换该侧的边界；数字键 1 上 2 右 3 下 4 左'
       }
 
       const multiBtn = h('button', {
@@ -2960,6 +4803,18 @@ window.__ModuleLoader__.load({
           border: '1px solid ' + (multiOn ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
         }),
       }, '多选')
+      // Shared 撤销 button: ONE undo for every tool (all edits go to the unified history).
+      // Takes the old 假设 button's spot immediately before 双值 in the info/tabs row; key Z.
+      const undoBtn = h('button', {
+        key: 'undo', type: 'button', 'data-sb-undo': '', 'data-sb-undo-disabled': undoDisabled ? 'true' : 'false', 'aria-keyshortcuts': 'Z',
+        disabled: undoDisabled,
+        title: '撤销（快捷键 Z）：统一历史记录回退一步（所有工具共用同一条时间轴；时间轴节点可回跳/再点前进；新操作从旧节点开始会截断后面的节点）',
+        onClick: onUndo,
+        style: Object.assign({}, PILL, {
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: undoDisabled ? 'default' : 'pointer', opacity: undoDisabled ? 0.42 : 1,
+          border: '1px solid var(--sb-toolbar-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-chip-text)',
+        }),
+      }, '撤销', keyBadge('Z', 'data-sb-quick-key'))
       // 双值 quick toggle lives next to 多选 in the info/tabs row (always visible, any tool);
       // K options are now 9 swatches + 双色 + 清除 = 11 (compact 6×2 grid / large 1 row unchanged).
       const biLocalBtn = h('button', {
@@ -2968,11 +4823,25 @@ window.__ModuleLoader__.load({
         title: '双值格自动白框（快捷键 B）：同一数字在行/列/宫恰 2 格候选 → 未着色的候选加白色背景方框；随盘面自动更新；已有其它候选色保留不覆盖；再点关闭自动并移除白框',
         onClick: onBiLocalColor,
         style: Object.assign({}, PILL, {
-          height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
           border: '1px solid ' + (biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
         }),
-      }, '双值')
-      // 双色 has its own toolbar tab (T); the info row carries 双值 + 多选 + 恢复原盘.
+      }, '双值', keyBadge('B', 'data-sb-quick-key'))
+      // 自动1 quick toggle: sits right after 双值 (before 多选). While on, a cell whose
+      // remaining candidates are exactly 1 digit is filled automatically, and on classic
+      // a digit with only ONE legal marked position left in a box/row/column (hidden
+      // single) is filled too (cascading; conflict notes are skipped).
+      const autoSingleBtn = h('button', {
+        key: 'autosingle', type: 'button', 'data-sb-autosingle-toggle': '', 'data-sb-autosingle': autoSingle ? 'true' : 'false', 'aria-keyshortcuts': 'N',
+        'aria-pressed': autoSingle,
+        title: '自动1（快捷键 N）：格子只剩 1 个候选 → 自动填入；经典盘同一宫/行/列里某数字只剩 1 个可填位置（区块唯一位置）→ 也自动填入；连续推导到稳定；以当前候选标记为准（可先全标候选）；与已填数字冲突的旧候选跳过；自动清同行/列/宫/同色组该数字候选；再点关闭',
+        onClick: onAutoSingleToggle,
+        style: Object.assign({}, PILL, {
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: autoSingle ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '自动1', keyBadge('N', 'data-sb-quick-key'))
+      // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
@@ -2985,9 +4854,9 @@ window.__ModuleLoader__.load({
         }, options || h('span', { 'data-sb-tool-hint': '', style: { display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY } }, note))
         const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: rowTabs + 'px', marginTop: '6px', gap: '4px' } }, tabs)
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
-          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), biLocalBtn, multiBtn, reset)
+          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T 切工具' : '快捷键 Q/W/E/R/H/L/K/T 切工具') + ' · B 双值' + (selected ? ' · 1–9 等同点选数字' : '')
+        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? (note || hint) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -2999,7 +4868,9 @@ window.__ModuleLoader__.load({
       const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', marginTop: '6px' } },
         tabs,
         h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
+        undoBtn,
         biLocalBtn,
+        autoSingleBtn,
         multiBtn,
         reset)
       return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
@@ -3017,16 +4888,51 @@ window.__ModuleLoader__.load({
         if (!raw) return null
         const parsed = JSON.parse(raw)
         if (!parsed || parsed.base !== model.state.stateId) return null
-        return normalizeEditorState(model, parsed.editor)
+        // v1 drafts predate the timeline/backtrack-conflict release: ignore them so a
+        // backtrack restore can never be overwritten by a stale pre-restore draft.
+        if (parsed.v !== 2) return null
+        let history = null
+        const savedHistory = parsed.history
+        if (savedHistory && Array.isArray(savedHistory.entries) && savedHistory.entries.length) {
+          const entries = []
+          for (const rawEntry of savedHistory.entries) {
+            if (!rawEntry || typeof rawEntry !== 'object') continue
+            const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : 'edit'
+            const entry = { label: String(rawEntry.label || '修改'), state: historyCloneState(rawEntry.state || {}), kind }
+            if (rawEntry.of !== undefined) entry.of = String(rawEntry.of)
+            entries.push(entry)
+          }
+          if (entries.length) {
+            const cur = Math.max(0, Math.min(entries.length - 1, Number(savedHistory.current) || entries.length - 1))
+            history = { entries: entries.slice(0, cur + 1), current: cur }
+            history.current = history.entries.length - 1
+          }
+        }
+        let ui = null
+        if (parsed.ui && typeof parsed.ui === 'object') {
+          const selection = normalizeSelectedCells(parsed.ui.selection)
+          const multi = Boolean(parsed.ui.multi)
+          ui = { selection: (multi || selection.length > 1) ? selection : [], multi }
+        }
+        return { editor: normalizeEditorState(model, parsed.editor), history, ui, savedAt: Number(parsed.savedAt) || 0 }
       } catch {
         return null
       }
     }
 
-    function saveDraft(model, sessionId, editor, scope) {
+    function saveDraft(model, sessionId, editor, scope, history, ui) {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return
-        window.localStorage.setItem(draftKey(model, sessionId, scope), JSON.stringify({ v: 1, base: model.state.stateId, editor }))
+        const payload = { v: 2, base: model.state.stateId, editor, savedAt: Date.now() }
+        if (history && Array.isArray(history.entries) && history.entries.length > 1) {
+          payload.history = {
+            entries: history.entries.map((entry) => ({ label: entry.label, kind: entry.kind || 'edit', of: entry.of, state: entry.state })),
+            current: history.current,
+          }
+        }
+        const uiState = persistentSelectionState(ui && ui.selection, ui && ui.multi)
+        if (uiState.multi || uiState.selection.length > 0) payload.ui = { selection: uiState.selection, multi: uiState.multi }
+        window.localStorage.setItem(draftKey(model, sessionId, scope), JSON.stringify(payload))
       } catch { /* draft persistence is best-effort */ }
     }
 
@@ -3128,16 +5034,23 @@ window.__ModuleLoader__.load({
       const busy = opts.busy || ''
       const zoom = clampPinZoom(opts.zoom === undefined ? 1 : opts.zoom)
       const selCells = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selected ? [opts.selected] : [])
-      const toolbar = opts.editing && selCells.length > 0
+      const toolbar = opts.editing && (selCells.length > 0 || opts.alsBuild)
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
-          edited: opts.edited, resetArmed: opts.resetArmed, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
+          edited: opts.edited, resetArmed: opts.resetArmed, canReset: opts.canReset, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, linkCanUndo: opts.linkCanUndo, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden, onUndoLink: opts.onUndoLink,
+          linkGrouped: opts.linkGrouped, groupDraftCount: opts.groupDraftCount, onLinkGroupedToggle: opts.onLinkGroupedToggle,
           candBrush: opts.candBrush, candColorCount: opts.candColorCount, candWhiteCount: opts.candWhiteCount, candClearableCount: opts.candClearableCount, twoNetCount: opts.twoNetCount, onCandBrush: opts.onCandBrush, onClearCandColors: opts.onClearCandColors,
           biLocalActive: opts.biLocalActive, biLocalAuto: opts.biLocalAuto, onBiLocalColor: opts.onBiLocalColor,
+          autoSingle: opts.autoSingle, onAutoSingleToggle: opts.onAutoSingleToggle,
+          candidateDeleteOnly: opts.candidateDeleteOnly, onCandidateDeleteOnlyToggle: opts.onCandidateDeleteOnlyToggle,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
+          alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls,
+          alsBuild: opts.alsBuild, onAlsBuildGroup: opts.onAlsBuildGroup, onAlsBuildGenerate: opts.onAlsBuildGenerate, onAlsBuildClear: opts.onAlsBuildClear, onAlsBuildCancel: opts.onAlsBuildCancel,
           onMultiToggle: opts.onMultiToggle,
+          undoDisabled: opts.undoDisabled, onUndo: opts.onUndo,
+          onFillAllCandidates: opts.onFillAllCandidates,
           onMode: opts.onMode, onAction: opts.onAction, onReset: opts.onReset,
         })
         : null
@@ -3183,7 +5096,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.linksHidden ? [] : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.linksHidden ? [] : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, linkGroupDraft: opts.linksHidden ? null : opts.linkGroupDraft, alsLayers: opts.alsLayers, assumeView: opts.assumeView, alsDraft: opts.alsDraft, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -3269,15 +5182,128 @@ window.__ModuleLoader__.load({
         } catch { /* ignore malformed anchors */ }
       }
       const initial = React.useMemo(() => migrateLegacyTwoNets(createEditorState(base), base), [base])
-      const [editor, setEditor] = React.useState(() => loadDraft(base, sessionId, draftScope) || initial)
+      // 重做 target = 题目最初, NOT a snapshot base: classic restores ONLY the fixed
+      // givens (base values/candidates/candColors/ALS of a saved snapshot are discarded
+      // too); non-classic cards reset to their card-initial prompt state.
+      const puzzleInitial = React.useMemo(() => {
+        if (!isClassic) return initial
+        const source = (initial && initial.givens) || {}
+        const givens = {}
+        const values = {}
+        Object.keys(source).forEach((cell) => {
+          const digit = Number(source[cell])
+          if (digit >= 1 && digit <= 9) { givens[cell] = digit; values[cell] = digit }
+        })
+        return { values, fresh: {}, candidates: {}, fills: new Array(81).fill(''), borders: [], givens, variant: 'classic', links: [], candColors: {}, twoNets: {}, als: [], assumptions: [] }
+      }, [base, isClassic, initial])
+      const loadedDraftRef = React.useRef(null)
+      const [editor, setEditor] = React.useState(() => {
+        const loaded = loadDraft(base, sessionId, draftScope)
+        loadedDraftRef.current = loaded
+        return (loaded && loaded.editor) || initial
+      })
+      const editorRef = React.useRef(editor)
+      editorRef.current = editor
+      // Unified history: every editor-changing operation from ANY tool appends one entry
+      // (label + compact snapshot); all tools share the single 撤销 button in the info row.
+      // Timeline nodes stay clickable: older nodes roll back (later nodes kept dimmed for
+      // forward jumps); a new op from an older node truncates the future entries.
+      const historyRef = React.useRef(null)
+      if (!historyRef.current) {
+        const savedHistory = loadedDraftRef.current && loadedDraftRef.current.history
+        historyRef.current = (savedHistory && Array.isArray(savedHistory.entries) && savedHistory.entries.length)
+          ? savedHistory
+          : { entries: [{ label: '开始', state: historyStateOf(editor), kind: 'start' }], current: 0 }
+      }
+      const [historyVersion, setHistoryVersion] = React.useState(0)
+      const [historyExpanded, setHistoryExpanded] = React.useState(() => {
+        const h = historyRef.current
+        return Boolean(h && h.entries && h.entries.length > 1 && Number(h.current) < h.entries.length - 1)
+      })
+      const historyDirty = historyRef.current.entries.length > 1
+      const skipAutoSingleRef = React.useRef(false)
+      const commitHistory = (next, label) => {
+        if (!next) return false
+        if (next === editorRef.current) return false
+        const h = historyRef.current
+        const kept = h.entries.slice(0, h.current + 1)
+        kept.push({ label: String(label || '修改'), state: historyStateOf(next), kind: 'edit' })
+        while (kept.length > HISTORY_MAX + 1) kept.shift()
+        h.entries = kept
+        h.current = kept.length - 1
+        editorRef.current = next
+        setEditor(next)
+        setHistoryVersion((v) => v + 1)
+        return true
+      }
+      // Consequence-only changes (双值 auto white re-sync) amend the current node snapshot
+      // instead of creating an extra history node.
+      const amendHistory = (next) => {
+        const h = historyRef.current
+        if (h && h.entries[h.current]) h.entries[h.current].state = historyStateOf(next)
+      }
+      // Legacy 假设 visuals: an old active assumption trial still renders its tint/red
+      // rings; new edits no longer create trials (填数 is recorded in the unified history).
+      const assumeView = React.useMemo(() => assumptionViewFor(editor), [editor])
       const [biLocalAuto, setBiLocalAuto] = React.useState(() => loadBiLocalAuto(editor.candColors))
+      // 自动1 (auto single, key N): while on, any empty cell whose remaining candidates are
+      // exactly 1 digit is filled automatically, and (classic) any digit with only ONE
+      // legal candidate position left in a row/column/box (hidden single) is filled too;
+      // cascading until stable, conflicts skipped. In-memory per card; reset clears; each
+      // auto-fill batch is one unified-history node.
+      const [autoSingle, setAutoSingle] = React.useState(false)
+      // 只删候选 switch (candidate tool): persisted browser preference (not board state),
+      // not reset by 重做. When on, candidate digit actions only delete existing candidates.
+      const [candidateDeleteOnly, setCandidateDeleteOnly] = React.useState(() => loadCandidateDeleteOnly())
+      const candidateDeleteOnlyRef = React.useRef(candidateDeleteOnly)
+      candidateDeleteOnlyRef.current = candidateDeleteOnly
       // Reactive 双值: once enabled, every board/candidate change re-syncs the white boxes
       // to the CURRENT bi-local set (stale whites removed, new uncoloured bi-local candidates
-      // get white, candidates with another colour are preserved).
+      // get white, candidates with another colour are preserved). Consequences amend the
+      // current history node (no extra node); the user's own toggle is a history node.
       React.useEffect(() => {
         if (!biLocalAuto) return
-        setEditor((prev) => syncBiLocalWhites(prev, editorToModel(base, prev)))
+        const next = syncBiLocalWhites(editor, editorToModel(base, editor))
+        if (next === editor) return
+        amendHistory(next)
+        editorRef.current = next
+        setEditor(next)
       }, [editor, biLocalAuto, base])
+      // Reactive 自动1: after any board/candidate change, fill all naked singles and
+      // classic hidden singles until stable. The auto batch is a CONSEQUENCE of the
+      // operation that triggered it, so it is merged into that operation's task/node:
+      // the node's state becomes fill+auto1 and its label gains a concise suffix —
+      // `填 r4c1=2` → `填 r4c1=2（自动1 44 格·含 4 个区块唯一位置）`; one 撤销 undoes the
+      // whole task. An explicit N-toggle batch (toggle-on) or any auto batch with no
+      // preceding user edit node stays its own `自动1：填入 …` node. Skipped right after
+      // a timeline rollback so a restored older node is not immediately overwritten.
+      React.useEffect(() => {
+        if (!autoSingle) return
+        if (skipAutoSingleRef.current) { skipAutoSingleRef.current = false; return }
+        const plan = autoSinglePlan(editor)
+        if (!plan.filled.length) return
+        const detail = autoSingleMessage(plan.filled, plan.skipped)
+        const h = historyRef.current
+        const cur = h && h.entries && h.entries[h.current]
+        const curLabel = cur ? String(cur.label || '') : ''
+        const currentIsLast = Boolean(h && cur && h.current === h.entries.length - 1)
+        const canMerge = Boolean(currentIsLast && cur && cur.kind === 'edit' && !/^自动1[：:]/.test(curLabel))
+        if (canMerge) {
+          cur.state = historyStateOf(plan.editor)
+          cur.label = autoSingleMergedLabel(curLabel, plan.filled)
+          editorRef.current = plan.editor
+          setEditor(plan.editor)
+          setHistoryVersion((value) => value + 1)
+          setResetArmed(false)
+          setLinkFrom(null)
+          showFeedback('自动1：填入 ' + detail + '；已并入「' + curLabel + '」任务（撤销一次整步回退）', true, Boolean(pin))
+          return
+        }
+        commitHistory(plan.editor, '自动1：填入 ' + detail)
+        setResetArmed(false)
+        setLinkFrom(null)
+        showFeedback('自动1：填入 ' + detail, true, Boolean(pin))
+      }, [editor, autoSingle])
       // 隐藏链 only makes sense while the board HAS links: when the last link disappears
       // (clear/reset/prune) or the card loads without links, fall back to visible so new
       // links are never born invisible.
@@ -3300,18 +5326,150 @@ window.__ModuleLoader__.load({
       twoHiddenRef.current = twoHidden
       const [linkKind, setLinkKind] = React.useState('auto')
       const [linkFrom, setLinkFrom] = React.useState(null)
+      // Grouped chain endpoint state (Grouped X-Chain / 超X链): `linkGrouped` is the 分组
+      // state button (group-building mode); `groupDraft` holds the pending group being
+      // clicked together ({digit, cells}); pressing 分组 again commits it as a chain
+      // endpoint (links to the pending source, or becomes the source when none).
+      const [linkGrouped, setLinkGrouped] = React.useState(false)
+      const [groupDraft, setGroupDraft] = React.useState(null)
       const [linksHidden, setLinksHidden] = React.useState(() => loadLinksHidden())
       const linksHiddenRef = React.useRef(linksHidden)
       linksHiddenRef.current = linksHidden
-      // 链 undo history: snapshots of {links, linkFrom} taken BEFORE each add/clear.
-      // 撤销 pops the last snapshot (so 清除 can be undone too); with no history it falls
-      // back to removing the last link (for freshly loaded cards with links) / cancelling the source.
-      const linkHistoryRef = React.useRef([])
-      const [linkUndoCount, setLinkUndoCount] = React.useState(0)
-      const [selectedCells, setSelectedCells] = React.useState([])
-      const [multiMode, setMultiMode] = React.useState(false)
+      // ALS mark tool (view-only): which notation layers are currently shown.
+      // Not persisted (new card / refresh starts visible); never enters snapshots/stateId.
+      const [alsLayers, setAlsLayers] = React.useState(() => alsAllLayers())
+      const alsNotationCount = Array.isArray(editor.als) ? editor.als.length : 0
+      // ALS builder (classic): the ALS tab is always present; with no marks it opens
+      // the builder, and the user only specifies the A/B/C cell groups. Everything
+      // else (digits, X/Y, Z, targets, eliminations) is derived by buildAlsXyWing.
+      const [alsBuild, setAlsBuild] = React.useState(null)
+      const alsBuildActive = isClassic && mode === 'als' && (alsBuild !== null || alsNotationCount === 0)
+      const alsBuildInfo = React.useMemo(() => {
+        const groups = alsBuild && alsBuild.groups ? alsBuild.groups : {}
+        const out = {}
+        for (const gid of ALS_GROUP_IDS) out[gid] = alsBuildGroupInfo(editor, groups[gid] || [])
+        return out
+      }, [editor, alsBuild])
+      const alsDraftRender = React.useMemo(() => {
+        if (!alsBuildActive) return null
+        const groups = {}
+        for (const gid of ALS_GROUP_IDS) groups[gid] = { cells: alsBuildInfo[gid].cells, valid: alsBuildInfo[gid].valid }
+        return { groups }
+      }, [alsBuildActive, alsBuildInfo])
+      React.useEffect(() => {
+        if (alsNotationCount === 0) setAlsLayers(alsAllLayers())
+        if (alsNotationCount > 0 && alsBuild) setAlsBuild(null)
+      }, [alsNotationCount, alsBuild])
+      const handleAlsToggleLayer = (layer) => {
+        if (ALS_LAYER_KEYS.indexOf(layer) < 0) return
+        setAlsLayers((prev) => {
+          const cur = normalizeAlsLayers(prev)
+          const next = Object.assign({}, cur, { [layer]: !cur[layer] })
+          // Turning off the last group/target while X/Y/Z flags stayed on leaves nothing
+          // paintable → normalize to "everything off" so the 隐藏/显示 button and the
+          // X/Y/Z/target option buttons all agree (显示 pressed, all layer chips off).
+          if (!alsMarksVisible(next)) return alsAllLayers(false)
+          return next
+        })
+      }
+      const handleAlsHideAll = () => setAlsLayers(alsAllLayers(false))
+      const handleAlsShowAll = () => setAlsLayers(alsAllLayers())
+      const emptyAlsBuild = () => ({ active: 'A', groups: { A: [], B: [], C: [] } })
+      const currentAlsBuild = () => alsBuild || emptyAlsBuild()
+      const handleAlsBuildGroup = (group) => {
+        if (ALS_GROUP_IDS.indexOf(group) < 0) return
+        const cur = currentAlsBuild()
+        setAlsBuild({ active: group, groups: { A: (cur.groups.A || []).slice(), B: (cur.groups.B || []).slice(), C: (cur.groups.C || []).slice() } })
+        setResetArmed(false)
+        const info = alsBuildGroupInfo(editorRef.current, cur.groups[group] || [])
+        showFeedback('ALS 构建：当前写入 ' + group + ' 组（' + info.count + ' 格 / ' + info.candidateCount + ' 候选' + (info.count ? (info.valid ? ' ✓ ALS' : ' ✗ 还不是 ALS') : '') + '）；点盘面空格加入/移出该组；数字键 1/2/3 切组，4 生成，5 清空，6 取消', true, Boolean(pin))
+      }
+      const handleAlsBuildCell = (cell) => {
+        if (cellIndexOf(cell) < 0) return
+        const current = editorRef.current
+        if (!current || current.values[cell] !== undefined) {
+          showFeedback('ALS 构建：已填/给定格不能加入 ALS 组（只点空格）', false, Boolean(pin))
+          return
+        }
+        const cur = currentAlsBuild()
+        const active = ALS_GROUP_IDS.indexOf(cur.active) >= 0 ? cur.active : 'A'
+        const groups = { A: (cur.groups.A || []).slice(), B: (cur.groups.B || []).slice(), C: (cur.groups.C || []).slice() }
+        const wasIn = groups[active].indexOf(cell) >= 0
+        for (const gid of ALS_GROUP_IDS) groups[gid] = groups[gid].filter((c) => c !== cell)
+        if (!wasIn) { groups[active].push(cell); groups[active].sort(cellIndexOf) }
+        setAlsBuild({ active, groups })
+        setFocused(true)
+        setLinkFrom(null)
+        setResetArmed(false)
+        focusRoot()
+        if (pin) { setPinEditing(true); clearPinFeedback() }
+        const info = alsBuildGroupInfo(current, groups[active])
+        showFeedback('ALS 构建：' + (wasIn ? '移出 ' : '加入 ') + active + ' 组 ' + cell + ' → ' + active + ' 组 ' + info.count + ' 格 / ' + info.candidateCount + ' 候选' + (info.count ? (info.valid ? ' ✓ ALS' : '（需 N+1=' + String(info.count + 1) + ' 个候选，当前还不是 ALS）') : ''), true, Boolean(pin))
+      }
+      const handleAlsBuildClear = () => {
+        const cur = currentAlsBuild()
+        setAlsBuild({ active: ALS_GROUP_IDS.indexOf(cur.active) >= 0 ? cur.active : 'A', groups: { A: [], B: [], C: [] } })
+        setResetArmed(false)
+        showFeedback('ALS 构建：已清空 A/B/C 三组选格', true, Boolean(pin))
+      }
+      const handleAlsBuildCancel = () => {
+        setAlsBuild(null)
+        setLinkFrom(null)
+        setResetArmed(false)
+        clearSelection()
+        if (mode === 'als' && alsNotationCount === 0) setMode(DEFAULT_TOOL)
+        showFeedback('已取消 ALS 构建', true, Boolean(pin))
+      }
+      const handleAlsBuildGenerate = () => {
+        const current = editorRef.current
+        if (!current) return
+        const cur = currentAlsBuild()
+        const res = buildAlsXyWing(current, cur.groups)
+        if (!res || !res.ok) {
+          showFeedback('ALS 构建失败：' + ((res && res.message) || '无法推导 X/Y/Z/目标'), false, Boolean(pin))
+          return
+        }
+        const notation = res.notation
+        const next = Object.assign({}, current, { als: [notation] })
+        const x = notation.rc[0].digit
+        const y = notation.rc[1].digit
+        const elims = alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit))
+        setLinkFrom(null)
+        setResetArmed(false)
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        commitHistory(next, '构建 ALS XY-Wing：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
+        showFeedback('已生成 ALS XY-Wing：A ' + String(notation.groups.A.cells.length) + ' 格 / B ' + String(notation.groups.B.cells.length) + ' 格 / C ' + String(notation.groups.C.cells.length) + ' 格；X=' + String(x) + '（A–C）、Y=' + String(y) + '（B–C）、Z=' + notation.z.join(',') + ' → 删 ' + elims.join('、') + (res.combos > 1 ? '；共 ' + String(res.combos) + ' 个合法 X/Y 组合，已自动选 Z 删数最多的 1 个' : '') + '；仅加注解，候选/填数未动，可用共享「撤销」回退', true, Boolean(pin))
+      }
+      // ALS 清除: removes ONLY the `als` annotation layer (A/B/C, X/Y, Z, target/ghosts);
+      // candColors/links/twoNets/fills/values/candidates stay. On classic the tab remains
+      // and switches to the builder; on chaos the tab disappears with the last notation.
+      const handleAlsClear = () => {
+        const cur = editorRef.current
+        if (!cur || !Array.isArray(cur.als) || cur.als.length === 0) return
+        const next = Object.assign({}, cur, { als: [] })
+        setLinkFrom(null)
+        setResetArmed(false)
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        commitHistory(next, '清除 ALS 标注')
+        if (mode === 'als' && !isClassic) setMode(DEFAULT_TOOL)
+        showFeedback('已清除 ALS 标注（A/B/C、X/Y、Z、目标/幽灵）；候选色/链/双色/填数未动；' + (isClassic ? 'ALS 页签已变为构建器，可直接重选 A/B/C 三组重新生成；' : '') + '可用「撤销」或「重做」还原', true, Boolean(pin))
+      }
+      const initialUiState = (() => {
+        const loadedUi = loadedDraftRef.current && loadedDraftRef.current.ui
+        if (loadedUi) return { selection: normalizeSelectedCells(loadedUi.selection), multi: Boolean(loadedUi.multi) }
+        const baseSelection = normalizeSelectedCells(base.selection)
+        // base.multi is explicit (false = 多选 off even when Ctrl selected 2+ cells).
+        const baseMulti = typeof base.multi === 'boolean' ? base.multi : baseSelection.length > 1
+        return { selection: (baseMulti || baseSelection.length > 1) ? baseSelection : [], multi: baseMulti }
+      })()
+      const [selectedCells, setSelectedCells] = React.useState(() => initialUiState.selection)
+      const [multiMode, setMultiMode] = React.useState(() => initialUiState.multi)
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
       selectedCellsRef.current = selectedCells
+      multiModeRef.current = multiMode
+      if (!selectAnchorRef.current && selectedCells.length) selectAnchorRef.current = selectedCells[selectedCells.length - 1]
       highlightDigitRef.current = highlightDigit
       const [focused, setFocused] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
@@ -3356,7 +5514,14 @@ window.__ModuleLoader__.load({
       }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
       const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
-      const edited = displayModel.state.stateId !== base.state.stateId || annotationsDirty
+      const initialPuzzleAnnotationsSig = React.useMemo(() => annotationsSignature(puzzleInitial), [puzzleInitial])
+      const puzzleInitialModel = React.useMemo(() => editorToModel(base, puzzleInitial), [base, puzzleInitial])
+      const atPuzzleInitial = displayModel.state.stateId === puzzleInitialModel.state.stateId && annotationsSignature(editor) === initialPuzzleAnnotationsSig
+      const baseAtPuzzleInitial = base.state.stateId === puzzleInitialModel.state.stateId && annotationsSignature(initial) === initialPuzzleAnnotationsSig
+      // edited: differs from the card base (已改 badge/draft), unless the board is at
+      // 题目最初 (e.g. after 重做 on a snapshot-base card) — then it is clean again.
+      const edited = !atPuzzleInitial && (displayModel.state.stateId !== base.state.stateId || annotationsDirty)
+      const canReset = !atPuzzleInitial
       // Sticky editor state: once a selection, multi-select mode or a highlight is
       // active, the toolbar must not vanish just because focus/hover left the card
       // (clicking 多选 in some browsers blurs the figure; clicking outside/typing
@@ -3364,12 +5529,13 @@ window.__ModuleLoader__.load({
       const keepEditorState = () => multiModeRef.current || selectedCellsRef.current.length > 1 || highlightDigitRef.current !== 0
       const showToolbar = alwaysShowToolbar || (!pin && (focused || hovered || multiMode || selectedCells.length > 0 || highlightDigit !== 0))
 
-      const clearSelection = () => {
+      const clearSelection = (opts) => {
+        const keepMulti = Boolean(opts && opts.keepMulti)
         selectedCellsRef.current = []
         selectAnchorRef.current = null
-        multiModeRef.current = false
+        if (!keepMulti) multiModeRef.current = false
         setSelectedCells([])
-        setMultiMode(false)
+        if (!keepMulti) setMultiMode(false)
       }
       const setSelectionState = (cells, opts) => {
         const next = Array.from(new Set((cells || []).filter((c) => typeof c === 'string' && cellIndexOf(c) >= 0)))
@@ -3381,6 +5547,19 @@ window.__ModuleLoader__.load({
         setMultiMode(multi)
         return next
       }
+      // 高亮数切换 → 多选取消: whenever the highlighted digit actually changes — no
+      // matter how (H/XY buttons, no-selection digit key, clicking a filled cell
+      // normally, filling a digit, auto-highlight, 清除/0) — cancel the multi-select
+      // boxes: if 多选 mode is on or 2+ cells are selected, clear the selection. The
+      // persistent 多选 BUTTON state itself is not changed here (only its boxes cancel);
+      // a plain single-cell selection (多选 off, 1 cell) stays selected as before.
+      const lastHighlightValueRef = React.useRef(highlightDigit)
+      React.useEffect(() => {
+        const prev = lastHighlightValueRef.current
+        lastHighlightValueRef.current = highlightDigit
+        if (prev === highlightDigit) return
+        if (multiModeRef.current || selectedCellsRef.current.length > 1) clearSelection({ keepMulti: true })
+      }, [highlightDigit])
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
         zoomRef.current = value
@@ -3390,9 +5569,14 @@ window.__ModuleLoader__.load({
       const zoomStep = (factor) => applyPinZoom((zoomRef.current || 1) * factor)
 
       React.useEffect(() => {
-        if (edited) saveDraft(base, sessionId, editor, draftScope)
+        const ui = { selection: selectedCells, multi: multiMode }
+        const uiState = persistentSelectionState(selectedCells, multiMode)
+        // If 重做 cleared a snapshot-base card to 题目最初 (base itself still carries the
+        // old progress), keep a draft of that clean state so refresh does not resurrect
+        // the base snapshot; normal cards (base already = 题目最初) clear the draft.
+        if (edited || historyRef.current.entries.length > 1 || uiState.multi || uiState.selection.length > 0 || (!baseAtPuzzleInitial && atPuzzleInitial)) saveDraft(base, sessionId, editor, draftScope, historyRef.current, ui)
         else clearDraft(base, sessionId, draftScope)
-      }, [base, sessionId, editor, edited, draftScope])
+      }, [base, sessionId, editor, edited, draftScope, historyVersion, selectedCells, multiMode, atPuzzleInitial, baseAtPuzzleInitial])
 
       // Right-sidebar live state: debounce edits + 4s heartbeat to /sudoku-board/sidebar.
       React.useEffect(() => {
@@ -3402,7 +5586,7 @@ window.__ModuleLoader__.load({
         const push = () => {
           if (cancelled) return
           let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live') } catch { return }
+          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return }
           fetch('/sudoku-board/sidebar', {
             method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
             body: JSON.stringify({ sessionId: sessionId || 'sidebar', at: Date.now(), state }),
@@ -3411,7 +5595,7 @@ window.__ModuleLoader__.load({
         timer = setTimeout(push, 180)
         const interval = setInterval(push, 4000)
         return () => { cancelled = true; clearTimeout(timer); clearInterval(interval) }
-      }, [liveSync, base, editor, displayModel, sessionId])
+      }, [liveSync, base, editor, displayModel, sessionId, selectedCells, multiMode])
 
       // 多选 is purely a selection tool for the user (mark cells to focus on): it never
       // inserts a composer quote/reference and never steals focus. Selected cells are
@@ -3431,7 +5615,7 @@ window.__ModuleLoader__.load({
           if (!root || !isLatestBoardCard(root)) return
           if (isSidebarActive()) return
           let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live') } catch { return }
+          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return }
           fetch('/sudoku-board/live', {
             method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
             body: JSON.stringify({ sessionId, state, at: Date.now() }),
@@ -3447,7 +5631,7 @@ window.__ModuleLoader__.load({
           clearInterval(interval)
           window.removeEventListener('sudoku-board:cards-changed', onCards)
         }
-      }, [sidebarMode, sessionId, base, editor, displayModel])
+      }, [sidebarMode, sessionId, base, editor, displayModel, selectedCells, multiMode])
 
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
@@ -3472,10 +5656,10 @@ window.__ModuleLoader__.load({
           try { inside = root.contains(event.target) } catch { inside = false }
           if (inside || hasClass(event.target, '[data-sb-pin]')) return
           // Focus loss / clicking outside must not kill highlight or multi-select.
-          // Keep selection + multi mode + highlight while either is active (card and
-          // pinned overlay); plain single-cell selection still clears like before,
-          // and the always-on sidebar keeps clearing on outside clicks.
-          const keep = !sidebarMode && keepEditorState()
+          // Keep selection + multi mode + highlight while either is active (card, pinned
+          // overlay and the right sidebar alike); a plain single-cell selection still
+          // clears like before. 多选/selection are persistent state, not one-shot.
+          const keep = keepEditorState()
           setFocused(false)
           setHovered(false)
           if (!keep) clearSelection()
@@ -3653,6 +5837,36 @@ window.__ModuleLoader__.load({
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
         setPinFeedback((prev) => (prev && prev.text ? { text: '', ok: true } : prev))
       }
+      // Stale local draft guard: 回退 (backtrack) / apply rewrites current-card with a new
+      // updatedAt. A draft saved before that must not resurrect the old (possibly
+      // contradictory) board after refresh — drop it and show the base card again.
+      // Fetches only when a draft was actually loaded; offline/failed fetch keeps the draft.
+      React.useEffect(() => {
+        const loaded = loadedDraftRef.current
+        if (!loaded || !loaded.savedAt || typeof fetch !== 'function') return undefined
+        let cancelled = false
+        fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
+          .then((res) => (res && res.ok ? res.json() : null))
+          .then((body) => {
+            if (cancelled || !body || !body.updatedAt) return
+            const serverAt = Date.parse(body.updatedAt) || 0
+            if (!serverAt || serverAt <= loaded.savedAt) return
+            const fresh = initial
+            historyRef.current = { entries: [{ label: '开始', state: historyStateOf(fresh), kind: 'start' }], current: 0 }
+            setHistoryExpanded(false)
+            skipAutoSingleRef.current = true
+            editorRef.current = fresh
+            setEditor(fresh)
+            setAlsBuild(null)
+            setLinkFrom(null)
+            setResetArmed(false)
+            setHistoryVersion((value) => value + 1)
+            clearDraft(base, sessionId, draftScope)
+            showFeedback('已加载服务器最新盘面（旧的本地草稿已过期，已丢弃）', true, Boolean(pin))
+          })
+          .catch(() => { /* offline: keep the local draft */ })
+        return () => { cancelled = true }
+      }, [])
       const focusRoot = () => {
         const root = rootRef.current
         if (!root) return
@@ -3691,10 +5905,9 @@ window.__ModuleLoader__.load({
         setFocused(false)
         setResetArmed(false)
         // Focus loss alone must not invalidate an active highlight or multi-select:
-        // keep selection/multi/highlight in those cases (the toolbar stays sticky).
-        // Plain single-cell selection without highlight/multi still clears on blur;
-        // the sidebar keeps its always-on editor behavior (outside click clears).
-        if (sidebarMode) { clearSelection(); return }
+        // keep selection/multi/highlight in those cases (the toolbar stays sticky) —
+        // the right sidebar follows the same rule now that 多选/selection are persistent.
+        // Plain single-cell selection without highlight/multi still clears on blur.
         if (keepEditorState()) return
         clearSelection()
       }
@@ -3709,16 +5922,22 @@ window.__ModuleLoader__.load({
         if (suppressCellClickRef.current) { suppressCellClickRef.current = false; return }
         if (pin && Date.now() - suppressClickRef.current < 320) return
         if (cellIndexOf(cell) < 0) return
+        if (alsBuildActive) { handleAlsBuildCell(cell); return }
         const native = event && typeof event === 'object' ? event : {}
         const cur = selectedCellsRef.current.slice()
         const wasMulti = multiModeRef.current
+        // Desktop Ctrl/Cmd+click and Shift+click rectangle are PURE selection gestures:
+        // they toggle membership / select a rectangle but never switch the 多选 button
+        // state (off stays off) and never switch the highlighted digit (clicking a
+        // filled cell with a modifier adds/keeps it without changing 高亮).
+        const pureModifier = Boolean(native.ctrlKey || native.metaKey || native.shiftKey)
         let next
         let anchor = selectAnchorRef.current || cell
         let multi = wasMulti
         if (native.shiftKey) {
           anchor = selectAnchorRef.current || cell
           next = rangeCells(anchor, cell).filter((c) => c !== cell).concat([cell])
-          multi = next.length > 1 || wasMulti
+          multi = wasMulti
         } else if (native.ctrlKey || native.metaKey || wasMulti) {
           if (cur.indexOf(cell) >= 0) {
             next = cur.filter((c) => c !== cell)
@@ -3735,14 +5954,25 @@ window.__ModuleLoader__.load({
             }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
-          multi = wasMulti || next.length > 1
+          // Ctrl/Cmd keeps the 多选 button state exactly as it was (off stays off, on
+          // stays on); only the multi toggle itself changes multiMode. A plain click in
+          // multi mode keeps it on.
+          multi = wasMulti
         } else { next = [cell]; anchor = cell; multi = false }
+        // Pure modifier selection must not let the auto-highlight effect switch 高亮:
+        // record the post-click signature before the selection state commits.
+        if (pureModifier) {
+          const nextLast = next.length ? next[next.length - 1] : ''
+          const nextEntry = nextLast ? displayModel.values.get(nextLast) : null
+          autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
+        }
         setSelectionState(next, { anchor, multi })
-        // Explicit digit-focus switch: clicking a filled cell (add/toggle/single) focuses
-        // its digit, exactly like clicking the matching 高亮 button. Clicking an empty cell
-        // leaves the current highlight alone (sticky), whether single or multi-select.
+        // Explicit digit-focus switch: clicking a filled cell (plain click or multi-mode
+        // toggle) focuses its digit like the matching 高亮 button. Ctrl/Cmd+click is a
+        // pure selection gesture and never switches the highlight; clicking an empty
+        // cell leaves the current highlight alone (sticky).
         const clickedEntry = displayModel.values.get(cell)
-        if (clickedEntry) setHighlightDigit(Number(clickedEntry.digit))
+        if (clickedEntry && !pureModifier) setHighlightDigit(Number(clickedEntry.digit))
         setFocused(true)
         setResetArmed(false)
         focusRoot()
@@ -3762,6 +5992,9 @@ window.__ModuleLoader__.load({
       const handleCellPointerDown = (cell, event) => {
         if (!event || (typeof event.button === 'number' && event.button !== 0)) return
         suppressCellClickRef.current = false
+        // ALS builder uses plain cell clicks to add/remove cells in the active group; skip
+        // multi-select drag / long-press machinery (the trailing click reaches selectCell).
+        if (alsBuildActive) return
         if (multiModeRef.current && !pin) {
           const pid = event.pointerId
           const sx = Number(event.clientX) || 0
@@ -3844,20 +6077,37 @@ window.__ModuleLoader__.load({
       }
 
       const changeMode = (next) => {
-        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two') return
+        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als') return
         if (isClassic && next === 'border') return
+        // Classic always has the ALS tab (builder when empty); chaos only with ALS marks.
+        if (next === 'als' && !isClassic && alsNotationCount === 0) return
         setMode(next)
         setLinkFrom(null)
+        setLinkGrouped(false)
+        setGroupDraft(null)
         setResetArmed(false)
+        if (next === 'als' && isClassic && alsNotationCount === 0) {
+          clearSelection()
+          setAlsBuild((prev) => prev || emptyAlsBuild())
+          setFocused(true)
+          focusRoot()
+        }
       }
       React.useEffect(() => {
         if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
+      // On chaos, if the ALS notation disappears while the ALS tool is active, fall back to
+      // the default tool. On classic the tab stays and becomes the builder (mode remains als).
+      React.useEffect(() => {
+        if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(DEFAULT_TOOL)
+      }, [mode, alsNotationCount, isClassic])
       const handleHighlight = (digit) => {
         const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
         if (d === 0) {
           setHighlightDigit(0)
-          clearSelection()
+          // Clearing highlight + selection does not turn 多选 mode off: 多选 is a persistent
+          // state; leave it with the multi toggle / Escape.
+          clearSelection({ keepMulti: true })
           setResetArmed(false)
           return
         }
@@ -3868,57 +6118,49 @@ window.__ModuleLoader__.load({
         if (kind === 'strong' || kind === 'weak' || kind === 'auto') setLinkKind(kind)
         setResetArmed(false)
       }
-      const pushLinkHistory = (linksBefore, sourceBefore) => {
-        const stack = linkHistoryRef.current
-        stack.push({ links: cloneLinks(linksBefore), linkFrom: sourceBefore ? { cell: sourceBefore.cell, digit: Number(sourceBefore.digit) } : null })
-        if (stack.length > 80) stack.splice(0, stack.length - 80)
-        setLinkUndoCount(stack.length)
-      }
-      // A candidate endpoint is restorable only if the cell is still empty and still has
-      // that candidate (undo after a fill/edit must not resurrect stale links).
-      const linkEndpointAlive = (end) => Boolean(end && end.cell && Number.isInteger(Number(end.digit)) && editor.values[end.cell] === undefined && Array.isArray(editor.candidates[end.cell]) && editor.candidates[end.cell].indexOf(Number(end.digit)) >= 0)
       const handleLinkClear = () => {
-        const beforeLinks = cloneLinks(editor.links)
-        if (beforeLinks.length > 0 || linkFrom) pushLinkHistory(beforeLinks, linkFrom)
-        setEditor((prev) => { if (!prev.links || prev.links.length === 0) return prev; return Object.assign({}, prev, { links: [] }) })
+        const cur = editorRef.current || editor
+        const beforeLinks = cloneLinks(cur.links)
+        const hadGroup = linkGrouped || Boolean(groupDraft)
         setLinkFrom(null)
+        setLinkGrouped(false)
+        setGroupDraft(null)
         if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
         setResetArmed(false)
-        showFeedback('已清除全部链（「撤销」可恢复）', true)
+        if (beforeLinks.length === 0) { showFeedback(hadGroup ? '已取消分组/链起点' : '已取消链起点', true); return }
+        commitHistory(Object.assign({}, cur, { links: [] }), '清除全部链')
+        showFeedback('已清除全部链（「撤销」可恢复）' + (hadGroup ? '；分组/链起点已取消' : ''), true)
       }
-      // 撤销: restore the pre-action snapshot (removes the last added link and restores the
-      // source; undoes 清除); with an empty history remove the last link; else cancel source.
+      // 链 tool 撤销 (option `link:undo` + numeric key 6): uses the SAME unified history
+      // as the shared info-row 撤销/Z. If a grouped draft/source is pending, cancel it
+      // first (no history node). Otherwise if the last effective operation is a chain
+      // edit (`链 …` / `清除全部链`), undo it (recorded as 撤销：…); then cancel a pending
+      // source; otherwise fall back to the shared undo.
       const handleLinkUndo = () => {
-        const stack = linkHistoryRef.current
-        // Undo is a link edit → make sure the result is visible.
-        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
-        if (stack.length > 0) {
-          const snap = stack.pop()
-          setLinkUndoCount(stack.length)
-          const restored = cloneLinks(snap.links).filter((link) => linkEndpointAlive(link.from) && linkEndpointAlive(link.to))
-          const src = snap.linkFrom && linkEndpointAlive(snap.linkFrom) ? { cell: snap.linkFrom.cell, digit: Number(snap.linkFrom.digit) } : null
-          setEditor((prev) => Object.assign({}, prev, { links: restored }))
-          setLinkFrom(src)
+        if (linkGrouped || groupDraft) {
+          setLinkGrouped(false)
+          setGroupDraft(null)
           setResetArmed(false)
-          showFeedback('已撤销上一步链操作（现 ' + String(restored.length) + ' 条链）', true)
+          showFeedback(groupDraft ? '已取消分组草稿（保留链起点）' : '已退出分组', true, Boolean(pin))
           return
         }
+        const stack = historyEffectiveStack(historyRef.current)
+        const top = stack[stack.length - 1]
+        const topLabel = String(top && top.label || '')
+        const topIsLink = /^链 /.test(topLabel) || topLabel === '清除全部链'
+        if (stack.length > 1 && topIsLink) { handleUndo(); return }
         if (linkFrom) {
+          const wasGroup = isGroupLinkEndpoint(linkFrom)
           setLinkFrom(null)
           setResetArmed(false)
-          showFeedback('已取消链起点', true)
+          showFeedback(wasGroup ? '已取消分组链起点' : '已取消链起点', true, Boolean(pin))
           return
         }
-        const cur = Array.isArray(editor.links) ? editor.links : []
-        if (cur.length > 0) {
-          const next = cloneLinks(cur).slice(0, -1)
-          setEditor((prev) => Object.assign({}, prev, { links: cloneLinks(prev.links).slice(0, -1) }))
-          setResetArmed(false)
-          showFeedback('已撤销最后一条链（剩 ' + String(next.length) + ' 条）', true)
-        }
+        if (stack.length > 1) { handleUndo(); return }
+        showFeedback('没有可撤销的链操作（先连链或清除链）', true, Boolean(pin))
       }
       // 隐藏/显示全部链: view-only — links stay in the editor/snapshot (not part of stateId),
-      // rendering simply omits lines + source ring. Hiding also clears the pending source.
+      // rendering simply omits lines + source ring. Hiding also clears pending source/draft.
       const handleLinkHideToggle = () => {
         const next = !linksHiddenRef.current
         linksHiddenRef.current = next
@@ -3927,15 +6169,78 @@ window.__ModuleLoader__.load({
         if (next) {
           const count = Array.isArray(editor.links) ? editor.links.length : 0
           setLinkFrom(null)
+          setLinkGrouped(false)
+          setGroupDraft(null)
           showFeedback('已隐藏全部链（' + String(count) + ' 条；数据保留，点「显示」恢复）', true)
         } else {
           showFeedback('已显示全部链', true)
         }
         setResetArmed(false)
       }
+      // 分组 state button (Grouped X-Chain / 超X链): toggles group-building mode. While ON,
+      // clicking same-digit candidate glyphs toggles them in the pending group draft;
+      // pressing 分组 again with 2+ members commits the draft as one chain endpoint:
+      //   - no pending source → it becomes the source (then click a candidate / build a group)
+      //   - a source exists → adds a grouped link source→group (single↔group / group↔group)
+      // Pressing 分组 with an empty/1-cell draft exits grouped mode (and discards the draft).
+      const handleLinkGroupedToggle = () => {
+        setResetArmed(false)
+        if (!linkGrouped) {
+          setLinkGrouped(true)
+          setGroupDraft(null)
+          showFeedback('分组：点同数字候选加入/移出分组（至少 2 个），再点「分组」提交为链端点（可 单↔组 / 组↔组；数字键 7；Escape 取消）', true, Boolean(pin))
+          return
+        }
+        const draft = groupDraft
+        if (!draft || draft.cells.length < 2) {
+          setLinkGrouped(false)
+          setGroupDraft(null)
+          showFeedback(draft && draft.cells.length === 1 ? '分组至少需要 2 个同数字候选；已退出分组' : '已退出分组', true, Boolean(pin))
+          return
+        }
+        const groupEnd = normalizeLinkEndpoint({ cells: draft.cells, digit: draft.digit })
+        if (!groupEnd || !linkEndpointAlive(editor, groupEnd)) {
+          setLinkGrouped(false)
+          setGroupDraft(null)
+          showFeedback('分组候选已失效（候选被删或格已填）；已退出分组', false, Boolean(pin))
+          return
+        }
+        const groupLabel = linkEndpointLabel(groupEnd)
+        let from = linkFrom
+        if (from && !linkEndpointAlive(editor, from)) { from = null; setLinkFrom(null) }
+        if (from && linkSameEndpoint(from, groupEnd)) {
+          setLinkFrom(null)
+          setLinkGrouped(false)
+          setGroupDraft(null)
+          showFeedback('已取消分组链起点 ' + groupLabel, true, Boolean(pin))
+          return
+        }
+        if (!from) {
+          setLinkFrom(groupEnd)
+          setLinkGrouped(false)
+          setGroupDraft(null)
+          showFeedback('分组起点 ' + groupLabel + '（' + String(groupEnd.cells.length) + ' 个同数字候选）；再点候选连链，或再点「分组」建另一组做组↔组', true, Boolean(pin))
+          return
+        }
+        const relation = linkRelation(base, editor, from, groupEnd)
+        if (relation.error) {
+          showFeedback('不能连链：' + relation.error + '；分组草稿保留，可调整后再点「分组」提交', false, Boolean(pin))
+          return
+        }
+        const result = addEditorLink(editor, base, from, groupEnd, linkKind)
+        if (result.error) { showFeedback(result.error, false, Boolean(pin)); return }
+        const fromLabel = linkEndpointLabel(from)
+        commitHistory(result.editor, '链 ' + (result.kind === 'strong' ? '强' : '弱') + ' ' + fromLabel + ' — ' + groupLabel)
+        setLinkFrom(groupEnd)
+        setLinkGrouped(false)
+        setGroupDraft(null)
+        const kindLabel = linkKind === 'auto' ? '自动判为' : '手动'
+        showFeedback((result.kind === 'strong' ? '强链' : '弱链') + ' ' + fromLabel + ' — ' + groupLabel + '（' + kindLabel + '；继续点候选可延长，或再点「分组」建下一组）', true, Boolean(pin))
+      }
       // 链 tool: click candidate glyphs (not cells). First click sets the source;
       // clicking another candidate adds strong/weak link (auto or explicit) and
       // advances the source; clicking unrelated candidates moves the source there.
+      // While the 分组 button is ON, candidate clicks build/toggle a group draft instead.
       const handleLinkCandidate = (cell, digit, pushPin) => {
         const note = (text, ok) => showFeedback(text, ok, pushPin)
         const d = Number(digit)
@@ -3943,6 +6248,29 @@ window.__ModuleLoader__.load({
         if (editor.values[cell] !== undefined || (editor.candidates[cell] || []).indexOf(d) < 0) { note(cell + ' 没有候选 ' + String(d), false); return }
         // Editing links while hidden auto-shows them (you're about to see a new chain).
         if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
+        if (linkGrouped) {
+          if (!groupDraft) {
+            setGroupDraft({ digit: d, cells: [cell] })
+            note('分组：已选 ' + cell + ':' + String(d) + '（点同数字候选加入/移出；至少 2 个后点「分组」提交为链端点）', true)
+            return
+          }
+          if (groupDraft.digit !== d) {
+            note('分组需同一数字：当前分组是 ' + String(groupDraft.digit) + '，' + cell + ':' + String(d) + ' 未加入；先点「分组」提交/取消', false)
+            return
+          }
+          const has = groupDraft.cells.indexOf(cell) >= 0
+          const cells = has ? groupDraft.cells.filter((c) => c !== cell) : groupDraft.cells.concat([cell]).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+          if (!cells.length) {
+            setGroupDraft(null)
+            note('已清空分组草稿；继续点候选开始新分组，或再点「分组」退出', true)
+            return
+          }
+          setGroupDraft({ digit: d, cells })
+          note(has
+            ? '已从分组移出 ' + cell + ':' + String(d) + '（当前 ' + String(cells.length) + ' 个）'
+            : '分组 +' + cell + ':' + String(d) + '（当前 ' + String(cells.length) + ' 个' + (cells.length >= 2 ? '；再点「分组」提交为链端点' : '；至少 2 个同数字候选') + '）', true)
+          return
+        }
         const end = { cell, digit: d }
         const from = linkFrom
         if (!from) {
@@ -3950,11 +6278,15 @@ window.__ModuleLoader__.load({
           note('链起点 ' + cell + ':' + String(d) + '；再点第二个候选', true)
           return
         }
-        if (from.cell === cell && from.digit === d) {
+        const fromIsGroup = isGroupLinkEndpoint(from)
+        if (fromIsGroup ? (Number(from.digit) === d && from.cells.indexOf(cell) >= 0) : (from.cell === cell && Number(from.digit) === d)) {
           setLinkFrom(null)
-          note('已取消链起点', true)
+          note(fromIsGroup ? '已取消分组链起点' : '已取消链起点', true)
           return
         }
+        if (!linkEndpointAlive(editor, from)) { setLinkFrom(end); note('原链起点已失效；已把起点改到 ' + cell + ':' + String(d), true); return }
+        const fromLabel = linkEndpointLabel(from)
+        const endLabel = cell + ':' + String(d)
         const relation = linkRelation(base, editor, from, end)
         if (relation.error) {
           setLinkFrom(end)
@@ -3963,11 +6295,50 @@ window.__ModuleLoader__.load({
         }
         const result = addEditorLink(editor, base, from, end, linkKind)
         if (result.error) { note(result.error, false); return }
-        pushLinkHistory(editor.links, from)
-        setEditor(result.editor)
+        commitHistory(result.editor, '链 ' + (result.kind === 'strong' ? '强' : '弱') + ' ' + fromLabel + ' — ' + endLabel)
         setLinkFrom(end)
         const kindLabel = linkKind === 'auto' ? '自动判为' : '手动'
-        note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + from.cell + ':' + String(from.digit) + ' — ' + cell + ':' + String(d) + '（' + kindLabel + '；继续点候选可延长）', true)
+        note((result.kind === 'strong' ? '强链' : '弱链') + ' ' + fromLabel + ' — ' + endLabel + '（' + kindLabel + '；继续点候选可延长）', true)
+      }
+      const handleFillAllCandidates = () => {
+        const cur = editorRef.current
+        const res = autoCandidatesEditor(cur)
+        if (!res.changed) {
+          showFeedback('全标候选：当前每个空格的合法候选都已填好，无需改动' + (res.deadCells ? '（另有 ' + String(res.deadCells) + ' 个空格无合法候选）' : ''), true, Boolean(pin))
+          return
+        }
+        setLinkFrom(null)
+        setResetArmed(false)
+        commitHistory(res.editor, '全标候选')
+        const peerNote = isClassic ? '同行/列/宫' : '同行/列/同色组'
+        showFeedback('已全标候选：' + String(res.candidateCells) + ' 格 / ' + String(res.candidateDigits) + ' 个候选（已排除' + peerNote + '已填数字；覆盖原有候选）' + (res.deadCells ? '；' + String(res.deadCells) + ' 个空格无合法候选' : '') + '；可撤销', true, Boolean(pin))
+      }
+      const handleAutoSingleToggle = () => {
+        if (autoSingle) {
+          setAutoSingle(false)
+          showFeedback('已关闭自动1：不再自动填入单候选格与区块唯一位置（同宫/行/列只剩 1 格可填的数字）', true, Boolean(pin))
+          return
+        }
+        const plan = autoSinglePlan(editorRef.current)
+        skipAutoSingleRef.current = false
+        setAutoSingle(true)
+        setResetArmed(false)
+        if (plan.filled.length) {
+          commitHistory(plan.editor, '自动1：填入 ' + autoSingleMessage(plan.filled, plan.skipped))
+          showFeedback('自动1 已开启：填入 ' + autoSingleMessage(plan.filled, plan.skipped), true, Boolean(pin))
+        } else {
+          showFeedback('自动1 已开启：当前没有可自动填入的格（没有只剩 1 个候选的格，也没有同宫/行/列只剩 1 个位置可填的数字）' + (plan.skipped.length ? '（跳过 ' + String(plan.skipped.length) + ' 个与已填数字冲突的旧候选）' : '') + '；之后出现会自动填入', true, Boolean(pin))
+        }
+      }
+      const handleCandidateDeleteOnlyToggle = () => {
+        const next = !candidateDeleteOnlyRef.current
+        candidateDeleteOnlyRef.current = next
+        setCandidateDeleteOnly(next)
+        saveCandidateDeleteOnly(next)
+        setResetArmed(false)
+        showFeedback(next
+          ? '只删候选已开启：1–9 只删除已有候选、不会新增；全标可补全；清空只清候选、不动填数；未选格时 1–9 仍为高亮'
+          : '已关闭只删候选：1–9 恢复为切换候选（可加可删）', true, Boolean(pin))
       }
       const handleCandBrush = (name) => {
         if (typeof name === 'string' && name !== '') setCandBrush(name)
@@ -4012,19 +6383,18 @@ window.__ModuleLoader__.load({
         let removed = 0
         for (const cell of Object.keys(cur)) for (const d of Object.keys(cur[cell])) if (cur[cell][d] !== 'white') removed += 1
         if (removed === 0) return
-        setEditor((prev) => {
-          const next = cloneCandColors(prev.candColors)
-          let n = 0
-          for (const cell of Object.keys(next)) {
-            for (const d of Object.keys(next[cell])) {
-              if (next[cell][d] !== 'white') { delete next[cell][d]; n += 1 }
-            }
-            if (Object.keys(next[cell]).length === 0) delete next[cell]
+        const curEd = editorRef.current || editor
+        const nextColors = cloneCandColors(curEd.candColors)
+        let n = 0
+        for (const cell of Object.keys(nextColors)) {
+          for (const d of Object.keys(nextColors[cell])) {
+            if (nextColors[cell][d] !== 'white') { delete nextColors[cell][d]; n += 1 }
           }
-          if (n === 0) return prev
-          return Object.assign({}, prev, { candColors: next })
-        })
+          if (Object.keys(nextColors[cell]).length === 0) delete nextColors[cell]
+        }
+        if (n === 0) return
         setResetArmed(false)
+        commitHistory(Object.assign({}, curEd, { candColors: nextColors }), '清除候选色')
         showFeedback('已清除 ' + String(removed) + ' 个候选色（双值白框与双色网保留）', true)
       }
       // 双值 quick toggle (next to 多选, any mode, key B): colour every current bi-local candidate 'white' (white background
@@ -4033,29 +6403,27 @@ window.__ModuleLoader__.load({
       // clears every candidate colour including white.
       const handleBiLocalColor = () => {
         setResetArmed(false)
-        const whiteCount = countCandColorName(editor.candColors, 'white')
+        const curEd = editorRef.current || editor
+        const whiteCount = countCandColorName(curEd.candColors, 'white')
         if (biLocalAuto || whiteCount > 0) {
           setBiLocalAuto(false)
           saveBiLocalAuto(false)
-          setEditor((prev) => {
-            const next = cloneCandColors(prev.candColors)
-            let removed = 0
-            for (const cell of Object.keys(next)) {
-              for (const d of Object.keys(next[cell])) if (next[cell][d] === 'white') { delete next[cell][d]; removed += 1 }
-              if (Object.keys(next[cell]).length === 0) delete next[cell]
-            }
-            if (removed === 0) return prev
-            return Object.assign({}, prev, { candColors: next })
-          })
+          const nextColors = cloneCandColors(curEd.candColors)
+          let removed = 0
+          for (const cell of Object.keys(nextColors)) {
+            for (const d of Object.keys(nextColors[cell])) if (nextColors[cell][d] === 'white') { delete nextColors[cell][d]; removed += 1 }
+            if (Object.keys(nextColors[cell]).length === 0) delete nextColors[cell]
+          }
+          if (removed > 0) commitHistory(Object.assign({}, curEd, { candColors: nextColors }), '双值：关闭白框')
           showFeedback('已取消双值格白框并关闭自动跟随（移除 ' + String(whiteCount) + ' 个 white；其它候选色保留）', true, Boolean(pin))
           return
         }
         // Enable auto-follow and sync immediately.
         setBiLocalAuto(true)
         saveBiLocalAuto(true)
-        const plan = biLocalWhitePlan(displayModel, editor.candColors)
-        const next = syncBiLocalWhites(editor, displayModel)
-        if (next !== editor) setEditor(next)
+        const plan = biLocalWhitePlan(displayModel, curEd.candColors)
+        const next = syncBiLocalWhites(curEd, displayModel)
+        if (next !== curEd) commitHistory(next, '双值：加白框（自动跟随）')
         if (!plan.keys.length) {
           showFeedback('已开启双值格自动白框；当前没有双值格（同一数字在行/列/宫恰好 2 格候选；候选变化会自动跟随；再点双值关闭）', true, Boolean(pin))
           return
@@ -4081,7 +6449,7 @@ window.__ModuleLoader__.load({
         if (existing === start) {
           const next = Object.assign({}, nets)
           delete next[preset.id]
-          setEditor(Object.assign({}, editor, { twoNets: next }))
+          commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：取消起点 ' + start)
           setResetArmed(false)
           note('已取消「' + preset.label + '」双色网（起点 ' + start + ' 已移除）；其它颜色对保留', true)
           return
@@ -4102,7 +6470,7 @@ window.__ModuleLoader__.load({
           }
         }
         next[preset.id] = start
-        setEditor(Object.assign({}, editor, { twoNets: next }))
+        commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：起点 ' + start + '（' + preset.label + '）')
         if (twoHiddenRef.current.indexOf(preset.id) >= 0) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
         setResetArmed(false)
         let aCount = 0
@@ -4128,8 +6496,8 @@ window.__ModuleLoader__.load({
         const before = candColorAt(editor.candColors, cell, d)
         const next = withCandColor(editor, cell, d, candBrush)
         if (next === editor) return
-        setEditor(next)
         setResetArmed(false)
+        commitHistory(next, before === candBrush ? '候选色：清除 ' + cell + ':' + String(d) : '候选色 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色')
         showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true, Boolean(pin))
       }
       const handleMultiToggle = () => {
@@ -4142,18 +6510,126 @@ window.__ModuleLoader__.load({
           ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动可框选一片；Escape 退出')
           : '已退出多选（保留当前选区）', true, pinMode)
       }
+      // Timeline semantics (2026-12-23, user request): clicking an earlier timeline block
+      // is a NON-destructive jump — it restores that state, and every later entry stays in
+      // the timeline as a dimmed/gray "future" step that can be clicked to move forward
+      // again (nothing is deleted by merely looking back). A NEW operation (edit or
+      // recorded 撤销) performed while future steps exist discards that future branch
+      // (standard branch truncation). The 撤销 button is a RECORDED undo — it appends a
+      // `撤销：<operation>` node (kind undo) to the timeline, keeping the attempted operation
+      // (including failed/contradictory trials) as part of the solving record; it only
+      // replays the active path up to the current pointer. historyUndoTarget replays that
+      // active stack (edits push, undo nodes pop) so repeated 撤销 walks further back and
+      // 撤销 ×N groups cleanly.
+      const applyHistoryState = (next) => {
+        skipAutoSingleRef.current = true
+        editorRef.current = next
+        setEditor(next)
+        if (next.als && next.als.length) setAlsBuild(null)
+        setLinkFrom(null)
+        setLinkGrouped(false)
+        setGroupDraft(null)
+        setResetArmed(false)
+      }
+      const restoreHistory = (index) => {
+        const h = historyRef.current
+        const i = Number(index)
+        if (!Number.isInteger(i) || i < 0 || i >= h.entries.length) return
+        const label = i === 0 ? '开始' : String(h.entries[i].label)
+        if (i === h.current) {
+          showFeedback('当前节点：' + label + (h.entries.length - 1 > i ? '（后面还有灰色后续步骤，可点它们前进；点更早节点回退）' : '（点更早节点回退；撤销按钮会记录一条撤销）'), true, Boolean(pin))
+          return
+        }
+        const forward = i > h.current
+        const later = h.entries.length - 1 - i
+        h.current = i
+        applyHistoryState(historyCloneState(h.entries[i].state))
+        setHistoryVersion((v) => v + 1)
+        if (forward) showFeedback('已前进到：' + label + '（恢复保留的后续步骤' + (later > 0 ? '，后面还有 ' + String(later) + ' 步灰色' : '') + '）', true, Boolean(pin))
+        else showFeedback((i === 0 ? '已回到「开始」' : '已回到：' + label) + '（后面 ' + String(later) + ' 个历史节点保留为灰色，可点灰色节点前进；新操作会丢弃后面的节点）', true, Boolean(pin))
+      }
+      const handleUndo = () => {
+        const h = historyRef.current
+        const target = historyUndoTarget(h)
+        if (!target) { showFeedback('已经在时间轴起点，没有可撤销的操作', true, Boolean(pin)); return }
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
+        if (droppedFuture > 0) h.entries = h.entries.slice(0, h.current + 1)
+        h.entries.push({ label: '撤销：' + target.undoneLabel, state: historyCloneState(target.state), kind: 'undo', of: target.undoneLabel })
+        while (h.entries.length > HISTORY_MAX + 1) h.entries.shift()
+        h.current = h.entries.length - 1
+        applyHistoryState(historyCloneState(target.state))
+        setHistoryVersion((v) => v + 1)
+        showFeedback('已撤销：' + target.undoneLabel + '（已记入时间轴' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true, Boolean(pin))
+      }
+      const actionLabel = (action, cells) => {
+        const one = cells.length === 1
+        const cellName = one ? cells[0] : '多格×' + cells.length
+        if (action.type === 'fill') return one ? '填 ' + cells[0] + '=' + action.digit : '填 ' + action.digit + '（' + cells.length + ' 格）'
+        if (action.type === 'clearValue') return '清除 ' + cellName
+        if (action.type === 'candidate') {
+          const d = Number(action.digit)
+          if (action.removeOnly) {
+            // 只删候选: count the cells that actually had the candidate removed, so a
+            // mixed selection logs `候选 −3 多格×2` rather than the whole selection size.
+            const hit = cells.filter((c) => !(c in (editorRef.current.values || {})) && (editorRef.current.candidates[c] || []).indexOf(d) >= 0)
+            if (!hit.length) return ''
+            return '候选 −' + action.digit + ' ' + (hit.length === 1 ? hit[0] : '多格×' + hit.length)
+          }
+          const on = cells.filter((c) => (editorRef.current.candidates[c] || []).indexOf(d) < 0).length
+          return '候选 ' + (on ? '+' : '−') + action.digit + ' ' + cellName
+        }
+        if (action.type === 'clearCandidates') {
+          if (action.candidatesOnly) {
+            const hit = cells.filter((c) => Array.isArray(editorRef.current.candidates[c]) && editorRef.current.candidates[c].length > 0)
+            if (!hit.length) return ''
+            return '清空候选 ' + (hit.length === 1 ? hit[0] : '多格×' + hit.length)
+          }
+          return '清空候选 ' + cellName
+        }
+        if (action.type === 'color') {
+          if (!action.label) return '无色 ' + cellName
+          const opt = (base.colorOptions || []).find((o) => o.key === action.label)
+          return '着色 ' + cellName + ' ' + ((opt && (CAND_COLOR_CN[opt.name] || opt.name)) || action.label)
+        }
+        if (action.type === 'border') {
+          const sideName = { up: '上', right: '右', down: '下', left: '左' }[action.side] || action.side
+          return '边界 ' + sideName + ' ' + cellName
+        }
+        return '修改'
+      }
       const runAction = (action) => {
         const all = selectedCellsRef.current.slice()
         // Classic givens are locked for digits/candidates, but 着色 is a free annotation and may paint any cell.
         const cells = isClassic && action.type !== 'color' ? all.filter((cell) => !isGivenCell(cell)) : all
         if (!cells.length) return
+        const cur = editorRef.current
+        const next = pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), cur))
+        if (next === cur) return
         setLinkFrom(null)
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) setHighlightDigit(filledDigit)
         }
-        setEditor((prev) => pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), prev)))
         setResetArmed(false)
+        commitHistory(next, actionLabel(action, cells))
+      }
+      const handleAssumptionAction = (action) => {
+        // Legacy-only path retained for old snapshots; 填数 no longer creates 假设 trials.
+        const cur = editorRef.current
+        const payload = Object.assign({}, action)
+        if (action.type === 'assumeFill' || action.type === 'assumeClear') {
+          const sel = selectedCellsRef.current
+          const cell = sel.length ? sel[sel.length - 1] : ''
+          if (!cell) { showFeedback('请先选一格，再按 1–9', false, Boolean(pin)); return }
+          payload.cell = cell
+        }
+        const res = applyAssumptionAction(cur, payload)
+        if (!res.changed) { showFeedback(res.message, res.ok, Boolean(pin)); if (res.ok) setResetArmed(false); return }
+        commitHistory(res.editor, res.message)
+        setLinkFrom(null)
+        const d = Number(action.digit)
+        if (action.type === 'assumeFill' && Number.isInteger(d) && d >= 1 && d <= 9) setHighlightDigit(d)
+        showFeedback(res.message, res.ok, Boolean(pin))
       }
 
       // Keyboard parity: Q/W/E/R switch tools; 1–9 act like clicking the current
@@ -4170,11 +6646,18 @@ window.__ModuleLoader__.load({
         }
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
-        if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || multiModeRef.current)) {
+        if (key === 'Escape' && mode === 'als' && alsBuildActive) {
+          handleAlsBuildCancel()
+          if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
+          return
+        }
+        if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || linkGrouped || groupDraft || multiModeRef.current)) {
           // Escape exits selection/multi (explicit), but keeps the sticky highlight;
           // use 0 / 清除 (or re-click the active highlight button) to clear it.
           clearSelection()
           setLinkFrom(null)
+          setLinkGrouped(false)
+          setGroupDraft(null)
           if (pin) setPinEditing(false)
           setResetArmed(false)
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
@@ -4182,8 +6665,10 @@ window.__ModuleLoader__.load({
         }
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
-        if (modeKey && !(isClassic && modeKey === 'border')) { changeMode(modeKey); kill(event); return }
+        if (modeKey && !(isClassic && modeKey === 'border') && !(modeKey === 'als' && !isClassic && alsNotationCount === 0)) { changeMode(modeKey); kill(event); return }
         if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
+        if (key.toLowerCase() === 'n') { handleAutoSingleToggle(); kill(event); return }
+        if (key.toLowerCase() === 'z') { handleUndo(); kill(event); return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
@@ -4192,12 +6677,56 @@ window.__ModuleLoader__.load({
           if (clearKey) { handleHighlight(0); kill(event); return }
           return
         }
+        // Numeric keys fire the internal option buttons of every tool (1–9 = button
+        // order; 0/Backspace/Delete = 清除/无色 where the tool has one). Disabled
+        // buttons stay disabled (e.g. 链 隐藏 with 0 links, 撤销 without history).
         if (mode === 'link') {
-          if (clearKey) { handleLinkClear(); kill(event); return }
+          const cmd = toolNumericCommand('link', key)
+          if (cmd) {
+            if (cmd.type === 'link-kind') { handleLinkKind(cmd.kind); kill(event) }
+            else if (cmd.type === 'link-hide') { if (linksHiddenRef.current || (Array.isArray(editor.links) && editor.links.length > 0)) { handleLinkHideToggle(); kill(event) } }
+            else if (cmd.type === 'link-clear') { if ((Array.isArray(editor.links) && editor.links.length > 0) || linkFrom) { handleLinkClear(); kill(event) } }
+            else if (cmd.type === 'link-undo') { if (linkFrom || linkGrouped || groupDraft || historyCanUndo(historyRef.current)) { handleLinkUndo(); kill(event) } }
+            else if (cmd.type === 'link-grouped') { handleLinkGroupedToggle(); kill(event) }
+          }
           return
         }
-        if (mode === 'two') return // no 清除 in 双色: toggle a net via its colour pair or cancel its start candidate
-        if (mode === 'candcolor') return
+        if (mode === 'two') {
+          // no 清除 in 双色: toggle a net via its colour pair or cancel its start candidate
+          const cmd = toolNumericCommand('two', key)
+          const preset = cmd && cmd.type === 'two-pair' ? TWO_COLOR_PRESETS[cmd.index] : null
+          if (preset) { handleTwoPair(preset.id); kill(event) }
+          return
+        }
+        if (mode === 'candcolor') {
+          const cmd = toolNumericCommand('candcolor', key)
+          if (cmd && cmd.type === 'candcolor-pick') {
+            const entry = base.colorOptions[cmd.index]
+            if (entry) { handleCandBrush(entry.name); kill(event) }
+          } else if (cmd && cmd.type === 'candcolor-clear') { handleCandColorClear(); kill(event) }
+          return
+        }
+        if (mode === 'als') {
+          if (alsBuildActive || alsNotationCount === 0) {
+            // Builder keys: 1/2/3 group, 4 生成, 5/0 清空, 6 取消.
+            const bcmd = alsBuildCommand(key)
+            if (bcmd) {
+              if (bcmd.type === 'als-build-group') handleAlsBuildGroup(bcmd.group)
+              else if (bcmd.type === 'als-build-generate') { if (ALS_GROUP_IDS.every((gid) => alsBuildInfo[gid].count > 0)) handleAlsBuildGenerate() }
+              else if (bcmd.type === 'als-build-clear') handleAlsBuildClear()
+              else if (bcmd.type === 'als-build-cancel') handleAlsBuildCancel()
+              kill(event)
+            }
+            return
+          }
+          const cmd = toolNumericCommand('als', key)
+          if (cmd && cmd.type === 'als-layer') {
+            if (cmd.action === 'hide') { if (!alsMarksVisible(alsLayers)) handleAlsShowAll(); else handleAlsHideAll() }
+            else handleAlsToggleLayer(cmd.action)
+            kill(event)
+          } else if (cmd && cmd.type === 'als-clear') { handleAlsClear(); kill(event) }
+          return
+        }
         if (!selected) {
           // No cell selected → 1–9 in 填数/候选 trigger/toggle 高亮 for that digit (same shared
           // highlight as the 高亮 tab; no board edit). Pressing the same digit again clears it.
@@ -4211,8 +6740,22 @@ window.__ModuleLoader__.load({
         let handled = false
         if (mode === 'digit' && digit) { runAction({ type: 'fill', digit }); handled = true }
         else if (mode === 'digit' && clearKey && anyValue) { runAction({ type: 'clearValue' }); handled = true }
-        else if (mode === 'candidate' && digit) { runAction({ type: 'candidate', digit }); handled = true }
-        else if (mode === 'candidate' && clearKey && (anyValue || anyCands)) { runAction({ type: 'clearCandidates' }); handled = true }
+        else if (mode === 'candidate' && digit) { runAction(Object.assign({ type: 'candidate', digit }, candidateDeleteOnlyRef.current ? { removeOnly: true } : {})); handled = true }
+        else if (mode === 'candidate' && clearKey && (anyValue || anyCands)) {
+          if (candidateDeleteOnlyRef.current) { if (anyCands) runAction({ type: 'clearCandidates', candidatesOnly: true }) }
+          else runAction({ type: 'clearCandidates' })
+          handled = true
+        }
+        else if (mode === 'color') {
+          const cmd = toolNumericCommand('color', key)
+          if (cmd && cmd.type === 'color') {
+            const entry = base.colorOptions[cmd.index]
+            if (entry) { runAction({ type: 'color', label: entry.key }); handled = true }
+          } else if (cmd && cmd.type === 'color-clear') { runAction({ type: 'color', label: '' }); handled = true }
+        } else if (mode === 'border') {
+          const cmd = toolNumericCommand('border', key)
+          if (cmd && cmd.type === 'border') { runAction({ type: 'border', side: cmd.side }); handled = true }
+        }
         if (handled) kill(event)
       }
       React.useEffect(() => {
@@ -4223,24 +6766,35 @@ window.__ModuleLoader__.load({
       }, [])
 
       const handleReset = () => {
-        if (!edited && !resetArmed) return
+        if (!canReset && !resetArmed) return
         if (resetArmed) {
           if (resetTimer.current) clearTimeout(resetTimer.current)
           setResetArmed(false)
           setBiLocalAuto(false)
           saveBiLocalAuto(false)
-          setEditor(initial)
+          setAutoSingle(false)
+          historyRef.current = { entries: [{ label: '开始', state: historyStateOf(puzzleInitial), kind: 'start' }], current: 0 }
+          setHistoryVersion((v) => v + 1)
+          setHistoryExpanded(false)
+          editorRef.current = puzzleInitial
+          setEditor(puzzleInitial)
+          skipAutoSingleRef.current = true
           setLinkFrom(null)
-          linkHistoryRef.current = []
-          setLinkUndoCount(0)
+          setLinkGrouped(false)
+          setGroupDraft(null)
           if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
+          setAlsLayers(alsAllLayers())
+          setAlsBuild(null)
           clearSelection()
+          setHighlightDigit(0)
+          updateTwoHidden([])
           setPinEditing(false)
           clearDraft(base, sessionId, draftScope)
-          showFeedback('已恢复卡片原始盘面', true)
+          showFeedback('已重做：已恢复到题目最初盘面（本次填数/候选/标注与时间轴已清空）', true)
           return
         }
         setResetArmed(true)
+        showFeedback('再点一次「重做」确认：将清空本次所有填数/候选/标注与时间轴，恢复到题目最初盘面', true)
         if (resetTimer.current) clearTimeout(resetTimer.current)
         resetTimer.current = setTimeout(() => setResetArmed(false), 2500)
       }
@@ -4250,11 +6804,26 @@ window.__ModuleLoader__.load({
         const fromPin = source === 'pin'
         const notify = (text, ok) => showFeedback(text, ok, fromPin)
         setBusy(purpose)
+        // 记录/分析/提示 = 存档 + 同步当前盘 (2026-12-23): the Host rewrites current-card
+        // + sidebar/live mirrors from every tag-button snapshot so other devices follow.
+        // When clicked from the sidebar itself, ignore the next current-card updatedAt
+        // change caused by our own tag so the local timeline/history is not remounted
+        // away; other sidebars and chat-card tags adopt normally. See SidebarBoard's
+        // onTagSyncStart/Cancel.
+        const syncsCurrent = Boolean(PURPOSES[purpose])
+        let selfSyncPending = false
+        if (syncsCurrent && sidebarMode && typeof props.onTagSyncStart === 'function') {
+          try { props.onTagSyncStart(); selfSyncPending = true } catch { selfSyncPending = false }
+        }
         try {
           const tagCells = selectionCellsForTag(selectedCellsRef.current)
-          const snapshot = makeSnapshot(base, editor, displayModel, purpose)
+          const snapshot = makeSnapshot(base, editor, displayModel, purpose, historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current })
           if (tagCells.length > 0) snapshot.selection = tagCells
-          await saveSnapshotPayload({ purpose, stateId: snapshot.stateId, snapshot })
+          const saved = await saveSnapshotPayload(Object.assign({ purpose, stateId: snapshot.stateId, snapshot }, sessionId ? { sessionId } : {}))
+          if (selfSyncPending && (!saved || saved.synced !== true)) {
+            try { if (typeof props.onTagSyncCancel === 'function') props.onTagSyncCancel() } catch { /* ignore */ }
+            selfSyncPending = false
+          }
           const info = PURPOSES[purpose]
           const ref = tagRefWithCells(snapshot.ref, tagCells)
           const payload = {
@@ -4273,9 +6842,11 @@ window.__ModuleLoader__.load({
               if (span !== undefined && span !== null) { fallback = props.inputActions.insertText(ref + ' ', span) === true; ok = fallback }
             } catch { fallback = false; ok = false }
           }
-          if (ok) notify(fallback ? '已插入纯文本 tag ✓' : '已插入「' + info.label + '」tag ✓', true)
-          else notify('插入失败：' + (result && result.error ? String(result.error) : '输入框未就绪') + '（快照已保存）', false)
+          const syncNote = syncsCurrent ? ' · 已同步当前盘（其他设备侧栏会自动跟随）' : ''
+          if (ok) notify((fallback ? '已插入纯文本 tag ✓' : '已插入「' + info.label + '」tag ✓') + syncNote, true)
+          else notify('插入失败：' + (result && result.error ? String(result.error) : '输入框未就绪') + '（快照已保存）' + syncNote, false)
         } catch (error) {
+          if (selfSyncPending) { try { if (typeof props.onTagSyncCancel === 'function') props.onTagSyncCancel() } catch { /* ignore */ } }
           notify('快照保存失败：' + (error && error.message ? error.message : String(error)) + '（tag 未插入）', false)
         } finally { setBusy('') }
       }
@@ -4381,12 +6952,15 @@ window.__ModuleLoader__.load({
       const candWhiteCount = countCandColorName(editor.candColors, 'white')
       const candClearableCount = Math.max(0, countCandColors(editor.candColors) - candWhiteCount)
       const visibleLinks = linksHidden ? [] : editor.links
-      const linkCanUndo = linkUndoCount > 0 || (Array.isArray(editor.links) && editor.links.length > 0) || Boolean(linkFrom)
+      // 链 tool 撤销 availability: pending source (cancel) or any unified-history step
+      // (chain edit undo / restore after 清除); rendered reactively via historyVersion.
+      const linkCanUndo = Boolean(linkFrom || linkGrouped || groupDraft) || historyCanUndo(historyRef.current)
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom,
+        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
+        alsLayers, assumeView, alsDraft: alsDraftRender,
         onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
-        touchAction: multiMode ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linksHidden, linkFrom, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark])
+        touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
+      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linksHidden, linkFrom, linkKind, linkGrouped, groupDraft, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark, alsLayers, assumeView, alsDraftRender, alsBuildActive])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
@@ -4395,19 +6969,81 @@ window.__ModuleLoader__.load({
       const twoResolved = resolveTwoColorLayers(displayModel, editor.twoNets, editor.candColors)
       const twoVisibleResolved = twoHidden.length ? resolveTwoColorLayers(displayModel, visibleTwoNets, editor.candColors) : twoResolved
       const editorToolbar = showToolbar ? renderEditorToolbar({
-        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic,
+        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic,
         onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
         linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
+        linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0, onLinkGroupedToggle: handleLinkGroupedToggle,
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
         biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
+        autoSingle, onAutoSingleToggle: handleAutoSingleToggle,
+        candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
+        alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
+        alsBuild: alsBuildActive ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } } : null,
+        onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
         onMultiToggle: handleMultiToggle,
+        undoDisabled: !historyCanUndo(historyRef.current), onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
         sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }) : null
       const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
       const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map((item, index) => renderLegendItem(item, index, theme))) : null
-      const alsLegend = renderAlsLegend(editor.als, theme, displayModel)
+      const alsLegend = renderAlsLegend(editor.als, theme, displayModel, { layers: alsLayers })
       const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
+      // Unified history timeline (2026-12-23): every operation from the start of the card
+      // is recorded in memory (+ draft). Consecutive identical operations are grouped
+      // (撤销 ×3, 自动1：… ×2). Only the most recent 3 operation blocks are shown by
+      // default; older blocks fold behind `更早 N 步` and expand on demand. Clicking an
+      // earlier block jumps back WITHOUT deleting later steps: entries after `current`
+      // stay in the timeline as dimmed/gray future blocks and can be clicked to move
+      // forward again. A new operation (edit / recorded 撤销) from an older node discards
+      // the future branch. The shared 撤销 button appends a recorded `撤销：<operation>`
+      // block instead (keeping trial-and-error records).
+      const histNow = historyRef.current
+      const histFutureCount = historyFutureCount(histNow)
+      const histBlocks = historyBlocks(histNow)
+      const histHiddenBlocks = histBlocks.length > HISTORY_RECENT_BLOCKS ? histBlocks.slice(0, histBlocks.length - HISTORY_RECENT_BLOCKS) : []
+      const histHiddenEntries = histHiddenBlocks.reduce((sum, block) => sum + block.count, 0)
+      const histExpanded = historyExpanded && histHiddenBlocks.length > 0
+      const histVisibleBlocks = histExpanded ? histBlocks : (histHiddenBlocks.length ? histBlocks.slice(-HISTORY_RECENT_BLOCKS) : histBlocks)
+      const histSteps = Math.max(0, histNow.entries.length - 1)
+      const historyBar = (sidebarMode || histNow.entries.length > 1) ? h('div', {
+        key: 'history', 'data-sb-history': '', 'data-sb-history-count': String(histNow.entries.length), 'data-sb-history-steps': String(histSteps), 'data-sb-history-blocks': String(histBlocks.length), 'data-sb-history-current': String(histNow.current), 'data-sb-history-expanded': histExpanded ? 'true' : 'false', 'data-sb-history-hidden': String(histHiddenEntries), 'data-sb-history-future-count': String(histFutureCount),
+        style: { marginTop: sidebarMode ? '6px' : '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontFamily: 'inherit', minWidth: 0, maxWidth: '100%' },
+      },
+        h('span', { key: 'title', 'data-sb-history-title': '', style: { fontSize: '11px', fontWeight: 700, color: TEXT_SECONDARY, flex: '0 0 auto', whiteSpace: 'nowrap' } }, '时间轴 · 共 ' + String(histSteps) + ' 步'),
+        histHiddenBlocks.length > 0 ? h('button', {
+          key: 'older', type: 'button', 'data-sb-history-older': '', 'aria-expanded': histExpanded ? 'true' : 'false',
+          title: histExpanded ? '收起较早的步骤（只保留最近 ' + String(HISTORY_RECENT_BLOCKS) + ' 个操作块）' : '展开更早的 ' + String(histHiddenEntries) + ' 条记录（' + String(histHiddenBlocks.length) + ' 个操作块，含开始）',
+          onClick: () => setHistoryExpanded((value) => !value),
+          style: { padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer', border: '1px dashed var(--sb-toolbar-border)', background: 'transparent', color: TEXT_SECONDARY, fontWeight: 600, whiteSpace: 'nowrap', flex: '0 0 auto' },
+        }, histExpanded ? '收起较早 ▴' : '更早 ' + String(histHiddenEntries) + ' 条 ▾') : null,
+        ...histVisibleBlocks.map((block) => {
+          const isCurrent = block.targetIndex === histNow.current
+          const isFuture = block.firstIndex > histNow.current
+          const isUndo = block.kind === 'undo'
+          const isGroup = block.count > 1
+          return h('button', {
+            key: 'block:' + String(block.firstIndex), type: 'button',
+            'data-sb-history-block': String(block.firstIndex), 'data-sb-history-node': String(block.targetIndex),
+            'data-sb-history-label': block.label, 'data-sb-history-kind': block.kind, 'data-sb-history-block-count': String(block.count),
+            'data-sb-history-current': isCurrent ? 'true' : 'false', 'aria-current': isCurrent ? 'true' : undefined,
+            ...(isFuture ? { 'data-sb-history-future': 'true', 'data-sb-history-future-block': 'true' } : {}),
+            title: isFuture
+              ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
+              : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点'),
+            onClick: () => restoreHistory(block.targetIndex),
+            style: {
+              padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer',
+              maxWidth: isGroup ? '200px' : '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              opacity: isFuture ? 0.42 : 1, filter: isFuture ? 'grayscale(1)' : undefined,
+              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'),
+              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : 'var(--sb-control-bg)'),
+              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : 'var(--sb-chip-text)'),
+              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo)) ? 650 : 500,
+            },
+          }, block.label)
+        }),
+      ) : null
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
         'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
@@ -4419,7 +7055,7 @@ window.__ModuleLoader__.load({
           color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
           boxShadow: focused ? 'var(--sb-card-focus-shadow)' : 'var(--sb-card-shadow)',
         }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
-      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, alsLegend, legend, notes)
+      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, historyBar, alsLegend, legend, notes)
 
       let pinned = null
       if (pin) {
@@ -4427,14 +7063,22 @@ window.__ModuleLoader__.load({
           ? renderPinnedMini(displayModel, { pin, theme, dark, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
-            edited, resetArmed, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
+            linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0, onLinkGroupedToggle: handleLinkGroupedToggle,
             candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
             biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
+            autoSingle, onAutoSingleToggle: handleAutoSingleToggle,
+            candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
-            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
-            onMultiToggle: handleMultiToggle, touchAction: multiMode ? 'none' : 'manipulation',
+            alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
+            alsBuild: alsBuildActive ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } } : null,
+            onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
+            alsDraft: alsDraftRender,
+            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
+            onMultiToggle: handleMultiToggle, touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation',
+            undoDisabled: !historyCanUndo(historyRef.current), onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
@@ -4461,7 +7105,16 @@ window.__ModuleLoader__.load({
       // light fallback leaked around the card as a white frame in dark mode.
       const SIDEBAR_BG = dark ? 'var(--dsw-alias-bg-base, #151517)' : 'var(--dsw-alias-bg-base, #f4f6fa)'
       const [load, setLoad] = React.useState({ status: 'loading' })
+      const loadRef = React.useRef(load)
+      loadRef.current = load
       const [reloadKey, setReloadKey] = React.useState(0)
+      // 记录/分析/提示 = 存档 + 同步当前盘: a tag button clicked from this sidebar updates
+      // current-card on the Host; remember that we caused the next updatedAt change so
+      // polling does NOT remount this pane (keeps the local timeline/history).
+      // `followedAtRef` tracks the latest current-card updatedAt adopted or skipped.
+      const followedAtRef = React.useRef('')
+      const selfSyncRef = React.useRef(false)
+      const selfSyncTimerRef = React.useRef(null)
       const paneRef = React.useRef(null)
       const [paneWidth, setPaneWidth] = React.useState(0)
 
@@ -4546,11 +7199,74 @@ window.__ModuleLoader__.load({
           if (!res.ok || !body || body.ok !== true || !body.card) throw new Error((body && body.error) || ('HTTP ' + String(res.status)))
           const text = JSON.stringify(body.card)
           const model = parseSpec(text)
-          if (!cancelled) setLoad({ status: 'ready', model, text })
+          followedAtRef.current = String(body.updatedAt || '')
+          if (!cancelled) setLoad({ status: 'ready', model, text, updatedAt: String(body.updatedAt || '') })
         }
         run().catch((error) => { if (!cancelled) setLoad({ status: 'error', error: error && error.message ? error.message : String(error) }) })
         return () => { cancelled = true }
       }, [reloadKey])
+
+      // Auto-follow current-card (2026-12-22 night): chat-side apply/backtrack rewrites
+      // current-card.json (+ updatedAt) while this pane is open. The sidebar is an
+      // independent live editor — its own edits only POST /sidebar and never touch
+      // current-card — so a changed current-card.updatedAt means a server-side new board:
+      // adopt it (re-mount BoardCard via the updatedAt key) instead of staying on the old
+      // board and overwriting /sidebar with stale marks on the next heartbeat. All derived
+      // overlays (双值 white boxes, 双色 nets) then recompute from the adopted candidates.
+      // Own edits are never clobbered because they do not change current-card.updatedAt.
+      React.useEffect(() => {
+        if (load.status !== 'ready') return undefined
+        let cancelled = false
+        const check = async () => {
+          if (cancelled || typeof fetch !== 'function') return
+          try {
+            const res = await fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
+            if (cancelled || !res || !res.ok) return
+            let body = null
+            try { body = await res.json() } catch { return }
+            if (cancelled || !body || body.ok !== true || !body.card) return
+            const cur = loadRef.current
+            if (cur.status !== 'ready') return
+            const nextUpdatedAt = String(body.updatedAt || '')
+            const curUpdatedAt = String(followedAtRef.current || cur.updatedAt || '')
+            if (!nextUpdatedAt || nextUpdatedAt === curUpdatedAt) return
+            // Our own tag click (记录/分析/提示): the Host rewrote current-card from the
+            // state this sidebar just saved — consume the updatedAt without remounting
+            // (the local editor is already that state and keeps its timeline). Other
+            // devices' sidebars and chat-card tag clicks are not marked self-sync and
+            // adopt normally.
+            if (selfSyncRef.current) {
+              selfSyncRef.current = false
+              if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+              followedAtRef.current = nextUpdatedAt
+              return
+            }
+            followedAtRef.current = nextUpdatedAt
+            const text = JSON.stringify(body.card)
+            const model = parseSpec(text)
+            setLoad({ status: 'ready', model, text, updatedAt: nextUpdatedAt })
+          } catch { /* transient; retry on the next tick */ }
+        }
+        const timer = setInterval(check, SIDEBAR_FOLLOW_POLL_MS)
+        return () => { cancelled = true; clearInterval(timer) }
+      }, [load.status])
+
+      // 记录/分析/提示 = 存档 + 同步当前盘: called by BoardCard around a sidebar tag POST.
+      // Start marks the next current-card change as self-caused (ignore once; 5s safety
+      // timeout in case the save fails before the Host writes current-card). Cancel
+      // clears it when the save failed or the Host reported synced:false.
+      const onTagSyncStart = () => {
+        selfSyncRef.current = true
+        if (selfSyncTimerRef.current) clearTimeout(selfSyncTimerRef.current)
+        selfSyncTimerRef.current = setTimeout(() => { selfSyncRef.current = false; selfSyncTimerRef.current = null }, 5000)
+      }
+      const onTagSyncCancel = () => {
+        selfSyncRef.current = false
+        if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+      }
+      React.useEffect(() => () => {
+        if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+      }, [])
 
       if (load.status === 'loading') {
         return h('div', { 'data-sb-sidebar': 'loading', style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: SIDEBAR_BG } }, '载入最新盘面…')
@@ -4566,8 +7282,9 @@ window.__ModuleLoader__.load({
         ref: paneRef, 'data-sb-sidebar': 'ready',
         style: { height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '5px 4px 7px', background: SIDEBAR_BG },
       }, h(BoardCard, {
-        key: load.model.state.stateId, model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar',
+        key: load.model.state.stateId + ':' + String(load.updatedAt || ''), model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar:' + String(load.updatedAt || '0'),
         pinEnabled: false, liveSync: true, sidebarMode: true, largeControls,
+        onTagSyncStart, onTagSyncCancel,
         insertBoardTag: props && props.insertBoardTag,
         insertSelectionQuote: props && props.insertSelectionQuote,
         inputActions: props && props.inputActions,
@@ -4732,11 +7449,19 @@ window.__ModuleLoader__.load({
         BoardFence, BoardCard, SidebarBoard, SIDEBAR_TAB_ID, SIDEBAR_TAB_KIND, insertBoardTagFor, insertSelectionQuoteFor, insertSelectionQuoteViaActions, planSelectionQuote, selectionQuoteFor, saveSnapshotPayload,
         shortHash, parseSpec, parseGrid, parseCell, parseClues, SpecError,
         createEditorState, applyEditorAction, editorToModel, makeSnapshot,
+        normalizeSelectedCells, persistentSelectionState,
         normalizeEditorState, tagRefFor, selectionCellsForTag, tagRefWithCells, neighborFor, renderBoardSvg,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
-        normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, renderAlsLegend,
+        normalizeLinkEndpoint, isGroupLinkEndpoint, linkEndpointCells, linkEndpointCandidates, linkEndpointLabel, linkEndpointId, linkEndpointAlive, linkSameEndpoint,
+        normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
+        normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,
+        TOOL_KEY_MAP, toolNumericCommand, autoSinglePlan, autoSingleMessage,
+        alsBuildGroupInfo, buildAlsXyWing, alsBuildCommand, contradictionCellsForModel,
+        autoCandidatesEditor,
+        autoSingleSummary, autoSingleMergedLabel,
+        historyEffectiveStack, historyCanUndo, historyUndoTarget, historyBlocks, historyFutureCount, historySummary, HISTORY_RECENT_BLOCKS,
         strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }

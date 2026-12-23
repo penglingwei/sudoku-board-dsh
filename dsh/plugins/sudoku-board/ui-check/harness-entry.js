@@ -28,14 +28,25 @@ window.__cardReady = false
 window.__sudokuBoardSaveSnapshot = async function saveSnapshot(payload) {
   if (window.__snapshotMode === 'fail') return { ok: false, error: 'disk full' }
   window.__snapshots.push(JSON.parse(JSON.stringify(payload)))
-  return { ok: true }
+  const out = { ok: true }
+  // 记录/分析/提示 = 存档 + 同步当前盘 (2026-12-23): the real Host rewrites current-card
+  // on every tag-button snapshot; mimic the resulting updatedAt bump so the sidebar
+  // self-sync guard (ignore own sync → keep timeline) is exercised by the UI checks.
+  if (payload && (payload.purpose === 'record' || payload.purpose === 'analyze' || payload.purpose === 'hint')) {
+    out.synced = true
+    if (window.__sidebarState && window.__sidebarState.currentCard) {
+      window.__sidebarState.bumpSeq = (window.__sidebarState.bumpSeq || 0) + 1
+      window.__sidebarState.updatedAt = new Date(Date.UTC(2026, 11, 23, 5, 0, 0) + window.__sidebarState.bumpSeq * 1000).toISOString()
+    }
+  }
+  return out
 }
 
 // Fetch stub for the right-sidebar board: GET /sudoku-board/current-card
 // returns the test card; POST /sudoku-board/sidebar records live-sync payloads.
 // Anything else falls through to the native fetch.
 const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null
-window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok' }
+window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok', updatedAt: '' }
 function fakeJson(body, ok = true, status = 200) {
   return Promise.resolve({ ok, status, json: async () => body })
 }
@@ -44,7 +55,7 @@ window.fetch = function stubbedFetch(url, init) {
   if (u === '/sudoku-board/current-card') {
     window.__sidebarState.gets += 1
     if (window.__sidebarState.mode === 'fail') return fakeJson({ ok: false, error: 'test load failure' }, false, 500)
-    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test' })
+    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test', updatedAt: window.__sidebarState.updatedAt || '' })
   }
   if (u === '/sudoku-board/sidebar' && init && String(init.method || '').toUpperCase() === 'POST') {
     let payload = null
@@ -126,7 +137,7 @@ window.__renderCard = async function renderCard(spec, width, opts) {
   window.__vibeRefs = []
   window.__livePosts = []
   window.__vibeRefMode = 'ok'
-  try { window.localStorage.clear() } catch {}
+  if (!(opts && opts.keepStorage)) { try { window.localStorage.clear() } catch {} }
   if (Array.isArray(window.__errors)) window.__errors.length = 0
   try { window.scrollTo(0, 0) } catch {}
   root.render(
@@ -168,11 +179,13 @@ window.__renderSidebar = async function renderSidebar(card, opts) {
   window.__tagMode = 'ok'
   window.__snapshots = []
   window.__snapshotMode = 'ok'
-  try { window.localStorage.clear() } catch {}
+  if (!(opts && opts.keepStorage)) { try { window.localStorage.clear() } catch {} }
   if (Array.isArray(window.__errors)) window.__errors.length = 0
   window.__sidebarState.currentCard = card
+  window.__sidebarState.updatedAt = opts && opts.updatedAt ? String(opts.updatedAt) : ''
   window.__sidebarState.gets = 0
   window.__sidebarState.posts = []
+  window.__sidebarState.bumpSeq = 0
   window.__sidebarState.mode = opts && opts.mode === 'fail' ? 'fail' : 'ok'
   root.render(React.createElement('div', {
     id: 'sidebar-shell',
