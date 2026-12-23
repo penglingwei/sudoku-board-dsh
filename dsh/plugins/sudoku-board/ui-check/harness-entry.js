@@ -46,16 +46,44 @@ window.__sudokuBoardSaveSnapshot = async function saveSnapshot(payload) {
 // returns the test card; POST /sudoku-board/sidebar records live-sync payloads.
 // Anything else falls through to the native fetch.
 const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null
-window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok', updatedAt: '' }
-function fakeJson(body, ok = true, status = 200) {
-  return Promise.resolve({ ok, status, json: async () => body })
+window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok', updatedAt: '', notModified304: 0, conditionalGets: 0, etag: '' }
+function fakeJson(body, ok = true, status = 200, headers = null) {
+  const hdrs = headers || {}
+  const res = { ok, status, json: async () => body }
+  if (hdrs && Object.keys(hdrs).length) res.headers = { get: (name) => { const k = String(name || '').toLowerCase(); for (const h of Object.keys(hdrs)) if (h.toLowerCase() === k) return hdrs[h]; return null } }
+  return Promise.resolve(res)
+}
+// ETag for the fake current-card: changes whenever updatedAt or the card body changes.
+function sidebarCardEtag(updatedAt, card) {
+  const text = String(updatedAt || '') + '\n' + JSON.stringify(card || null)
+  let h = 2166136261
+  for (let i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0 }
+  return '"' + h.toString(16) + '"'
 }
 window.fetch = function stubbedFetch(url, init) {
   const u = typeof url === 'string' ? url : (url && url.url) || ''
-  if (u === '/sudoku-board/current-card') {
+  if (u === '/sudoku-board/current-card' || u.indexOf('/sudoku-board/current-card?') === 0) {
     window.__sidebarState.gets += 1
     if (window.__sidebarState.mode === 'fail') return fakeJson({ ok: false, error: 'test load failure' }, false, 500)
-    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test', updatedAt: window.__sidebarState.updatedAt || '' })
+    const updatedAt = window.__sidebarState.updatedAt || ''
+    const etag = sidebarCardEtag(updatedAt, window.__sidebarState.currentCard)
+    window.__sidebarState.etag = etag
+    const reqHeaders = (init && init.headers) || {}
+    let inm = ''
+    try { inm = String(reqHeaders['if-none-match'] || reqHeaders['If-None-Match'] || '') } catch { inm = '' }
+    if (inm) {
+      window.__sidebarState.conditionalGets += 1
+      if (inm === etag || inm === '*') {
+        window.__sidebarState.notModified304 += 1
+        return Promise.resolve({ ok: false, status: 304, headers: { get: (name) => (String(name || '').toLowerCase() === 'etag' ? etag : null) }, json: async () => { throw new Error('304 has no body') } })
+      }
+    }
+    const since = /[?&]since=([^&]+)/.exec(u)
+    if (since && decodeURIComponent(since[1]) === updatedAt && updatedAt) {
+      window.__sidebarState.notModified304 += 1
+      return fakeJson({ ok: true, unchanged: true, updatedAt }, true, 200, { etag })
+    }
+    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test', updatedAt }, true, 200, { etag })
   }
   if (u === '/sudoku-board/sidebar' && init && String(init.method || '').toUpperCase() === 'POST') {
     let payload = null
@@ -196,6 +224,8 @@ window.__renderSidebar = async function renderSidebar(card, opts) {
   window.__sidebarState.updatedAt = opts && opts.updatedAt ? String(opts.updatedAt) : ''
   window.__sidebarState.gets = 0
   window.__sidebarState.posts = []
+  window.__sidebarState.notModified304 = 0
+  window.__sidebarState.conditionalGets = 0
   window.__sidebarState.bumpSeq = 0
   window.__sidebarState.mode = opts && opts.mode === 'fail' ? 'fail' : 'ok'
   root.render(React.createElement('div', {
@@ -304,6 +334,16 @@ window.__renderPinnedCard = async function renderPinnedCard(spec, width, opts) {
   root.render(React.createElement(React.Fragment, null, fakeTopbar, scroller))
   await settle()
   return { ok: Boolean(document.getElementById('pin-scroller')), cards: cardCount, width: w, topbar }
+}
+
+// Unmount all boards (cleanup / leftover probes): renders an empty root and lets
+// unmount cleanups + their async effects flush.
+window.__unmountBoard = async function unmountBoard() {
+  state.render += 1
+  try { root.render(null) } catch { /* ignore */ }
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  await settle()
+  return { cards: document.querySelectorAll('[data-sb-card]').length, pins: document.querySelectorAll('[data-sb-pin]').length }
 }
 
 window.__cardReady = true

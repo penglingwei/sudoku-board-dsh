@@ -35,6 +35,7 @@ import crypto from 'node:crypto'
 import vm from 'node:vm'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
+import { Readable } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -42,6 +43,7 @@ const __dirname = path.dirname(__filename)
 const PLUGIN_ROOT = path.resolve(__dirname, '..')
 const WORKSPACE_ROOT = path.resolve(PLUGIN_ROOT, '..', '..', '..')
 const DEFAULT_CLIENT = path.join(PLUGIN_ROOT, 'client.js')
+const DEFAULT_HOST_DIR = PLUGIN_ROOT
 const UI_DIR = __dirname
 const BASELINE_CLIENT_SHA256 = '86c8149fd2feca811bfffb214b41efed0fa697641d628cbc5e0f53c8b8080a14'
 const DEFAULT_SAMPLES = 7
@@ -60,25 +62,28 @@ function usage() {
     'Usage: node dsh/plugins/sudoku-board/ui-check/perf.mjs [options]',
     '',
     'Options:',
-    '  --client <file>     client.js to benchmark. Default: ../client.js (this plugin).',
+    '  --client <file>     client.js to benchmark. Default: ../client.js (this plugin); with --host-dir it follows the host dir unless given.',
+    '  --host-dir <dir>    Plugin dir for the Node-side p3 Host run (index.js + lib/ + seed/ + client.js). Default: this plugin.',
+    '  --plugin <dir>      Shorthand for --host-dir <dir> (and --client <dir>/client.js when --client is omitted).',
     '  --json              Print one machine-readable JSON report on stdout (no human summary).',
     '  --out <file>        Also write the JSON report to <file> (works with/without --json).',
     '  --samples <n>       Interaction samples per action (>=6, default ' + DEFAULT_SAMPLES + ').',
     '  --no-enforce        Never exit non-zero because of over-budget metrics (still exits on errors).',
-    '  --only <list>       Debug: comma list of auto1,scale,interactions,rebuild,draft,sidebar. Default: all.',
+    '  --only <list>       Debug: comma list of auto1,scale,interactions,rebuild,draft,sidebar,p2,p3. Default: all.',
     '  --chrome <path>     Chrome/Chromium binary override (also CHROME_PATH).',
     '  --keep              Keep the temp harness dir + Chrome profile and print their paths.',
     '  --help, -h          Show this help.',
     '',
     'Budgets live in BUDGETS inside this file (documented in ui-check/README.md). A P0 baseline',
-    'is expected to fail P1-target budgets; run with --no-enforce to capture it.',
+    'is expected to fail P1/P2/P3-target budgets; run with --no-enforce to capture it.',
+    'P2/P3 baseline: --plugin /tmp/sb-work/p23-baseline-plugin --only p2,p3 --json --out <file> --no-enforce',
   ].join('\n')
 }
 
 function parseArgs(argv) {
   const opts = {
-    client: DEFAULT_CLIENT, json: false, out: null, samples: DEFAULT_SAMPLES, enforce: true,
-    only: null, chrome: null, keep: false, help: false,
+    client: DEFAULT_CLIENT, clientExplicit: false, hostDir: DEFAULT_HOST_DIR, json: false, out: null,
+    samples: DEFAULT_SAMPLES, enforce: true, only: null, chrome: null, keep: false, help: false,
   }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -87,7 +92,8 @@ function parseArgs(argv) {
       i += 1
       return argv[i]
     }
-    if (arg === '--client') opts.client = path.resolve(next())
+    if (arg === '--client') { opts.client = path.resolve(next()); opts.clientExplicit = true }
+    else if (arg === '--host-dir' || arg === '--plugin') opts.hostDir = path.resolve(next())
     else if (arg === '--json') opts.json = true
     else if (arg === '--out') opts.out = path.resolve(next())
     else if (arg === '--samples') {
@@ -97,7 +103,7 @@ function parseArgs(argv) {
     } else if (arg === '--no-enforce') opts.enforce = false
     else if (arg === '--only') {
       const list = next().split(',').map((s) => s.trim()).filter(Boolean)
-      const valid = ['auto1', 'scale', 'interactions', 'rebuild', 'draft', 'sidebar']
+      const valid = ['auto1', 'scale', 'interactions', 'rebuild', 'draft', 'sidebar', 'p2', 'p3']
       for (const s of list) if (!valid.includes(s)) throw new Error('--only: unknown section ' + JSON.stringify(s) + ' (valid: ' + valid.join(', ') + ')')
       opts.only = list
     } else if (arg === '--chrome') opts.chrome = next()
@@ -105,6 +111,9 @@ function parseArgs(argv) {
     else if (arg === '--help' || arg === '-h') opts.help = true
     else throw new Error('unknown option ' + JSON.stringify(arg))
   }
+  // P2/P3 baseline convenience: pointing at another plugin dir implies its client.js too
+  // unless --client was given explicitly.
+  if (!opts.clientExplicit && opts.hostDir !== DEFAULT_HOST_DIR) opts.client = path.join(opts.hostDir, 'client.js')
   return opts
 }
 
@@ -550,7 +559,90 @@ const BUDGETS = [
   { metric: 'sidebar.selectionClick.fullDraftWrites', max: 0, unit: 'count', issue: '#4', note: 'sidebar pure selection change: 0 full draft payload writes' },
   { metric: 'sidebar.edit.fullPosts', max: 2, unit: 'count', issue: '#4', note: 'sidebar edit still syncs within 650ms: 1–2 full POSTs allowed (P0 1)' },
   { metric: 'sidebar.edit.fullDraftWrites', max: 1, unit: 'count', issue: '#4', note: 'sidebar edit persists the draft at most once in the 700ms window' },
+
+  // ---- P2: multi-card / long session, deterministic structural counts (no absolute-ms gates) ----
+  { metric: 'p2.styles.styleNodes', max: 1, unit: 'nodes', issue: 'P2', note: '8 chat cards: ONE shared <style data-sb-theme-css> (+ at most 1 pin style) instead of per-card <style> (baseline 8)' },
+  { metric: 'p2.styles.themeStyleNodes', max: 1, unit: 'nodes', issue: 'P2', note: '8 chat cards: theme CSS injected once (baseline 8)' },
+  { metric: 'p2.styles.pinStyleNodes', max: 1, unit: 'nodes', issue: 'P2', note: 'pin button CSS is not duplicated per card (idle 0; pinned overlay at most 1)' },
+  { metric: 'p2.observers.themeObservers', max: 1, unit: 'observers', issue: 'P2', note: '8 chat cards: ONE shared theme MutationObserver (baseline 8; body+html each)' },
+  { metric: 'p2.intervals.active', max: 1, unit: 'intervals', issue: 'P2', note: '8 chat cards with sessionId: ONE live heartbeat setInterval total (baseline 8 = one 10s heartbeat per card)' },
+  { metric: 'p2.intervals.liveHeartbeat', max: 1, unit: 'intervals', issue: 'P2', note: 'active 10s live-sync heartbeat intervals ≤1 for 8 cards (baseline 8)' },
+  { metric: 'p2.listeners.window.scroll', max: 1, unit: 'listeners', issue: 'P2', note: 'scroll (pin scheduler): latest card / shared controller only (baseline 8 = every card)' },
+  { metric: 'p2.listeners.window.resize', max: 1, unit: 'listeners', issue: 'P2', note: 'resize (pin scheduler): ≤ latest card set (baseline 8)' },
+  { metric: 'p2.listeners.window.orientationchange', max: 1, unit: 'listeners', issue: 'P2', note: 'orientationchange (pin scheduler): ≤ latest card set (baseline 8)' },
+  { metric: 'p2.listeners.window.wheel', max: 1, unit: 'listeners', issue: 'P2', note: 'wheel zoom (pin): ≤ latest card / pinned overlay only (baseline 8)' },
+  { metric: 'p2.listeners.window.pointerdown', max: 1, unit: 'listeners', issue: 'P2', note: 'window pointerdown (pin pinch gesture): ≤ latest card / pinned only (baseline 8)' },
+  { metric: 'p2.listeners.window.pointermove', max: 1, unit: 'listeners', issue: 'P2', note: 'window pointermove (pin pinch gesture): ≤1 (baseline 8)' },
+  { metric: 'p2.listeners.window.pointerup', max: 1, unit: 'listeners', issue: 'P2', note: 'window pointerup (pin pinch gesture): ≤1 (baseline 8)' },
+  { metric: 'p2.listeners.window.pointercancel', max: 1, unit: 'listeners', issue: 'P2', note: 'window pointercancel (pin pinch gesture): ≤1 (baseline 8)' },
+  { metric: 'p2.listeners.window.cardsChanged', max: 2, unit: 'listeners', issue: 'P2', note: 'sudoku-board:cards-changed: pin scheduler + latest-card live sync (baseline 9 = 8 + latest)' },
+  { metric: 'p2.listeners.window.sidebarOpenChanged', max: 1, unit: 'listeners', issue: 'P2', note: 'sudoku-board:sidebar-open-changed: pin scheduler on latest / shared only (baseline 8)' },
+  { metric: 'p2.idle.keydown.total', max: 0, unit: 'invocations', issue: 'P2', note: 'all 8 cards idle: 20 keydown events must invoke 0 card/window listeners (baseline 8×20=160)' },
+  { metric: 'p2.idle.pointerdown.total', max: 0, unit: 'invocations', issue: 'P2', note: 'all 8 cards idle: 20 pointerdown events on non-card area must invoke 0 listeners (baseline 8 doc + 8 window = 16×20=320)' },
+  { metric: 'p2.focused.keydown.total', max: 20, unit: 'invocations', issue: 'P2', note: 'one focused card (index 1, non-latest): 20 keydown events invoke exactly the focused card handler 1×20 (baseline 8×20=160)' },
+  { metric: 'p2.focused.pointerdown.total', max: 20, unit: 'invocations', issue: 'P2', note: 'one focused card: 20 pointerdown events inside it invoke exactly its handler 1×20 (baseline 16×20=320)' },
+  { metric: 'p2.pin.nonLatestListeners', max: 0, unit: 'listeners', issue: 'P2', note: 'pin-related window listeners (scroll/resize/orientationchange/wheel/pointer*/cards-changed/sidebar-open-changed) on non-latest cards = 0 (baseline 70 = 7×10; 8-vs-7 card differential)' },
+  { metric: 'p2.unmount.leftoverListeners', max: 0, unit: 'listeners', issue: 'P2', note: 'unmounting all 8 cards removes every wrapped window/document listener (cleanup guard)' },
+  { metric: 'p2.unmount.leftoverIntervals', max: 0, unit: 'intervals', issue: 'P2', note: 'unmounting all 8 cards clears every setInterval (cleanup guard)' },
+  { metric: 'p2.unmount.leftoverObservers', max: 0, unit: 'observers', issue: 'P2', note: 'unmounting all 8 cards disconnects every MutationObserver (cleanup guard)' },
+
+  // ---- P3: Host sync / conditional GET / write skipping / deferred cleanup / atomic writes ----
+  { metric: 'p3.currentCard.fullBytes', max: 2048, unit: 'bytes', issue: 'P3', note: 'GET /current-card full 200 body non-regression cap for the seed current-board card (baseline ≈ 1.5 KB; measured + reported)' },
+  { metric: 'p3.currentCard.notModifiedFailures', max: 0, unit: '0/1', issue: 'P3', note: 'conditional GET (If-None-Match / If-Modified-Since) must return 304 with a 0-byte body (baseline: 200 full)' },
+  { metric: 'p3.currentCard.sinceBytes', max: 256, unit: 'bytes', issue: 'P3', note: 'GET /current-card?since=<current updatedAt> returns a tiny unchanged body (baseline ignores since → full body)' },
+  { metric: 'p3.currentCard.sinceTinyFailures', max: 0, unit: '0/1', issue: 'P3', note: '?since=<current> must be 200, ≤256 B and carry no full card (baseline fails)' },
+  { metric: 'p3.currentCard.mismatchFailures', max: 0, unit: '0/1', issue: 'P3', note: 'non-matching validator → full 200 (guards against an always-304 shortcut; baseline passes)' },
+  { metric: 'p3.currentCard.staleCondFailures', max: 0, unit: '0/1', issue: 'P3', note: 'after POST /current-card changes a card, old validators → full 200 with the new updatedAt (baseline passes)' },
+  { metric: 'p3.currentCard.staleSinceFailures', max: 0, unit: '0/1', issue: 'P3', note: 'after POST /current-card changes a card, old ?since → full 200 with the new card (baseline passes)' },
+  { metric: 'p3.sidebarSync.sameProcessRewrites', max: 0, unit: 'files', issue: 'P3', note: 'identical POST /sidebar twice in one process: 0 file rewrites (P1.2 in-memory dedupe; same inode+mtime)' },
+  { metric: 'p3.sidebarSync.freshInstanceRewrites', max: 0, unit: 'files', issue: 'P3', note: 'identical POST /sidebar after a fresh module instance (host restart) on the same state dir: 0 rewrites of sidebar.json + sidebar-<sess>.json (baseline rewrites both = 2)' },
+  { metric: 'p3.cleanup.prunedOnRequest', max: 0, unit: '0/1', issue: 'P3', note: 'over-limit store (50 snapshots / 150 history) + snapshot POST: cleanup must NOT run on the request path (right after response the store is still over limits; baseline prunes to 40/118 immediately)' },
+  { metric: 'p3.cleanup.flushFailures', max: 0, unit: '0/1', issue: 'P3', note: 'after flushScheduledCleanup() the deferred cleanup prunes to the 40/120 limits (baseline has no export but already pruned → passes)' },
+  { metric: 'p3.atomic.tmpLeftovers', max: 0, unit: 'files', issue: 'P3', note: 'no *.tmp* / *.part leftovers in the state dir after atomic writes' },
+  { metric: 'p3.atomic.invalidJsonFiles', max: 0, unit: 'files', issue: 'P3', note: 'every *.json and *.jsonl line in the state dir still parses after atomic writes/cleanup' },
 ]
+
+/* ------------------------------------------------- P2 multi-card entry extra */
+
+// Appended to the generated harness entry (same module scope as root/React/BoardFence/settle).
+const P2_ENTRY_EXTRA = `
+// perf P2: render N chat cards in one page, each with sessionId so live-sync heartbeat effects run.
+window.__perfRenderCards = async function (spec, width, opts) {
+  const text = typeof spec === 'string' ? spec : JSON.stringify(spec)
+  const w = Number(width) > 0 ? Number(width) : 760
+  const cardCount = opts && Number(opts.cards) > 0 ? Number(opts.cards) : 8
+  const sessionId = opts && opts.sessionId ? String(opts.sessionId) : 'sess-p2'
+  state.render += 1
+  window.__insertedTags = []
+  window.__tagMode = 'ok'
+  window.__snapshots = []
+  window.__snapshotMode = 'ok'
+  try { root.render(null) } catch (e) {}
+  await new Promise((r) => setTimeout(r, 40))
+  try { window.localStorage.clear() } catch (e) {}
+  if (Array.isArray(window.__errors)) window.__errors.length = 0
+  try { window.scrollTo(0, 0) } catch (e) {}
+  const cards = []
+  for (let i = 0; i < cardCount; i += 1) {
+    cards.push(React.createElement('div', {
+      key: 'p2-chat-' + String(i), className: 'chat', 'data-perf-card': String(i),
+      style: { width: w + 'px', margin: '0 auto 14px' },
+    }, React.createElement(BoardFence, {
+      key: 'p2-card-' + String(i), code: text, streaming: false, insertBoardTag, inputActions, sessionId,
+    })))
+  }
+  root.render(React.createElement('div', { key: 'p2-run-' + String(state.render), id: 'perf-p2-scroller', style: { padding: '16px 0' } }, cards))
+  await settle()
+  await new Promise((r) => setTimeout(r, 380))
+  await settle()
+  return { ok: true, requested: cardCount, cards: document.querySelectorAll('[data-sb-card]').length }
+}
+window.__perfUnmountCards = async function () {
+  try { root.render(null) } catch (e) {}
+  await settle()
+  await new Promise((r) => setTimeout(r, 180))
+}
+`
 
 /* -------------------------------------------------------- browser-side helpers */
 
@@ -615,8 +707,11 @@ function freePort() {
 function buildHarness({ deps, tmpRoot, clientPath }) {
   const entryPath = path.join(tmpRoot, 'entry.js')
   const template = fs.readFileSync(path.join(UI_DIR, 'harness-entry.js'), 'utf8')
-  const entry = template.replace("'__SUDOKU_CLIENT_MODULE__'", JSON.stringify(clientPath))
-  if (entry === template) throw new Error('harness-entry.js placeholder not found')
+  const replaced = template.replace("'__SUDOKU_CLIENT_MODULE__'", JSON.stringify(clientPath))
+  if (replaced === template) throw new Error('harness-entry.js placeholder not found')
+  // P2 needs N chat cards with a sessionId (so every card's draft/live-sync effects run);
+  // append a small helper in the same module scope instead of editing harness-entry.js.
+  const entry = replaced + P2_ENTRY_EXTRA
   fs.writeFileSync(entryPath, entry)
   const html = `<!doctype html>
 <html lang="zh-CN">
@@ -1327,6 +1422,288 @@ function flattenNumeric(obj, prefix, out) {
   return out
 }
 
+
+/* ----------------------------------------------------------- P2 page scripts */
+
+// P2 instrumentation: installed right before the 8-card render (after all other browser
+// sections, so wrapping adds no overhead to the click/scale timing sections). Patches:
+//   EventTarget.addEventListener/removeEventListener -> wrap window/document listeners,
+//     keep a registry (active vs removed) and count invocations for the dispatch probes;
+//   MutationObserver -> count live theme observers; setInterval/clearInterval -> live count.
+const P2_INSTALL = `(() => {
+  if (window.__p2 && window.__p2.installed) return true;
+  const S = window.__p2 = {
+    installed: true, active: false, counting: false, calls: {},
+    listeners: [], wraps: [], observers: { created: 0, active: 0, records: [] },
+    intervals: [], intervalMap: new Map(),
+  };
+  S.resetCalls = () => { S.calls = {}; };
+  S.resetAll = () => {
+    S.listeners = []; S.wraps = []; S.observers = { created: 0, active: 0, records: [] };
+    S.intervals = []; S.intervalMap = new Map(); S.calls = {};
+  };
+  const normType = (t) => String(t).replace('sudoku-board:', '').replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+  S.normType = normType;
+  // --- EventTarget listeners (window/document only; React's root delegation is on #root)
+  const ET = EventTarget.prototype;
+  const origAdd = ET.addEventListener;
+  const origRemove = ET.removeEventListener;
+  ET.addEventListener = function (type, fn, opts) {
+    if (!S.active || typeof fn !== 'function' || (this !== window && this !== document)) return origAdd.call(this, type, fn, opts);
+    const capture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
+    const tname = this === window ? 'window' : 'document';
+    for (const w of S.wraps) {
+      if (!w.removed && w.target === this && w.type === type && w.capture === capture && w.fn === fn) return origAdd.call(this, type, fn, opts);
+    }
+    const rec = { target: tname, type: String(type), key: normType(type), capture: Boolean(capture), seq: S.listeners.length + 1, removed: false };
+    const wrapper = function () {
+      if (S.counting) {
+        const k = rec.target + '|' + rec.key;
+        S.calls[k] = (S.calls[k] || 0) + 1;
+        S.calls.total = (S.calls.total || 0) + 1;
+      }
+      return fn.apply(this, arguments);
+    };
+    const w = { target: this, type: String(type), capture: Boolean(capture), fn, wrapper, rec, removed: false };
+    S.wraps.push(w);
+    S.listeners.push(rec);
+    return origAdd.call(this, type, wrapper, opts);
+  };
+  ET.removeEventListener = function (type, fn, opts) {
+    if (S.wraps.length) {
+      const capture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
+      for (const w of S.wraps) {
+        if (w.removed || w.target !== this || w.type !== String(type) || w.capture !== Boolean(capture) || w.fn !== fn) continue;
+        w.removed = true; w.rec.removed = true;
+        return origRemove.call(this, type, w.wrapper, opts);
+      }
+    }
+    return origRemove.call(this, type, fn, opts);
+  };
+  // --- MutationObserver (theme observers)
+  const OrigMO = window.MutationObserver;
+  if (typeof OrigMO === 'function') {
+    const PerfMO = class extends OrigMO {
+      constructor(cb) {
+        super(cb);
+        const rec = { targets: [], disconnected: false };
+        this.__p2rec = rec;
+        S.observers.created += 1; S.observers.active += 1; S.observers.records.push(rec);
+      }
+      observe(target, options) {
+        const rec = this.__p2rec;
+        if (rec) rec.targets.push(target === document.body ? 'body' : (target === document.documentElement ? 'html' : 'other'));
+        return super.observe(target, options);
+      }
+      disconnect() {
+        const rec = this.__p2rec;
+        if (rec && !rec.disconnected) { rec.disconnected = true; S.observers.active = Math.max(0, S.observers.active - 1); }
+        return super.disconnect();
+      }
+    };
+    window.MutationObserver = PerfMO;
+  }
+  // --- setInterval / clearInterval (live heartbeat)
+  const origSetInterval = window.setInterval.bind(window);
+  const origClearInterval = window.clearInterval.bind(window);
+  window.setInterval = function (fn, ms) {
+    const id = origSetInterval(fn, ms);
+    const rec = { id: id, ms: Number(ms) || 0, cleared: false };
+    S.intervals.push(rec); S.intervalMap.set(id, rec);
+    return id;
+  };
+  window.clearInterval = function (id) {
+    const rec = S.intervalMap.get(id);
+    if (rec) { rec.cleared = true; S.intervalMap.delete(id); }
+    return origClearInterval(id);
+  };
+  return true;
+})()`
+
+const P2_FN = `async (cfg) => {
+  const P = window.__perf;
+  const S = window.__p2;
+  const sleep = P.sleep;
+  // initialize every tracked type with 0 so a clamped-to-zero listener still shows up as a
+  // numeric metric (a missing key would silently skip its budget in buildBudgetReport).
+  const WIN_KEYS = ['scroll', 'resize', 'orientationchange', 'wheel', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'touchstart', 'cardsChanged', 'sidebarOpenChanged', 'pagehide', 'beforeunload'];
+  const DOC_KEYS = ['pointerdown', 'visibilitychange', 'keydown', 'touchstart', 'scroll', 'wheel', 'pointermove', 'pointerup', 'pointercancel'];
+  const collect = () => {
+    const out = { window: {}, document: {}, total: 0 };
+    for (const k of WIN_KEYS) out.window[k] = 0;
+    for (const k of DOC_KEYS) out.document[k] = 0;
+    for (const r of S.listeners) {
+      if (r.removed || !out[r.target]) continue;
+      out[r.target][r.key] = (out[r.target][r.key] || 0) + 1;
+      out.total += 1;
+    }
+    return out;
+  };
+  const observers = () => ({ active: S.observers.active, created: S.observers.created, observeCalls: S.observers.records.reduce((s, r) => s + r.targets.length, 0) });
+  const intervalState = () => {
+    const act = S.intervals.filter((r) => !r.cleared);
+    const byMs = {};
+    for (const r of act) byMs[String(r.ms)] = (byMs[String(r.ms)] || 0) + 1;
+    return { active: act.length, liveHeartbeat: byMs['10000'] || 0, byMs: byMs };
+  };
+  const styles = () => ({
+    themeStyleNodes: document.querySelectorAll('style[data-sb-theme-css]').length,
+    pinStyleNodes: document.querySelectorAll('style[data-sb-pin-style]').length,
+    styleNodes: document.querySelectorAll('style[data-sb-theme-css], style[data-sb-pin-style]').length,
+  });
+  const key = (k) => new KeyboardEvent('keydown', { key: k, code: 'Digit' + k, bubbles: true, cancelable: true });
+  const pd = (target, x, y) => {
+    let ev;
+    try { ev = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1 }); }
+    catch (e) { ev = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1 }); }
+    target.dispatchEvent(ev);
+  };
+  const countTarget = (prefix) => {
+    const out = { total: 0, window: 0, document: 0 };
+    for (const [k, v] of Object.entries(S.calls)) {
+      if (k === 'total') continue;
+      const parts = k.split('|');
+      if (parts[1] !== prefix) continue;
+      out.total += v;
+      if (parts[0] === 'window') out.window += v;
+      else if (parts[0] === 'document') out.document += v;
+    }
+    out.other = out.total - out.window - out.document;
+    return out;
+  };
+  // Dispatch on a real target so the event follows the real path (target -> ... -> window):
+  // idle keys target document.body (like typing in the composer); focused keys target the
+  // focused figure/descendant so a card-level or window-level handler both see them.
+  const dispatchKeydowns = (n, target) => {
+    const t = target || document.body;
+    S.resetCalls(); S.counting = true;
+    for (let i = 0; i < n; i += 1) t.dispatchEvent(key(String((i % 9) + 1)));
+    S.counting = false;
+    return countTarget('keydown');
+  };
+  const pu = (target, x, y) => {
+    let ev;
+    try { ev = new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 0 }); }
+    catch (e) { ev = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 0 }); }
+    target.dispatchEvent(ev);
+  };
+  // pointerdown + pointerup pairs (no click): closes press/drag trackers so cleanup is realistic.
+  const dispatchPointerdowns = (n, targetFn) => {
+    S.resetCalls(); S.counting = true;
+    for (let i = 0; i < n; i += 1) {
+      const t = targetFn(i); const x = 80 + (i % 5) * 10; const y = 80 + (i % 5) * 10;
+      pd(t, x, y); pu(t, x, y);
+    }
+    S.counting = false;
+    return countTarget('pointerdown');
+  };
+  const out = {};
+  // ---- 8 cards, all idle ------------------------------------------------------------
+  S.resetAll(); S.active = true;
+  const r8 = await window.__perfRenderCards(cfg.card, cfg.width || 760, { cards: 8, sessionId: cfg.sessionId });
+  await sleep(80);
+  out.cards = r8.cards;
+  out.stylesIdle = styles();
+  out.observersIdle = observers();
+  out.intervalsIdle = intervalState();
+  out.listeners = collect();
+  out.idle = {
+    events: { keydown: 20, pointerdown: 20 },
+    keydown: dispatchKeydowns(20, document.body),
+    pointerdown: dispatchPointerdowns(20, () => document.body),
+  };
+  await sleep(140);
+  // ---- focused card: activate non-latest card index 1 through a real pointerdown on its
+  // figure (onRootPointerDown sets focused + focuses the root; a bare .focus() does not fire
+  // focus events reliably in headless Chrome when the window itself is unfocused). Then send
+  // 20 keydown to the focused element and 20 pointerdown+pointerup on a cell inside the card.
+  const figs = Array.from(document.querySelectorAll('[data-sb-card]'));
+  const targetFig = figs[1] || figs[0];
+  const beforeFocus = collect();
+  pd(targetFig, 6, 6); pu(targetFig, 6, 6);
+  await sleep(260);
+  await P.settle();
+  let focusOk = false;
+  try { focusOk = document.activeElement === targetFig || targetFig.contains(document.activeElement); } catch (e) { focusOk = false; }
+  const afterFocus = collect();
+  out.focus = { cardIndex: 1, focusOk: focusOk, added: afterFocus, addedCount: afterFocus.total - beforeFocus.total };
+  const cell = targetFig.querySelector('[data-cell="r1c1"]') || targetFig.querySelector('[data-cell]') || targetFig;
+  const keyTarget = (document.activeElement && (document.activeElement === targetFig || targetFig.contains(document.activeElement))) ? document.activeElement : targetFig;
+  out.focused = {
+    events: { keydown: 20, pointerdown: 20 },
+    keydown: dispatchKeydowns(20, keyTarget),
+    pointerdown: dispatchPointerdowns(20, () => cell),
+  };
+  await sleep(140);
+  out.focus.stillFocused = (() => { try { return targetFig.contains(document.activeElement) || document.activeElement === targetFig; } catch (e) { return false; } })();
+  // ---- unmount: cleanup check (listeners/intervals/observers/styles)
+  await window.__perfUnmountCards();
+  out.unmount = {
+    leftoverListeners: S.listeners.filter((r) => !r.removed).length,
+    leftoverIntervals: S.intervals.filter((r) => !r.cleared).length,
+    leftoverObservers: S.observers.active,
+    leftoverStyles: styles().styleNodes,
+  };
+  // ---- 7 cards differential → contribution of one latest card vs per-card (non-latest) listeners
+  S.resetAll(); S.active = true;
+  await window.__perfRenderCards(cfg.card, cfg.width || 760, { cards: 7, sessionId: cfg.sessionId });
+  await sleep(80);
+  out.listeners7 = collect();
+  out.styles7 = styles();
+  out.observers7 = observers();
+  out.intervals7 = intervalState();
+  await window.__perfUnmountCards();
+  out.unmount7 = {
+    leftoverListeners: S.listeners.filter((r) => !r.removed).length,
+    leftoverIntervals: S.intervals.filter((r) => !r.cleared).length,
+    leftoverObservers: S.observers.active,
+  };
+  S.active = false;
+  return out;
+}`
+
+const P2_PIN_WINDOW_TYPES = ['scroll', 'resize', 'orientationchange', 'wheel', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'cardsChanged', 'sidebarOpenChanged']
+
+async function runP2(cdp, mid, opts) {
+  await evalAsync(cdp, P2_INSTALL)
+  const raw = await evalAsync(cdp, '(' + P2_FN + ')(' + JSON.stringify({ card: mid.card, width: 760, sessionId: 'sess-p2' }) + ')')
+  if (!raw || !raw.listeners) throw new Error('p2: page returned no listener registry')
+  // Differential 8 vs 7 cards: count8 - count7 = per-non-latest-card contribution;
+  // non-latest total = 7 × perCard (latest card's own listeners are identical in both renders).
+  const perTypePerCard = {}
+  const perTypeNonLatest = {}
+  let nonLatest = 0
+  for (const type of P2_PIN_WINDOW_TYPES) {
+    const c8 = (raw.listeners.window && raw.listeners.window[type]) || 0
+    const c7 = (raw.listeners7.window && raw.listeners7.window[type]) || 0
+    const per = c8 - c7
+    perTypePerCard[type] = per
+    perTypeNonLatest[type] = 7 * per
+    nonLatest += 7 * per
+  }
+  return {
+    cards: raw.cards,
+    styles: raw.stylesIdle,
+    observers: { themeObservers: raw.observersIdle.active, created: raw.observersIdle.created, observeCalls: raw.observersIdle.observeCalls },
+    intervals: { active: raw.intervalsIdle.active, liveHeartbeat: raw.intervalsIdle.liveHeartbeat, byMs: raw.intervalsIdle.byMs },
+    listeners: raw.listeners,
+    idle: raw.idle,
+    focused: {
+      cardIndex: raw.focus.cardIndex,
+      // booleans become 1/0 so they appear in the flattened report / baseline table
+      focusOk: raw.focus.focusOk ? 1 : 0,
+      stillFocused: raw.focus.stillFocused ? 1 : 0,
+      addedOnFocus: raw.focus.addedCount,
+      keydown: raw.focused.keydown,
+      pointerdown: raw.focused.pointerdown,
+    },
+    pin: { nonLatestListeners: nonLatest, perTypePerCard, perTypeNonLatest },
+    unmount: raw.unmount,
+    listeners7: raw.listeners7,
+    unmount7: raw.unmount7,
+  }
+}
+
 /* ------------------------------------------------------------------- sections */
 
 async function runScale(cdp, scaleFixtures) {
@@ -1443,6 +1820,322 @@ async function runSidebar(cdp, mid) {
 
 /* ---------------------------------------------------------------- report / output */
 
+/* --------------------------------------------------------- P3 Host sync (Node) */
+
+// Host-side sync measurement in a throwaway SUDOKU_BOARD_STATE_DIR (never ~/.dsh/state).
+// Uses the plugin checkout at --host-dir (default: this plugin; baseline: the frozen
+// /tmp/sb-work/p23-baseline-plugin dir) so P3 can be compared before/after. New P3
+// exports (hostRuntimeStats / resetHostRuntimeStats / flushScheduledCleanup) are used
+// only when present (typeof guard) so the same section runs on the pre-P3 baseline.
+//
+// Scenarios:
+//   current-card  full GET 200 bytes; If-None-Match/If-Modified-Since -> 304 + 0-byte body;
+//                 ?since=<updatedAt> -> tiny body; wrong validator -> full 200;
+//                 after POSTing a new card: old validators / old since -> full 200 again.
+//   sidebarSync   identical POST /sidebar twice: same process (in-memory dedupe already in
+//                 P1.2 -> 0 rewrites) and on a fresh module instance sharing the state dir
+//                 (baseline rewrites both files; P3 must skip on-disk -> 0).
+//   cleanup       seed 50 snapshots + 150 history lines (over the 40/120 limits), POST a
+//                 snapshot, observe right after the response: baseline prunes on the
+//                 request path; P3 defers (store still over limits). flushScheduledCleanup()
+//                 (or a short wait when absent) must then prune to the limits.
+//   atomic        after all operations: no *.tmp* files left in the state dir; every
+//                 remaining *.json / *.jsonl parses.
+const P3_CLEANUP_SEED_SNAPSHOTS = 50
+const P3_CLEANUP_SEED_HISTORY = 150
+
+function p3Stat(file) {
+  try { const st = fs.statSync(file); return { ino: st.ino, mtimeMs: st.mtimeMs, size: st.size } } catch (error) { return null }
+}
+function p3Rewritten(a, b) {
+  if (!a || !b) return 1
+  return (a.ino !== b.ino || a.mtimeMs !== b.mtimeMs) ? 1 : 0
+}
+function p3Walk(dir, base, out) {
+  let entries = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch (error) { return out }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) p3Walk(full, base, out)
+    else out.push(path.relative(base, full))
+  }
+  return out
+}
+
+async function runP3(opts) {
+  const hostDir = path.resolve(opts.hostDir || DEFAULT_HOST_DIR)
+  const indexPath = path.join(hostDir, 'index.js')
+  const hostClientPath = path.join(hostDir, 'client.js')
+  if (!fs.existsSync(indexPath)) throw new Error('p3: index.js not found in ' + hostDir)
+  if (!fs.existsSync(hostClientPath)) throw new Error('p3: client.js not found in ' + hostDir)
+  const loadedHostClient = loadTargetClient(hostClientPath)
+  const T = loadedHostClient.T
+  const indexSource = fs.readFileSync(indexPath, 'utf8')
+  const indexSha256 = crypto.createHash('sha256').update(indexSource, 'utf8').digest('hex')
+
+  // Snapshot body for the tag/snapshot POST (built with the host dir's own client helpers).
+  const seed = JSON.parse(fs.readFileSync(path.join(hostDir, 'seed', 'Mefr.json'), 'utf8'))
+  const model = T.parseSpec(JSON.stringify(seed))
+  let editor = T.createEditorState(model)
+  editor = T.applyEditorAction(editor, { type: 'fill', cell: 'r2c1', digit: 4 })
+  editor = T.applyEditorAction(editor, { type: 'candidate', cell: 'r2c2', digit: 2 })
+  const display = T.editorToModel(model, editor)
+  const snap = T.makeSnapshot(model, editor, display, 'record')
+  const snapshotBody = { purpose: 'record', stateId: snap.stateId, snapshot: snap }
+  const card = JSON.parse(fs.readFileSync(path.join(hostDir, 'seed', 'current-board.json'), 'utf8'))
+  const card2 = Object.assign({}, card, { subtitle: String(card.subtitle || card.title || '') + ' · P3' })
+  const liveState = {
+    stateId: 'deadbeef', purpose: 'live', values: { r1c1: 5 },
+    valuesText: '5' + '.'.repeat(80), summary: '进行中 · 1/81 格 · 候选 0 格 · 边界 0 条', edited: false,
+  }
+  const sidebarBody = { sessionId: 'sess-p3', state: liveState }
+
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sudoku-perf-p3-'))
+  const prevEnv = process.env.SUDOKU_BOARD_STATE_DIR
+  process.env.SUDOKU_BOARD_STATE_DIR = stateDir
+
+  const mkCtx = () => {
+    const routes = []
+    const ctx = {
+      effect(fn) { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
+      webServer: { register(options) { routes.push(options); return () => {} } },
+      inject(names, cb) { cb({ effect(fn) { fn() }, systemPrompt: { section() { return () => {} } } }) },
+      tools: { register() { return () => {} } },
+      commands: { register() { return () => {} } },
+      on() { return () => {} },
+    }
+    return { ctx, routes }
+  }
+  const makeHandler = (routes) => {
+    if (!routes.length || typeof routes[0].handler !== 'function') throw new Error('p3: host did not register a webServer route')
+    return routes[0].handler
+  }
+  // Fake req/res pair equivalent to test/host.test.mjs, but capturing headers + exact bytes.
+  const makeRequest = (handler) => async (method, url, body, headers) => {
+    const out = { status: 0, headers: {}, body: '' }
+    const res = {
+      statusCode: 0,
+      writeHead(status, hdrs) {
+        out.status = status
+        if (hdrs && typeof hdrs === 'object') for (const [k, v] of Object.entries(hdrs)) out.headers[String(k).toLowerCase()] = v
+        return res
+      },
+      setHeader(k, v) { out.headers[String(k).toLowerCase()] = v; return res },
+      getHeader(k) { return out.headers[String(k).toLowerCase()] },
+      removeHeader(k) { delete out.headers[String(k).toLowerCase()]; return res },
+      end(chunk) {
+        if (chunk !== undefined && chunk !== null && !(typeof chunk === 'object' && chunk !== null && !Buffer.isBuffer(chunk))) {
+          out.body += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk)
+        }
+        return res
+      },
+      write(chunk) { out.body += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk); return res },
+      on() { return res },
+    }
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))])
+    req.method = method
+    req.url = url
+    req.headers = Object.assign({ origin: 'http://127.0.0.1:3082', host: '127.0.0.1:3082', 'content-type': 'application/json' }, headers || {})
+    await handler(req, res)
+    if (!out.status && res.statusCode) out.status = res.statusCode
+    let json = null
+    try { json = out.body ? JSON.parse(out.body) : null } catch (error) { json = null }
+    return { status: out.status, headers: out.headers, body: out.body, bytes: Buffer.byteLength(out.body), json }
+  }
+
+  try {
+    // ---- main host instance -----------------------------------------------------------
+    const main = mkCtx()
+    const host = await import(pathToFileURL(indexPath).href + '?perf-p3=' + Date.now())
+    if (typeof host.apply !== 'function') throw new Error('p3: host index.js did not export apply(ctx)')
+    host.apply(main.ctx)
+    const request = makeRequest(makeHandler(main.routes))
+    const hostExports = {
+      hostRuntimeStats: typeof host.hostRuntimeStats === 'function',
+      resetHostRuntimeStats: typeof host.resetHostRuntimeStats === 'function',
+      flushScheduledCleanup: typeof host.flushScheduledCleanup === 'function',
+    }
+    if (hostExports.resetHostRuntimeStats) { try { host.resetHostRuntimeStats() } catch (error) { /* ignore */ } }
+
+    // ---- current-card: full / conditional / ?since ------------------------------------
+    const pc = await request('POST', '/sudoku-board/current-card', { card })
+    const full = await request('GET', '/sudoku-board/current-card')
+    const updatedAt = (full.json && full.json.updatedAt) || ''
+    const etag = String(full.headers.etag || full.headers['x-etag'] || '')
+    const lastModified = String(full.headers['last-modified'] || '')
+    const condHeaders = {}
+    if (etag) condHeaders['if-none-match'] = etag
+    if (lastModified) condHeaders['if-modified-since'] = lastModified
+    else if (updatedAt) condHeaders['if-modified-since'] = new Date(Date.parse(updatedAt)).toUTCString()
+    const cond = await request('GET', '/sudoku-board/current-card', undefined, condHeaders)
+    const mismatchHeaders = {
+      'if-none-match': '"perf-not-matching-etag"',
+      'if-modified-since': new Date(Math.max(0, Date.parse(updatedAt || '') - 60000)).toUTCString(),
+    }
+    const mismatch = await request('GET', '/sudoku-board/current-card', undefined, mismatchHeaders)
+    const sinceUrl = '/sudoku-board/current-card?since=' + encodeURIComponent(updatedAt)
+    const since = await request('GET', sinceUrl)
+    // change the current card, then the old validators / old since must return the full new card
+    await sleep(12)
+    const pc2 = await request('POST', '/sudoku-board/current-card', { card: card2 })
+    const updatedAt2 = (pc2.json && pc2.json.updatedAt) || ''
+    const staleCond = await request('GET', '/sudoku-board/current-card', undefined, condHeaders)
+    const staleSince = await request('GET', sinceUrl)
+    const fullNonEmpty = full.bytes > 200
+    const currentCard = {
+      fullStatus: full.status,
+      fullBytes: full.bytes,
+      fullSource: (full.json && full.json.source) || '',
+      etagPresent: etag ? 1 : 0,
+      lastModifiedPresent: lastModified ? 1 : 0,
+      conditionalStatus: cond.status,
+      conditionalBytes: cond.bytes,
+      conditionalHeadersSent: Object.keys(condHeaders).length,
+      notModifiedFailures: (cond.status === 304 && cond.bytes === 0) ? 0 : 1,
+      mismatchStatus: mismatch.status,
+      mismatchBytes: mismatch.bytes,
+      mismatchFailures: (mismatch.status === 200 && mismatch.bytes >= Math.floor(full.bytes * 0.8)) ? 0 : 1,
+      sinceStatus: since.status,
+      sinceBytes: since.bytes,
+      sinceHasCard: since.json && since.json.card ? 1 : 0,
+      sinceTinyFailures: (since.status === 200 && since.bytes <= 256 && !(since.json && since.json.card)) ? 0 : 1,
+      staleCondStatus: staleCond.status,
+      staleCondBytes: staleCond.bytes,
+      staleCondFailures: (staleCond.status === 200 && staleCond.bytes >= Math.floor(full.bytes * 0.8) && updatedAt2 && updatedAt2 !== updatedAt) ? 0 : 1,
+      staleSinceStatus: staleSince.status,
+      staleSinceBytes: staleSince.bytes,
+      staleSinceFailures: (staleSince.status === 200 && staleSince.bytes >= Math.floor(full.bytes * 0.8) && staleSince.json && staleSince.json.card && staleSince.json.updatedAt === updatedAt2) ? 0 : 1,
+      postOk: (pc.status === 200 && pc2.status === 200 && updatedAt2 && updatedAt2 !== updatedAt) ? 1 : 0,
+    }
+
+    // ---- sidebar identical POST: same process + fresh module instance -------------------
+    const sidebarFile = path.join(stateDir, 'sidebar.json')
+    const sidebarPerFile = path.join(stateDir, 'sidebar-sess-p3.json')
+    const sp1 = await request('POST', '/sudoku-board/sidebar', sidebarBody)
+    const st1 = { main: p3Stat(sidebarFile), per: p3Stat(sidebarPerFile) }
+    await sleep(20)
+    const sp2 = await request('POST', '/sudoku-board/sidebar', sidebarBody)
+    const st2 = { main: p3Stat(sidebarFile), per: p3Stat(sidebarPerFile) }
+    const sameProcessRewrites = p3Rewritten(st1.main, st2.main) + p3Rewritten(st1.per, st2.per)
+    // fresh module instance on the same state dir (simulates a host restart / old client retry):
+    const second = mkCtx()
+    const host2 = await import(pathToFileURL(indexPath).href + '?perf-p3-fresh=' + Date.now())
+    host2.apply(second.ctx)
+    const request2 = makeRequest(makeHandler(second.routes))
+    await sleep(20)
+    const sp3 = await request2('POST', '/sudoku-board/sidebar', sidebarBody)
+    const st3 = { main: p3Stat(sidebarFile), per: p3Stat(sidebarPerFile) }
+    const freshInstanceRewrites = p3Rewritten(st1.main, st3.main) + p3Rewritten(st1.per, st3.per)
+    const sidebarSync = {
+      sameProcessStatus: sp2.status,
+      sameProcessRewrites,
+      sameProcessUnchanged: sp2.json && sp2.json.unchanged === true ? 1 : 0,
+      freshInstanceStatus: sp3.status,
+      freshInstanceRewrites,
+      filesCompared: 2,
+    }
+
+    // ---- cleanup-on-request: seed over-limit store, POST snapshot, read before/after flush
+    const snapDir = path.join(stateDir, 'snapshots')
+    fs.mkdirSync(snapDir, { recursive: true })
+    for (let i = 0; i < P3_CLEANUP_SEED_SNAPSHOTS; i += 1) {
+      const id = 'a' + i.toString(16).padStart(7, '0')
+      fs.writeFileSync(path.join(snapDir, id + '.json'), JSON.stringify({
+        stateId: id, puzzle: 'Mefr', ref: '@Mefr#' + id + ':record', purpose: 'record',
+        receivedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), values: {},
+      }, null, 2) + '\n')
+    }
+    let historyText = ''
+    for (let i = 0; i < P3_CLEANUP_SEED_HISTORY; i += 1) {
+      const id = 'a' + (i % P3_CLEANUP_SEED_SNAPSHOTS).toString(16).padStart(7, '0')
+      historyText += JSON.stringify({ at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), stateId: id, purpose: 'record', ref: '@Mefr#' + id + ':record', puzzle: 'Mefr' }) + '\n'
+    }
+    fs.writeFileSync(path.join(stateDir, 'history.jsonl'), historyText)
+    const countStore = () => {
+      let snapshots = 0
+      try { snapshots = fs.readdirSync(snapDir).filter((name) => /^[0-9a-f]{8}\.json$/.test(name)).length } catch (error) { snapshots = 0 }
+      let history = 0
+      try { history = fs.readFileSync(path.join(stateDir, 'history.jsonl'), 'utf8').split('\n').filter(Boolean).length } catch (error) { history = 0 }
+      return { snapshots, history }
+    }
+    const seeded = countStore()
+    if (hostExports.resetHostRuntimeStats) { try { host.resetHostRuntimeStats() } catch (error) { /* ignore */ } }
+    const snapPost = await request('POST', '/sudoku-board/snapshot', snapshotBody)
+    const afterPost = countStore()
+    const prunedOnRequest = (afterPost.snapshots < seeded.snapshots + 1 || afterPost.history < seeded.history + 1) ? 1 : 0
+    const deferredAfterPost = (afterPost.snapshots > 40 || afterPost.history > 120) ? 1 : 0
+    let flushPresent = hostExports.flushScheduledCleanup ? 1 : 0
+    const flushFn = hostExports.flushScheduledCleanup ? host.flushScheduledCleanup : (typeof host2.flushScheduledCleanup === 'function' ? host2.flushScheduledCleanup : null)
+    if (flushFn) {
+      try { await Promise.resolve(flushFn.call(host)) } catch (error) { /* recorded via counts */ }
+    } else {
+      // baseline has no deferred cleanup: give any timer a moment so the read is fair
+      await sleep(80)
+    }
+    await sleep(80)
+    const afterFlush = countStore()
+    const cleanup = {
+      seededSnapshots: seeded.snapshots,
+      seededHistory: seeded.history,
+      snapPostStatus: snapPost.status,
+      afterPostSnapshots: afterPost.snapshots,
+      afterPostHistory: afterPost.history,
+      prunedOnRequest,
+      deferredAfterPost,
+      flushExportPresent: flushPresent,
+      afterFlushSnapshots: afterFlush.snapshots,
+      afterFlushHistory: afterFlush.history,
+      flushFailures: (afterFlush.snapshots > 40 || afterFlush.history > 120) ? 1 : 0,
+    }
+
+    // ---- atomic writes + JSON integrity -------------------------------------------------
+    // Scan the whole state dir for leftover temp files (P3 atomic write = tmp + rename).
+    const allFiles = p3Walk(stateDir, stateDir, [])
+    const tmpLeftovers = allFiles.filter((name) => /\.tmp/i.test(name) || /(^|\/)tmp[-.]/i.test(path.basename(name)) || /\.(part|partial|swp)$/i.test(name)).length
+    let invalidJsonFiles = 0
+    for (const rel of allFiles) {
+      const full = path.join(stateDir, rel)
+      let text = ''
+      try { text = fs.readFileSync(full, 'utf8') } catch (error) { invalidJsonFiles += 1; continue }
+      if (/\.json$/.test(rel)) {
+        try { JSON.parse(text) } catch (error) { invalidJsonFiles += 1 }
+      } else if (/\.jsonl$/.test(rel)) {
+        for (const line of text.split('\n').filter(Boolean)) {
+          try { JSON.parse(line) } catch (error) { invalidJsonFiles += 1; break }
+        }
+      }
+    }
+    const atomic = {
+      tmpLeftovers,
+      invalidJsonFiles,
+      stateFiles: allFiles.length,
+      currentCardParses: (() => { try { const c = JSON.parse(fs.readFileSync(path.join(stateDir, 'current-card.json'), 'utf8')); return c && c.card ? 1 : 0 } catch (error) { return 0 } })(),
+      sidebarParses: (() => { try { const c = JSON.parse(fs.readFileSync(sidebarFile, 'utf8')); return c && c.state ? 1 : 0 } catch (error) { return 0 } })(),
+    }
+
+    // ---- optional P3 runtime stats ------------------------------------------------------
+    let statsMain = null
+    let statsFresh = null
+    if (hostExports.hostRuntimeStats) { try { statsMain = host.hostRuntimeStats() } catch (error) { statsMain = null } }
+    if (typeof host2.hostRuntimeStats === 'function') { try { statsFresh = host2.hostRuntimeStats() } catch (error) { statsFresh = null } }
+    const runtimeStats = { available: (hostExports.hostRuntimeStats || typeof host2.hostRuntimeStats === 'function') ? 1 : 0, main: statsMain, fresh: statsFresh }
+
+    return {
+      host: { dir: hostDir, indexSha256, indexBytes: Buffer.byteLength(indexSource, 'utf8'), exports: hostExports },
+      currentCard,
+      sidebarSync,
+      cleanup,
+      atomic,
+      runtimeStats,
+      hostClient: { sha256: loadedHostClient.sha256, bytes: loadedHostClient.bytes },
+    }
+  } finally {
+    if (prevEnv === undefined) delete process.env.SUDOKU_BOARD_STATE_DIR
+    else process.env.SUDOKU_BOARD_STATE_DIR = prevEnv
+    try { fs.rmSync(stateDir, { recursive: true, force: true }) } catch (error) { /* ignore */ }
+  }
+}
+
 function buildBudgetReport(metrics, budgets, only) {
   const flat = flattenNumeric(metrics, '', {})
   const violations = []
@@ -1470,6 +2163,16 @@ function buildBudgetReport(metrics, budgets, only) {
     /^draft\.steps(18|24|500)\.(stringifyMs|setItemMs)\.(median|p90)$/,
     /^sidebar\.(visible8s|hidden8s)\.(fetchGets|posts|fullPosts|postBytes|livePosts|sidebarPosts|heartbeatWrites|totalStorageOps|storageSets|draftWrites|longTasks)$/,
     /^sidebar\.(selectionClick|edit)\.(posts|fullPosts|postBytes|livePosts|sidebarPosts|heartbeatWrites|totalStorageOps|otherKeyWrites|draftWrites|fullDraftWrites|draftBytes|longTasks)$/,
+    /^p2\.(listeners|listeners7)\.(window|document)\.[A-Za-z]+$/,
+    /^p2\.(idle|focused)\.(keydown|pointerdown)\.(window|document|other|total)$/,
+    /^p2\.(unmount|unmount7)\.(leftoverListeners|leftoverIntervals|leftoverObservers|leftoverStyles)$/,
+    /^p2\.pin\.(nonLatestListeners|perTypePerCard\.[A-Za-z]+|perTypeNonLatest\.[A-Za-z]+)$/,
+    /^p2\.(cards|focused\.(focusOk|stillFocused|addedOnFocus))$/,
+    /^p2\.(styles\.(themeStyleNodes|pinStyleNodes|styleNodes)|observers\.(themeObservers|created|observeCalls)|intervals\.(active|liveHeartbeat))$/,
+    /^p2\.intervals\.byMs\.[0-9]+$/,
+    // p3 detail leaves (runtimeStats is intentionally excluded: it only exists after P3,
+    // so keeping it out keeps the `baseline` map key-compatible between baseline and final).
+    /^p3\.(currentCard|sidebarSync|cleanup|atomic)\./,
   ]
   for (const [key, value] of Object.entries(flat)) {
     if (key in baseline) continue
@@ -1554,6 +2257,36 @@ function printHuman(report) {
     L.push('  edit (700ms)           : POST ' + s.edit.posts + ' (full ' + s.edit.fullPosts + ', ' + s.edit.postBytes + ' B)  draftWrites ' + s.edit.draftWrites + ' (' + s.edit.draftBytes + ' B, full ' + s.edit.fullDraftWrites + ')  otherKeyWrites ' + s.edit.otherKeyWrites)
     L.push('')
   }
+  if (m.p2) {
+    const p = m.p2
+    const winList = Object.entries(p.listeners.window).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ')
+    const docList = Object.entries(p.listeners.document).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ')
+    const pinPer = Object.entries(p.pin.perTypePerCard).filter(([, v]) => v).map(([k, v]) => k + ' ' + v).join(', ')
+    L.push('p2 multi-card (8 chat cards, sessionId live-sync, idle)')
+    L.push('  cards ' + p.cards + '  styles: theme ' + p.styles.themeStyleNodes + ' / pin ' + p.styles.pinStyleNodes + '  themeObservers ' + p.observers.themeObservers + '  intervals ' + p.intervals.active + ' (liveHeartbeat ' + p.intervals.liveHeartbeat + ')')
+    L.push('  listeners window: ' + (winList || '-'))
+    L.push('  listeners document: ' + (docList || '-'))
+    L.push('  idle      20 keydown: ' + p.idle.keydown.total + ' (window ' + p.idle.keydown.window + ' / document ' + p.idle.keydown.document + ')   20 pointerdown: ' + p.idle.pointerdown.total + ' (window ' + p.idle.pointerdown.window + ' / document ' + p.idle.pointerdown.document + ')')
+    L.push('  focused   card #' + p.focused.cardIndex + ': 20 keydown: ' + p.focused.keydown.total + ' (window ' + p.focused.keydown.window + ' / document ' + p.focused.keydown.document + ')   20 pointerdown: ' + p.focused.pointerdown.total + ' (window ' + p.focused.pointerdown.window + ' / document ' + p.focused.pointerdown.document + ')   focusOk ' + p.focused.focusOk + ' stillFocused ' + p.focused.stillFocused)
+    L.push('  pin non-latest listeners: ' + p.pin.nonLatestListeners + ' (per non-latest card: ' + (pinPer || 'none') + ')')
+    L.push('  unmount leftovers: listeners ' + p.unmount.leftoverListeners + ', intervals ' + p.unmount.leftoverIntervals + ', observers ' + p.unmount.leftoverObservers + '  [7-card: ' + p.unmount7.leftoverListeners + '/' + p.unmount7.leftoverIntervals + '/' + p.unmount7.leftoverObservers + ']')
+    L.push('')
+  }
+  if (m.p3) {
+    const p = m.p3
+    const cc = p.currentCard
+    const ss = p.sidebarSync
+    const cl = p.cleanup
+    const at = p.atomic
+    L.push('p3 host sync (host dir ' + p.host.dir + '; index sha ' + p.host.indexSha256.slice(0, 12) + '; client sha ' + p.hostClient.sha256.slice(0, 12) + ')')
+    L.push('  current-card: full 200 ' + cc.fullBytes + ' B (status ' + cc.fullStatus + ', etag ' + cc.etagPresent + ', last-modified ' + cc.lastModifiedPresent + '); conditional -> ' + cc.conditionalStatus + ' / ' + cc.conditionalBytes + ' B (notModifiedFailures ' + cc.notModifiedFailures + '); mismatch -> ' + cc.mismatchStatus + ' / ' + cc.mismatchBytes + ' B (failures ' + cc.mismatchFailures + ')')
+    L.push('                ?since -> ' + cc.sinceStatus + ' / ' + cc.sinceBytes + ' B, hasCard ' + cc.sinceHasCard + ' (tinyFailures ' + cc.sinceTinyFailures + '); stale cond/since -> ' + cc.staleCondBytes + '/' + cc.staleSinceBytes + ' B (failures ' + cc.staleCondFailures + '/' + cc.staleSinceFailures + ')')
+    L.push('  sidebar identical POST: same-process rewrites ' + ss.sameProcessRewrites + ' (unchanged flag ' + ss.sameProcessUnchanged + '); fresh-instance rewrites ' + ss.freshInstanceRewrites + ' of ' + ss.filesCompared + ' files')
+    L.push('  cleanup: seeded ' + cl.seededSnapshots + ' snapshots / ' + cl.seededHistory + ' history -> right after POST ' + cl.afterPostSnapshots + '/' + cl.afterPostHistory + ' (prunedOnRequest ' + cl.prunedOnRequest + ', deferred ' + cl.deferredAfterPost + '); flush export ' + cl.flushExportPresent + '; after flush ' + cl.afterFlushSnapshots + '/' + cl.afterFlushHistory + ' (flushFailures ' + cl.flushFailures + ')')
+    L.push('  atomic: tmp leftovers ' + at.tmpLeftovers + ', invalid JSON ' + at.invalidJsonFiles + ', state files ' + at.stateFiles + ', currentCardParses ' + at.currentCardParses + '/1, sidebarParses ' + at.sidebarParses + '/1')
+    if (p.runtimeStats && p.runtimeStats.available) L.push('  runtime stats: ' + JSON.stringify(p.runtimeStats.main || p.runtimeStats.fresh))
+    L.push('')
+  }
   // Budget table: group violations first
   L.push('budgets: ' + report.budgetSummary.checked + ' checked (' + report.budgetSummary.total + ' defined), ' + report.violations.length + ' violated')
   if (report.violations.length) {
@@ -1597,9 +2330,10 @@ async function main() {
   let interactionObserved = null
   const report = {
     generatedAt: new Date().toISOString(),
-    tool: 'sudoku-board perf benchmark (P0)',
+    tool: 'sudoku-board perf benchmark (P0-P3)',
     client: null,
-    env: { node: process.version, platform: process.platform + ' ' + process.arch, samples: opts.samples, auto1Iterations: AUTO1_ITERATIONS, draftIterations: DRAFT_ITERATIONS, rebuildReps: null, chrome: null },
+    host: null,
+    env: { node: process.version, platform: process.platform + ' ' + process.arch, samples: opts.samples, auto1Iterations: AUTO1_ITERATIONS, draftIterations: DRAFT_ITERATIONS, rebuildReps: null, chrome: null, hostDir: opts.hostDir },
     durationMs: 0,
     metrics: {},
     baseline: {},
@@ -1623,7 +2357,7 @@ async function main() {
       } catch (err) { errors.push({ section: 'auto1', message: err && err.message ? err.message : String(err) }) }
     }
     // 2) Browser sections
-    const browserSections = ['scale', 'interactions', 'rebuild', 'draft', 'sidebar'].filter(wants)
+    const browserSections = ['scale', 'interactions', 'rebuild', 'draft', 'sidebar', 'p2'].filter(wants)
     if (browserSections.length) {
       const deps = ensureDeps()
       const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sudoku-perf-harness-'))
@@ -1687,6 +2421,11 @@ async function main() {
             report.metrics.sidebar = await runSidebar(cdp, mid)
           } catch (err) { errors.push({ section: 'sidebar', message: err && err.message ? err.message : String(err) }) }
         }
+        if (wants('p2')) {
+          try {
+            report.metrics.p2 = await runP2(cdp, mid, opts)
+          } catch (err) { errors.push({ section: 'p2', message: err && err.message ? err.message : String(err) }) }
+        }
         // Page errors are diagnostics; the game client logs nothing on these paths, so surface them.
         if (cdp.errorEvents.length) {
           report.pageErrors = cdp.errorEvents.slice(0, 10)
@@ -1702,6 +2441,14 @@ async function main() {
           }
         }
       }
+    }
+    // 3) Node-side: P3 Host sync / conditional GET / write skipping / deferred cleanup / atomic
+    if (wants('p3')) {
+      try {
+        const p3 = await runP3(opts)
+        report.metrics.p3 = p3
+        report.host = { dir: p3.host.dir, indexSha256: p3.host.indexSha256, indexBytes: p3.host.indexBytes, clientSha256: p3.hostClient.sha256 }
+      } catch (err) { errors.push({ section: 'p3', message: err && err.message ? err.message : String(err) }) }
     }
   } catch (err) {
     errors.push({ section: 'main', message: err && err.stack ? String(err.stack).split('\n').slice(0, 6).join(' | ') : String(err) })

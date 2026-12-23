@@ -1,0 +1,222 @@
+    /* ===== src/90-sidebar.js — SidebarBoard: right-sidebar pane, follow/self-sync, visibility-gated heartbeat ===== */
+    const SIDEBAR_TAB_ID = 'sudoku-live'
+    const SIDEBAR_TAB_KIND = 'sudoku-live'
+    const SIDEBAR_TAB_TITLE = '数独'
+
+    /** Right-sidebar pane: same interactive BoardCard editor, seeded from GET /sudoku-board/current-card, live-synced to /sudoku-board/sidebar. */
+    function SidebarBoard(props) {
+      const dark = useDarkTheme()
+      const sessionId = (props && (props.sessionId || (props.standard && props.standard.sessionId))) || 'sidebar'
+      // Match the real DSH pane surface: `--dsw-alias-bg-base` is the token the
+      // app frame / right panel paints with (light: white, dark: bluish-950).
+      // Earlier this referenced a non-existent `--dsw-alias-bg-primary`, so its
+      // light fallback leaked around the card as a white frame in dark mode.
+      const SIDEBAR_BG = dark ? 'var(--dsw-alias-bg-base, #151517)' : 'var(--dsw-alias-bg-base, #f4f6fa)'
+      const [load, setLoad] = React.useState({ status: 'loading' })
+      const loadRef = React.useRef(load)
+      loadRef.current = load
+      const [reloadKey, setReloadKey] = React.useState(0)
+      // 记录/分析/提示 = 存档 + 同步当前盘: a tag button clicked from this sidebar updates
+      // current-card on the Host; remember that we caused the next updatedAt change so
+      // polling does NOT remount this pane (keeps the local timeline/history).
+      // `followedAtRef` tracks the latest current-card updatedAt adopted or skipped.
+      const followedAtRef = React.useRef('')
+      // P3 conditional GET: remember the ETag from the last 200/304 response and send
+      // If-None-Match. A 304 (or a tiny `{unchanged:true}` reply) means the card did not
+      // change → no JSON body parse, no comparison, no state update.
+      const etagRef = React.useRef('')
+      const selfSyncRef = React.useRef(false)
+      const selfSyncTimerRef = React.useRef(null)
+      const paneRef = React.useRef(null)
+      const [paneWidth, setPaneWidth] = React.useState(0)
+
+      // Track the pane width (ResizeObserver) for large/compact toolbar controls.
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || !paneRef.current) return undefined
+        const el = paneRef.current
+        const measure = () => { try { setPaneWidth(el.clientWidth || 0) } catch { /* ignore */ } }
+        measure()
+        let ro = null
+        try { if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(measure); ro.observe(el) } } catch { ro = null }
+        window.addEventListener('resize', measure)
+        return () => { window.removeEventListener('resize', measure); if (ro) { try { ro.disconnect() } catch { /* ignore */ } } }
+      }, [load.status, reloadKey])
+
+      // Heartbeat "right sidebar editor is visible" so chat cards suppress their
+      // floating pinned overlay while this dedicated editor is open. P1.2: heartbeat is
+      // 10s (not 1s) and only writes when the visible state changes or a beat is due;
+      // hidden/background panes write nothing and drop the marker immediately.
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        let lastActive = null
+        let lastBeat = 0
+        let timer = null
+        const activeNow = () => sidebarPaneVisible(paneRef.current)
+        const write = (active) => {
+          try {
+            if (active) window.localStorage.setItem(SIDEBAR_ACTIVE_KEY, String(Date.now()))
+            else window.localStorage.removeItem(SIDEBAR_ACTIVE_KEY)
+          } catch { /* ignore */ }
+        }
+        const broadcast = () => { try { window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed')) } catch { /* ignore */ } }
+        const sync = (force) => {
+          const active = activeNow()
+          const changed = active !== lastActive
+          if (changed || force) {
+            lastActive = active
+            write(active)
+            lastBeat = active ? Date.now() : 0
+            if (active || changed) broadcast()
+          } else if (active && Date.now() - lastBeat >= SIDEBAR_HEARTBEAT_MS - 500) {
+            // Refresh the TTL marker only on the 10s beat; no broadcast (state unchanged).
+            write(true)
+            lastBeat = Date.now()
+          }
+        }
+        sync(true)
+        timer = setInterval(() => sync(false), SIDEBAR_HEARTBEAT_MS)
+        let ro = null
+        try { if (typeof ResizeObserver === 'function' && paneRef.current) { ro = new ResizeObserver(() => sync(false)); ro.observe(paneRef.current) } } catch { ro = null }
+        const onWin = () => sync(false)
+        window.addEventListener('resize', onWin)
+        document.addEventListener('visibilitychange', onWin)
+        return () => {
+          if (timer) clearInterval(timer)
+          if (ro) { try { ro.disconnect() } catch { /* ignore */ } }
+          window.removeEventListener('resize', onWin)
+          document.removeEventListener('visibilitychange', onWin)
+          try { window.localStorage.removeItem(SIDEBAR_ACTIVE_KEY) } catch { /* ignore */ }
+          broadcast()
+        }
+      }, [load.status, reloadKey])
+
+      React.useEffect(() => {
+        let cancelled = false
+        setLoad({ status: 'loading' })
+        const run = async () => {
+          if (typeof fetch !== 'function') throw new Error('fetch 不可用')
+          const res = await fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
+          let body = null
+          try { body = await res.json() } catch { /* non-JSON error body */ }
+          if (!res.ok || !body || body.ok !== true || !body.card) throw new Error((body && body.error) || ('HTTP ' + String(res.status)))
+          const text = JSON.stringify(body.card)
+          const model = parseSpec(text)
+          followedAtRef.current = String(body.updatedAt || '')
+          if (!cancelled) setLoad({ status: 'ready', model, text, updatedAt: String(body.updatedAt || '') })
+        }
+        run().catch((error) => { if (!cancelled) setLoad({ status: 'error', error: error && error.message ? error.message : String(error) }) })
+        return () => { cancelled = true }
+      }, [reloadKey])
+
+      // Auto-follow current-card (2026-12-22 night): chat-side apply/backtrack rewrites
+      // current-card.json (+ updatedAt) while this pane is open. The sidebar is an
+      // independent live editor — its own edits only POST /sidebar and never touch
+      // current-card — so a changed current-card.updatedAt means a server-side new board:
+      // adopt it (re-mount BoardCard via the updatedAt key) instead of staying on the old
+      // board and overwriting /sidebar with stale marks on the next heartbeat. All derived
+      // overlays (双值 white boxes, 双色 nets) then recompute from the adopted candidates.
+      // Own edits are never clobbered because they do not change current-card.updatedAt.
+      React.useEffect(() => {
+        if (load.status !== 'ready') return undefined
+        let cancelled = false
+        let lastCheckAt = 0
+        const check = async (force) => {
+          if (cancelled || typeof fetch !== 'function') return
+          // P1.2: pause polling unless the page is visible AND the pane is really on screen;
+          // resume immediately (visibilitychange / sidebar-open-changed) with one aligned GET.
+          if (!sidebarPaneVisible(paneRef.current)) return
+          const now = Date.now()
+          if (!force && now - lastCheckAt < 300) return
+          lastCheckAt = now
+          try {
+            const init = { credentials: 'same-origin', cache: 'no-store' }
+            const etag = etagRef.current
+            if (etag) init.headers = { 'if-none-match': etag }
+            const res = await fetch('/sudoku-board/current-card', init)
+            if (cancelled || !res) return
+            try {
+              const nextEtag = res.headers && typeof res.headers.get === 'function' ? res.headers.get('etag') : ''
+              if (nextEtag) etagRef.current = String(nextEtag)
+            } catch { /* no ETag header (stub / proxy) → next poll is a full 200 */ }
+            if (res.status === 304) return
+            if (!res.ok) return
+            let body = null
+            try { body = await res.json() } catch { return }
+            if (cancelled || !body || body.ok !== true) return
+            // Tiny unchanged reply (`?since=` / conditional): nothing to adopt.
+            if (body.unchanged === true && !body.card) return
+            if (!body.card) return
+            const cur = loadRef.current
+            if (cur.status !== 'ready') return
+            const nextUpdatedAt = String(body.updatedAt || '')
+            const curUpdatedAt = String(followedAtRef.current || cur.updatedAt || '')
+            if (!nextUpdatedAt || nextUpdatedAt === curUpdatedAt) return
+            // Our own tag click (记录/分析/提示): the Host rewrote current-card from the
+            // state this sidebar just saved — consume the updatedAt without remounting
+            // (the local editor is already that state and keeps its timeline). Other
+            // devices' sidebars and chat-card tag clicks are not marked self-sync and
+            // adopt normally.
+            if (selfSyncRef.current) {
+              selfSyncRef.current = false
+              if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+              followedAtRef.current = nextUpdatedAt
+              return
+            }
+            followedAtRef.current = nextUpdatedAt
+            const text = JSON.stringify(body.card)
+            const model = parseSpec(text)
+            setLoad({ status: 'ready', model, text, updatedAt: nextUpdatedAt })
+          } catch { /* transient; retry on the next tick */ }
+        }
+        const timer = setInterval(() => { check(false) }, SIDEBAR_FOLLOW_POLL_MS)
+        const onVis = () => { if (typeof document !== 'undefined' && !(document.hidden || document.visibilityState === 'hidden')) check(true) }
+        const onOpen = () => { if (sidebarPaneVisible(paneRef.current)) check(true) }
+        document.addEventListener('visibilitychange', onVis)
+        window.addEventListener('sudoku-board:sidebar-open-changed', onOpen)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          document.removeEventListener('visibilitychange', onVis)
+          window.removeEventListener('sudoku-board:sidebar-open-changed', onOpen)
+        }
+      }, [load.status])
+
+      // 记录/分析/提示 = 存档 + 同步当前盘: called by BoardCard around a sidebar tag POST.
+      // Start marks the next current-card change as self-caused (ignore once; 5s safety
+      // timeout in case the save fails before the Host writes current-card). Cancel
+      // clears it when the save failed or the Host reported synced:false.
+      const onTagSyncStart = () => {
+        selfSyncRef.current = true
+        if (selfSyncTimerRef.current) clearTimeout(selfSyncTimerRef.current)
+        selfSyncTimerRef.current = setTimeout(() => { selfSyncRef.current = false; selfSyncTimerRef.current = null }, 5000)
+      }
+      const onTagSyncCancel = () => {
+        selfSyncRef.current = false
+        if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+      }
+      React.useEffect(() => () => {
+        if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
+      }, [])
+
+      if (load.status === 'loading') {
+        return h('div', { 'data-sb-sidebar': 'loading', style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: SIDEBAR_BG } }, '载入最新盘面…')
+      }
+      if (load.status === 'error') {
+        return h('div', { 'data-sb-sidebar': 'error', role: 'alert', style: { height: '100%', boxSizing: 'border-box', padding: '16px 12px', fontFamily: 'inherit', background: SIDEBAR_BG, color: TEXT_PRIMARY } },
+          h('div', { style: { fontSize: '13px', fontWeight: 700, marginBottom: '4px' } }, '无法载入最新盘面'),
+          h('div', { style: { fontSize: '12.5px', color: TEXT_SECONDARY, lineHeight: 1.55 } }, load.error),
+          h('button', { type: 'button', 'data-sb-sidebar-retry': '', onClick: () => setReloadKey((n) => n + 1), style: { marginTop: '10px', padding: '4px 11px', borderRadius: '8px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '12px', cursor: 'pointer' } }, '重试'))
+      }
+      const largeControls = paneWidth >= 480 || (paneWidth >= 400 && typeof window !== 'undefined' && (window.innerWidth || 0) >= 1024)
+      return h('div', {
+        ref: paneRef, 'data-sb-sidebar': 'ready',
+        style: { height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '5px 4px 7px', background: SIDEBAR_BG },
+      }, h(BoardCard, {
+        key: load.model.state.stateId + ':' + String(load.updatedAt || ''), model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar:' + String(load.updatedAt || '0'),
+        pinEnabled: false, liveSync: true, sidebarMode: true, largeControls,
+        onTagSyncStart, onTagSyncCancel,
+        insertBoardTag: props && props.insertBoardTag,
+        insertSelectionQuote: props && props.insertSelectionQuote,
+        inputActions: props && props.inputActions,
+      }))
+    }
