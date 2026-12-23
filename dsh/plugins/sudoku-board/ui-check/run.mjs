@@ -2349,6 +2349,14 @@ function classicAssert(errors, condition, message) {
 }
 
 async function classicShot(cdp, outPath) {
+  // Determinism: park the real mouse pointer outside the card before capturing. The classic
+  // chain check clicks a candidate with real CDP mouse events (line ~2931) and leaves the
+  // cursor at that viewport point; when a later card mounts under the stationary cursor,
+  // Chrome may (timing-dependent, also on the baseline client) dispatch mouseenter →
+  // hovered → toolbar opens, so the rest-state capture would include an incidental toolbar.
+  // Parking at (1,1) makes every classic resting screenshot deterministic (no hover).
+  try { await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1, button: 'none' }) } catch { /* ignore */ }
+  await new Promise((resolve) => setTimeout(resolve, 140))
   const metrics = await cdp.send('Page.getLayoutMetrics')
   const size = metrics.cssContentSize || metrics.contentSize || { width: 1000, height: 900 }
   const shotRes = await cdp.send('Page.captureScreenshot', {
@@ -6051,6 +6059,7 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 链弧线绕开不相关候选数: r1c1:1 → r1c3:1 直线会穿过 r1c2 的候选 1/2/3 → 自动改画二次弧线绕开（Q 路径 + data-sb-link-avoid）并贴着两端点起止；半径/弧顶在空格内，后端的候选也保持间距；弱链虚线橙', errs.length === 0, '1 weak dashed link; shape=arc; avoid=true; d=M…Q…; endpoints r1c1:1/r1c3:1; min sample distance to r1c2:1/2/3 > 9.8; control bows >20px off chord', errs)
   }
 
+  await runP2Checks({ cdp, evalAsync, sleep2, add, classicAssert, seedText })
   await runP12Checks({ cdp, evalAsync, sleep2, clickCell, pressKey, clickSel, add, classicAssert })
 
   {
@@ -6060,6 +6069,194 @@ async function runClassicChecks({ cdp, outDir }) {
 
   const ok = checks.every((c) => c.ok)
   return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
+}
+
+/* ------------------------------- P2 multi-card listener/theme/pin gating (issue #7) */
+
+async function runP2Checks(ctx) {
+  const { cdp, evalAsync, sleep2, add, classicAssert, seedText } = ctx
+  const errs = []
+  // Instrument BEFORE mounting: track MutationObserver instances, active listeners
+  // (add/removeEventListener) + invocation counts, and active intervals.
+  await evalAsync(cdp, `(() => {
+    const p = { mos: [], recs: [], intervals: [] };
+    const OrigMO = window.MutationObserver;
+    const origSetIntervalRaw = window.setInterval;
+    const origClearIntervalRaw = window.clearInterval;
+    window.MutationObserver = class TrackedMutationObserver extends OrigMO {
+      constructor(cb) { super(cb); this.__off = false; p.mos.push(this); }
+      disconnect() { this.__off = true; return super.disconnect(); }
+    };
+    const origAdd = EventTarget.prototype.addEventListener;
+    const origRemove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.addEventListener = function (type, fn, opts) {
+      if (typeof fn !== 'function') return origAdd.call(this, type, fn, opts);
+      const capture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
+      let rec = p.recs.find((r) => r.target === this && r.type === type && r.fn === fn && r.capture === capture);
+      if (!rec) {
+        const wrapped = function (event) { rec.calls += 1; return fn.call(this, event); };
+        rec = { target: this, type: type, fn: fn, capture: capture, calls: 0, wrapped: wrapped };
+        p.recs.push(rec);
+      }
+      return origAdd.call(this, type, rec.wrapped, opts);
+    };
+    EventTarget.prototype.removeEventListener = function (type, fn, opts) {
+      const capture = typeof opts === 'boolean' ? opts : Boolean(opts && opts.capture);
+      const idx = p.recs.findIndex((r) => r.target === this && r.type === type && r.fn === fn && r.capture === capture);
+      if (idx >= 0) { const rec = p.recs[idx]; p.recs.splice(idx, 1); return origRemove.call(this, type, rec.wrapped, opts); }
+      return origRemove.call(this, type, fn, opts);
+    };
+    const origSetInterval = window.setInterval.bind(window);
+    const origClearInterval = window.clearInterval.bind(window);
+    window.setInterval = function (fn, ms) { const id = origSetInterval(fn, ms); p.intervals.push({ id: id, ms: ms }); return id; };
+    window.clearInterval = function (id) { p.intervals = p.intervals.filter((x) => x.id !== id); return origClearInterval(id); };
+    const targetName = (t) => (t === window ? 'window' : (t === document ? 'document' : 'other'));
+    p.summary = () => {
+      const byType = {};
+      for (const r of p.recs) { const k = targetName(r.target) + ':' + r.type; byType[k] = (byType[k] || 0) + 1; }
+      return {
+        moLive: p.mos.filter((m) => !m.__off).length,
+        styleNodes: document.querySelectorAll('style[data-sb-theme-css]').length,
+        pinStyleNodes: document.querySelectorAll('style[data-sb-pin-style]').length,
+        headThemes: document.querySelectorAll('head style[data-sb-theme-css]').length,
+        inlineStyles: document.querySelectorAll('figure style, [data-sb-pin] style, .chat > style').length,
+        intervals: p.intervals.map((x) => x.ms),
+        byType: byType,
+      };
+    };
+    p.resetCalls = () => { p.recs.forEach((r) => { r.calls = 0; }); };
+    p.calls = (type) => p.recs.filter((r) => r.type === type).reduce((s, r) => s + r.calls, 0);
+    p.observeTargets = () => ({ moLive: p.mos.filter((m) => !m.__off).length });
+    p.__restore = () => {
+      window.MutationObserver = OrigMO;
+      EventTarget.prototype.addEventListener = origAdd;
+      EventTarget.prototype.removeEventListener = origRemove;
+      window.setInterval = origSetIntervalRaw;
+      window.clearInterval = origClearIntervalRaw;
+    };
+    window.__p2probe = p;
+    window.__p2restore = p.__restore;
+    return true;
+  })()`)
+  await evalAsync(cdp, 'window.__renderPinnedCard(' + JSON.stringify(seedText) + ', 760, { cards: 4 })')
+  await sleep2(650)
+  const idle = await evalAsync(cdp, `(() => {
+    const p = window.__p2probe; const s = p.summary();
+    p.resetCalls();
+    for (let i = 0; i < 20; i += 1) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+    for (let i = 0; i < 20; i += 1) {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 50 + i, pointerType: 'mouse', button: 0 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 50 + i, pointerType: 'mouse', button: 0 }));
+    }
+    const keyCalls = p.calls('keydown'); const ptrCalls = p.calls('pointerdown');
+    return { s: s, keyCalls: keyCalls, ptrCalls: ptrCalls };
+  })()`)
+  const bt = idle.s.byType
+  classicAssert(errs, idle.s.styleNodes === 1 && idle.s.pinStyleNodes === 1 && idle.s.headThemes === 1 && idle.s.inlineStyles === 0, 'P2: 4 cards share ONE <style data-sb-theme-css data-sb-pin-style> in <head>; no per-card/portal <style>; got ' + JSON.stringify({ styleNodes: idle.s.styleNodes, pinStyleNodes: idle.s.pinStyleNodes, headThemes: idle.s.headThemes, inlineStyles: idle.s.inlineStyles }))
+  classicAssert(errs, idle.s.moLive === 1, 'P2: 4 cards share ONE live theme MutationObserver; got ' + idle.s.moLive)
+  classicAssert(errs, idle.s.intervals.length === 0, 'P2: chat cards without a sessionId run 0 /live heartbeat intervals (perf p2 binds a session and asserts the single 10s heartbeat); got ' + JSON.stringify(idle.s.intervals))
+  classicAssert(errs, bt['window:scroll'] === 1 && bt['window:resize'] === 1 && bt['window:orientationchange'] === 1 && !bt['window:wheel'] && !bt['window:pointerdown'] && !bt['window:keydown'] && !bt['document:pointerdown'], 'P2: idle 4 cards → pin scroll/resize/orientation only on latest (1 each), no wheel/pinch pointerdown/keydown/doc-pointerdown; got ' + JSON.stringify(bt))
+  classicAssert(errs, (bt['window:cards-changed'] || 0) <= 2 && (bt['window:sidebar-open-changed'] || 0) <= 1 && (bt['window:pagehide'] || 0) === 1 && (bt['window:beforeunload'] || 0) === 1 && (bt['document:visibilitychange'] || 0) <= 2, 'P2: shared registries → cards-changed ≤2, sidebar-open-changed ≤1, pagehide/beforeunload 1 each, visibilitychange ≤2; got ' + JSON.stringify(bt))
+  classicAssert(errs, idle.keyCalls === 0 && idle.ptrCalls === 0, 'P2: idle 4 cards → 20 keydown + 20 pointerdown invoke 0 card listeners; got ' + JSON.stringify({ keyCalls: idle.keyCalls, ptrCalls: idle.ptrCalls }))
+  // Focus the middle (non-latest) card: only IT attaches keydown + outside-click listeners.
+  const focused = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = window.__p2probe; const figs = Array.from(document.querySelectorAll('[data-sb-card]'));
+    figs[1].focus(); await sleep(140);
+    const focusedOk = document.activeElement === figs[1];
+    const s = p.summary();
+    p.resetCalls();
+    for (let i = 0; i < 10; i += 1) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+    const cell = figs[1].querySelector('[data-cell="r1c2"]');
+    for (let i = 0; i < 10; i += 1) {
+      cell.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 70 + i, pointerType: 'mouse', button: 0 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 70 + i, pointerType: 'mouse', button: 0 }));
+    }
+    const keyCalls = p.calls('keydown'); const ptrCalls = p.calls('pointerdown');
+    return { focusedOk: focusedOk, s: s, keyCalls: keyCalls, ptrCalls: ptrCalls };
+  })()`)
+  classicAssert(errs, focused.focusedOk === true, 'P2: focusing non-latest card 1 works; got ' + String(focused.focusedOk))
+  classicAssert(errs, (focused.s.byType['window:keydown'] || 0) === 1 && (focused.s.byType['document:pointerdown'] || 0) === 1, 'P2: focused card 1 attaches exactly 1 keydown + 1 document pointerdown listener (latest pin listeners stay separate); got ' + JSON.stringify(focused.s.byType))
+  classicAssert(errs, focused.keyCalls === 10 && focused.ptrCalls === 10, 'P2: 10 keydown + 10 pointerdown on the focused card invoke only its listeners (10/10, not 4×); got ' + JSON.stringify({ keyCalls: focused.keyCalls, ptrCalls: focused.ptrCalls }))
+  // Keyboard shortcut acts ONLY on the focused card; other cards stay untouched.
+  await evalAsync(cdp, `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', code: 'Digit5', bubbles: true, cancelable: true })); return true })()`)
+  await sleep2(180)
+  const hl = await evalAsync(cdp, `(() => {
+    const figs = Array.from(document.querySelectorAll('[data-sb-card]'));
+    return {
+      cards: figs.map((f) => f.querySelectorAll('[data-sb-highlight]').length),
+      pressed: figs.map((f) => { const b = f.querySelector('[data-sb-option="highlight:5"]'); return b ? b.getAttribute('aria-pressed') : null; }),
+    };
+  })()`)
+  classicAssert(errs, hl.cards[1] > 0 && hl.cards[0] === 0 && hl.cards[2] === 0 && hl.cards[3] === 0 && hl.pressed[1] === 'true' && hl.pressed[0] !== 'true', 'P2: key 5 highlights digit 5 ONLY in the focused card (cards ' + JSON.stringify(hl.cards) + ', pressed ' + JSON.stringify(hl.pressed) + ')')
+  // Clear the highlight first (a non-zero highlight keeps the toolbar visible and therefore
+  // keeps the keydown listener attached by design — `showToolbar` includes highlightDigit),
+  // then outside click: focus clears; the per-card listeners detach again (0/0 idle).
+  const afterOutside = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = window.__p2probe;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', code: 'Digit0', bubbles: true, cancelable: true }));
+    await sleep(160);
+    const figs = Array.from(document.querySelectorAll('[data-sb-card]'));
+    const cleared = { hl: figs.map((f) => f.querySelectorAll('[data-sb-highlight]').length), keydownStill: Boolean(p.summary().byType['window:keydown']) };
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 90, pointerType: 'mouse', button: 0 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 90, pointerType: 'mouse', button: 0 }));
+    await sleep(180);
+    const s = p.summary();
+    p.resetCalls();
+    for (let i = 0; i < 5; i += 1) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+    for (let i = 0; i < 5; i += 1) document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 100 + i, pointerType: 'mouse', button: 0 }));
+    return { cleared: cleared, byType: s.byType, keyCalls: p.calls('keydown'), ptrCalls: p.calls('pointerdown'), active: document.activeElement === document.body };
+  })()`)
+  classicAssert(errs, afterOutside.cleared.hl.every((n) => n === 0) && afterOutside.cleared.keydownStill === true, 'P2: key 0 clears highlight; highlight while active keeps toolbar+keydown listener; got ' + JSON.stringify(afterOutside.cleared))
+  classicAssert(errs, !afterOutside.byType['window:keydown'] && !afterOutside.byType['document:pointerdown'] && !afterOutside.byType['window:pointerdown'] && afterOutside.keyCalls === 0 && afterOutside.ptrCalls === 0, 'P2: outside click (after clearing highlight) clears focus and detaches keydown/doc-pointerdown again (0 listeners / 0 calls); got ' + JSON.stringify(afterOutside))
+  // Theme: ONE observer updates all 4 cards (dark → all value glyphs switch to the dark digit colour → light back).
+  const theme = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = window.__p2probe;
+    const fills = () => Array.from(document.querySelectorAll('[data-sb-card] [data-sb-value]')).map((n) => n.getAttribute('fill'));
+    const lightFills = Array.from(new Set(fills()));
+    document.body.setAttribute('data-ds-dark-theme', '');
+    await sleep(320);
+    const darkFills = Array.from(new Set(fills()));
+    const darkSummary = p.summary();
+    document.body.removeAttribute('data-ds-dark-theme');
+    await sleep(320);
+    const backFills = Array.from(new Set(fills()));
+    return { lightFills: lightFills, darkFills: darkFills, backFills: backFills, moLive: darkSummary.moLive, styleNodes: darkSummary.styleNodes };
+  })()`)
+  classicAssert(errs, theme.darkFills.length === 1 && theme.darkFills[0] === '#f1f5fa' && theme.lightFills.indexOf('#f1f5fa') < 0 && theme.backFills.indexOf('#f1f5fa') < 0, 'P2: body[data-ds-dark-theme] re-renders ALL cards dark (value fill #f1f5fa) and back to light; got ' + JSON.stringify(theme))
+  classicAssert(errs, theme.moLive === 1 && theme.styleNodes === 1, 'P2: theme switch uses the single shared observer + single style (observer still 1); got ' + JSON.stringify({ moLive: theme.moLive, styleNodes: theme.styleNodes }))
+  // Pin: scrolling the transcript pins ONLY the newest card, and only the latest card owns
+  // the pin listeners (scroll count stays 1).
+  const pin = await evalAsync(cdp, `(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const p = window.__p2probe;
+    const sc = document.getElementById('pin-scroller');
+    if (!sc) return { error: 'no #pin-scroller' };
+    const cards = Array.from(sc.querySelectorAll('[data-sb-card]'));
+    const latestBoard = cards[cards.length - 1].querySelector('[data-sb-board]');
+    const scRect = sc.getBoundingClientRect();
+    const topInContent = latestBoard.getBoundingClientRect().top - scRect.top + sc.scrollTop;
+    const h = latestBoard.getBoundingClientRect().height || 400;
+    sc.scrollTop = topInContent + Math.ceil(h * 0.9);
+    await sleep(420);
+    const s = p.summary();
+    return { pins: document.querySelectorAll('[data-sb-pin]').length, minis: document.querySelectorAll('[data-sb-pin-mini]').length, byType: s.byType };
+  })()`)
+  classicAssert(errs, pin.pins === 1 && pin.minis === 0, 'P2: scrolling pins exactly ONE overlay (the newest card); got ' + JSON.stringify(pin))
+  classicAssert(errs, pin.byType['window:scroll'] === 1 && pin.byType['window:resize'] === 1, 'P2: pin scroll listener still only from the newest card (scroll=1, resize=1) while pinned; got ' + JSON.stringify(pin.byType))
+  // Unmount all 4 cards (while instrumentation is still active so removals are tracked):
+  // the shared observer, intervals and every listener must be released.
+  await evalAsync(cdp, 'window.__unmountBoard()')
+  await sleep2(120)
+  const unmounted = await evalAsync(cdp, `(() => {
+    const p = window.__p2probe; const s = p.summary();
+    return { moLive: s.moLive, styles: s.styleNodes, intervals: s.intervals.length, remaining: Object.keys(s.byType).length, byType: s.byType };
+  })()`)
+  classicAssert(errs, unmounted.moLive === 0 && unmounted.intervals === 0 && unmounted.byType['window:scroll'] === undefined && unmounted.byType['window:keydown'] === undefined && unmounted.byType['document:pointerdown'] === undefined && unmounted.byType['window:cards-changed'] === undefined && unmounted.byType['window:pagehide'] === undefined, 'P2: unmounting all cards releases the theme observer, intervals and all shared listeners (0 leftovers); got ' + JSON.stringify(unmounted))
+  await evalAsync(cdp, `(() => { if (window.__p2restore) window.__p2restore(); return true })()`)
+  add('classic P2 多卡监听/主题单例/键盘与置顶门控: 4 卡同页只注入 1 个 head <style>（theme+pin）、只 1 个主题 MutationObserver；pin 的 scroll/resize/orientation 监听仅最新卡；空闲卡 0 keydown/0 pointerdown（20+20 事件 0 调用）；聚焦中间卡后只该卡挂 1 keydown + 1 doc pointerdown（10+10 调用）且数字键只作用于该卡；点外部后监听归零；切换 dark 主题 4 卡一起变（单 observer）；滚动只置顶最新卡且 scroll 监听仍 1', errs.length === 0, '4 cards: style 1 (head) / inline 0 / MO 1 / intervals 0; idle listeners scroll=resize=orientationchange=1, keydown=0, doc pointerdown=0, cardsChanged≤2, sidebarOpenChanged≤1; idle 20+20 events → 0+0 calls; focused card 1 → 1 keydown+1 doc pointerdown, 10+10 calls, key 5 highlights only card 1; outside click → 0/0; dark theme → all cards #f1f5fa with MO still 1; scroll → 1 pin overlay (latest), scroll=1', errs)
 }
 
 /* ------------------------------- P1.2 draft + sidebar sync gating (issue #4) */
@@ -6217,9 +6414,11 @@ async function runP12Checks(ctx) {
     })()`)
     // visible, no edits (~1.7s covers poll ticks): polling continues, no POST, no heartbeat write in window
     await sleep2(1700)
-    const visibleIdle = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length })`)
+    const visibleIdle = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length, nm304: window.__sidebarState.notModified304, condGets: window.__sidebarState.conditionalGets, etag: Boolean(window.__sidebarState.etag) })`)
     classicAssert(errs, visibleIdle.gets >= 1 && visibleIdle.gets <= 3, 'P1.2: visible 1.7s still polls current-card (follow latency ≤2s); got ' + JSON.stringify(visibleIdle))
     classicAssert(errs, visibleIdle.posts === 0 && visibleIdle.main === 0 && visibleIdle.beat === 0, 'P1.2: visible idle (state unchanged) → 0 live POSTs, 0 draft writes, 0 heartbeat writes in window; got ' + JSON.stringify(visibleIdle))
+    // P3: after the first full 200 (ETag cached) polling sends If-None-Match → 304 empty body.
+    classicAssert(errs, visibleIdle.etag === true && visibleIdle.condGets >= 1 && visibleIdle.nm304 >= 1, 'P3: sidebar polling uses conditional GET (ETag → If-None-Match → 304) while idle; got ' + JSON.stringify({ etag: visibleIdle.etag, condGets: visibleIdle.condGets, nm304: visibleIdle.nm304 }))
     // pure selection in sidebar: click r1c2 + Ctrl+click r3c4 (2 cells → persistent UI state,
     // 多选 stays off) → 0 live POSTs, 0 main-draft writes, one tiny UI key write
     await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
@@ -6243,11 +6442,11 @@ async function runP12Checks(ctx) {
     classicAssert(errs, sidebarEdit.posts.length === 1 && sidebarEdit.posts[0].purpose === 'live' && sidebarEdit.posts[0].edited === true, 'P1.2: sidebar edit → exactly one debounced live-sync POST with edited=true; got ' + JSON.stringify(sidebarEdit.posts))
     classicAssert(errs, sidebarEdit.main.length === 1, 'P1.2: sidebar edit → one debounced main-draft write (v3); got ' + JSON.stringify(sidebarEdit.main))
     // hidden (~2.7s covers 2 poll ticks): 0 GET, 0 POST, 0 heartbeat write, 0 draft write, marker removed
-    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.beat = 0; window.__p12WR.main.length = 0; window.__setSidebarHidden(true); true')
+    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__sidebarState.notModified304 = 0; window.__p12WR.beat = 0; window.__p12WR.main.length = 0; window.__setSidebarHidden(true); true')
     await sleep2(2700)
-    const hidden = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length, marker: localStorage.getItem('sudoku-board:sidebar-active'), hidden: document.hidden, shell: document.getElementById('sidebar-shell') ? document.getElementById('sidebar-shell').style.display : null })`)
+    const hidden = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length, marker: localStorage.getItem('sudoku-board:sidebar-active'), hidden: document.hidden, shell: document.getElementById('sidebar-shell') ? document.getElementById('sidebar-shell').style.display : null, nm304: window.__sidebarState.notModified304 })`)
     classicAssert(errs, hidden.hidden === true && hidden.shell === 'none', 'P1.2: hidden sim active (document.hidden + shell display:none); got ' + JSON.stringify({ hidden: hidden.hidden, shell: hidden.shell }))
-    classicAssert(errs, hidden.gets === 0 && hidden.posts === 0 && hidden.beat === 0 && hidden.main === 0 && hidden.marker === null, 'P1.2: hidden 2.7s → 0 GET / 0 POST / 0 heartbeat write / 0 draft write and marker removed; got ' + JSON.stringify(hidden))
+    classicAssert(errs, hidden.gets === 0 && hidden.posts === 0 && hidden.beat === 0 && hidden.main === 0 && hidden.marker === null && hidden.nm304 === 0, 'P1.2: hidden 2.7s → 0 GET / 0 POST / 0 heartbeat write / 0 draft write / 0 conditional poll and marker removed; got ' + JSON.stringify(hidden))
     // restore visible + server current-card changed → immediate align: GET + adopt new card within 2s
     await evalAsync(cdp, `(() => { window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__sidebarState.currentCard = ${JSON.stringify(spec2)}; window.__sidebarState.updatedAt = '2026-12-22T11:00:00.000Z'; window.__setSidebarHidden(false); return true })()`)
     await sleep2(1700)
@@ -6255,7 +6454,7 @@ async function runP12Checks(ctx) {
     classicAssert(errs, resumed.gets >= 1 && resumed.idText && resumed.idText.indexOf('MfP12S2') >= 0 && resumed.title === true, 'P1.2: becoming visible again immediately aligns (GET + adopts changed current-card within 2s); got ' + JSON.stringify(resumed))
     classicAssert(errs, resumed.edited === false, 'P1.2: adopted server board starts clean (edited false); got ' + JSON.stringify(resumed))
     await evalAsync(cdp, 'window.__setSidebarHidden(false); if (window.__p12OrigSet) Storage.prototype.setItem = window.__p12OrigSet; true')
-    add('classic P1.2 侧栏同步门控: 可见空闲 0 POST/0 心跳写（轮询仍跟随）；纯选区 0 live POST/0 整盘草稿（仅小 UI key）；编辑防抖 1 次 POST + 1 次草稿；不可见/后台 0 GET/0 POST/0 心跳并清 marker；恢复可见立即对齐（GET + 采纳变化的 current-card）', errs.length === 0, 'visible idle: poll GET 1–3, 0 POST/heartbeat/draft; selection: 0 POST/main, tiny UI key; edit: 1 live POST edited:true + 1 main draft; hidden 2.7s: 0 GET/POST/heartbeat/draft + marker null; resume: GET + adopts MfP12S2, edited false', errs)
+    add('classic P1.2 侧栏同步门控: 可见空闲 0 POST/0 心跳写（轮询仍跟随，P3: ETag → If-None-Match → 304 空 body）；纯选区 0 live POST/0 整盘草稿（仅小 UI key）；编辑防抖 1 次 POST + 1 次草稿；不可见/后台 0 GET/0 POST/0 心跳并清 marker；恢复可见立即对齐（GET + 采纳变化的 current-card）', errs.length === 0, 'visible idle: poll GET 1–3, 0 POST/heartbeat/draft, conditional 304 ≥1; selection: 0 POST/main, tiny UI key; edit: 1 live POST edited:true + 1 main draft; hidden 2.7s: 0 GET/POST/heartbeat/draft/304 + marker null; resume: GET + adopts MfP12S2, edited false', errs)
   }
 }
 

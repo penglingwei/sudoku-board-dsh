@@ -22,7 +22,8 @@
  * legacy selection quote `[cells@Mefr#stateId]` still resolves via reference/snapshot.
  * `lib/store.mjs` + `scripts/cleanup.mjs` prune/compact the directory (see action cleanup).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -123,7 +124,7 @@ Example (real card): \`match --text "> [r4c8,r5c8@Mefr#369e2254] 使用三剑鱼
 
 ## Right sidebar "数独" (same interactive editor)
 
-The right-sidebar tab (title **数独**, formerly "数独 · MaEw") is the **same interactive \`sudoku-board\` editor** — NOT the old sudoku.coach website mirror and no \`sudoku_live\` tool. It starts from the Host's current card (\`GET /sudoku-board/current-card\`: \`~/.dsh/state/sudoku-board/current-card.json\`, else newest snapshot converted, else plugin seed) and auto-syncs its live marks to \`~/.dsh/state/sudoku-board/sidebar.json\` (per-session \`sidebar-<sessionId>.json\`; heartbeat while open). Its 记录/分析/提示 buttons save snapshots and insert the same tags into the composer. **Current-card precedence (2026-12-22 night fix; 2026-12-23 all tag buttons sync)**: GET /current-card returns the existing \`current-card.json\` card (source \`state\`) and only falls back to the newest tag snapshot converted to a card when no current-card file exists (a newer \`latest.json\` alone never overrides an existing current-card). **All three tag buttons — 记录/分析/提示 — are 存档 + 同步当前盘: POST /snapshot explicitly rewrites current-card + sidebar/live mirrors from the saved snapshot, so other devices' sidebars auto-follow within ~1.2s; chat-card tag clicks and other sidebars adopt, while the recording sidebar ignores its own self-caused updatedAt change once to keep its local timeline.** The old rule (tag snapshots never override current-card) now applies only to GET fallback and non-tag writes. This is essential because the sidebar polls GET /current-card and auto-follows updatedAt changes: if tag snapshots won, clicking 记录/分析/提示 would remount the sidebar, discard its timeline/history, and turn the saved snapshot (with user progress) into the new base card. **Auto-follow (2026-12-22 night)**: while open, the sidebar polls GET /sudoku-board/current-card every ~1.2s; when current-card.updatedAt changes (chat-side apply / backtrack / fast-think apply / POST current-card), it adopts that card — BoardCard remounts via the updatedAt key and all derived overlays (双值 white boxes, 双色 nets) recompute from the adopted candidates. The sidebar's own edits only POST /sudoku-board/sidebar and never touch current-card, so polling does NOT clobber local edits or draft/timeline; a local edit is replaced only when a server-side current-card update actually arrives (server authoritative). Old tabs loaded before this change need one refresh to get auto-follow. 多选/selection is persistent in the sidebar too: outside clicks/blur keep an active 多选 mode, multi-selection or highlight (plain single-cell selection still clears on outside click, like the card); the draft saves \`ui: {selection, multi}\` under the sidebar draft scope, so refresh/current-card adoption restores it when the base stateId matches; new cards from apply carry \`selection\`/\`multi\` in the card spec.
+The right-sidebar tab (title **数独**, formerly "数独 · MaEw") is the **same interactive \`sudoku-board\` editor** — NOT the old sudoku.coach website mirror and no \`sudoku_live\` tool. It starts from the Host's current card (\`GET /sudoku-board/current-card\`: \`~/.dsh/state/sudoku-board/current-card.json\`, else newest snapshot converted, else plugin seed; conditional GET: \`ETag\`/\`If-None-Match\` → 304, \`?since=<updatedAt>\` → tiny \`{ok:true,unchanged:true,updatedAt}\`, 200 keeps \`ok/card/source/updatedAt\`) and auto-syncs its live marks to \`~/.dsh/state/sudoku-board/sidebar.json\` (per-session \`sidebar-<sessionId>.json\`; heartbeat while open; read back via \`GET /sudoku-board/sidebar?sessionId=\` or \`GET /sudoku-board/live?sessionId=\`, both with the same ETag/304/\`?since\` support and the legacy \`ok/source/sessionId/at/ageMs/state\` fields). Its 记录/分析/提示 buttons save snapshots and insert the same tags into the composer. **Current-card precedence (2026-12-22 night fix; 2026-12-23 all tag buttons sync)**: GET /current-card returns the existing \`current-card.json\` card (source \`state\`) and only falls back to the newest tag snapshot converted to a card when no current-card file exists (a newer \`latest.json\` alone never overrides an existing current-card). **All three tag buttons — 记录/分析/提示 — are 存档 + 同步当前盘: POST /snapshot explicitly rewrites current-card + sidebar/live mirrors from the saved snapshot, so other devices' sidebars auto-follow within ~1.2s; chat-card tag clicks and other sidebars adopt, while the recording sidebar ignores its own self-caused updatedAt change once to keep its local timeline.** The old rule (tag snapshots never override current-card) now applies only to GET fallback and non-tag writes. This is essential because the sidebar polls GET /current-card and auto-follows updatedAt changes: if tag snapshots won, clicking 记录/分析/提示 would remount the sidebar, discard its timeline/history, and turn the saved snapshot (with user progress) into the new base card. **Auto-follow (2026-12-22 night)**: while open, the sidebar polls GET /sudoku-board/current-card every ~1.2s; when current-card.updatedAt changes (chat-side apply / backtrack / fast-think apply / POST current-card), it adopts that card — BoardCard remounts via the updatedAt key and all derived overlays (双值 white boxes, 双色 nets) recompute from the adopted candidates. The sidebar's own edits only POST /sudoku-board/sidebar and never touch current-card, so polling does NOT clobber local edits or draft/timeline; a local edit is replaced only when a server-side current-card update actually arrives (server authoritative). Old tabs loaded before this change need one refresh to get auto-follow. 多选/selection is persistent in the sidebar too: outside clicks/blur keep an active 多选 mode, multi-selection or highlight (plain single-cell selection still clears on outside click, like the card); the draft saves \`ui: {selection, multi}\` under the sidebar draft scope, so refresh/current-card adoption restores it when the base stateId matches; new cards from apply carry \`selection\`/\`multi\` in the card spec.
 
 - **No card tag in the user's message, but they ask about their current board / where they are stuck / what to do next**: call \`sudoku_board({"action":"sidebar"})\` first (files fallback: \`sidebar.json\`, \`sidebar-<sessionId>.json\`). It returns the live \`state\` (\`values\`, \`valuesText\`, \`candidates\`, \`colors\`, \`fills\`, \`borders\`, \`links\`, \`candColors\`, \`summary\`, \`edited\`, \`originalTag\`, \`stateId\`; classic states also carry \`variant\`/\`givens\`). If no sidebar state exists yet, tell the user to open the right-sidebar tab "数独" (or edit a chat card). Say which state you reasoned from (sidebar live stateId). Do not ask the user to copy the board.
 - The sidebar state is live/unconfirmed marks, not a tag snapshot; treat it as the user's current work. \`edited\` / \`originalTag\` show whether it differs from the base card.
@@ -149,9 +150,63 @@ When the user says something like **"回到之前没错误的盘面" / "回溯" 
 - Report: the chosen tag/ref, stateId, summary (e.g. 12/81 · 28 candidates · 24 borders), which newer tags were skipped and why (short), and that the right sidebar auto-follows the restored \`current-card\` within ~1.2s on the new client (old pre-follow tabs need one refresh; an old tab can keep heartbeating its previous state to /sidebar for a moment, but current-card is authoritative and the following sidebar re-syncs it). Do not use the current sidebar state as the source for a backtrack if it is broken; the Host already picks the latest error-free saved tag.
 - Only do this when the user asks to go back / backtrack; do not silently roll back on ordinary analysis or hint turns.`
 
-function sendJson(res, status, value) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+function sendJson(res, status, value, extraHeaders) {
+  const headers = Object.assign({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, extraHeaders || {})
+  res.writeHead(status, headers)
   res.end(JSON.stringify(value))
+}
+
+/* ---- P3: conditional GET helpers (ETag / If-None-Match → 304; ?since= → tiny body) --- */
+function etagOfText(text) {
+  return '"' + createHash('sha1').update(String(text)).digest('hex').slice(0, 16) + '"'
+}
+
+/**
+ * JSON response with conditional-GET support:
+ *   - `ETag` is derived from `opts.etagSource` (default: the serialized body); a matching
+ *     `If-None-Match` returns **304** with an empty body (no JSON serialization work for
+ *     the client to do).
+ *   - `?since=<version>` equal to `opts.version` returns the tiny `{ok:true, unchanged:true,
+ *     updatedAt}` instead of the full card/state.
+ *   - Otherwise the exact legacy response fields are returned unchanged (plus `ETag`).
+ */
+function sendConditionalJson(req, res, value, opts) {
+  const options = opts || {}
+  const etag = etagOfText(options.etagSource !== undefined ? options.etagSource : JSON.stringify(value))
+  const headers = req.headers || {}
+  const inm = String(headers['if-none-match'] || '')
+  const ims = String(headers['if-modified-since'] || '')
+  const since = String(options.since || '')
+  const version = String(options.version || '')
+  const versionMs = Date.parse(version || '')
+  const metaHeaders = { etag }
+  if (Number.isFinite(versionMs) && versionMs > 0) metaHeaders['last-modified'] = new Date(versionMs).toUTCString()
+  if (inm) {
+    const tags = inm.split(',').map((part) => part.trim()).filter(Boolean)
+    if (inm.trim() === '*' || tags.indexOf(etag) >= 0) {
+      hostStats.conditionalHits += 1
+      res.writeHead(304, Object.assign({ 'cache-control': 'no-store' }, metaHeaders))
+      res.end()
+      return
+    }
+  } else if (ims && Number.isFinite(versionMs) && versionMs > 0) {
+    // If-Modified-Since fallback (HTTP-date, second precision): unchanged when the
+    // resource version is not newer than the client's timestamp.
+    const imsMs = Date.parse(ims)
+    if (Number.isFinite(imsMs) && Math.floor(versionMs / 1000) <= Math.floor(imsMs / 1000)) {
+      hostStats.conditionalHits += 1
+      res.writeHead(304, Object.assign({ 'cache-control': 'no-store' }, metaHeaders))
+      res.end()
+      return
+    }
+  }
+  if (since && version && since === version) {
+    hostStats.unchangedHits += 1
+    sendJson(res, 200, { ok: true, unchanged: true, updatedAt: version }, metaHeaders)
+    return
+  }
+  if (inm || ims || since) hostStats.conditionalMisses += 1
+  sendJson(res, 200, value, metaHeaders)
 }
 
 function sameOrigin(req) {
@@ -201,6 +256,113 @@ function readJson(file) {
   } catch {
     return null
   }
+}
+
+/* ---- P3: state write layer + runtime stats ----------------------------------------- */
+export const HOST_IDLE_CLEANUP_MS = 1500
+const hostStats = {
+  writes: 0,
+  skippedWrites: 0,
+  atomicWrites: 0,
+  conditionalHits: 0,
+  unchangedHits: 0,
+  conditionalMisses: 0,
+  cleanupRuns: 0,
+  cleanupScheduled: 0,
+  cleanupFlushed: 0,
+  cleanupSkipped: 0,
+}
+/** Copy of the Host runtime counters (writes / dedupe / conditional GET / cleanup). */
+export function hostRuntimeStats() { return Object.assign({}, hostStats) }
+export function resetHostRuntimeStats() { for (const key of Object.keys(hostStats)) hostStats[key] = 0 }
+let writeSeq = 0
+
+/**
+ * Atomic + content-deduped state write: skip when the target already holds exactly this
+ * text; otherwise write `${file}.tmp-${pid}-${seq}` in the same directory and rename it
+ * over the target (readers never observe a partially written JSON file). Throws on error
+ * (temp file cleaned up) — callers keep their existing try/catch error responses.
+ */
+function writeStateText(file, text) {
+  const body = String(text)
+  try {
+    if (existsSync(file)) {
+      let current = null
+      try { current = readFileSync(file, 'utf8') } catch { current = null }
+      if (current === body) { hostStats.skippedWrites += 1; return false }
+    }
+  } catch { /* fall through to write */ }
+  if (!ensureDir(dirname(file))) throw new Error('cannot create state directory')
+  const tmp = file + '.tmp-' + String(process.pid) + '-' + String(++writeSeq)
+  try {
+    writeFileSync(tmp, body)
+    renameSync(tmp, file)
+  } catch (error) {
+    try { unlinkSync(tmp) } catch { /* ignore */ }
+    throw error
+  }
+  hostStats.atomicWrites += 1
+  hostStats.writes += 1
+  return true
+}
+
+/** JSON variant: pretty 2-space + trailing newline (same bytes as the legacy writers). */
+function writeStateJson(file, value) {
+  return writeStateText(file, JSON.stringify(value, null, 2) + '\n')
+}
+
+/** Batch write: dedupe by path (last wins), then atomic-write each changed file. */
+function writeStateFiles(entries) {
+  const byPath = new Map()
+  for (const entry of entries || []) {
+    if (entry && entry.file) byPath.set(entry.file, entry.text)
+  }
+  let written = 0
+  for (const [file, text] of byPath) {
+    if (writeStateText(file, text)) written += 1
+  }
+  return written
+}
+
+/**
+ * Single live-state write channel (P3): POST /sidebar and POST /live both land here.
+ * One record shape per kind, one atomic batch of [per-session file, global mirror].
+ * (Kept per-session + global because readers fall back across sessions.)
+ */
+let liveStateSigCache = new Map()
+function sameLiveStateOnDisk(existing, sessionId, state, isSidebar) {
+  if (!existing || !existing.state || existing.sessionId !== sessionId) return false
+  if (isSidebar) { if (existing.source) return false } else if (existing.source !== 'card') return false
+  try { return JSON.stringify(existing.state) === JSON.stringify(state) } catch { return false }
+}
+
+function persistLiveState(kind, rawSession, state, now) {
+  const isSidebar = kind === 'sidebar'
+  const fallback = isSidebar ? 'sidebar' : 'card'
+  const sessionId = typeof rawSession === 'string' && rawSession !== '' ? rawSession.slice(0, 120) : fallback
+  const record = isSidebar
+    ? { sessionId, at: now, state }
+    : { sessionId, at: now, source: 'card', state }
+  const text = JSON.stringify(record, null, 2) + '\n'
+  const perSession = isSidebar ? sidebarFileFor(sessionId) : liveFileFor(sessionId)
+  const globalFile = isSidebar ? SIDEBAR_FILE : LIVE_FILE
+  // P3 disk dedupe (works across restarts / fresh module instances): if the target
+  // already holds the same state for the same session, do not rewrite it (keep its
+  // original `at`, so a fresh tab's identical first POST is a no-op). If only one of
+  // [per-session, global] matches, only the other one is written.
+  const existingPer = perSession ? readJson(perSession) : null
+  const existingGlobal = readJson(globalFile)
+  const skipPer = Boolean(perSession && sameLiveStateOnDisk(existingPer, sessionId, state, isSidebar))
+  const skipGlobal = sameLiveStateOnDisk(existingGlobal, sessionId, state, isSidebar)
+  if (skipPer) hostStats.skippedWrites += 1
+  if (skipGlobal) hostStats.skippedWrites += 1
+  const entries = []
+  if (perSession && !skipPer) entries.push({ file: perSession, text })
+  if (!skipGlobal) entries.push({ file: globalFile, text })
+  writeStateFiles(entries)
+  // Response/record: keep the existing persisted record when this POST was a no-op.
+  if (skipPer && skipGlobal) return existingPer || existingGlobal || record
+  return record
 }
 
 function listSnapshots() {
@@ -421,30 +583,26 @@ function sidebarStatus() {
 let lastSidebarSig = ''
 let lastSidebarRecord = null
 function saveSidebarState(body) {
-  const sessionId = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'sidebar'
+  const rawSession = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'sidebar'
   const state = body && body.state
   const invalid = validLiveState(state)
   if (invalid) return { status: 400, error: invalid }
-  const sig = sessionId + '\n' + JSON.stringify(state)
-  if (sig === lastSidebarSig && lastSidebarRecord && lastSidebarRecord.sessionId === sessionId) {
+  const sig = rawSession + '\n' + JSON.stringify(state)
+  if (sig === lastSidebarSig && lastSidebarRecord && lastSidebarRecord.sessionId === rawSession) {
+    hostStats.skippedWrites += 1
     return { status: 200, record: lastSidebarRecord, unchanged: true }
   }
   if (!ensureDir(STATE_DIR)) return { status: 500, error: 'cannot create state directory' }
   const now = new Date().toISOString()
-  const record = { sessionId, at: now, state }
-  const text = JSON.stringify(record, null, 2) + '\n'
+  let record
   try {
-    const perSession = sidebarFileFor(sessionId)
-    if (perSession) writeFileSync(perSession, text)
-    writeFileSync(SIDEBAR_FILE, text)
+    record = persistLiveState('sidebar', rawSession, state, now)
   } catch (error) {
     return { status: 500, error: 'cannot write sidebar state: ' + String(error && error.message ? error.message : error) }
   }
   lastSidebarSig = sig
   lastSidebarRecord = record
-  if (Date.now() - lastCleanupAt >= CLEANUP_INTERVAL_MS) {
-    setTimeout(() => { try { maybeCleanup(sessionId) } catch { /* best-effort background maintenance */ } }, 0)
-  }
+  scheduleCleanup(rawSession)
   return { status: 200, record }
 }
 
@@ -552,11 +710,11 @@ function saveReference(body) {
     source: typeof (body && body.source) === 'string' && body.source ? body.source : 'selection',
   }
   try {
-    writeFileSync(vibeRefFile(stateId), JSON.stringify(record, null, 2) + '\n')
+    writeStateJson(vibeRefFile(stateId), record)
   } catch (error) {
     return { status: 500, error: 'cannot write reference: ' + String(error && error.message ? error.message : error) }
   }
-  maybeCleanup(body && body.sessionId, { force: true })
+  scheduleCleanup(body && body.sessionId, { force: true })
   return { status: 200, record }
 }
 
@@ -586,15 +744,61 @@ function runStoreCleanup(opts) {
   }
 }
 
-/** Force cleanup on key writes (tag/apply/backtrack); throttle heartbeat/live writes. */
-function maybeCleanup(session, opts) {
+/**
+ * Run one cleanup now (immediate paths: plugin load, `cleanup` action, explicit flush).
+ * Non-force runs stay throttled to CLEANUP_INTERVAL_MS (60s); force runs always execute.
+ */
+function runCleanupNow(session, opts) {
   const options = opts || {}
-  if (!options.force && Date.now() - lastCleanupAt < CLEANUP_INTERVAL_MS) return null
+  if (!options.force && Date.now() - lastCleanupAt < CLEANUP_INTERVAL_MS) {
+    hostStats.cleanupSkipped += 1
+    return null
+  }
   const keepSessions = []
   const safe = safeSession(session)
   if (safe && safe !== 'sidebar' && safe !== 'card') keepSessions.push(safe)
   const keepStateIds = Array.isArray(options.keepStateIds) ? options.keepStateIds.filter(Boolean) : []
-  return runStoreCleanup({ keepSessions, keepStateIds })
+  const report = runStoreCleanup({ keepSessions, keepStateIds })
+  if (report) hostStats.cleanupRuns += 1
+  return report
+}
+
+/* P3 idle cleanup: automatic cleanups (tag/apply/backtrack/sidebar/live/reference writes)
+ * are coalesced into ONE unref'd timer HOST_IDLE_CLEANUP_MS after the request, so no
+ * request handler ever blocks on directory scans / pruning. A force request marks the
+ * pending batch force; keepStateIds/sessions are merged. `flushScheduledCleanup()` runs
+ * the pending batch immediately (used by the cleanup action, tests/probes and shutdown). */
+const cleanupQueue = { timer: null, pending: null }
+
+function scheduleCleanup(session, opts) {
+  const options = opts || {}
+  const pending = cleanupQueue.pending || { session: '', force: false, keepStateIds: [] }
+  const safe = safeSession(session)
+  if (safe) pending.session = safe
+  if (options.force) pending.force = true
+  if (Array.isArray(options.keepStateIds)) {
+    for (const id of options.keepStateIds) {
+      if (id && pending.keepStateIds.indexOf(id) === -1) pending.keepStateIds.push(id)
+    }
+  }
+  cleanupQueue.pending = pending
+  hostStats.cleanupScheduled += 1
+  if (cleanupQueue.timer) return
+  cleanupQueue.timer = setTimeout(() => {
+    cleanupQueue.timer = null
+    try { flushScheduledCleanup() } catch { /* best-effort background maintenance */ }
+  }, HOST_IDLE_CLEANUP_MS)
+  if (cleanupQueue.timer && typeof cleanupQueue.timer.unref === 'function') cleanupQueue.timer.unref()
+}
+
+/** Run the pending idle cleanup now; returns its report (or null when nothing is pending). */
+export function flushScheduledCleanup() {
+  if (cleanupQueue.timer) { clearTimeout(cleanupQueue.timer); cleanupQueue.timer = null }
+  const pending = cleanupQueue.pending
+  cleanupQueue.pending = null
+  if (!pending) return null
+  hostStats.cleanupFlushed += 1
+  return runCleanupNow(pending.session, { force: pending.force, keepStateIds: pending.keepStateIds })
 }
 
 function latestReferenceForSession(session) {
@@ -637,23 +841,29 @@ function loadLiveState(session) {
   return latest && latest.state ? latest : null
 }
 
+let lastLiveSig = ''
+let lastLiveRecord = null
 function saveLiveState(body) {
-  const sessionId = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'card'
+  const rawSession = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'card'
   const state = body && body.state
   const invalid = validLiveState(state)
   if (invalid) return { status: 400, error: invalid }
+  const sig = rawSession + '\n' + JSON.stringify(state)
+  if (sig === lastLiveSig && lastLiveRecord && lastLiveRecord.sessionId === rawSession) {
+    hostStats.skippedWrites += 1
+    return { status: 200, record: lastLiveRecord, unchanged: true }
+  }
   if (!ensureDir(STATE_DIR)) return { status: 500, error: 'cannot create state directory' }
   const now = new Date().toISOString()
-  const record = { sessionId, at: now, source: 'card', state }
-  const text = JSON.stringify(record, null, 2) + '\n'
+  let record
   try {
-    const per = liveFileFor(sessionId)
-    if (per) writeFileSync(per, text)
-    writeFileSync(LIVE_FILE, text)
+    record = persistLiveState('card', rawSession, state, now)
   } catch (error) {
     return { status: 500, error: 'cannot write live state: ' + String(error && error.message ? error.message : error) }
   }
-  maybeCleanup(sessionId)
+  lastLiveSig = sig
+  lastLiveRecord = record
+  scheduleCleanup(rawSession)
   return { status: 200, record }
 }
 
@@ -717,11 +927,14 @@ function writeCurrentStateMirror(state, card, session, now) {
   const liveText = JSON.stringify({ sessionId: safe, at: now, source: 'vibe', state: liveState }, null, 2) + '\n'
   const sidebarPerSession = sidebarFileFor(safe)
   const livePerSession = liveFileFor(safe)
-  if (sidebarPerSession) writeFileSync(sidebarPerSession, text)
-  writeFileSync(SIDEBAR_FILE, text)
-  if (livePerSession) writeFileSync(livePerSession, liveText)
-  writeFileSync(LIVE_FILE, liveText)
-  writeFileSync(CURRENT_CARD_FILE, JSON.stringify({ updatedAt: now, card }, null, 2) + '\n')
+  // P3: one atomic batch for the whole mirror set (current-card + sidebar/live mirrors).
+  const entries = []
+  if (sidebarPerSession) entries.push({ file: sidebarPerSession, text })
+  entries.push({ file: SIDEBAR_FILE, text })
+  if (livePerSession) entries.push({ file: livePerSession, text: liveText })
+  entries.push({ file: LIVE_FILE, text: liveText })
+  entries.push({ file: CURRENT_CARD_FILE, text: JSON.stringify({ updatedAt: now, card }, null, 2) + '\n' })
+  writeStateFiles(entries)
 }
 
 function applyAction(args, session) {
@@ -794,7 +1007,7 @@ function applyAction(args, session) {
       stateId: state.stateId, restore, ops, meta, selection, changes: applied.changes || [], warnings,
     }) + '\n')
   } catch { /* best effort */ }
-  if (wantCard) maybeCleanup(session, { force: true, keepStateIds: [state.stateId, baseStateId] })
+  if (wantCard) scheduleCleanup(session, { force: true, keepStateIds: [state.stateId, baseStateId] })
   const fence = wantCard ? '```sudoku-board\n' + JSON.stringify(card) + '\n```' : null
   return {
     ok: true,
@@ -1297,20 +1510,25 @@ function restoreBacktrackEntry(entry, opts) {
   const uniqueSessions = [...new Set(sessionIds.filter(Boolean))]
   const primarySession = uniqueSessions[0] || 'sidebar'
   try {
+    const entries = []
     for (const sessionId of uniqueSessions) {
       const file = sidebarFileFor(sessionId)
-      if (file) writeFileSync(file, JSON.stringify({ sessionId, at: now, state: liveState }, null, 2) + '\n')
+      if (file) entries.push({ file, text: JSON.stringify({ sessionId, at: now, state: liveState }, null, 2) + '\n' })
     }
-    writeFileSync(SIDEBAR_FILE, JSON.stringify({ sessionId: primarySession, at: now, state: liveState }, null, 2) + '\n')
-    writeFileSync(CURRENT_CARD_FILE, JSON.stringify({ updatedAt: now, card }, null, 2) + '\n')
-    writeFileSync(BACKTRACK_FILE, JSON.stringify({
-      at: now,
-      ref: entry.ref,
-      stateId: entry.stateId,
-      purpose: entry.purpose,
-      previous,
-      summary: snapshot.summary || '',
-    }, null, 2) + '\n')
+    entries.push({ file: SIDEBAR_FILE, text: JSON.stringify({ sessionId: primarySession, at: now, state: liveState }, null, 2) + '\n' })
+    entries.push({ file: CURRENT_CARD_FILE, text: JSON.stringify({ updatedAt: now, card }, null, 2) + '\n' })
+    entries.push({
+      file: BACKTRACK_FILE,
+      text: JSON.stringify({
+        at: now,
+        ref: entry.ref,
+        stateId: entry.stateId,
+        purpose: entry.purpose,
+        previous,
+        summary: snapshot.summary || '',
+      }, null, 2) + '\n',
+    })
+    writeStateFiles(entries)
   } catch (error) {
     return { error: 'cannot restore snapshot: ' + String(error && error.message ? error.message : error) }
   }
@@ -1468,8 +1686,7 @@ function saveSnapshot(body) {
   if (!record.savedAt) record.savedAt = now
   const text = JSON.stringify(record, null, 2) + '\n'
   try {
-    writeFileSync(join(SNAPSHOT_DIR, stateId + '.json'), text)
-    writeFileSync(LATEST_FILE, text)
+    writeStateFiles([{ file: join(SNAPSHOT_DIR, stateId + '.json'), text }, { file: LATEST_FILE, text }])
     // The tag snapshot is now the key state: strip a duplicate full `state` from a
     // matching reference record (keep the selection; it resolves through snapshots/**).
     const refFile = vibeRefFile(stateId)
@@ -1477,7 +1694,7 @@ function saveSnapshot(body) {
     if (refRecord && isPlainObject(refRecord.state) && stateSignature(refRecord.state) === stateSignature(record)) {
       delete refRecord.state
       refRecord.stateRef = 'snapshots/' + stateId + '.json'
-      writeFileSync(refFile, JSON.stringify(refRecord, null, 2) + '\n')
+      writeStateJson(refFile, refRecord)
     }
     appendFileSync(HISTORY_FILE, JSON.stringify({
       at: now,
@@ -1494,7 +1711,7 @@ function saveSnapshot(body) {
   } catch (error) {
     return { status: 500, error: 'cannot write snapshot: ' + String(error && error.message ? error.message : error) }
   }
-  maybeCleanup(null, { force: true, keepStateIds: [stateId] })
+  scheduleCleanup(null, { force: true, keepStateIds: [stateId] })
   return { status: 200, record }
 }
 
@@ -1517,7 +1734,7 @@ function loadFastSessions() {
 
 function saveFastSessions(data) {
   if (!ensureDir(STATE_DIR)) return false
-  try { writeFileSync(FAST_SESSIONS_FILE, JSON.stringify(data, null, 2) + '\n'); return true } catch { return false }
+  try { writeStateText(FAST_SESSIONS_FILE, JSON.stringify(data, null, 2) + '\n'); return true } catch { return false }
 }
 
 /** Does this session already have Sudoku state (per-session live/sidebar or a reference)? */
@@ -1830,7 +2047,7 @@ function fastLogSummary(entry) {
 }
 
 export function apply(ctx) {
-  runStoreCleanup({}) // prune/compact the key-state store once at plugin load
+  runCleanupNow(null, { force: true }) // prune/compact the key-state store once at plugin load (immediate)
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: PREFIX,
@@ -1882,7 +2099,12 @@ export function apply(ctx) {
       }
       if (pathname === PREFIX + '/current-card' && req.method === 'GET') {
         const current = loadCurrentCard()
-        sendJson(res, 200, { ok: true, card: current.card, source: current.source, updatedAt: current.updatedAt || '' })
+        const updatedAt = current.updatedAt || ''
+        // P3: conditional GET — ETag (content hash) + If-None-Match → 304; ?since → tiny body.
+        sendConditionalJson(req, res, { ok: true, card: current.card, source: current.source, updatedAt }, {
+          version: updatedAt,
+          since: url.searchParams.get('since') || '',
+        })
         return
       }
       if (pathname === PREFIX + '/current-card' && req.method === 'POST') {
@@ -1896,11 +2118,28 @@ export function apply(ctx) {
           }
           if (!ensureDir(STATE_DIR)) { sendJson(res, 500, { ok: false, error: 'cannot create state directory' }); return }
           const updatedAt = new Date().toISOString()
-          writeFileSync(CURRENT_CARD_FILE, JSON.stringify({ updatedAt, card }, null, 2) + '\n')
+          writeStateJson(CURRENT_CARD_FILE, { updatedAt, card })
           sendJson(res, 200, { ok: true, updatedAt })
         } catch (error) {
           sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
         }
+        return
+      }
+      if (pathname === PREFIX + '/sidebar' && req.method === 'GET') {
+        // P3: read-only sidebar mirror (per-session → global fallback) + conditional GET.
+        const session = url.searchParams.get('sessionId') || ''
+        const record = loadSidebar(session)
+        if (!record) { sendJson(res, 404, { ok: false, error: 'sidebar state not found' }); return }
+        const atMs = Date.parse(record.at || '') || 0
+        const payload = {
+          ok: true, source: 'sidebar', sessionId: record.sessionId || '', at: record.at || '',
+          ageMs: atMs ? Math.max(0, Date.now() - atMs) : null, state: record.state,
+        }
+        sendConditionalJson(req, res, payload, {
+          version: typeof record.at === 'string' ? record.at : '',
+          since: url.searchParams.get('since') || '',
+          etagSource: JSON.stringify({ sessionId: record.sessionId || '', at: record.at || '', state: record.state }),
+        })
         return
       }
       if (pathname === PREFIX + '/sidebar' && req.method === 'POST') {
@@ -1968,9 +2207,14 @@ export function apply(ctx) {
         const record = loadLiveState(session)
         if (!record) { sendJson(res, 404, { ok: false, error: 'live state not found' }); return }
         const atMs = Date.parse(record.at || '') || 0
-        sendJson(res, 200, {
+        const payload = {
           ok: true, source: 'card', sessionId: record.sessionId || '', at: record.at || '',
           ageMs: atMs ? Math.max(0, Date.now() - atMs) : null, state: record.state,
+        }
+        sendConditionalJson(req, res, payload, {
+          version: typeof record.at === 'string' ? record.at : '',
+          since: url.searchParams.get('since') || '',
+          etagSource: JSON.stringify({ sessionId: record.sessionId || '', at: record.at || '', state: record.state }),
         })
         return
       }
@@ -2011,7 +2255,7 @@ export function apply(ctx) {
       + 'Then verify any claimed technique on the current candidates; if it does not hold, explain and do NOT change the board. To change the board call action "apply" with base=<stateId or tag from the user (cells in the tag are used as selection) or "current">, ops=[...] and optional meta={intent,technique,selection,label}. Ops: fill{cell,digit} (auto-cleans peer candidates), candidate{cell,digit,on}, addCandidates/removeCandidates{cells,digits}, clearCell{cells}, autoCandidates{mode:"fill"|"replace"}, cleanCandidates{}, color{cells,color}, candColor{cell,digit,color}, link{from:{cell,digit}|{cells:[...],digit},to:{cell,digit}|{cells:[...],digit},kind:"auto"|"strong"|"weak"} (grouped endpoints: 2+ same-digit cells, Grouped X-Chain), clearLinks, clearCandColors, clearTwoNets, clearFills, als{notation} (ALS XY-Wing notation: groups A/B/C, rc X/Y, z, targets → drawn on the board + legend; annotation only), clearAls, restore (with base=previous stateId to undo). Colours: blue/magenta/green/orange/yellow/red/purple/grey/lime or "". Apply hard-validates (givens locked, 1–9, row/column/3×3 duplicates, valid cells/links); stale candidates are warnings. On ok:true + changed:true, reply with a short reason + the returned `cardFence` VERBATIM (new `sudoku-board` card; it becomes the latest card; do not hand-edit it). On ok:false nothing was written — explain and stop. For pure questions/hints reply text only. Never reveal the complete solution; hints give at most one logical step. Hints/explanations are read-only by default; only act when the user asks for an operation. Undo: apply base=<undoStateId> with ops:[{op:"restore"}]. '
       + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag, with/without [cells]), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), reference (pass id: stateId, a tag with/without [cells], or a legacy quote; reads the pinned board + selection; tags/bare ids use the key snapshot first, legacy quotes use the selection reference first), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, cleanup (prune/compact the bounded key-state store; dryRun:"true" to inspect), '
       + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots of the current puzzle newest-first, validates each for errors (classic: givens unchanged + row/column/3×3 box duplicates + stale candidates; chaos: clues/borders/colour groups too), restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
-      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json. Bounded key-state store: snapshots max 40 (only states referenced by retained history + latest/backtrack anchors), history max 120 compact lines, references max 8 (selection pointers; full state only when not in snapshots), per-session caches max 8 per kind, logs 100 lines; cleanup runs at load + after tag/apply writes; action cleanup or scripts/cleanup.mjs gives the report.',
+      + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json. Bounded key-state store: snapshots max 40 (only states referenced by retained history + latest/backtrack anchors), history max 120 compact lines, references max 8 (selection pointers; full state only when not in snapshots), per-session caches max 8 per kind, logs 100 lines; cleanup runs at load + on an idle coalesced timer after tag/apply/backtrack/sidebar/live/reference writes (never on the request path; \`GET /current-card\` supports ETag/304 + \`?since\` tiny unchanged, as do \`GET /live\`/\`GET /sidebar\`), and immediately for action cleanup or scripts/cleanup.mjs.',
     parameters: {
       action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | cleanup | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
       id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze) — tags with multi-selected cells like @Mefr#1a2b3c4d:analyze[r2c1,r2c8] are accepted too. For action=reference: the 8-hex stateId, a tag with/without [cells], or the whole legacy selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId (tag-with-cells accepted) to restore instead of the automatic newest error-free pick for the current puzzle' },
@@ -2054,6 +2298,9 @@ export function apply(ctx) {
         }
         if (action === 'cleanup') {
           const dryRun = args && (args.dryRun === true || args.dryRun === 'true' || args.dryRun === '1' || args.dryRun === 1)
+          // Explicit cleanup: flush any pending idle cleanup first (non-dryRun) so the
+          // report reflects the full current state; dryRun only inspects.
+          if (!dryRun) { try { flushScheduledCleanup() } catch { /* ignore */ } }
           const report = runStoreCleanup({ dryRun, keepSessions: session ? [safeSession(session)] : [] })
           return JSON.stringify(Object.assign({ ok: Boolean(report) }, report || { error: 'cleanup failed' }))
         }

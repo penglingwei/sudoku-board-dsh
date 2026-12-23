@@ -384,3 +384,8 @@ attributes/childList/characterData），前/后按节点 identity 对比。静�
 | `sidebar.selectionClick.fullDraftWrites` | ≤0 count | 0 | pass | #4 | sidebar pure selection change: 0 full draft payload writes |
 | `sidebar.edit.fullPosts` | ≤2 count | 1 | pass | #4 | sidebar edit still syncs within 650ms: 1–2 full POSTs allowed (P0 1) |
 | `sidebar.edit.fullDraftWrites` | ≤1 count | 1 | pass | #4 | sidebar edit persists the draft at most once in the 700ms window |
+
+---
+
+> **P2/P3（多卡/长会话 + Host 同步）** 的基线、预算（+37 条 → 总 114 条）与最终对比见 [`perf-p2-p3.md`](perf-p2-p3.md)；
+> 本文的 P0/P1 数字、77 条预算与阈值保持不变。

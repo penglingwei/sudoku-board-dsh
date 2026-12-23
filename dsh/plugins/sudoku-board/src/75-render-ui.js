@@ -1,0 +1,625 @@
+    /* ===== src/75-render-ui.js — legend/meta/tag buttons + editor toolbar renderer ===== */
+    function renderLegendItem(item, index, theme) {
+      const t = theme || LIGHT_THEME
+      const dark = Boolean(t.dark)
+      const box = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--sb-control-bg, #ffffff)', border: '1px solid var(--sb-swatch-border)', borderRadius: '4px' }
+      let swatch
+      if (item.kind === 'fill') swatch = h('span', { key: 'sw', style: { flex: '0 0 14px', width: '14px', height: '14px', borderRadius: '4px', background: fillForTheme(item.color, dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block' } })
+      else if (item.kind === 'line') swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 18px', width: '18px', height: '14px' }, box) }, h('span', { style: { width: '12px', height: '0', borderTop: '4px solid ' + strongForTheme(item.color, dark), display: 'block' } }))
+      else swatch = h('span', { key: 'sw', style: Object.assign({ flex: '0 0 16px', width: '16px', height: '16px' }, box) }, h('span', { style: { width: '10px', height: '10px', borderRadius: '2px', border: '2.5px solid ' + strongForTheme(item.color, dark), display: 'block', boxSizing: 'border-box' } }))
+      return h('span', { key: 'legend:' + index, style: { display: 'inline-flex', alignItems: 'center', gap: '7px', maxWidth: '100%' } }, swatch, h('span', { style: { overflowWrap: 'anywhere' } }, item.label))
+    }
+
+    /**
+     * ALS XY-Wing notation legend (under the board). Reads like the HoDoKu step,
+     * but with the on-board symbols spelled out:
+     *   A/B/C = the three ALS (cells + candidate set); X/Y = restricted commons
+     *   (X A–C, Y B–C); Z = common candidates of A∩B; target(s) = cells seeing all
+     *   Z in A/B → eliminate. Rows carry data-sb-als-legend-* hooks for tests.
+     */
+    /**
+     * ALS XY-Wing legend (under the board) — read-only reference when marks are visible.
+     * Controls live in the `ALS` tool tab (parallel to 填数/双色): 隐藏/显示 + A/B/C + X/Y/Z + 目标.
+     * Layers off dim their legend chip; all marks hidden collapses the legend to a compact
+     * read-only line pointing at the ALS tab. View-only: no editor/snapshot/stateId changes.
+     */
+    function renderAlsLegend(als, theme, model, options) {
+      const list = Array.isArray(als) ? als : []
+      if (list.length === 0) return null
+      const dark = Boolean(theme && theme.dark)
+      const opts = options || {}
+      const layers = normalizeAlsLayers(opts.layers)
+      const allHidden = !alsMarksVisible(layers)
+      const box = (color) => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '18px', height: '18px', flex: '0 0 18px', borderRadius: '5px', background: color, color: '#ffffff', fontSize: '11px', fontWeight: 900, lineHeight: 1 })
+      const chipText = { overflowWrap: 'anywhere' }
+      const titleNode = h('span', { 'data-sb-als-legend-title': '', style: { fontWeight: 800, color: TEXT_PRIMARY, letterSpacing: '0.01em', flex: '0 0 auto' } }, 'ALS XY-Wing')
+      if (allHidden) {
+        return h('div', { key: 'als-legend', 'data-sb-als-legend': '', 'data-sb-als-hidden': 'true', style: { marginTop: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px', fontSize: '12px', lineHeight: 1.5, color: TEXT_SECONDARY, flex: '0 0 auto' } },
+          titleNode,
+          h('span', { 'data-sb-als-hidden-note': '', style: { opacity: 0.9 } }, '标记已隐藏（在「ALS」页签点「显示」恢复）'))
+      }
+      const groupOn = (gid) => layers[gid] !== false
+      const rcOn = (id) => layers[id] !== false && (id === 'X' ? (layers.A !== false || layers.C !== false) : (layers.B !== false || layers.C !== false))
+      const zOn = layers.Z !== false && (layers.A !== false || layers.B !== false)
+      const targetOn = layers.target !== false
+      const rows = []
+      list.forEach((n, ai) => {
+        if (!n || !n.groups) return
+        const groupChips = ALS_GROUP_IDS.map((gid) => {
+          const g = n.groups[gid]
+          if (!g) return null
+          const color = alsRoleColor(gid, dark)
+          const on = groupOn(gid)
+          return h('span', { key: 'alsg:' + ai + ':' + gid, 'data-sb-als-legend-group': gid, 'data-sb-als-legend-layer': gid, 'data-sb-als-legend-on': on ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: on ? 1 : 0.42 } },
+            h('span', { style: box(color) }, gid),
+            h('span', { style: chipText }, h('b', null, gid + ' '), compactCells(g.cells) + ' {' + g.digits.join('') + '}'))
+        })
+        rows.push(h('div', { key: 'alsgrow:' + ai, 'data-sb-als-legend-row': 'groups', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px' } },
+          titleNode,
+          ...groupChips))
+        const rcChips = (n.rc || []).map((rc) => {
+          const wing = rc.id === 'X' ? 'A' : 'B'
+          const color = alsRoleColor('rc', dark)
+          const on = rcOn(rc.id)
+          const occA = alsOccurrenceCells(n, wing, rc.digit, model)
+          const occC = alsOccurrenceCells(n, 'C', rc.digit, model)
+          return h('span', { key: 'alsrc:' + ai + ':' + rc.id, 'data-sb-als-legend-rc': rc.id, 'data-sb-als-legend-layer': rc.id, 'data-sb-als-legend-on': on ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: on ? 1 : 0.42 } },
+            h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + color, color, boxSizing: 'border-box' }) }, rc.id),
+            h('span', { style: chipText }, h('b', null, rc.id + '=' + String(rc.digit)), ' ' + wing + '–C 受限公共候选（' + occA.join(',') + ' ↔ ' + occC.join(',') + '）'))
+        })
+        const zColor = alsRoleColor('z', dark)
+        const targetColor = alsRoleColor('target', dark)
+        const targetCells = (n.targets || []).map((t) => t.cell)
+        const zChip = h('span', { key: 'alsz:' + ai, 'data-sb-als-legend-z': '', 'data-sb-als-legend-layer': 'Z', 'data-sb-als-legend-on': zOn ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: zOn ? 1 : 0.42 } },
+          h('span', { style: Object.assign(box('transparent'), { border: '2px solid ' + zColor, color: zColor, boxSizing: 'border-box' }) }, 'Z'),
+          h('span', { style: chipText }, h('b', null, 'Z=' + (n.z || []).join(',')), ' 红框 · A∩B 公共候选（' + targetCells.join('、') + ' 看见 A/B 中全部 Z）'))
+        const elims = alsEliminationPairs(n).map((e) => e.cell + ':' + String(e.digit))
+        const targetChip = h('span', { key: 'alst:' + ai, 'data-sb-als-legend-target': '', 'data-sb-als-legend-layer': 'target', 'data-sb-als-legend-on': targetOn ? 'true' : 'false', style: { display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', opacity: targetOn ? 1 : 0.42 } },
+          h('span', { style: Object.assign(box(targetColor), { width: 'auto', padding: '0 6px', flex: '0 0 auto' }) }, '⇒'),
+          h('span', { style: chipText }, h('b', null, '删 ' + elims.join('、'))))
+        rows.push(h('div', { key: 'alsrow:' + ai, 'data-sb-als-legend-row': 'links', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 7px' } }, ...rcChips, zChip, targetChip))
+        const xd = (n.rc || []).find((r) => r.id === 'X')
+        const yd = (n.rc || []).find((r) => r.id === 'Y')
+        const xdTxt = xd ? String(xd.digit) : 'X'
+        const ydTxt = yd ? String(yd.digit) : 'Y'
+        rows.push(h('div', { key: 'alswhy:' + ai, 'data-sb-als-legend-why': '', style: { fontSize: '11.5px', opacity: 0.92 } },
+          '若 ' + (targetCells.join('、') || '目标格') + ' 的 Z 为真 ⇒ Z 不在 A、B ⇒ A 必含 X（' + xdTxt + '）、B 必含 Y（' + ydTxt + '）⇒ C 同时缺 X、Y（ALS 只能缺 1 个候选）⇒ 矛盾'))
+      })
+      return h('div', { key: 'als-legend', 'data-sb-als-legend': '', style: { marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px', lineHeight: 1.5, color: TEXT_SECONDARY, flex: '0 0 auto' } }, ...rows)
+    }
+
+    /** Tag action (记录/分析/提示): saves a snapshot, inserts `@id#stateId:purpose` into the composer (falls back to plain text). */
+
+    const TAG_BTN = { borderRadius: '999px', border: '1px solid var(--sb-tag-border)', background: 'var(--sb-tag-bg)', color: 'var(--sb-tag-text)', fontFamily: 'inherit', fontWeight: 650, whiteSpace: 'nowrap' }
+
+    /** One of the three snapshot/tag actions (记录/分析/提示) for the card meta row or the pinned tag bar. */
+    function tagButton(purpose, model, opts) {
+      const info = PURPOSES[purpose]
+      const busy = opts.busy || ''
+      const ref = tagRefFor(model.id, model.state.stateId, purpose)
+      const variant = opts.variant || 'card'
+      const style = Object.assign({}, TAG_BTN, variant === 'pin'
+        ? { height: '22px', padding: '0 8px', fontSize: '11.5px', lineHeight: 1, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1, touchAction: 'manipulation' }
+        : variant === 'sidebar'
+          ? { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: opts.large ? '32px' : '24px', padding: opts.large ? '0 14px' : '0 9px', fontSize: opts.large ? '13px' : '11.5px', lineHeight: 1, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1, boxSizing: 'border-box', flex: '0 0 auto' }
+          : { padding: '1px 8px', fontSize: '11.5px', lineHeight: 1.6, cursor: busy ? 'default' : 'pointer', opacity: busy && busy !== purpose ? 0.5 : 1 })
+      const props = {
+        key: 'tag-action:' + purpose, type: 'button', disabled: busy !== '', onClick: () => opts.onTag(purpose),
+        title: info.hint + (opts.hideRef ? '' : ' → ' + ref), 'aria-label': info.hint + (opts.hideRef ? '' : '，插入 ' + ref), style,
+      }
+      props[variant === 'pin' ? 'data-sb-pin-action' : 'data-sb-tag-action'] = purpose
+      return h('button', props, busy === purpose ? '…' : info.label)
+    }
+
+    function renderMetaRow(model, opts) {
+      const edited = Boolean(opts.edited)
+      const busy = opts.busy || ''
+      const feedback = opts.feedback || { text: '', ok: true }
+      const hideTag = Boolean(opts.hideTag)
+      const large = Boolean(opts.largeButtons)
+      const buttons = PURPOSE_KEYS.map((purpose) => tagButton(purpose, model, { variant: hideTag ? 'sidebar' : 'card', large, busy, onTag: opts.onTag, hideRef: hideTag }))
+      const tagChip = hideTag ? null : h('span', {
+        key: 'tag', title: '当前盘面的内容指纹；编辑后自动更新。点右侧按钮插入 tag 并保存盘面快照',
+        style: { display: 'inline-flex', alignItems: 'center', gap: '5px', flex: '0 0 auto', padding: '1px 8px', borderRadius: '999px', background: 'var(--sb-chip-bg)', border: '1px solid var(--sb-chip-border)', color: 'var(--sb-chip-text)', fontWeight: 700, whiteSpace: 'nowrap' },
+      }, h('span', { key: 'tagvalue', 'data-sb-tag-value': model.state.tag, style: { fontVariantNumeric: 'tabular-nums', letterSpacing: '.1px' } }, model.state.tag))
+      return h('div', {
+        key: 'meta', 'data-sb-meta': '', 'data-sb-meta-mode': hideTag ? 'sidebar' : 'card',
+        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 6px', width: '100%', boxSizing: 'border-box', margin: hideTag ? '0 0 5px' : '0 0 9px', padding: hideTag ? (large ? '3px 8px' : '2px 6px') : (large ? '6px 10px' : '5px 8px'), borderRadius: '10px', border: '1px solid var(--sb-toolbar-border)', background: 'var(--sb-toolbar-bg)', color: TEXT_SECONDARY, fontFamily: 'inherit', fontSize: large ? '12.5px' : '12px', fontWeight: 500, lineHeight: 1.5, minWidth: 0 },
+      },
+      h('span', { key: 'id', 'data-sb-id': '', title: '题目编号', style: { display: 'inline-block', padding: large ? '2px 10px' : '1px 8px', borderRadius: '999px', background: 'var(--sb-chip-bg)', border: '1px solid var(--sb-chip-border)', color: 'var(--sb-chip-text)', fontSize: large ? '13px' : '12px', fontWeight: 750, lineHeight: large ? 1.5 : 1.6, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '编号 ' + model.id),
+      h('span', {
+        key: 'taggroup', 'data-sb-tag-group': '',
+        style: hideTag
+          ? { display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', gap: large ? '6px' : '4px', justifyContent: 'flex-end', flex: '0 1 auto', marginLeft: 'auto', minWidth: 0 }
+          : { display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', justifyContent: 'flex-end', flex: '1 0 100%', minWidth: 0 },
+      },
+      edited ? h('span', { key: 'edited', 'data-sb-edited': '', title: '盘面已在本卡中修改过；点「重做」可恢复到题目最初', style: { display: 'inline-block', padding: large ? '1px 8px' : '0 6px', borderRadius: '999px', background: 'var(--sb-chip-bg)', color: 'var(--sb-chip-text)', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: large ? 1.6 : 1.7, whiteSpace: 'nowrap', flex: '0 0 auto' } }, '已改') : null,
+      tagChip, buttons),
+      hideTag ? null : h('span', { key: 'feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: { flex: '1 0 100%', fontSize: '11.5px', lineHeight: 1.4, minHeight: '0', color: feedback.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)' } }, feedback.text))
+    }
+
+
+    const PILL = { borderRadius: '999px', fontFamily: 'inherit', fontWeight: 650, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }
+
+    function renderEditorToolbar(props) {
+      const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
+      const canReset = props.canReset === undefined ? Boolean(edited) : Boolean(props.canReset)
+      const dark = Boolean(props.dark)
+      // Shared 撤销 (info row, key Z): unified history across all tools; disabled at the
+      // timeline start. 填数 no longer has a 假设 mode/toggle — every fill is a node.
+      const undoDisabled = Boolean(props.undoDisabled)
+      const onUndo = typeof props.onUndo === 'function' ? props.onUndo : () => {}
+      const onFillAllCandidates = typeof props.onFillAllCandidates === 'function' ? props.onFillAllCandidates : () => {}
+      const sidebar = Boolean(props.sidebarLayout)
+      const large = Boolean(props.largeControls)
+      const tagFeedback = props.tagFeedback || null
+      const classic = Boolean(props.classic)
+      // One shared highlight state: 0 = off, 1..9 = highlight that digit,
+      // 'xy' = bivalent/bivalue cells (exactly 2 candidates). 双值格 white boxes are
+      // NOT a highlight mode: they are the 'white' candidate colour (toggled by the 双值 button next to 多选 / key B).
+      const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
+      const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
+      const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
+      const linkFrom = props.linkFrom || null
+      const linkCount = Array.isArray(props.links) ? props.links.length : 0
+      const linksHidden = Boolean(props.linksHidden)
+      const linkGrouped = Boolean(props.linkGrouped)
+      const groupDraftCount = Number(props.groupDraftCount) || 0
+      const onLinkKind = typeof props.onLinkKind === 'function' ? props.onLinkKind : () => {}
+      const onClearLinks = typeof props.onClearLinks === 'function' ? props.onClearLinks : () => {}
+      const onToggleLinksHidden = typeof props.onToggleLinksHidden === 'function' ? props.onToggleLinksHidden : () => {}
+      const onLinkGroupedToggle = typeof props.onLinkGroupedToggle === 'function' ? props.onLinkGroupedToggle : () => {}
+      const linkCanUndo = props.linkCanUndo === undefined ? (linkCount > 0 || Boolean(linkFrom) || linkGrouped || groupDraftCount > 0) : Boolean(props.linkCanUndo)
+      const onUndoLink = typeof props.onUndoLink === 'function' ? props.onUndoLink : onUndo
+      const candBrush = typeof props.candBrush === 'string' && props.candBrush !== '' ? props.candBrush : 'blue'
+      const candColorCount = Number(props.candColorCount) || 0
+      const candWhiteCount = Number(props.candWhiteCount) || 0
+      // K 清除 only clears candidate colours (non-white candColors). 双值 white boxes and
+      // 双色 networks (twoNets / hidden flags) are NOT removed by it.
+      const candClearableCount = props.candClearableCount !== undefined && props.candClearableCount !== null
+        ? (Number(props.candClearableCount) || 0)
+        : Math.max(0, candColorCount - candWhiteCount)
+      const twoNetCount = Number(props.twoNetCount) || 0
+      const onCandBrush = typeof props.onCandBrush === 'function' ? props.onCandBrush : () => {}
+      const onClearCandColors = typeof props.onClearCandColors === 'function' ? props.onClearCandColors : () => {}
+      const biLocalActive = Boolean(props.biLocalActive)
+      const biLocalAuto = Boolean(props.biLocalAuto)
+      const onBiLocalColor = typeof props.onBiLocalColor === 'function' ? props.onBiLocalColor : () => {}
+      const twoPair = props.twoPair ? twoPresetById(props.twoPair).id : ''
+      const twoLayers = Array.isArray(props.twoLayers) ? props.twoLayers : []
+      const twoHidden = normalizeTwoHidden(props.twoHidden)
+      const onTwoPair = typeof props.onTwoPair === 'function' ? props.onTwoPair : () => {}
+      // ALS 标记工具: only on boards carrying `als` notation; options = 隐藏/显示 + A/B/C + X/Y/Z + 目标.
+      const alsCount = Number(props.alsCount) || 0
+      const alsLayers = normalizeAlsLayers(props.alsLayers)
+      const alsHiddenAll = !alsMarksVisible(alsLayers)
+      const onAlsToggleLayer = typeof props.onAlsToggleLayer === 'function' ? props.onAlsToggleLayer : () => {}
+      const onAlsHideAll = typeof props.onAlsHideAll === 'function' ? props.onAlsHideAll : () => {}
+      const onAlsShowAll = typeof props.onAlsShowAll === 'function' ? props.onAlsShowAll : () => {}
+      const onClearAls = typeof props.onClearAls === 'function' ? props.onClearAls : () => {}
+      const alsBuild = props.alsBuild && typeof props.alsBuild === 'object' ? props.alsBuild : null
+      const alsBuildOn = Boolean(alsBuild)
+      const alsBuildActive = alsBuildOn && ALS_GROUP_IDS.indexOf(alsBuild.active) >= 0 ? alsBuild.active : 'A'
+      const alsBuildGroups = alsBuild && alsBuild.groups && typeof alsBuild.groups === 'object' ? alsBuild.groups : { A: [], B: [], C: [] }
+      const onAlsBuildGroup = typeof props.onAlsBuildGroup === 'function' ? props.onAlsBuildGroup : () => {}
+      const onAlsBuildGenerate = typeof props.onAlsBuildGenerate === 'function' ? props.onAlsBuildGenerate : () => {}
+      const onAlsBuildClear = typeof props.onAlsBuildClear === 'function' ? props.onAlsBuildClear : () => {}
+      const onAlsBuildCancel = typeof props.onAlsBuildCancel === 'function' ? props.onAlsBuildCancel : () => {}
+      const multiOn = Boolean(props.multiMode)
+      const onMultiToggle = typeof props.onMultiToggle === 'function' ? props.onMultiToggle : () => {}
+      const autoSingle = Boolean(props.autoSingle)
+      const onAutoSingleToggle = typeof props.onAutoSingleToggle === 'function' ? props.onAutoSingleToggle : () => {}
+      const candidateDeleteOnly = Boolean(props.candidateDeleteOnly)
+      const onCandidateDeleteOnlyToggle = typeof props.onCandidateDeleteOnlyToggle === 'function' ? props.onCandidateDeleteOnlyToggle : () => {}
+      // Mobile (compact) option buttons are bigger and wrap into a fixed two-row
+      // grid (digit/candidate 5 cols, colours 5/6, borders 2×2). Rows keep fixed
+      // heights so switching tools/selection never resizes the board.
+      const rowOption = large ? 36 : 40
+      const optionAreaH = large ? 36 : 86
+      const rowTabs = large ? 32 : 26
+      const rowInfo = large ? 32 : 26
+      const rowNote = large ? 18 : 16
+      // Shortcut letter pinned at the TOP-RIGHT corner of every tool/toggle button
+      // (填数 Q / 候选 W / 着色·颜色 E / 边界 R / 高亮 H / 链 L / 候选色 K / 双色 T /
+      // ALS A; quick toggles 假设 S / 双值 B). A real span (aria-hidden) so it is
+      // visible, does not alter click size, and stays discoverable in the DOM.
+      const keyBadge = (key, attr) => h('span', {
+        key: 'key', [attr]: key, 'aria-hidden': 'true', title: '快捷键 ' + key,
+        style: {
+          position: 'absolute', top: sidebar ? (large ? '2px' : '1px') : '1px', right: sidebar ? (large ? '4px' : '2px') : '2px',
+          fontSize: sidebar ? (large ? '9px' : '8px') : '8px', fontWeight: 850, lineHeight: 1, letterSpacing: 0, opacity: 0.66,
+          pointerEvents: 'none', color: 'inherit', fontVariantNumeric: 'tabular-nums', userSelect: 'none',
+        },
+      }, key)
+      const cells = Array.isArray(props.selectedCells) && props.selectedCells.length ? props.selectedCells : (selected ? [selected] : [])
+      const selCount = cells.length
+      const multi = selCount > 1
+      const index = selected ? cellIndexOf(selected) : -1
+      const value = selected ? editor.values[selected] : undefined
+      const cands = (selected && editor.candidates[selected]) || []
+      const hasVal = (c) => editor.values[c] !== undefined
+      const hasCands = (c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0
+      const givenMap = editor.givens || {}
+      const isGivenCell = (c) => Object.prototype.hasOwnProperty.call(givenMap, c)
+      const editableCells = classic ? cells.filter((c) => !isGivenCell(c)) : cells
+      const editableCount = editableCells.length
+      const lockedSelection = classic && cells.length > 0 && editableCount === 0
+      const anyValue = editableCells.some(hasVal)
+      const anyCands = editableCells.some(hasCands)
+      const givenValue = selected && isGivenCell(selected) ? givenMap[selected] : undefined
+      const colorOf = (c) => { const i = cellIndexOf(c); return i >= 0 ? (editor.fills[i] || '') : '' }
+      const colorLabel = index >= 0 ? (editor.fills[index] || '') : ''
+      const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
+      // ALS builder: info row shows the three draft groups instead of a cell selection.
+      let selectedText
+      if (alsBuildOn) {
+        const status = ALS_GROUP_IDS.map((gid) => {
+          const info = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
+          return gid + ' ' + info.count + ' 格' + (info.count ? '·' + info.candidateCount + ' 候' + (info.valid ? ' ✓' : ' ✗') : '')
+        }).join(' / ')
+        selectedText = 'ALS 构建 · 当前 ' + alsBuildActive + ' 组 · ' + status
+      } else {
+        selectedText = !selected ? '未选格' : multi ? '已选 ' + selCount + ' 格 · ' + selected
+          : selected + ' · ' + (givenValue !== undefined ? '给定 ' + String(givenValue) : value !== undefined ? '= ' + String(value) : cands.length ? '候选 ' + cands.join(' ') : colorName || '空')
+      }
+      const isOn = (flag) => ({ border: '1px solid ' + (flag ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: flag ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: flag ? 'var(--sb-active-text)' : 'var(--sb-chip-text)' })
+
+      const baseToolDefs = classic
+        ? TOOL_SHORTCUTS.filter(([key]) => key !== 'border').map(([key, label, shortcut]) => [key, key === 'color' ? '着色' : label, shortcut])
+        : TOOL_SHORTCUTS
+      // `ALS` is a first-class tool tab parallel to 填数/…/双色, but only exists on a board
+      // that actually carries `als` notation (plain boards don't get a dead empty tool).
+      // Classic always exposes the ALS tab: with marks it is the view/clear tool, without marks it is the ALS builder. Chaos keeps the tab conditional on marks.
+      const toolDefs = (alsCount > 0 || classic) ? baseToolDefs.concat([ALS_TOOL_DEF]) : baseToolDefs
+      const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
+        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
+        'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
+      }, { style: Object.assign({}, PILL, sidebar
+        ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
+        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
+
+      const reset = h('button', {
+        key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !canReset, onClick: onReset,
+        title: canReset ? '重做：重新开始本题，恢复到题目最初盘面（清空所有填数/候选/着色/链/候选色/双色/ALS/边界与时间轴；经典盘回到只有给定；需再点一次确认）' : '当前已在题目最初盘面，无需重做',
+        style: Object.assign({}, PILL, sidebar
+          ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
+          : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
+        { border: '1px solid ' + (resetArmed ? 'var(--sb-reset-armed-border)' : 'var(--sb-reset-border)'), background: resetArmed ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)', color: resetArmed ? 'var(--sb-reset-armed-text)' : 'var(--sb-muted)' }),
+      }, resetArmed ? '再点一次重做' : '重做')
+
+      const optionBase = Object.assign({}, PILL, sidebar
+        ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
+        : { minWidth: '28px', padding: '4px 0', borderRadius: '8px', fontSize: '12.5px', fontWeight: 650, lineHeight: 1.4, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)' })
+      const option = (label, key, active, disabled, onClick, title, extra) => h('button', Object.assign({
+        key: 'opt:' + key, type: 'button', 'data-sb-option': key, 'aria-pressed': active === undefined ? undefined : Boolean(active),
+        disabled: Boolean(disabled), onClick, title: title || undefined,
+        style: Object.assign({}, optionBase, { background: active ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: active ? 'var(--sb-active-text)' : 'var(--sb-control-text)', borderColor: active ? 'var(--sb-active-bg)' : 'var(--sb-control-border)', opacity: disabled ? 0.38 : 1, cursor: disabled ? 'default' : 'pointer' }),
+      }, extra || {}), label)
+      // Clear/undo buttons keep the SAME font size/weight as sibling option buttons
+      // (they used to be 11.5px/13px while options were 12.5px/16px, so 清除 looked smaller).
+      // Optional `title` carries the tooltip; omitted when not provided so existing
+      // clear buttons keep their exact attribute set.
+      const clearButton = (label, key, disabled, onClick, title) => h('button', Object.assign({
+        key: 'opt:' + key, type: 'button', 'data-sb-option': key, disabled: Boolean(disabled), onClick,
+        style: Object.assign({}, optionBase, { cursor: disabled ? 'default' : 'pointer', minWidth: 0, padding: sidebar ? 0 : '4px 6px', maxWidth: sidebar ? (large ? '56px' : 'none') : undefined, color: 'var(--sb-muted)', opacity: disabled ? 0.38 : 1 }),
+      }, title ? { title } : {}), label)
+
+      // Option buttons are always shown (no "点盘面选一格"/"该格已有数字" hint
+      // states). Without a selection actions are no-ops; in 候选 mode 清空 also
+      // deletes a 填数 digit and a candidate digit converts a fill to candidate.
+      let options = null
+      let note = ''
+      if (mode === 'digit') {
+        // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
+        // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
+        // (duplicate red rings) by the board renderer. No separate 假设 mode/按钮.
+        // No cell selected → 1–9 (keys and these buttons) trigger/toggle 高亮 for that digit
+        // (same shared highlight as the 高亮 tab; a filled cell selection keeps fill behaviour).
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
+          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
+          return option(String(d), 'digit:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
+        })
+        options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' }), '清除所选格的填数（数字键 0 / 退格；记入时间轴，可撤销）'))
+      } else if (mode === 'candidate') {
+        // 只删候选: when ON, selected-cell 1–9 only removes existing candidates; a
+        // filled-only selection disables the digit buttons (no fill conversion), and
+        // 清空 clears candidate marks only. No-selection digits remain highlight toggles.
+        const emptyEditable = editableCells.some((c) => !hasVal(c))
+        const candidateLocked = lockedSelection || (candidateDeleteOnly && selCount > 0 && !emptyEditable)
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
+          const title = selCount === 0
+            ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为' + (candidateDeleteOnly ? '只删候选' : '切换候选') + '）'
+            : candidateDeleteOnly
+              ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
+              : '切换候选 ' + d
+          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (selCount === 0) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
+        })
+        const fillAllDisabled = Object.keys(editor.values || {}).length >= 81
+        options.push(option('全标', 'candidate:fillAll', undefined, fillAllDisabled, onFillAllCandidates, fillAllDisabled ? '全标候选：盘面已填满' : '全标候选：给每个空格填上全部合法候选（排除' + (classic ? '同行/列/宫' : '同行/列/同色组') + '已填数字；覆盖原有候选标记；不选格也可用）'))
+        const clearDisabled = candidateDeleteOnly ? (!selected || !anyCands) : (!selected || (!anyValue && !anyCands))
+        options.push(clearButton('清空', 'candidate:clear', clearDisabled, () => onAction(candidateDeleteOnly ? { type: 'clearCandidates', candidatesOnly: true } : { type: 'clearCandidates' }), candidateDeleteOnly ? '只删候选开启时：清空只清所选格的候选标记，不动填数（数字键 0 / 退格）' : undefined))
+        options.push(option('只删', 'candidate:deleteOnly', candidateDeleteOnly, false, onCandidateDeleteOnlyToggle, candidateDeleteOnly ? '只删候选已开启（点击关闭）：1–9 只删除已有候选、不会新增；清空只清候选；全标仍可补全；未选格时数字键仍为高亮' : '只删候选（开关）：开启后选格状态下 1–9 只删除已有候选、不会新增；清空只清候选、不动填数；全标仍可补全；未选格时数字键仍为高亮', { 'data-sb-candidate-delete-only': candidateDeleteOnly ? 'true' : 'false' }))
+        if (candidateDeleteOnly) note = '只删候选已开启：1–9 只删除已有候选、不会新增；全标可补全；清空只清候选；未选格时 1–9 仍为高亮'
+      } else if (mode === 'color') {
+        if (colorOptions.length === 0) note = '这张卡没有可用的颜色'
+        else {
+          options = colorOptions.map((entry, ci) => {
+            const on = multi ? cells.every((c) => colorOf(c) === entry.key) : colorLabel === entry.key
+            return h('button', {
+              key: 'opt:color:' + entry.key, type: 'button', 'data-sb-option': 'color:' + entry.key, 'aria-pressed': on,
+              'aria-label': '填充颜色 ' + entry.name, ...(ci < 9 ? { 'aria-keyshortcuts': String(ci + 1) } : {}), title: '填充颜色 ' + entry.name + (ci < 9 ? '（数字键 ' + String(ci + 1) + '）' : ''), onClick: () => onAction({ type: 'color', label: entry.key }),
+              style: sidebar
+                ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
+                : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
+            })
+          })
+          options.push(clearButton('无色', 'color:clear', colorLabel === '', () => onAction({ type: 'color', label: '' }), '无色（数字键 0 / 退格）'))
+          note = '着色：数字键 1–9 选色、0 无色；选格后按数字或点色块（多选同色；给定也可着色）'
+        }
+      } else if (mode === 'link') {
+        const kindLabel = linkKind === 'strong' ? '强链' : linkKind === 'weak' ? '弱链' : '自动'
+        options = [
+          option('强链', 'linkkind:strong', linkKind === 'strong', false, () => onLinkKind('strong'), '强链（实线蓝；数字键 1）：同格只有 2 个候选的格，或同数字在共享行/列/宫中恰好 2 个位置'),
+          option('弱链', 'linkkind:weak', linkKind === 'weak', false, () => onLinkKind('weak'), '弱链（虚线橙；数字键 2）：同格任意两个候选，或同数字互为 peer'),
+          option('自动', 'linkkind:auto', linkKind === 'auto', false, () => onLinkKind('auto'), '自动判定（数字键 3）：同格 2 候选/共轭 → 强链；同格/互见 → 弱链'),
+          option(linksHidden ? '显示' : '隐藏', 'link:hide', linksHidden, linkCount === 0 && !linksHidden, () => onToggleLinksHidden(), linksHidden ? '显示全部链（数字键 4；链数据保留；也可直接点候选继续连链）' : '隐藏全部链（数字键 4；只隐藏显示，链数据保留；点「显示」恢复）'),
+          clearButton('清除', 'link:clear', linkCount === 0 && !linkFrom, () => onClearLinks(), '清除全部链（数字键 5 / 0）；回退一条链用「撤销」（数字键 6 / 信息行撤销 Z）'),
+          clearButton('撤销', 'link:undo', !linkCanUndo, () => onUndoLink(), '撤销（数字键 6；与信息行「撤销」/ Z 共用统一历史）：回退最后一条链或恢复清除前的链，操作记入时间轴；仅选了起点/分组草稿时取消它'),
+          option(linkGrouped ? '分组' + (groupDraftCount > 0 ? ' ' + String(groupDraftCount) : '') : '分组', 'link:grouped', linkGrouped, false, () => onLinkGroupedToggle(),
+            linkGrouped
+              ? (groupDraftCount >= 2
+                ? '分组中（' + String(groupDraftCount) + ' 个同数字候选）：再点「分组」提交为链端点（有起点则连链；无起点则成为分组起点）；点候选可加入/移出；Escape 取消'
+                : '分组中：点同数字候选加入分组（至少 2 个）；再点「分组」提交为链端点或退出；Escape 取消')
+              : '分组（Grouped，数字键 7）：开启后点同数字候选组成一组（如 r1c4:3 + r1c5:3），再点「分组」提交为链端点；可 单↔组 / 组↔组，用于 Grouped X-Chain（超X链）',
+            { 'data-sb-link-grouped': linkGrouped ? 'true' : 'false', 'data-sb-group-draft-count': String(groupDraftCount) }),
+        ]
+        const fromLabel = linkFrom ? linkEndpointLabel(linkFrom) : ''
+        note = linksHidden
+          ? '链：已隐藏 ' + String(linkCount) + ' 条（点「显示」恢复；仍可点候选连链或清除；回退用「撤销」）'
+          : linkGrouped
+            ? '分组中' + (groupDraftCount > 0 ? '（' + String(groupDraftCount) + ' 个）' : '') + '：点同数字候选加入/移出；再点「分组」' + (groupDraftCount >= 2 ? '提交为链端点' : '退出/提交') + (linkFrom ? '（起点 ' + fromLabel + '）' : '') + '；Escape 取消'
+            : linkFrom
+              ? '链：起点 ' + fromLabel + ' → 再点一个候选（当前 ' + kindLabel + '；再点起点取消；要点「分组」可连分组端点）'
+              : linkKind === 'auto'
+                ? '链：点两个候选；自动=同格 2 候选/共轭→强链(实线蓝)，同格/互见→弱链(虚线橙)；短链自动画弧；「分组」= 同数字候选分组端点（超X链）；「隐藏」不改链数据；回退用「撤销」'
+                : '链：点两个候选连' + kindLabel + (linkKind === 'strong' ? '（实线蓝：同格 2 候选或同数字共轭）' : '（虚线橙：同格或同数字互见）') + '；短链自动画弧；「分组」= 同数字候选分组端点（超X链）；「隐藏」不改链数据；回退用「撤销」'
+        note += '；数字键 1 强链 2 弱链 3 自动 4 隐藏 5 清除 6 撤销 7 分组'
+      } else if (mode === 'candcolor') {
+        options = colorOptions.map((entry, ci) => {
+          const on = candBrush === entry.name
+          return h('button', {
+            key: 'opt:candcolor:' + entry.key, type: 'button', 'data-sb-option': 'candcolor:' + entry.name, 'data-sb-color-key': entry.key,
+            'aria-pressed': on, 'aria-label': '候选色 ' + entry.name, ...(ci < 9 ? { 'aria-keyshortcuts': String(ci + 1) } : {}), title: '用 ' + entry.name + ' 给候选数着色' + (ci < 9 ? '（数字键 ' + String(ci + 1) + '）' : ''),
+            onClick: () => onCandBrush(entry.name),
+            style: sidebar
+              ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '40px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' }
+              : { width: '26px', height: '26px', padding: 0, borderRadius: '8px', cursor: 'pointer', background: fillForTheme(entry.hex, dark), border: on ? '2.5px solid var(--sb-active-bg)' : '1px solid var(--sb-swatch-border)', boxSizing: 'border-box' },
+          })
+        })
+        // 清除 in 候选色 K clears ONLY candidate-number colours (non-white candColors).
+        // 双值 white boxes (white candColors + auto-follow) and 双色 networks (twoNets / hidden
+        // flags) are intentionally preserved: remove those via the 双值 toggle / 双色 pair or
+        // start-candidate toggle instead. Enabled only when a non-white candidate colour exists.
+        options.push(clearButton('清除', 'candcolor:clear', candClearableCount === 0, () => onClearCandColors(), '清除候选色（数字键 0；只清非白候选色，双值白框/双色网保留）'))
+        const clearScope = '；清除只清候选色（双值白框/双色网保留）'
+        const twoSuffix = twoNetCount > 0 ? '；双色网 ' + String(twoNetCount) + ' 个不受影响（显示/隐藏点颜色对，删起点再点该候选）' : ''
+        note = (biLocalActive
+          ? (biLocalAuto
+            ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框'
+            : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框')
+          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
+        note += '；数字键 1–9 选色、0 清除'
+      } else if (mode === 'two') {
+        // Dedicated 双色 tool: 3 preset colour pairs, each pair button toggles THAT
+        // network's display (start kept while hidden); clicking a pair that is off
+        // selects it, then clicking a candidate sets its start. No 清除 button: hide a
+        // net via its pair, or click its start candidate again to cancel that net.
+        const layerById = {}
+        for (const layer of twoLayers) { if (layer && layer.preset) layerById[layer.preset.id] = layer }
+        options = TWO_COLOR_PRESETS.map((preset, presetIndex) => {
+          const layer = layerById[preset.id] || null
+          const start = layer && layer.start ? layer.start : ''
+          const selected = twoPair === preset.id
+          const hidden = twoHidden.indexOf(preset.id) >= 0
+          const on = Boolean(start) && !hidden
+          const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
+          const valid = Boolean(layer && layer.active)
+          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
+            + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
+              : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
+                : '未设起点；点此选中，再点盘面候选数设为起点')
+          const style = sidebar
+            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+          const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          return h('button', {
+            key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
+            'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, 'aria-keyshortcuts': String(presetIndex + 1), title, onClick: () => onTwoPair(preset.id), style,
+          },
+          h('span', { key: 'top', style: { display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: sidebar ? (large ? '12px' : '11.5px') : '12px', fontWeight: 700 } }, swatch(preset.a), swatch(preset.b), preset.label),
+          h('span', { key: 'start', 'data-sb-two-start-label': '', style: { fontSize: sidebar ? (large ? '10px' : '9.5px') : '10px', fontWeight: 600, opacity: start ? 0.95 : 0.62, fontVariantNumeric: 'tabular-nums', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, start ? (hidden ? '已隐藏 · ' + start : (start + (valid ? '' : ' · 无强关系'))) : '未设起点'))
+        })
+        const totalOverlaps = twoLayers.reduce((sum, layer) => sum + (layer && Array.isArray(layer.conflicts) ? layer.conflicts.length : 0), 0)
+        const selLayer = layerById[twoPair] || null
+        const overlapCount = Number(props.twoOverlapCount) || 0
+        const overlapNote = overlapCount > 0 ? '；注意：网络重叠 ' + String(overlapCount) + ' 个候选（颜色对顺序靠后的优先）' : ''
+        const conflictNote = totalOverlaps > 0 ? '；奇环提示 ' + String(totalOverlaps) + ' 条' : ''
+        const hiddenCount = twoHidden.filter((id) => layerById[id] && layerById[id].start).length
+        const hiddenNote = hiddenCount > 0 ? '；已隐藏 ' + String(hiddenCount) + ' 个颜色对（点颜色对重新显示，起点保留）' : ''
+        if (selLayer && selLayer.start && twoHidden.indexOf(selLayer.preset.id) < 0) {
+          const preset = selLayer.preset
+          if (selLayer.active) {
+            let aCount = 0
+            let bCount = 0
+            for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
+          } else {
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；点该颜色对可隐藏' + hiddenNote + overlapNote
+          }
+        } else if (selLayer) {
+          note = '双色 · ' + selLayer.preset.label + '：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；再点该颜色对可隐藏；点其它颜色对切换；盘面变化自动重算' + hiddenNote + overlapNote
+        } else {
+          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
+        }
+        note += '；数字键 1–3 选颜色对（1 蓝/橙 2 绿/品红 3 紫/黄）'
+      } else if (mode === 'als') {
+        // Classic ALS tab: with no ALS marks yet (or while builder state is open) it is
+        // the builder: pick A/B/C groups → auto-complete digits/X/Y/Z/targets. With marks
+        // and no draft it keeps the original view controls (hide/show + A/B/C/X/Y/Z/target + 清除).
+        const alsBuilder = alsBuildOn || alsCount === 0
+        if (alsBuilder) {
+          const bInfo = {}
+          for (const gid of ALS_GROUP_IDS) bInfo[gid] = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
+          const allEmpty = ALS_GROUP_IDS.every((gid) => bInfo[gid].count === 0)
+          const generateDisabled = ALS_GROUP_IDS.some((gid) => bInfo[gid].count === 0)
+          options = [
+            ...ALS_GROUP_IDS.map((gid, gi) => option(gid + ' 组', 'als:group:' + gid, alsBuildActive === gid, false, () => onAlsBuildGroup(gid),
+              '把接下来点击的盘面空格加入/移出 ' + gid + ' 组（数字键 ' + String(gi + 1) + '）；A/B/C 三组互不重叠；当前 ' + gid + ' 组 ' + String(bInfo[gid].count) + ' 格 / ' + String(bInfo[gid].candidateCount) + ' 候选' + (bInfo[gid].count ? (bInfo[gid].valid ? ' ✓ ALS' : '（还不是 ALS：需要 N+1=' + String(bInfo[gid].count + 1) + ' 个候选）') : ''))),
+            option('生成', 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
+              ? '自动补全并画出（数字键 4）：先把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
+              : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
+            option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
+          ]
+          note = allEmpty
+            ? 'ALS 构建：点「A/B/C 组」(数字键 1/2/3) 选当前组，再点盘面空格加入/移出该组；三组选好后点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
+            : 'ALS 构建：当前 ' + alsBuildActive + ' 组 · ' + ALS_GROUP_IDS.map((gid) => gid + ' ' + String(bInfo[gid].count) + ' 格/' + String(bInfo[gid].candidateCount) + ' 候' + (bInfo[gid].count ? (bInfo[gid].valid ? '✓' : '✗') : '')).join(' ') + '；点盘面空格加入/移出当前组；「生成」(4) 自动补全 X/Y/Z/目标；「清空」(5)「取消」(6)'
+        } else {
+        // ALS 标记工具: hide/show the whole notation, or toggle A/B/C groups and X/Y/Z/target
+        // layers independently. View-only (BoardCard in-memory state; no board/snapshot/stateId change).
+        const layerNames = { A: 'A 组', B: 'B 组', C: 'C 组', X: 'X', Y: 'Y', Z: 'Z', target: '目标' }
+        const hiddenKeys = ALS_LAYER_KEYS.filter((key) => alsLayers[key] === false)
+        const hiddenText = hiddenKeys.map((key) => layerNames[key] || key).join('、')
+        const toggleTitle = (key) => {
+          if (key === 'A' || key === 'B' || key === 'C') return key + ' 组开关：显示/隐藏 ' + key + ' 组（格子框/水印 + 该组里的 X/Y/Z 标记）'
+          if (key === 'X' || key === 'Y') return key + ' 标记开关：显示/隐藏 ' + key + ' 的两处金框+徽标（两侧一起）'
+          if (key === 'Z') return 'Z 标记开关：显示/隐藏 A、B 中所有 Z 红框'
+          return '目标开关：显示/隐藏目标格红框与目标候选（红字/幽灵/删除线）'
+        }
+        options = [
+          option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
+            (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
+          ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
+          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 页签变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
+        ]
+        note = alsHiddenAll
+          ? 'ALS：标记已隐藏（全部层关闭，盘面只剩候选）；点「显示」恢复全部；「清除」删 ALS 标注（不动其它）；显隐只影响显示、不改盘/快照/stateId'
+          : hiddenKeys.length
+            ? 'ALS：已隐藏 ' + hiddenText + '；点 A/B/C/X/Y/Z/目标 逐层显隐；「隐藏」全部隐藏、「显示」恢复全部；「清除」删 ALS 标注；显隐只影响显示、不改盘/快照'
+            : 'ALS：点 A/B/C 显隐该组（格子框/水印 + 该组里的金/红标记）；X/Y 金框、Z 红框、目标红框/幽灵可独立开关；「隐藏」全部隐藏；「清除」删 ALS 标注（不动候选色/链/双色/填数）；显隐只影响显示、不改盘/快照/stateId'
+        note += '；数字键 1 隐藏/显示 2 A 3 B 4 C 5 X 6 Y 7 Z 8 目标 9 清除'
+        }
+      } else if (mode === 'highlight') {
+        options = Array.from({ length: 9 }, (_, i) => {
+          const d = i + 1
+          return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（数字键 ' + d + '；再点取消）')
+        })
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格；快捷键 X）；再点取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'))
+        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0), '清除高亮与选区（数字键 0 / 退格；快捷键 X 开关 XY）'))
+        note = highlightDigit === 'xy'
+          ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 多选旁「双值」按钮 / B）'
+          : highlightDigit
+            ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮'
+            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'
+        note += '；数字键 1–9 同点数字、X=XY、0/退格=清除'
+      } else if (mode === 'border') {
+        options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label], bi) => {
+          const other = selected ? neighborFor(selected, side) : null
+          let active, disabled
+          if (multi) {
+            const withEdge = cells.filter((c) => neighborFor(c, side) !== null)
+            disabled = withEdge.length === 0
+            active = withEdge.length > 0 && withEdge.every((c) => editor.borders.indexOf(edgeKeyForCells(cellIndexOf(c), cellIndexOf(neighborFor(c, side)))) >= 0)
+          } else {
+            disabled = other === null
+            active = other !== null && editor.borders.indexOf(edgeKeyForCells(index, cellIndexOf(other))) >= 0
+          }
+          return option(label, 'border:' + side, active, disabled, () => onAction({ type: 'border', side }), '数字键 ' + (bi + 1) + ' · ' + (disabled ? '这个方向没有相邻格' : '切换与' + label + '侧相邻格的边界（当前' + (active ? '有' : '无') + '）'))
+        })
+        note = '选一格，再点方向切换该侧的边界；数字键 1 上 2 右 3 下 4 左'
+      }
+
+      const multiBtn = h('button', {
+        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动可框选一片；Escape 退出',
+        onClick: onMultiToggle,
+        style: Object.assign({}, PILL, {
+          height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (multiOn ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '多选')
+      // Shared 撤销 button: ONE undo for every tool (all edits go to the unified history).
+      // Takes the old 假设 button's spot immediately before 双值 in the info/tabs row; key Z.
+      const undoBtn = h('button', {
+        key: 'undo', type: 'button', 'data-sb-undo': '', 'data-sb-undo-disabled': undoDisabled ? 'true' : 'false', 'aria-keyshortcuts': 'Z',
+        disabled: undoDisabled,
+        title: '撤销（快捷键 Z）：统一历史记录回退一步（所有工具共用同一条时间轴；时间轴节点可回跳/再点前进；新操作从旧节点开始会截断后面的节点）',
+        onClick: onUndo,
+        style: Object.assign({}, PILL, {
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: undoDisabled ? 'default' : 'pointer', opacity: undoDisabled ? 0.42 : 1,
+          border: '1px solid var(--sb-toolbar-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-chip-text)',
+        }),
+      }, '撤销', keyBadge('Z', 'data-sb-quick-key'))
+      // 双值 quick toggle lives next to 多选 in the info/tabs row (always visible, any tool);
+      // K options are now 9 swatches + 双色 + 清除 = 11 (compact 6×2 grid / large 1 row unchanged).
+      const biLocalBtn = h('button', {
+        key: 'bilocal', type: 'button', 'data-sb-bilocal-toggle': '', 'data-sb-bilocal-auto': biLocalAuto ? 'true' : 'false', 'aria-keyshortcuts': 'B',
+        'aria-pressed': Boolean(biLocalActive),
+        title: '双值格自动白框（快捷键 B）：同一数字在行/列/宫恰 2 格候选 → 未着色的候选加白色背景方框；随盘面自动更新；已有其它候选色保留不覆盖；再点关闭自动并移除白框',
+        onClick: onBiLocalColor,
+        style: Object.assign({}, PILL, {
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '双值', keyBadge('B', 'data-sb-quick-key'))
+      // 自动1 quick toggle: sits right after 双值 (before 多选). While on, a cell whose
+      // remaining candidates are exactly 1 digit is filled automatically, and on classic
+      // a digit with only ONE legal marked position left in a box/row/column (hidden
+      // single) is filled too (cascading; conflict notes are skipped).
+      const autoSingleBtn = h('button', {
+        key: 'autosingle', type: 'button', 'data-sb-autosingle-toggle': '', 'data-sb-autosingle': autoSingle ? 'true' : 'false', 'aria-keyshortcuts': 'N',
+        'aria-pressed': autoSingle,
+        title: '自动1（快捷键 N）：格子只剩 1 个候选 → 自动填入；经典盘同一宫/行/列里某数字只剩 1 个可填位置（区块唯一位置）→ 也自动填入；连续推导到稳定；以当前候选标记为准（可先全标候选）；与已填数字冲突的旧候选跳过；自动清同行/列/宫/同色组该数字候选；再点关闭',
+        onClick: onAutoSingleToggle,
+        style: Object.assign({}, PILL, {
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          border: '1px solid ' + (autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: autoSingle ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+        }),
+      }, '自动1', keyBadge('N', 'data-sb-quick-key'))
+      // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.
+      const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
+      if (sidebar) {
+        const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
+        const optionRow = h('div', {
+          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols),
+          style: large
+            ? { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: optionAreaH + 'px', gap: '5px', minWidth: 0 }
+            : { display: options ? 'grid' : 'flex', gridTemplateColumns: options ? 'repeat(' + optionCols + ', minmax(0, 1fr))' : undefined, gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center', justifyItems: 'stretch', overflow: 'hidden', height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0 },
+        }, options || h('span', { 'data-sb-tool-hint': '', style: { display: 'flex', alignItems: 'center', width: '100%', height: optionAreaH + 'px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '13px' : '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY } }, note))
+        const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: rowTabs + 'px', marginTop: '6px', gap: '4px' } }, tabs)
+        const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
+          h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
+        const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
+        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
+        const noteText = fb ? '' : (options ? (note || hint) : hint)
+        const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+          h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
+          fb ? null : noteText)
+        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
+      }
+
+      const optionsRow = h('div', Object.assign({ key: 'options', 'data-sb-options': '', style: options ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' } : { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: TEXT_SECONDARY } }, options ? {} : { 'data-sb-tool-hint': '' }), options || h('span', null, note))
+      const tabsRow = h('div', { key: 'tabs', 'data-sb-tabs': '', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px', marginTop: '6px' } },
+        tabs,
+        h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { marginLeft: 'auto', fontSize: '11.5px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } }, selectedText),
+        undoBtn,
+        biLocalBtn,
+        autoSingleBtn,
+        multiBtn,
+        reset)
+      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
+    }

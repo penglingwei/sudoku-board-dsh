@@ -38,7 +38,7 @@ Exit code is `0` when every self-test + every check on every spec × width passe
 | `--json` | Print one JSON report (`runs[].checks[]`, `failures`, `selfTest`, `chrome`, …) to stdout instead of PASS/FAIL lines. |
 | `--keep` | Keep the temporary harness dir + Chrome profile dir and print their paths (for debugging). Cleaned up by default. |
 | `--self-test` | Run only the pure checker self-tests and exit (also runs automatically before every normal run). |
-| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 6-tab toolbar (`Q/W/E/H/L/K`; `R` ignored), given locking, candidate/fill, user-fill accent style, shared highlighter state (digits + XY; 11 options; sticky: empty / multi-select clicks keep it; filled-cell / fill / 0 switch it; Escape keeps it), candidate colouring as **background-colour boxes** (9 swatches + 双值 + 双色 + 清除 = 12 options; A/B colour chips live in the info row; blue/red/orange/green/purple boxes + dark ink; 双值 = white boxes for uncoloured bi-local candidates only, skipping candidates with other colours, independent from 高亮; 强关系双色 = start-cell-scoped BFS blue/orange (or chosen A/B pair) boxes over bivalue + conjugate strong relations, independent from 高亮; all persisted in candColors / saved by record snapshots / stateId unchanged), sidebar padding reduced (pane 5/4/7, figure 7/5/7, radius 12; classic 420 board 394×390.8, 760 board 734×476.8), focus-loss persistence (Safari-style `blur(null)` on 多选 + outside clicks; `H+4` / auto-highlight 5 / XY survive; plain single empty selection still clears), auto-clean on fill, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), dark sidebar 420 (outer edge/card/board follow DSH dark tokens, no white frame), pinned 420, 8 vibe auto-ref checks, **ALS XY-Wing notation** (4 checks / 5 screenshots: 16 A/B/C group cells + watermarks, 4 RC gold rings + solid X/Y badges, 10 red Z rings, target `r4c3` frame + ghost ×7 ×8 with strike, legend chips + contradiction line, independent geometry <1.5px, layer order, 420 wrap/no overflow, dark palette, sidebar 760/420 fit), and **ALS tool tab** (2 checks / 4 screenshots: `ALS` tab appears only on boards with `als` notation, parallel to 填数/双色, shortcut `A`; key badges top-right `Q/W/E/H/L/K/T/A`; 9 options `隐藏/显示 + A/B/C + X/Y/Z + 目标 + 清除`; `清除` → ALS-only: 0 ALS marks/legend, 7 tabs fallback candidate 10 options, candidates/values/cand-colour boxes/weak link/tag kept, edited true; 重做 restores ALS + edited false; `隐藏` → 0 marks + compact read-only legend line + `显示` pressed; `显示` restores; A/B/C group toggles hide that group's cells + its X/Y/Z marks; X/Y/Z/target independent; legend chips dim per layer; all-off via A/B/C/目标 normalizes to 显示; view-only (tag/`edited`/candidates/board size unchanged); 420 options/line fit, no overflow), and **unified history** (2 checks / 3 screenshots: NO `假设` button/mode; info-row shared 撤销 (Z) before 双值, disabled at timeline start; 填数/清除/候选/着色/链/候选色/双色/ALS 清除 all append one timeline node; Z undo crosses tools; **click node 3 = non-destructive look-back** (10 entries kept; current 3; 6 gray future blocks with opacity ≤.45 + grayscale, still clickable, `data-sb-history-future-count=6`); click gray node 6 = forward jump (3 future left); new fill r1c2=6 from node 6 truncates future → 8 entries; Z×2 → `撤销 ×2` block; click 开始 → 10 entries/current 0 + 9 gray future entries (8 blocks) + initial board + undo disabled; new fill r4c8=8 → 2 entries/future gone; 420 timeline + shared undo fit without overflow; plus **grouped chain endpoints** check (`classic 链分组端点`: 7 link options incl `link:grouped`; key 7 = 分组; draft preview 2 members → source group; group↔group strong; group→single weak; invalid group rejected with draft kept; single→group strong; 3 links/3 teal frames/6 member rings/三 组2 badges; grouped source accent frame; Escape cancels draft/source without touching links; timeline grouped labels); plus `自动1` check (N, after 双值 before 多选; fill/off/reactive/reset) and `双值/双色 reactivity` check (stored 0 still auto-follows whites; fill r4c3=5 → stale whites removed, blue 36→35, green 10→0; fill r5c4=4 → blue 0; shared undo → blue 35), and the two **P1.2** checks (`classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级`: selection-only writes 0 main drafts + a <1KB `edit-ui:v1:` key; candidate edit debounced to one v3 delta-chain draft; keepStorage refresh restores marks/timeline/selection/多选; look-back/forward decodes; quota rejection degrades to editor-only and refresh still recovers the board; `classic P1.2 侧栏同步门控`: visible idle = poll keeps following but 0 POST/0 heartbeat writes; selection = 0 live POST/0 main draft; edit = 1 debounced live POST + 1 draft; hidden 2.7s = 0 GET/0 POST/0 heartbeat/0 draft + marker removed; becoming visible aligns with a changed current-card within 2s). 81 checks, 31 screenshots (`classic-mefr-*`, incl. `classic-mefr-nocand-760.png`, `classic-mefr-history-760.png`, `classic-mefr-history-future-760.png`, `classic-mefr-history-blocks-760.png`, `classic-mefr-history-420.png`, `classic-mefr-links-grouped-760.png`, `classic-mefr-als-build-760.png`, `classic-mefr-als-cleared-760.png`). |
+| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 6-tab toolbar (`Q/W/E/H/L/K`; `R` ignored), given locking, candidate/fill, user-fill accent style, shared highlighter state (digits + XY; 11 options; sticky: empty / multi-select clicks keep it; filled-cell / fill / 0 switch it; Escape keeps it), candidate colouring as **background-colour boxes** (9 swatches + 双值 + 双色 + 清除 = 12 options; A/B colour chips live in the info row; blue/red/orange/green/purple boxes + dark ink; 双值 = white boxes for uncoloured bi-local candidates only, skipping candidates with other colours, independent from 高亮; 强关系双色 = start-cell-scoped BFS blue/orange (or chosen A/B pair) boxes over bivalue + conjugate strong relations, independent from 高亮; all persisted in candColors / saved by record snapshots / stateId unchanged), sidebar padding reduced (pane 5/4/7, figure 7/5/7, radius 12; classic 420 board 394×390.8, 760 board 734×476.8), focus-loss persistence (Safari-style `blur(null)` on 多选 + outside clicks; `H+4` / auto-highlight 5 / XY survive; plain single empty selection still clears), auto-clean on fill, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), dark sidebar 420 (outer edge/card/board follow DSH dark tokens, no white frame), pinned 420, 8 vibe auto-ref checks, **ALS XY-Wing notation** (4 checks / 5 screenshots: 16 A/B/C group cells + watermarks, 4 RC gold rings + solid X/Y badges, 10 red Z rings, target `r4c3` frame + ghost ×7 ×8 with strike, legend chips + contradiction line, independent geometry <1.5px, layer order, 420 wrap/no overflow, dark palette, sidebar 760/420 fit), and **ALS tool tab** (2 checks / 4 screenshots: `ALS` tab appears only on boards with `als` notation, parallel to 填数/双色, shortcut `A`; key badges top-right `Q/W/E/H/L/K/T/A`; 9 options `隐藏/显示 + A/B/C + X/Y/Z + 目标 + 清除`; `清除` → ALS-only: 0 ALS marks/legend, 7 tabs fallback candidate 10 options, candidates/values/cand-colour boxes/weak link/tag kept, edited true; 重做 restores ALS + edited false; `隐藏` → 0 marks + compact read-only legend line + `显示` pressed; `显示` restores; A/B/C group toggles hide that group's cells + its X/Y/Z marks; X/Y/Z/target independent; legend chips dim per layer; all-off via A/B/C/目标 normalizes to 显示; view-only (tag/`edited`/candidates/board size unchanged); 420 options/line fit, no overflow), and **unified history** (2 checks / 3 screenshots: NO `假设` button/mode; info-row shared 撤销 (Z) before 双值, disabled at timeline start; 填数/清除/候选/着色/链/候选色/双色/ALS 清除 all append one timeline node; Z undo crosses tools; **click node 3 = non-destructive look-back** (10 entries kept; current 3; 6 gray future blocks with opacity ≤.45 + grayscale, still clickable, `data-sb-history-future-count=6`); click gray node 6 = forward jump (3 future left); new fill r1c2=6 from node 6 truncates future → 8 entries; Z×2 → `撤销 ×2` block; click 开始 → 10 entries/current 0 + 9 gray future entries (8 blocks) + initial board + undo disabled; new fill r4c8=8 → 2 entries/future gone; 420 timeline + shared undo fit without overflow; plus **grouped chain endpoints** check (`classic 链分组端点`: 7 link options incl `link:grouped`; key 7 = 分组; draft preview 2 members → source group; group↔group strong; group→single weak; invalid group rejected with draft kept; single→group strong; 3 links/3 teal frames/6 member rings/三 组2 badges; grouped source accent frame; Escape cancels draft/source without touching links; timeline grouped labels); plus `自动1` check (N, after 双值 before 多选; fill/off/reactive/reset) and `双值/双色 reactivity` check (stored 0 still auto-follows whites; fill r4c3=5 → stale whites removed, blue 36→35, green 10→0; fill r5c4=4 → blue 0; shared undo → blue 35), and the two **P1.2** checks (`classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级`: selection-only writes 0 main drafts + a <1KB `edit-ui:v1:` key; candidate edit debounced to one v3 delta-chain draft; keepStorage refresh restores marks/timeline/selection/多选; look-back/forward decodes; quota rejection degrades to editor-only and refresh still recovers the board; `classic P1.2 侧栏同步门控`: visible idle = poll keeps following but 0 POST/0 heartbeat writes; selection = 0 live POST/0 main draft; edit = 1 debounced live POST + 1 draft; hidden 2.7s = 0 GET/0 POST/0 heartbeat/0 draft + marker removed; becoming visible aligns with a changed current-card within 2s; plus the P3 conditional-GET assertions: first poll full 200 + ETag → later idle polls send If-None-Match → 304 empty body, hidden window 0 polls/0 304; and the **P2** check `classic P2 多卡监听/主题单例/键盘与置顶门控`: 4 cards on one page share 1 head `<style data-sb-theme-css data-sb-pin-style>` (no inline/portal styles) + 1 theme MutationObserver; idle cards attach 0 keydown/0 document pointerdown (20+20 events → 0/0 calls), pin scroll/resize/orientation listeners exist only on the latest card, cards-changed ≤2 / sidebar-open-changed ≤1 via shared registries; focusing a non-latest card attaches exactly 1 keydown + 1 document pointerdown (10+10 calls) and its digit key highlights ONLY that card; outside click detaches back to 0/0; toggling `body[data-ds-dark-theme]` re-renders all 4 cards dark through the single observer; scrolling pins only the newest card (1 overlay, scroll listener still 1); unmounting all cards releases the observer/intervals/listeners). 82 checks, 31 screenshots (`classic-mefr-*`, incl. `classic-mefr-nocand-760.png`, `classic-mefr-history-760.png`, `classic-mefr-history-future-760.png`, `classic-mefr-history-blocks-760.png`, `classic-mefr-history-420.png`, `classic-mefr-links-grouped-760.png`, `classic-mefr-als-build-760.png`, `classic-mefr-als-cleared-760.png`). |
 | `--chrome <path>` | Chrome/Chromium binary override (also `CHROME_PATH`). |
 | `--help` | Usage. |
 
@@ -584,4 +584,139 @@ P0 基线见上；P1 三项全部落地并纳入本文件上面的 perf 预算�
   - **选区小 key**：`sudoku-board:edit-ui:v1:<scope>:<session>:<base>` 存 `{v:1, base, selection, multi, savedAt}`（仅 `multi || selection.length>1` 时写，<1KB；普通单选不落盘）。主草稿不含 `ui`、严格只依赖 editor/history；纯选区点击 0 次主草稿写、0 次整盘 POST：普通单选只 `removeItem`（不落盘），2+ 格或多选 on 仅写一次 <1KB UI key（聊天卡 650ms 窗口 `otherWrites=1` 即该次 remove/set，`fullDraftWrites=0`）。刷新恢复 editor/候选/时间轴 + 选区 + 多选 + 工具条。
   - **防抖/flush/降级/清理**：主草稿 360ms 防抖（选区/高亮/模式/反馈不触发/不重置），`pagehide`/`beforeunload`/`visibilitychange(hidden)`/卸载 flush；干净状态立即清主 key（保留 UI key）；配额失败先降级为“最近 80 步窗口”，再降级为 editor-only，仍失败静默 `{ok:false}`；加载时 `pruneDraftStorage` 清理旧 base/scope key（保留当前 + 最近 4 个其它 key）。`重做` 语义保持（snapshot-base 清到题目最初时保留干净草稿）。
   - **侧栏/live 同步门控**：`sidebarPaneVisible(el)` = 页面可见（`document.hidden/visibilityState`）+ 面板有真实几何/样式/祖先可见；`boardLiveVisible(root)` 供聊天卡（只判页面可见）。轮询 1.2s 仅在可见时 tick（隐藏 0 GET）；`visibilitychange`/`sidebar-open-changed` 恢复可见立即对齐一次（300ms 去重），`updatedAt` 变化才 adopt，self-sync guard 不变。可见空闲 8s：GET 7（≤9，跟随延迟 ≤2s）、POST 0、心跳写 0；隐藏 8s：GET 0 / POST 0 / 心跳 0；心跳标记 TTL 15s、心跳间隔 10s（状态未变不写/不发；状态变化才写 marker + 广播）。`/sidebar` 与 `/live` 推送：编辑防抖 200ms（聊天卡 260ms）、10s 心跳、隐藏/后台暂停、签名 = `stateId|annotationsSignature|history.current` 相同则跳过（失败清签名以便重试）；选区/多选不入签名、不入依赖，下一编辑从 refs 带上最新选区合并推送。`/sidebar` 侧栏纯选区 0 POST；编辑 1 次 POST（~2.5KB）+ 1 次主草稿写。Host `saveSidebarState` 对内容完全相同的重复 POST 跳过两次文件写；cleanup 仍 60s 节流并延后到响应之后（`setTimeout`）；`maybeCleanup` 语义未变。
-  - **UI 检查**：`--classic` 新增 2 项（见上）→ **81/81 + 31 截图**；默认 **6/60/6 + 3/3 pin + 3/3 sidebar**；harness `__renderCard`/`__renderSidebar` 在非 keepStorage 渲染时先卸载旧卡再清 localStorage（避免旧卡卸载 flush 的草稿残留到“干净”场景）；新增 `window.__setSidebarHidden(bool)` 统一模拟 `document.hidden` + 面板 `display:none` + `visibilitychange`。Node：`test/classic.test.mjs` 新增草稿 v3 单测块（v3 roundtrip/undo 栈、500 步 ≤300KB、fill-heavy、v2 兼容、损坏链、UI key 分离、配额 3 级降级、prune、load-time prune）。
+  - **UI 检查**：`--classic` 新增 2 项（见上）→ 当时 **81/81 + 31 截图**（P2 检查加入后为 82/82，见下节）；默认 **6/60/6 + 3/3 pin + 3/3 sidebar**；harness `__renderCard`/`__renderSidebar` 在非 keepStorage 渲染时先卸载旧卡再清 localStorage（避免旧卡卸载 flush 的草稿残留到“干净”场景）；新增 `window.__setSidebarHidden(bool)` 统一模拟 `document.hidden` + 面板 `display:none` + `visibilitychange`。Node：`test/classic.test.mjs` 新增草稿 v3 单测块（v3 roundtrip/undo 栈、500 步 ≤300KB、fill-heavy、v2 兼容、损坏链、UI key 分离、配额 3 级降级、prune、load-time prune）。
+
+## P2/P3 性能基准与预算（多卡/长会话 + Host 同步，`ui-check/perf.mjs`）
+
+> P2 = 多卡/长会话（浏览器侧、**纯结构计数**）；P3 = Host 同步（Node 侧、字节/状态码/文件重写/清理/原子写）。
+> 方法、基线/最终对比与逐条理由见 [`docs/perf-p2-p3.md`](../../../../docs/perf-p2-p3.md)；P0/P1 的 77 条见上一节与
+> [`docs/perf-baseline.md`](../../../../docs/perf-baseline.md)（**P0/P1 预算与基线数字不变**）。
+> 本节新增 **37 条预算**：P2 **24** 条 + P3 **13** 条 → 总预算 **114 条**（77 + 37）。
+>
+> **最终结果（2026-12-24 04:44/04:48 冻结；client `d4d7cadb…`，index `0c77a2bf…`）**：
+> `node ui-check/perf.mjs --json --out /tmp/sb-work/perf-p23-final.json` → **exit 0、`violations: []`、`errors: []`、114/114 全过**
+> （既有 77 + P2 24 + P3 13）；人读复跑 `node ui-check/perf.mjs --out …` 同样 exit 0、`ALL BUDGETS MET ✓`。
+> P2 最终：theme/pin/style 节点 1/1/1、theme observer 1（2 次 observe）、interval 1、window 监听 8 / document 2、
+> idle 0·0、focused 20·20（`addedOnFocus 2`）、pin non-latest 0、unmount 残留 0/0/0；
+> P3 最终：full 1,619B、条件 GET 304/0B、错 validator 200/1,619B、`?since` 67B 无 card、旧 validator/since 回 1,625B 新卡、
+> fresh-instance 相同 POST 重写 0、cleanup POST 后 51/151（deferred）→ flush 后 40/118、tmp 残留 0 / 坏 JSON 0。
+> 逐项基线与最终数字见 [`docs/perf-p2-p3.md`](../../../../docs/perf-p2-p3.md) 的 P2/P3 预算表与「合入后对比」。
+
+### 运行
+
+```bash
+# 在插件目录（dsh/plugins/sudoku-board）下：
+node ui-check/perf.mjs --only p2,p3 --json --out /tmp/perf-p23.json   # 只跑 P2/P3（约 5s；P3 不启动 Chrome）
+node ui-check/perf.mjs                                                # 全量（既有 6 节 + P2 + P3；约 100s）
+npm run perf                                                          # 同全量
+
+# P2/P3 基线（冻结快照 /tmp/sb-work/p23-baseline-plugin，不提交）：
+node ui-check/perf.mjs --plugin /tmp/sb-work/p23-baseline-plugin --only p2,p3 \
+  --json --out /tmp/sb-work/perf-p23-baseline.json --no-enforce       # exit 0；默认 enforce → exit 1
+```
+
+- `--plugin <dir>`：同时指定 P2 的 `client.js` 与 P3 的 Host 目录（`index.js` + `lib/` + `seed/` + `client.js`）；
+  默认本插件（`..`）。`--host-dir <dir>` 只改 Host 侧；显式 `--client` 仍可单独覆盖（`--plugin` 不覆盖显式 `--client`）。
+- `--only` 合法节名：`auto1,scale,interactions,rebuild,draft,sidebar,p2,p3`；`--only p3` 不启动 Chrome。
+- 基线快照：client sha256 `96b6f08c…`（= P1 完成后的 main `cd32eac`），index sha256 `2db654f8…`。
+  基线结果（`--only p2,p3`）：**37 checked，25 violated**（P2 20 + P3 5），`errors: []`；默认 enforce exit 1。
+  全量基线 `--plugin … --json --out … --no-enforce`：114 checked；P2/P3 仍 25 violated（该次并行构建时既有 18 步 `tick` 偶发 6.4ms → 4 条噪声，安静机器上既有 77 条全过）。
+
+### P2：多卡 / 长会话（8 张聊天卡；无绝对毫秒预算）
+
+- **夹具**：`__perfRenderCards(card, 760, {cards: 8, sessionId: 'sess-p2'})`（`perf.mjs` 在生成的 harness entry 末尾追加的辅助函数，
+  不改 `harness-entry.js`）：同一 transcript 渲染 8 张 `BoardFence`（mid-game Mefr 卡），每张卡都带 `sessionId`，所以
+  草稿 / live-sync / 心跳 / pin 等 effect 与真实聊天卡一致；`settle` + 380ms 等 passive effects 完成。
+- **插桩**（`P2_INSTALL`；仅在 p2 节开头安装，p2 排在 `sidebar` 之后，不给 P0/P1 的计时样本加包装开销）：
+  - `EventTarget.prototype.addEventListener/removeEventListener`：只包裹 window/document 监听器（React 根代理在 `#root`，不计）；
+    记录 target / type / capture 与 active/removed；wrapper 在 `counting` 开关下累加调用次数（`target|type`）。
+  - `MutationObserver`：created / active（`disconnect()` 递减）/ observe 调用与目标（body/html/other）。
+  - `setInterval/clearInterval`：active 数 + delay（10000ms = live heartbeat）。
+  - 样式节点：`style[data-sb-theme-css]`、`style[data-sb-pin-style]`。
+- **探针**（全部确定性计数）：
+  1. **idle**（8 卡均无焦点/选择/toolbar）：采样式/observer/interval/listener；派发 20 次 `keydown`（window）+ 20 次
+     `pointerdown`+`pointerup`（`document.body`，卡外）。
+  2. **focused**：在**非最新**卡 #1 的 figure 上派发 `pointerdown`+`pointerup` 激活（`onRootPointerDown` → focused +
+     `focusRoot()`；headless 下裸 `.focus()` 不触发 React onFocus），等 260ms 让 keydown/doc-pointerdown 监听挂上；
+     20 次 `keydown` 派发到 focused 元素（冒泡到 window）+ 20 次卡内 `r1c1` 的 `pointerdown`+`pointerup`；核对焦点仍在卡 #1。
+  3. **unmount**：`root.render(null)` + settle，统计未移除 listener / 未清 interval / 未断 observer（清理守卫）。
+  4. **7 卡差分**：再渲染 7 卡采 listeners；`8 卡 − 7 卡 = 每张非最新卡贡献`，`非最新合计 = 7 × perCard`。用于判定
+     "pin 相关监听只在最新卡/共享控制器"（无需运行时归因）。
+- **pin 相关 window 监听**：`scroll / resize / orientationchange / wheel / pointerdown / pointermove / pointerup / pointercancel /
+  cardsChanged / sidebarOpenChanged`（`sudoku-board:` 前缀规范化）；`keydown / pagehide / beforeunload` 与 document 的
+  `visibilitychange / pointerdown` 单独报告、不计入 pin 合计。**pointerdown 探针成对派发 pointerup**（否则卡内 press 跟踪会
+  留下 3 个 window 监听 = 探针伪影；成对后基线 unmount 残留 0）。
+- **预算（24 条）**：
+  - `p2.styles.styleNodes ≤1`、`themeStyleNodes ≤1`、`pinStyleNodes ≤1`；`p2.observers.themeObservers ≤1`；
+    `p2.intervals.active ≤1`、`liveHeartbeat ≤1`。
+  - window 监听 ≤：`scroll / resize / orientationchange / wheel / pointerdown / pointermove / pointerup / pointercancel /
+    sidebarOpenChanged` 各 `1`；`cardsChanged ≤2`（最新卡 pin scheduler + live-sync；共享 dispatcher 更少也过）。
+  - `p2.idle.keydown.total = 0`、`p2.idle.pointerdown.total = 0`：8 卡空闲时 20 次事件不得调用任何 keydown/pointerdown
+    window/document 监听（基线 160 / 320）。
+  - `p2.focused.keydown.total ≤ 20`、`p2.focused.pointerdown.total ≤ 20`：仅 focused 卡的一份 handler ×20
+    （基线 160 / 320；同时挂 document+window 两套会到 40，按一套设计）。P2 后典型为 keydown 20（window）+
+    pointerdown 20（document），`addedOnFocus = 2`。
+  - `p2.pin.nonLatestListeners = 0`（8-vs-7 差分；基线 77 = 7×11）；`p2.unmount.leftoverListeners/Intervals/Observers = 0`
+    （8 卡卸载；7 卡 `unmount7` 另报告）。
+- 基线结构（96b6f08c）：theme style 8 / pin 0；theme observer 8（16 次 observe）；interval 8（均 10s）；
+  window 监听 112 + document 24 = 136；idle 160/320；focused 160/320；pin non-latest 77；unmount 残留 0/0/0。
+- 注意：`p2.listeners.*` 始终输出全部受追踪类型（0 也输出），否则某类型为 0 时预算会被静默跳过；
+  基线 `window.keydown = 8`、`window.touchstart = 0`、document `visibilitychange = 16`（draft flush 8 + live-sync 8）。
+- **注意**：`p2.*` 只有结构计数，**没有 ms 预算**；8 卡夹具内容只影响渲染量，不影响计数口径。
+
+### P3：Host 同步（Node 侧；临时 `SUDOKU_BOARD_STATE_DIR`，不触碰 `~/.dsh/state`）
+
+- `--host-dir`/`--plugin` 指向的 `index.js` 用带查询串的动态 `import` 载入全新实例；fake `ctx` 同 `test/host.test.mjs`；
+  fake req/res 捕获 status/headers/body 字节；快照 POST body 用宿主目录自己的 `client.js`（vm `__test`）+ `seed/Mefr.json` 构造；
+  current-card 用 `seed/current-board.json`（+ 改 `subtitle` 的第二张卡）。
+- **预算（13 条）**：
+  - **current-card**：`fullBytes ≤2048`（基线 1,619B；非回归）；`notModifiedFailures = 0`（条件 GET → 304 + 0 字节；
+    带 `If-None-Match: <ETag>`（有则）+ `If-Modified-Since: <Last-Modified>`，无 Last-Modified 用 `updatedAt` 的 HTTP 日期）；
+    `sinceBytes ≤256` + `sinceTinyFailures = 0`（`GET /current-card?since=<当前 updatedAt>` → 200、≤256B、不含 `card`）；
+    `mismatchFailures = 0`（错 validator → full 200）；`staleCondFailures = 0`、`staleSinceFailures = 0`（POST 新卡后用旧
+    validator / 旧 `since` → full 200 新卡，新 `updatedAt`）。基线条目：无 ETag/Last-Modified → 200/1,619B；`?since` 被忽略 → 200/1,619B。
+  - **sidebar 相同 POST ×2**：`sameProcessRewrites = 0`（P1.2 内存去重，基线已 0；非回归）与
+    `freshInstanceRewrites = 0`（**全新模块实例**共享 state dir：基线重写 `sidebar.json` + `sidebar-sess-p3.json` 2 个文件；
+    P3 需按磁盘内容/哈希跳过写，忽略记录里的 `at`）。按 inode + mtimeMs 变化计数；`sameProcessUnchanged` 仅记录（路由未回显 `unchanged`）。
+  - **cleanup**：`prunedOnRequest = 0`（seed 50 snapshots + 150 history → POST 真实 snapshot → **响应后立刻**仍超限；
+    基线同步 prune 到 40/118 即违规）与 `flushFailures = 0`（`flushScheduledCleanup()` 后 ≤40/≤120）。
+    延迟必须用 timer/setImmediate（`queueMicrotask` 会在我们的微任务读取前执行）。
+  - **atomic**：`tmpLeftovers = 0`（扫 state dir：文件名含 `.tmp`、basename `tmp-`/`tmp.`、`.part/.partial/.swp`）；
+    `invalidJsonFiles = 0`（所有 `.json` 与 `.jsonl` 行可解析）。
+- `hostRuntimeStats()` / `resetHostRuntimeStats()` / `flushScheduledCleanup()` 全部 `typeof` 守卫（基线无这些导出也能跑）；
+  存在时 `resetHostRuntimeStats()` 后把 `p3.runtimeStats.{main,fresh}` 的数值字段并入报告（**不设预算**，佐证用；
+  可用性记于 `p3.host.exports` / `p3.cleanup.flushExportPresent`）。
+- 基线（index 2db654f8）：full 1,619B；conditional 200/1,619；mismatch 200/1,619；`?since` 200/1,619；
+  same-process rewrites 0、fresh-instance rewrites 2；cleanup 50/150 → 40/118（prunedOnRequest 1）；atomic 0/0；runtimeStats 无。
+
+### 报告新增字段
+
+- `report.host = { dir, indexSha256, indexBytes, clientSha256 }`；`report.env.hostDir`；`report.tool` 更新为 `(P0-P3)`。
+- `metrics.p2 = { cards, styles, observers, intervals, listeners, listeners7, idle, focused, pin, unmount, unmount7 }`；
+  `metrics.p3 = { host, hostClient, currentCard, sidebarSync, cleanup, atomic, runtimeStats }`。
+- `baseline` 扁平表：P2/P3 的全部预算指标 + 以上明细里的数值叶子（如 `p2.listeners.window.*`、`p3.currentCard.*`、`p3.atomic.*`）。
+- 预算与 `--no-enforce` / 退出码语义不变（P2/P3 超预算同样只在 enforce 下 exit 1；`errors` 仍为硬失败）。
+- 全量验收建议在安静机器上跑（既有 18 步 `tick`/`netTick` ≤6ms 对并行构建/测试负载敏感；P2/P3 的 37 条完全确定，不受影响）。
+
+## P2 + P3 落地（2026-12-24 凌晨，issue #7/#8）
+
+P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清理）在 P0–P1 之上完成；最终计数 **classic 82/82 + 31 截图**、默认 **6/60/6 + 3/3 pin + 3/3 sidebar**、`npm test` **12 文件**（新增 `test/build.test.mjs`、`test/host-sync.test.mjs`）、self-test 18/18、lint 0/0、`perf` **114 条预算全过**（77 P0/P1 + 24 P2 + 13 P3；基线 `p23-baseline-plugin` 为 P1 合入态：P0/P1 77 全过，新增 37 条中 25 条超）。
+
+### P2（issue #7）— BoardCard 监听/主题/状态边界
+- **主题单例**：`themeStore` 模块级共享（1 个 `MutationObserver`（body+html）+ 1 个 `matchMedia` listener；无订阅时断开；多卡/侧栏共享订阅，dark 切换实时同步）；`THEME_CSS + PIN_BUTTON_CSS` 由 `ensureGlobalStyles()` 在模块加载时注入**一个** `<style id="sudoku-board-theme-css" data-sb-theme-css="" data-sb-pin-style="">` 到 `<head>`，不再每卡渲染 `<style>` 或置顶 portal 内 `<style>`。
+- **pin 仅最新卡**：`useIsLatestCard(rootRef, enabled)` 共享 registry（1 对 `cards-changed`/`sidebar-open-changed` 监听；最新卡变更时 registry 广播 `cards-changed`）；只有最新卡挂 `scroll`/`resize`/`orientationchange`、rAF 调度与置顶时的 `wheel`/触摸 pinch（`pointerdown/move/up/cancel` 仅在 `pin` 存在时挂）；不再是最新卡时清除 pinned/minimized/pinEditing 状态。
+- **keydown / pointerdown 按需**：`keyActive = showToolbar || pinEditing || linkFrom/linkGrouped/groupDraft || ALS builder` 时挂 `window keydown`；`docPointerActive = focused || hovered || selection || multi || pinEditing || resetArmed || pin || alsBuild` 时挂 `document pointerdown`；空闲卡 0 监听。
+- **单一 live 推送管道**：`useLivePush({enabled, sink:'live'|'sidebar', ...})` 统一 `/live`（仅最新卡，隐藏/侧栏编辑时停）与 `/sidebar`（仅面板可见）——200/260ms 防抖 + 10s 心跳 + 签名跳过 + 失败重试 + 可见性/信号门控；非最新卡无 `/live` interval。`/sidebar` 侧栏仍走同一 hook。
+- **草稿 flush 注册表**：`registerDraftFlush` 共享 1 个 `pagehide`/`beforeunload`/`visibilitychange` 组合（基线每卡 3 个）。
+- **派生/组件边界**：`HistoryBarView` 复用 `BoardCard` 的 `historyDerived.blocks/futureCount`（不再重复 `historyBlocks`）；根部 focus/hover 回调稳定化；draft/live 同步逻辑抽入 `src/80-draft.js`/`src/82-sync.js`，`BoardCard`（`src/87-board-card.js`）不再内嵌同步 effect 细节。
+- **perf p2（8 卡）after**：`style 1`（head，theme+pin 同节点；基线 8）、`themeObservers 1`（基线 8）、`intervals 1`（基线 8）、window listeners `scroll/resize/orientationchange/wheel/pointerdown 1/1/1/0/0`（基线 8 each）、`cardsChanged 2`（基线 16）、`sidebarOpenChanged 1`（基线 8）、`keydown 0`（基线 8）、`pagehide/beforeunload 1/1`（基线 8/8）、document `pointerdown 0`（基线 8）、`visibilitychange 2`（基线 16）；空闲 20 keydown + 20 pointerdown → **0 + 0** 调用（基线 160 + 320）；聚焦非最新卡 → 10 keydown + 10 pointerdown 仅 10 + 10 调用；`pin.nonLatestListeners 0`；卸载后 listeners/intervals/observers 0；4 卡主题切换由单 observer 完成。实现细节/完整表见 `docs/perf-p2-p3.md`。
+- **P2 UI 检查**：新增 `classic P2 多卡监听/主题单例/键盘与置顶门控`（4 卡，见上 `--classic` 行）；harness 新增 `window.__unmountBoard()`。
+- **静息截图确定性**：`classicShot` 截图前把真实鼠标移出卡片（`Input.dispatchMouseEvent mouseMoved (1,1)` + 140ms）。长流程里 classic 链检查用真实 CDP 鼠标点击过候选格（鼠标停在原视口坐标）；后续新卡挂载在该点下方时，Chrome 会时序相关地派发 `mouseenter` → `hovered` → 工具栏展开，`classic-mefr-als-notation-760.png` 静息截图会偶发带工具栏（**基线 client 用同一脚本复跑同样出现**，非 P2/P3 回归）。归位后用同一 helper 复拍基线（`p23-before-shots-det`：基线 client `96b6f08c` 的 31 classic + 16 default 重拍，+ 4 张非 classic harness 辅助截图沿用旧集）= 51 张，与最终 `artifacts/ui-card` 逐字节一致 **51/51**；旧集→确定性基线仅 `classic-mefr-als-dark-760.png`、`classic-mefr-nocand-760.png` 两张变化（去掉偶发 hover 工具栏，`artifacts/ui-card/` 同步更新）。静息截图不再依赖真实鼠标 hover。
+
+### P3（issue #8）— `src/` 模块化 + Host 同步/清理
+- **client.js 模块化**：`src/` 16 个按依赖排序的 fragment（共享同一 module-factory closure，零运行时依赖；保持 DSH 单文件 `client.js` 契约）：`00-preamble`（loader/require）→ `10-theme`（调色/颜色数学/主题 store/全局样式/CSS）→ `20-parse`（spec 解析）→ `30-annotations`（links/candColors/ALS/assumptions/twoNets/biLocal）→ `40-auto-single` → `45-history` → `50-links`（关系/加链）→ `60-editor-model`（fingerprint/parseSpec/editor action/editorToModel/snapshot）→ `70-render-board`（SVG 渲染/分层缓存/几何）→ `75-render-ui`（legend/meta/toolbar）→ `80-draft`（v3 草稿/UI key/快照 POST）→ `82-sync`（latest-card registry / `useLivePush` / 草稿 flush registry）→ `85-card-parts`（pin 渲染/BoardFence/memo 视图）→ `87-board-card` → `90-sidebar` → `95-apply`（vibe quote/tag/apply）→ `99-exports`（`__test` + loader close）。**`scripts/build-client.mjs`**（零依赖）：`npm run build:client` 生成 `client.js`；`--check` 校验产物最新（首行 `// GENERATED FILE` banner + 每模块 `/* ===== src/… ===== */` banner）；`test/build.test.mjs` 校验 `--check`、确定性、模块顺序/逐字嵌入、无 ESM import/export、`node --check`、package 脚本。DSH client 入口只加载单文件 → 保留单 bundle（`dsh.client`/`exports["./client"]`）。行为/DOM/截图零变化（51 张截图逐字节一致；rebuild/sync probe 回归一致）。
+- **Host 写入层**：`writeStateText/writeStateJson/writeStateFiles` —— 同目录 `${file}.tmp-${pid}-${seq}` + `renameSync` 原子写（失败清理 tmp）；**内容去重**（读目标文件逐字节比较，相同则跳过——跨重启/新模块实例也生效）；同请求多文件批量写（`writeCurrentStateMirror`、snapshot+latest、backtrack 等）；`saveSidebarState`/`saveLiveState` 共用 `persistLiveState(kind, session, state, now)` 单通道（per-session + global 镜像，逐文件按 session/state 去重，fresh-instance 相同 POST 0 写）。
+- **条件 GET**：`sendConditionalJson` —— `ETag: "<16-hex sha1>"` + `Last-Modified`；`If-None-Match` 命中（含列表/`*`）→ **304 空 body**；`If-Modified-Since` 未更新 → 304；`?since=<version>` 命中 → **200 tiny `{ok:true,unchanged:true,updatedAt}`**（≤100B，无 card/state）；不命中/旧校验 → 200 原字段 + 新 ETag。`GET /current-card`（原字段 `ok/card/source/updatedAt`）、`GET /live`（原字段 `ok/source/sessionId/at/ageMs/state`）、**新增只读 `GET /sidebar?sessionId=`**（`ok/source:'sidebar'/sessionId/at/ageMs/state`，per-session → global fallback，404 当无任何 sidebar 状态）。客户端侧栏 1.2s 轮询带 `If-None-Match`，304/`unchanged` 不解析不 adopt；`updatedAt` 变化照常 adopt、self-sync guard 不变。
+- **cleanup 空闲化**：`scheduleCleanup` 合并 tag/apply/backtrack/sidebar/live/reference 写入触发的清理为**一个 unref 的 idle timer**（`HOST_IDLE_CLEANUP_MS = 1500`，不在请求路径同步执行；force/keepStateIds/session 合并；保留 60s 非 force 节流）；`flushScheduledCleanup()` 立即执行（`cleanup` tool action 非 dryRun 会先 flush；插件加载仍立即执行；`scripts/cleanup.mjs` 不变）；`hostRuntimeStats()/resetHostRuntimeStats()` 暴露 `{writes, skippedWrites, atomicWrites, conditionalHits, unchangedHits, conditionalMisses, cleanupRuns, cleanupScheduled, cleanupFlushed, cleanupSkipped}`。
+- **perf p3 after**：current-card 完整 200 1,619B；`If-None-Match` → **304 / 0B**；`?since` → **67B**（≤256）；旧校验/旧 since → 200 新卡 1,625B；fresh-instance 相同 `/sidebar` POST → **0 重写**（基线 2）；cleanup：POST 后仍 51 快照/151 历史（未在请求路径清理），`flushScheduledCleanup()` 后 40/118；原子写 0 tmp 残留、0 非法 JSON。完整表见 `docs/perf-p2-p3.md`。
+- **Host 单测**：`test/host-sync.test.mjs`（ETag/304/tiny/旧校验、POST /current-card 字段、相同 POST 跳过（同进程 + fresh 子进程 0 写）、原子写无残留、JSON 全可解析、idle cleanup 延迟/合并/flush/动作 flush/节流、`GET /sidebar` 与 `/live` 条件 GET/回退）。

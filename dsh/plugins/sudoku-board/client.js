@@ -1,3 +1,6 @@
+// GENERATED FILE — do not edit directly.
+// Source: src/*.js (domain / render / ui / sync fragments sharing one module-factory closure).
+// Rebuild: `npm run build:client` (node scripts/build-client.mjs); verify: `node scripts/build-client.mjs --check`.
 /**
  * `sudoku-board` Client half: registers the editable `sudoku-board` Markdown
  * fence (native themed SVG board card + in-place editor) and the right-sidebar
@@ -14,7 +17,7 @@ window.__ModuleLoader__.load({
     const ReactDOM = require('react-dom')
     const h = React.createElement
 
-
+    /* ===== src/10-theme.js — palette · tool constants · colour math · theme detection · global theme CSS ===== */
     /** Soft cell fills accepted by name (`fills` palette / legend `color`). */
     const SOFT = {
       blue: '#86c2f6', magenta: '#f2a0d2', green: '#89d4ac', orange: '#f7b96b',
@@ -380,33 +383,82 @@ window.__ModuleLoader__.load({
       try { return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches } catch { return false }
     }
 
+    /* ---- Shared theme store (P2) ---------------------------------------------------
+     * Every BoardCard (chat cards + sidebar) subscribes to ONE module-level store: a
+     * single MutationObserver (body + html) + one matchMedia listener, regardless of how
+     * many cards are mounted (baseline: one observer per card). The observer is only
+     * attached while there is at least one subscriber and is disconnected when the last
+     * card unmounts. Detection logic is unchanged (`detectDarkTheme`). */
+    const themeStore = { dark: false, subscribers: new Set(), observer: null, mediaQuery: null, onMediaChange: null }
+    function readTheme() { return detectDarkTheme() }
+    function refreshTheme() {
+      const next = readTheme()
+      if (next === themeStore.dark) return
+      themeStore.dark = next
+      themeStore.subscribers.forEach((listener) => { try { listener(next) } catch { /* ignore */ } })
+    }
+    function startThemeWatch() {
+      if (themeStore.observer || themeStore.mediaQuery) return
+      try {
+        if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+          const mo = new MutationObserver(refreshTheme)
+          if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style', 'class'] })
+          mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-ds-dark-theme', 'data-ds-theme-source'] })
+          themeStore.observer = mo
+        }
+      } catch { themeStore.observer = null }
+      try {
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+          const mq = window.matchMedia('(prefers-color-scheme: dark)')
+          themeStore.mediaQuery = mq
+          themeStore.onMediaChange = () => refreshTheme()
+          if (mq && mq.addEventListener) mq.addEventListener('change', themeStore.onMediaChange)
+          else if (mq && mq.addListener) mq.addListener(themeStore.onMediaChange)
+        }
+      } catch { themeStore.mediaQuery = null; themeStore.onMediaChange = null }
+    }
+    function stopThemeWatch() {
+      try { if (themeStore.observer) themeStore.observer.disconnect() } catch { /* ignore */ }
+      themeStore.observer = null
+      try {
+        if (themeStore.mediaQuery && themeStore.onMediaChange) {
+          if (themeStore.mediaQuery.removeEventListener) themeStore.mediaQuery.removeEventListener('change', themeStore.onMediaChange)
+          else if (themeStore.mediaQuery.removeListener) themeStore.mediaQuery.removeListener(themeStore.onMediaChange)
+        }
+      } catch { /* ignore */ }
+      themeStore.mediaQuery = null
+      themeStore.onMediaChange = null
+    }
+    /** Subscribe one card to the shared theme store; returns the unsubscribe fn. */
+    function subscribeDarkTheme(listener) {
+      themeStore.dark = readTheme()
+      themeStore.subscribers.add(listener)
+      if (!themeStore.observer && !themeStore.mediaQuery) startThemeWatch()
+      try { listener(themeStore.dark) } catch { /* ignore */ }
+      return () => {
+        themeStore.subscribers.delete(listener)
+        if (!themeStore.subscribers.size) stopThemeWatch()
+      }
+    }
+
     /** Follow the DSH host theme (body[data-ds-dark-theme] / html color-scheme) and OS fallback. */
     function useDarkTheme() {
-      const [dark, setDark] = React.useState(() => detectDarkTheme())
-      React.useEffect(() => {
-        if (typeof window === 'undefined') return undefined
-        const update = () => setDark((prev) => { const next = detectDarkTheme(); return next === prev ? prev : next })
-        let mo = null
-        try {
-          if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
-            mo = new MutationObserver(update)
-            if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme', 'style', 'class'] })
-            mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-ds-dark-theme', 'data-ds-theme-source'] })
-          }
-        } catch { mo = null }
-        let mq = null
-        try {
-          mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
-          if (mq && mq.addEventListener) mq.addEventListener('change', update)
-          else if (mq && mq.addListener) mq.addListener(update)
-        } catch { mq = null }
-        update()
-        return () => {
-          try { if (mo) mo.disconnect() } catch { /* ignore */ }
-          try { if (mq) { if (mq.removeEventListener) mq.removeEventListener('change', update); else if (mq.removeListener) mq.removeListener(update) } } catch { /* ignore */ }
-        }
-      }, [])
+      const [dark, setDark] = React.useState(() => readTheme())
+      React.useEffect(() => subscribeDarkTheme((next) => setDark((prev) => (prev === next ? prev : next))), [])
       return dark
+    }
+
+    /** Read-only diagnostics for tests/probes (no behaviour). */
+    function themeStoreInfo() {
+      let styleNodes = 0
+      try { styleNodes = typeof document !== 'undefined' ? document.querySelectorAll('style[data-sb-theme-css]').length : 0 } catch { styleNodes = 0 }
+      return {
+        dark: themeStore.dark,
+        subscribers: themeStore.subscribers.size,
+        observer: Boolean(themeStore.observer),
+        mediaQuery: Boolean(themeStore.mediaQuery),
+        styleNodes,
+      }
     }
 
     const THEME_CSS = [
@@ -433,6 +485,38 @@ window.__ModuleLoader__.load({
     ].join('')
 
 
+    /** Exact mobile DSH whale-button style (#dshRemoteWhale): 34×34, 10px radius, 1px border-l2, 0 1px 6px shadow, active .72. */
+    const PIN_BUTTON_CSS = [
+      '.sb-pin-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;padding:0;margin:0;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:10px;background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-card-fill,#ffffff));color:var(--dsw-alias-label-primary,#1b2230);cursor:pointer;font-family:inherit;line-height:1;box-shadow:0 1px 6px rgba(0,0,0,.25);appearance:none;-webkit-appearance:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}',
+      '.sb-pin-btn:active{opacity:.72}',
+      '.sb-pin-btn svg{width:20px;height:20px;display:block}',
+    ].join('')
+
+    /* ---- Global styles injected ONCE into <head> (P2) -------------------------------
+     * Baseline rendered one `<style data-sb-theme-css>` per card (+ `<style data-sb-pin-style>`
+     * inside the pinned portal). Both sheets are page-global CSS vars/classes; one head
+     * node serves every card + the sidebar. `ensureGlobalStyles()` is idempotent and is
+     * called at module load (before first paint → no FOUC) and defensively on render. */
+    const GLOBAL_STYLE_ID = 'sudoku-board-theme-css'
+    function ensureGlobalStyles() {
+      if (typeof document === 'undefined') return null
+      try {
+        let el = document.getElementById(GLOBAL_STYLE_ID)
+        if (el && el.getAttribute('data-sb-theme-css') === '') return el
+        const host = document.head || document.documentElement
+        if (!host) return null
+        el = document.createElement('style')
+        el.id = GLOBAL_STYLE_ID
+        el.setAttribute('data-sb-theme-css', '')
+        el.setAttribute('data-sb-pin-style', '')
+        el.textContent = THEME_CSS + '\n' + PIN_BUTTON_CSS
+        host.appendChild(el)
+        return el
+      } catch { return null }
+    }
+    if (typeof document !== 'undefined') ensureGlobalStyles()
+
+    /* ===== src/20-parse.js — card-spec parsing (cells, givens, clues, borders, frames, legend, notes) ===== */
     class SpecError extends Error {
       constructor(message) {
         super(message)
@@ -764,7 +848,7 @@ window.__ModuleLoader__.load({
       }).filter((item) => item.trim() !== '')
     }
 
-
+    /* ===== src/30-annotations.js — annotation layers: links · candColors · ALS · assumptions · twoNets · biLocal ===== */
     /** Normalise one link endpoint: single {cell,digit} or grouped {cells:[...],digit} (2+ same-digit candidates). */
     function normalizeLinkEndpoint(end) {
       if (!end || typeof end !== 'object') return null
@@ -2071,6 +2155,7 @@ window.__ModuleLoader__.load({
       return Object.assign({}, editor, { candColors: next })
     }
 
+    /* ===== src/40-auto-single.js — 自动1 (autoSinglePlan): naked/hidden singles, cascade, messages ===== */
     const AUTO_SINGLE_INK_KEYS = null
     /** 自动1: fill every empty cell whose remaining candidates are exactly ONE digit
      * (naked single), and — on classic boards — every digit that has only ONE legal
@@ -2359,6 +2444,7 @@ window.__ModuleLoader__.load({
       return stripped + '（' + summary + '）'
     }
 
+    /* ===== src/45-history.js — unified history: compact states, effective stack, recorded undo, blocks ===== */
     /** ---- Unified history (all tools share ONE timeline + ONE 撤销 button) -------------
      * Pure compact editor snapshots. Each history entry says what operation produced the
      * state (`填 r1c2=6`, `候选 +4 r2c1`, `颜色 r1c2 绿`, `链 强 …`, `清除 ALS 标注`, …).
@@ -2468,6 +2554,7 @@ window.__ModuleLoader__.load({
       return blocks
     }
 
+    /* ===== src/50-links.js — link relations (single/grouped strong/weak) + addEditorLink + endpoint helpers ===== */
     /**
      * Relation between two candidate endpoints:
      * - single↔single same cell, different digits: bivalue cell (exactly 2 candidates) → strong; any two candidates → weak.
@@ -2675,6 +2762,7 @@ window.__ModuleLoader__.load({
       return JSON.stringify({ links, colors, nets, als, assumptions })
     }
 
+    /* ===== src/60-editor-model.js — state fingerprint · parseSpec · editor state/actions · editorToModel · snapshot ===== */
     /**
      * Canonical fingerprint + summary for one board state. `parseSpec` calls
      * this for the card as written; the interactive editor calls it again for
@@ -3501,7 +3589,7 @@ window.__ModuleLoader__.load({
       return snapshot
     }
 
-
+    /* ===== src/70-render-board.js — board SVG renderer: layered element cache, candidate/links/ALS/overlay geometry ===== */
     function geometry(hasClues) {
       if (hasClues) {
         return {
@@ -4600,7 +4688,7 @@ window.__ModuleLoader__.load({
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
 
-
+    /* ===== src/75-render-ui.js — legend/meta/tag buttons + editor toolbar renderer ===== */
     function renderLegendItem(item, index, theme) {
       const t = theme || LIGHT_THEME
       const dark = Boolean(t.dark)
@@ -5226,7 +5314,7 @@ window.__ModuleLoader__.load({
       return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
     }
 
-
+    /* ===== src/80-draft.js — draft persistence v3 (delta-chain history) + selection/多选 UI key + snapshot POST ===== */
     function draftKey(model, sessionId, scope) {
       return DRAFT_PREFIX + (scope ? String(scope) + ':' : '') + String(sessionId || 'local') + ':' + model.state.stateId
     }
@@ -5552,7 +5640,179 @@ window.__ModuleLoader__.load({
       return body
     }
 
+    /* ===== src/82-sync.js — listener registries + single live-push channel (P2/P3) ===== */
 
+    /* ---- Latest-card registry (P2) ---------------------------------------------------
+     * Every chat card needs to know whether it is the newest board card (the pin
+     * controller and the /live push only run for it). Instead of each card attaching its
+     * own cards-changed / sidebar-open-changed listeners, cards register a cheap check;
+     * ONE pair of window listeners (wired while the registry is non-empty) fans out. */
+    const latestCardWatchers = new Set()
+    let latestCardWatchWired = false
+    let currentLatestRoot = null
+    function notifyLatestCardWatchers() {
+      latestCardWatchers.forEach((fn) => { try { fn() } catch { /* ignore */ } })
+    }
+    function wireLatestCardWatch() {
+      if (latestCardWatchWired || typeof window === 'undefined') return
+      latestCardWatchWired = true
+      window.addEventListener('sudoku-board:cards-changed', notifyLatestCardWatchers)
+      window.addEventListener('sudoku-board:sidebar-open-changed', notifyLatestCardWatchers)
+    }
+    function unwireLatestCardWatch() {
+      if (!latestCardWatchWired || typeof window === 'undefined') return
+      latestCardWatchWired = false
+      window.removeEventListener('sudoku-board:cards-changed', notifyLatestCardWatchers)
+      window.removeEventListener('sudoku-board:sidebar-open-changed', notifyLatestCardWatchers)
+    }
+    /** True only for the newest eligible chat card while the sidebar is not the active editor.
+     * One registry fans out cards-changed / sidebar-open-changed; whenever the newest card
+     * (or sidebar-active state) changes, the registry itself dispatches `cards-changed`
+     * so every card re-evaluates and the latest card's delayed work (pin/live push) starts. */
+    function useIsLatestCard(rootRef, enabled) {
+      const [isLatest, setIsLatest] = React.useState(false)
+      React.useEffect(() => {
+        if (!enabled || typeof window === 'undefined') { setIsLatest(false); return undefined }
+        let alive = true
+        let myRoot = null
+        const check = () => {
+          if (!alive) return
+          const root = rootRef.current
+          myRoot = root || null
+          const next = Boolean(root && isLatestBoardCard(root) && !isSidebarActive())
+          if (next && currentLatestRoot !== root) {
+            currentLatestRoot = root
+            notifyLatestCardWatchers()
+          } else if (!next && currentLatestRoot === root) {
+            currentLatestRoot = null
+            notifyLatestCardWatchers()
+          }
+          setIsLatest((prev) => (prev === next ? prev : next))
+        }
+        const timer = setTimeout(check, 0)
+        latestCardWatchers.add(check)
+        wireLatestCardWatch()
+        return () => {
+          alive = false
+          clearTimeout(timer)
+          latestCardWatchers.delete(check)
+          if (myRoot && currentLatestRoot === myRoot) {
+            currentLatestRoot = null
+            notifyLatestCardWatchers()
+          }
+          if (!latestCardWatchers.size) unwireLatestCardWatch()
+        }
+      }, [enabled])
+      return isLatest
+    }
+
+    /* ---- Single live-push channel (P2/P3) --------------------------------------------
+     * Chat cards push the newest editable board to `/sudoku-board/live` (only the newest
+     * card, paused while the sidebar is the active editor or the tab is hidden); the
+     * sidebar pushes to `/sudoku-board/sidebar` (only while its pane is visible). Both
+     * share ONE pipeline: debounce (200ms sidebar / 260ms card) + 10s heartbeat +
+     * unchanged-signature skip (stateId | annotationsSignature | history.current; the
+     * selection/多选 are read from refs at push time and never trigger a POST by
+     * themselves) + failure resets the signature for retry. Host mirrors both routes
+     * through one write channel (`persistLiveState`). */
+    function useLivePush(options) {
+      const opts = options || {}
+      const enabled = Boolean(opts.enabled)
+      const sink = opts.sink === 'sidebar' ? 'sidebar' : 'live'
+      const url = sink === 'sidebar' ? '/sudoku-board/sidebar' : '/sudoku-board/live'
+      const base = opts.base
+      const editor = opts.editor
+      const displayModel = opts.displayModel
+      const sessionId = opts.sessionId
+      const rootRef = opts.rootRef
+      const historyRef = opts.historyRef
+      const selectedCellsRef = opts.selectedCellsRef
+      const multiModeRef = opts.multiModeRef
+      React.useEffect(() => {
+        if (!enabled || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
+        let cancelled = false
+        let timer = null
+        let lastSig = ''
+        const debounceMs = sink === 'sidebar' ? LIVE_PUSH_DEBOUNCE_MS : 260
+        const buildSig = () => {
+          try { return displayModel.state.stateId + '|' + annotationsSignature(editor) + '|' + String((historyRef.current && historyRef.current.current) || 0) } catch { return '' }
+        }
+        const send = () => {
+          if (cancelled) return false
+          const root = rootRef.current
+          if (!root) return false
+          if (!boardLiveVisible(root)) return false
+          if (sink === 'live' && (!isLatestBoardCard(root) || isSidebarActive())) return false
+          const sig = buildSig()
+          if (!sig || sig === lastSig) return false
+          let state
+          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return false }
+          lastSig = sig
+          const payload = sink === 'sidebar' ? { sessionId: sessionId || 'sidebar', at: Date.now(), state } : { sessionId, state, at: Date.now() }
+          fetch(url, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+            body: JSON.stringify(payload),
+          }).then((res) => { if (res && res.ok === false && lastSig === sig) lastSig = '' }).catch(() => { if (lastSig === sig) lastSig = '' })
+          return true
+        }
+        timer = setTimeout(() => { timer = null; send() }, debounceMs)
+        const interval = setInterval(() => { send() }, SIDEBAR_HEARTBEAT_MS)
+        const onVisible = () => { if (typeof document === 'undefined' || !(document.hidden || document.visibilityState === 'hidden')) send() }
+        // Only the signal this sink needs: chat cards re-send when the newest card changes
+        // (cards-changed); the sidebar re-sends when its pane's visibility flips
+        // (sidebar-open-changed, dispatched by the heartbeat). Keeps the per-page listener
+        // count at 1 per signal instead of one per card.
+        const signal = sink === 'sidebar' ? 'sudoku-board:sidebar-open-changed' : 'sudoku-board:cards-changed'
+        const onSignal = () => { send() }
+        window.addEventListener(signal, onSignal)
+        document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          cancelled = true
+          if (timer) clearTimeout(timer)
+          clearInterval(interval)
+          window.removeEventListener(signal, onSignal)
+          document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [enabled, sink, url, sessionId, base, editor, displayModel])
+    }
+
+    /* ---- Draft flush registry (P2) ---------------------------------------------------
+     * ONE pagehide / beforeunload / visibilitychange(hidden) listener flushes every
+     * mounted card's pending debounced draft (baseline: 3 listeners per card). */
+    const draftFlushHandlers = new Set()
+    let draftFlushWired = false
+    function flushAllDrafts() {
+      draftFlushHandlers.forEach((fn) => { try { fn() } catch { /* ignore */ } })
+    }
+    function onDraftPageHide() { flushAllDrafts() }
+    function onDraftVisibility() {
+      if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) flushAllDrafts()
+    }
+    function wireDraftFlush() {
+      if (draftFlushWired || typeof window === 'undefined' || typeof document === 'undefined') return
+      draftFlushWired = true
+      window.addEventListener('pagehide', onDraftPageHide)
+      window.addEventListener('beforeunload', onDraftPageHide)
+      document.addEventListener('visibilitychange', onDraftVisibility)
+    }
+    function unwireDraftFlush() {
+      if (!draftFlushWired || typeof window === 'undefined' || typeof document === 'undefined') return
+      draftFlushWired = false
+      window.removeEventListener('pagehide', onDraftPageHide)
+      window.removeEventListener('beforeunload', onDraftPageHide)
+      document.removeEventListener('visibilitychange', onDraftVisibility)
+    }
+    /** Register a card-local pending-draft flusher with the shared page-lifecycle registry. */
+    function registerDraftFlush(fn) {
+      draftFlushHandlers.add(fn)
+      wireDraftFlush()
+      return () => {
+        draftFlushHandlers.delete(fn)
+        if (!draftFlushHandlers.size) unwireDraftFlush()
+      }
+    }
+
+    /* ===== src/85-card-parts.js — pin helpers · pinned overlay renderers · BoardFence · memoized card sub-views ===== */
     /** Visible scrollport for the transcript: nearest scrolling ancestor, else window. */
     function scrollViewportFor(root) {
       if (typeof window === 'undefined') return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }
@@ -5577,13 +5837,6 @@ window.__ModuleLoader__.load({
       const cards = document.querySelectorAll('[data-sb-card][data-sb-pin-eligible="true"]')
       return cards.length > 0 && cards[cards.length - 1] === root
     }
-
-    /** Exact mobile DSH whale-button style (#dshRemoteWhale): 34×34, 10px radius, 1px border-l2, 0 1px 6px shadow, active .72. */
-    const PIN_BUTTON_CSS = [
-      '.sb-pin-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;padding:0;margin:0;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.12));border-radius:10px;background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-card-fill,#ffffff));color:var(--dsw-alias-label-primary,#1b2230);cursor:pointer;font-family:inherit;line-height:1;box-shadow:0 1px 6px rgba(0,0,0,.25);appearance:none;-webkit-appearance:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}',
-      '.sb-pin-btn:active{opacity:.72}',
-      '.sb-pin-btn svg{width:20px;height:20px;display:block}',
-    ].join('')
 
     /** Solid currentColor Sudoku tile icon (20×20 rounded tile with 3×3 cutouts, evenodd). */
     function renderSudokuPluginIcon() {
@@ -5773,8 +6026,9 @@ window.__ModuleLoader__.load({
       const sidebarMode = Boolean(props.sidebarMode)
       const onRestore = props.onRestore
       const onToggleExpanded = props.onToggleExpanded
-      const histFutureCount = historyFutureCount(histNow)
-      const histBlocks = historyBlocks(histNow)
+      // P2: reuse BoardCard's memoized timeline derivation instead of recomputing it here.
+      const histFutureCount = typeof props.futureCount === 'number' ? props.futureCount : historyFutureCount(histNow)
+      const histBlocks = Array.isArray(props.blocks) ? props.blocks : historyBlocks(histNow)
       const histHiddenBlocks = histBlocks.length > HISTORY_RECENT_BLOCKS ? histBlocks.slice(0, histBlocks.length - HISTORY_RECENT_BLOCKS) : []
       const histHiddenEntries = histHiddenBlocks.reduce((sum, block) => sum + block.count, 0)
       const histExpanded = historyExpanded && histHiddenBlocks.length > 0
@@ -5820,7 +6074,10 @@ window.__ModuleLoader__.load({
       )
     })
 
+    /* ===== src/87-board-card.js — BoardCard: editor state, pin controller, draft/live sync, interactions ===== */
     function BoardCard(props) {
+      // Global theme/pin CSS lives once in <head> (P2); defensive no-op when already present.
+      if (typeof document !== 'undefined') ensureGlobalStyles()
       const base = props.model
       const sessionId = props && props.sessionId
       const draftScope = props && props.draftScope ? String(props.draftScope) : ''
@@ -6223,6 +6480,10 @@ window.__ModuleLoader__.load({
       // in the composer also drops focus). Focus loss alone never clears them.
       const keepEditorState = () => multiModeRef.current || selectedCellsRef.current.length > 1 || highlightDigitRef.current !== 0
       const showToolbar = alwaysShowToolbar || (!pin && (focused || hovered || multiMode || selectedCells.length > 0 || highlightDigit !== 0))
+      // P2: only the newest chat card owns the pin controller + /live push; other cards
+      // attach ZERO pin scroll/resize/wheel listeners and no /live timer/interval.
+      const isLatestCard = useIsLatestCard(rootRef, pinEnabled && !sidebarMode)
+      const pinActive = pinEnabled && isLatestCard
 
       const clearSelection = (opts) => {
         const keepMulti = Boolean(opts && opts.keepMulti)
@@ -6298,113 +6559,41 @@ window.__ModuleLoader__.load({
         saveDraftUi(base, sessionId, draftScope, { selection: selectedCells, multi: multiMode })
       }, [base, sessionId, selectedCells, multiMode, draftScope])
       // Flush a pending debounced main draft when the page is hidden / unloaded / unmounted
-      // so refresh never loses the last edit; never on every render.
+      // so refresh never loses the last edit; never on every render. P2: all cards share ONE
+      // pagehide/beforeunload/visibilitychange registry (baseline: 3 listeners per card).
       React.useEffect(() => {
         if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
         const flush = () => { if (draftFlushRef.current) draftFlushRef.current() }
-        const onVis = () => { if (document.visibilityState === 'hidden' || document.hidden) flush() }
-        window.addEventListener('pagehide', flush)
-        window.addEventListener('beforeunload', flush)
-        document.addEventListener('visibilitychange', onVis)
+        const unregister = registerDraftFlush(flush)
         return () => {
-          window.removeEventListener('pagehide', flush)
-          window.removeEventListener('beforeunload', flush)
-          document.removeEventListener('visibilitychange', onVis)
+          unregister()
           flush()
         }
       }, [])
 
-      // Right-sidebar live state (P1.2): debounced 200ms on edits only (selection/multi
-      // changes never trigger or reset it; the next edit carries the current selection
-      // from refs, pure selection is persisted in the UI draft key only), 10s heartbeat,
-      // skipped while the pane is hidden or when stateId + annotations + history current
-      // are unchanged (state-unchanged heartbeat sends nothing).
-      React.useEffect(() => {
-        if (!liveSync || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
-        let cancelled = false
-        let timer = null
-        let lastSig = ''
-        const buildSig = () => {
-          try { return displayModel.state.stateId + '|' + annotationsSignature(editor) + '|' + String((historyRef.current && historyRef.current.current) || 0) } catch { return '' }
-        }
-        const send = () => {
-          if (cancelled) return false
-          if (!boardLiveVisible(rootRef.current)) return false
-          const sig = buildSig()
-          if (!sig || sig === lastSig) return false
-          let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return false }
-          lastSig = sig
-          fetch('/sudoku-board/sidebar', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
-            body: JSON.stringify({ sessionId: sessionId || 'sidebar', at: Date.now(), state }),
-          }).then((res) => { if (res && res.ok === false && lastSig === sig) lastSig = '' }).catch(() => { if (lastSig === sig) lastSig = '' })
-          return true
-        }
-        timer = setTimeout(() => { timer = null; send() }, LIVE_PUSH_DEBOUNCE_MS)
-        const interval = setInterval(() => { send() }, SIDEBAR_HEARTBEAT_MS)
-        const onVis = () => { if (typeof document === 'undefined' || !(document.hidden || document.visibilityState === 'hidden')) send() }
-        document.addEventListener('visibilitychange', onVis)
-        window.addEventListener('sudoku-board:sidebar-open-changed', onVis)
-        return () => {
-          cancelled = true
-          if (timer) clearTimeout(timer)
-          clearInterval(interval)
-          document.removeEventListener('visibilitychange', onVis)
-          window.removeEventListener('sudoku-board:sidebar-open-changed', onVis)
-        }
-      }, [liveSync, base, editor, displayModel, sessionId])
+      // Single live-state push channel (P2/P3): the sidebar pushes to /sudoku-board/sidebar
+      // while its pane is visible; only the newest chat card pushes to /sudoku-board/live
+      // (paused while the sidebar is the active editor or the tab is hidden). One pipeline:
+      // edits only (debounce 200ms sidebar / 260ms card), 10s heartbeat, hidden/unfocused
+      // gating, unchanged-signature skip (stateId | annotationsSignature | history.current;
+      // selection/多选 are read from refs at push time and never trigger a POST by
+      // themselves — the next edit carries them), failure resets the signature for retry.
+      useLivePush({
+        enabled: sidebarMode ? liveSync : Boolean(sessionId && sessionId !== 'sidebar' && isLatestCard),
+        sink: sidebarMode ? 'sidebar' : 'live',
+        sessionId,
+        base,
+        editor,
+        displayModel,
+        rootRef,
+        historyRef,
+        selectedCellsRef,
+        multiModeRef,
+      })
 
       // 多选 is purely a selection tool for the user (mark cells to focus on): it never
       // inserts a composer quote/reference and never steals focus. Selected cells are
       // carried by the 记录/分析/提示 tag (e.g. @Mefr#stateId:analyze[r2c1,r2c8]).
-
-      // Latest-card one-way live sync: lets a no-quote command ("全标候选", "下一步") read the
-      // current board from `sudoku_board({action:"current"})` / `apply` without a selection tag.
-      // Cards only push; they never overwrite local edits from the Host. Paused while the
-      // right sidebar is the active editor (the sidebar has its own live sync).
-      // P1.2: same rules as the sidebar live sync — edits only (debounce 260ms), 10s
-      // heartbeat, unchanged state (stateId + annotations + history current) skipped,
-      // hidden tab paused; pure selection clicks never POST a full snapshot.
-      React.useEffect(() => {
-        if (sidebarMode || !sessionId || sessionId === 'sidebar' || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
-        let cancelled = false
-        let timer = null
-        let lastSig = ''
-        const buildSig = () => {
-          try { return displayModel.state.stateId + '|' + annotationsSignature(editor) + '|' + String((historyRef.current && historyRef.current.current) || 0) } catch { return '' }
-        }
-        const send = () => {
-          if (cancelled) return false
-          const root = rootRef.current
-          if (!root || !isLatestBoardCard(root)) return false
-          if (isSidebarActive()) return false
-          if (!boardLiveVisible(root)) return false
-          const sig = buildSig()
-          if (!sig || sig === lastSig) return false
-          let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return false }
-          lastSig = sig
-          fetch('/sudoku-board/live', {
-            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
-            body: JSON.stringify({ sessionId, state, at: Date.now() }),
-          }).then((res) => { if (res && res.ok === false && lastSig === sig) lastSig = '' }).catch(() => { if (lastSig === sig) lastSig = '' })
-          return true
-        }
-        timer = setTimeout(() => { timer = null; send() }, 260)
-        const interval = setInterval(() => { send() }, SIDEBAR_HEARTBEAT_MS)
-        const onCards = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; send() }, 120) }
-        const onVis = () => { if (typeof document === 'undefined' || !(document.hidden || document.visibilityState === 'hidden')) send() }
-        window.addEventListener('sudoku-board:cards-changed', onCards)
-        document.addEventListener('visibilitychange', onVis)
-        return () => {
-          cancelled = true
-          if (timer) clearTimeout(timer)
-          clearInterval(interval)
-          window.removeEventListener('sudoku-board:cards-changed', onCards)
-          document.removeEventListener('visibilitychange', onVis)
-        }
-      }, [sidebarMode, sessionId, base, editor, displayModel])
 
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
@@ -6420,35 +6609,41 @@ window.__ModuleLoader__.load({
         if (endDragRef.current) endDragRef.current()
       }, [])
 
+      // P2: the outside-click handler is only attached while this card actually has
+      // interaction state to clear (focus/hover/selection/multi/pin editing/armed reset/
+      // pinned overlay/ALS builder). Idle cards attach ZERO document pointerdown listeners.
+      const docPointerActive = focused || hovered || selectedCells.length > 0 || multiMode || pinEditing || resetArmed || Boolean(pin) || Boolean(alsBuild)
+      const docPointerRef = React.useRef(null)
+      docPointerRef.current = (event) => {
+        const root = rootRef.current
+        if (!root) return
+        let inside = false
+        try { inside = root.contains(event.target) } catch { inside = false }
+        if (inside || hasClass(event.target, '[data-sb-pin]')) return
+        // Focus loss / clicking outside must not kill highlight or multi-select.
+        // Keep selection + multi mode + highlight while either is active (card, pinned
+        // overlay and the right sidebar alike); a plain single-cell selection still
+        // clears like before. 多选/selection are persistent state, not one-shot.
+        const keep = keepEditorState()
+        setFocused(false)
+        setHovered(false)
+        if (!keep) clearSelection()
+        setPinEditing(false)
+        setResetArmed(false)
+        try {
+          // Blur the actual focused descendant (a toolbar button may hold focus),
+          // not just the figure; onRootBlur keeps the sticky state.
+          const active = document.activeElement
+          if (active && root.contains(active) && typeof active.blur === 'function') active.blur()
+          else if (root.contains(document.activeElement)) root.blur()
+        } catch { /* ignore */ }
+      }
       React.useEffect(() => {
-        if (typeof document === 'undefined') return undefined
-        const onDocPointer = (event) => {
-          const root = rootRef.current
-          if (!root) return
-          let inside = false
-          try { inside = root.contains(event.target) } catch { inside = false }
-          if (inside || hasClass(event.target, '[data-sb-pin]')) return
-          // Focus loss / clicking outside must not kill highlight or multi-select.
-          // Keep selection + multi mode + highlight while either is active (card, pinned
-          // overlay and the right sidebar alike); a plain single-cell selection still
-          // clears like before. 多选/selection are persistent state, not one-shot.
-          const keep = keepEditorState()
-          setFocused(false)
-          setHovered(false)
-          if (!keep) clearSelection()
-          setPinEditing(false)
-          setResetArmed(false)
-          try {
-            // Blur the actual focused descendant (a toolbar button may hold focus),
-            // not just the figure; onRootBlur keeps the sticky state.
-            const active = document.activeElement
-            if (active && root.contains(active) && typeof active.blur === 'function') active.blur()
-            else if (root.contains(document.activeElement)) root.blur()
-          } catch { /* ignore */ }
-        }
-        document.addEventListener('pointerdown', onDocPointer, true)
-        return () => document.removeEventListener('pointerdown', onDocPointer, true)
-      }, [])
+        if (!docPointerActive || typeof document === 'undefined') return undefined
+        const listener = (event) => { if (docPointerRef.current) docPointerRef.current(event) }
+        document.addEventListener('pointerdown', listener, true)
+        return () => document.removeEventListener('pointerdown', listener, true)
+      }, [docPointerActive])
 
       const updatePin = React.useCallback(() => {
         const clearPin = () => {
@@ -6460,7 +6655,7 @@ window.__ModuleLoader__.load({
         }
         const root = rootRef.current
         const boardEl = boardRef.current
-        if (!pinEnabled || isSidebarActive() || typeof window === 'undefined' || typeof document === 'undefined' || !root || !boardEl) { clearPin(); return }
+        if (!pinActive || isSidebarActive() || typeof window === 'undefined' || typeof document === 'undefined' || !root || !boardEl) { clearPin(); return }
         let br
         try { br = boardEl.getBoundingClientRect() } catch { return }
         const vp = scrollViewportFor(root)
@@ -6516,34 +6711,40 @@ window.__ModuleLoader__.load({
         }
         const prev = pinnedRef.current
         if (!prev || Object.keys(next).some((k) => prev[k] !== next[k])) { pinnedRef.current = next; setPin(next) }
-      }, [pinEnabled])
+      }, [pinActive])
 
       React.useEffect(() => {
-        if (!pinEnabled || typeof window === 'undefined') return undefined
+        if (!pinActive || typeof window === 'undefined') {
+          // No longer the newest card (or pin disabled): drop any pinned-overlay state and
+          // attach no scroll/resize/cards listeners at all.
+          if (pinnedRef.current) { pinnedRef.current = null; setPin(null) }
+          if (minimizedRef.current) { minimizedRef.current = false; setMinimized(false) }
+          setPinEditing((prev) => (prev ? false : prev))
+          return undefined
+        }
         let raf = 0
-        const notify = () => { try { window.dispatchEvent(new Event('sudoku-board:cards-changed')) } catch { /* ignore */ } }
         const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updatePin() }) }
-        const timer = setTimeout(notify, 0)
-        const events = ['scroll', 'resize', 'orientationchange', 'sudoku-board:cards-changed', 'sudoku-board:sidebar-open-changed']
+        // P2: only the newest card attaches the pin scroll/resize/orientation listeners.
+        // Latest-card / sidebar changes are handled by useIsLatestCard → pinActive flips →
+        // this effect mounts/unmounts (no cards-changed/sidebar-open-changed listener here).
+        const events = ['scroll', 'resize', 'orientationchange']
         events.forEach((name) => window.addEventListener(name, schedule, name === 'scroll'))
         schedule()
         return () => {
           if (raf) cancelAnimationFrame(raf)
-          clearTimeout(timer)
           events.forEach((name) => window.removeEventListener(name, schedule, name === 'scroll'))
-          setTimeout(notify, 0)
         }
-      }, [updatePin, pinEnabled])
+      }, [updatePin, pinActive])
 
       React.useEffect(() => {
-        if (!pinEnabled) return undefined
+        if (!pinActive) return undefined
         const raf = requestAnimationFrame(() => updatePin())
         return () => cancelAnimationFrame(raf)
-      }, [updatePin, pinEnabled, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
+      }, [updatePin, pinActive, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
 
       // Desktop wheel/trackpad zoom over the expanded panel (button anchor fixed).
       React.useEffect(() => {
-        if (!pinEnabled || typeof window === 'undefined') return undefined
+        if (!pinActive || !pin || typeof window === 'undefined') return undefined
         const onWheel = (event) => {
           if (!pinnedRef.current || minimizedRef.current || !hasClass(event.target, '[data-sb-pin]')) return
           const delta = Number(event.deltaY) || 0
@@ -6553,12 +6754,12 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('wheel', onWheel, { passive: false, capture: true })
         return () => window.removeEventListener('wheel', onWheel, { capture: true })
-      }, [pinEnabled, applyPinZoom])
+      }, [pinActive, pin, applyPinZoom])
 
       // Touch pinch zoom (two pointers in the panel); drag is cancelled while
       // pinching and the click after a pinch is suppressed.
       React.useEffect(() => {
-        if (!pinEnabled || typeof window === 'undefined') return undefined
+        if (!pinActive || !pin || typeof window === 'undefined') return undefined
         const pointers = new Map()
         let pinch = null
         const onDown = (event) => {
@@ -6597,7 +6798,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('pointercancel', onEnd, true)
           pinchRef.current = false
         }
-      }, [pinEnabled, applyPinZoom])
+      }, [pinActive, pin, applyPinZoom])
 
       const showFeedback = (text, ok, pinMode) => {
         const setter = pinMode ? setPinFeedback : setFeedback
@@ -7532,12 +7733,17 @@ window.__ModuleLoader__.load({
         }
         if (handled) kill(event)
       }
+      // P2: keyboard shortcuts are only listened to while this card actually accepts them
+      // (toolbar visible via focus/hover/selection/multi/highlight/always, pin editing,
+      // pending link source/draft group, or the classic ALS builder). Idle cards attach
+      // ZERO window keydown listeners, so a keypress no longer fans out to every card.
+      const keyActive = showToolbar || pinEditing || Boolean(linkFrom) || linkGrouped || Boolean(groupDraft) || (mode === 'als' && alsBuildActive)
       React.useEffect(() => {
-        if (typeof window === 'undefined') return undefined
+        if (!keyActive || typeof window === 'undefined') return undefined
         const listener = (event) => { if (keyHandlerRef.current) keyHandlerRef.current(event) }
         window.addEventListener('keydown', listener, true)
         return () => window.removeEventListener('keydown', listener, true)
-      }, [])
+      }, [keyActive])
 
       const handleReset = () => {
         if (!canReset && !resetArmed) return
@@ -7821,13 +8027,18 @@ window.__ModuleLoader__.load({
       // block instead (keeping trial-and-error records).
       const histNow = historyRef.current
       const historyBar = (sidebarMode || histNow.entries.length > 1)
-        ? h(HistoryBarView, { history: histNow, version: historyVersion, expanded: historyExpanded, sidebarMode, onRestore: restoreHistoryStable, onToggleExpanded: toggleHistoryExpandedStable })
+        ? h(HistoryBarView, { history: histNow, version: historyVersion, blocks: historyDerived.blocks, futureCount: historyDerived.futureCount, expanded: historyExpanded, sidebarMode, onRestore: restoreHistoryStable, onToggleExpanded: toggleHistoryExpandedStable })
         : null
+      // P2: stable root callbacks (plain focus/hover toggles no longer allocate a closure
+      // per render; memoized sub-views keep their props identity).
+      const onRootFocusStable = React.useCallback(() => setFocused(true), [])
+      const onRootEnterStable = React.useCallback(() => setHovered(true), [])
+      const onRootLeaveStable = React.useCallback(() => setHovered(false), [])
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
         'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
-        onPointerDown: onRootPointerDown, onFocus: () => setFocused(true), onBlur: onRootBlur,
-        onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+        onPointerDown: onRootPointerDown, onFocus: onRootFocusStable, onBlur: onRootBlur,
+        onMouseEnter: onRootEnterStable, onMouseLeave: onRootLeaveStable,
         style: Object.assign({
           margin: sidebarMode ? '0' : '0 auto', padding: sidebarMode ? '7px 5px 7px' : '14px 16px 12px', width: '100%', maxWidth: sidebarMode ? 'none' : String(base.width) + 'px',
           boxSizing: 'border-box', background: CARD_BG, border: '1px solid ' + (focused ? 'var(--sb-focus-border)' : CARD_BORDER), borderRadius: sidebarMode ? '12px' : '16px',
@@ -7862,14 +8073,13 @@ window.__ModuleLoader__.load({
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
           })
-        const content = h(React.Fragment, null, h('style', { key: 'pin-css', 'data-sb-pin-style': '' }, PIN_BUTTON_CSS), overlay)
+        const content = overlay
         pinned = (typeof document !== 'undefined' && ReactDOM && typeof ReactDOM.createPortal === 'function') ? ReactDOM.createPortal(content, document.body) : content
       }
-      return h(React.Fragment, null, h('style', { key: 'sb-theme-css', 'data-sb-theme-css': '' }, THEME_CSS), figure, pinned)
+      return h(React.Fragment, null, figure, pinned)
     }
 
-
-
+    /* ===== src/90-sidebar.js — SidebarBoard: right-sidebar pane, follow/self-sync, visibility-gated heartbeat ===== */
     const SIDEBAR_TAB_ID = 'sudoku-live'
     const SIDEBAR_TAB_KIND = 'sudoku-live'
     const SIDEBAR_TAB_TITLE = '数独'
@@ -7892,6 +8102,10 @@ window.__ModuleLoader__.load({
       // polling does NOT remount this pane (keeps the local timeline/history).
       // `followedAtRef` tracks the latest current-card updatedAt adopted or skipped.
       const followedAtRef = React.useRef('')
+      // P3 conditional GET: remember the ETag from the last 200/304 response and send
+      // If-None-Match. A 304 (or a tiny `{unchanged:true}` reply) means the card did not
+      // change → no JSON body parse, no comparison, no state update.
+      const etagRef = React.useRef('')
       const selfSyncRef = React.useRef(false)
       const selfSyncTimerRef = React.useRef(null)
       const paneRef = React.useRef(null)
@@ -7996,11 +8210,23 @@ window.__ModuleLoader__.load({
           if (!force && now - lastCheckAt < 300) return
           lastCheckAt = now
           try {
-            const res = await fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
-            if (cancelled || !res || !res.ok) return
+            const init = { credentials: 'same-origin', cache: 'no-store' }
+            const etag = etagRef.current
+            if (etag) init.headers = { 'if-none-match': etag }
+            const res = await fetch('/sudoku-board/current-card', init)
+            if (cancelled || !res) return
+            try {
+              const nextEtag = res.headers && typeof res.headers.get === 'function' ? res.headers.get('etag') : ''
+              if (nextEtag) etagRef.current = String(nextEtag)
+            } catch { /* no ETag header (stub / proxy) → next poll is a full 200 */ }
+            if (res.status === 304) return
+            if (!res.ok) return
             let body = null
             try { body = await res.json() } catch { return }
-            if (cancelled || !body || body.ok !== true || !body.card) return
+            if (cancelled || !body || body.ok !== true) return
+            // Tiny unchanged reply (`?since=` / conditional): nothing to adopt.
+            if (body.unchanged === true && !body.card) return
+            if (!body.card) return
             const cur = loadRef.current
             if (cur.status !== 'ready') return
             const nextUpdatedAt = String(body.updatedAt || '')
@@ -8076,7 +8302,7 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    /** Insert one board-card reference into the session composer via conversation.input.addReferences; returns { ok, error? } and never throws. */
+    /* ===== src/95-apply.js — vibe quote/tag insertion + plugin apply() registration ===== */
     /** Vibe selection quote: `[cells@Mefr#stateId]` (cells sorted; one auto quote at a time). */
     const VIBE_REF_RE = /\[[^\]]*@[A-Za-z0-9_-]+#[0-9a-f]{8}\]/g
     function selectionQuoteFor(puzzle, stateId, cells) {
@@ -8227,6 +8453,7 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /* ===== src/99-exports.js — module return: inject/apply/__test surface + loader close ===== */
     return {
       inject: ['slots', 'sidebarRightTabs'],
       apply,
@@ -8247,6 +8474,7 @@ window.__ModuleLoader__.load({
         alsBuildGroupInfo, buildAlsXyWing, alsBuildCommand, contradictionCellsForModel,
         autoCandidatesEditor,
         autoSingleSummary, autoSingleMergedLabel,
+        themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,
         historyEffectiveStack, historyCanUndo, historyUndoTarget, historyBlocks, historyFutureCount, historySummary, HISTORY_RECENT_BLOCKS,
         strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
