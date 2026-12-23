@@ -415,11 +415,20 @@ function sidebarStatus() {
   }
 }
 
+// P1.2: remember the last persisted live state so identical -> /sidebar POSTs (old
+// clients / retries / duplicate heartbeats) do not rewrite both files again; cleanup is
+// throttled to CLEANUP_INTERVAL_MS and deferred off the POST response path.
+let lastSidebarSig = ''
+let lastSidebarRecord = null
 function saveSidebarState(body) {
   const sessionId = typeof (body && body.sessionId) === 'string' && body.sessionId !== '' ? body.sessionId.slice(0, 120) : 'sidebar'
   const state = body && body.state
   const invalid = validLiveState(state)
   if (invalid) return { status: 400, error: invalid }
+  const sig = sessionId + '\n' + JSON.stringify(state)
+  if (sig === lastSidebarSig && lastSidebarRecord && lastSidebarRecord.sessionId === sessionId) {
+    return { status: 200, record: lastSidebarRecord, unchanged: true }
+  }
   if (!ensureDir(STATE_DIR)) return { status: 500, error: 'cannot create state directory' }
   const now = new Date().toISOString()
   const record = { sessionId, at: now, state }
@@ -431,7 +440,11 @@ function saveSidebarState(body) {
   } catch (error) {
     return { status: 500, error: 'cannot write sidebar state: ' + String(error && error.message ? error.message : error) }
   }
-  maybeCleanup(sessionId)
+  lastSidebarSig = sig
+  lastSidebarRecord = record
+  if (Date.now() - lastCleanupAt >= CLEANUP_INTERVAL_MS) {
+    setTimeout(() => { try { maybeCleanup(sessionId) } catch { /* best-effort background maintenance */ } }, 0)
+  }
   return { status: 200, record }
 }
 

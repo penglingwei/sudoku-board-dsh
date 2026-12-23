@@ -181,7 +181,7 @@ window.__ModuleLoader__.load({
     const SIDEBAR_ACTIVE_KEY = 'sudoku-board:sidebar-active'
     /** Sidebar auto-follow: poll current-card and adopt it when its updatedAt changes (apply/backtrack). */
     const SIDEBAR_FOLLOW_POLL_MS = 1200
-    const SIDEBAR_ACTIVE_TTL = 3500
+    const SIDEBAR_ACTIVE_TTL = 15000
     function isSidebarActive() {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return false
@@ -189,6 +189,29 @@ window.__ModuleLoader__.load({
         if (!Number.isFinite(ts) || ts <= 0) return false
         return Date.now() - ts < SIDEBAR_ACTIVE_TTL
       } catch { return false }
+    }
+    /** True only when the right-sidebar pane is actually on screen: page visible (not a
+     * background tab) AND the pane has a real box (not display:none / off-screen / zero
+     * size). Polling, heartbeat, /sidebar and /live pushes all gate on this (P1.2). */
+    function sidebarPaneVisible(el) {
+      if (!el || !el.isConnected) return false
+      if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) return false
+      try {
+        const rect = el.getBoundingClientRect()
+        if (rect.width < 2 || rect.height < 2) return false
+        const vw = window.innerWidth || 0
+        const vh = window.innerHeight || 0
+        if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= vw || rect.top >= vh) return false
+        const cs = window.getComputedStyle(el)
+        return !(cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('[hidden], [aria-hidden="true"]'))
+      } catch { return false }
+    }
+    /** Visibility gate for live pushes: a sidebar BoardCard checks its pane; chat cards
+     * only pause for a hidden browser tab. */
+    function boardLiveVisible(root) {
+      if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) return false
+      const pane = root && typeof root.closest === 'function' ? root.closest('[data-sb-sidebar]') : null
+      return pane ? sidebarPaneVisible(pane) : true
     }
 
     function clampPinZoom(value) {
@@ -238,6 +261,18 @@ window.__ModuleLoader__.load({
     }
     const PURPOSE_KEYS = ['record', 'analyze', 'hint']
     const DRAFT_PREFIX = 'sudoku-board:edit:v1:'
+    // P1.2 draft split: main draft = editor + timeline (v3 delta-chain history); a separate
+    // tiny key persists only the selection/multi UI state so pure selection clicks never
+    // rewrite the full payload. Both keys keep the v1 prefix family (perf probes key on it).
+    const DRAFT_UI_PREFIX = 'sudoku-board:edit-ui:v1:'
+    const DRAFT_VERSION = 3
+    const DRAFT_SAVE_DEBOUNCE_MS = 360
+    const DRAFT_FALLBACK_ENTRIES = 80
+    const DRAFT_KEEP_KEYS = 4
+    // Sidebar sync cadence (P1.2): poll stays 1.2s (follow latency ≤2s) but only while the
+    // pane is actually visible; heartbeat / /live pushes are 10s and skip unchanged state.
+    const SIDEBAR_HEARTBEAT_MS = 10000
+    const LIVE_PUSH_DEBOUNCE_MS = 200
     const DEFAULT_WIDTH = 600
     const CELL = 62
     const GRID = CELL * 9
@@ -2050,72 +2085,183 @@ window.__ModuleLoader__.load({
      * Hidden singles are classic-only (chaos regions are discovered from colour groups and
      * may be incomplete, so only naked singles are filled there).
      * Pure; returns a new editor only when something was filled. */
+    // Static index tables for autoSinglePlan (built once per module load): cell keys in
+    // row-major order (0..80 = r*9+c), the classic peer lists used by fill auto-clean and
+    // the 27 classic hidden-single units in their deterministic scan order.
+    const AUTO_CELL_KEYS = Array.from({ length: 81 }, (_, i) => cellKey(Math.floor(i / 9), i % 9))
+    const AUTO_ROWCOL_PEERS = Array.from({ length: 81 }, (_, i) => {
+      const r = Math.floor(i / 9)
+      const c = i % 9
+      const list = []
+      for (let k = 0; k < 9; k += 1) {
+        if (k !== c) list.push(r * 9 + k)
+        if (k !== r) list.push(k * 9 + c)
+      }
+      return list
+    })
+    const AUTO_CLASSIC_PEERS = AUTO_ROWCOL_PEERS.map((base, i) => {
+      const r = Math.floor(i / 9)
+      const c = i % 9
+      const br = Math.floor(r / 3) * 3
+      const bc = Math.floor(c / 3) * 3
+      const out = base.slice()
+      for (let rr = 0; rr < 3; rr += 1) for (let cc = 0; cc < 3; cc += 1) {
+        const j = (br + rr) * 9 + bc + cc
+        if (j !== i) out.push(j)
+      }
+      return out
+    })
+    const AUTO_CLASSIC_UNITS = (() => {
+      const units = []
+      for (let r = 0; r < 9; r += 1) {
+        const cells = new Array(9)
+        for (let c = 0; c < 9; c += 1) cells[c] = r * 9 + c
+        units.push({ id: 'row ' + String(r + 1), cells })
+      }
+      for (let c = 0; c < 9; c += 1) {
+        const cells = new Array(9)
+        for (let r = 0; r < 9; r += 1) cells[r] = r * 9 + c
+        units.push({ id: 'col ' + String(c + 1), cells })
+      }
+      for (let b = 0; b < 9; b += 1) {
+        const br = Math.floor(b / 3) * 3
+        const bc = (b % 3) * 3
+        const cells = []
+        for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) cells.push((br + r) * 9 + bc + c)
+        units.push({ id: 'box ' + String(b + 1), cells })
+      }
+      return units
+    })()
+
+    /**
+     * 自动1 plan — perf-optimized (P1.1) but behavior-identical to the original scanner.
+     *
+     * Fill every empty cell whose remaining candidates are exactly ONE digit (naked
+     * single), and — on classic boards — every digit that has only ONE legal candidate
+     * position left inside a unit (hidden single: row → column → 3×3 box, digit 1–9).
+     * Naked singles are filled first (row-major); a fill auto-cleans that digit from
+     * peers (classic: row/column/3×3 box; chaos: row/column/same-colour group) and the
+     * cascade repeats until stable. A lone candidate that already conflicts with a placed
+     * peer digit is stale and SKIPPED (skipped[]); stale marked occurrences never count as
+     * a hidden-single position. Hidden singles are classic-only (chaos regions are
+     * discovered from colour groups and may be incomplete, so only naked singles are
+     * filled there).
+     *
+     * Implementation: instead of the old per-check regex + `peerHas` row/col/box scans,
+     * the plan keeps a working shadow of placed digits as per-row/col/box (or same-colour
+     * group) bit masks plus per-cell candidate arrays/masks. Fills update the shadow
+     * incrementally (peers only), and each iteration scans cells/units with bit tests.
+     * The actual state transition still goes through `applyEditorAction` +
+     * `pruneEditorAnnotations`, so the resulting editor, `filled`/`skipped` entries and
+     * cascade order are identical to a user 填数. Pure; returns a new editor only when
+     * something was filled (same editor reference otherwise).
+     */
     function autoSinglePlan(editor) {
       if (!editor || typeof editor !== 'object') return { editor, filled: [], skipped: [] }
       const classic = editor.variant === 'classic'
-      const keyOf = (rr, cc) => 'r' + String(rr + 1) + 'c' + String(cc + 1)
-      const peerHas = (cur, cell, digit) => {
-        const m = /^r([1-9])c([1-9])$/.exec(cell)
-        if (!m) return true
-        const r = Number(m[1]) - 1
-        const c = Number(m[2]) - 1
-        const vals = cur.values || {}
-        for (let i = 0; i < 9; i += 1) {
-          if (i !== c && vals[keyOf(r, i)] === digit) return true
-          if (i !== r && vals[keyOf(i, c)] === digit) return true
-        }
-        if (classic) {
-          const br = Math.floor(r / 3) * 3
-          const bc = Math.floor(c / 3) * 3
-          for (let rr = br; rr < br + 3; rr += 1) for (let cc = bc; cc < bc + 3; cc += 1) {
-            if ((rr !== r || cc !== c) && vals[keyOf(rr, cc)] === digit) return true
-          }
-        } else {
-          const fills = cur.fills || []
-          const label = fills[r * 9 + c] || ''
-          if (label !== '') {
-            for (let i = 0; i < 81; i += 1) {
-              if (i === r * 9 + c || fills[i] !== label) continue
-              if (vals[keyOf(Math.floor(i / 9), i % 9)] === digit) return true
-            }
-          }
-        }
-        return false
-      }
-      // Classic hidden-single units: rows, columns, 3×3 boxes (deterministic order).
-      const units = []
-      if (classic) {
-        for (let r = 0; r < 9; r += 1) units.push({ id: 'row ' + String(r + 1), cells: Array.from({ length: 9 }, (_, c) => keyOf(r, c)) })
-        for (let c = 0; c < 9; c += 1) units.push({ id: 'col ' + String(c + 1), cells: Array.from({ length: 9 }, (_, r) => keyOf(r, c)) })
-        for (let b = 0; b < 9; b += 1) {
-          const br = Math.floor(b / 3) * 3
-          const bc = (b % 3) * 3
-          const cells = []
-          for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) cells.push(keyOf(br + r, bc + c))
-          units.push({ id: 'box ' + String(b + 1), cells })
+      const values = editor.values || {}
+      const candsIn = editor.candidates && typeof editor.candidates === 'object' ? editor.candidates : {}
+      const fillsIn = Array.isArray(editor.fills) ? editor.fills : []
+      // Working shadow: placed digits (presence + numeric value bit masks) and candidates.
+      // `peerHas` in the original compared strictly with the numeric digit (=== digit), so
+      // only numeric 1..9 placed values set a used bit; any other value only marks the
+      // cell as filled (matching `values[cell] !== undefined`).
+      const hasVal = new Uint8Array(81)
+      const rowUsed = new Uint16Array(9)
+      const colUsed = new Uint16Array(9)
+      const boxUsed = new Uint16Array(9)
+      const groupUsed = new Map()
+      // Chaos: fill label -> cell indices (all cells of the same-colour group).
+      const groupCells = new Map()
+      if (!classic) {
+        for (let i = 0; i < 81; i += 1) {
+          const label = fillsIn[i] || ''
+          if (label === '') continue
+          let list = groupCells.get(label)
+          if (!list) { list = []; groupCells.set(label, list) }
+          list.push(i)
         }
       }
+      let emptyCount = 0
+      for (let i = 0; i < 81; i += 1) {
+        const raw = values[AUTO_CELL_KEYS[i]]
+        if (raw === undefined) { emptyCount += 1; continue }
+        hasVal[i] = 1
+        if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= 9) {
+          const bit = 1 << raw
+          const r = Math.floor(i / 9)
+          const c = i % 9
+          rowUsed[r] |= bit
+          colUsed[c] |= bit
+          if (classic) boxUsed[Math.floor(r / 3) * 3 + Math.floor(c / 3)] |= bit
+          else {
+            const label = fillsIn[i] || ''
+            if (label !== '') groupUsed.set(label, (groupUsed.get(label) || 0) | bit)
+          }
+        }
+      }
+      if (emptyCount === 0) return { editor, filled: [], skipped: [] }
+      const candArr = new Array(81)
+      const candMask = new Uint16Array(81)
+      let anyCandidate = false
+      for (let i = 0; i < 81; i += 1) {
+        const ds = candsIn[AUTO_CELL_KEYS[i]]
+        if (!Array.isArray(ds)) continue
+        candArr[i] = ds
+        let m = 0
+        for (let k = 0; k < ds.length; k += 1) {
+          const d = ds[k]
+          if (typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 9) m |= 1 << d
+        }
+        candMask[i] = m
+        if (m !== 0) anyCandidate = true
+      }
+      if (!anyCandidate) return { editor, filled: [], skipped: [] }
+      // Peer index lists for fill auto-clean (classic: row/column/box; chaos: row/column +
+      // same-colour group). Forgotten fills in the original used a Set; duplicates here
+      // are harmless because the second visit sees the candidate bit already cleared.
+      const peerLists = new Array(81)
+      for (let i = 0; i < 81; i += 1) {
+        if (classic) { peerLists[i] = AUTO_CLASSIC_PEERS[i]; continue }
+        const base = AUTO_ROWCOL_PEERS[i]
+        const label = fillsIn[i] || ''
+        const members = label === '' ? null : groupCells.get(label)
+        if (!members || members.length === 0) { peerLists[i] = base; continue }
+        const out = base.slice()
+        for (let k = 0; k < members.length; k += 1) if (members[k] !== i) out.push(members[k])
+        peerLists[i] = out
+      }
+      // A candidate at cell i with digit bit is stale when a placed peer already holds it.
+      const peerConflicts = (i, bit) => {
+        const r = Math.floor(i / 9)
+        const c = i % 9
+        let used = rowUsed[r] | colUsed[c]
+        if (classic) used |= boxUsed[Math.floor(r / 3) * 3 + Math.floor(c / 3)]
+        else {
+          const label = fillsIn[i] || ''
+          if (label !== '') used |= groupUsed.get(label) || 0
+        }
+        return (used & bit) !== 0
+      }
+      const units = classic ? AUTO_CLASSIC_UNITS : null
       // Hidden single: a digit appears as a legal marked candidate in exactly ONE empty
-      // cell of a unit (same box / row / column). Stale occurrences (already conflicting
-      // with a placed peer digit) are ignored so they never count as a position.
-      const hiddenSingleAt = (cur) => {
-        if (!units.length) return null
-        const vals = cur.values || {}
-        const cands = cur.candidates || {}
-        for (const unit of units) {
+      // cell of a unit (rows → columns → boxes, digit 1–9); stale occurrences are ignored.
+      const hiddenSingleAt = () => {
+        for (let ui = 0; ui < units.length; ui += 1) {
+          const unit = units[ui]
+          const cells = unit.cells
           for (let digit = 1; digit <= 9; digit += 1) {
-            let onlyCell = null
+            const bit = 1 << digit
+            let only = -1
             let count = 0
-            for (const cell of unit.cells) {
-              if (vals[cell] !== undefined) continue
-              const ds = cands[cell]
-              if (!Array.isArray(ds) || ds.indexOf(digit) < 0) continue
-              if (peerHas(cur, cell, digit)) continue
+            for (let k = 0; k < 9; k += 1) {
+              const i = cells[k]
+              if (hasVal[i] || (candMask[i] & bit) === 0 || peerConflicts(i, bit)) continue
               count += 1
-              onlyCell = cell
+              only = i
               if (count > 1) break
             }
-            if (count === 1 && onlyCell) return { cell: onlyCell, digit: digit, kind: 'hidden', unit: unit.id }
+            if (count === 1) return { index: only, digit, kind: 'hidden', unit: unit.id }
           }
         }
         return null
@@ -2129,31 +2275,62 @@ window.__ModuleLoader__.load({
         let target = null
         // 1) Naked singles first (cell with exactly one remaining candidate), row-major.
         for (let i = 0; i < 81; i += 1) {
-          const cell = keyOf(Math.floor(i / 9), i % 9)
-          if (cur.values && cur.values[cell] !== undefined) continue
-          const ds = cur.candidates && cur.candidates[cell]
-          if (!Array.isArray(ds) || ds.length !== 1) continue
+          if (hasVal[i]) continue
+          const ds = candArr[i]
+          if (!ds || ds.length !== 1) continue
           const digit = Number(ds[0])
           if (!Number.isInteger(digit) || digit < 1 || digit > 9) continue
-          if (peerHas(cur, cell, digit)) {
-            const k = cell + ':' + String(digit)
-            if (!skippedSeen.has(k)) { skippedSeen.add(k); skipped.push({ cell, digit }) }
+          if (peerConflicts(i, 1 << digit)) {
+            const k = AUTO_CELL_KEYS[i] + ':' + String(digit)
+            if (!skippedSeen.has(k)) { skippedSeen.add(k); skipped.push({ cell: AUTO_CELL_KEYS[i], digit }) }
             continue
           }
-          target = { cell, digit }
+          target = { index: i, cell: AUTO_CELL_KEYS[i], digit }
           break
         }
         // 2) Then hidden singles (one position left for a digit in a row/column/box).
-        if (!target) target = hiddenSingleAt(cur)
+        if (!target && units) {
+          const hidden = hiddenSingleAt()
+          if (hidden) target = { index: hidden.index, cell: AUTO_CELL_KEYS[hidden.index], digit: hidden.digit, kind: hidden.kind, unit: hidden.unit }
+        }
         if (!target) break
+        // Apply through the real editor transition so the result is byte-identical to a
+        // user 填数 (given locking, auto-clean, candidate/annotation pruning).
         const next = pruneEditorAnnotations(applyEditorAction(cur, { type: 'fill', cell: target.cell, digit: target.digit }))
         if (!next || next === cur) break
         cur = next
-        filled.push(target)
+        const ti = target.index
+        const digit = target.digit
+        const bit = 1 << digit
+        const tr = Math.floor(ti / 9)
+        const tc = ti % 9
+        hasVal[ti] = 1
+        rowUsed[tr] |= bit
+        colUsed[tc] |= bit
+        if (classic) boxUsed[Math.floor(tr / 3) * 3 + Math.floor(tc / 3)] |= bit
+        else {
+          const label = fillsIn[ti] || ''
+          if (label !== '') groupUsed.set(label, (groupUsed.get(label) || 0) | bit)
+        }
+        candArr[ti] = null
+        candMask[ti] = 0
+        const peers = peerLists[ti]
+        for (let k = 0; k < peers.length; k += 1) {
+          const pi = peers[k]
+          if ((candMask[pi] & bit) === 0) continue
+          candMask[pi] &= ~bit
+          const list = candArr[pi]
+          if (!Array.isArray(list)) continue
+          const rest = list.filter((d) => d !== digit)
+          candArr[pi] = rest.length > 0 ? rest : null
+        }
+        if (target.kind === 'hidden') filled.push({ cell: target.cell, digit, kind: target.kind, unit: target.unit })
+        else filled.push({ cell: target.cell, digit })
       }
       if (!filled.length) return { editor, filled, skipped }
       return { editor: cur, filled, skipped }
     }
+
     function autoSingleMessage(filled, skipped) {
       const list = Array.isArray(filled) ? filled : []
       const head = list.slice(0, 4).map((f) => f.cell + '=' + String(f.digit)).join('、')
@@ -3411,87 +3588,327 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    /** Shared empty array for stable "nothing selected / no links" render inputs (never mutated). */
+    const EMPTY_SVG_LIST = []
+
+    /** Cell position in a cell's 3×3 candidate mini-grid (candidate glyph centre). */
+    function boardCandPoint(x0, y0, framed, cell, digit) {
+      const m = /^r([1-9])c([1-9])$/.exec(cell)
+      if (!m) return null
+      const r = Number(m[1]) - 1
+      const c = Number(m[2]) - 1
+      const tight = framed.has(cell)
+      const inset = tight ? 9 : 0
+      const box = CELL - 2 * inset
+      const d = Number(digit)
+      return { x: x0 + c * CELL + inset + (((d - 1) % 3) + 0.5) * (box / 3), y: y0 + r * CELL + inset + (Math.floor((d - 1) / 3) + 0.5) * (box / 3) }
+    }
+
+    function alsRoundRect(x, y, w, h, r) {
+      return 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'h' + (-(w - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'v' + (-(h - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'Z'
+    }
+
+    /** Resolved per-candidate visuals shared by the box / mask / glyph builders. */
+    function boardCandidateVisual(baseInfo, entry, digit, hlMatch, theme, dark) {
+      const key = entry.key
+      const candColorMap = baseInfo.candColorMap
+      const twoOwnerMap = baseInfo.twoOwnerMap
+      const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
+      const whiteColor = colorName === 'white'
+      const twoNetId = twoOwnerMap ? (twoOwnerMap[key + ':' + digit] || '') : ''
+      // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
+      // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
+      // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
+      const boxHex = colorName ? (whiteColor ? '#ffffff' : (SOFT[colorName] || null)) : null
+      const boxed = Boolean(boxHex)
+      const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
+      const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
+      const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
+      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+      // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
+      // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
+      // border on the box (white box + highlight: dark accent glyph as before).
+      const fill = boxed
+        ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : (dark ? '#f8fafc' : '#16202c'))
+        : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : entry.ink.candidate
+      return { colorName, whiteColor, twoNetId, boxed, colored, boxFill, boxStroke, fill }
+    }
+
+    function boardCandidateCenter(entry, digit, x0, y0) {
+      const sr = Math.floor((digit - 1) / 3)
+      const sc = (digit - 1) % 3
+      return { cx: x0 + entry.pos.c * CELL + entry.inset + (sc + 0.5) * entry.slotW, cy: y0 + entry.pos.r * CELL + entry.inset + (sr + 0.5) * entry.slotW }
+    }
+
+    /** Candidate background-colour boxes (候选色 / 双值白框 / 双色网) for all candidates. */
+    function buildBoardCandidateBoxes(entries, hi, baseInfo, theme, dark) {
+      const out = []
+      const x0 = baseInfo.x0
+      const y0 = baseInfo.y0
+      for (let e = 0; e < entries.length; e += 1) {
+        const entry = entries[e]
+        const key = entry.key
+        const hlXYCell = hi.hlXYCells.has(key)
+        const hlMask = hi.hlDigit && entry.digits.indexOf(hi.hlDigit) >= 0 ? (1 << hi.hlDigit) : 0
+        for (let k = 0; k < entry.digits.length; k += 1) {
+          const digit = entry.digits[k]
+          const hlMatch = hlXYCell || (hlMask & (1 << digit)) !== 0
+          const v = boardCandidateVisual(baseInfo, entry, digit, hlMatch, theme, dark)
+          if (!v.boxed) continue
+          const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
+          // Small rounded background-colour box behind this candidate digit.
+          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const rectProps = {
+            key: 'candbox:' + key + ':' + digit, 'data-sb-cand-box': key + ':' + digit, 'data-sb-cand-box-color': v.colorName,
+            x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
+            rx: Math.min(5, boxSize * 0.27), fill: v.boxFill, stroke: v.boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
+          }
+          if (v.whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
+          if (v.twoNetId) { rectProps['data-sb-two-net'] = v.twoNetId; rectProps['data-sb-two-color'] = v.colorName }
+          out.push(h('rect', rectProps))
+        }
+      }
+      return out
+    }
+
+    /** Fake background masks for one candidate cell (above chains, below digits). */
+    function buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell, theme, dark) {
+      const out = []
+      const key = entry.key
+      const x0 = baseInfo.x0
+      const y0 = baseInfo.y0
+      const cellTinted = hlXYCell || hlMask !== 0
+      const cellFill = baseInfo.cellFills[entry.pos.r * 9 + entry.pos.c]
+      for (let k = 0; k < entry.digits.length; k += 1) {
+        const digit = entry.digits[k]
+        const hlMatch = hlXYCell || (hlMask & (1 << digit)) !== 0
+        const v = boardCandidateVisual(baseInfo, entry, digit, hlMatch, theme, dark)
+        const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
+        if (v.boxed) {
+          // Fake background plate over the chain layer, matching the real box fill (inset
+          // so the box border stays visible): chains never run through the candidate box.
+          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const maskInset = 1
+          const maskSize = boxSize - 2 * maskInset
+          out.push(h('path', {
+            key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'box',
+            d: alsRoundRect(cx - maskSize / 2, cy - maskSize / 2, maskSize, maskSize, Math.min(4, maskSize * 0.25)),
+            fill: v.boxFill, stroke: 'none', style: { pointerEvents: 'none' },
+          }))
+        } else {
+          // Unboxed candidate: a small FAKE background square (not a candidate colour, not
+          // saved) filled with the cell's own background (+ highlight tint when tinted).
+          // It sits above chain lines and below the glyph, so chains are cut around every
+          // candidate number instead of touching/covering it.
+          const fakeSize = Math.max(13, Math.min(entry.slotW - 4, 16))
+          const fakeD = alsRoundRect(cx - fakeSize / 2, cy - fakeSize / 2, fakeSize, fakeSize, 4)
+          out.push(h('path', {
+            key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'cell',
+            d: fakeD, fill: cellFill, stroke: 'none', style: { pointerEvents: 'none' },
+          }))
+          if (cellTinted) {
+            out.push(h('path', {
+              key: 'candmaskshade:' + key + ':' + digit, 'data-sb-cand-mask-shade': key + ':' + digit,
+              d: fakeD, fill: theme.highlightFill, stroke: 'none', style: { pointerEvents: 'none' },
+            }))
+          }
+        }
+      }
+      return out
+    }
+
+    /** Candidate glyph texts for one candidate cell. */
+    function buildBoardCandidateGlyphCell(entry, baseInfo, hlMask, hlXYCell, theme, dark) {
+      const out = []
+      const key = entry.key
+      const x0 = baseInfo.x0
+      const y0 = baseInfo.y0
+      const tight = entry.tight
+      for (let k = 0; k < entry.digits.length; k += 1) {
+        const digit = entry.digits[k]
+        const hlMatch = hlXYCell || (hlMask & (1 << digit)) !== 0
+        const v = boardCandidateVisual(baseInfo, entry, digit, hlMatch, theme, dark)
+        const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
+        const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || v.boxed || v.colored ? 800 : 700, fill: v.fill }
+        if (v.colorName) textProps['data-sb-cand-color'] = v.colorName
+        if (v.twoNetId) { textProps['data-sb-two-net'] = v.twoNetId; textProps['data-sb-two-color'] = v.colorName }
+        if (v.boxed && v.whiteColor) textProps['data-sb-bilocal'] = key + ':' + digit
+        out.push(h('text', textProps, String(digit)))
+      }
+      return out
+    }
+
+    /** Candidate hit targets for one candidate cell (候选色 / 链 / 双色 modes only). */
+    function buildBoardCandidateHitCell(entry, onHit, x0, y0) {
+      const out = []
+      const key = entry.key
+      // Full 1/3-cell quadrant per candidate: maximal touch target without overlap (one slot each).
+      const hit = Math.max(8, entry.slotW)
+      for (let k = 0; k < entry.digits.length; k += 1) {
+        const digit = entry.digits[k]
+        const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
+        out.push(h('rect', {
+          key: 'candhit:' + key + ':' + digit, 'data-sb-candidate-hit': key + ':' + digit, 'data-sb-candidate-hit-cell': key, 'data-sb-candidate-hit-digit': String(digit),
+          x: cx - hit / 2, y: cy - hit / 2, width: hit, height: hit, rx: 5,
+          fill: 'transparent', stroke: 'none', pointerEvents: 'all', style: { cursor: 'pointer' },
+          onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); onHit(key, digit, event) },
+        }))
+      }
+      return out
+    }
+
     function renderBoardSvg(model, options) {
       const opts = options || {}
       const theme = opts.theme || (opts.dark ? DARK_THEME : LIGHT_THEME)
       const dark = Boolean(theme.dark)
       const interactive = typeof opts.onSelectCell === 'function'
       const fit = Boolean(opts.fit)
-      const geo = geometry(model.clues !== null)
-      const { x0, y0 } = geo
-      const cells = []
-      const overlay = []
       const cellXY = (key) => { const m = /^r([1-9])c([1-9])$/.exec(key); return m ? { r: Number(m[1]) - 1, c: Number(m[2]) - 1 } : null }
-      // 假设/试数 visuals: assumed/derived trial fills + contradiction rings. View data
-      // comes from BoardCard (`assumptionViewFor(editor)`), never from the card fence.
-      const assumeView = opts.assumeView && typeof opts.assumeView === 'object' ? opts.assumeView : null
-      const assumeCells = assumeView && assumeView.cells && typeof assumeView.cells === 'object' ? assumeView.cells : {}
-      const assumeContra = assumeView && assumeView.contradiction ? assumeView.contradiction : null
-      const assumeInk = dark
-        ? { value: '#c4b5fd', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(167,139,250,.15)', tintDerive: 'rgba(167,139,250,.08)', ring: 'rgba(196,181,253,.65)', danger: '#f87171', dangerBg: 'rgba(248,113,113,.18)' }
-        : { value: '#6d28d9', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(124,58,237,.11)', tintDerive: 'rgba(124,58,237,.06)', ring: 'rgba(124,58,237,.55)', danger: '#dc2626', dangerBg: 'rgba(220,38,38,.10)' }
-      if (assumeView && assumeView.active) {
-        Object.keys(assumeCells).forEach((cell) => {
-          const pos = cellXY(cell)
+      // Per-BoardCard element cache (optional; pure callers/tests pass no cache and get a
+      // fresh tree, as before). Sections whose inputs are unchanged return the SAME
+      // element objects, so React's beginWork bailout (memoizedProps === pendingProps)
+      // skips them: selection / highlight / tool switches stop rebuilding the static
+      // board and candidate layers, without changing the DOM structure at all (P1.3).
+      const cache = opts.cache && typeof opts.cache === 'object' ? opts.cache : null
+      const cacheGet = (key, deps, build) => {
+        if (!cache) return build()
+        let slot = cache[key]
+        if (slot && slot.deps && slot.deps.length === deps.length) {
+          let same = true
+          for (let i = 0; i < deps.length; i += 1) if (!Object.is(slot.deps[i], deps[i])) { same = false; break }
+          if (same) return slot.value
+        }
+        const value = build()
+        if (!slot) { slot = {}; cache[key] = slot }
+        slot.deps = deps
+        slot.value = value
+        return value
+      }
+      const assumeInfo = cacheGet('assume', [opts.assumeView, dark], () => {
+        // 假设/试数 visuals: assumed/derived trial fills + contradiction rings. View data
+        // comes from BoardCard (`assumptionViewFor(editor)`), never from the card fence.
+        const assumeView = opts.assumeView && typeof opts.assumeView === 'object' ? opts.assumeView : null
+        const assumeCells = assumeView && assumeView.cells && typeof assumeView.cells === 'object' ? assumeView.cells : {}
+        const assumeContra = assumeView && assumeView.contradiction ? assumeView.contradiction : null
+        const assumeInk = dark
+          ? { value: '#c4b5fd', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(167,139,250,.15)', tintDerive: 'rgba(167,139,250,.08)', ring: 'rgba(196,181,253,.65)', danger: '#f87171', dangerBg: 'rgba(248,113,113,.18)' }
+          : { value: '#6d28d9', badgeBg: '#7c3aed', badgeInk: '#ffffff', tint: 'rgba(124,58,237,.11)', tintDerive: 'rgba(124,58,237,.06)', ring: 'rgba(124,58,237,.55)', danger: '#dc2626', dangerBg: 'rgba(220,38,38,.10)' }
+        return { assumeView, assumeCells, assumeContra, assumeInk }
+      })
+      const { assumeView, assumeCells, assumeContra, assumeInk } = assumeInfo
+      const baseInfo = cacheGet('baseInfo', [model, theme, opts.candColors, opts.twoNets], () => {
+        const geo = geometry(model.clues !== null)
+        const { x0, y0 } = geo
+        const cellFills = new Array(81)
+        const cellInks = new Array(81)
+        for (let i = 0; i < 81; i += 1) {
+          cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
+          cellInks[i] = inkForFill(cellFills[i], theme)
+        }
+        // candidates: 3×3 digit table per cell; framed cells use a tighter box
+        const framed = new Set()
+        model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
+        const alsList = Array.isArray(model.als) ? model.als : []
+        const contradictionList = contradictionCellsForModel(model)
+        // Candidate colours = manual candColors + derived 双色 network overlay. Networks are
+        // recomputed from the CURRENT candidates (reactive), override manual colours inside
+        // the network, and keep everything outside untouched.
+        const baseCandColors = opts.candColors !== undefined ? opts.candColors : (model.candColors && typeof model.candColors === 'object' ? model.candColors : null)
+        const twoNetsInput = opts.twoNets !== undefined ? opts.twoNets : (model.twoNets !== undefined ? model.twoNets : null)
+        const twoResolved = twoNetsInput && typeof twoNetsInput === 'object' ? resolveTwoColorLayers(model, twoNetsInput, baseCandColors || {}) : null
+        const candColorMap = twoResolved ? twoResolved.colors : baseCandColors
+        const twoOwnerMap = twoResolved && Object.keys(twoResolved.owner).length > 0 ? twoResolved.owner : null
+        // Candidate cells in model.candidates (Map) order: one entry per empty cell with
+        // its candidate digits / position metrics, shared by the box/mask/glyph/hit layers.
+        const entries = []
+        model.candidates.forEach((digits, key) => {
+          if (model.values.has(key)) return
+          const pos = cellXY(key)
           if (!pos) return
-          const role = assumeCells[cell] === 'assume' ? 'assume' : 'derive'
-          overlay.push(h('path', {
-            key: 'assume-tint:' + cell, 'data-sb-assume-tint': role, 'data-sb-assume-cell': cell,
-            d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: role === 'assume' ? assumeInk.tint : assumeInk.tintDerive, stroke: 'none',
-          }))
+          const tight = framed.has(key)
+          const inset = tight ? 9 : 0
+          const box = CELL - 2 * inset
+          entries.push({ key, pos, digits, ink: cellInks[pos.r * 9 + pos.c], fill: cellFills[pos.r * 9 + pos.c], tight, inset, box, slotW: box / 3 })
         })
-      }
-      const cellFills = new Array(81)
-      const cellInks = new Array(81)
-      for (let i = 0; i < 81; i += 1) {
-        cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
-        cellInks[i] = inkForFill(cellFills[i], theme)
-      }
-      const hlRaw = Number(opts.highlightDigit)
-      const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
-      const hlXY = opts.highlightDigit === 'xy'
-      const hlXYCells = new Set()
-      const hlValueCells = []
-      // Highlight digit: tint every cell that contains it as a placed value or candidate.
-      // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
-      if (hlDigit) {
-        for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
-          const cell = cellKey(r, c)
-          const entry = model.values.get(cell)
-          const asValue = Boolean(entry && Number(entry.digit) === hlDigit)
-          const asCand = !entry && model.candidates.has(cell) && model.candidates.get(cell).indexOf(hlDigit) >= 0
-          if (!asValue && !asCand) continue
-          if (asValue) hlValueCells.push(cell)
-          overlay.push(h('path', {
-            key: 'hl:' + cell, 'data-sb-highlight': asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': cell, 'data-sb-highlight-digit': String(hlDigit),
-            d: 'M' + (x0 + c * CELL) + ' ' + (y0 + r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
+        const label = model.alt || model.title || '数独盘面 / Sudoku board'
+        return { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke: strongForTheme(model.borderColor, dark) }
+      })
+      const { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke } = baseInfo
+      const hlInfo = cacheGet('hl', [model, opts.highlightDigit], () => {
+        const hlRaw = Number(opts.highlightDigit)
+        const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
+        const hlXY = opts.highlightDigit === 'xy'
+        const hlXYCells = new Set()
+        const hlXYCellsOrder = []
+        const hlValueCells = []
+        const hlTintList = []
+        // Highlight digit: tint every cell that contains it as a placed value or candidate.
+        // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
+        if (hlDigit) {
+          for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
+            const cell = cellKey(r, c)
+            const valueEntry = model.values.get(cell)
+            const asValue = Boolean(valueEntry && Number(valueEntry.digit) === hlDigit)
+            const asCand = !valueEntry && model.candidates.has(cell) && model.candidates.get(cell).indexOf(hlDigit) >= 0
+            if (!asValue && !asCand) continue
+            if (asValue) hlValueCells.push(cell)
+            hlTintList.push({ cell, r, c, asValue })
+          }
+        }
+        // XY highlight: tint every unfilled cell whose current candidate count is exactly 2
+        // (bivalue / XY cells); its two candidate glyphs also use the accent colour.
+        if (hlXY) {
+          model.candidates.forEach((digits, key) => {
+            if (model.values.has(key) || !Array.isArray(digits) || digits.length !== 2) return
+            if (!cellXY(key)) return
+            hlXYCells.add(key)
+            hlXYCellsOrder.push(key)
+          })
+        }
+        return { hlDigit, hlXY, hlXYCells, hlXYCellsOrder, hlValueCells, hlTintList }
+      })
+      const { hlDigit, hlXY, hlXYCells, hlXYCellsOrder, hlValueCells, hlTintList } = hlInfo
+
+      const assumeTints = cacheGet('assumeTints', [model, assumeInfo], () => {
+        const out = []
+        if (assumeView && assumeView.active) {
+          Object.keys(assumeCells).forEach((cell) => {
+            const pos = cellXY(cell)
+            if (!pos) return
+            const role = assumeCells[cell] === 'assume' ? 'assume' : 'derive'
+            out.push(h('path', {
+              key: 'assume-tint:' + cell, 'data-sb-assume-tint': role, 'data-sb-assume-cell': cell,
+              d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
+              fill: role === 'assume' ? assumeInk.tint : assumeInk.tintDerive, stroke: 'none',
+            }))
+          })
+        }
+        return out
+      })
+      const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme], () => {
+        const out = []
+        for (let i = 0; i < hlTintList.length; i += 1) {
+          const item = hlTintList[i]
+          out.push(h('path', {
+            key: 'hl:' + item.cell, 'data-sb-highlight': item.asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': item.cell, 'data-sb-highlight-digit': String(hlDigit),
+            d: 'M' + (x0 + item.c * CELL) + ' ' + (y0 + item.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
             fill: theme.highlightFill, stroke: 'none',
           }))
         }
-      }
-      // XY highlight: tint every unfilled cell whose current candidate count is exactly 2
-      // (bivalue / XY cells); its two candidate glyphs also use the accent colour.
-      if (hlXY) {
-        model.candidates.forEach((digits, key) => {
-          if (model.values.has(key) || !Array.isArray(digits) || digits.length !== 2) return
+        for (let i = 0; i < hlXYCellsOrder.length; i += 1) {
+          const key = hlXYCellsOrder[i]
           const pos = cellXY(key)
-          if (!pos) return
-          hlXYCells.add(key)
-          overlay.push(h('path', {
+          if (!pos) continue
+          out.push(h('path', {
             key: 'hlxy:' + key, 'data-sb-highlight': 'xy', 'data-sb-highlight-cell': key, 'data-sb-highlight-xy': 'true',
             d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
             fill: theme.highlightFill, stroke: 'none',
           }))
-        })
-      }
-
-      // 双值格白底方框 is a candidate COLOUR ('white' in editor.candColors), applied by
-      // the 候选色 toolbar's 双值 action for bi-local candidates. Rendering is purely
-      // per-candidate: any candidate coloured 'white' gets a white background box behind
-      // its glyph (dark ink, readable in both themes); the cell itself is not filled.
-      // White boxes are independent of the 高亮 state (digit/XY) and persist with candColors.
-
+        }
+        return out
+      })
+      const cells = cacheGet('cells', [model, theme, interactive, opts.onSelectCell, opts.onCellPointerDown], () => {
+        const out = []
       // clickable cell fills
       for (let r = 0; r < 9; r += 1) {
         for (let c = 0; c < 9; c += 1) {
@@ -3506,22 +3923,25 @@ window.__ModuleLoader__.load({
             }
             props.style = { cursor: 'pointer' }
           }
-          cells.push(h('rect', props))
+          out.push(h('rect', props))
         }
       }
-
+        return out
+      })
+      const baseLayer = cacheGet('baseLayer', [model, theme, dark], () => {
+        const out = []
       // fine grid
       for (let i = 0; i <= 9; i += 1) {
-        overlay.push(h('line', { key: 'gv:' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: theme.grid, strokeWidth: 1 }))
-        overlay.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: theme.grid, strokeWidth: 1 }))
+        out.push(h('line', { key: 'gv:' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: theme.grid, strokeWidth: 1 }))
+        out.push(h('line', { key: 'gh:' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: theme.grid, strokeWidth: 1 }))
       }
 
       // classic Sudoku: fixed 3×3 box dividers (rendered, not editable region borders)
       if (model.variant === 'classic') {
         const boxStroke = theme.box || theme.outline
         for (const i of [3, 6]) {
-          overlay.push(h('line', { key: 'box:v:' + i, 'data-sb-box': 'v' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: boxStroke, strokeWidth: 2.2 }))
-          overlay.push(h('line', { key: 'box:h:' + i, 'data-sb-box': 'h' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: boxStroke, strokeWidth: 2.2 }))
+          out.push(h('line', { key: 'box:v:' + i, 'data-sb-box': 'v' + i, x1: x0 + i * CELL, y1: y0, x2: x0 + i * CELL, y2: y0 + GRID, stroke: boxStroke, strokeWidth: 2.2 }))
+          out.push(h('line', { key: 'box:h:' + i, 'data-sb-box': 'h' + i, x1: x0, y1: y0 + i * CELL, x2: x0 + GRID, y2: y0 + i * CELL, stroke: boxStroke, strokeWidth: 2.2 }))
         }
       }
 
@@ -3531,36 +3951,20 @@ window.__ModuleLoader__.load({
         const vertical = e.r1 === e.r2
         const a = vertical ? x0 + Math.max(e.c1, e.c2) * CELL : x0 + e.c1 * CELL
         const b = vertical ? y0 + e.r1 * CELL : y0 + Math.max(e.r1, e.r2) * CELL
-        overlay.push(h('line', { key: 'border:' + key, 'data-sb-border': key, x1: a, y1: b, x2: vertical ? a : x0 + (e.c1 + 1) * CELL, y2: vertical ? y0 + (e.r1 + 1) * CELL : b, stroke: borderStroke, strokeWidth: 4.6, strokeLinecap: 'round' }))
+        out.push(h('line', { key: 'border:' + key, 'data-sb-border': key, x1: a, y1: b, x2: vertical ? a : x0 + (e.c1 + 1) * CELL, y2: vertical ? y0 + (e.r1 + 1) * CELL : b, stroke: borderStroke, strokeWidth: 4.6, strokeLinecap: 'round' }))
       })
 
       // frames around cell groups
       model.frames.forEach((f, index) => {
-        overlay.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: strongForTheme(f.color, dark), strokeWidth: 3.2 }))
+        out.push(h('rect', { key: 'frame:' + index, x: x0 + f.minC * CELL + f.inset, y: y0 + f.minR * CELL + f.inset, width: (f.maxC - f.minC + 1) * CELL - 2 * f.inset, height: (f.maxR - f.minR + 1) * CELL - 2 * f.inset, rx: 10, fill: 'none', stroke: strongForTheme(f.color, dark), strokeWidth: 3.2 }))
       })
-
-      // candidates: 3×3 digit table per cell; framed cells use a tighter box
-      const framed = new Set()
-      model.frames.forEach((f) => { for (let r = f.minR; r <= f.maxR; r += 1) for (let c = f.minC; c <= f.maxC; c += 1) framed.add(cellKey(r, c)) })
-
-      // ALS XY-Wing notation (`als`) — background part: group cell tint, rounded outline
-      // and big translucent A/B/C watermark. Drawn before candidate boxes/chains/digits so
-      // the numbers stay readable on top; pure annotation (no cell fill / state hash change).
-      const alsList = Array.isArray(model.als) ? model.als : []
-      const alsCandPoint = (cell, digit) => {
-        const pos = cellXY(cell)
-        if (!pos) return null
-        const tight = framed.has(cell)
-        const inset = tight ? 9 : 0
-        const box = CELL - 2 * inset
-        const d = Number(digit)
-        return { x: x0 + pos.c * CELL + inset + (((d - 1) % 3) + 0.5) * (box / 3), y: y0 + pos.r * CELL + inset + (Math.floor((d - 1) / 3) + 0.5) * (box / 3) }
-      }
-      const alsRoundRect = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + r + 'h' + (-(w - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + (-r) + ' ' + (-r) + 'v' + (-(h - 2 * r)) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) + 'Z'
-      // Visibility layers (ALS 标记开关): undefined -> all visible, so pure renderBoardSvg callers/tests keep the full notation.
-      const alsLayers = normalizeAlsLayers(opts.alsLayers)
-      const alsGroupOn = (gid) => alsLayers[gid] !== false
-      const alsRoleOn = (key) => alsLayers[key] !== false
+        return out
+      })
+      const alsBg = cacheGet('alsBg', [model, theme, opts.alsLayers, opts.alsDraft, dark], () => {
+        const out = []
+        // Visibility layers (ALS 标记开关): undefined -> all visible, so pure renderBoardSvg callers/tests keep the full notation.
+        const alsLayers = normalizeAlsLayers(opts.alsLayers)
+        const alsGroupOn = (gid) => alsLayers[gid] !== false
       alsList.forEach((notation, ai) => {
         if (!notation || !notation.groups) return
         for (const gid of ALS_GROUP_IDS) {
@@ -3573,12 +3977,12 @@ window.__ModuleLoader__.load({
             if (!pos) continue
             const gx = x0 + pos.c * CELL
             const gy = y0 + pos.r * CELL
-            overlay.push(h('path', {
+            out.push(h('path', {
               key: 'als:cell:' + ai + ':' + cell, 'data-sb-als-group': gid, 'data-sb-als-cell': cell, 'data-sb-als-notation': String(ai),
               d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
               fill: color, fillOpacity: dark ? 0.17 : 0.11, stroke: color, strokeWidth: 2.4, strokeLinejoin: 'round',
             }))
-            overlay.push(h('text', {
+            out.push(h('text', {
               key: 'als:letter:' + ai + ':' + cell, 'data-sb-als-group-label': gid, 'data-sb-als-cell': cell, 'data-sb-als-notation': String(ai),
               x: gx + CELL / 2, y: gy + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 32, fontWeight: 900,
               fill: color, opacity: dark ? 0.30 : 0.22, style: { pointerEvents: 'none', userSelect: 'none' },
@@ -3602,12 +4006,12 @@ window.__ModuleLoader__.load({
             if (!pos) continue
             const gx = x0 + pos.c * CELL
             const gy = y0 + pos.r * CELL
-            overlay.push(h('path', {
+            out.push(h('path', {
               key: 'alsdraft:cell:' + gid + ':' + cell, 'data-sb-als-draft-group': gid, 'data-sb-als-draft-cell': cell, 'data-sb-als-draft-valid': valid ? 'true' : 'false',
               d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
               fill: color, fillOpacity: valid ? (dark ? 0.17 : 0.11) : (dark ? 0.08 : 0.05), stroke: color, strokeWidth: 2.4, strokeLinejoin: 'round', strokeDasharray: valid ? undefined : '5 3',
             }))
-            overlay.push(h('text', {
+            out.push(h('text', {
               key: 'alsdraft:letter:' + gid + ':' + cell, 'data-sb-als-draft-label': gid, 'data-sb-als-draft-cell': cell,
               x: gx + CELL / 2, y: gy + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 32, fontWeight: 900,
               fill: color, opacity: valid ? (dark ? 0.30 : 0.22) : (dark ? 0.16 : 0.12), style: { pointerEvents: 'none', userSelect: 'none' },
@@ -3615,121 +4019,12 @@ window.__ModuleLoader__.load({
           }
         }
       }
-      // Candidate colours = manual candColors + derived 双色 network overlay. Networks are
-      // recomputed from the CURRENT candidates for every render (reactive), override
-      // manual colours inside the network, and keep everything outside untouched.
-      const baseCandColors = opts.candColors !== undefined ? opts.candColors : (model.candColors && typeof model.candColors === 'object' ? model.candColors : null)
-      const twoNetsInput = opts.twoNets !== undefined ? opts.twoNets : (model.twoNets !== undefined ? model.twoNets : null)
-      const twoResolved = twoNetsInput && typeof twoNetsInput === 'object' ? resolveTwoColorLayers(model, twoNetsInput, baseCandColors || {}) : null
-      const candColorMap = twoResolved ? twoResolved.colors : baseCandColors
-      const twoOwnerMap = twoResolved && Object.keys(twoResolved.owner).length > 0 ? twoResolved.owner : null
-      const candHit = typeof opts.onSelectCandidate === 'function' ? opts.onSelectCandidate : null
-      // Candidate boxes (background colours / 双值 white), fake background masks and
-      // glyphs+hit targets are collected separately: boxes draw first, then the chain layer,
-      // then the masks (opaque cell-background/box-fill plates that cut chains around each
-      // candidate digit), then placed digits, then candidate glyphs/hit targets.
-      const candBoxLayer = []
-      const candMaskLayer = []
-      const candGlyphLayer = []
-      model.candidates.forEach((digits, key) => {
-        if (model.values.has(key)) return
-        const pos = cellXY(key)
-        if (!pos) return
-        const ink = cellInks[pos.r * 9 + pos.c]
-        const tight = framed.has(key)
-        const inset = tight ? 9 : 0
-        const box = CELL - 2 * inset
-        const slotW = box / 3
-        digits.forEach((digit) => {
-          const sr = Math.floor((digit - 1) / 3)
-          const sc = (digit - 1) % 3
-          const cx = x0 + pos.c * CELL + inset + (sc + 0.5) * slotW
-          const cy = y0 + pos.r * CELL + inset + (sr + 0.5) * slotW
-          const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
-          const whiteColor = colorName === 'white'
-          const twoNetId = twoOwnerMap ? (twoOwnerMap[key + ':' + digit] || '') : ''
-          // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
-          // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
-          // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
-          const boxHex = colorName ? (whiteColor ? '#ffffff' : (SOFT[colorName] || null)) : null
-          const boxed = Boolean(boxHex)
-          const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
-          const hlMatch = hlDigit === digit || hlXYCells.has(key)
-        // Whether the CELL carries a highlight tint behind this candidate (digit highlight:
-        // the cell contains the highlighted digit; XY: exactly-2-candidate cell).
-        const cellTinted = hlXYCells.has(key) || (hlDigit > 0 && digits.indexOf(hlDigit) >= 0)
-          const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
-          const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
-          const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
-          // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
-          // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
-          // border on the box (white box + highlight: dark accent glyph as before).
-          const fill = boxed
-            ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : (dark ? '#f8fafc' : '#16202c'))
-            : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : ink.candidate
-          const textProps = { key: 'cand:' + key + ':' + digit, 'data-sb-candidate': key + ':' + digit, x: cx, y: cy, textAnchor: 'middle', dominantBaseline: 'central', fontSize: tight ? 13.5 : 16, fontWeight: hlMatch || boxed || colored ? 800 : 700, fill }
-          if (colorName) { textProps['data-sb-cand-color'] = colorName }
-          if (twoNetId) { textProps['data-sb-two-net'] = twoNetId; textProps['data-sb-two-color'] = colorName }
-          if (boxed) {
-            // Small rounded background-colour box behind this candidate digit.
-            const boxSize = Math.max(13, Math.min(slotW - 1.5, 22))
-            if (whiteColor) textProps['data-sb-bilocal'] = key + ':' + digit
-            const rectProps = {
-              key: 'candbox:' + key + ':' + digit, 'data-sb-cand-box': key + ':' + digit, 'data-sb-cand-box-color': colorName,
-              x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
-              rx: Math.min(5, boxSize * 0.27), fill: boxFill, stroke: boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
-            }
-            if (whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
-            if (twoNetId) { rectProps['data-sb-two-net'] = twoNetId; rectProps['data-sb-two-color'] = colorName }
-            candBoxLayer.push(h('rect', rectProps))
-            // Fake background plate over the chain layer, matching the real box fill (inset
-            // so the box border stays visible): chains never run through the candidate box.
-            const maskInset = 1
-            const maskSize = boxSize - 2 * maskInset
-            candMaskLayer.push(h('path', {
-              key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'box',
-              d: alsRoundRect(cx - maskSize / 2, cy - maskSize / 2, maskSize, maskSize, Math.min(4, maskSize * 0.25)),
-              fill: boxFill, stroke: 'none', style: { pointerEvents: 'none' },
-            }))
-          } else {
-            // Unboxed candidate: a small FAKE background square (not a candidate colour, not
-            // saved) filled with the cell's own background (+ highlight tint when tinted).
-            // It sits above chain lines and below the glyph, so chains are cut around every
-            // candidate number instead of touching/covering it.
-            const fakeSize = Math.max(13, Math.min(slotW - 4, 16))
-            const fakeD = alsRoundRect(cx - fakeSize / 2, cy - fakeSize / 2, fakeSize, fakeSize, 4)
-            candMaskLayer.push(h('path', {
-              key: 'candmask:' + key + ':' + digit, 'data-sb-cand-mask': key + ':' + digit, 'data-sb-cand-mask-kind': 'cell',
-              d: fakeD, fill: cellFills[pos.r * 9 + pos.c], stroke: 'none', style: { pointerEvents: 'none' },
-            }))
-            if (cellTinted) {
-              candMaskLayer.push(h('path', {
-                key: 'candmaskshade:' + key + ':' + digit, 'data-sb-cand-mask-shade': key + ':' + digit,
-                d: fakeD, fill: theme.highlightFill, stroke: 'none', style: { pointerEvents: 'none' },
-              }))
-            }
-          }
-          candGlyphLayer.push(h('text', textProps, String(digit)))
-          if (candHit) {
-            // Full 1/3-cell quadrant per candidate: maximal touch target without overlap (one slot each).
-            const hit = Math.max(8, slotW)
-            candGlyphLayer.push(h('rect', {
-              key: 'candhit:' + key + ':' + digit, 'data-sb-candidate-hit': key + ':' + digit, 'data-sb-candidate-hit-cell': key, 'data-sb-candidate-hit-digit': String(digit),
-              x: cx - hit / 2, y: cy - hit / 2, width: hit, height: hit, rx: 5,
-              fill: 'transparent', stroke: 'none', pointerEvents: 'all', style: { cursor: 'pointer' },
-              onClick: (event) => { if (event && typeof event.stopPropagation === 'function') event.stopPropagation(); candHit(key, digit, event) },
-            }))
-          }
-        })
+        return out
       })
-
-      // Z-order inside cells: candidate background boxes → chain lines + endpoint dots →
-      // candidate fake masks (cell-bg / box-fill plates, cutting chains around every digit)
-      // → placed digits (and assume badges) → candidate glyphs + hit targets → ALS foreground
-      // → source ring → XY ring / selection / outline. Chains stay visible on candidate
-      // boxes, but never touch or cover a candidate number.
-      overlay.push(...candBoxLayer)
-
+      const candBoxes = cacheGet('candBoxes', [baseInfo, hlInfo, theme, dark], () => buildBoardCandidateBoxes(entries, hlInfo, baseInfo, theme, dark))
+      const linkParts = cacheGet('links', [model, theme, opts.links, opts.linkSource, opts.linkGroupDraft, baseInfo, dark], () => {
+        const groupOverlay = []
+        const sourceRing = []
       // Candidate links: strong = solid blue thick; weak = dashed orange. Endpoints can be
       // same-digit peers/conjugates in different cells, or two different digits in one cell.
       // Lines + endpoint dots go into `linkLayer` AFTER the candidate background boxes and
@@ -4002,9 +4297,74 @@ window.__ModuleLoader__.load({
           linkLayer.push(h('circle', { key: 'linkdot:' + linkIndex + ':' + pointIndex, 'data-sb-link-dot': linkKey, cx: pt[0].toFixed(2), cy: pt[1].toFixed(2), r: 3.4, fill: stroke, stroke: theme.boardBg, strokeWidth: 1.2 }))
         })
       })
-      overlay.push(...linkLayer)
-      overlay.push(...candMaskLayer)
-
+      // Grouped endpoint overlays (above digits, pointer-events none so candidate taps
+      // still work): teal ring around every member candidate + a `组N` badge at the
+      // group's top-right; a pending grouped source gets an accent frame around the group.
+      linkGroupVisuals.forEach((gv) => {
+        gv.memberPts.forEach((pt, memberIndex) => {
+          groupOverlay.push(h('circle', {
+            key: 'linkgroupring:' + gv.id + ':' + memberIndex, 'data-sb-link-group-member': gv.members[memberIndex] || '', 'data-sb-link-group-id': gv.id, 'data-sb-link-group-role': gv.role,
+            cx: pt.x.toFixed(2), cy: pt.y.toFixed(2), r: 9.2, fill: 'none', stroke: linkGroupColor, strokeWidth: 1.9, pointerEvents: 'none',
+          }))
+        })
+        const badgeText = '组' + String(gv.cells.length)
+        const badgeW = Math.max(20, 8 + badgeText.length * 7)
+        const badgeX = Math.max(x0 + 2, Math.min(x0 + GRID - badgeW - 2, gv.x + gv.w - badgeW))
+        const badgeY = Math.max(y0 + 2, gv.y - 9)
+        groupOverlay.push(h('path', {
+          key: 'linkgroupbadge:' + gv.id, 'data-sb-link-group-badge': gv.id, 'data-sb-link-group-role': gv.role,
+          d: alsRoundRect(badgeX, badgeY, badgeW, 14, 6), fill: linkGroupColor, stroke: theme.boardBg, strokeWidth: 1, pointerEvents: 'none',
+        }))
+        groupOverlay.push(h('text', {
+          key: 'linkgroupbadgetext:' + gv.id, 'data-sb-link-group-badge-text': badgeText,
+          x: badgeX + badgeW / 2, y: badgeY + 7.4, textAnchor: 'middle', dominantBaseline: 'central',
+          fontSize: 8.6, fontWeight: 850, fill: dark ? '#0b1f1c' : '#ffffff', pointerEvents: 'none', style: { pointerEvents: 'none', userSelect: 'none' },
+        }, badgeText))
+        if (gv.role === 'source') {
+          groupOverlay.push(h('path', {
+            key: 'linkgroupsource:' + gv.id, 'data-sb-link-source': 'group:' + gv.id, 'data-sb-link-source-group': 'true',
+            d: alsRoundRect(gv.x - 2.5, gv.y - 2.5, gv.w + 5, gv.h + 5, 12), fill: 'none', stroke: theme.accent, strokeWidth: 2.6, pointerEvents: 'none',
+          }))
+        }
+      })
+      // Link source marker: ring around the candidate waiting for its partner.
+      const lsrc = opts.linkSource
+      if (lsrc && typeof lsrc === 'object' && !isGroupLinkEndpoint(lsrc) && cellFromKey(lsrc.cell) && Number.isInteger(Number(lsrc.digit)) && Number(lsrc.digit) >= 1 && Number(lsrc.digit) <= 9) {
+        const sDigit = Number(lsrc.digit)
+        const sPoint = candPoint(lsrc.cell, sDigit)
+        if (sPoint && model.candidates.has(lsrc.cell) && model.candidates.get(lsrc.cell).includes(sDigit)) {
+          // Source ring stays above the candidate/ALS layers: a thin hollow frame AROUND
+          // the chosen digit (never a fill), visible even on boxed candidates.
+          groupOverlay.push(h('circle', { key: 'linksrc', 'data-sb-link-source': lsrc.cell + ':' + String(sDigit), cx: sPoint.x.toFixed(2), cy: sPoint.y.toFixed(2), r: 8.6, fill: 'none', stroke: theme.accent, strokeWidth: 2.4 }))
+        }
+      }
+        return { layer: linkLayer, groupOverlay, sourceRing }
+      })
+      const candHit = typeof opts.onSelectCandidate === 'function' ? opts.onSelectCandidate : null
+      const hitOff = cacheGet('hitEnabled', [candHit], () => candHit)
+      const maskOut = []
+      const glyphCells = []
+      const hitCells = []
+      for (let e = 0; e < entries.length; e += 1) {
+        const entry = entries[e]
+        const hlXYCell = hlXYCells.has(entry.key)
+        const hlMask = hlDigit && entry.digits.indexOf(hlDigit) >= 0 ? (1 << hlDigit) : 0
+        const cellDeps = [entry, baseInfo, hlMask, hlXYCell, theme, dark]
+        maskOut.push(...cacheGet('candMask:' + entry.key, cellDeps, () => buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell, theme, dark)))
+        glyphCells.push(cacheGet('candGlyph:' + entry.key, cellDeps, () => buildBoardCandidateGlyphCell(entry, baseInfo, hlMask, hlXYCell, theme, dark)))
+        if (hitOff) hitCells.push(cacheGet('candHit:' + entry.key, [entry, x0, y0, hitOff], () => buildBoardCandidateHitCell(entry, hitOff, x0, y0)))
+      }
+      const candOut = []
+      for (let e = 0; e < entries.length; e += 1) {
+        const gs = glyphCells[e]
+        const hs = hitCells[e]
+        for (let d = 0; d < gs.length; d += 1) {
+          candOut.push(gs[d])
+          if (hs) candOut.push(hs[d])
+        }
+      }
+      const placedDigits = cacheGet('placedDigits', [model, theme, assumeInfo], () => {
+        const out = []
       // placed digits
       const dim = { textAnchor: 'middle', dominantBaseline: 'central' }
       const assumeValueCells = []
@@ -4016,10 +4376,10 @@ window.__ModuleLoader__.load({
         const assumeRole = !entry.isGiven && assumeView && assumeView.active ? (assumeCells[key] || '') : ''
         if (assumeRole) {
           assumeValueCells.push({ key, pos, role: assumeRole })
-          overlay.push(h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-assume': assumeRole, 'data-sb-assume-cell': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: assumeInk.value, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit)))
+          out.push(h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-assume': assumeRole, 'data-sb-assume-cell': key, x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: assumeInk.value, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit)))
           return
         }
-        overlay.push(entry.isGiven
+        out.push(entry.isGiven
           ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, 'data-sb-given': '', x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.digit }, dim), String(entry.digit))
           : userEntry
             ? h('text', Object.assign({ key: 'value:' + key, 'data-sb-value': key, ...(entry.isNew ? { 'data-sb-new': '' } : { 'data-sb-user': '' }), x: cellX(geo, pos.c), y: cellY(geo, pos.r), fontSize: 38, fontWeight: 800, fill: ink.accent, stroke: ink.newStroke, strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round' }, dim), String(entry.digit))
@@ -4029,14 +4389,17 @@ window.__ModuleLoader__.load({
       assumeValueCells.forEach(({ key, pos, role }) => {
         const bx = x0 + pos.c * CELL + CELL - 21
         const by = y0 + pos.r * CELL + 4
-        overlay.push(h('rect', { key: 'assume-badge-bg:' + key, 'data-sb-assume-badge-bg': role, x: bx, y: by, width: 17, height: 15, rx: 4.5, fill: assumeInk.badgeBg, stroke: 'none', opacity: role === 'assume' ? 1 : 0.82 }))
-        overlay.push(h('text', { key: 'assume-badge:' + key, 'data-sb-assume-badge': role, 'data-sb-assume-cell': key, x: bx + 8.5, y: by + 8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 9.5, fontWeight: 800, fill: assumeInk.badgeInk, style: { pointerEvents: 'none', userSelect: 'none' } }, role === 'assume' ? '假' : '推'))
+        out.push(h('rect', { key: 'assume-badge-bg:' + key, 'data-sb-assume-badge-bg': role, x: bx, y: by, width: 17, height: 15, rx: 4.5, fill: assumeInk.badgeBg, stroke: 'none', opacity: role === 'assume' ? 1 : 0.82 }))
+        out.push(h('text', { key: 'assume-badge:' + key, 'data-sb-assume-badge': role, 'data-sb-assume-cell': key, x: bx + 8.5, y: by + 8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 9.5, fontWeight: 800, fill: assumeInk.badgeInk, style: { pointerEvents: 'none', userSelect: 'none' } }, role === 'assume' ? '假' : '推'))
       })
-
-      overlay.push(...candGlyphLayer)
-
-      // ALS XY-Wing notation (`als`) — foreground part: RC candidate boxes + X/Y tags,
-      // Z candidate boxes + Z tags, target cell frame, and struck (or ghost) target digits.
+        return out
+      })
+      const alsFg = cacheGet('alsFg', [model, theme, opts.alsLayers, dark], () => {
+        const out = []
+        const alsLayers = normalizeAlsLayers(opts.alsLayers)
+        const alsGroupOn = (gid) => alsLayers[gid] !== false
+        const alsRoleOn = (key) => alsLayers[key] !== false
+        const alsCandPoint = (cell, digit) => boardCandPoint(x0, y0, framed, cell, digit)
       alsList.forEach((notation, ai) => {
         if (!notation || !notation.groups) return
         const groups = notation.groups
@@ -4052,16 +4415,16 @@ window.__ModuleLoader__.load({
               const pt = alsCandPoint(cell, rc.digit)
               if (!pt) continue
               const cand = cell + ':' + String(rc.digit)
-              overlay.push(h('path', {
+              out.push(h('path', {
                 key: 'als:rc:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc': rc.id, 'data-sb-als-rc-candidate': cand, 'data-sb-als-rc-group': gid, 'data-sb-als-notation': String(ai),
                 d: alsRoundRect(pt.x - 11, pt.y - 11, 22, 22, 6), fill: rcColor, fillOpacity: dark ? 0.22 : 0.16, stroke: rcColor, strokeWidth: 2.3, strokeLinejoin: 'round',
               }))
               // solid gold X/Y badge overlapping the box's top-right corner: legible at card + sidebar sizes
-              overlay.push(h('path', {
+              out.push(h('path', {
                 key: 'als:rcbadge:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag': rc.id, 'data-sb-als-rc-candidate': cand, 'data-sb-als-notation': String(ai),
                 d: alsRoundRect(pt.x + 3.4, pt.y - 14.6, 11.6, 11.6, 3.6), fill: rcColor, stroke: theme.boardBg || '#ffffff', strokeWidth: 1.2,
               }))
-              overlay.push(h('text', {
+              out.push(h('text', {
                 key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
               }, rc.id))
             }
@@ -4080,7 +4443,7 @@ window.__ModuleLoader__.load({
               const pt = alsCandPoint(cell, digit)
               if (!pt) continue
               const cand = cell + ':' + String(digit)
-              overlay.push(h('path', {
+              out.push(h('path', {
                 key: 'als:z:' + ai + ':' + cand, 'data-sb-als-z': String(digit), 'data-sb-als-z-candidate': cand, 'data-sb-als-z-group': gid, 'data-sb-als-notation': String(ai),
                 d: alsRoundRect(pt.x - 10, pt.y - 10, 20, 20, 5.2), fill: zColor, fillOpacity: dark ? 0.24 : 0.13, stroke: zColor, strokeWidth: 2.2, strokeLinejoin: 'round',
               }))
@@ -4094,7 +4457,7 @@ window.__ModuleLoader__.load({
           if (!pos) continue
           const gx = x0 + pos.c * CELL
           const gy = y0 + pos.r * CELL
-          overlay.push(h('path', {
+          out.push(h('path', {
             key: 'als:target:' + ai + ':' + target.cell, 'data-sb-als-target': target.cell, 'data-sb-als-notation': String(ai),
             d: alsRoundRect(gx + 2, gy + 2, CELL - 4, CELL - 4, 8), fill: targetColor, fillOpacity: dark ? 0.14 : 0.07, stroke: targetColor, strokeWidth: 3, strokeLinejoin: 'round',
           }))
@@ -4104,79 +4467,39 @@ window.__ModuleLoader__.load({
             const list = model.candidates.get(target.cell) || []
             const present = list.includes(digit)
             const outerKey = 'als:targetdigit:' + ai + ':' + target.cell + ':' + digit
-            overlay.push(h('path', {
+            out.push(h('path', {
               key: outerKey, 'data-sb-als-target-digit': String(digit), 'data-sb-als-target-state': present ? 'present' : 'ghost', 'data-sb-als-target-cell': target.cell, 'data-sb-als-notation': String(ai),
               d: alsRoundRect(pt.x - 10, pt.y - 10, 20, 20, 5.2),
               fill: targetColor, fillOpacity: present ? (dark ? 0.30 : 0.22) : (dark ? 0.10 : 0.06), stroke: targetColor, strokeWidth: present ? 2.6 : 2.1,
               strokeDasharray: present ? undefined : '3.5 2.5', strokeLinejoin: 'round',
             }))
             if (present) {
-              overlay.push(h('text', {
+              out.push(h('text', {
                 key: 'als:targetglyph:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-glyph': String(digit), x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central',
                 fontSize: 16, fontWeight: 900, fill: targetColor, style: { pointerEvents: 'none', userSelect: 'none' },
               }, String(digit)))
             } else {
-              overlay.push(h('text', {
+              out.push(h('text', {
                 key: 'als:targetghost:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-ghost': String(digit), x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central',
                 fontSize: 15, fontWeight: 800, fill: targetColor, opacity: dark ? 0.78 : 0.68, style: { pointerEvents: 'none', userSelect: 'none' },
               }, String(digit)))
             }
-            overlay.push(h('line', {
+            out.push(h('line', {
               key: 'als:targetstrike:' + ai + ':' + target.cell + ':' + digit, 'data-sb-als-target-strike': target.cell + ':' + digit,
               x1: pt.x - 5.8, y1: pt.y - 5.8, x2: pt.x + 5.8, y2: pt.y + 5.8, stroke: targetColor, strokeWidth: present ? 2.6 : 2.2, strokeLinecap: 'round', opacity: present ? 0.95 : 0.72,
             }))
           }
         }
       })
-
-      // Grouped endpoint overlays (above digits, pointer-events none so candidate taps
-      // still work): teal ring around every member candidate + a `组N` badge at the
-      // group's top-right; a pending grouped source gets an accent frame around the group.
-      linkGroupVisuals.forEach((gv) => {
-        gv.memberPts.forEach((pt, memberIndex) => {
-          overlay.push(h('circle', {
-            key: 'linkgroupring:' + gv.id + ':' + memberIndex, 'data-sb-link-group-member': gv.members[memberIndex] || '', 'data-sb-link-group-id': gv.id, 'data-sb-link-group-role': gv.role,
-            cx: pt.x.toFixed(2), cy: pt.y.toFixed(2), r: 9.2, fill: 'none', stroke: linkGroupColor, strokeWidth: 1.9, pointerEvents: 'none',
-          }))
-        })
-        const badgeText = '组' + String(gv.cells.length)
-        const badgeW = Math.max(20, 8 + badgeText.length * 7)
-        const badgeX = Math.max(x0 + 2, Math.min(x0 + GRID - badgeW - 2, gv.x + gv.w - badgeW))
-        const badgeY = Math.max(y0 + 2, gv.y - 9)
-        overlay.push(h('path', {
-          key: 'linkgroupbadge:' + gv.id, 'data-sb-link-group-badge': gv.id, 'data-sb-link-group-role': gv.role,
-          d: alsRoundRect(badgeX, badgeY, badgeW, 14, 6), fill: linkGroupColor, stroke: theme.boardBg, strokeWidth: 1, pointerEvents: 'none',
-        }))
-        overlay.push(h('text', {
-          key: 'linkgroupbadgetext:' + gv.id, 'data-sb-link-group-badge-text': badgeText,
-          x: badgeX + badgeW / 2, y: badgeY + 7.4, textAnchor: 'middle', dominantBaseline: 'central',
-          fontSize: 8.6, fontWeight: 850, fill: dark ? '#0b1f1c' : '#ffffff', pointerEvents: 'none', style: { pointerEvents: 'none', userSelect: 'none' },
-        }, badgeText))
-        if (gv.role === 'source') {
-          overlay.push(h('path', {
-            key: 'linkgroupsource:' + gv.id, 'data-sb-link-source': 'group:' + gv.id, 'data-sb-link-source-group': 'true',
-            d: alsRoundRect(gv.x - 2.5, gv.y - 2.5, gv.w + 5, gv.h + 5, 12), fill: 'none', stroke: theme.accent, strokeWidth: 2.6, pointerEvents: 'none',
-          }))
-        }
+        return out
       })
-
-      // Link source marker: ring around the candidate waiting for its partner.
-      const lsrc = opts.linkSource
-      if (lsrc && typeof lsrc === 'object' && !isGroupLinkEndpoint(lsrc) && cellFromKey(lsrc.cell) && Number.isInteger(Number(lsrc.digit)) && Number(lsrc.digit) >= 1 && Number(lsrc.digit) <= 9) {
-        const sDigit = Number(lsrc.digit)
-        const sPoint = candPoint(lsrc.cell, sDigit)
-        if (sPoint && model.candidates.has(lsrc.cell) && model.candidates.get(lsrc.cell).includes(sDigit)) {
-          // Source ring stays above the candidate/ALS layers: a thin hollow frame AROUND
-          // the chosen digit (never a fill), visible even on boxed candidates.
-          overlay.push(h('circle', { key: 'linksrc', 'data-sb-link-source': lsrc.cell + ':' + String(sDigit), cx: sPoint.x.toFixed(2), cy: sPoint.y.toFixed(2), r: 8.6, fill: 'none', stroke: theme.accent, strokeWidth: 2.4 }))
-        }
-      }
-
+      const rings = cacheGet('rings', [model, hlInfo, theme, dark], () => {
+        const out = []
       // XY cells also get the crisp accent ring so the bivalue pattern stands out.
       hlXYCells.forEach((cell) => {
         const pos = cellXY(cell)
         if (!pos) return
-        overlay.push(h('path', {
+        out.push(h('path', {
           key: 'hlxyring:' + cell, 'data-sb-highlight-ring': cell, 'data-sb-highlight-xy': 'true',
           d: 'M' + (x0 + pos.c * CELL + 2) + ' ' + (y0 + pos.r * CELL + 2) + 'h' + (CELL - 4) + 'v' + (CELL - 4) + 'h' + (-(CELL - 4)) + 'Z',
           fill: 'none', stroke: theme.accent, strokeWidth: 2.8, strokeLinejoin: 'round',
@@ -4187,13 +4510,16 @@ window.__ModuleLoader__.load({
       hlValueCells.forEach((cell) => {
         const pos = cellXY(cell)
         if (!pos) return
-        overlay.push(h('path', {
+        out.push(h('path', {
           key: 'hlring:' + cell, 'data-sb-highlight-ring': cell, 'data-sb-highlight-digit': String(hlDigit),
           d: 'M' + (x0 + pos.c * CELL + 2) + ' ' + (y0 + pos.r * CELL + 2) + 'h' + (CELL - 4) + 'v' + (CELL - 4) + 'h' + (-(CELL - 4)) + 'Z',
           fill: 'none', stroke: theme.accent, strokeWidth: 2.8, strokeLinejoin: 'round',
         }))
       })
-
+        return out
+      })
+      const assumeContraOut = cacheGet('assumeContra', [model, assumeInfo, theme, dark], () => {
+        const out = []
       // 假设矛盾: red rings on the conflicting cells (duplicate pair / empty-candidate cell /
       // the empty cells of a unit that has no place for a digit). Dashed for unit-level 无处放.
       if (assumeContra && Array.isArray(assumeContra.cells)) {
@@ -4201,18 +4527,17 @@ window.__ModuleLoader__.load({
           const pos = cellXY(cell)
           if (!pos) return
           const dashed = assumeContra.kind === 'no-place'
-          overlay.push(h('rect', {
+          out.push(h('rect', {
             key: 'assume-contra:' + cell + ':' + String(ci), 'data-sb-assume-contradiction': assumeContra.kind || 'true', 'data-sb-assume-contradiction-cell': cell,
             x: x0 + pos.c * CELL + 2.5, y: y0 + pos.r * CELL + 2.5, width: CELL - 5, height: CELL - 5, rx: 8,
             fill: dashed ? 'none' : assumeInk.dangerBg, stroke: assumeInk.danger, strokeWidth: 3.2, strokeDasharray: dashed ? '6 4' : undefined,
           }))
         })
       }
-
-      // 无候选 / 无合法候选矛盾格: auto red marking (derived view only; classic; not saved,
-      // not in stateId/edited). Pure red frame + soft red fill; no text label — the red
-      // speaks for itself (user: “UI 能 speak for itself”).
-      const contradictionList = contradictionCellsForModel(model)
+        return out
+      })
+      const contradictionsOut = cacheGet('contradictions', [model, baseInfo, theme, dark], () => {
+        const out = []
       if (contradictionList.length) {
         const danger = dark ? '#f87171' : '#dc2626'
         const dangerBg = dark ? 'rgba(248,113,113,.22)' : 'rgba(220,38,38,.16)'
@@ -4221,35 +4546,60 @@ window.__ModuleLoader__.load({
           if (!pos) return
           const gx = x0 + pos.c * CELL
           const gy = y0 + pos.r * CELL
-          overlay.push(h('path', {
+          out.push(h('path', {
             key: 'contradiction:' + item.cell, 'data-sb-contradiction': item.kind, 'data-sb-contradiction-cell': item.cell,
             d: alsRoundRect(gx + 2.4, gy + 2.4, CELL - 4.8, CELL - 4.8, 8),
             fill: dangerBg, stroke: danger, strokeWidth: 3.2, strokeLinejoin: 'round',
           }))
         })
       }
-
-      renderClues(model, geo, overlay, theme)
-      overlay.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
-
-      // selected cell(s): the last cell is primary (no fill); extras get a light accent fill
+        return out
+      })
+      const cluesOutline = cacheGet('cluesOutline', [model, theme], () => {
+        const out = []
+      renderClues(model, geo, out, theme)
+      out.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
+        return out
+      })
       const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      const selection = cacheGet('selection', [model, theme, selectedList], () => {
+        const out = []
       selectedList.forEach((cell, i) => {
         const idx = cellIndexOf(cell)
         if (idx < 0) return
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        overlay.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : theme.selectionFill, stroke: theme.accent, strokeWidth: 3.2 }))
+        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : theme.selectionFill, stroke: theme.accent, strokeWidth: 3.2 }))
       })
-
-      const label = model.alt || model.title || '数独盘面 / Sudoku board'
+        return out
+      })
+      const overlay = [
+        ...assumeTints,
+        ...highlightTints,
+        ...baseLayer,
+        ...alsBg,
+        ...candBoxes,
+        ...linkParts.layer,
+        ...maskOut,
+        ...placedDigits,
+        ...candOut,
+        ...alsFg,
+        ...linkParts.groupOverlay,
+        ...linkParts.sourceRing,
+        ...rings,
+        ...assumeContraOut,
+        ...contradictionsOut,
+        ...cluesOutline,
+        ...selection,
+      ]
       return h('svg', {
         viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
         preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
         style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: opts.touchAction || 'manipulation' },
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
+
 
     function renderLegendItem(item, index, theme) {
       const t = theme || LIGHT_THEME
@@ -4880,34 +5230,171 @@ window.__ModuleLoader__.load({
     function draftKey(model, sessionId, scope) {
       return DRAFT_PREFIX + (scope ? String(scope) + ':' : '') + String(sessionId || 'local') + ':' + model.state.stateId
     }
+    function draftUiKey(model, sessionId, scope) {
+      return DRAFT_UI_PREFIX + (scope ? String(scope) + ':' : '') + String(sessionId || 'local') + ':' + model.state.stateId
+    }
 
-    function loadDraft(model, sessionId, scope) {
+    /* ---- Draft v3 encoding (P1.2) ------------------------------------------------
+     * Main draft keeps the full editor + timeline, but history states after the first
+     * entry are stored as DELTAS against the previous entry's compact state (one fill /
+     * candidate toggle changes only a handful of fields). A 500-step timeline drops from
+     * ~1,030 KB to ~120 KB while every step stays fully restorable; v2 drafts (full state
+     * per entry) are still read. Selection/multi live in a separate tiny
+     * `sudoku-board:edit-ui:v1:…` key so pure selection clicks never rewrite this payload. */
+    const draftDeltaCache = new WeakMap()
+    function draftJsonEqual(a, b) {
+      if (a === b) return true
+      if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false
+      if (Array.isArray(a)) {
+        if (!Array.isArray(b) || a.length !== b.length) return false
+        if (a.length === 0) return true
+        if (typeof a[0] !== 'object' || a[0] === null) {
+          for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false
+          return true
+        }
+        for (let i = 0; i < a.length; i += 1) if (!draftJsonEqual(a[i], b[i])) return false
+        return true
+      }
+      if (Array.isArray(b)) return false
+      const ka = Object.keys(a)
+      const kb = Object.keys(b)
+      if (ka.length !== kb.length) return false
+      for (let i = 0; i < ka.length; i += 1) {
+        const k = ka[i]
+        if (!Object.prototype.hasOwnProperty.call(b, k) || !draftJsonEqual(a[k], b[k])) return false
+      }
+      return true
+    }
+    /** Patch one state field: `null` = delete; `{raw}` = replace; `{o:{set,del}}` = object key diff; `{a,d,ins}` = array slice diff. */
+    function draftDiffValue(a, b) {
+      if (a === b) return undefined
+      if (b === undefined) return null
+      if (a === undefined || a === null || b === null || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return { raw: b }
+      if (Array.isArray(a)) {
+        let p = 0
+        while (p < a.length && p < b.length && draftJsonEqual(a[p], b[p])) p += 1
+        let sa = a.length - 1
+        let sb = b.length - 1
+        while (sa >= p && sb >= p && draftJsonEqual(a[sa], b[sb])) { sa -= 1; sb -= 1 }
+        return { a: p, d: sa - p + 1, ins: b.slice(p, sb + 1) }
+      }
+      const set = {}
+      const del = []
+      let changed = false
+      const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+      for (const k of keys) {
+        if (b[k] === undefined) { if (a[k] !== undefined) { del.push(k); changed = true } continue }
+        if (a[k] === undefined || !draftJsonEqual(a[k], b[k])) { set[k] = b[k]; changed = true }
+      }
+      return changed ? { o: { set, del } } : undefined
+    }
+    function draftDiffState(prev, next) {
+      const patch = {}
+      const keys = new Set([...Object.keys(prev), ...Object.keys(next)])
+      for (const k of keys) {
+        if (prev[k] === next[k]) continue
+        const d = draftDiffValue(prev[k], next[k])
+        if (d !== undefined) patch[k] = d
+      }
+      return patch
+    }
+    function draftApplyStatePatch(prev, patch) {
+      if (!prev || typeof prev !== 'object' || !patch || typeof patch !== 'object' || Array.isArray(patch)) return null
+      const out = Object.assign({}, prev)
+      for (const k of Object.keys(patch)) {
+        const d = patch[k]
+        if (d === null) { delete out[k]; continue }
+        if (!d || typeof d !== 'object') return null
+        if (Object.prototype.hasOwnProperty.call(d, 'raw')) { out[k] = d.raw; continue }
+        if (d.o && typeof d.o === 'object') {
+          const base = out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? Object.assign({}, out[k]) : {}
+          const del = Array.isArray(d.o.del) ? d.o.del : []
+          for (let i = 0; i < del.length; i += 1) delete base[del[i]]
+          const set = d.o.set && typeof d.o.set === 'object' ? d.o.set : {}
+          for (const kk of Object.keys(set)) base[kk] = set[kk]
+          out[k] = base
+          continue
+        }
+        if (typeof d.a === 'number') {
+          const base = Array.isArray(out[k]) ? out[k] : []
+          const at = Math.max(0, Math.min(base.length, d.a))
+          out[k] = base.slice(0, at).concat(Array.isArray(d.ins) ? d.ins : [], base.slice(at + Math.max(0, Number(d.d) || 0)))
+          continue
+        }
+        return null
+      }
+      return out
+    }
+    function encodeDraftHistory(history) {
+      const src = history && Array.isArray(history.entries) ? history.entries.slice() : []
+      const entries = []
+      let prevState = null
+      for (let i = 0; i < src.length; i += 1) {
+        const entry = src[i] || {}
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        const out = { label: String(entry.label || '修改'), kind }
+        if (entry.of !== undefined) out.of = String(entry.of)
+        if (i === 0) {
+          out.state = entry.state || {}
+        } else {
+          const prevEntry = src[i - 1] || {}
+          const cached = draftDeltaCache.get(entry)
+          let delta
+          if (cached && cached.prevEntry === src[i - 1] && cached.prevState === prevEntry.state && cached.state === entry.state) {
+            delta = cached.delta
+          } else {
+            delta = draftDiffState(prevState || {}, entry.state || {})
+            draftDeltaCache.set(entry, { prevEntry: src[i - 1], prevState: prevEntry.state, state: entry.state, delta })
+          }
+          out.delta = delta
+        }
+        entries.push(out)
+        prevState = entry.state
+      }
+      return { entries, current: Math.max(0, Math.min(entries.length - 1, Number(history && history.current) || 0)) }
+    }
+    function decodeDraftHistory(savedHistory) {
+      if (!savedHistory || !Array.isArray(savedHistory.entries) || !savedHistory.entries.length) return null
+      const entries = []
+      let prevState = null
+      for (let i = 0; i < savedHistory.entries.length; i += 1) {
+        const rawEntry = savedHistory.entries[i]
+        if (!rawEntry || typeof rawEntry !== 'object') return null
+        const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : 'edit'
+        let state
+        if (rawEntry.state && typeof rawEntry.state === 'object') state = historyCloneState(rawEntry.state)
+        else if (rawEntry.delta && typeof rawEntry.delta === 'object') {
+          if (!prevState) return null
+          state = draftApplyStatePatch(prevState, rawEntry.delta)
+          if (!state) return null
+        } else return null
+        const entry = { label: String(rawEntry.label || '修改'), state, kind }
+        if (rawEntry.of !== undefined) entry.of = String(rawEntry.of)
+        entries.push(entry)
+        prevState = state
+      }
+      if (!entries.length) return null
+      const cur = Math.max(0, Math.min(entries.length - 1, Number(savedHistory.current) || entries.length - 1))
+      const out = { entries: entries.slice(0, cur + 1), current: cur }
+      out.current = out.entries.length - 1
+      return out
+    }
+    /** Build the persisted main-draft payload (v3). Exported via __test for perf/tests. */
+    function buildDraftPayload(baseStateId, editor, history) {
+      const payload = { v: DRAFT_VERSION, base: String(baseStateId || ''), editor, savedAt: Date.now() }
+      if (history && Array.isArray(history.entries) && history.entries.length > 1) payload.history = encodeDraftHistory(history)
+      return payload
+    }
+    /** Parse a persisted main draft (v2 full-state history or v3 delta-chain). Returns null when incompatible/corrupt. */
+    function parseDraftPayload(raw, model) {
       try {
-        if (typeof window === 'undefined' || !window.localStorage) return null
-        const raw = window.localStorage.getItem(draftKey(model, sessionId, scope))
-        if (!raw) return null
+        if (typeof raw !== 'string' || raw === '') return null
         const parsed = JSON.parse(raw)
         if (!parsed || parsed.base !== model.state.stateId) return null
         // v1 drafts predate the timeline/backtrack-conflict release: ignore them so a
         // backtrack restore can never be overwritten by a stale pre-restore draft.
-        if (parsed.v !== 2) return null
-        let history = null
-        const savedHistory = parsed.history
-        if (savedHistory && Array.isArray(savedHistory.entries) && savedHistory.entries.length) {
-          const entries = []
-          for (const rawEntry of savedHistory.entries) {
-            if (!rawEntry || typeof rawEntry !== 'object') continue
-            const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : 'edit'
-            const entry = { label: String(rawEntry.label || '修改'), state: historyCloneState(rawEntry.state || {}), kind }
-            if (rawEntry.of !== undefined) entry.of = String(rawEntry.of)
-            entries.push(entry)
-          }
-          if (entries.length) {
-            const cur = Math.max(0, Math.min(entries.length - 1, Number(savedHistory.current) || entries.length - 1))
-            history = { entries: entries.slice(0, cur + 1), current: cur }
-            history.current = history.entries.length - 1
-          }
-        }
+        if (parsed.v !== 2 && parsed.v !== 3) return null
+        const history = decodeDraftHistory(parsed.history)
         let ui = null
         if (parsed.ui && typeof parsed.ui === 'object') {
           const selection = normalizeSelectedCells(parsed.ui.selection)
@@ -4915,31 +5402,132 @@ window.__ModuleLoader__.load({
           ui = { selection: (multi || selection.length > 1) ? selection : [], multi }
         }
         return { editor: normalizeEditorState(model, parsed.editor), history, ui, savedAt: Number(parsed.savedAt) || 0 }
-      } catch {
-        return null
-      }
+      } catch { return null }
     }
-
-    function saveDraft(model, sessionId, editor, scope, history, ui) {
+    /** Keep the current draft keys + a few newest others; drop stale base/scope keys (P1.2 cleanup). */
+    function pruneDraftStorage(keepMainKey, keepUiKey) {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return
-        const payload = { v: 2, base: model.state.stateId, editor, savedAt: Date.now() }
-        if (history && Array.isArray(history.entries) && history.entries.length > 1) {
-          payload.history = {
-            entries: history.entries.map((entry) => ({ label: entry.label, kind: entry.kind || 'edit', of: entry.of, state: entry.state })),
-            current: history.current,
-          }
+        const ls = window.localStorage
+        const keys = []
+        for (let i = 0; i < ls.length; i += 1) {
+          const k = ls.key(i)
+          if (typeof k === 'string' && (k.indexOf(DRAFT_PREFIX) === 0 || k.indexOf(DRAFT_UI_PREFIX) === 0)) keys.push(k)
         }
-        const uiState = persistentSelectionState(ui && ui.selection, ui && ui.multi)
-        if (uiState.multi || uiState.selection.length > 0) payload.ui = { selection: uiState.selection, multi: uiState.multi }
-        window.localStorage.setItem(draftKey(model, sessionId, scope), JSON.stringify(payload))
-      } catch { /* draft persistence is best-effort */ }
+        const keep = new Set()
+        if (keepMainKey) keep.add(keepMainKey)
+        if (keepUiKey) keep.add(keepUiKey)
+        const others = []
+        for (const k of keys) {
+          if (keep.has(k)) continue
+          let at = 0
+          try { const parsed = JSON.parse(ls.getItem(k) || 'null'); at = Number(parsed && parsed.savedAt) || 0 } catch { at = 0 }
+          others.push({ key: k, at })
+        }
+        others.sort((a, b) => b.at - a.at)
+        const extra = Math.max(0, DRAFT_KEEP_KEYS - (keep.size ? 1 : 0))
+        for (const o of others.slice(0, extra)) keep.add(o.key)
+        for (const k of keys) if (!keep.has(k)) { try { ls.removeItem(k) } catch { /* ignore */ } }
+      } catch { /* best-effort */ }
     }
-
+    function loadDraft(model, sessionId, scope) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null
+        const ls = window.localStorage
+        const mainKey = draftKey(model, sessionId, scope)
+        const uiKey = draftUiKey(model, sessionId, scope)
+        let main = null
+        try { const raw = ls.getItem(mainKey); if (raw) main = parseDraftPayload(raw, model) } catch { main = null }
+        let ui = null
+        try {
+          const rawUi = ls.getItem(uiKey)
+          if (rawUi) {
+            const parsedUi = JSON.parse(rawUi)
+            if (parsedUi && parsedUi.v === 1 && parsedUi.base === model.state.stateId) {
+              const selection = normalizeSelectedCells(parsedUi.selection)
+              const multi = Boolean(parsedUi.multi)
+              if (multi || selection.length > 1) ui = { selection, multi, savedAt: Number(parsedUi.savedAt) || 0 }
+            }
+          }
+        } catch { ui = null }
+        if (!main && !ui) {
+          // P1.2 cleanup on load: even a clean card prunes old-base / old-scope draft keys
+          // (keeps the 4 newest other keys + any current keys).
+          pruneDraftStorage('', '')
+          return null
+        }
+        pruneDraftStorage(main ? mainKey : '', ui ? uiKey : '')
+        const mainUi = main ? main.ui : null
+        return {
+          editor: main ? main.editor : null,
+          history: main ? main.history : null,
+          ui: ui ? { selection: ui.selection, multi: ui.multi } : mainUi,
+          savedAt: Math.max(main ? main.savedAt : 0, ui ? ui.savedAt : 0),
+        }
+      } catch { return null }
+    }
+    /** Persist the main draft (editor + timeline), v3 delta chain. Debounced by BoardCard; flushes on pagehide/unmount. Quota failures degrade to a trimmed timeline, then editor-only. */
+    function saveDraft(model, sessionId, editor, scope, history) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return { ok: false, error: 'localStorage unavailable' }
+        const ls = window.localStorage
+        const key = draftKey(model, sessionId, scope)
+        const uiKey = draftUiKey(model, sessionId, scope)
+        const keepUi = () => { try { return ls.getItem(uiKey) ? uiKey : '' } catch { return '' } }
+        try {
+          const raw = JSON.stringify(buildDraftPayload(model.state.stateId, editor, history))
+          ls.setItem(key, raw)
+          pruneDraftStorage(key, keepUi())
+          return { ok: true, bytes: raw.length, degraded: false }
+        } catch { /* quota / oversized → degrade below */ }
+        // Fallback 1: keep the recent timeline window (ending at current), drop older steps.
+        try {
+          let slim = null
+          const h = history && Array.isArray(history.entries) ? history : null
+          if (h && h.entries.length > 1) {
+            const cur = Math.max(0, Math.min(h.entries.length - 1, Number(h.current) || 0))
+            const active = h.entries.slice(0, cur + 1)
+            const recent = active.slice(Math.max(0, active.length - DRAFT_FALLBACK_ENTRIES))
+            slim = { entries: recent, current: recent.length - 1 }
+          }
+          const raw2 = JSON.stringify(buildDraftPayload(model.state.stateId, editor, slim))
+          ls.setItem(key, raw2)
+          pruneDraftStorage(key, keepUi())
+          return { ok: true, bytes: raw2.length, degraded: 'history-trimmed' }
+        } catch { /* fall through */ }
+        // Fallback 2: current editor only — refresh still recovers the latest board.
+        try {
+          const raw3 = JSON.stringify({ v: DRAFT_VERSION, base: model.state.stateId, editor, savedAt: Date.now() })
+          ls.setItem(key, raw3)
+          return { ok: true, bytes: raw3.length, degraded: 'editor-only' }
+        } catch (error) { return { ok: false, error: error && error.message ? error.message : String(error) } }
+      } catch (error) { return { ok: false, error: error && error.message ? error.message : String(error) } }
+    }
+    /** Persist ONLY the selection/multi UI state (tiny key) — or remove it when empty. */
+    function saveDraftUi(model, sessionId, scope, ui) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        const ls = window.localStorage
+        const key = draftUiKey(model, sessionId, scope)
+        const uiState = persistentSelectionState(ui && ui.selection, ui && ui.multi)
+        if (uiState.multi || uiState.selection.length > 0) {
+          ls.setItem(key, JSON.stringify({ v: 1, base: model.state.stateId, selection: uiState.selection, multi: uiState.multi, savedAt: Date.now() }))
+        } else {
+          ls.removeItem(key)
+        }
+      } catch { /* best-effort */ }
+    }
+    function clearDraftMain(model, sessionId, scope) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        window.localStorage.removeItem(draftKey(model, sessionId, scope))
+      } catch { /* best-effort */ }
+    }
     function clearDraft(model, sessionId, scope) {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return
         window.localStorage.removeItem(draftKey(model, sessionId, scope))
+        window.localStorage.removeItem(draftUiKey(model, sessionId, scope))
       } catch { /* best-effort */ }
     }
 
@@ -5096,7 +5684,7 @@ window.__ModuleLoader__.load({
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
-      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : [], highlightDigit: opts.highlightDigit, links: opts.linksHidden ? [] : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, linkGroupDraft: opts.linksHidden ? null : opts.linkGroupDraft, alsLayers: opts.alsLayers, assumeView: opts.assumeView, alsDraft: opts.alsDraft, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark) })),
+      }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : EMPTY_SVG_LIST, highlightDigit: opts.highlightDigit, links: opts.linksHidden ? EMPTY_SVG_LIST : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, linkGroupDraft: opts.linksHidden ? null : opts.linkGroupDraft, alsLayers: opts.alsLayers, assumeView: opts.assumeView, alsDraft: opts.alsDraft, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark), cache: opts.boardCache })),
       toolbar, tagBar),
       h('button', {
         key: 'collapse', type: 'button', className: 'sb-pin-btn', 'data-sb-pin-toggle': '', 'data-sb-pin-collapse': '',
@@ -5140,6 +5728,97 @@ window.__ModuleLoader__.load({
     const hasClass = (target, selector) => {
       try { return Boolean(target && typeof target.closest === 'function' && target.closest(selector)) } catch { return false }
     }
+
+    /* ---- Memoized card sub-views (P1.3) -------------------------------------------
+     * The board SVG is cached per element inside renderBoardSvg; these memo wrappers do
+     * the same for the toolbar / meta row / history timeline / ALS legend: only views
+     * whose visible data changed re-render, so hover/focus/feedback/selection/history
+     * untouched parts never rebuild. Callbacks passed in are stable dispatchers that
+     * read the latest handler closures through refs (owned by BoardCard), so a memoized
+     * view can never call a stale closure. */
+    // Node unit tests load client.js with a minimal fake React ({createElement} only);
+    // fall back to identity there (the memoized views are only rendered by real React).
+    const memoView = typeof React.memo === 'function' ? React.memo : (component) => component
+    function shallowMemoEqual(a, b) {
+      if (a === b) return true
+      if (!a || !b) return false
+      const ka = Object.keys(a)
+      const kb = Object.keys(b)
+      if (ka.length !== kb.length) return false
+      for (let i = 0; i < ka.length; i += 1) if (!Object.is(a[ka[i]], b[ka[i]])) return false
+      return true
+    }
+
+    /** Memo wrapper around renderEditorToolbar: re-renders only when toolbar-visible data
+     * changes; callbacks live in the stable `actions` dispatcher object. */
+    const EditorToolbarView = memoView(function EditorToolbarView(props) {
+      return renderEditorToolbar(Object.assign({}, props.info, props.actions))
+    }, (prev, next) => prev.actions === next.actions && shallowMemoEqual(prev.info, next.info))
+
+    /** Memo wrapper around renderMetaRow: selection/hover/history changes never rebuild it. */
+    const MetaRowView = memoView(function MetaRowView(props) {
+      return renderMetaRow(props.model, { edited: props.edited, busy: props.busy, feedback: props.feedback, onTag: props.onTag, hideTag: props.hideTag, largeButtons: props.largeButtons })
+    })
+
+    /** Memo ALS legend: re-renders only when the notation/layers/theme change. */
+    const AlsLegendView = memoView(function AlsLegendView(props) {
+      return renderAlsLegend(props.als, props.theme, props.model, { layers: props.layers })
+    })
+
+    /** Memo history timeline: re-renders only when the timeline version / expand state /
+     * sidebar layout changes (selection/highlight/feedback/hover never rebuild it). */
+    const HistoryBarView = memoView(function HistoryBarView(props) {
+      const histNow = props.history
+      const historyExpanded = Boolean(props.expanded)
+      const sidebarMode = Boolean(props.sidebarMode)
+      const onRestore = props.onRestore
+      const onToggleExpanded = props.onToggleExpanded
+      const histFutureCount = historyFutureCount(histNow)
+      const histBlocks = historyBlocks(histNow)
+      const histHiddenBlocks = histBlocks.length > HISTORY_RECENT_BLOCKS ? histBlocks.slice(0, histBlocks.length - HISTORY_RECENT_BLOCKS) : []
+      const histHiddenEntries = histHiddenBlocks.reduce((sum, block) => sum + block.count, 0)
+      const histExpanded = historyExpanded && histHiddenBlocks.length > 0
+      const histVisibleBlocks = histExpanded ? histBlocks : (histHiddenBlocks.length ? histBlocks.slice(-HISTORY_RECENT_BLOCKS) : histBlocks)
+      const histSteps = Math.max(0, histNow.entries.length - 1)
+      return h('div', {
+        key: 'history', 'data-sb-history': '', 'data-sb-history-count': String(histNow.entries.length), 'data-sb-history-steps': String(histSteps), 'data-sb-history-blocks': String(histBlocks.length), 'data-sb-history-current': String(histNow.current), 'data-sb-history-expanded': histExpanded ? 'true' : 'false', 'data-sb-history-hidden': String(histHiddenEntries), 'data-sb-history-future-count': String(histFutureCount),
+        style: { marginTop: sidebarMode ? '6px' : '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontFamily: 'inherit', minWidth: 0, maxWidth: '100%' },
+      },
+        h('span', { key: 'title', 'data-sb-history-title': '', style: { fontSize: '11px', fontWeight: 700, color: TEXT_SECONDARY, flex: '0 0 auto', whiteSpace: 'nowrap' } }, '时间轴 · 共 ' + String(histSteps) + ' 步'),
+        histHiddenBlocks.length > 0 ? h('button', {
+          key: 'older', type: 'button', 'data-sb-history-older': '', 'aria-expanded': histExpanded ? 'true' : 'false',
+          title: histExpanded ? '收起较早的步骤（只保留最近 ' + String(HISTORY_RECENT_BLOCKS) + ' 个操作块）' : '展开更早的 ' + String(histHiddenEntries) + ' 条记录（' + String(histHiddenBlocks.length) + ' 个操作块，含开始）',
+          onClick: onToggleExpanded,
+          style: { padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer', border: '1px dashed var(--sb-toolbar-border)', background: 'transparent', color: TEXT_SECONDARY, fontWeight: 600, whiteSpace: 'nowrap', flex: '0 0 auto' },
+        }, histExpanded ? '收起较早 ▴' : '更早 ' + String(histHiddenEntries) + ' 条 ▾') : null,
+        ...histVisibleBlocks.map((block) => {
+          const isCurrent = block.targetIndex === histNow.current
+          const isFuture = block.firstIndex > histNow.current
+          const isUndo = block.kind === 'undo'
+          const isGroup = block.count > 1
+          return h('button', {
+            key: 'block:' + String(block.firstIndex), type: 'button',
+            'data-sb-history-block': String(block.firstIndex), 'data-sb-history-node': String(block.targetIndex),
+            'data-sb-history-label': block.label, 'data-sb-history-kind': block.kind, 'data-sb-history-block-count': String(block.count),
+            'data-sb-history-current': isCurrent ? 'true' : 'false', 'aria-current': isCurrent ? 'true' : undefined,
+            ...(isFuture ? { 'data-sb-history-future': 'true', 'data-sb-history-future-block': 'true' } : {}),
+            title: isFuture
+              ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
+              : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点'),
+            onClick: () => onRestore(block.targetIndex),
+            style: {
+              padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer',
+              maxWidth: isGroup ? '200px' : '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              opacity: isFuture ? 0.42 : 1, filter: isFuture ? 'grayscale(1)' : undefined,
+              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'),
+              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : 'var(--sb-control-bg)'),
+              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : 'var(--sb-chip-text)'),
+              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo)) ? 650 : 500,
+            },
+          }, block.label)
+        }),
+      )
+    })
 
     function BoardCard(props) {
       const base = props.model
@@ -5221,7 +5900,20 @@ window.__ModuleLoader__.load({
         return Boolean(h && h.entries && h.entries.length > 1 && Number(h.current) < h.entries.length - 1)
       })
       const historyDirty = historyRef.current.entries.length > 1
+      // Memoized timeline derivations (P1.3): historyRef.current is mutated in place on
+      // every edit/undo/restore/auto1-merge and historyVersion bumps with it. 500-step
+      // timelines then cost nothing on selection/highlight/toolbar-only re-renders.
+      const historyDerived = React.useMemo(() => {
+        const h = historyRef.current
+        return { canUndo: historyCanUndo(h), futureCount: historyFutureCount(h), blocks: historyBlocks(h) }
+      }, [historyVersion])
       const skipAutoSingleRef = React.useRef(false)
+      // 自动1 按需计算: remember the last editor state autoSinglePlan produced (or was
+      // called on, for a no-op). The plan is a pure fixed-point computation, so when the
+      // effect re-runs on that SAME stable state — e.g. the second pass right after auto1
+      // itself filled cells, or the toggle-on path that already planned explicitly — the
+      // result is known to be empty; skip the call. Every other editor change computes.
+      const autoSinglePlannedRef = React.useRef(null)
       const commitHistory = (next, label) => {
         if (!next) return false
         if (next === editorRef.current) return false
@@ -5280,7 +5972,9 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (!autoSingle) return
         if (skipAutoSingleRef.current) { skipAutoSingleRef.current = false; return }
+        if (autoSinglePlannedRef.current === editor) return
         const plan = autoSinglePlan(editor)
+        autoSinglePlannedRef.current = plan.editor
         if (!plan.filled.length) return
         const detail = autoSingleMessage(plan.filled, plan.skipped)
         const h = historyRef.current
@@ -5513,10 +6207,11 @@ window.__ModuleLoader__.load({
         }
       }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
-      const annotationsDirty = annotationsSignature(editor) !== initialAnnotationsSig
+      const editorAnnotationsSig = React.useMemo(() => annotationsSignature(editor), [editor])
+      const annotationsDirty = editorAnnotationsSig !== initialAnnotationsSig
       const initialPuzzleAnnotationsSig = React.useMemo(() => annotationsSignature(puzzleInitial), [puzzleInitial])
       const puzzleInitialModel = React.useMemo(() => editorToModel(base, puzzleInitial), [base, puzzleInitial])
-      const atPuzzleInitial = displayModel.state.stateId === puzzleInitialModel.state.stateId && annotationsSignature(editor) === initialPuzzleAnnotationsSig
+      const atPuzzleInitial = displayModel.state.stateId === puzzleInitialModel.state.stateId && editorAnnotationsSig === initialPuzzleAnnotationsSig
       const baseAtPuzzleInitial = base.state.stateId === puzzleInitialModel.state.stateId && annotationsSignature(initial) === initialPuzzleAnnotationsSig
       // edited: differs from the card base (已改 badge/draft), unless the board is at
       // 题目最初 (e.g. after 重做 on a snapshot-base card) — then it is clean again.
@@ -5568,34 +6263,97 @@ window.__ModuleLoader__.load({
       }, [])
       const zoomStep = (factor) => applyPinZoom((zoomRef.current || 1) * factor)
 
+      // ---- Drafts (P1.2) -----------------------------------------------------------
+      // Main draft (editor + timeline) is debounced 360ms and flushed on pagehide /
+      // visibilitychange(hidden) / unmount. Selection+多选 live in a separate tiny key so
+      // pure selection clicks never rewrite the full payload. Tab/sidebar visibility and
+      // hover/highlight/feedback changes never touch the main draft effect.
+      const draftTimerRef = React.useRef(null)
+      const draftPendingRef = React.useRef(null)
+      const draftFlushRef = React.useRef(() => {})
+      draftFlushRef.current = () => {
+        if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null }
+        const pending = draftPendingRef.current
+        draftPendingRef.current = null
+        if (pending) saveDraft(base, sessionId, pending.editor, draftScope, pending.history)
+      }
       React.useEffect(() => {
-        const ui = { selection: selectedCells, multi: multiMode }
-        const uiState = persistentSelectionState(selectedCells, multiMode)
+        if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null }
         // If 重做 cleared a snapshot-base card to 题目最初 (base itself still carries the
         // old progress), keep a draft of that clean state so refresh does not resurrect
         // the base snapshot; normal cards (base already = 题目最初) clear the draft.
-        if (edited || historyRef.current.entries.length > 1 || uiState.multi || uiState.selection.length > 0 || (!baseAtPuzzleInitial && atPuzzleInitial)) saveDraft(base, sessionId, editor, draftScope, historyRef.current, ui)
-        else clearDraft(base, sessionId, draftScope)
-      }, [base, sessionId, editor, edited, draftScope, historyVersion, selectedCells, multiMode, atPuzzleInitial, baseAtPuzzleInitial])
+        if (edited || historyRef.current.entries.length > 1 || (!baseAtPuzzleInitial && atPuzzleInitial)) {
+          draftPendingRef.current = { editor, history: historyRef.current }
+          draftTimerRef.current = setTimeout(() => {
+            draftTimerRef.current = null
+            draftFlushRef.current()
+          }, DRAFT_SAVE_DEBOUNCE_MS)
+        } else {
+          draftPendingRef.current = null
+          clearDraftMain(base, sessionId, draftScope)
+        }
+      }, [base, sessionId, editor, edited, draftScope, historyVersion, atPuzzleInitial, baseAtPuzzleInitial])
+      // Small UI-only key: selection + 多选 (never rewrites the main draft; <1KB write).
+      React.useEffect(() => {
+        saveDraftUi(base, sessionId, draftScope, { selection: selectedCells, multi: multiMode })
+      }, [base, sessionId, selectedCells, multiMode, draftScope])
+      // Flush a pending debounced main draft when the page is hidden / unloaded / unmounted
+      // so refresh never loses the last edit; never on every render.
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        const flush = () => { if (draftFlushRef.current) draftFlushRef.current() }
+        const onVis = () => { if (document.visibilityState === 'hidden' || document.hidden) flush() }
+        window.addEventListener('pagehide', flush)
+        window.addEventListener('beforeunload', flush)
+        document.addEventListener('visibilitychange', onVis)
+        return () => {
+          window.removeEventListener('pagehide', flush)
+          window.removeEventListener('beforeunload', flush)
+          document.removeEventListener('visibilitychange', onVis)
+          flush()
+        }
+      }, [])
 
-      // Right-sidebar live state: debounce edits + 4s heartbeat to /sudoku-board/sidebar.
+      // Right-sidebar live state (P1.2): debounced 200ms on edits only (selection/multi
+      // changes never trigger or reset it; the next edit carries the current selection
+      // from refs, pure selection is persisted in the UI draft key only), 10s heartbeat,
+      // skipped while the pane is hidden or when stateId + annotations + history current
+      // are unchanged (state-unchanged heartbeat sends nothing).
       React.useEffect(() => {
         if (!liveSync || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
         let cancelled = false
         let timer = null
-        const push = () => {
-          if (cancelled) return
+        let lastSig = ''
+        const buildSig = () => {
+          try { return displayModel.state.stateId + '|' + annotationsSignature(editor) + '|' + String((historyRef.current && historyRef.current.current) || 0) } catch { return '' }
+        }
+        const send = () => {
+          if (cancelled) return false
+          if (!boardLiveVisible(rootRef.current)) return false
+          const sig = buildSig()
+          if (!sig || sig === lastSig) return false
           let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return }
+          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return false }
+          lastSig = sig
           fetch('/sudoku-board/sidebar', {
             method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
             body: JSON.stringify({ sessionId: sessionId || 'sidebar', at: Date.now(), state }),
-          }).catch(() => { /* best effort; tags still save snapshots */ })
+          }).then((res) => { if (res && res.ok === false && lastSig === sig) lastSig = '' }).catch(() => { if (lastSig === sig) lastSig = '' })
+          return true
         }
-        timer = setTimeout(push, 180)
-        const interval = setInterval(push, 4000)
-        return () => { cancelled = true; clearTimeout(timer); clearInterval(interval) }
-      }, [liveSync, base, editor, displayModel, sessionId, selectedCells, multiMode])
+        timer = setTimeout(() => { timer = null; send() }, LIVE_PUSH_DEBOUNCE_MS)
+        const interval = setInterval(() => { send() }, SIDEBAR_HEARTBEAT_MS)
+        const onVis = () => { if (typeof document === 'undefined' || !(document.hidden || document.visibilityState === 'hidden')) send() }
+        document.addEventListener('visibilitychange', onVis)
+        window.addEventListener('sudoku-board:sidebar-open-changed', onVis)
+        return () => {
+          cancelled = true
+          if (timer) clearTimeout(timer)
+          clearInterval(interval)
+          document.removeEventListener('visibilitychange', onVis)
+          window.removeEventListener('sudoku-board:sidebar-open-changed', onVis)
+        }
+      }, [liveSync, base, editor, displayModel, sessionId])
 
       // 多选 is purely a selection tool for the user (mark cells to focus on): it never
       // inserts a composer quote/reference and never steals focus. Selected cells are
@@ -5605,33 +6363,48 @@ window.__ModuleLoader__.load({
       // current board from `sudoku_board({action:"current"})` / `apply` without a selection tag.
       // Cards only push; they never overwrite local edits from the Host. Paused while the
       // right sidebar is the active editor (the sidebar has its own live sync).
+      // P1.2: same rules as the sidebar live sync — edits only (debounce 260ms), 10s
+      // heartbeat, unchanged state (stateId + annotations + history current) skipped,
+      // hidden tab paused; pure selection clicks never POST a full snapshot.
       React.useEffect(() => {
         if (sidebarMode || !sessionId || sessionId === 'sidebar' || typeof window === 'undefined' || typeof fetch !== 'function') return undefined
         let cancelled = false
         let timer = null
-        const push = () => {
-          if (cancelled) return
+        let lastSig = ''
+        const buildSig = () => {
+          try { return displayModel.state.stateId + '|' + annotationsSignature(editor) + '|' + String((historyRef.current && historyRef.current.current) || 0) } catch { return '' }
+        }
+        const send = () => {
+          if (cancelled) return false
           const root = rootRef.current
-          if (!root || !isLatestBoardCard(root)) return
-          if (isSidebarActive()) return
+          if (!root || !isLatestBoardCard(root)) return false
+          if (isSidebarActive()) return false
+          if (!boardLiveVisible(root)) return false
+          const sig = buildSig()
+          if (!sig || sig === lastSig) return false
           let state
-          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return }
+          try { state = makeSnapshot(base, editor, displayModel, 'live', historyRef.current, { selection: selectedCellsRef.current, multi: multiModeRef.current }) } catch { return false }
+          lastSig = sig
           fetch('/sudoku-board/live', {
             method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
             body: JSON.stringify({ sessionId, state, at: Date.now() }),
-          }).catch(() => { /* best effort; the next edit/selection retries */ })
+          }).then((res) => { if (res && res.ok === false && lastSig === sig) lastSig = '' }).catch(() => { if (lastSig === sig) lastSig = '' })
+          return true
         }
-        timer = setTimeout(push, 360)
-        const interval = setInterval(push, 4000)
-        const onCards = () => { if (timer) clearTimeout(timer); timer = setTimeout(push, 120) }
+        timer = setTimeout(() => { timer = null; send() }, 260)
+        const interval = setInterval(() => { send() }, SIDEBAR_HEARTBEAT_MS)
+        const onCards = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; send() }, 120) }
+        const onVis = () => { if (typeof document === 'undefined' || !(document.hidden || document.visibilityState === 'hidden')) send() }
         window.addEventListener('sudoku-board:cards-changed', onCards)
+        document.addEventListener('visibilitychange', onVis)
         return () => {
           cancelled = true
           if (timer) clearTimeout(timer)
           clearInterval(interval)
           window.removeEventListener('sudoku-board:cards-changed', onCards)
+          document.removeEventListener('visibilitychange', onVis)
         }
-      }, [sidebarMode, sessionId, base, editor, displayModel, selectedCells, multiMode])
+      }, [sidebarMode, sessionId, base, editor, displayModel])
 
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
@@ -6320,6 +7093,7 @@ window.__ModuleLoader__.load({
           return
         }
         const plan = autoSinglePlan(editorRef.current)
+        autoSinglePlannedRef.current = plan.editor
         skipAutoSingleRef.current = false
         setAutoSingle(true)
         setResetArmed(false)
@@ -6686,7 +7460,7 @@ window.__ModuleLoader__.load({
             if (cmd.type === 'link-kind') { handleLinkKind(cmd.kind); kill(event) }
             else if (cmd.type === 'link-hide') { if (linksHiddenRef.current || (Array.isArray(editor.links) && editor.links.length > 0)) { handleLinkHideToggle(); kill(event) } }
             else if (cmd.type === 'link-clear') { if ((Array.isArray(editor.links) && editor.links.length > 0) || linkFrom) { handleLinkClear(); kill(event) } }
-            else if (cmd.type === 'link-undo') { if (linkFrom || linkGrouped || groupDraft || historyCanUndo(historyRef.current)) { handleLinkUndo(); kill(event) } }
+            else if (cmd.type === 'link-undo') { if (linkFrom || linkGrouped || groupDraft || historyDerived.canUndo) { handleLinkUndo(); kill(event) } }
             else if (cmd.type === 'link-grouped') { handleLinkGroupedToggle(); kill(event) }
           }
           return
@@ -6778,6 +7552,7 @@ window.__ModuleLoader__.load({
           setHistoryExpanded(false)
           editorRef.current = puzzleInitial
           setEditor(puzzleInitial)
+          autoSinglePlannedRef.current = null
           skipAutoSingleRef.current = true
           setLinkFrom(null)
           setLinkGrouped(false)
@@ -6934,7 +7709,16 @@ window.__ModuleLoader__.load({
       const header = base.title.trim() || base.subtitle.trim() ? h('div', { key: 'head', style: { marginBottom: sidebarMode ? '5px' : '9px', flex: sidebarMode ? '0 0 auto' : undefined } },
         base.title.trim() ? h('div', { style: { fontSize: '16.5px', fontWeight: 750, lineHeight: 1.3, color: TEXT_PRIMARY, letterSpacing: '.1px' } }, base.title) : null,
         base.subtitle.trim() ? h('div', { style: { fontSize: '12.5px', lineHeight: 1.5, color: TEXT_SECONDARY, marginTop: base.title.trim() ? '3px' : '0' } }, base.subtitle) : null) : null
-      const metaRow = renderMetaRow(displayModel, { edited, busy, feedback, onTag: (purpose) => { handleTag(purpose) }, hideTag: sidebarMode, largeButtons: sidebarMode && Boolean(props && props.largeControls) })
+      // Stable dispatchers for the memoized views (they read the latest handler closures
+      // through refs, so an unchanged memoized view can never call a stale closure).
+      const tagHandlerRef = React.useRef(null)
+      tagHandlerRef.current = handleTag
+      const onTagStable = React.useCallback((purpose) => { const fn = tagHandlerRef.current; if (typeof fn === 'function') fn(purpose) }, [])
+      const restoreHistoryRef = React.useRef(null)
+      restoreHistoryRef.current = restoreHistory
+      const restoreHistoryStable = React.useCallback((index) => { const fn = restoreHistoryRef.current; if (typeof fn === 'function') fn(index) }, [])
+      const toggleHistoryExpandedStable = React.useCallback(() => setHistoryExpanded((value) => !value), [])
+      const metaRow = h(MetaRowView, { model: displayModel, edited, busy, feedback, onTag: onTagStable, hideTag: sidebarMode, largeButtons: sidebarMode && Boolean(props && props.largeControls) })
 
       // Memoized board SVG: hover/focus/toolbar/mode/feedback changes must not
       // rebuild 100+ SVG nodes; handlers read the latest closures through refs.
@@ -6944,50 +7728,87 @@ window.__ModuleLoader__.load({
         onSelectCell: (cell, event) => cellFnsRef.current.selectCell(cell, event),
         onCellPointerDown: (cell, event) => cellFnsRef.current.pointerDown(cell, event),
       }), [])
+      const boardSvgCacheRef = React.useRef(null)
+      if (!boardSvgCacheRef.current) boardSvgCacheRef.current = {}
+      const pinBoardSvgCacheRef = React.useRef(null)
+      if (!pinBoardSvgCacheRef.current) pinBoardSvgCacheRef.current = {}
       const candColorMode = mode === 'candcolor'
       const linkMode = mode === 'link'
       const twoMode = mode === 'two'
-      const visibleTwoNets = visibleTwoNetsFor(editor.twoNets, twoHidden)
-      const twoNetCount = Object.keys(normalizeTwoNets(editor.twoNets)).length
-      const candWhiteCount = countCandColorName(editor.candColors, 'white')
-      const candClearableCount = Math.max(0, countCandColors(editor.candColors) - candWhiteCount)
-      const visibleLinks = linksHidden ? [] : editor.links
+      // Stable candidate-hit dispatchers (read the latest handleCandidateTap through a ref)
+      // so cached candidate hit elements / memoized board layers never rebuild just
+      // because a fresh closure was created on each render.
+      const cardHitEnabled = (candColorMode || linkMode || twoMode) && showToolbar
+      const pinHitEnabled = candColorMode || linkMode || twoMode
+      const candTapRef = React.useRef(null)
+      candTapRef.current = { fn: handleCandidateTap, card: cardHitEnabled, pin: pinHitEnabled }
+      const cardCandHit = React.useCallback((cell, digit, event) => { const cur = candTapRef.current; if (cur && cur.card && typeof cur.fn === 'function') cur.fn(cell, digit, event) }, [])
+      const pinCandHit = React.useCallback((cell, digit, event) => { const cur = candTapRef.current; if (cur && cur.pin && typeof cur.fn === 'function') cur.fn(cell, digit, event) }, [])
+      const visibleTwoNets = React.useMemo(() => visibleTwoNetsFor(editor.twoNets, twoHidden), [editor.twoNets, twoHidden])
+      const twoNetCount = React.useMemo(() => Object.keys(normalizeTwoNets(editor.twoNets)).length, [editor.twoNets])
+      const candColorCounts = React.useMemo(() => {
+        const white = countCandColorName(editor.candColors, 'white')
+        return { white, clearable: Math.max(0, countCandColors(editor.candColors) - white) }
+      }, [editor.candColors])
+      const candWhiteCount = candColorCounts.white
+      const candClearableCount = candColorCounts.clearable
+      const visibleLinks = React.useMemo(() => (linksHidden ? EMPTY_SVG_LIST : (Array.isArray(editor.links) ? editor.links : EMPTY_SVG_LIST)), [linksHidden, editor.links])
+      const effectiveSelection = React.useMemo(() => (showToolbar && selectedCells.length ? selectedCells : EMPTY_SVG_LIST), [showToolbar, selectedCells])
       // 链 tool 撤销 availability: pending source (cancel) or any unified-history step
       // (chain edit undo / restore after 清除); rendered reactively via historyVersion.
-      const linkCanUndo = Boolean(linkFrom || linkGrouped || groupDraft) || historyCanUndo(historyRef.current)
-      const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, Object.assign({
-        selectedCells: showToolbar ? selectedCells : [], highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
+      const linkCanUndo = Boolean(linkFrom || linkGrouped || groupDraft) || historyDerived.canUndo
+      // Board SVG: the element tree is rebuilt only when a visual input changes, and
+      // renderBoardSvg's per-BoardCard element cache reuses every unchanged layer/element
+      // so React bails out of unchanged static/candidate nodes (P1.3). Hover/focus/
+      // feedback/selection changes no longer rebuild base/digits/candidates.
+      const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, {
+        selectedCells: effectiveSelection, highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets,
+        linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
         alsLayers, assumeView, alsDraft: alsDraftRender,
-        onSelectCandidate: (candColorMode || linkMode || twoMode) && showToolbar ? handleCandidateTap : null,
+        onSelectCandidate: cardHitEnabled ? cardCandHit : null,
         touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
-      }, boardHandlers)), [displayModel, showToolbar, selectedCells, highlightDigit, editor.links, editor.candColors, twoHidden, linksHidden, linkFrom, linkKind, linkGrouped, groupDraft, candBrush, candColorMode, linkMode, twoMode, multiMode, sidebarMode, boardHandlers, theme, dark, alsLayers, assumeView, alsDraftRender, alsBuildActive])
+        onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+        cache: boardSvgCacheRef.current,
+      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
-      const biLocalActive = biLocalAuto || countCandColorName(editor.candColors, 'white') > 0
-      const twoResolved = resolveTwoColorLayers(displayModel, editor.twoNets, editor.candColors)
-      const twoVisibleResolved = twoHidden.length ? resolveTwoColorLayers(displayModel, visibleTwoNets, editor.candColors) : twoResolved
-      const editorToolbar = showToolbar ? renderEditorToolbar({
-        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic,
-        onMode: changeMode, onAction: runAction, onReset: handleReset, dark, highlightDigit, onHighlight: handleHighlight,
-        linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
-        linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0, onLinkGroupedToggle: handleLinkGroupedToggle,
-        candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount, onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear,
-        biLocalActive, biLocalAuto, onBiLocalColor: handleBiLocalColor,
-        autoSingle, onAutoSingleToggle: handleAutoSingleToggle,
-        candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
-        twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
-        alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
-        alsBuild: alsBuildActive ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } } : null,
-        onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
-        onMultiToggle: handleMultiToggle,
-        undoDisabled: !historyCanUndo(historyRef.current), onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
-        sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
-      }) : null
+      const biLocalActive = biLocalAuto || candWhiteCount > 0
+      const twoResolved = React.useMemo(() => resolveTwoColorLayers(displayModel, editor.twoNets, editor.candColors), [displayModel, editor.twoNets, editor.candColors])
+      const twoVisibleResolved = React.useMemo(() => (twoHidden.length ? resolveTwoColorLayers(displayModel, visibleTwoNets, editor.candColors) : twoResolved), [displayModel, visibleTwoNets, editor.candColors, twoHidden.length, twoResolved])
+      const alsBuildToolbar = React.useMemo(() => (alsBuildActive
+        ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } }
+        : null), [alsBuildActive, alsBuild])
+      const toolbarInfo = {
+        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, dark,
+        highlightDigit, linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0,
+        candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount,
+        biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
+        twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
+        alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
+        undoDisabled: !historyDerived.canUndo, sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
+      }
+      const tbActionsRef = React.useRef(null)
+      tbActionsRef.current = {
+        onMode: changeMode, onAction: runAction, onReset: handleReset, onHighlight: handleHighlight,
+        onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo, onLinkGroupedToggle: handleLinkGroupedToggle,
+        onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear, onBiLocalColor: handleBiLocalColor, onAutoSingleToggle: handleAutoSingleToggle,
+        onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
+        onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
+        onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
+      }
+      const tbActions = React.useMemo(() => {
+        const out = {}
+        Object.keys(tbActionsRef.current || {}).forEach((name) => {
+          out[name] = (...args) => { const fn = tbActionsRef.current && tbActionsRef.current[name]; if (typeof fn === 'function') return fn(...args) }
+        })
+        return out
+      }, [])
+      const editorToolbar = showToolbar ? h(EditorToolbarView, { info: toolbarInfo, actions: tbActions }) : null
       const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
       const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map((item, index) => renderLegendItem(item, index, theme))) : null
-      const alsLegend = renderAlsLegend(editor.als, theme, displayModel, { layers: alsLayers })
+      const alsLegend = h(AlsLegendView, { als: editor.als, theme, model: displayModel, layers: alsLayers })
       const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
       // Unified history timeline (2026-12-23): every operation from the start of the card
       // is recorded in memory (+ draft). Consecutive identical operations are grouped
@@ -6999,51 +7820,9 @@ window.__ModuleLoader__.load({
       // the future branch. The shared 撤销 button appends a recorded `撤销：<operation>`
       // block instead (keeping trial-and-error records).
       const histNow = historyRef.current
-      const histFutureCount = historyFutureCount(histNow)
-      const histBlocks = historyBlocks(histNow)
-      const histHiddenBlocks = histBlocks.length > HISTORY_RECENT_BLOCKS ? histBlocks.slice(0, histBlocks.length - HISTORY_RECENT_BLOCKS) : []
-      const histHiddenEntries = histHiddenBlocks.reduce((sum, block) => sum + block.count, 0)
-      const histExpanded = historyExpanded && histHiddenBlocks.length > 0
-      const histVisibleBlocks = histExpanded ? histBlocks : (histHiddenBlocks.length ? histBlocks.slice(-HISTORY_RECENT_BLOCKS) : histBlocks)
-      const histSteps = Math.max(0, histNow.entries.length - 1)
-      const historyBar = (sidebarMode || histNow.entries.length > 1) ? h('div', {
-        key: 'history', 'data-sb-history': '', 'data-sb-history-count': String(histNow.entries.length), 'data-sb-history-steps': String(histSteps), 'data-sb-history-blocks': String(histBlocks.length), 'data-sb-history-current': String(histNow.current), 'data-sb-history-expanded': histExpanded ? 'true' : 'false', 'data-sb-history-hidden': String(histHiddenEntries), 'data-sb-history-future-count': String(histFutureCount),
-        style: { marginTop: sidebarMode ? '6px' : '8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontFamily: 'inherit', minWidth: 0, maxWidth: '100%' },
-      },
-        h('span', { key: 'title', 'data-sb-history-title': '', style: { fontSize: '11px', fontWeight: 700, color: TEXT_SECONDARY, flex: '0 0 auto', whiteSpace: 'nowrap' } }, '时间轴 · 共 ' + String(histSteps) + ' 步'),
-        histHiddenBlocks.length > 0 ? h('button', {
-          key: 'older', type: 'button', 'data-sb-history-older': '', 'aria-expanded': histExpanded ? 'true' : 'false',
-          title: histExpanded ? '收起较早的步骤（只保留最近 ' + String(HISTORY_RECENT_BLOCKS) + ' 个操作块）' : '展开更早的 ' + String(histHiddenEntries) + ' 条记录（' + String(histHiddenBlocks.length) + ' 个操作块，含开始）',
-          onClick: () => setHistoryExpanded((value) => !value),
-          style: { padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer', border: '1px dashed var(--sb-toolbar-border)', background: 'transparent', color: TEXT_SECONDARY, fontWeight: 600, whiteSpace: 'nowrap', flex: '0 0 auto' },
-        }, histExpanded ? '收起较早 ▴' : '更早 ' + String(histHiddenEntries) + ' 条 ▾') : null,
-        ...histVisibleBlocks.map((block) => {
-          const isCurrent = block.targetIndex === histNow.current
-          const isFuture = block.firstIndex > histNow.current
-          const isUndo = block.kind === 'undo'
-          const isGroup = block.count > 1
-          return h('button', {
-            key: 'block:' + String(block.firstIndex), type: 'button',
-            'data-sb-history-block': String(block.firstIndex), 'data-sb-history-node': String(block.targetIndex),
-            'data-sb-history-label': block.label, 'data-sb-history-kind': block.kind, 'data-sb-history-block-count': String(block.count),
-            'data-sb-history-current': isCurrent ? 'true' : 'false', 'aria-current': isCurrent ? 'true' : undefined,
-            ...(isFuture ? { 'data-sb-history-future': 'true', 'data-sb-history-future-block': 'true' } : {}),
-            title: isFuture
-              ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
-              : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点'),
-            onClick: () => restoreHistory(block.targetIndex),
-            style: {
-              padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer',
-              maxWidth: isGroup ? '200px' : '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-              opacity: isFuture ? 0.42 : 1, filter: isFuture ? 'grayscale(1)' : undefined,
-              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'),
-              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : 'var(--sb-control-bg)'),
-              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : 'var(--sb-chip-text)'),
-              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo)) ? 650 : 500,
-            },
-          }, block.label)
-        }),
-      ) : null
+      const historyBar = (sidebarMode || histNow.entries.length > 1)
+        ? h(HistoryBarView, { history: histNow, version: historyVersion, expanded: historyExpanded, sidebarMode, onRestore: restoreHistoryStable, onToggleExpanded: toggleHistoryExpandedStable })
+        : null
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
         'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
@@ -7073,12 +7852,12 @@ window.__ModuleLoader__.load({
             candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
             alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
-            alsBuild: alsBuildActive ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } } : null,
+            alsBuild: alsBuildToolbar,
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
-            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: (candColorMode || linkMode || twoMode) ? handleCandidateTap : null,
+            candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,
             onMultiToggle: handleMultiToggle, touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation',
-            undoDisabled: !historyCanUndo(historyRef.current), onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
+            undoDisabled: !historyDerived.canUndo, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
             feedback: pinFeedback, zoom: pinZoom, onZoomIn: () => zoomStep(PIN_ZOOM_STEP), onZoomOut: () => zoomStep(1 / PIN_ZOOM_STEP),
@@ -7131,48 +7910,38 @@ window.__ModuleLoader__.load({
       }, [load.status, reloadKey])
 
       // Heartbeat "right sidebar editor is visible" so chat cards suppress their
-      // floating pinned overlay while this dedicated editor is open.
+      // floating pinned overlay while this dedicated editor is open. P1.2: heartbeat is
+      // 10s (not 1s) and only writes when the visible state changes or a beat is due;
+      // hidden/background panes write nothing and drop the marker immediately.
       React.useEffect(() => {
         if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
         let lastActive = null
+        let lastBeat = 0
         let timer = null
-        const visibleNow = () => {
-          const el = paneRef.current
-          if (!el || !el.isConnected) return false
-          try {
-            const rect = el.getBoundingClientRect()
-            if (rect.width < 2 || rect.height < 2) return false
-            // Mobile drawers hide by sliding off-screen (transform), not display:none.
-            const vw = window.innerWidth || 0
-            const vh = window.innerHeight || 0
-            if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= vw || rect.top >= vh) return false
-            const cs = window.getComputedStyle(el)
-            return !(cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('[hidden], [aria-hidden="true"]'))
-          } catch { return false }
-        }
+        const activeNow = () => sidebarPaneVisible(paneRef.current)
         const write = (active) => {
           try {
             if (active) window.localStorage.setItem(SIDEBAR_ACTIVE_KEY, String(Date.now()))
             else window.localStorage.removeItem(SIDEBAR_ACTIVE_KEY)
           } catch { /* ignore */ }
         }
+        const broadcast = () => { try { window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed')) } catch { /* ignore */ } }
         const sync = (force) => {
-          const active = visibleNow()
-          write(active)
-          if (active || lastActive) {
-            if (active !== lastActive || force) {
-              lastActive = active
-              try { window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed')) } catch { /* ignore */ }
-            }
+          const active = activeNow()
+          const changed = active !== lastActive
+          if (changed || force) {
+            lastActive = active
+            write(active)
+            lastBeat = active ? Date.now() : 0
+            if (active || changed) broadcast()
+          } else if (active && Date.now() - lastBeat >= SIDEBAR_HEARTBEAT_MS - 500) {
+            // Refresh the TTL marker only on the 10s beat; no broadcast (state unchanged).
+            write(true)
+            lastBeat = Date.now()
           }
         }
         sync(true)
-        timer = setInterval(() => {
-          if (visibleNow()) {
-            write(true)
-            if (lastActive !== true) sync(false)
-          } else if (lastActive !== false) sync(false)
-        }, 1000)
+        timer = setInterval(() => sync(false), SIDEBAR_HEARTBEAT_MS)
         let ro = null
         try { if (typeof ResizeObserver === 'function' && paneRef.current) { ro = new ResizeObserver(() => sync(false)); ro.observe(paneRef.current) } } catch { ro = null }
         const onWin = () => sync(false)
@@ -7184,7 +7953,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('resize', onWin)
           document.removeEventListener('visibilitychange', onWin)
           try { window.localStorage.removeItem(SIDEBAR_ACTIVE_KEY) } catch { /* ignore */ }
-          try { window.dispatchEvent(new Event('sudoku-board:sidebar-open-changed')) } catch { /* ignore */ }
+          broadcast()
         }
       }, [load.status, reloadKey])
 
@@ -7217,8 +7986,15 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (load.status !== 'ready') return undefined
         let cancelled = false
-        const check = async () => {
+        let lastCheckAt = 0
+        const check = async (force) => {
           if (cancelled || typeof fetch !== 'function') return
+          // P1.2: pause polling unless the page is visible AND the pane is really on screen;
+          // resume immediately (visibilitychange / sidebar-open-changed) with one aligned GET.
+          if (!sidebarPaneVisible(paneRef.current)) return
+          const now = Date.now()
+          if (!force && now - lastCheckAt < 300) return
+          lastCheckAt = now
           try {
             const res = await fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
             if (cancelled || !res || !res.ok) return
@@ -7247,8 +8023,17 @@ window.__ModuleLoader__.load({
             setLoad({ status: 'ready', model, text, updatedAt: nextUpdatedAt })
           } catch { /* transient; retry on the next tick */ }
         }
-        const timer = setInterval(check, SIDEBAR_FOLLOW_POLL_MS)
-        return () => { cancelled = true; clearInterval(timer) }
+        const timer = setInterval(() => { check(false) }, SIDEBAR_FOLLOW_POLL_MS)
+        const onVis = () => { if (typeof document !== 'undefined' && !(document.hidden || document.visibilityState === 'hidden')) check(true) }
+        const onOpen = () => { if (sidebarPaneVisible(paneRef.current)) check(true) }
+        document.addEventListener('visibilitychange', onVis)
+        window.addEventListener('sudoku-board:sidebar-open-changed', onOpen)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+          document.removeEventListener('visibilitychange', onVis)
+          window.removeEventListener('sudoku-board:sidebar-open-changed', onOpen)
+        }
       }, [load.status])
 
       // 记录/分析/提示 = 存档 + 同步当前盘: called by BoardCard around a sidebar tag POST.
@@ -7451,6 +8236,7 @@ window.__ModuleLoader__.load({
         createEditorState, applyEditorAction, editorToModel, makeSnapshot,
         normalizeSelectedCells, persistentSelectionState,
         normalizeEditorState, tagRefFor, selectionCellsForTag, tagRefWithCells, neighborFor, renderBoardSvg,
+        draftKey, draftUiKey, buildDraftPayload, parseDraftPayload, encodeDraftHistory, decodeDraftHistory, pruneDraftStorage, loadDraft, saveDraft, saveDraftUi, clearDraft, clearDraftMain,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
         normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,

@@ -20,7 +20,22 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // ---- Client module ---------------------------------------------------------
 const source = fs.readFileSync(path.join(pluginDir, 'client.js'), 'utf8')
 let definition = null
-vm.runInNewContext(source, { window: { __ModuleLoader__: { load(def) { definition = def } } }, console })
+// Mock localStorage so the draft helpers (loadDraft/saveDraft/saveDraftUi/clearDraft) can
+// be exercised in Node; window.localStorage is looked up at call time.
+const mockStorage = (() => {
+  const map = new Map()
+  const ls = {
+    get length() { return map.size },
+    key(i) { const keys = [...map.keys()]; return i >= 0 && i < keys.length ? keys[i] : null },
+    getItem(k) { const key = String(k); return map.has(key) ? map.get(key) : null },
+    setItem(k, v) { map.set(String(k), String(v)) },
+    removeItem(k) { map.delete(String(k)) },
+    clear() { map.clear() },
+  }
+  return ls
+})()
+const clientWindow = { __ModuleLoader__: { load(def) { definition = def } }, localStorage: mockStorage }
+vm.runInNewContext(source, { window: clientWindow, console })
 const mod = definition.factory((name) => {
   if (name === 'react') return { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) }
   if (name === 'react-dom') return { createPortal: (children) => children }
@@ -1308,6 +1323,118 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
   assert.equal(chaosPlan.filled.length, 0)
 }
 
+// ---- 自动1 优化回归（P1.1）：边界 / 0 填 / 真实题参考输出 / 幂等 / 不 mutate 输入 ----
+{
+  const blankFills = new Array(81).fill('')
+  const mk2 = (values, candidates, extra) => Object.assign({ variant: 'classic', values, candidates, fresh: {}, fills: blankFills.slice(), borders: [], givens: {}, candColors: {}, links: [], twoNets: {}, als: [], assumptions: [] }, extra || {})
+  // 无候选空盘 → 0 填且返回同一 editor 引用
+  const emptyEd = mk2({}, {})
+  const emptyPlan = T.autoSinglePlan(emptyEd)
+  assert.equal(emptyPlan.editor, emptyEd, '无候选空盘 → 同引用')
+  assert.deepEqual(emptyPlan.filled, [])
+  assert.deepEqual(emptyPlan.skipped, [])
+  // 满盘 → 0 填且返回同一 editor 引用（即使有被忽略的旧候选）
+  const fullValues = {}
+  for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) fullValues['r' + r + 'c' + c] = 1
+  const fullEd = mk2(fullValues, { r1c1: [2] })
+  const fullPlan = T.autoSinglePlan(fullEd)
+  assert.equal(fullPlan.editor, fullEd, '满盘 → 同引用')
+  assert.equal(fullPlan.filled.length, 0)
+  assert.deepEqual(fullPlan.skipped, [])
+  // 57 候选格、0 填充：24 个 3–9 给定 + 每个空格候选 [1,2]；每行/列/宫至少 6 个空格 →
+  // 无裸单（每格 2 候选）、无隐藏单（数字 1/2 在每单元至少出现 2 次），且无 stale 候选。
+  const zeroValues = {}
+  const zeroRows = { 0: [0, 3, 6], 1: [0, 3, 6], 2: [0, 3, 6], 3: [1, 4, 7], 4: [1, 4, 7], 5: [1, 4, 7], 6: [2, 5, 8], 7: [2, 5, 8] }
+  for (const r of Object.keys(zeroRows).map(Number)) for (const c of zeroRows[r]) zeroValues['r' + (r + 1) + 'c' + (c + 1)] = ((r * 3 + c) % 7) + 3
+  const zeroCands = {}
+  for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) { const cell = 'r' + (r + 1) + 'c' + (c + 1); if (zeroValues[cell] === undefined) zeroCands[cell] = [1, 2] }
+  const zeroEd = mk2(zeroValues, zeroCands)
+  assert.equal(Object.keys(zeroCands).length, 57, '57 个候选格')
+  const zeroPlan = T.autoSinglePlan(zeroEd)
+  assert.equal(zeroPlan.filled.length, 0, '57 候选格 0 填充：无裸单、无隐藏单')
+  assert.equal(zeroPlan.editor, zeroEd, '0 填充 → 同引用')
+  assert.deepEqual(zeroPlan.skipped, [])
+
+  // 真实题参考输出：reference/Nx*.json 全标候选后跑 auto1（与 issue #3 验收数字对齐）
+  const nxFull = (id) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(pluginDir, 'reference', id + '.json'), 'utf8'))
+    const spec = T.parseSpec(JSON.stringify({ id: raw.id, variant: raw.variant, title: raw.title, givens: raw.givens }))
+    const full = T.autoCandidatesEditor(T.createEditorState(spec)).editor
+    return { full, givenCount: Object.keys(raw.givens).length }
+  }
+  const nxCases = [
+    ['Nx25', 18, 12, 42],
+    ['Nx24', 11, 9, 36],
+    ['Nx32', 20, 13, 43],
+    ['Nx23', 3, 3, 27],
+  ]
+  for (const [id, fills, hidden, totalValues] of nxCases) {
+    const { full, givenCount } = nxFull(id)
+    assert.equal(Object.keys(full.candidates).length, 81 - givenCount, id + ' 全标候选格数 = 空格数')
+    const before = JSON.stringify(full)
+    const plan = T.autoSinglePlan(full)
+    assert.equal(plan.filled.length, fills, id + ' 全标后 auto1 填数')
+    assert.equal(plan.filled.filter((f) => f.kind === 'hidden').length, hidden, id + ' 隐藏单数')
+    assert.equal(plan.skipped.length, 0, id + ' 全标盘无 stale 候选')
+    assert.equal(Object.keys(plan.editor.values).length, totalValues, id + ' 级联后已填格总数')
+    assert.equal(JSON.stringify(full), before, id + ' autoSinglePlan 不 mutate 输入 editor')
+    const stable = T.autoSinglePlan(plan.editor)
+    assert.equal(stable.editor, plan.editor, id + ' 重复调用幂等（稳定后同引用）')
+    assert.deepEqual(stable.filled, [], id + ' 稳定后 0 填')
+  }
+  // 末尾操作再跑 auto1：与 issue #3 验收数字对齐。按真实 UI 流程（全标 → auto1 首批 →
+  // 手动填一格 → auto1 级联 → 末尾操作 → auto1）重建，Nx25 36 填/0 隐藏、Nx32 37 填/1 隐藏、
+  // Nx24 44 填/1 隐藏都与 issue 一致且终盘 = 完整解；也固定了“直接重建”的结果（38/0、38/1）。
+  const fillEd = (ed, cell, digit) => T.pruneEditorAnnotations(T.applyEditorAction(ed, { type: 'fill', cell, digit }))
+  const rmCandEd = (ed, cell, digit) => T.pruneEditorAnnotations(T.applyEditorAction(ed, { type: 'candidate', cell, digit, removeOnly: true }))
+  const runAuto1 = (ed) => { const plan = T.autoSinglePlan(ed); return { plan, ed: plan.filled.length ? plan.editor : ed } }
+  // Nx25: 全标 → 18/12 → 填 r3c2=4 → 1/0 (r3c1=9) → 填 r7c2=6 → 36/0（终盘 81 格）
+  {
+    let st = runAuto1(nxFull('Nx25').full)
+    assert.equal(st.plan.filled.length, 18, 'Nx25 首批 18 填')
+    let step = runAuto1(fillEd(st.ed, 'r3c2', 4))
+    assert.deepEqual(step.plan.filled, [{ cell: 'r3c1', digit: 9 }], 'Nx25 填 r3c2=4 后 auto1 填 r3c1=9')
+    st = runAuto1(fillEd(step.ed, 'r7c2', 6))
+    assert.equal(st.plan.filled.length, 36, 'Nx25 末尾 填 r7c2=6 后 auto1 36 填（与 issue 一致）')
+    assert.equal(st.plan.filled.filter((f) => f.kind === 'hidden').length, 0, 'Nx25 末尾批次 0 隐藏单')
+    assert.equal(Object.keys(st.ed.values).length, 81, 'Nx25 终盘 81 格')
+  }
+  // Nx25 直接重建（全标 → auto1 → 填 r7c2=6 → auto1）= 38 填/0 隐藏（与 issue 的 36/0 差 2 个前置手动填数）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx25').full).editor
+    const tailPlan = T.autoSinglePlan(fillEd(after, 'r7c2', 6))
+    assert.equal(tailPlan.filled.length, 38, 'Nx25 直接重建末尾 auto1 38 填')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 0, 'Nx25 直接重建末尾 0 隐藏单')
+  }
+  // Nx24: 全标 → 11/9 → 填 r4c3=2 → 44/1（终盘 81 格，与 issue 一致）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx24').full).editor
+    const tailPlan = T.autoSinglePlan(fillEd(after, 'r4c3', 2))
+    assert.equal(tailPlan.filled.length, 44, 'Nx24 末尾 填 r4c3=2 后 auto1 44 填（与 issue 一致）')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx24 末尾批次含 1 个隐藏单')
+    assert.equal(Object.keys(tailPlan.editor.values).length, 81, 'Nx24 终盘 81 格')
+  }
+  // Nx32: 全标 → 20/13 → 填 r1c6=7 → 0/0 → 删 r8c7:1 → 37/1（r8c9=1 row 8，终盘 81 格，与 issue 一致）
+  {
+    let st = runAuto1(nxFull('Nx32').full)
+    assert.equal(st.plan.filled.length, 20, 'Nx32 首批 20 填')
+    let step = runAuto1(fillEd(st.ed, 'r1c6', 7))
+    assert.equal(step.plan.filled.length, 0, 'Nx32 填 r1c6=7 后 auto1 0 填')
+    st = runAuto1(rmCandEd(step.ed, 'r8c7', 1))
+    assert.equal(st.plan.filled.length, 37, 'Nx32 末尾 删 r8c7:1 后 auto1 37 填（与 issue 一致）')
+    assert.equal(st.plan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx32 末尾批次含 1 个隐藏单')
+    assert.deepEqual(st.plan.filled.filter((f) => f.kind === 'hidden').map((f) => [f.cell, f.digit, f.unit]), [['r8c9', 1, 'row 8']], 'Nx32 隐藏单 r8c9=1 (row 8)')
+    assert.equal(Object.keys(st.ed.values).length, 81, 'Nx32 终盘 81 格')
+  }
+  // Nx32 直接重建（全标 → auto1 → 删 r8c7:1 → auto1）= 38 填/1 隐藏（与 issue 的 37/1 差 1 个前置手动填数）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx32').full).editor
+    const tailPlan = T.autoSinglePlan(rmCandEd(after, 'r8c7', 1))
+    assert.equal(tailPlan.filled.length, 38, 'Nx32 直接重建末尾 auto1 38 填')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx32 直接重建末尾含 1 个隐藏单')
+  }
+}
+
 // ---- 全标候选 (fill all legal candidates into every empty cell) ----
 {
   const seedEd = T.createEditorState(base)
@@ -1790,6 +1917,247 @@ assert.equal(out.puzzle, 'Mefr')
   assert.equal(gSnap.stateId, gModel.state.stateId)
   const gRound = T.parseSpec(JSON.stringify({ id: 'Grp', variant: 'classic', title: 'x', givens: { r5c5: 5 }, candidates: spec.candidates, links: added.editor.links }))
   assert.deepEqual(gRound.links, added.editor.links, 'grouped links round-trip through parseSpec/card JSON')
+}
+
+
+// ---- P1.2 draft v3 (delta-chain history) / UI key / v2 compat / quota fallback / prune ----
+{
+  const hstate = (e) => {
+    const candidates = {}
+    for (const cell of Object.keys(e.candidates || {})) {
+      const list = e.candidates[cell]
+      if (Array.isArray(list) && list.length > 0) candidates[cell] = list.slice()
+    }
+    return {
+      values: Object.assign({}, e.values || {}), fresh: Object.assign({}, e.fresh || {}), candidates,
+      fills: Array.isArray(e.fills) ? e.fills.slice() : new Array(81).fill(''), borders: Array.isArray(e.borders) ? e.borders.slice() : [],
+      givens: Object.assign({}, e.givens || {}), variant: e.variant || '', links: JSON.parse(JSON.stringify(e.links || [])),
+      candColors: JSON.parse(JSON.stringify(e.candColors || {})), twoNets: JSON.parse(JSON.stringify(e.twoNets || {})),
+      als: JSON.parse(JSON.stringify(e.als || [])), assumptions: JSON.parse(JSON.stringify(e.assumptions || [])),
+    }
+  }
+  const mefrBase = T.parseSpec(JSON.stringify(seed))
+  const fullSeed = T.autoCandidatesEditor(T.createEditorState(mefrBase)).editor
+  const candCells = Object.keys(fullSeed.candidates).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  // Build N candidate-toggle history entries (same shape as perf's draft builder): entries[0]=开始.
+  const buildToggleHistory = (steps, startEditor) => {
+    let ed = startEditor || fullSeed
+    const entries = [{ label: '开始', kind: 'start', state: hstate(ed) }]
+    for (let s = 0; s < steps - 1; s += 1) {
+      const cell = candCells[Math.floor(s / 2) % candCells.length]
+      const digit = (fullSeed.candidates[cell] || [1])[0]
+      const removing = s % 2 === 0
+      ed = T.applyEditorAction(ed, { type: 'candidate', cell, digit, on: !removing })
+      entries.push({ label: '候选 ' + (removing ? '−' : '+') + digit + ' ' + cell, kind: 'edit', state: hstate(ed) })
+    }
+    return { entries, current: entries.length - 1, editor: ed }
+  }
+  const encode = (hist, editor) => T.buildDraftPayload(mefrBase.state.stateId, editor, hist)
+  const decode = (payload, base = mefrBase) => T.parseDraftPayload(JSON.stringify(payload), base)
+
+  // 1) v3 roundtrip: first entry full state, later entries delta-only; every step decodes identically.
+  {
+    const hist = buildToggleHistory(8)
+    const payload = encode(hist, hist.editor)
+    assert.equal(payload.v, 3, 'new draft payload is v3')
+    assert.equal(payload.base, mefrBase.state.stateId)
+    assert.equal(payload.ui, undefined, 'v3 main draft carries no ui field (selection lives in the UI key)')
+    assert.equal(payload.history.entries.length, 8)
+    assert.ok(payload.history.entries[0].state && Object.keys(payload.history.entries[0].state).length > 0, 'first entry keeps a full state')
+    assert.ok(payload.history.entries.slice(1).every((e) => e.delta && e.state === undefined), 'later entries are delta-only (no full state)')
+    const decoded = decode(payload)
+    assert.equal(decoded.history.entries.length, 8)
+    assert.equal(decoded.history.current, 7)
+    for (let i = 0; i < hist.entries.length; i += 1) {
+      assert.deepEqual(decoded.history.entries[i].state, hist.entries[i].state, 'v3 decode restores state ' + i)
+      assert.equal(decoded.history.entries[i].label, hist.entries[i].label, 'v3 decode restores label ' + i)
+      assert.equal(decoded.history.entries[i].kind, hist.entries[i].kind, 'v3 decode restores kind ' + i)
+    }
+    assert.deepEqual(decoded.editor.values, hist.editor.values, 'v3 decode restores the editor')
+    // undo stack derivation works on decoded states (recorded undo node + jump target)
+    const withUndo = { entries: hist.entries.concat([{ label: '撤销：' + hist.entries[7].label, kind: 'undo', of: hist.entries[7].label, state: JSON.parse(JSON.stringify(hist.entries[6].state)) }]), current: 8 }
+    const uDecoded = decode(encode(withUndo, hist.editor))
+    assert.deepEqual(T.historyEffectiveStack(uDecoded.history).map((e) => e.label), hist.entries.slice(0, 7).map((e) => e.label), 'decoded undo node pops correctly')
+    const tgt = T.historyUndoTarget(uDecoded.history)
+    assert.equal(tgt.undoneLabel, hist.entries[6].label, 'decoded undo target is the previous effective edit')
+    assert.deepEqual(tgt.state, hist.entries[5].state, 'decoded undo target state comes from a delta-reconstructed entry')
+  }
+
+  // 2) 500-step timeline: delta chain stays ≤300 KB and every entry round-trips; cache makes re-encode cheap.
+  {
+    const hist500 = buildToggleHistory(500)
+    const payload500 = encode(hist500, hist500.editor)
+    const raw500 = JSON.stringify(payload500)
+    assert.ok(raw500.length <= 300 * 1024, '500-step v3 draft payload ≤300 KB (got ' + (raw500.length / 1024).toFixed(1) + ' KB)')
+    const v2raw = JSON.stringify({ v: 2, base: mefrBase.state.stateId, editor: hist500.editor, savedAt: 1, history: { entries: hist500.entries.map((e) => ({ label: e.label, kind: e.kind, state: e.state })), current: 499 } })
+    assert.ok(raw500.length < v2raw.length / 4, 'v3 delta chain is >4× smaller than the v2 full-state payload (' + (raw500.length / 1024).toFixed(1) + ' vs ' + (v2raw.length / 1024).toFixed(1) + ' KB)')
+    const decoded500 = decode(payload500)
+    assert.equal(decoded500.history.entries.length, 500)
+    for (const i of [0, 1, 2, 123, 250, 377, 499]) assert.deepEqual(decoded500.history.entries[i].state, hist500.entries[i].state, '500-step decode state ' + i)
+    // delta cache: second encode of the same history reuses cached deltas (same raw bytes/length)
+    const raw500b = JSON.stringify(encode(hist500, hist500.editor))
+    assert.equal(raw500b.length, raw500.length, 're-encode is stable')
+    // 18/24-step sizes stay tiny (non-regression vs 39/51 KB v2 caps)
+    const raw18 = JSON.stringify(encode(buildToggleHistory(18), hist500.editor))
+    const raw24 = JSON.stringify(encode(buildToggleHistory(24), hist500.editor))
+    assert.ok(raw18.length < 16 * 1024 && raw24.length < 18 * 1024, '18/24-step v3 drafts stay well under the v2 sizes (' + (raw18.length / 1024).toFixed(1) + ' / ' + (raw24.length / 1024).toFixed(1) + ' KB)')
+  }
+
+  // 3) fill-heavy / undo-heavy histories also stay compact and decode losslessly.
+  {
+    let ed = T.createEditorState(mefrBase)
+    const entries = [{ label: '开始', kind: 'start', state: hstate(ed) }]
+    const empties = ['r1c2', 'r1c3', 'r1c4', 'r2c1', 'r2c4', 'r3c1', 'r4c1', 'r4c4', 'r6c1', 'r6c4', 'r7c1', 'r8c1']
+    for (let i = 0; i < 8; i += 1) {
+      ed = T.applyEditorAction(ed, { type: 'fill', cell: empties[i], digit: 2 + (i % 5) })
+      entries.push({ label: '填 ' + empties[i] + '=' + (2 + (i % 5)), kind: 'edit', state: hstate(ed) })
+      ed = T.applyEditorAction(ed, { type: 'fill', cell: empties[i], digit: 1 + (i % 3) })
+      entries.push({ label: '填 ' + empties[i] + '=' + (1 + (i % 3)), kind: 'edit', state: hstate(ed) })
+    }
+    const hist = { entries, current: entries.length - 1, editor: ed }
+    const decoded = decode(encode(hist, ed))
+    for (let i = 0; i < entries.length; i += 1) assert.deepEqual(decoded.history.entries[i].state, entries[i].state, 'fill-heavy state ' + i)
+  }
+
+  // 4) v2 compatibility: v2 full-state entries + ui in main payload still load; a separate UI key wins when present.
+  {
+    const hist = buildToggleHistory(5)
+    const v2payload = { v: 2, base: mefrBase.state.stateId, editor: hist.editor, savedAt: 111, history: { entries: hist.entries.map((e) => ({ label: e.label, kind: e.kind, state: e.state })), current: 4 }, ui: { selection: ['r1c2', 'r1c3'], multi: true } }
+    const parsedV2 = T.parseDraftPayload(JSON.stringify(v2payload), mefrBase)
+    assert.equal(parsedV2.history.entries.length, 5, 'v2 full-state history still parses')
+    assert.deepEqual(parsedV2.history.entries[2].state, hist.entries[2].state, 'v2 state preserved')
+    assert.deepEqual(parsedV2.ui, { selection: ['r1c2', 'r1c3'], multi: true }, 'v2 main-payload ui still read as fallback')
+    // v1 is rejected (pre-timeline drafts must not resurrect a backtracked board)
+    assert.equal(T.parseDraftPayload(JSON.stringify({ v: 1, base: mefrBase.state.stateId, editor: hist.editor }), mefrBase), null, 'v1 draft rejected')
+    // wrong base rejected
+    assert.equal(T.parseDraftPayload(JSON.stringify(v2payload), T.parseSpec(JSON.stringify({ id: 'Other', variant: 'classic', title: 'x', givens: { r1c1: 1 } }))), null, 'draft for another base is ignored')
+    // corrupt delta chain: the timeline is dropped (history=null) but the current editor still recovers; never throws
+    const bad = encode(hist, hist.editor)
+    bad.history.entries[2] = { label: '坏', kind: 'edit', delta: { values: 123 } }
+    const parsedBad = T.parseDraftPayload(JSON.stringify(bad), mefrBase)
+    assert.ok(parsedBad, 'corrupt history does not throw or drop the editor')
+    assert.equal(parsedBad.history, null, 'corrupt delta chain → history dropped')
+    assert.deepEqual(parsedBad.editor.values, hist.editor.values, 'corrupt history keeps the current editor recoverable')
+    // malformed JSON → null, never throws
+    assert.equal(T.parseDraftPayload('{not json', mefrBase), null, 'malformed draft JSON → null')
+    assert.equal(T.loadDraft(mefrBase, 'no-such-session', ''), null, 'missing draft → null')
+  }
+
+  // 5) UI key split: selection/multi persist in a tiny separate key; transient single click writes nothing;
+  //    main draft does not contain ui; loadDraft merges main editor/history + UI key (or falls back to v2 ui).
+  {
+    mockStorage.clear()
+    const hist = buildToggleHistory(3)
+    mockStorage.setItem(T.draftKey(mefrBase, 'sess-a', ''), JSON.stringify(encode(hist, hist.editor)))
+    const mainRaw = mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', ''))
+    assert.equal(JSON.parse(mainRaw).ui, undefined, 'main draft v3 never embeds ui')
+    // pure selection (multi off, single cell) is transient → no UI key
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c2'], multi: false })
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'plain single selection is not persisted')
+    // multi + 3 cells → tiny UI key written; main draft untouched (same bytes)
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c4', 'r1c2', 'r1c3'], multi: true })
+    const uiRaw = mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', ''))
+    assert.ok(uiRaw && uiRaw.length < 1024, 'UI key is tiny (<1 KB), got ' + String(uiRaw && uiRaw.length))
+    assert.equal(JSON.parse(uiRaw).v, 1)
+    assert.deepEqual(JSON.parse(uiRaw).selection, ['r1c2', 'r1c3', 'r1c4'], 'UI key selection is sorted')
+    assert.equal(JSON.parse(uiRaw).multi, true)
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', '')), mainRaw, 'writing the UI key does not touch the main draft')
+    const loaded = T.loadDraft(mefrBase, 'sess-a', '')
+    assert.deepEqual(loaded.ui, { selection: ['r1c2', 'r1c3', 'r1c4'], multi: true }, 'loadDraft merges the UI key')
+    assert.equal(loaded.history.entries.length, 3, 'loadDraft keeps the main draft timeline')
+    assert.deepEqual(loaded.editor.values, hist.editor.values)
+    // clearing selection removes the UI key; clearDraft removes both
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: [], multi: false })
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'empty selection removes the UI key')
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c2', 'r1c3'], multi: true })
+    T.clearDraft(mefrBase, 'sess-a', '')
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', '')), null, 'clearDraft removes the main draft')
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'clearDraft removes the UI key')
+    // UI-only (no edits): loadDraft returns the selection with no editor; main key stays absent
+    T.saveDraftUi(mefrBase, 'sess-only', '', { selection: ['r1c2', 'r3c4'], multi: true })
+    const uiOnly = T.loadDraft(mefrBase, 'sess-only', '')
+    assert.equal(uiOnly.editor, null, 'UI-only load has no editor (card falls back to its base)')
+    assert.deepEqual(uiOnly.ui, { selection: ['r1c2', 'r3c4'], multi: true })
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-only', '')), null, 'UI-only save writes no main draft')
+    // separate scopes are independent keys (sidebar vs chat card)
+    T.saveDraftUi(mefrBase, 'sess-a', 'sidebar', { selection: ['r1c2', 'r1c3'], multi: true })
+    assert.ok(T.draftUiKey(mefrBase, 'sess-a', 'sidebar') !== T.draftUiKey(mefrBase, 'sess-a', ''), 'scope is part of the UI key')
+  }
+
+  // 6) quota fallback: full payload throws → history-trimmed → editor-only; always-throw reports failure.
+  {
+    const hist = buildToggleHistory(200)
+    const rawFull = JSON.stringify(encode(hist, hist.editor))
+    const trimmedHist = { entries: hist.entries.slice(hist.entries.length - 80), current: 79 }
+    const rawTrim = JSON.stringify(encode(trimmedHist, hist.editor))
+    const editorOnly = JSON.stringify({ v: 3, base: mefrBase.state.stateId, editor: hist.editor, savedAt: Date.now() })
+    assert.ok(rawFull.length > rawTrim.length && rawTrim.length > editorOnly.length, 'test sizes: full > trimmed > editor-only (' + rawFull.length + ' > ' + rawTrim.length + ' > ' + editorOnly.length + ')')
+    const origSet = mockStorage.setItem
+    const tryLimit = (limit) => {
+      mockStorage.clear()
+      mockStorage.setItem = function (k, v) { if (String(k).indexOf('sudoku-board:edit:v1:') === 0 && String(v).length > limit) { const err = new Error('QuotaExceededError'); err.name = 'QuotaExceededError'; throw err } return origSet.call(this, k, v) }
+      const res = T.saveDraft(mefrBase, 'sess-q', hist.editor, '', hist)
+      mockStorage.setItem = origSet
+      return res
+    }
+    // limit between full and trimmed → trimmed history kept (last 80 entries ending at current 79)
+    const midLimit = Math.floor((rawFull.length + rawTrim.length) / 2)
+    const resTrim = tryLimit(midLimit)
+    assert.equal(resTrim.ok, true, 'trimmed fallback succeeds')
+    assert.equal(resTrim.degraded, 'history-trimmed', 'degraded mode is history-trimmed, got ' + JSON.stringify(resTrim))
+    const loadedTrim = T.loadDraft(mefrBase, 'sess-q', '')
+    assert.equal(loadedTrim.history.entries.length, 80, 'trimmed fallback keeps the recent 80-entry window')
+    assert.equal(loadedTrim.history.current, 79)
+    assert.deepEqual(loadedTrim.history.entries[79].state, hist.entries[199].state, 'trimmed window ends at the latest state')
+    assert.deepEqual(loadedTrim.editor.values, hist.editor.values)
+    // limit between trimmed and editor-only → editor-only fallback; refresh recovers the current board
+    const lowLimit = Math.floor((rawTrim.length + editorOnly.length) / 2)
+    const resLow = tryLimit(lowLimit)
+    assert.equal(resLow.ok, true, 'editor-only fallback succeeds')
+    assert.equal(resLow.degraded, 'editor-only', 'degraded mode is editor-only, got ' + JSON.stringify(resLow))
+    const loadedLow = T.loadDraft(mefrBase, 'sess-q', '')
+    assert.deepEqual(loadedLow.editor.values, hist.editor.values, 'editor-only fallback still recovers the current board')
+    assert.equal(loadedLow.history, null, 'editor-only fallback has no timeline')
+    // always throwing → {ok:false} but never throws out of saveDraft
+    mockStorage.clear()
+    mockStorage.setItem = function () { const err = new Error('QuotaExceededError'); err.name = 'QuotaExceededError'; throw err }
+    const resFail = T.saveDraft(mefrBase, 'sess-q', hist.editor, '', hist)
+    mockStorage.setItem = origSet
+    assert.equal(resFail.ok, false, 'unrecoverable quota failure reports ok:false without throwing')
+  }
+
+  // 7) pruneDraftStorage: current keys + a few newest others survive; stale base/scope keys are dropped.
+  {
+    mockStorage.clear()
+    const hist = buildToggleHistory(2)
+    const baseA = mefrBase
+    const others = ['sess-1', 'sess-2', 'sess-3', 'sess-4', 'sess-5'].map((sess, i) => ({ sess, raw: JSON.stringify(Object.assign(encode(hist, hist.editor), { savedAt: 1000 + i })) }))
+    for (const o of others) mockStorage.setItem(T.draftKey(baseA, o.sess, ''), o.raw)
+    const keepMain = T.draftKey(baseA, 'sess-2', '')
+    const keepUi = T.draftUiKey(baseA, 'sess-2', '')
+    mockStorage.setItem(keepUi, JSON.stringify({ v: 1, base: baseA.state.stateId, selection: ['r1c2', 'r1c3'], multi: true, savedAt: 2000 }))
+    T.pruneDraftStorage(keepMain, keepUi)
+    assert.ok(mockStorage.getItem(keepMain), 'current main key survives prune')
+    assert.ok(mockStorage.getItem(keepUi), 'current UI key survives prune')
+    assert.equal(mockStorage.getItem(T.draftKey(baseA, 'sess-1', '')), null, 'oldest other draft key is pruned')
+    const remaining = Object.keys(Object.fromEntries([...Array(mockStorage.length)].map((_, i) => [mockStorage.key(i), 1]))).filter((k) => k.indexOf('sudoku-board:edit') === 0)
+    assert.ok(remaining.length <= 1 + 4, 'prune keeps a bounded set (current + ≤4 others), got ' + remaining.length)
+    assert.ok(mockStorage.getItem(T.draftKey(baseA, 'sess-5', '')) || mockStorage.getItem(T.draftKey(baseA, 'sess-4', '')), 'newest other key(s) survive')
+    // unrelated keys are never touched
+    mockStorage.setItem('some-other-app-key', 'keep')
+    T.pruneDraftStorage(keepMain, keepUi)
+    assert.equal(mockStorage.getItem('some-other-app-key'), 'keep', 'prune only touches draft keys')
+    // loading a card with no draft for its base still prunes stale draft keys (keeps ≤4 others)
+    mockStorage.clear()
+    for (let i = 0; i < 7; i += 1) mockStorage.setItem(T.draftKey(baseA, 'old-' + i, ''), JSON.stringify(Object.assign(encode(hist, hist.editor), { savedAt: 100 + i })))
+    mockStorage.setItem(T.draftUiKey(baseA, 'old-ui', ''), JSON.stringify({ v: 1, base: baseA.state.stateId, selection: ['r1c2', 'r1c3'], multi: true, savedAt: 200 }))
+    assert.equal(T.loadDraft(baseA, 'sess-fresh', ''), null, 'no draft for this base → null')
+    const afterPrune = [...Array(mockStorage.length)].map((_, i) => mockStorage.key(i)).filter((k) => k.indexOf('sudoku-board:edit') === 0)
+    assert.ok(afterPrune.length <= 4, 'load-time prune drops stale draft keys (≤4 newest others kept), got ' + afterPrune.length)
+    assert.equal(mockStorage.getItem(T.draftKey(baseA, 'old-0', '')), null, 'oldest stale draft removed on load')
+    assert.ok(mockStorage.getItem(T.draftKey(baseA, 'old-6', '')), 'newest stale draft kept')
+  }
+  mockStorage.clear()
 }
 
 fs.rmSync(tmpDir, { recursive: true, force: true })

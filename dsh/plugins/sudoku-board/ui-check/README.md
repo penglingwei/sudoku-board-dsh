@@ -38,7 +38,7 @@ Exit code is `0` when every self-test + every check on every spec × width passe
 | `--json` | Print one JSON report (`runs[].checks[]`, `failures`, `selfTest`, `chrome`, …) to stdout instead of PASS/FAIL lines. |
 | `--keep` | Keep the temporary harness dir + Chrome profile dir and print their paths (for debugging). Cleaned up by default. |
 | `--self-test` | Run only the pure checker self-tests and exit (also runs automatically before every normal run). |
-| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 6-tab toolbar (`Q/W/E/H/L/K`; `R` ignored), given locking, candidate/fill, user-fill accent style, shared highlighter state (digits + XY; 11 options; sticky: empty / multi-select clicks keep it; filled-cell / fill / 0 switch it; Escape keeps it), candidate colouring as **background-colour boxes** (9 swatches + 双值 + 双色 + 清除 = 12 options; A/B colour chips live in the info row; blue/red/orange/green/purple boxes + dark ink; 双值 = white boxes for uncoloured bi-local candidates only, skipping candidates with other colours, independent from 高亮; 强关系双色 = start-cell-scoped BFS blue/orange (or chosen A/B pair) boxes over bivalue + conjugate strong relations, independent from 高亮; all persisted in candColors / saved by record snapshots / stateId unchanged), sidebar padding reduced (pane 5/4/7, figure 7/5/7, radius 12; classic 420 board 394×390.8, 760 board 734×476.8), focus-loss persistence (Safari-style `blur(null)` on 多选 + outside clicks; `H+4` / auto-highlight 5 / XY survive; plain single empty selection still clears), auto-clean on fill, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), dark sidebar 420 (outer edge/card/board follow DSH dark tokens, no white frame), pinned 420, 8 vibe auto-ref checks, **ALS XY-Wing notation** (4 checks / 5 screenshots: 16 A/B/C group cells + watermarks, 4 RC gold rings + solid X/Y badges, 10 red Z rings, target `r4c3` frame + ghost ×7 ×8 with strike, legend chips + contradiction line, independent geometry <1.5px, layer order, 420 wrap/no overflow, dark palette, sidebar 760/420 fit), and **ALS tool tab** (2 checks / 4 screenshots: `ALS` tab appears only on boards with `als` notation, parallel to 填数/双色, shortcut `A`; key badges top-right `Q/W/E/H/L/K/T/A`; 9 options `隐藏/显示 + A/B/C + X/Y/Z + 目标 + 清除`; `清除` → ALS-only: 0 ALS marks/legend, 7 tabs fallback candidate 10 options, candidates/values/cand-colour boxes/weak link/tag kept, edited true; 重做 restores ALS + edited false; `隐藏` → 0 marks + compact read-only legend line + `显示` pressed; `显示` restores; A/B/C group toggles hide that group's cells + its X/Y/Z marks; X/Y/Z/target independent; legend chips dim per layer; all-off via A/B/C/目标 normalizes to 显示; view-only (tag/`edited`/candidates/board size unchanged); 420 options/line fit, no overflow), and **unified history** (2 checks / 3 screenshots: NO `假设` button/mode; info-row shared 撤销 (Z) before 双值, disabled at timeline start; 填数/清除/候选/着色/链/候选色/双色/ALS 清除 all append one timeline node; Z undo crosses tools; **click node 3 = non-destructive look-back** (10 entries kept; current 3; 6 gray future blocks with opacity ≤.45 + grayscale, still clickable, `data-sb-history-future-count=6`); click gray node 6 = forward jump (3 future left); new fill r1c2=6 from node 6 truncates future → 8 entries; Z×2 → `撤销 ×2` block; click 开始 → 10 entries/current 0 + 9 gray future entries (8 blocks) + initial board + undo disabled; new fill r4c8=8 → 2 entries/future gone; 420 timeline + shared undo fit without overflow; plus **grouped chain endpoints** check (`classic 链分组端点`: 7 link options incl `link:grouped`; key 7 = 分组; draft preview 2 members → source group; group↔group strong; group→single weak; invalid group rejected with draft kept; single→group strong; 3 links/3 teal frames/6 member rings/三 组2 badges; grouped source accent frame; Escape cancels draft/source without touching links; timeline grouped labels); plus `自动1` check (N, after 双值 before 多选; fill/off/reactive/reset) and `双值/双色 reactivity` check (stored 0 still auto-follows whites; fill r4c3=5 → stale whites removed, blue 36→35, green 10→0; fill r5c4=4 → blue 0; shared undo → blue 35). 79 checks, 31 screenshots (`classic-mefr-*`, incl. `classic-mefr-nocand-760.png`, `classic-mefr-history-760.png`, `classic-mefr-history-future-760.png`, `classic-mefr-history-blocks-760.png`, `classic-mefr-history-420.png`, `classic-mefr-links-grouped-760.png`, `classic-mefr-als-build-760.png`, `classic-mefr-als-cleared-760.png`). |
+| `--classic` | Run classic-Sudoku checks on `seed/Mefr.json` instead of specs: 23 locked givens, 4 heavy 3×3 box lines, no clue glyphs/compact viewBox, 6-tab toolbar (`Q/W/E/H/L/K`; `R` ignored), given locking, candidate/fill, user-fill accent style, shared highlighter state (digits + XY; 11 options; sticky: empty / multi-select clicks keep it; filled-cell / fill / 0 switch it; Escape keeps it), candidate colouring as **background-colour boxes** (9 swatches + 双值 + 双色 + 清除 = 12 options; A/B colour chips live in the info row; blue/red/orange/green/purple boxes + dark ink; 双值 = white boxes for uncoloured bi-local candidates only, skipping candidates with other colours, independent from 高亮; 强关系双色 = start-cell-scoped BFS blue/orange (or chosen A/B pair) boxes over bivalue + conjugate strong relations, independent from 高亮; all persisted in candColors / saved by record snapshots / stateId unchanged), sidebar padding reduced (pane 5/4/7, figure 7/5/7, radius 12; classic 420 board 394×390.8, 760 board 734×476.8), focus-loss persistence (Safari-style `blur(null)` on 多选 + outside clicks; `H+4` / auto-highlight 5 / XY survive; plain single empty selection still clears), auto-clean on fill, record snapshot with `variant`/`givens`, reset, sidebar 760/420 (fixed 4 rows, live sync, record), dark sidebar 420 (outer edge/card/board follow DSH dark tokens, no white frame), pinned 420, 8 vibe auto-ref checks, **ALS XY-Wing notation** (4 checks / 5 screenshots: 16 A/B/C group cells + watermarks, 4 RC gold rings + solid X/Y badges, 10 red Z rings, target `r4c3` frame + ghost ×7 ×8 with strike, legend chips + contradiction line, independent geometry <1.5px, layer order, 420 wrap/no overflow, dark palette, sidebar 760/420 fit), and **ALS tool tab** (2 checks / 4 screenshots: `ALS` tab appears only on boards with `als` notation, parallel to 填数/双色, shortcut `A`; key badges top-right `Q/W/E/H/L/K/T/A`; 9 options `隐藏/显示 + A/B/C + X/Y/Z + 目标 + 清除`; `清除` → ALS-only: 0 ALS marks/legend, 7 tabs fallback candidate 10 options, candidates/values/cand-colour boxes/weak link/tag kept, edited true; 重做 restores ALS + edited false; `隐藏` → 0 marks + compact read-only legend line + `显示` pressed; `显示` restores; A/B/C group toggles hide that group's cells + its X/Y/Z marks; X/Y/Z/target independent; legend chips dim per layer; all-off via A/B/C/目标 normalizes to 显示; view-only (tag/`edited`/candidates/board size unchanged); 420 options/line fit, no overflow), and **unified history** (2 checks / 3 screenshots: NO `假设` button/mode; info-row shared 撤销 (Z) before 双值, disabled at timeline start; 填数/清除/候选/着色/链/候选色/双色/ALS 清除 all append one timeline node; Z undo crosses tools; **click node 3 = non-destructive look-back** (10 entries kept; current 3; 6 gray future blocks with opacity ≤.45 + grayscale, still clickable, `data-sb-history-future-count=6`); click gray node 6 = forward jump (3 future left); new fill r1c2=6 from node 6 truncates future → 8 entries; Z×2 → `撤销 ×2` block; click 开始 → 10 entries/current 0 + 9 gray future entries (8 blocks) + initial board + undo disabled; new fill r4c8=8 → 2 entries/future gone; 420 timeline + shared undo fit without overflow; plus **grouped chain endpoints** check (`classic 链分组端点`: 7 link options incl `link:grouped`; key 7 = 分组; draft preview 2 members → source group; group↔group strong; group→single weak; invalid group rejected with draft kept; single→group strong; 3 links/3 teal frames/6 member rings/三 组2 badges; grouped source accent frame; Escape cancels draft/source without touching links; timeline grouped labels); plus `自动1` check (N, after 双值 before 多选; fill/off/reactive/reset) and `双值/双色 reactivity` check (stored 0 still auto-follows whites; fill r4c3=5 → stale whites removed, blue 36→35, green 10→0; fill r5c4=4 → blue 0; shared undo → blue 35), and the two **P1.2** checks (`classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级`: selection-only writes 0 main drafts + a <1KB `edit-ui:v1:` key; candidate edit debounced to one v3 delta-chain draft; keepStorage refresh restores marks/timeline/selection/多选; look-back/forward decodes; quota rejection degrades to editor-only and refresh still recovers the board; `classic P1.2 侧栏同步门控`: visible idle = poll keeps following but 0 POST/0 heartbeat writes; selection = 0 live POST/0 main draft; edit = 1 debounced live POST + 1 draft; hidden 2.7s = 0 GET/0 POST/0 heartbeat/0 draft + marker removed; becoming visible aligns with a changed current-card within 2s). 81 checks, 31 screenshots (`classic-mefr-*`, incl. `classic-mefr-nocand-760.png`, `classic-mefr-history-760.png`, `classic-mefr-history-future-760.png`, `classic-mefr-history-blocks-760.png`, `classic-mefr-history-420.png`, `classic-mefr-links-grouped-760.png`, `classic-mefr-als-build-760.png`, `classic-mefr-als-cleared-760.png`). |
 | `--chrome <path>` | Chrome/Chromium binary override (also `CHROME_PATH`). |
 | `--help` | Usage. |
 
@@ -364,3 +364,224 @@ Expected (2026-12-22 late night 4, after **候选「全标」** (`classic 候选
 - **链分组端点**：链选项 = `linkkind:strong/weak/auto`、`link:hide`、`link:clear`、`link:undo`、**`link:grouped`**（7 项；`data-sb-link-grouped`、`data-sb-group-draft-count`；数字键 7）；渲染探针覆盖 `data-sb-link-group`（frame id/role/draft/cands/count/stroke/dash）、`data-sb-link-group-member`（ring）、`data-sb-link-group-badge(-text)`、`data-sb-link-source="group:…"`、`data-sb-link-from/to`（`r1c4+r1c5:3`）、`-from/to-group`、`-from/to-candidates`；新截图 `classic-mefr-links-grouped-760.png`。
 - **默认 MaEw**：`checks.mjs` 链选项数 6→7（`modeKeyL`）；默认 6/60/6 + 3/3 + 3/3 不变。
 - **计数**：classic **79/79 + 31 screenshots**；默认 6/60/6 + 3/3 + 3/3；npm test 10 文件；lint 0/0；self-test 18/18。
+
+
+## 交互性能基准与预算（`ui-check/perf.mjs`，P0）
+
+> 目的（issue #2）：把 P0 的临时基准固化成可重复脚本，长期回答「这次改动让点击/草稿/侧栏变快还是变慢」。
+> 给 **P1.1**（autoSinglePlan）、**P1.3**（盘面渲染拆分）、**P1.2**（草稿 + 侧栏同步）提供前后对比数字与验收预算。
+> 脚本只读：不改业务代码/DOM/数据契约；**不访问 `~/.dsh/state`**；复用 `~/.cache/sudoku-board-ui` 里的
+> react/react-dom/esbuild（与 `run.mjs` 相同，不安装新依赖）和系统 Chrome；每次使用临时 harness + Chrome profile，结束清理。
+> 完整 P0 基线数字、全部 77 条预算及理由、两次重复采集的方差见 [`docs/perf-baseline.md`](../../../../docs/perf-baseline.md)。
+
+### 运行
+
+```bash
+# 在插件目录（dsh/plugins/sudoku-board）下：
+node ui-check/perf.mjs                # 基准当前工作树 client.js：人读摘要 + 超预算逐项 diff；超预算 exit 1
+npm run perf                          # 等价（npm test 不跑 perf，保持现有测试速度）
+
+# 机读报告（stdout 只有一个 JSON；同时落盘）：
+node ui-check/perf.mjs --json --out /tmp/perf.json
+
+# 只采集基线/对比，不因超预算非零退出：
+node ui-check/perf.mjs --no-enforce
+
+# P0 基线快照（不提交进仓库；sha256 86c8149f… 即 P0 采集时的 client.js）：
+node ui-check/perf.mjs --client /tmp/sudoku-baseline-plugin/client.js --json \
+  --out /tmp/sb-work/perf-baseline.json --no-enforce
+
+# 调试：只跑某几节 / 指定 Chrome / 保留临时目录：
+node ui-check/perf.mjs --only auto1,scale,rebuild --json
+node ui-check/perf.mjs --chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --keep
+```
+
+| Flag | 说明 |
+|---|---|
+| `--client <file>` | 要测的 `client.js`；默认 `../client.js`（本插件工作树）。报告记录 `client.path` + `client.sha256` + 是否等于 P0 基线哈希。 |
+| `--json` | stdout 只输出一个 JSON 报告（人读摘要不输出）。 |
+| `--out <file>` | 把 JSON 报告写到文件（可与人读摘要同时使用）。 |
+| `--samples <n>` | 每个交互动作的样本数（6–50，默认 7）；重建证据 reps = `min(3, max(1, samples-4))`（默认 3）。 |
+| `--no-enforce` | 超预算不改变退出码（仍会因 auto1 行为不符 / 页面异常 / 运行错误非零退出）。 |
+| `--only <list>` | 调试用：`auto1,scale,interactions,rebuild,draft,sidebar` 的子集；只评估已运行节的预算。 |
+| `--chrome <path>` | Chrome/Chromium 二进制（也支持 `CHROME_PATH`）。 |
+| `--keep` | 保留临时 harness 与 Chrome profile 并打印路径。 |
+| `--help` | 用法。 |
+
+- **耗时**：完整一轮约 **90–120s**（`sidebar` 可见/隐藏各 8s ≈ 19s；`interactions` 18/500 步两轮 ≈ 35–60s；其余 ≈ 10s）。
+- **退出码**：`0` 全部预算满足且无行为/页面错误；`1` 有超预算（`--no-enforce` 时仅错误）或运行错误；`2` CLI 用法错误。
+- **预算位置**：`BUDGETS` 常量在 `perf.mjs` 顶部（每条含 `metric / max / unit / issue / note`）；`--json` 的 `budgets` 导出全部
+  `{max, direction:"max", unit, target, issue, note}`，`violations` 列出 `{metric, current, budget, delta, unit, issue, note}`。
+  P0 基线本身超预算（25/77）是预期：P1 落地后 `node ui-check/perf.mjs` 应转绿；**不要为了变绿而放宽预算**。
+
+### 测量内容与构造（确定性）
+
+全部 fixture 来自真实仓库数据（`seed/Mefr.json`、`reference/Nx*.json`），每次运行同一状态：
+
+| 节 | 指标 | 构造/测法 |
+|---|---|---|
+| `autoSinglePlan` | 0 填充 57 候选格；全标后 Nx25 / Nx24 / Nx32 / Nx23 级联（Node vm 内 `__test.autoSinglePlan`，3 warmup + 15 次，中位/p90） | `zeroFill57` = `test/classic.test.mjs` 同一构造（24 个 3–9 给定 + 每空格候选 `[1,2]`）；`nx*Full` = `reference/Nx*.json` given → `createEditorState` → `autoCandidatesEditor` 全标。核对 expected（fills/hidden/skipped/candidateCells）+ 幂等（再跑一次同引用 0 填）；不符为硬错误。 |
+| `boardScale` | 4 个盘面的 SVG 元素数（`svg *`）、figure 元素数、候选/命中层/候选盒/链/高亮节点数、`svg.outerHTML` 序列化字节 | 见下「盘面规模四个 fixture」。断言 `hitLayer` 的 hit targets = 候选数、`fullAnnotated` 的 links/candColors/twoNets 数（避免「空标注」假绿）。 |
+| `interactions` | 6 个动作 × 2 种历史（18/500 步）× 7 样本：`netTickMs` / `tickMs` / `frameMs` / draft 写入（次数/字节/耗时/完成时刻）/ SVG mutation 计数 / `baseMutations` / longtask | 见下「交互测量」。 |
+| `interactions.sideEffects` | 纯选区点击后 650ms 窗口内的草稿写入 + POST（含 360ms 聊天卡 live debounce 与 180–500ms 侧栏 debounce） | 点击空格 → 等 650ms → 统计 storage/fetch 记录：`draftWrites` / `fullDraftWrites`（`sudoku-board:edit:v1:*` 且 >1KB）/ `fullPosts`（POST body ≥1KB）/ `livePosts` / `sidebarPosts` / `gets`。小 payload 的选区同步（<1KB）不算 full。 |
+| `rebuild` | 选择点击 / 高亮切换 / 切工具（基础 & 进出命中层）的 SVG mutation 记录、节点 identity 替换、静态层 mutation、`figMutations`（工具栏/时间轴） | 见下「重建证据」。 |
+| `draft` | 18 / 24 / 500 步草稿：`payloadKB`、`JSON.stringify` ms、`localStorage.setItem` ms（页内 9 次，中位/p90）；另附真实保存路径观测（编辑样本里的 `saveDraft` 写入字节/setItem ms） | 见下「草稿测量」。 |
+| `sidebar` | 可见 8s / 隐藏 8s：`GET /current-card`、POST 次数（full 数/字节）、`sidebar-active` 心跳写入、storage ops、long task；纯选区 vs 编辑的 POST/草稿 | 见下「侧栏测量与隐藏模拟」。 |
+
+#### 盘面规模四个 fixture（`buildMidGame` / `buildScaleFixtures`）
+
+- `midGame`：`seed/Mefr.json` + 19 个合法解填充（42/81；解由离线回溯 `reference/Mefr.json` 得到，仅用于构造）→
+  `autoCandidatesEditor` 给 39 个空格全标（110 候选）→ 按行主序给前 33 个候选加 `candColors`（9 色循环）。默认高亮工具、工具栏未展开。
+- `fullMarked`：`seed/Mefr.json` 全标候选（23 给定、58 空格、224 候选），默认工具。
+- `hitLayer`：同一全标盘 → 点空格 `r1c2`（聚焦开工具栏）→ 点 `链` 页签 → 生成 224 个候选命中层（`[data-sb-candidate-hit]`）。
+- `fullAnnotated`：同一全标盘 + 30 个 `candColors` + 12 条有效链（`addEditorLink`：双值格 / 共轭对强链，不足补弱链）+ 2 个 `twoNets`（`blue-orange` / `green-magenta`，起点取自强链）+ 点已填格 `r1c1`（高亮 5）+ 点空格 `r1c2` + `候选色` 工具（命中层）。
+- 说明：issue #1 表格里的 537/597/828/998 来自当时的临时状态/计数口径；本脚本用**确定性** fixture 复现同一量级与同一趋势
+  （当前基线 404 / 580 / 805 / 979），并给出每个盘面的构造，P1.3 前后对比直接用这 4 个数字即可。
+
+#### 交互测量
+
+- 草稿通过 `localStorage.setItem('sudoku-board:edit:v1:perf:<baseStateId>', raw)` 预置，再以 `__renderCard(card, 760, {sessionId:'perf', keepStorage:true})` 加载；
+  断言 `[data-sb-history]` 的 `data-sb-history-count` 等于预置步数。`buildDraft()` 在客户端导出 `T.buildDraftPayload` 时用**客户端真实格式**
+  （P1.2 的 v3 delta-chain）；P0 基线没有该导出，回退到 `historyStateOf` 复刻的 v2 形状（18 步 39.1KB / 24 步 51.4KB / 500 步 1030.3KB）。
+- 动作（每次样本前 `P.settle()` 等 2 rAF + timer，重置计数器；样本窗口 = 点击 + rAF + timer + rAF + 25ms；样本间 30ms）：
+  1. `clickFilledCell`：交替点两个不同的用户填数格 `r1c2=9` / `r1c4=6`（每次高亮切换）；
+  2. `clickEmptyCell`：交替点两个空格 `r4c1` / `r4c2`（只改选区；高亮 sticky）；
+  3. `candidateToggle`：选中 `r4c3` → 候选页签 → 交替点同一候选选项（−/+，共 7 次；`autoCells` 与填充格避开同行/列/宫）；
+  4. `fillDigit`：填数页签；每样本前选一个新空格（第 7–9 行、第 4–9 列），测点 `digit:<该格第一候选>`；
+  5. `autoCandidates`：候选页签；每样本前选新空格并先移除一个候选（测量外），再测点 `全标候选`（保证每次真的改盘）；
+  6. `undo`：连续点共享 `撤销`（历史有效栈足够深：18 / 500 步）。
+- 字段定义（每个样本）：
+  - `netTickMs`：**点击 → React commit**，不含草稿序列化/写入。= `min(MutationObserver 回调时刻, 大 JSON.stringify 开始时刻) − 点击开始`；
+    `MutationObserver` 回调在 React commit + passive effects 之后，因此用 `JSON.stringify`（≥4096 字符，即 saveDraft 的 payload）的
+    开始时刻回推 commit 结束；无大 stringify（如 P1.2 去抖后或 rebuild 节）时 = `tickMs`。**P1.3 的 tick 目标（5 / 10ms）用这个指标**。
+  - `tickMs`：**点击 → commit + 点击路径上的 effects 落定**（MutationObserver 回调时刻 − 点击开始）；在 P1.2 把草稿移出点击路径前，
+    它包含草稿 `JSON.stringify` + `setItem`（所以 500 步基线 12–26ms）。设 12 / 35ms 的 headroom cap；P1.2 后应 ≈ `netTickMs`。
+  - `frameMs`：点击 → 下一个 `requestAnimationFrame` 回调（含草稿/布局/帧调度；headless 受负载影响大，仅参考/paint 趋势）。
+  - `draftWrites` / `fullDraftWrites`（>1KB）/ `draftBytes` / `draftDoneMs`（最后一次草稿 `setItem` 结束 − 点击开始）。
+  - `svgMutations` / `svgAdded` / `svgRemoved` / `replacedSvg` / `baseMutations` / `candidateGlyphMutations` / `longTasks`。
+  - `baseMutations`：静态底盘（`[data-cell]` 填色 rect、所有 `<line>` 网格/宫/边界线、`[data-sb-value]` 已填数字）上的 mutation 记录
+    （属性/文本改动，或 childList 增删包含这些节点）。填数/全标等编辑会改盘（fillDigit 的 `baseMutations=1` 是新增的 `[data-sb-value]`），
+    所以 `baseMutations=0` 只对选择/高亮/切工具这类「视图态」动作设预算。
+  - `candidateGlyphMutations`：`[data-sb-candidate]` 候选字上的 mutation（高亮切换会改其 fill，属预期；选择/切工具应为 0）。
+- 绝对 ms 噪声：headless 无 GPU + 同机并行任务会让 p90/frame 偏大；预算只用 7 样本中位（`--samples 9` 可更稳），p90 作参考。
+
+#### 重建证据（`rebuild`）
+
+- 独立渲染未编辑的 `midGame` 卡（无草稿、无 `sessionId` → 无网络/草稿噪声），先 warmup 点击；每动作 3 reps，取中位（mutation 计数是确定性的）。
+- 前/后 `Set` 做节点 identity 对比：`replacedSvg`（运行前存在、运行后不在 SVG 内的节点数）、`replacedBase`、`replacedDigit`。
+- 动作：`selectionClick`（空格→空格，只改选区）、`highlightSwitch`（点已填 9 → 点已填 6，高亮切换）、
+  `toolSwitchBasic`（高亮→候选页签）、`toolSwitchToHit`（填数→候选色页签，命中层 110 个 rect 出现）、
+  `toolSwitchBack`（候选色→高亮，命中层移除）。
+- 静态层 = `[data-cell]` 填色 + 所有 `<line>`（网格/宫/边界）+ `[data-sb-value]` 已填数字；候选层 = `[data-sb-candidate]`。
+  P1.3 预算：这些节点不被替换/重挂（`baseMutations`、`replacedBase`、`replacedDigit`、选择/切工具的 `candidateGlyphMutations` = 0），
+  选择点击只改 overlay（`svgMutations ≤12`）；`highlightSwitch` 预期只改高亮 overlay/遮罩/候选字颜色（基线 90 条记录，39 个遮罩替换）。
+  基线（P0）`selectionClick` 已是 2 条记录 / 1 个替换（React key 复用），所以 P1.3 的主要收益体现在 `netTick`/`frameMs` 与
+  切工具/高亮时的整卡重渲染（`figMutations`、`tick`）；`rebuild` 数字用于防止拆分后把静态层重挂。
+
+#### 草稿测量
+
+- Node 侧用 `buildDraft()` 生成 18 / 24 / 500 步 payload（P0 基线 v2：`{v:2, base, editor, savedAt, history:{entries, current}}`；
+  每步 `state = historyStateOf(editor)`，候选 −/+ 成对切换，真实题面 42 填 + 39 候选 + 33 候选色）。
+- 页内对**同一 payload**：`JSON.parse` 一次 → 9 次 `JSON.stringify(payload)` 与 `localStorage.setItem('perf:draft:<steps>', raw)`，取中位/p90。
+  `payloadKB = raw.length / 1024`；同时报告真实 `saveDraft()` 在编辑样本里的写入（`observedSavePath`）。
+- 预算：500 步 ≤300KB（issue #4）；`stringify ≤3ms`、`setItem ≤4ms`（≤300KB 时的合理上限；基线 1MB 时 4–6ms / 1.7–2ms）。
+  18 步 ≤55KB、24 步 ≤80KB 为基线非回归上限。
+
+#### 侧栏测量与隐藏模拟
+
+- 用 `__renderSidebar(midGame 卡, {width:420, height:760})`；等 900ms（初始 GET + 180ms 初始 live 推送 + 轮询稳定）后开始计数。
+- **可见 8s**：重置计数器 → `sleep(8000)` + 120ms 观测 flush → `fetchGets` / `posts`（`fullPosts` ≥1KB）/ `heartbeatWrites`（`sidebar-active` setItem 次数）/ storage ops / long task（>50ms）。
+- **隐藏 8s（同时满足两种可见性信号，P1.2 用任一都能感知）**：重置计数器 → 对 `#sidebar-shell` 设 `style.display='none'`
+  （pane `getBoundingClientRect()` 变 0×0、`offsetParent` 为 null → `visibleNow()` 几何检查为 false）→
+  `Object.defineProperty(document,'hidden',{configurable:true,get:()=>true})`、`Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'})` →
+  `document.dispatchEvent(new Event('visibilitychange'))` → `sleep(8000)` + 120ms。报告记录 `hidden:true`、`visibilityState:'hidden'`、`paneRect:{width:0,height:0}` 作为模拟生效证据。
+  恢复：`shell.style.display=''`、`delete document.hidden/visibilityState`、再派发 `visibilitychange`、等 900ms（任何恢复对齐都在探针窗口外）。
+  等价探针代码（P1.2 测试可照抄）：
+  ```js
+  const shell = document.getElementById('sidebar-shell')
+  shell.style.display = 'none'
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+  document.dispatchEvent(new Event('visibilitychange'))
+  // …等待 8s…
+  shell.style.display = ''
+  delete document.hidden; delete document.visibilityState
+  document.dispatchEvent(new Event('visibilitychange'))
+  ```
+- **纯选区探针**：恢复可见并等 900ms 后重置 → 点侧栏空格 `r4c1` → 等 650ms（覆盖 180ms debounce）→ 统计 POST 次数/字节、`fullPosts`、主草稿写入（`sudoku-board:edit:v1:*`）/`fullDraftWrites`、UI key 写入（`otherKeyWrites`，P1.2 的 `sudoku-board:edit-ui:v1:*` 或小 payload）与心跳写入。
+- **编辑探针**：重置 → 点空格 `r4c2` → 候选页签 → 点 `candidate:<第一候选>`（真实编辑）→ 等 700ms → 同上统计；`edit.fullPosts` 期望 1（≤2），`fullDraftWrites` 期望 1（≤1），`otherKeyWrites` 允许小 UI key。
+- 预算：隐藏 8s `GET=0 / POST=0 / heartbeatWrites=0 / longTasks=0`；可见 8s 无编辑 `posts=0`（状态未变不发）、`heartbeatWrites≤1`（心跳 ≥10s）、`GETs≤9`（轮询保持 ≤2s 跟随）；
+  纯选区 `fullPosts=0`、`fullDraftWrites=0`。`fullPosts` = POST body ≥1KB；小选区同步 payload（<1KB）不计入，允许 P1.2 选择同步方案。
+
+### 报告 schema（`--json`）
+
+```jsonc
+{
+  "generatedAt": "ISO-8601",
+  "tool": "sudoku-board perf benchmark (P0)",
+  "client": { "path": ".../client.js", "sha256": "…", "bytes": 462671, "isBaseline": true, "baselineSha256": "86c8149f…" },
+  "env": { "node": "v24…", "platform": "darwin arm64", "samples": 7, "auto1Iterations": 15, "draftIterations": 9, "rebuildReps": 3, "chrome": "… (Chrome/…)" },
+  "durationMs": 88717,
+  "metrics": {
+    "autoSinglePlan": { "zeroFill57": { "expected": {...}, "actual": {...}, "correct": true, "stable": true, "medianMs": 1.24, "p90Ms": 1.76, "minMs": …, "maxMs": …, "meanMs": …, "iterations": 15, "samplesMs": [...] }, "nx25Full": {...}, "nx24Full": {...}, "nx32Full": {...}, "nx23Full": {...}, "iterations": 15 },
+    "boardScale": { "midGame": { "construction": "…", "svgElements": 404, "figureElements": 419, "svgTexts": ..., "candidates": 110, "hitTargets": 0, "candBoxes": 33, "links": 0, "highlights": 0, "selection": 0, "serializedSvgBytes": …, "serializedFigureBytes": … }, "fullMarked": {...}, "hitLayer": {...}, "fullAnnotated": {...}, "fixtureCheck": { "links": 12, "strongLinks": 12, "candColors": 30, "twoNets": 2 }, "tags": {...} },
+    "interactions": {
+      "history18": { "draftEntries": 18, "draftBytes": 40039, "info": { "tag": "…", "historyCount": "18", "draftKeyPresent": true },
+        "clickFilledCell": { "samples": 7, "netTickMs": { "median": 3.2, "p90": 5.8, "max": … }, "tickMs": {...}, "frameMs": {...}, "draftWrites": {"median":1,"p90":1,"max":1}, "fullDraftWrites": {...}, "draftBytes": {...}, "draftDoneMs": {...}, "draftSetMs": {...}, "svgMutations": {...}, "figMutations": {...}, "svgAdded": {...}, "svgRemoved": {...}, "replacedSvg": {...}, "replacedBase": {...}, "replacedDigit": {...}, "baseMutations": {...}, "candidateGlyphMutations": {...}, "mutatedSvgNodes": {...}, "longTasks": {...} },
+        "clickEmptyCell": {...}, "candidateToggle": {...}, "fillDigit": {...}, "autoCandidates": {...}, "undo": {...} },
+      "history500": {...},
+      "sideEffects": { "history18": { "selectionClick": { "windowMs": 650, "draftWrites": 1, "fullDraftWrites": 1, "draftBytes": 107996, "otherWrites": 0, "posts": 1, "fullPosts": 1, "postBytes": 2872, "livePosts": 1, "sidebarPosts": 0, "gets": 0, "longTasks": 0, "postUrls": ["/sudoku-board/live"] } }, "history500": {...} }
+    },
+    "rebuild": { "reps": 3, "selectionClick": { "reps": 3, "tickMs": {...}, "svgMutations": {...}, "svgAdded": {...}, "svgRemoved": {...}, "replacedSvg": {...}, "replacedBase": {...}, "replacedDigit": {...}, "baseMutations": {...}, "candidateGlyphMutations": {...}, "mutatedSvgNodes": {...}, "figMutations": {...}, "samples": [...] }, "highlightSwitch": {...}, "toolSwitchBasic": {...}, "toolSwitchToHit": {...}, "toolSwitchBack": {...}, "note": "…" },
+    "draft": { "steps18": { "payloadBytes": 40039, "payloadKB": 39.1, "entries": 18, "format": "v2", "note": "…", "stringifyMs": {"n":9,"median":0.2,"p90":0.3,...}, "setItemMs": {...}, "storedBytes": 40039, "readBackOk": true, "stringifySamples": [...], "setItemSamples": [...] }, "steps24": {...}, "steps500": {...}, "observedSavePath": { "steps18": { "source": "…", "writes": 28, "medianBytes": 70366, "setItemMs": {...} }, "steps500": {...} } },
+    "sidebar": { "visible8s": { "stubGets": 6, "stubPosts": 2, "fetchGets": 6, "posts": 2, "fullPosts": 2, "postBytes": 4886, "livePosts": 0, "sidebarPosts": 2, "heartbeatWrites": 8, "totalStorageOps": 8, "storageSets": 8, "draftWrites": 0, "fullDraftWrites": 0, "draftBytes": 0, "longTasks": 0, "longTaskMs": 0 }, "hidden8s": { "hidden": true, "visibilityState": "hidden", "paneRect": {"width":0,"height":0,"left":0,"top":0}, "fetchGets": 7, "posts": 2, ... }, "selectionClick": { "posts": 1, "fullPosts": 1, "postBytes": 2443, "draftWrites": 0, "fullDraftWrites": 0, "otherKeyWrites": 0, "heartbeatWrites": 0, ... }, "edit": { "posts": 1, "fullPosts": 1, "draftWrites": 1, "fullDraftWrites": 1, "draftBytes": 6316, "otherKeyWrites": 0, ... }, "meta": {...} }
+  },
+  "baseline": { "autoSinglePlan.zeroFill57.medianMs": 1.24, "interactions.history18.clickFilledCell.netTickMs.median": 3.2, "…": "预算指标 + 表格用中位/p90 的扁平数值映射（约 180 项；完整细节在 metrics）" },
+  "budgets": { "autoSinglePlan.zeroFill57.medianMs": { "max": 1, "direction": "max", "unit": "ms", "target": 1, "issue": "#3", "note": "…" }, "…": "全部 77 条" },
+  "violations": [ { "metric": "draft.steps500.payloadKB", "current": 1030.3, "budget": 300, "delta": 730.3, "unit": "KB", "issue": "#4", "note": "…" } ],
+  "budgetSummary": { "checked": 77, "total": 77, "violated": 25 },
+  "errors": [],
+  "ok": false, "enforced": false
+}
+```
+
+- `baseline`：扁平 `metric → number`；包含全部被预算的指标 + 便于表格引用的中位/p90/节点数/字节数（`metrics` 保留所有明细与样本）。
+- `violations`：`delta = current − budget`（>0）。`ok = violations.length === 0 && errors.length === 0`（`--no-enforce` 只影响退出码，不改 `ok` / `violations`）。
+- 页面未捕获异常写入 `pageErrors` 并作为硬错误；`autoSinglePlan` 的 expected 不符或幂等失败作为 `errors` 硬错误。
+
+### P0 基线 vs 预算（摘要）
+
+完整表（77 条预算 × 基线值 × 结果 × 理由）、重建证据与方差见 [`docs/perf-baseline.md`](../../../../docs/perf-baseline.md)。
+
+- **P0 基线**：`/tmp/sudoku-baseline-plugin/client.js`（sha256 `86c8149f…`，不提交）；`--no-enforce` 采集 → **77 条预算中 25 条超预算**。
+- **P1 合入后**：最终 `client.js`（sha256 `96b6f08c…`，P1.1 + P1.3 + P1.2 + `loadDraft` 清理过期草稿 key 的 delta）实测 → **77/77 全过、`violations: []`、`ok: true`**，`node ui-check/perf.mjs`（默认 enforce）**exit 0**。
+  多次独立采集（`perf-current-prev-329ddf65.json`、`perf-current-final.json`、`perf-final-human.log`）均 0 violations；18 步点击 `tick` 中位 0.7–5.5ms、500 步 1.7–5.3ms（`netTick` 同值；`frame`/p90 受同机负载噪声）。
+
+| P1 | 基线超预算项 | 基线 → 预算 | 当前（P1 后） |
+|---|---|---|---|
+| P1.1 | `autoSinglePlan` 5 项 | 0 填充 1.17ms → ≤1；Nx25/24/32/23 6.4–11.8ms → ≤3 | 0.10 / 1.10 / 0.94 / 1.28 / 0.43ms ✓ |
+| P1.2 | 选区点击整盘草稿/POST（聊天卡 18 & 500 步）：`fullDraftWrites=1`、`fullPosts=1`（`/live` 2.9–8.7KB） | → 0 / 0 | 0 / 0（`otherWrites=1`：普通单选仅 removeItem；2+ 格/多选 on 写 1 次 <1KB UI key）✓ |
+| P1.2 | 500 步草稿 `payloadKB=1030.3` → ≤300；`stringifyMs=4.5` → ≤3 | 1030KB → 300KB | 131.1KB / 0.4ms（v3 delta-chain）✓ |
+| P1.2 | 侧栏隐藏 8s：GET 7、POST 2 → 0/0；可见 8s 无编辑：POST 2 → 0、心跳写入 8 → ≤1；侧栏纯选区 `fullPosts=1` → 0 | 隐藏 0/0；心跳 ≥10s | GET 0 / POST 0 / 心跳 0；可见 GET 7 / POST 0 / 心跳 0；选区 POST 0 ✓ |
+| P1.3 | 点击 `tick`：18 步 6.1–6.6ms → ≤6；500 步 12.0–17.8ms → ≤12（`tick` 含点击路径上的 1MB 草稿写入） | 6ms / 12ms（目标 5/10 + 1–2ms headroom） | 18 步 0.7–5.5ms；500 步 1.7–5.3ms ✓ |
+| P1.3 | 静态层重挂/替换/候选字 mutation：基线已全 0（选择 2 条 SVG 记录、高亮 90 条、切到命中层 +110 / 切回 −110）；拆分后不得回退 | `baseMutations=0`、`replacedBase=0`、`replacedDigit=0` | 全部保持 0；`tick` 选择 2.2→0.5–0.9、高亮 4.1→0.9–1.2、切工具 1.9→0.5–1.7 / 2.0→1.8–2.7 / 1.6→0.9–1.1 ✓ |
+| P0 护栏 | 盘面元素 404 / 580 / 805 / 979（cap 650 / 650 / 900 / 1150）；18/24 步草稿 39.1 / 51.4KB（cap 55 / 80）；可见轮询 GET ≤9；隐藏 longtask 0 | 非回归 | 404 / 580 / 805 / 979；8.5 / 10.0KB；GET 7；0 ✓ |
+
+> 计时预算（ms）注意点：绝对 ms 受同机并行任务影响（本次 P0 采集时工作树正被 P1 并行修改）。用 7 样本中位 + p90 参考；`--samples 9` 更稳。
+> 基线两次独立采集（`perf-baseline.json` / `perf-baseline-run2.json`）：auto1 方差 ≤0.1ms；18 步净 tick 3–6ms、500 步 `tick`（含 1MB 草稿写入）
+> 10.5–22.9ms 随负载波动；结构计数（节点/GET/POST/KB/mutation）完全一致。`netTick`（剔除草稿序列化）是与 P1.3 验收口径（不含 draft/网络）
+> 对齐的视图，`tick` 是用户体感（含点击路径 effects）。**没有需要放宽的预算**；P1.3 后两者均低于阈值（多次采集 0.7–5.5ms vs 6/12ms；最接近 cap 的一次为 18 步 `fillDigit` 5.5ms，人读复跑 2.1ms，属同机负载噪声）。
+
+
+## P1.1–P1.3 落地（2026-12-24 凌晨，issue #3/#5/#4）
+
+P0 基线见上；P1 三项全部落地并纳入本文件上面的 perf 预算（P0 基线 25 项超预算 → 当前 77/77 通过，`node ui-check/perf.mjs` exit 0）。
+
+- **P1.1 `autoSinglePlan`（#3）**：位掩码 + 预计算 peers / 行·列·宫单元（`AUTO_*` 常量），裸单用位运算判剩余候选、classic 隐藏单按行→列→宫 / 数字 1–9 用候选计数数组（stale 不计入），逐次填数后只更新行/列/宫 bitset；返回结构/顺序/`skipped`/标签/合并节点语义不变。auto1 effect 增 `autoSinglePlanRef` 缓存（同一 editor 稳定引用不重复 plan；toggle-on 时 handler 已 plan → effect 跳过）。Node oracle（P0 前实现作 oracle）：33/33 真实题、27/27 幂等、3000 classic + 1000 chaos fuzz 0 mismatch。数字见 `docs/perf-baseline.md`。
+- **P1.3 渲染拆分（#5）**：不拆 React 组件/DOM（`<svg data-sb-svg>` 内元素顺序/层级/属性 100% 不变；`rebuild-probe` 50/50 归一化 DOM 快照逐属性一致）。`renderBoardSvg(model, {cache})` 按 section 用 `cacheGet(key, deps, build)` 缓存 React 元素数组：依赖不变返回**同一 element 对象引用**，React 依据 `memoizedProps === pendingProps` 跳过整个静态子树；未传 cache（Node 测试/纯调用）时输出与旧实现一致。缓存层：静态底格/宫线/外框/候选底盒/链（layer+groupOverlay+sourceRing）/候选 glyph+假遮罩+hit（按 cell 缓存，保持 glyph→hit 交错 DOM 顺序）/落子/ALS/环/矛盾红格/clue/选区。`BoardCard` 的派生量（`visibleTwoNets`、`twoNetCount`、`candColorCounts`、`visibleLinks`、`effectiveSelection`、`twoResolved`、`historyBlocks/canUndo/futureCount`、`editorAnnotationsSig`、toolbar props、`alsBuildToolbar`、`historyExpanded` 等）全部 `useMemo`；新增 memo 子组件 `EditorToolbarView`（稳定 actions 包装 + shallow memo）、`MetaRowView`、`AlsLegendView`、`HistoryBarView`（`version` 触发）；pinned 浮层复用同一 `cache`；候选 hit 调度经 `candTapRef` 稳定。证据：`rebuild-probe` 的 element-factory 调用（`React.createElement` 总数，中位）选中空格 522→**69**、点已填格+高亮 568.5→**263**、切换高亮 508→**258**、切工具（候选色）665→**67**、链→高亮 557→**68**、链分组开关 605→**57**、候选色笔刷 608→**51**、Ctrl 多选 571→**71**；静态层 mutation 保持 0（选中 2 条 / 高亮 90 / 切命中层 ±110，均与基线一致）；`tick` 选择 2.2→0.5ms、高亮 4.1→0.9ms、切工具 1.9→0.5 / 2.0→1.8 / 1.6→0.9ms（perf，含 draft 的 `tick` 18 步 6.1–6.6→0.6–4.9ms、500 步 10.5–17.8→1.0–5.7ms）。
+- **P1.2 草稿与同步（#4）**：
+  - **草稿 v3 delta-chain**：主 key 仍 `sudoku-board:edit:v1:<scope>:<session>:<base>`；`{v:3, base, editor, savedAt, history:{current, entries:[{label,kind,of?,state}|{label,kind,of?,delta}]}}`——首条全量 state，其后每步只存与上一步的字段级 diff（对象按 key set/del、数组按前后缀 `{a,d,ins}`、标量/换型 `{raw}`）；`draftDeltaCache` WeakMap 按 `{prevEntry, prevState, state}` 身份复用 delta。18/24/500 步 = **8.5 / 10.0 / 131.1 KB**（v2 39.1 / 51.4 / 1030.3 KB）；stringify 0.1 / 0.1 / 0.4–0.5 ms；setItem 0.1 ms；全部 500 步解码往返一致。v2 全量 history + `ui` 仍兼容读取；v1 拒绝；损坏 delta 只丢时间轴、当前 editor 仍恢复。
+  - **选区小 key**：`sudoku-board:edit-ui:v1:<scope>:<session>:<base>` 存 `{v:1, base, selection, multi, savedAt}`（仅 `multi || selection.length>1` 时写，<1KB；普通单选不落盘）。主草稿不含 `ui`、严格只依赖 editor/history；纯选区点击 0 次主草稿写、0 次整盘 POST：普通单选只 `removeItem`（不落盘），2+ 格或多选 on 仅写一次 <1KB UI key（聊天卡 650ms 窗口 `otherWrites=1` 即该次 remove/set，`fullDraftWrites=0`）。刷新恢复 editor/候选/时间轴 + 选区 + 多选 + 工具条。
+  - **防抖/flush/降级/清理**：主草稿 360ms 防抖（选区/高亮/模式/反馈不触发/不重置），`pagehide`/`beforeunload`/`visibilitychange(hidden)`/卸载 flush；干净状态立即清主 key（保留 UI key）；配额失败先降级为“最近 80 步窗口”，再降级为 editor-only，仍失败静默 `{ok:false}`；加载时 `pruneDraftStorage` 清理旧 base/scope key（保留当前 + 最近 4 个其它 key）。`重做` 语义保持（snapshot-base 清到题目最初时保留干净草稿）。
+  - **侧栏/live 同步门控**：`sidebarPaneVisible(el)` = 页面可见（`document.hidden/visibilityState`）+ 面板有真实几何/样式/祖先可见；`boardLiveVisible(root)` 供聊天卡（只判页面可见）。轮询 1.2s 仅在可见时 tick（隐藏 0 GET）；`visibilitychange`/`sidebar-open-changed` 恢复可见立即对齐一次（300ms 去重），`updatedAt` 变化才 adopt，self-sync guard 不变。可见空闲 8s：GET 7（≤9，跟随延迟 ≤2s）、POST 0、心跳写 0；隐藏 8s：GET 0 / POST 0 / 心跳 0；心跳标记 TTL 15s、心跳间隔 10s（状态未变不写/不发；状态变化才写 marker + 广播）。`/sidebar` 与 `/live` 推送：编辑防抖 200ms（聊天卡 260ms）、10s 心跳、隐藏/后台暂停、签名 = `stateId|annotationsSignature|history.current` 相同则跳过（失败清签名以便重试）；选区/多选不入签名、不入依赖，下一编辑从 refs 带上最新选区合并推送。`/sidebar` 侧栏纯选区 0 POST；编辑 1 次 POST（~2.5KB）+ 1 次主草稿写。Host `saveSidebarState` 对内容完全相同的重复 POST 跳过两次文件写；cleanup 仍 60s 节流并延后到响应之后（`setTimeout`）；`maybeCleanup` 语义未变。
+  - **UI 检查**：`--classic` 新增 2 项（见上）→ **81/81 + 31 截图**；默认 **6/60/6 + 3/3 pin + 3/3 sidebar**；harness `__renderCard`/`__renderSidebar` 在非 keepStorage 渲染时先卸载旧卡再清 localStorage（避免旧卡卸载 flush 的草稿残留到“干净”场景）；新增 `window.__setSidebarHidden(bool)` 统一模拟 `document.hidden` + 面板 `display:none` + `visibilitychange`。Node：`test/classic.test.mjs` 新增草稿 v3 单测块（v3 roundtrip/undo 栈、500 步 ≤300KB、fill-heavy、v2 兼容、损坏链、UI key 分离、配额 3 级降级、prune、load-time prune）。

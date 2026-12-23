@@ -137,7 +137,13 @@ window.__renderCard = async function renderCard(spec, width, opts) {
   window.__vibeRefs = []
   window.__livePosts = []
   window.__vibeRefMode = 'ok'
-  if (!(opts && opts.keepStorage)) { try { window.localStorage.clear() } catch {} }
+  if (!(opts && opts.keepStorage)) {
+    // Unmount the previous card BEFORE clearing storage: the editor flushes a pending
+    // draft on unmount (P1.2) and that write must not survive a fresh render's clean slate.
+    try { root.render(null) } catch { /* ignore */ }
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    try { window.localStorage.clear() } catch {}
+  }
   if (Array.isArray(window.__errors)) window.__errors.length = 0
   try { window.scrollTo(0, 0) } catch {}
   root.render(
@@ -179,7 +185,12 @@ window.__renderSidebar = async function renderSidebar(card, opts) {
   window.__tagMode = 'ok'
   window.__snapshots = []
   window.__snapshotMode = 'ok'
-  if (!(opts && opts.keepStorage)) { try { window.localStorage.clear() } catch {} }
+  if (!(opts && opts.keepStorage)) {
+    // Same as __renderCard: let the previous board unmount/flush before the clean slate.
+    try { root.render(null) } catch { /* ignore */ }
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    try { window.localStorage.clear() } catch {}
+  }
   if (Array.isArray(window.__errors)) window.__errors.length = 0
   window.__sidebarState.currentCard = card
   window.__sidebarState.updatedAt = opts && opts.updatedAt ? String(opts.updatedAt) : ''
@@ -204,6 +215,25 @@ window.__renderSidebar = async function renderSidebar(card, opts) {
   await settle()
   const shell = document.getElementById('sidebar-shell')
   return { ok: Boolean(shell), width, height, gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length }
+}
+
+// P1.2 visibility helper: simulate the sidebar pane being hidden/background (the DSH
+// keepMounted case) and restore it. Hidden = ancestor display:none (pane box 0x0) AND
+// document.hidden/visibilityState overridden + visibilitychange dispatched, so a client
+// gating on either signal sees hidden; visible = both restored + visibilitychange.
+window.__setSidebarHidden = function setSidebarHidden(hidden) {
+  const shell = document.getElementById('sidebar-shell')
+  if (hidden) {
+    if (shell) shell.style.display = 'none'
+    try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }) } catch { /* ignore */ }
+    try { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }) } catch { /* ignore */ }
+  } else {
+    if (shell) shell.style.display = ''
+    try { delete document.hidden } catch { /* ignore */ }
+    try { delete document.visibilityState } catch { /* ignore */ }
+  }
+  try { document.dispatchEvent(new Event('visibilitychange')) } catch { /* ignore */ }
+  return { hidden: Boolean(document.hidden), shellDisplay: shell ? shell.style.display : null }
 }
 
 // Sticky-board harness: two board cards inside a scrollable transcript with

@@ -5568,6 +5568,10 @@ async function runClassicChecks({ cdp, outDir }) {
       const multi = fig.querySelector('[data-sb-multi-toggle]');
       const bar = fig.querySelector('[data-sb-history]');
       const drafts = Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit:v1:') === 0).map((k) => ({ key: k, value: JSON.parse(localStorage.getItem(k)) }));
+      // P1.2: selection + 多选 persist in a separate small UI key (edit-ui:v1: prefix) so pure
+      // selection clicks never rewrite the full editor/timeline draft.
+      const uiKeys = Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).map((k) => JSON.parse(localStorage.getItem(k) || 'null')).filter(Boolean);
+      const uiDraft = uiKeys.length ? { selection: uiKeys[0].selection, multi: uiKeys[0].multi } : null;
       const snaps = (window.__snapshots || []).map((entry) => ({ purpose: entry.purpose, selection: entry.snapshot && entry.snapshot.selection, multi: entry.snapshot && entry.snapshot.multi, stateId: entry.stateId, tag: entry.snapshot && entry.snapshot.tag }));
       const tags = (window.__insertedTags || []).map((entry) => ({ ref: entry.ref, cells: entry.cells, stateId: entry.stateId, purpose: entry.purpose }));
       return {
@@ -5581,7 +5585,8 @@ async function runClassicChecks({ cdp, outDir }) {
         edited: Boolean(fig.querySelector('[data-sb-edited]')),
         fb: (fig.querySelector('[data-sb-tag-feedback]') || {}).textContent || '',
         draftKeys: drafts.map((d) => d.key),
-        draftUi: drafts.length && drafts[0].value ? drafts[0].value.ui || null : null,
+        uiKeys: uiKeys.length,
+        draftUi: uiDraft || (drafts.length && drafts[0].value ? drafts[0].value.ui || null : null),
         snaps, tags,
         history: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), labels: [...bar.querySelectorAll('[data-sb-history-node]')].map((n) => n.getAttribute('data-sb-history-label')) } : null,
       };
@@ -5621,7 +5626,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await pressKey('Escape')
     await sleep2(320)
     const cleared = await probe()
-    classicAssert(errs, cleared.cells.length === 0 && (cleared.multiPressed === null || cleared.multiPressed === 'false') && cleared.figureMulti === 'false' && cleared.toolbar === 0 && cleared.tag === baseTag && cleared.edited === false && cleared.draftKeys.length === 0 && cleared.draftUi === null, 'Escape clears selection + 多选 and the transient draft (no edits → draft removed); got ' + JSON.stringify({ cells: cleared.cells, multi: [cleared.multiPressed, cleared.figureMulti], toolbar: cleared.toolbar, draftKeys: cleared.draftKeys, draftUi: cleared.draftUi }))
+    classicAssert(errs, cleared.cells.length === 0 && (cleared.multiPressed === null || cleared.multiPressed === 'false') && cleared.figureMulti === 'false' && cleared.toolbar === 0 && cleared.tag === baseTag && cleared.edited === false && cleared.draftKeys.length === 0 && cleared.uiKeys === 0 && cleared.draftUi === null, 'Escape clears selection + 多选 and the transient draft (no edits → draft + UI key removed); got ' + JSON.stringify({ cells: cleared.cells, multi: [cleared.multiPressed, cleared.figureMulti], toolbar: cleared.toolbar, draftKeys: cleared.draftKeys, uiKeys: cleared.uiKeys, draftUi: cleared.draftUi }))
     await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
     await sleep2(320)
     const afterClearReload = await probe()
@@ -6046,6 +6051,8 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 链弧线绕开不相关候选数: r1c1:1 → r1c3:1 直线会穿过 r1c2 的候选 1/2/3 → 自动改画二次弧线绕开（Q 路径 + data-sb-link-avoid）并贴着两端点起止；半径/弧顶在空格内，后端的候选也保持间距；弱链虚线橙', errs.length === 0, '1 weak dashed link; shape=arc; avoid=true; d=M…Q…; endpoints r1c1:1/r1c3:1; min sample distance to r1c2:1/2/3 > 9.8; control bows >20px off chord', errs)
   }
 
+  await runP12Checks({ cdp, evalAsync, sleep2, clickCell, pressKey, clickSel, add, classicAssert })
+
   {
     const errs = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
     add('classic errors', errs.length === 0, 'no CDP exceptions/console errors', errs)
@@ -6053,6 +6060,203 @@ async function runClassicChecks({ cdp, outDir }) {
 
   const ok = checks.every((c) => c.ok)
   return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
+}
+
+/* ------------------------------- P1.2 draft + sidebar sync gating (issue #4) */
+
+async function runP12Checks(ctx) {
+  const { cdp, evalAsync, sleep2, clickCell, pressKey, clickSel, add, classicAssert } = ctx
+  // ---- P1.2: draft v3 + UI key + refresh restore + quota fallback ----
+  {
+    const errs = []
+    const spec = { id: 'MfP12', variant: 'classic', title: 'P1.2 草稿同步 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const text = JSON.stringify(spec)
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-p12" })')
+    await sleep2(360)
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      window.__p12OrigSet = Storage.prototype.setItem;
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) window.__p12WR.main.push({ k: k, bytes: v.length, raw: v });
+        else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ k: k, bytes: v.length, raw: v });
+        else if (k === 'sudoku-board:sidebar-active') window.__p12WR.beat += 1;
+        return orig.call(this, k, v);
+      };
+      return true;
+    })()`)
+    const readDraft = async () => evalAsync(cdp, `(() => {
+      const ls = window.localStorage;
+      const main = Object.keys(ls).filter((k) => k.indexOf('sudoku-board:edit:v1:') === 0).map((k) => ({ key: k, raw: ls.getItem(k), bytes: (ls.getItem(k) || '').length, parsed: JSON.parse(ls.getItem(k)) }));
+      const ui = Object.keys(ls).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).map((k) => ({ key: k, raw: ls.getItem(k), bytes: (ls.getItem(k) || '').length, parsed: JSON.parse(ls.getItem(k)) }));
+      const fig = document.querySelector('figure');
+      const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+      const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+      const writeKeys = ['main', 'ui', 'beat'].reduce((o, k) => { o[k] = window.__p12WR ? window.__p12WR[k] : null; return o }, {});
+      return {
+        main, ui, uiKeys: ui.length, writes: writeKeys,
+        cells: fig ? [...fig.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort() : [],
+        multiPressed: fig && fig.querySelector('[data-sb-multi-toggle]') ? fig.querySelector('[data-sb-multi-toggle]').getAttribute('aria-pressed') : null,
+        toolbar: fig ? fig.querySelectorAll('[data-sb-toolbar]').length : 0,
+        tag: fig && fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig && fig.querySelector('[data-sb-edited]')),
+        cands: svg ? [...svg.querySelectorAll('[data-sb-candidate]')].map((n) => n.getAttribute('data-sb-candidate')).sort() : [],
+        fills: svg ? [...svg.querySelectorAll('[data-sb-value]')].filter((n) => !n.hasAttribute('data-sb-given')).map((n) => [n.getAttribute('data-sb-value'), n.textContent]) : [],
+        history: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), current: Number(bar.getAttribute('data-sb-history-current')), labels: [...bar.querySelectorAll('[data-sb-history-node]')].map((n) => n.getAttribute('data-sb-history-label')) } : null,
+      };
+    })()`)
+    // (a) selection-only: 多选 + 3 cells → 0 main-draft writes; tiny UI key only
+    await evalAsync(cdp, 'window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await clickCell('r1c2')
+    await clickSel('[data-sb-multi-toggle]')
+    await sleep2(120)
+    await clickCell('r3c4')
+    await clickCell('r4c7')
+    await sleep2(440)
+    const selOnly = await readDraft()
+    classicAssert(errs, selOnly.writes.main.length === 0, 'P1.2: pure selection clicks (多选 + 3 cells) write 0 full main-draft payloads; got ' + JSON.stringify(selOnly.writes.main.map((w) => w.bytes)))
+    classicAssert(errs, selOnly.main.length === 0, 'P1.2: no main draft key before any edit (selection-only lives in the UI key); got ' + JSON.stringify(selOnly.main.map((m) => m.key)))
+    {
+      const lastUi = selOnly.ui.length ? selOnly.ui[selOnly.ui.length - 1] : null
+      classicAssert(errs, selOnly.uiKeys === 1 && selOnly.ui.length >= 1 && selOnly.ui.every((u) => u.bytes < 1024) && lastUi && lastUi.parsed.v === 1 && JSON.stringify(lastUi.parsed.selection) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && lastUi.parsed.multi === true, 'P1.2: selection + 多选 persisted in a separate tiny UI key (<1KB, v1, one key); got ' + JSON.stringify({ uiKeys: selOnly.uiKeys, writes: selOnly.ui.map((u) => ({ bytes: u.bytes, parsed: u.parsed })) }))
+    }
+    classicAssert(errs, JSON.stringify(selOnly.cells) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && selOnly.multiPressed === 'true' && selOnly.toolbar === 1, 'P1.2: 3 cells + multi + toolbar; got ' + JSON.stringify({ cells: selOnly.cells, multi: selOnly.multiPressed, toolbar: selOnly.toolbar }))
+    // (b) one edit that keeps the selection: candidate +2 on the 3 selected cells (a fill would
+    // switch the highlight and cancel multi boxes, so the selection would legitimately clear).
+    await evalAsync(cdp, 'window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await pressKey('w')
+    await sleep2(140)
+    await pressKey('2')
+    await sleep2(720)
+    const edited = await readDraft()
+    const wantCands = ['r1c2:2', 'r3c4:2', 'r4c7:2']
+    classicAssert(errs, edited.main.length === 1 && edited.main[0].parsed.v === 3, 'P1.2: edit persists main draft v3 once after the debounce; got ' + JSON.stringify(edited.main.map((m) => ({ v: m.parsed.v, bytes: m.bytes }))))
+    const h3 = edited.main.length ? edited.main[0].parsed.history : null
+    classicAssert(errs, h3 && h3.entries.length === 2 && h3.entries[0].state && h3.entries[1].delta && !h3.entries[1].state && h3.current === 1, 'P1.2: v3 history = 首条全量 state + 后续 delta 链; got ' + JSON.stringify(h3 && h3.entries.map((e) => ({ label: e.label, state: Boolean(e.state), delta: Boolean(e.delta) }))))
+    classicAssert(errs, JSON.stringify(edited.cands) === JSON.stringify(wantCands), 'P1.2: 候选 +2 on 3 selected cells → 3 candidate marks; got ' + JSON.stringify(edited.cands))
+    classicAssert(errs, edited.writes.ui.length === 0, 'P1.2: an edit that keeps the selection does not rewrite the UI key; got ' + edited.writes.ui.length)
+    classicAssert(errs, edited.main[0].bytes < 8 * 1024, 'P1.2: 2-entry v3 draft stays small; got ' + edited.main[0].bytes + ' bytes')
+    // (c) refresh (keepStorage) → editor + timeline + selection + multi restored from v3 + UI key
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-p12", keepStorage: true })')
+    await sleep2(460)
+    const reloaded = await readDraft()
+    classicAssert(errs, JSON.stringify(reloaded.cands) === JSON.stringify(wantCands), 'P1.2: refresh restores the candidate marks from the v3 delta history; got ' + JSON.stringify(reloaded.cands))
+    classicAssert(errs, JSON.stringify(reloaded.cells) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && reloaded.multiPressed === 'true' && reloaded.toolbar === 1, 'P1.2: refresh restores selection + 多选 + toolbar from the UI key; got ' + JSON.stringify({ cells: reloaded.cells, multi: reloaded.multiPressed, toolbar: reloaded.toolbar }))
+    classicAssert(errs, reloaded.history && reloaded.history.count === 2 && reloaded.history.current === 1 && reloaded.edited === true, 'P1.2: refresh restores the v3 timeline (2 entries, current 1, edited); got ' + JSON.stringify(reloaded.history) + ' edited=' + reloaded.edited)
+    await clickSel('[data-sb-history-node="0"]')
+    await sleep2(280)
+    const back = await readDraft()
+    await clickSel('[data-sb-history-node="1"]')
+    await sleep2(260)
+    const fwd = await readDraft()
+    classicAssert(errs, back.cands.length === 0 && JSON.stringify(fwd.cands) === JSON.stringify(wantCands), 'P1.2: timeline look-back/forward works after the v3 reload (开始 → 0 candidates; 候选 → 3 candidates); got ' + JSON.stringify({ back: back.cands, fwd: fwd.cands }))
+    // (d) quota fallback: payloads carrying a timeline are rejected by the mocked quota → degraded editor-only draft; refresh still recovers the current board
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-quota", keepStorage: false })')
+    await sleep2(360)
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) {
+          let carriesHistory = false
+          try { carriesHistory = Boolean(JSON.parse(v).history) } catch (e) { carriesHistory = false }
+          // Simulate quota exhaustion: any payload with a timeline is rejected, so saveDraft
+          // must degrade: trimmed history still has one → editor-only (no history) fits.
+          if (carriesHistory) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e }
+          window.__p12WR.main.push({ bytes: v.length, raw: v });
+        } else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ bytes: v.length });
+        return orig.call(this, k, v);
+      };
+      return true;
+    })()`)
+    await clickCell('r1c2')
+    await pressKey('q'); await pressKey('2')
+    await sleep2(140)
+    await clickCell('r1c3')
+    await pressKey('q'); await pressKey('4')
+    await sleep2(140)
+    await clickCell('r1c4')
+    await pressKey('q'); await pressKey('6')
+    await sleep2(800)
+    const quota = await readDraft()
+    classicAssert(errs, quota.main.length >= 1, 'P1.2: quota fallback still persists a degraded draft (editor-only) when full payloads exceed quota; got ' + JSON.stringify(quota.main.map((m) => m.bytes)))
+    const qRaw = quota.main.length ? JSON.parse(quota.main[quota.main.length - 1].raw) : null
+    classicAssert(errs, qRaw && qRaw.v === 3 && qRaw.history === undefined, 'P1.2: degraded draft is v3 editor-only (no history); got v=' + (qRaw && qRaw.v) + ' history=' + (qRaw && qRaw.history ? 'present' : 'absent'))
+    await evalAsync(cdp, 'Storage.prototype.setItem = window.__p12OrigSet; true')
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-quota", keepStorage: true })')
+    await sleep2(460)
+    const qReload = await readDraft()
+    const qFills = qReload.fills.map((f) => f[0] + '=' + f[1]).sort()
+    classicAssert(errs, qFills.length === 3 && qFills.indexOf('r1c2=2') >= 0 && qFills.indexOf('r1c3=4') >= 0 && qFills.indexOf('r1c4=6') >= 0, 'P1.2: after quota degradation + refresh the latest 3 fills are recovered; got ' + JSON.stringify(qFills))
+    await evalAsync(cdp, 'Storage.prototype.setItem = window.__p12OrigSet; true')
+    add('classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级: 纯选区只写 <1KB UI key（0 次整盘草稿重写）；编辑防抖写 v3 增量历史（首条 state + 后续 delta）；刷新恢复候选/时间轴/选区/多选；时间轴回看/前进可解码；配额超限降级为仅当前盘面且刷新仍可恢复', errs.length === 0, 'selection-only: 0 main writes, UI key <1KB; candidate edit → 1 main write v3 (2 entries, delta chain) + UI unchanged; refresh restores 3 candidates + 3 cells/multi/toolbar + timeline; look-back/forward works; quota → editor-only v3, refresh recovers 3 fills', errs)
+  }
+  // ---- P1.2: sidebar visibility gate + unchanged-state skip + selection no full POST + resume align ----
+  {
+    const errs = []
+    const spec = { id: 'MfP12S', variant: 'classic', title: 'P1.2 侧栏同步 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const spec2 = { id: 'MfP12S2', variant: 'classic', title: 'P1.2 侧栏同步 test 2', givens: { r1c1: 5, r2c2: 3, r5c5: 7, r9c9: 8 } }
+    const r = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(spec) + ', { width: 420, height: 700, updatedAt: "2026-12-22T10:00:00.000Z" })')
+    await sleep2(560)
+    classicAssert(errs, r && r.ok && r.posts >= 1, 'P1.2: sidebar initial live-sync POST still fires (200ms debounce within settle); got ' + JSON.stringify(r))
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      if (!window.__p12OrigSet) window.__p12OrigSet = Storage.prototype.setItem;
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) window.__p12WR.main.push({ bytes: v.length });
+        else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ bytes: v.length });
+        else if (k === 'sudoku-board:sidebar-active') window.__p12WR.beat += 1;
+        return orig.call(this, k, v);
+      };
+      window.__sidebarState.gets = 0; window.__sidebarState.posts = [];
+      return true;
+    })()`)
+    // visible, no edits (~1.7s covers poll ticks): polling continues, no POST, no heartbeat write in window
+    await sleep2(1700)
+    const visibleIdle = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length })`)
+    classicAssert(errs, visibleIdle.gets >= 1 && visibleIdle.gets <= 3, 'P1.2: visible 1.7s still polls current-card (follow latency ≤2s); got ' + JSON.stringify(visibleIdle))
+    classicAssert(errs, visibleIdle.posts === 0 && visibleIdle.main === 0 && visibleIdle.beat === 0, 'P1.2: visible idle (state unchanged) → 0 live POSTs, 0 draft writes, 0 heartbeat writes in window; got ' + JSON.stringify(visibleIdle))
+    // pure selection in sidebar: click r1c2 + Ctrl+click r3c4 (2 cells → persistent UI state,
+    // 多选 stays off) → 0 live POSTs, 0 main-draft writes, one tiny UI key write
+    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r1c2"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true })()`)
+    await sleep2(150)
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r3c4"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true })); return true })()`)
+    await sleep2(600)
+    const sidebarSel = await evalAsync(cdp, `({ posts: window.__sidebarState.posts.map((p) => ({ bytes: JSON.stringify(p).length, purpose: p.state && p.state.purpose })), gets: window.__sidebarState.gets, main: window.__p12WR.main.length, ui: window.__p12WR.ui.slice(), uiKey: Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).length, cells: [...document.querySelectorAll('#sidebar-shell [data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort() })`)
+    classicAssert(errs, sidebarSel.posts.length === 0, 'P1.2: sidebar pure selection clicks → 0 live POSTs (600ms window); got ' + JSON.stringify(sidebarSel.posts))
+    classicAssert(errs, JSON.stringify(sidebarSel.cells) === JSON.stringify(['r1c2', 'r3c4']), 'P1.2: sidebar 2-cell selection via plain click + Ctrl+click; got ' + JSON.stringify(sidebarSel.cells))
+    classicAssert(errs, sidebarSel.main === 0 && sidebarSel.ui.length >= 1 && sidebarSel.ui.every((w) => w.bytes < 1024) && sidebarSel.uiKey === 1, 'P1.2: sidebar selection → 0 main-draft writes, tiny UI key writes (<1KB, one key); got ' + JSON.stringify({ main: sidebarSel.main, ui: sidebarSel.ui, uiKey: sidebarSel.uiKey }))
+    // edit (candidate 1 on r1c3) → debounced live POST + main draft write; state carries edited:true
+    await evalAsync(cdp, 'window.__sidebarState.posts = []; window.__p12WR.main.length = 0; true')
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r1c3"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true })()`)
+    await sleep2(160)
+    await pressKey('w')
+    await sleep2(160)
+    await pressKey('1')
+    await sleep2(780)
+    const sidebarEdit = await evalAsync(cdp, `({ posts: window.__sidebarState.posts.map((p) => ({ sessionId: p.sessionId, purpose: p.state && p.state.purpose, edited: p.state && p.state.edited, stateId: p.state && p.state.stateId })), gets: window.__sidebarState.gets, main: window.__p12WR.main.slice() })`)
+    classicAssert(errs, sidebarEdit.posts.length === 1 && sidebarEdit.posts[0].purpose === 'live' && sidebarEdit.posts[0].edited === true, 'P1.2: sidebar edit → exactly one debounced live-sync POST with edited=true; got ' + JSON.stringify(sidebarEdit.posts))
+    classicAssert(errs, sidebarEdit.main.length === 1, 'P1.2: sidebar edit → one debounced main-draft write (v3); got ' + JSON.stringify(sidebarEdit.main))
+    // hidden (~2.7s covers 2 poll ticks): 0 GET, 0 POST, 0 heartbeat write, 0 draft write, marker removed
+    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.beat = 0; window.__p12WR.main.length = 0; window.__setSidebarHidden(true); true')
+    await sleep2(2700)
+    const hidden = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length, marker: localStorage.getItem('sudoku-board:sidebar-active'), hidden: document.hidden, shell: document.getElementById('sidebar-shell') ? document.getElementById('sidebar-shell').style.display : null })`)
+    classicAssert(errs, hidden.hidden === true && hidden.shell === 'none', 'P1.2: hidden sim active (document.hidden + shell display:none); got ' + JSON.stringify({ hidden: hidden.hidden, shell: hidden.shell }))
+    classicAssert(errs, hidden.gets === 0 && hidden.posts === 0 && hidden.beat === 0 && hidden.main === 0 && hidden.marker === null, 'P1.2: hidden 2.7s → 0 GET / 0 POST / 0 heartbeat write / 0 draft write and marker removed; got ' + JSON.stringify(hidden))
+    // restore visible + server current-card changed → immediate align: GET + adopt new card within 2s
+    await evalAsync(cdp, `(() => { window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__sidebarState.currentCard = ${JSON.stringify(spec2)}; window.__sidebarState.updatedAt = '2026-12-22T11:00:00.000Z'; window.__setSidebarHidden(false); return true })()`)
+    await sleep2(1700)
+    const resumed = await evalAsync(cdp, `(() => { const f = document.querySelector('#sidebar-shell figure'); const idEl = f ? f.querySelector('[data-sb-id]') : null; return { gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, idText: idEl ? idEl.textContent : null, title: f ? f.textContent.indexOf('P1.2 侧栏同步 test 2') >= 0 : false, edited: Boolean(f && f.querySelector('[data-sb-edited]')) } })()`)
+    classicAssert(errs, resumed.gets >= 1 && resumed.idText && resumed.idText.indexOf('MfP12S2') >= 0 && resumed.title === true, 'P1.2: becoming visible again immediately aligns (GET + adopts changed current-card within 2s); got ' + JSON.stringify(resumed))
+    classicAssert(errs, resumed.edited === false, 'P1.2: adopted server board starts clean (edited false); got ' + JSON.stringify(resumed))
+    await evalAsync(cdp, 'window.__setSidebarHidden(false); if (window.__p12OrigSet) Storage.prototype.setItem = window.__p12OrigSet; true')
+    add('classic P1.2 侧栏同步门控: 可见空闲 0 POST/0 心跳写（轮询仍跟随）；纯选区 0 live POST/0 整盘草稿（仅小 UI key）；编辑防抖 1 次 POST + 1 次草稿；不可见/后台 0 GET/0 POST/0 心跳并清 marker；恢复可见立即对齐（GET + 采纳变化的 current-card）', errs.length === 0, 'visible idle: poll GET 1–3, 0 POST/heartbeat/draft; selection: 0 POST/main, tiny UI key; edit: 1 live POST edited:true + 1 main draft; hidden 2.7s: 0 GET/POST/heartbeat/draft + marker null; resume: GET + adopts MfP12S2, edited false', errs)
+  }
 }
 
 /* ------------------------------------- multi-select marking + tag-with-cells (Mefr card) */
