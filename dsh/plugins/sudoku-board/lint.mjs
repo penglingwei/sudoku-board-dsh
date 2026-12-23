@@ -31,7 +31,7 @@ const DEFAULT_SPEC = path.join(HERE, 'examples', 'hint-H.json')
 const SIDES = ['top', 'right', 'bottom', 'left']
 const KNOWN_KEYS = new Set([
   'id', 'variant', 'givens', 'status', 'title', 'subtitle', 'alt', 'width', 'palette', 'fills',
-  'values', 'new', 'candidates', 'borders', 'regions', 'borderColor', 'frames', 'clues', 'legend', 'notes', 'links', 'candColors',
+  'values', 'new', 'candidates', 'borders', 'regions', 'borderColor', 'frames', 'clues', 'legend', 'notes', 'links', 'candColors', 'twoNets', 'als', 'assumptions',
 ])
 const KNOWN_CLUE_NAMES = new Set(['top', 'right', 'bottom', 'left', 'second', 'hot'])
 const SHORT_FILL_NAMES = { b: 'blue', m: 'magenta', g: 'green', o: 'orange', y: 'yellow', r: 'red', p: 'purple', e: 'grey', l: 'lime', w: 'white' }

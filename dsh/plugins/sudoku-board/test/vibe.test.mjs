@@ -27,9 +27,19 @@ const mod = definition.factory((name) => {
   throw new Error('unexpected require: ' + name)
 })
 const T = mod.__test
+function walk(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) { node.forEach((child) => walk(child, out)); return out }
+  if (node.type || (node.props && Object.keys(node.props).length)) out.push(node)
+  if (node.children) walk(node.children, out)
+  return out
+}
+const hasAttr = (node, name) => Boolean(node && node.props && Object.prototype.hasOwnProperty.call(node.props, name))
 const seed = JSON.parse(fs.readFileSync(path.join(pluginDir, 'seed', 'Mefr.json'), 'utf8'))
 const reference = JSON.parse(fs.readFileSync(path.join(pluginDir, 'reference', 'Mefr.json'), 'utf8'))
-const { stateIdOfState } = await import('../lib/vibe-ops.mjs')
+const { stateIdOfState, applyOpsToState } = await import('../lib/vibe-ops.mjs')
+const alsFixture = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+const alsNotation = alsFixture.als[0]
 
 // ---- build a Mefr snapshot with candidates to eliminate --------------------
 const baseModel = T.parseSpec(JSON.stringify(seed))
@@ -247,6 +257,10 @@ let firstApply
   assert.deepEqual(parsed.candidates.get('r1c2'), [3, 6, 8, 9])
   assert.deepEqual(parsed.links, [{ from: { cell: 'r1c2', digit: 3 }, to: { cell: 'r1c3', digit: 3 }, kind: 'strong' }])
   assert.deepEqual(parsed.candColors, { r1c2: { '3': 'red' } })
+  // Persistent 多选 state follows the board into the new card: the tag/ref selection cells stay marked.
+  assert.deepEqual(parsed.selection, ['r1c2', 'r1c3'], 'new card keeps the persistent selection state')
+  assert.equal(parsed.multi, true, 'new card keeps 多选 mode')
+  assert.equal(parsed.state.stateId, res.stateId, 'selection/multi do not change the stateId')
   // Persisted: reference, current-card, sidebar/live mirror, vibe log.
   assert.equal(fs.existsSync(stateFile(res.stateId)), true)
   const ref = JSON.parse(fs.readFileSync(stateFile(res.stateId), 'utf8'))
@@ -254,10 +268,16 @@ let firstApply
   assert.equal(ref.state.stateId, res.stateId)
   const currentCard = JSON.parse(fs.readFileSync(path.join(tmpDir, 'current-card.json'), 'utf8'))
   assert.equal(currentCard.card.id, 'Mefr')
+  assert.deepEqual(currentCard.card.selection, ['r1c2', 'r1c3'], 'current-card spec carries the persistent selection')
+  assert.equal(currentCard.card.multi, true)
   const sidebar = JSON.parse(fs.readFileSync(path.join(tmpDir, 'sidebar.json'), 'utf8'))
   assert.equal(sidebar.state.stateId, res.stateId)
+  assert.deepEqual(sidebar.state.selection, ['r1c2', 'r1c3'], 'sidebar live state carries selection')
+  assert.equal(sidebar.state.multi, true)
   const live = JSON.parse(fs.readFileSync(path.join(tmpDir, 'live.json'), 'utf8'))
   assert.equal(live.state.stateId, res.stateId)
+  assert.deepEqual(live.state.selection, ['r1c2', 'r1c3'], 'live state carries selection')
+  assert.equal(live.state.multi, true)
   assert.equal(fs.existsSync(path.join(tmpDir, 'vibe-log.jsonl')), true)
   // The saved reference for the old state is kept for undo.
   assert.equal(fs.existsSync(stateFile(baseSnap.stateId)), true)
@@ -271,6 +291,48 @@ let firstApply
   assert.equal(newRef.ok, true)
   assert.equal(newRef.source, 'reference')
   assert.equal(newRef.state.stateId, res.stateId)
+}
+
+// grouped chain links (Grouped X-Chain / 超X链): Host apply accepts grouped endpoints, validates
+// strong/weak over the unit candidates, persists them, and prunes the WHOLE link when any member candidate disappears.
+{
+  // Use a distinct base stateId: annotation-only applies keep the stateId, and reference
+  // files are keyed by stateId (using baseSnap would overwrite its reference for later tests).
+  const gEditor = T.applyEditorAction(editor, { type: 'candidate', cell: 'r9c9', digit: 5 })
+  const gBaseSnap = T.makeSnapshot(baseModel, gEditor, T.editorToModel(baseModel, gEditor), 'vibe')
+  assert.notEqual(gBaseSnap.stateId, baseSnap.stateId, 'grouped base state has a distinct stateId')
+  const gRef = await request('POST', '/sudoku-board/reference', { stateId: gBaseSnap.stateId, puzzle: 'Mefr', state: gBaseSnap })
+  assert.equal(gRef.status, 200)
+  const gFrom = { cells: ['r1c2', 'r1c3'], digit: 3 }
+  const gTo = { cells: ['r2c2', 'r3c3'], digit: 3 }
+  const grouped = await callTool({
+    action: 'apply', base: gBaseSnap.stateId,
+    ops: [{ op: 'link', from: gFrom, to: gTo, kind: 'auto' }],
+    meta: { intent: 'annotate', technique: 'grouped-x-chain' },
+  })
+  assert.equal(grouped.ok, true, JSON.stringify(grouped.errors))
+  assert.ok(grouped.changes.some((c) => c.startsWith('加链 r1c2+r1c3:3|r2c2+r3c3:3') && c.includes('strong')), 'group↔group strong link covers box-1 3s (4 candidates): ' + JSON.stringify(grouped.changes))
+  const parsedG = T.parseSpec(grouped.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.deepEqual(parsedG.links, [{ from: { cells: ['r1c2', 'r1c3'], digit: 3 }, to: { cells: ['r2c2', 'r3c3'], digit: 3 }, kind: 'strong' }], 'card fence carries grouped link endpoints')
+  assert.equal(parsedG.state.stateId, gBaseSnap.stateId, 'grouped link annotation does not change stateId')
+  const liveG = JSON.parse(fs.readFileSync(path.join(tmpDir, 'sidebar.json'), 'utf8'))
+  assert.deepEqual(liveG.state.links, parsedG.links, 'live/sidebar mirror carries grouped links')
+  // weak-only grouped link: {r1c2,r1c3} sees r2c2 (all members in box 1), but 4 threes in box 1 → not strong
+  const weakOnly = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cell: 'r2c2', digit: 3 }, kind: 'auto' }] })
+  assert.equal(weakOnly.ok, true, JSON.stringify(weakOnly.errors))
+  assert.ok(weakOnly.changes.some((c) => c.startsWith('加链 r1c2+r1c3:3|r2c2:3') && c.includes('weak')), 'grouped weak-only link auto-classified weak')
+  const weakStrong = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cell: 'r2c2', digit: 3 }, kind: 'strong' }] })
+  assert.equal(weakStrong.ok, false, 'explicit strong on a weak-only grouped pair is rejected')
+  assert.ok(weakStrong.errors.some((e) => /不是强链/.test(e) && /分组强链/.test(e)), 'error explains the grouped strong requirement: ' + JSON.stringify(weakStrong.errors))
+  const diffDigit = await callTool({ action: 'apply', base: gBaseSnap.stateId, ops: [{ op: 'link', from: gFrom, to: { cells: ['r2c2', 'r3c3'], digit: 6 }, kind: 'auto' }] })
+  assert.equal(diffDigit.ok, false, 'grouped endpoints must share the same digit')
+  assert.ok(diffDigit.errors.some((e) => /相同数字/.test(e)), JSON.stringify(diffDigit.errors))
+  // pruning: removing one member candidate drops the entire grouped link (not just the member)
+  const removed = await callTool({ action: 'apply', base: grouped.stateId, ops: [{ op: 'removeCandidates', cells: ['r1c2'], digits: [3] }] })
+  assert.equal(removed.ok, true, JSON.stringify(removed.errors))
+  assert.ok(removed.changes.some((c) => c.startsWith('删链 r1c2+r1c3:3|r2c2+r3c3:3')), 'removing a group member prunes the whole grouped link: ' + JSON.stringify(removed.changes))
+  const parsedRemoved = T.parseSpec(removed.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.equal(parsedRemoved.links.length, 0, 'no dangling grouped link remains')
 }
 
 // hard validation: filling a locked given or a duplicate digit is rejected and nothing is written.
@@ -368,6 +430,157 @@ let firstApply
   const missing = await callTool({ action: 'apply', base: 'deadbeef', ops: [{ op: 'cleanCandidates' }] })
   assert.equal(missing.ok, false)
   assert.match(missing.errors.join(' '), /no reference or snapshot/)
+}
+
+// ALS XY-Wing notation (`als`) + clean hint card: ops, validation, stateId/card round-trip, persistence.
+{
+  // Pre-elimination board (r4c3 still [5,7,8,9]) built from the ALS fixture + real annotations.
+  const preModel = T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, {
+    als: undefined,
+    candidates: Object.assign({}, alsFixture.candidates, { r4c3: [5, 7, 8, 9] }),
+  })))
+  assert.equal(preModel.state.stateId, '71064506', 'pre-elimination board hashes to 71064506')
+  const preState = T.makeSnapshot(preModel, T.createEditorState(preModel), preModel, 'vibe')
+  const annotatedPre = Object.assign({}, preState, {
+    fills: '.l......./........./........./y......../.l......./........./........./........./.........',
+    colors: { r1c2: 'lime', r4c1: 'yellow', r5c2: 'lime' },
+    links: [{ from: { cell: 'r2c2', digit: 9 }, to: { cell: 'r4c2', digit: 9 }, kind: 'weak' }],
+    candColors: { r1c2: { '4': 'white' } },
+    twoNets: { 'blue-orange': 'r5c4:4' },
+  })
+  annotatedPre.stateId = stateIdOfState(annotatedPre)
+  assert.equal(annotatedPre.stateId, 'd23164c4', 'the annotated pre-state (3 fill cells + same candidates) hashes to d23164c4')
+  const savedPre = await request('POST', '/sudoku-board/reference', { stateId: annotatedPre.stateId, puzzle: 'Mefr', selection: [], sessionId: 's-1', state: annotatedPre })
+  assert.equal(savedPre.status, 200)
+
+  // Full clean hint: clear old annotations/fills, remove r4c3:7,8, set ALS notation.
+  const cleanOps = [
+    { op: 'clearFills' }, { op: 'clearLinks' }, { op: 'clearCandColors' }, { op: 'clearTwoNets' }, { op: 'clearAls' },
+    { op: 'removeCandidates', cells: ['r4c3'], digits: [7, 8] },
+    { op: 'als', notation: alsNotation },
+  ]
+  const hint = await callTool({ action: 'apply', base: annotatedPre.stateId, ops: cleanOps, meta: { intent: 'hint', technique: 'als-xy-wing', selection: ['r4c3'], label: 'ALS XY-Wing（HoDoKu）' } })
+  assert.equal(hint.ok, true, JSON.stringify(hint.errors))
+  assert.equal(hint.changed, true)
+  assert.equal(hint.restored, false)
+  assert.equal(hint.baseStateId, 'd23164c4')
+  assert.equal(hint.stateId, 'dca55633', 'new stateId matches the Client fixture (r4c3:7,8 removed, no fills)')
+  assert.equal(hint.tag, '@Mefr#dca55633')
+  assert.equal(hint.undoStateId, 'd23164c4', 'undo points back to the live annotated board')
+  for (const needle of ['删候选 r4c3:7', '删候选 r4c3:8', '着色 r1c2：lime→无', '候选色 r1c2:4：white→无', '清除双色网']) {
+    assert.ok(hint.changes.includes(needle), 'changes include ' + JSON.stringify(needle) + ', got ' + JSON.stringify(hint.changes.slice(0, 12)))
+  }
+  assert.ok(hint.changes.some((c) => c.startsWith('ALS 标注：als-xy-wing（4/6/6 格；X=5 Y=9；Z=7,8 → 删 r4c3:7/8）')), 'changes summarize the ALS notation')
+  assert.equal(hint.warnings.length, 0, 'clean apply has no warnings: ' + JSON.stringify(hint.warnings))
+  // card fence parses to the same stateId/tag/fields and drops all old annotations.
+  const parsed = T.parseSpec(hint.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.equal(parsed.state.stateId, 'dca55633')
+  assert.equal(parsed.state.tag, '@Mefr#dca55633')
+  assert.deepEqual(parsed.als, [alsNotation], 'card carries the canonical ALS notation')
+  assert.deepEqual(parsed.candidates.get('r4c3'), [5, 9], 'target candidates removed in the new card')
+  assert.equal(parsed.candidates.get('r4c1').includes(7), true, 'Z candidates in the wings stay')
+  assert.equal(parsed.links.length, 0, 'clearLinks removed the old links')
+  assert.deepEqual(parsed.candColors, {}, 'clearCandColors removed white/other candidate colours')
+  assert.equal(parsed.twoNets, undefined, 'clearTwoNets removed the two-colour nets')
+  assert.equal(parsed.fills.every((fill) => fill === null), true, 'clearFills removed the old cell colours')
+  assert.equal(parsed.values.size, 30, 'values unchanged (30 placed digits)')
+  // rendering after removal: target digits are ghosts; groups/RC/Z marks still derive from current candidates.
+  const parsedEd = T.createEditorState(parsed)
+  const parsedNodes = walk(T.renderBoardSvg(T.editorToModel(parsed, parsedEd)))
+  const pick = (nodes, name) => nodes.filter((node) => hasAttr(node, name))
+  assert.equal(pick(parsedNodes, 'data-sb-als-group').length, 16)
+  assert.equal(pick(parsedNodes, 'data-sb-als-rc').length, 4)
+  assert.equal(pick(parsedNodes, 'data-sb-als-z').length, 10)
+  assert.ok(pick(parsedNodes, 'data-sb-als-target-digit').every((node) => node.props['data-sb-als-target-state'] === 'ghost'), 'after removal the target shows ghost ×7 ×8')
+  assert.equal(pick(parsedNodes, 'data-sb-als-target-ghost').length, 2)
+  // persistence: reference + current-card + sidebar/live mirror all carry als; current/reference resolve it.
+  const stored = JSON.parse(fs.readFileSync(stateFile('dca55633'), 'utf8'))
+  assert.deepEqual(stored.state.als, [alsNotation], 'vibe reference keeps als')
+  assert.equal(stored.state.stateId, 'dca55633')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(tmpDir, 'current-card.json'), 'utf8')).card.als[0].type, 'als-xy-wing', 'current-card keeps als')
+  const liveState = JSON.parse(fs.readFileSync(path.join(tmpDir, 'live.json'), 'utf8')).state
+  assert.deepEqual(liveState.als, [alsNotation], 'live mirror keeps als')
+  assert.equal(liveState.stateId, 'dca55633')
+  const refRead = await callTool({ action: 'reference', id: 'dca55633' })
+  assert.equal(refRead.ok, true, JSON.stringify(refRead))
+  assert.equal(refRead.state.stateId, 'dca55633')
+  assert.deepEqual(refRead.state.als, [alsNotation], 'reference read of the new stateId returns als')
+  const curRead = await callTool({ action: 'current' })
+  assert.equal(curRead.state.stateId, 'dca55633')
+  assert.deepEqual(curRead.state.als, [alsNotation], 'current read returns the als-annotated state')
+
+  // annotation-only apply: als never changes stateId, but still yields a new card + marks it edited via annotations.
+  const hintOnly = await callTool({
+    action: 'apply', base: annotatedPre.stateId,
+    ops: [{ op: 'als', notation: alsNotation }],
+    meta: { intent: 'hint', technique: 'als-xy-wing', label: 'ALS XY-Wing' },
+  })
+  assert.equal(hintOnly.ok, true, JSON.stringify(hintOnly.errors))
+  assert.equal(hintOnly.changed, true, 'annotation-only als change produces a card')
+  assert.equal(hintOnly.stateId, annotatedPre.stateId, 'als alone does not change the stateId')
+  assert.equal(hintOnly.baseStateId, annotatedPre.stateId)
+  assert.ok(hintOnly.changes.some((c) => c.startsWith('ALS 标注：als-xy-wing')), 'changes list the ALS notation, got ' + JSON.stringify(hintOnly.changes))
+  assert.equal(hintOnly.changes.some((c) => c.includes('删候选')), false, 'no candidate was removed in the annotation-only apply')
+  const hintOnlyParsed = T.parseSpec(hintOnly.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.equal(hintOnlyParsed.state.stateId, annotatedPre.stateId)
+  assert.deepEqual(hintOnlyParsed.als, [alsNotation], 'als round-trips through the card fence')
+  assert.deepEqual(hintOnlyParsed.candidates.get('r4c3'), [5, 7, 8, 9], 'candidates untouched by annotation-only apply')
+  const hintOnlyNodes = walk(T.renderBoardSvg(T.editorToModel(hintOnlyParsed, T.createEditorState(hintOnlyParsed))))
+  assert.ok(hintOnlyNodes.filter((node) => hasAttr(node, 'data-sb-als-target-digit')).every((node) => node.props['data-sb-als-target-state'] === 'present'), 'before removal, target digits render present + struck')
+
+  // Validation: the notation is checked against the CURRENT candidates + logic; rejects come back ok:false with reasons.
+  const badNotation = async (mutate, base, extraOps) => callTool({ action: 'apply', base: base || annotatedPre.stateId, ops: [...(extraOps || []), { op: 'als', notation: mutate(JSON.parse(JSON.stringify(alsNotation))) }] })
+  let bad = await badNotation((n) => { n.targets = [{ cell: 'r4c2', digits: [7] }]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /target r4c2 does not see .*:7; Z elimination is not sound/)
+  assert.equal(bad.stateId, undefined, 'failed apply writes nothing')
+  bad = await badNotation((n) => { n.groups.A.digits = [1, 2, 5, 7, 8, 9]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /not an ALS: 4 cells \/ 6 digits/)
+  bad = await badNotation((n) => { n.groups.A.digits = [1, 2, 5, 7]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /not an ALS: 4 cells \/ 4 digits \(need N\+1\)/)
+  bad = await badNotation((n) => { n.groups.A.digits = [1, 2, 5, 7, 9]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /groups\.A digits .* do not match the current candidates/)
+  bad = await badNotation((n) => { n.rc[0].between = ['A', 'B']; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /rc\.X must connect A and C/)
+  bad = await badNotation((n) => { n.z = [6]; n.targets = [{ cell: 'r4c3', digits: [6] }]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /z digit 6 must be common to A and B/)
+  bad = await badNotation((n) => { n.targets = [{ cell: 'r4c1', digits: [7] }]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /target r4c1 is inside ALS A/)
+  bad = await badNotation((n) => { n.targets = [{ cell: 'r4c3', digits: [6] }]; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /target r4c3 digit 6 is not in z/)
+  // X/Y digits must belong to both sides' ALS candidate sets.
+  bad = await badNotation((n) => { n.rc[0].digit = 9; return n })
+  assert.equal(bad.ok, false)
+  assert.match(bad.errors.join(' '), /rc\.X digit 9 is not a candidate of both A and C/)
+  // A full-candidate Z (digit 2, target r4c3:2 already absent) is accepted as a notation with a ghost target.
+  const fullZ = await badNotation((n) => { n.z = [2, 7, 8]; n.targets = [{ cell: 'r4c3', digits: [2, 7, 8] }]; return n }, 'dca55633')
+  assert.equal(fullZ.ok, true, 'Z=2,7,8 is a valid notation on the full-candidate board: ' + JSON.stringify(fullZ.errors))
+  const fullZParsed = T.parseSpec(fullZ.cardFence.replace(/^```sudoku-board\n/, '').replace(/\n```$/, ''))
+  assert.deepEqual(fullZParsed.als[0].z, [2, 7, 8])
+  const fullZNodes = walk(T.renderBoardSvg(T.editorToModel(fullZParsed, T.createEditorState(fullZParsed))))
+  assert.equal(fullZNodes.filter((node) => hasAttr(node, 'data-sb-als-target-ghost')).length, 3, 'ghost 2/7/8 for the already-absent target candidate 2')
+  // clearAls / clearTwoNets / clearFills are usable on their own (diff/changed/stateId).
+  const withAls = applyOpsToState(Object.assign({}, annotatedPre, { als: [alsNotation] }), [{ op: 'clearAls' }], {})
+  assert.equal(withAls.ok, true)
+  assert.equal(withAls.state.als, undefined)
+  assert.equal(withAls.state.stateId, annotatedPre.stateId, 'clearAls keeps stateId')
+  assert.equal(withAls.changed, true)
+  assert.ok(withAls.changes.includes('清除 ALS 标注'))
+  const cleared = applyOpsToState(Object.assign({}, annotatedPre, { als: [alsNotation] }), [{ op: 'clearTwoNets' }, { op: 'clearFills' }, { op: 'clearLinks' }, { op: 'clearCandColors' }], {})
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.state.twoNets, undefined)
+  assert.equal(cleared.state.links, undefined)
+  assert.equal(cleared.state.candColors, undefined)
+  assert.equal(cleared.state.fills.replace(/[./]/g, ''), '', 'clearFills empties all 81 fill labels')
+  assert.ok(cleared.changes.includes('清除双色网'))
+  assert.equal(cleared.state.stateId, '71064506', 'clearing fills drops the 3 fill cells; annotations are outside the hash → 71064506')
 }
 
 // selection reference API validation.

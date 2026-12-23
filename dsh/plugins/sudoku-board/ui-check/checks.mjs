@@ -1488,8 +1488,11 @@ function checkClicks(expected, snapshot, clicks) {
     if (typeof c.feedback !== 'string' || !c.feedback.includes('已插入「记录」tag')) {
       errors.push('record click: feedback should contain "已插入「记录」tag", got ' + JSON.stringify(c.feedback))
     }
+    if (typeof c.feedback !== 'string' || !c.feedback.includes('已同步当前盘')) {
+      errors.push('record click: feedback should mention 已同步当前盘 (record = sync), got ' + JSON.stringify(c.feedback))
+    }
     if (c.feedbackColor && c.feedbackColor !== 'rgb(28, 122, 77)') notes.push('feedback color ' + c.feedbackColor)
-    notes.push('记录 → reference payload + snapshot + "已插入「记录」tag ✓"')
+    notes.push('记录 → reference payload + snapshot + "已插入「记录」tag ✓ · 已同步当前盘"')
   }
 
   // 2. analyze + hint → the other two tag refs, all three purposes share the snapshot shape
@@ -1500,7 +1503,10 @@ function checkClicks(expected, snapshot, clicks) {
     if (typeof c.feedback !== 'string' || !c.feedback.includes('已插入「' + PURPOSE_LABELS[purpose] + '」tag')) {
       errors.push(purpose + ' click: feedback should contain "已插入「' + PURPOSE_LABELS[purpose] + '」tag", got ' + JSON.stringify(c.feedback))
     }
-    notes.push(PURPOSE_LABELS[purpose] + ' → reference payload + snapshot')
+    if (typeof c.feedback !== 'string' || !c.feedback.includes('已同步当前盘')) {
+      errors.push(purpose + ' click: feedback should mention 已同步当前盘 (all tag buttons save + sync), got ' + JSON.stringify(c.feedback))
+    }
+    notes.push(PURPOSE_LABELS[purpose] + ' → reference payload + snapshot + 已同步当前盘')
   }
 
   // 3. fallback mode: plain-text insertion (snapshot still saved first)
@@ -1519,6 +1525,9 @@ function checkClicks(expected, snapshot, clicks) {
     if (!Array.isArray(c.snapshots) || c.snapshots.length !== 1) errors.push('fallback click: snapshot should still be saved once, got ' + JSON.stringify((c.snapshots || []).length))
     if (typeof c.feedback !== 'string' || !c.feedback.includes('纯文本')) {
       errors.push('fallback click: feedback should mention "纯文本", got ' + JSON.stringify(c.feedback))
+    }
+    if (!c.feedback.includes('已同步当前盘')) {
+      errors.push('fallback click: record feedback should mention 已同步当前盘, got ' + JSON.stringify(c.feedback))
     }
     notes.push('fallback → text "' + expectedTagRef(expected, 'record') + ' " + snapshot + "纯文本"')
   }
@@ -1588,8 +1597,8 @@ function checkInteraction(expected, snapshot, interaction) {
     if (sel.toolbar.top < sel.board.bottom - 2) errors.push('select: toolbar overlaps the board (toolbar.top ' + r3(sel.toolbar.top) + ' < board.bottom ' + r3(sel.board.bottom) + ') — it should sit below the board')
     if (sel.toolbar.scrollWidth > sel.toolbar.clientWidth + 1) errors.push('select: toolbar overflows horizontally: scrollWidth ' + String(sel.toolbar.scrollWidth) + ' > clientWidth ' + String(sel.toolbar.clientWidth))
     if (sel.toolbar.tabs.length !== 8) errors.push('select: expected 8 tool tabs, got ' + String(sel.toolbar.tabs.length))
-    if (!sel.toolbar.tabs.some((t) => t.key === 'candidate' && t.pressed === 'true')) errors.push('select: candidate tab should be active by default')
-    if (sel.toolbar.tabs.some((t) => t.key === 'digit' && t.pressed === 'true')) errors.push('select: digit tab must not be active by default (默认候选)')
+    if (!sel.toolbar.tabs.some((t) => t.key === 'highlight' && t.pressed === 'true')) errors.push('select: highlight tab should be active by default')
+    if (sel.toolbar.tabs.some((t) => t.key === 'candidate' && t.pressed === 'true')) errors.push('select: candidate tab must not be active by default (默认高亮)')
     if (!sel.optionsRect || !sel.tabsRect) errors.push('select: options row and tabs row rects missing')
     else if (!(sel.optionsRect.bottom <= sel.tabsRect.top + 1.5)) {
       errors.push('select: option keys (digits / directions) must sit ABOVE the function tabs; options bottom ' + r3(sel.optionsRect.bottom) + ' > tabs top ' + r3(sel.tabsRect.top))
@@ -1598,7 +1607,7 @@ function checkInteraction(expected, snapshot, interaction) {
   if (sel.selected !== interaction.cell) errors.push('select: selected cell ' + JSON.stringify(sel.selected) + ' ≠ ' + interaction.cell)
   if (sel.selectedText && !sel.selectedText.includes(interaction.cell)) errors.push('select: selected info "' + sel.selectedText + '" should name ' + interaction.cell)
   if (sel.selectionCount !== 1) errors.push('select: expected exactly 1 selection highlight, found ' + String(sel.selectionCount))
-  if (sel.defaultOptions !== 10) errors.push('select: candidate mode (default) should expose 9 candidate digits + clear, got ' + String(sel.defaultOptions))
+  if (sel.defaultOptions !== 11) errors.push('select: highlight mode (default) should expose 9 highlight digits + XY + clear, got ' + String(sel.defaultOptions))
 
   // 1a. Q/W/E/R/H/L/K/T switch the eight tools exactly like clicking the tabs.
   const hints = interaction.keyTabHints || []
@@ -1614,11 +1623,12 @@ function checkInteraction(expected, snapshot, interaction) {
   const colorOptionsCount = interaction.color && Number.isFinite(interaction.color.options) ? interaction.color.options : 10
   const modeKeys = [
     ['q', interaction.modeKeyQ, 'digit', 10],
-    ['w', interaction.modeKeyW, 'candidate', 10],
+    ['w', interaction.modeKeyW, 'candidate', 12],
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
     ['r', interaction.modeKeyR, 'border', 4],
     ['h', interaction.modeKeyH, 'highlight', 11],
-    ['l', interaction.modeKeyL, 'link', 4],
+    // 链: 强链 / 弱链 / 自动 / 隐藏 / 清除 / 撤销 / 分组 = 7 options (撤销 shares unified history; 分组 = Grouped X-Chain endpoint state button)
+    ['l', interaction.modeKeyL, 'link', 7],
     // 候选色: 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside K)
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
     // 双色: 3 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
@@ -1656,8 +1666,10 @@ function checkInteraction(expected, snapshot, interaction) {
   if (kf.editedBadge !== 1) errors.push('keyboard fill: filled-by-key cell should show 已改 once, got ' + String(kf.editedBadge))
   const kd = interaction.colorDigitIgnored || {}
   if (kd.valueStill !== '5') errors.push('keyboard: typing a digit in 颜色 mode must not change the cell value (still 5), got ' + JSON.stringify(kd.valueStill))
-  if (kd.tagUnchanged !== true) errors.push('keyboard: typing a digit in 颜色 mode must not change the tag (no digit option exists there)')
+  if (kd.tagUnchanged !== true) errors.push('keyboard: typing a digit in 颜色 mode must not change the tag (colour is an annotation; no stateId change)')
   if (kd.candidateAbsent !== true) errors.push('keyboard: typing 2 in 颜色 mode must not add candidate 2')
+  if (!kd.applied || kd.applied.magentaPressed !== true) errors.push('keyboard: typing 2 in 颜色 mode should press the color:m swatch (numeric key responds), got ' + JSON.stringify(kd.applied))
+  if (kd.undone !== true) errors.push('keyboard: shared 撤销 should undo the color paint in 颜色 mode')
 
   // 1c. The two old hint states are gone: a filled cell keeps the candidate
   // keypad visible; 清空 deletes the 填数 digit; a candidate digit converts the
@@ -1666,18 +1678,18 @@ function checkInteraction(expected, snapshot, interaction) {
   if (cof.value !== '6') errors.push('candidate-on-filled: setup fill r6c4=6 should show value "6", got ' + JSON.stringify(cof.value))
   if (cof.hint !== null) errors.push('candidate-on-filled: no 该格已有数字 hint state may replace the option buttons, found hint ' + JSON.stringify(cof.hint))
   const cfs = interaction.candFilledState || {}
-  if (cfs.options !== 10) errors.push('candidate-on-filled: candidate keypad should stay visible on a filled cell (10 buttons), got ' + String(cfs.options))
+  if (cfs.options !== 12) errors.push('candidate-on-filled: candidate keypad should stay visible on a filled cell (12 buttons: 1–9 + 全标 + 清空 + 只删), got ' + String(cfs.options))
   if (cfs.hint !== null) errors.push('candidate-on-filled: no hint row should appear on a filled cell, found ' + JSON.stringify(cfs.hint))
   if (cfs.clearDisabled !== false) errors.push('candidate-on-filled: 清空 must be enabled on a filled cell so it can delete the 填数 digit')
   const ccf = interaction.candClearFilled || {}
   if (ccf.valueGone !== true) errors.push('candidate-on-filled: clicking 清空 in 候选 mode must delete the 填数 digit')
   if (ccf.candidateAbsent !== true) errors.push('candidate-on-filled: 清空 must leave no candidate behind')
   if (ccf.clearDisabled !== true) errors.push('candidate-on-filled: 清空 should become disabled once the cell is empty')
-  if (ccf.options !== 10) errors.push('candidate-on-filled: 清空 must not hide the option buttons, got ' + String(ccf.options))
+  if (ccf.options !== 12) errors.push('candidate-on-filled: 清空 must not hide the option buttons, got ' + String(ccf.options))
   const cdf = interaction.candDigitOnFilled || {}
   if (cdf.valueGone !== true) errors.push('candidate-on-filled: clicking candidate 5 on a filled cell must remove the 填数 digit')
   if (cdf.candidate5 !== true) errors.push('candidate-on-filled: clicking candidate 5 on a filled cell should convert it to candidate 5')
-  if (cdf.options !== 10) errors.push('candidate-on-filled: option buttons should stay visible after converting fill to candidate')
+  if (cdf.options !== 12) errors.push('candidate-on-filled: option buttons should stay visible after converting fill to candidate')
   const cck = interaction.candClearKey || {}
   if (cck.candidateGone !== true) errors.push('candidate-on-filled: Backspace in 候选 mode should clear candidate 5')
   if (cck.valueGone !== true) errors.push('candidate-on-filled: the converted cell should remain without a value')
@@ -1686,7 +1698,7 @@ function checkInteraction(expected, snapshot, interaction) {
   const cand = interaction.candidate || {}
   if (cand.error) errors.push('candidate: ' + cand.error)
   if (cand.shown !== true) errors.push('candidate: toggling digit 3 should render candidate text ' + interaction.cell + ':3')
-  if (cand.options !== 10) errors.push('candidate: expected 9 candidate digits + clear, got ' + String(cand.options))
+  if (cand.options !== 12) errors.push('candidate: expected 9 candidate digits + 全标 + clear + 只删, got ' + String(cand.options))
   if (cand.candidateBeforeFill !== true) errors.push('candidate: candidate should be present before filling the digit')
   const fill = interaction.fill || {}
   if (fill.error) errors.push('fill: ' + fill.error)
@@ -1749,7 +1761,10 @@ function checkInteraction(expected, snapshot, interaction) {
   // 6. reset (two-step) restores the original board and tag
   const reset = interaction.reset || {}
   if (reset.error) errors.push('reset: ' + reset.error)
-  if (reset.armedText !== '再点一次恢复') errors.push('reset: first click should arm the reset button ("再点一次恢复"), got ' + JSON.stringify(reset.armedText))
+  if (reset.label !== '重做') errors.push('reset: button should be labeled 重做, got ' + JSON.stringify(reset.label))
+  if (reset.armedText !== '再点一次重做') errors.push('reset: first click should arm the reset button ("再点一次重做"), got ' + JSON.stringify(reset.armedText))
+  if (!/再点一次「重做」确认/.test(String(reset.armedFeedback || ''))) errors.push('reset: first click should explain that one more click restarts the puzzle, got ' + JSON.stringify(reset.armedFeedback))
+  if (!/已重做：已恢复到题目最初盘面/.test(String(reset.feedback || ''))) errors.push('reset: second click should confirm 重做 restored the initial puzzle, got ' + JSON.stringify(reset.feedback))
   if (reset.tagValue !== expected.tag) errors.push('reset: tag after reset ' + JSON.stringify(reset.tagValue) + ' ≠ original ' + expected.tag)
   if (reset.summary !== null) errors.push('reset: status summary line should stay hidden, got ' + JSON.stringify(reset.summary))
   if (reset.valuePresent !== false) errors.push('reset: filled digit should be gone after reset')
@@ -1766,11 +1781,13 @@ function checkInteraction(expected, snapshot, interaction) {
   const sameCells = (snap, want) => JSON.stringify(cellsOf(snap)) === JSON.stringify(want.slice().sort())
   if (!multi.single || multi.single.count !== 1 || !sameCells(multi.single, ['r1c1']) || multi.single.multi !== 'false') errors.push('multi: plain click should select exactly r1c1 as a single selection, got ' + JSON.stringify(multi.single))
   if (!multi.ctrl || multi.ctrl.count !== 3 || !sameCells(multi.ctrl, ['r4c6', 'r4c7', 'r4c8'])) errors.push('multi: Ctrl+click should toggle r4c7 and r4c8 into the selection (3 cells), got ' + JSON.stringify(multi.ctrl))
+  if (multi.ctrl && multi.ctrl.multiPressed !== 'false') errors.push('multi: Ctrl+click must NOT switch the 多选 button state — it was off and must stay off (aria-pressed=false), got ' + JSON.stringify({ multiPressed: multi.ctrl.multiPressed }))
   if (multi.ctrl && (!String(multi.ctrl.text || '').includes('已选 3 格') || multi.ctrl.multi !== 'true' || multi.ctrl.countAttr !== '3')) errors.push('multi: Ctrl selection should show 已选 3 格 and data-sb-multi-selection=true, got ' + JSON.stringify({ text: multi.ctrl && multi.ctrl.text, multi: multi.ctrl && multi.ctrl.multi, count: multi.ctrl && multi.ctrl.countAttr }))
-  if (multi.ctrlOptions !== 10) errors.push('multi: toolbar should keep the 10 candidate buttons during multi-select, got ' + String(multi.ctrlOptions))
+  if (multi.ctrlOptions !== 12) errors.push('multi: toolbar should keep the 12 candidate buttons during multi-select, got ' + String(multi.ctrlOptions))
   if (!Array.isArray(multi.candidates) || multi.candidates.some((v) => v !== true) || multi.candidateTagChanged !== true) errors.push('multi: pressing candidate 4 should toggle candidate 4 on ALL 3 selected cells and update the tag, got ' + JSON.stringify({ candidates: multi.candidates, tagChanged: multi.candidateTagChanged }))
   if (!Array.isArray(multi.candidatesOff) || multi.candidatesOff.some((v) => v !== false) || multi.candidateTagRestored !== true) errors.push('multi: pressing 4 again should remove candidate 4 from all selected cells and restore the tag, got ' + JSON.stringify({ off: multi.candidatesOff, restored: multi.candidateTagRestored }))
   if (!multi.shift || multi.shift.count !== 3 || !sameCells(multi.shift, ['r4c6', 'r4c7', 'r4c8']) || multi.shift.multi !== 'true') errors.push('multi: Shift+click from anchor r4c8 to r4c6 should select rectangle r4c6/r4c7/r4c8, got ' + JSON.stringify(multi.shift))
+  if (multi.shift && multi.shift.multiPressed !== 'false') errors.push('multi: Shift+click rectangle is pure selection and must keep the 多选 button off (aria-pressed=false), got ' + JSON.stringify({ multiPressed: multi.shift.multiPressed }))
   if (!multi.afterEscape || multi.afterEscape.count !== 0 || multi.afterEscape.multi !== 'false') errors.push('multi: Escape should clear the selection and leave multi-select mode, got ' + JSON.stringify(multi.afterEscape))
   if (!multi.longPress || multi.longPress.count !== 1 || !sameCells(multi.longPress, ['r4c6']) || multi.longPress.multi !== 'true') errors.push('multi: mouse long press (hold 500ms) on r4c6 should select it in multi mode and suppress the trailing click, got ' + JSON.stringify(multi.longPress))
   if (!multi.afterAdd || multi.afterAdd.count !== 2 || !sameCells(multi.afterAdd, ['r4c6', 'r4c7']) || !String(multi.afterAdd.text || '').includes('已选 2 格')) errors.push('multi: plain click on r4c7 while multi-select is active should add it (2 cells, 已选 2 格), got ' + JSON.stringify(multi.afterAdd))
@@ -1819,10 +1836,11 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   const rt = r.restToolbar || {}
   if (!rt.exists) errors.push('ready: sidebar toolbar missing at rest (it must stay mounted before any focus/cell selection)')
   else {
-    if (rt.options !== 10) errors.push('ready: option buttons must ALWAYS be visible (no 点盘面选一格 hint state); expected 10 candidate buttons at rest, got ' + String(rt.options))
+    if (rt.options !== 11) errors.push('ready: option buttons must ALWAYS be visible (no 点盘面选一格 hint state); expected 11 candidate buttons at rest, got ' + String(rt.options))
     if (rt.hint) errors.push('ready: the 点盘面选一格 hint state should be removed; option buttons should be shown directly, found hint ' + JSON.stringify(rt.hint))
     if (rt.tabs !== 8) errors.push('ready: rest toolbar should still show the 8 tool tabs, got ' + String(rt.tabs))
-    if (rt.candidateActive !== true) errors.push('ready: rest toolbar should keep 候选 as the default active tool')
+    if (rt.highlightActive !== true) errors.push('ready: rest toolbar should keep 高亮 as the default active tool')
+    if (rt.candidateActive === true) errors.push('ready: rest toolbar must not show 候选 as active by default')
     if (rt.inside !== true) errors.push('ready: rest toolbar should be visible (non-zero rect)')
     if (rt.size !== (readyLarge ? 'large' : 'small')) errors.push('ready: toolbar size should be ' + (readyLarge ? 'large' : 'small') + ' in a ' + String(width) + 'px pane, got ' + JSON.stringify(rt.size))
     const rg = rt.optionsGrid || {}
@@ -1836,7 +1854,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (r.pinCount !== 0) errors.push('ready: no pinned overlay at rest, got ' + String(r.pinCount))
   if (r.sidebarActiveMarker !== true) errors.push('ready: visible right-sidebar editor should write a fresh sudoku-board:sidebar-active marker so chat pinning stays off by default')
   if (r.metaRect && r.fit && r.fit.metaRect && Math.abs(r.metaRect.height - r.fit.metaRect.height) > 0.5) errors.push('ready: meta rect mismatch')
-  if (r.fit && !String(r.fit.noteText || '').includes('Q/W/E/R/H/L/K')) errors.push('ready: toolbar note row should show the shortcut hint when there is no note (otherwise it looks like an empty line), got ' + JSON.stringify(r.fit && r.fit.noteText))
+  if (r.fit && !/Q\/W\/E\/R\/H\/L\/K|高亮：/.test(String(r.fit.noteText || ''))) errors.push('ready: toolbar note row should show the active tool note or the shortcut hint (never an empty line), got ' + JSON.stringify(r.fit && r.fit.noteText))
   if (!(r.gets >= 1)) errors.push('ready: should GET /sudoku-board/current-card at least once, got ' + String(r.gets))
   if (!(r.shellRect && r.figureRect) || r.figureRect.left < r.shellRect.left - 0.5 || r.figureRect.right > r.shellRect.right + 0.5) {
     errors.push('ready: board escapes the sidebar pane horizontally: figure ' + JSON.stringify(r.figureRect) + ' vs shell ' + JSON.stringify(r.shellRect))
@@ -1864,7 +1882,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   }
   checkFit('ready', r.fit, width)
   const km = sidebar.keyboardModes || {}
-  const kmWant = { e: ['color', 10], q: ['digit', 10], w: ['candidate', 10] }
+  const kmWant = { e: ['color', 10], q: ['digit', 10], w: ['candidate', 12] }
   for (const [k, [tool, opts]] of Object.entries(kmWant)) {
     const m = km[k] || {}
     if (m.active !== tool) errors.push('sidebar keys: pressing ' + k.toUpperCase() + ' should switch to ' + tool + ', got ' + JSON.stringify(m.active))
@@ -1901,8 +1919,8 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   checkFit('select', sel.fit, width)
   if (sel.fit && sel.fit.inside !== true) errors.push('select: board must stay inside its box after the toolbar opens')
   if (r.fit && sel.fit && r.fit.metaRect && sel.fit.metaRect && Math.abs(r.fit.metaRect.height - sel.fit.metaRect.height) > 0.75) errors.push('select: topbar height changed from ' + r3(r.fit.metaRect.height) + ' to ' + r3(sel.fit.metaRect.height) + ' after selecting a cell (fixed feedback row should keep it stable)')
-  if (sel.defaultOptions !== 10) errors.push('select: default candidate tool should expose 9 candidates + clear, got ' + String(sel.defaultOptions))
-  if (!sel.candidateActive) errors.push('select: candidate tab should be active by default')
+  if (sel.defaultOptions !== 12) errors.push('select: candidate tool (explicit W) should expose 9 candidates + 全标 + clear + 只删, got ' + String(sel.defaultOptions))
+  if (!sel.candidateActive) errors.push('select: candidate tab should be active after pressing W')
   if (sel.optionsBeforeTabs !== true) errors.push('select: options row must be above the function tabs in the sidebar toolbar')
   if (typeof sel.selectedText !== 'string' || !sel.selectedText.includes('r5c1')) errors.push('select: selected info should name r5c1, got ' + JSON.stringify(sel.selectedText))
   const largeToolbar = width >= 480
@@ -1948,7 +1966,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   // Tool switching must not resize the board or the toolbar.
   const ms = sidebar.modeSwitch || []
   if (ms.length !== 4) errors.push('mode switch: expected 4 tools (digit/color/border/candidate), got ' + String(ms.length))
-  const expectedOptions = { digit: 10, color: 10, border: 4, candidate: 10 }
+  const expectedOptions = { digit: 10, color: 10, border: 4, candidate: 12 }
   for (const m of ms) {
     if (m.active !== 'true') errors.push('mode switch: tab ' + m.mode + ' should become active after clicking it')
     if (m.options !== expectedOptions[m.mode]) errors.push('mode switch ' + m.mode + ': expected ' + String(expectedOptions[m.mode]) + ' options, got ' + String(m.options))
@@ -1959,7 +1977,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
       if (go.minWidth < 44) errors.push('mode switch ' + m.mode + ': mobile option buttons too narrow (' + r3(go.minWidth) + 'px)')
       if (go.maxHeight > 41) errors.push('mode switch ' + m.mode + ': mobile option button too short/tall (' + r3(go.maxHeight) + 'px)')
       if (go.area && Math.abs(go.area.height - 86) > 1) errors.push('mode switch ' + m.mode + ': mobile options area height changed to ' + r3(go.area.height))
-      const wantCols = m.mode === 'border' ? '2' : '5'
+      const wantCols = m.mode === 'border' ? '2' : (m.mode === 'candidate' ? '6' : '5')
       if (go.cols !== wantCols) errors.push('mode switch ' + m.mode + ': mobile options should use ' + wantCols + ' columns, got ' + JSON.stringify(go.cols))
     } else {
       if (go.rows !== 1) errors.push('mode switch ' + m.mode + ': large options should stay on 1 row, got ' + String(go.rows))
@@ -1999,7 +2017,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (st.stateId === (cand.post && cand.post.state && cand.post.state.stateId)) errors.push('color: live stateId should change after painting')
   }
   const rec = sidebar.record || {}
-  if (rec.feedback !== '已插入「记录」tag ✓') errors.push('record: feedback should confirm insertion, got ' + JSON.stringify(rec.feedback))
+  if (rec.feedback !== '已插入「记录」tag ✓ · 已同步当前盘（其他设备侧栏会自动跟随）') errors.push('record: feedback should confirm insertion + 已同步当前盘, got ' + JSON.stringify(rec.feedback))
   if (rec.tagVisible !== false || rec.metaHasTag === true) errors.push('record: @tag chip must still be hidden in the sidebar topbar after 记录; visible=' + String(rec.tagVisible) + ' metaHasTag=' + String(rec.metaHasTag))
   if (rec.fit && !String(rec.fit.noteText || '').includes('已插入')) errors.push('record: tag feedback should appear in the fixed toolbar note row (no empty topbar row), got note text ' + JSON.stringify(rec.fit && rec.fit.noteText))
   checkFit('record', rec.fit, width)
@@ -2046,7 +2064,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   if (!ts.added || ts.added.count !== 2 || JSON.stringify(tsCells(ts.added)) !== JSON.stringify(['r4c6', 'r4c7']) || !String(ts.added.text || '').includes('已选 2 格')) errors.push('touch multi: tapping r4c7 after long touch should add it (已选 2 格), got ' + JSON.stringify(ts.added))
   if (!Array.isArray(ts.candidates) || ts.candidates.some((v) => v !== true)) errors.push('touch multi: pressing 4 should add candidate 4 to both selected cells, got ' + JSON.stringify(ts.candidates))
   if (!Array.isArray(ts.cleared) || ts.cleared.some((v) => v !== true)) errors.push('touch multi: Backspace should clear candidate 4 from both selected cells, got ' + JSON.stringify(ts.cleared))
-  if (!ts.afterOutside || ts.afterOutside.count !== 0 || ts.afterOutside.multi !== 'false') errors.push('touch multi: touching outside should clear the multi-selection, got ' + JSON.stringify(ts.afterOutside))
+  if (!ts.afterOutside || ts.afterOutside.count !== 2 || ts.afterOutside.multi !== 'true' || JSON.stringify(tsCells(ts.afterOutside)) !== JSON.stringify(['r4c6', 'r4c7'])) errors.push('touch multi: 多选/selection are persistent state — touching outside must KEEP the 2-cell multi-selection and multi mode, got ' + JSON.stringify(ts.afterOutside))
   if (sidebar.pinAfterScroll !== 0) errors.push('pin: sidebar board must never pin; found ' + String(sidebar.pinAfterScroll) + ' overlay(s) after scrolling')
   const err = sidebar.errorFlow || {}
   if (err.errorShown !== true) errors.push('error state: failed current-card fetch should show [data-sb-sidebar="error"]')
@@ -2272,8 +2290,8 @@ export function checkPin({ expected, pin, cdpErrors }) {
   if (es.pinCount !== 1 || es.samePin !== true) errors.push('edit: tapping a pinned cell should keep the same overlay pinned (pin=' + String(es.pinCount) + ', same=' + String(es.samePin) + ')')
   if (es.scrollStayed !== true) errors.push('edit: tapping/editing in the pinned overlay must not jump/scroll (scrollTop changed)')
   if (es.toolbar !== true) errors.push('edit: tapping a cell in the pinned board should open the editor toolbar inside the overlay')
-  if (es.options !== 10) errors.push('edit: pinned board toolbar should show the default candidate options 1–9 + 清空 (10), got ' + String(es.options))
-  if (es.candidateActive !== true) errors.push('edit: pinned board toolbar should default to the 候选 tool')
+  if (es.options !== 11) errors.push('edit: pinned board toolbar should show the default highlight options 1–9 + XY + 清除 (11), got ' + String(es.options))
+  if (es.highlightActive !== true) errors.push('edit: pinned board toolbar should default to the 高亮 tool')
   if (es.optionsBeforeTabs !== true) errors.push('edit: pinned board toolbar options row should sit above the function tabs')
   if (!String(es.selectedText || '').includes('r5c1')) errors.push('edit: selecting r5c1 in the overlay should show it in the toolbar info, got ' + JSON.stringify(es.selectedText))
   if (es.selectionCount !== 1) errors.push('edit: overlay should highlight the selected cell, got ' + String(es.selectionCount))
@@ -2289,7 +2307,7 @@ export function checkPin({ expected, pin, cdpErrors }) {
   if (ec.tagChanged !== true || !/^@MaEw#[0-9a-f]{8}$/.test(String(ec.cardTag || ''))) errors.push('edit candidate: card tag should update to the edited @MaEw#<stateId>, got ' + JSON.stringify(ec.cardTag))
   if (!String(ec.selectedText || '').includes('r5c1')) errors.push('edit candidate: overlay toolbar should keep r5c1 selected, got ' + JSON.stringify(ec.selectedText))
   if (ec.latestVisibility !== 'hidden') errors.push('edit candidate: latest in-flow board should stay hidden while pinned, got ' + JSON.stringify(ec.latestVisibility))
-  notes.push('pinned overlay is editable in place: click cell → candidate toolbar (options above tabs, default candidate), candidate 4 added, tag/已改 updated, no scroll jump')
+  notes.push('pinned overlay is editable in place: click cell → highlight toolbar (options above tabs, default highlight), switch to candidate → candidate 4 added, tag/已改 updated, no scroll jump')
   const er = pin.editRecord || {}
   const editedTag = ec.cardTag
   if (er.pinCount !== 1) errors.push('edit 记录: expected overlay to stay pinned after clicking 记录, got ' + String(er.pinCount))
@@ -2503,12 +2521,12 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
   }
   const es = pin.editStart || {}
   if (es.pinCount !== 1 || es.scrollStayed !== true) errors.push('desktop edit: overlay should stay pinned without scrolling when selecting a cell')
-  if (es.toolbar !== true || es.options !== 10 || es.candidateActive !== true) errors.push('desktop edit: toolbar should open inside the overlay with 10 candidate options and 候选 active, got ' + JSON.stringify({ toolbar: es.toolbar, options: es.options, candidate: es.candidateActive }))
+  if (es.toolbar !== true || es.options !== 11 || es.highlightActive !== true) errors.push('desktop edit: toolbar should open inside the overlay with 11 highlight options and 高亮 active, got ' + JSON.stringify({ toolbar: es.toolbar, options: es.options, highlight: es.highlightActive }))
   if (es.optionsBeforeTabs !== true) errors.push('desktop edit: options row should sit above tabs in the overlay toolbar')
   if (es.actions !== 3) errors.push('desktop edit: 3 direct tag buttons should remain while editing, got ' + String(es.actions))
   if (es.selectionCount !== 1) errors.push('desktop edit: selected cell should be highlighted once, got ' + String(es.selectionCount))
   const emk = pin.editModeKeys || {}
-  const wantModes = [['q', 'digit', 10], ['e', 'color', 10], ['r', 'border', 4], ['w', 'candidate', 10]]
+  const wantModes = [['q', 'digit', 10], ['e', 'color', 10], ['r', 'border', 4], ['w', 'candidate', 12]]
   for (const [k, tool, opts] of wantModes) {
     const got = emk[k]
     if (!got) { errors.push('desktop keyboard ' + k.toUpperCase() + ': not captured'); continue }

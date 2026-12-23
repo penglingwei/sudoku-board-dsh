@@ -132,6 +132,12 @@ const run = async (args, sessionId) => JSON.parse(await tool.execute(args, { age
 // 1) only a good snapshot (real fixture, real stateId) → auto backtrack restores it
 await save(snapshotFor('7678caad', 'record'), 'record')
 assert.equal(fs.readFileSync(path.join(tmpDir, 'history.jsonl'), 'utf8').trim().split('\n').length, 1)
+// 2026-12-23: 记录 = 同步当前盘 — a record POST writes current-card + sidebar/live mirrors.
+// Assert that, then clear the mirrors so the dryRun/restore checks below still start clean.
+assert.equal(fs.existsSync(path.join(tmpDir, 'current-card.json')), true, 'record sync writes current-card')
+assert.equal(currentCard().candidates.r1c1.join(','), '5,7,9', 'record sync writes the recorded board into current-card')
+assert.equal(sidebarFile().state.stateId, '7678caad', 'record sync writes sidebar.json')
+for (const file of ['current-card.json', 'sidebar.json', 'live.json', 'sidebar-sidebar.json', 'live-sidebar.json', 'sidebar-sess-backtrack.json', 'live-sess-backtrack.json']) fs.rmSync(path.join(tmpDir, file), { force: true })
 
 let out = await run({ action: 'status' })
 assert.equal(out.ok, true)

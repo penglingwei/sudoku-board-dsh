@@ -130,7 +130,7 @@ assert.equal(model.width, 600)
 assert.equal(model.id, 'MaEw')
 assert.equal(model.status, '进行中')
 assert.equal(model.statusInput, '')
-assert.equal(DEFAULT_TOOL, 'candidate', 'the editor opens on the candidate tool')
+assert.equal(DEFAULT_TOOL, 'highlight', 'the editor opens on the highlight tool')
 assert.deepEqual(model.colorOptions.map((option) => option.key), ['b', 'm', 'd', 'o', 'y', 'r', 'p', 'e', 'l'])
 assert.deepEqual(model.colorOptions.map((option) => option.name), ['blue', 'magenta', 'green', 'orange', 'yellow', 'red', 'purple', 'grey', 'lime'], 'the colour tool always offers nine colours (reusing palette labels)')
 const plainColors = parseSpec(JSON.stringify({ title: 'plain' })).colorOptions
@@ -194,6 +194,29 @@ ed = applyEditorAction(ed, { type: 'candidate', cell: 'r1c1', digit: 2 })
 assert.deepEqual(ed.candidates.r1c1, [7])
 ed = applyEditorAction(ed, { type: 'clearCandidates', cell: 'r5c7' })
 assert.equal(ed.candidates.r5c7, undefined)
+
+// 只删候选 (removeOnly): only removes an existing candidate on a non-filled cell;
+// absent candidate is a same-ref no-op; never adds, never clears/converts fills;
+// candidatesOnly 清空 clears candidate marks only and keeps a filled value.
+{
+  const base = initial // r5c7 candidates [1,2,3,4]
+  const filled = applyEditorAction(base, { type: 'fill', cell: 'r5c1', digit: 4 })
+  const absent = applyEditorAction(base, { type: 'candidate', cell: 'r5c7', digit: 9, removeOnly: true })
+  assert.equal(absent, base, '只删: an absent candidate is a no-op (same editor reference, no history node)')
+  const removed = applyEditorAction(base, { type: 'candidate', cell: 'r5c7', digit: 2, removeOnly: true })
+  assert.deepEqual(removed.candidates.r5c7, [1, 3, 4], '只删: removes only the requested existing candidate')
+  assert.equal(removed.values.r5c7, undefined, '只删: never writes a value')
+  const normalAdd = applyEditorAction(base, { type: 'candidate', cell: 'r5c7', digit: 9 })
+  assert.deepEqual(normalAdd.candidates.r5c7, [1, 2, 3, 4, 9], 'normal candidate mode still adds (toggle off switch)')
+  assert.equal(applyEditorAction(filled, { type: 'candidate', cell: 'r5c1', digit: 2, removeOnly: true }), filled, '只删: a filled cell is untouched (no fill conversion, no candidate written)')
+  assert.equal(applyEditorAction(filled, { type: 'clearCandidates', cell: 'r5c1', candidatesOnly: true }), filled, '只删: 清空 refuses to delete a 填数 digit')
+  const both = Object.assign({}, initial, { values: Object.assign({}, initial.values, { r5c7: 2 }), candidates: Object.assign({}, initial.candidates, { r5c7: [1, 2, 3, 4] }) })
+  const cleared = applyEditorAction(both, { type: 'clearCandidates', cell: 'r5c7', candidatesOnly: true })
+  assert.equal(cleared.candidates.r5c7, undefined, '只删: 清空 clears candidate marks')
+  assert.equal(cleared.values.r5c7, 2, '只删: 清空 keeps the filled digit when candidatesOnly')
+  const clearedNormal = applyEditorAction(both, { type: 'clearCandidates', cell: 'r5c7' })
+  assert.equal(clearedNormal.values.r5c7, undefined, 'normal 清空 still deletes a 填数 digit')
+}
 ed = applyEditorAction(ed, { type: 'color', cell: 'r5c1', label: 'd' })
 assert.equal(ed.fills[(5 - 1) * 9 + 0], 'd')
 assert.equal(editorToModel(model, ed).fills[9 * 4], '#89d4ac')
@@ -473,6 +496,8 @@ assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row 
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 8, 'eight tool tabs: 填数/候选/颜色/边界/高亮/链/候选色/双色')
+assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'H', 'L', 'K', 'T'], 'MaEw tool tabs carry shortcut key badges Q/W/E/R/H/L/K/T')
+assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-quick-key']).map((n) => n.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'MaEw quick toggles carry key badges B (双值) / N (自动1) / Z (撤销)')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 10, 'digit keypad is shown even without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => n.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'clear is disabled without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 点盘面选一格 hint replaces the keypad')
@@ -505,10 +530,52 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
 }
 // candidate mode on a filled cell: buttons stay visible; 清空 is enabled to delete the 填数 digit
 const candFilledBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'candidate', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
-assert.equal(candFilledBar.filter((n) => n.props['data-sb-option']).length, 10, 'candidate keypad is shown on a filled cell (no 该格已有数字 hint)')
+assert.equal(candFilledBar.filter((n) => n.props['data-sb-option']).length, 12, 'candidate keypad is shown on a filled cell (1–9 + 全标 + 清空 + 只删, no 该格已有数字 hint)')
 assert.equal(candFilledBar.find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 该格已有数字 hint replaces the keypad')
 assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:clear').props.disabled, false, 'candidate 清空 is enabled on a filled cell so it can delete the 填数 digit')
 assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:4').props.disabled, false, 'candidate digits are clickable on a filled cell (converts fill to candidate)')
+// 只删候选 switch in the candidate options row (12 options: 1–9 + 全标 + 清空 + 只删)
+{
+  const toggleCalls = []
+  const actCalls = []
+  const hlCalls = []
+  const props = { editor: initial, selected: 'r5c7', mode: 'candidate', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => actCalls.push(a), onReset: () => {}, onHighlight: (d) => hlCalls.push(d), candidateDeleteOnly: true, onCandidateDeleteOnlyToggle: () => toggleCalls.push('toggle') }
+  const bar = walk(renderEditorToolbar(props))
+  const opts = bar.filter((n) => n.props['data-sb-option'])
+  assert.deepEqual(opts.map((n) => n.props['data-sb-option']), ['candidate:1', 'candidate:2', 'candidate:3', 'candidate:4', 'candidate:5', 'candidate:6', 'candidate:7', 'candidate:8', 'candidate:9', 'candidate:fillAll', 'candidate:clear', 'candidate:deleteOnly'], '候选 options: 1–9 + 全标 + 清空 + 只删')
+  const toggle = bar.find((n) => n.props['data-sb-option'] === 'candidate:deleteOnly')
+  assert.equal(toggle.props['aria-pressed'], true, '只删 toggle is pressed when on')
+  assert.equal(toggle.props['data-sb-candidate-delete-only'], 'true', '只删 toggle exposes its state')
+  toggle.props.onClick()
+  assert.deepEqual(toggleCalls, ['toggle'], 'clicking 只删 calls onCandidateDeleteOnlyToggle')
+  const digit2 = bar.find((n) => n.props['data-sb-option'] === 'candidate:2')
+  assert.match(String(digit2.props.title || ''), /只删候选 2/, 'only-delete digit title explains it deletes only')
+  digit2.props.onClick()
+  assert.deepEqual(actCalls, [{ type: 'candidate', digit: 2, removeOnly: true }], '只删: candidate digit calls onAction with removeOnly:true')
+  bar.find((n) => n.props['data-sb-option'] === 'candidate:clear').props.onClick()
+  assert.deepEqual(actCalls[1], { type: 'clearCandidates', candidatesOnly: true }, '只删: 清空 calls clearCandidates with candidatesOnly:true')
+  const noteRow = bar.find((n) => n.props['data-sb-toolbar-note'] !== undefined)
+  assert.ok(noteRow && /只删候选已开启/.test(noteRow.children.join('')), '只删 on: note row explains delete-only behaviour')
+  // filled-only selection: digit buttons + 清空 disabled (no fill conversion), 全标/只删 stay usable
+  const filledOnly = walk(renderEditorToolbar(Object.assign({}, props, { editor: filledEditor, selected: 'r5c1' })))
+  assert.equal(filledOnly.find((n) => n.props['data-sb-option'] === 'candidate:2').props.disabled, true, '只删: filled-only selection disables candidate digits')
+  assert.equal(filledOnly.find((n) => n.props['data-sb-option'] === 'candidate:clear').props.disabled, true, '只删: filled-only selection disables 清空 (it would not touch the fill)')
+  assert.equal(filledOnly.find((n) => n.props['data-sb-option'] === 'candidate:fillAll').props.disabled, false, '只删: 全标 stays enabled (explicit fill-all is still allowed)')
+  assert.equal(filledOnly.find((n) => n.props['data-sb-option'] === 'candidate:deleteOnly').props['aria-pressed'], true, '只删 toggle stays on')
+  // no selection: digits still trigger highlight, 只删 toggles its preference
+  const noSel = walk(renderEditorToolbar(Object.assign({}, props, { selected: null, selectedCells: [] })))
+  noSel.find((n) => n.props['data-sb-option'] === 'candidate:4').props.onClick()
+  assert.deepEqual(hlCalls, [4], '只删 + no selection: digit still toggles highlight')
+  assert.deepEqual(actCalls.slice(2), [], '只删 + no selection: no candidate edit')
+  // switch off: option is unpressed and digit action is the normal toggle (no removeOnly)
+  const offCalls = []
+  const offBar = walk(renderEditorToolbar(Object.assign({}, props, { candidateDeleteOnly: false, onAction: (a) => offCalls.push(a) })))
+  assert.equal(offBar.find((n) => n.props['data-sb-option'] === 'candidate:deleteOnly').props['aria-pressed'], false, '只删 toggle unpressed when off')
+  assert.equal(offBar.find((n) => n.props['data-sb-option'] === 'candidate:deleteOnly').props['data-sb-candidate-delete-only'], 'false', '只删 toggle off state attr')
+  offBar.find((n) => n.props['data-sb-option'] === 'candidate:2').props.onClick()
+  assert.deepEqual(offCalls, [{ type: 'candidate', digit: 2 }], 'switch off: candidate digit is the normal toggle action again')
+  assert.equal(offBar.find((n) => n.props['data-sb-toolbar-note'] !== undefined), undefined, 'switch off: no delete-only note row')
+}
 // border mode without selection: directions are shown but disabled
 const noSelBorder = walk(renderEditorToolbar({ editor: initial, selected: null, mode: 'border', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.equal(noSelBorder.filter((n) => n.props['data-sb-option']).length, 4)
@@ -534,7 +601,7 @@ assert.deepEqual(optCalls.map((a) => a.type + ':' + (a.side || '')), ['border:up
 spyNodes.find((n) => has(n, 'data-sb-reset')).props.onClick()
 assert.equal(resetCalls.length, 1)
 const armedText = flattenText(spyNodes.find((n) => has(n, 'data-sb-reset')))
-assert.equal(armedText, '再点一次恢复')
+assert.equal(armedText, '再点一次重做')
 // color mode exposes the six palette swatches + 无色
 const colorBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'color', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.deepEqual(colorBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['color:b', 'color:m', 'color:d', 'color:o', 'color:y', 'color:r', 'color:p', 'color:e', 'color:l', 'color:clear'])
@@ -696,8 +763,11 @@ for (const [layout, modes] of [[false, ['digit', 'candidate', 'highlight', 'link
     const kids = Array.isArray(row.children) ? row.children : [row.children]
     const ti = kids.findIndex((k) => k && k.props && k.props['data-sb-bilocal-toggle'] !== undefined)
     const mi = kids.findIndex((k) => k && k.props && k.props['data-sb-multi-toggle'] !== undefined)
-    assert.ok(ti >= 0 && mi >= 0, '双值 + 多选 both rendered in ' + (layout ? 'sidebar info row' : 'card tabs row') + ' (' + m + ')')
-    assert.equal(mi, ti + 1, '双值 sits immediately before 多选 (' + m + ', ' + (layout ? 'sidebar' : 'card') + ')')
+    const ai = row.children.findIndex((k) => k && has(k, 'data-sb-autosingle-toggle'))
+    assert.ok(ti >= 0 && ai >= 0 && mi >= 0, '双值 + 自动1 + 多选 all rendered in ' + (layout ? 'sidebar info row' : 'card tabs row') + ' (' + m + ')')
+    assert.equal(ai, ti + 1, '自动1 sits immediately after 双值 (' + m + ', ' + (layout ? 'sidebar' : 'card') + ')')
+    assert.equal(mi, ai + 1, '多选 sits immediately after 自动1 (' + m + ', ' + (layout ? 'sidebar' : 'card') + ')')
+    assert.equal(row.children[ai].props['aria-keyshortcuts'], 'N', '自动1 carries shortcut N')
     assert.equal(kids[ti].props['aria-pressed'], true, '双值 pressed state propagates in ' + m)
   }
 }
@@ -1036,18 +1106,27 @@ assert.equal(weakNodes.length, 2, 'two weak links')
 assert.equal(strongNodes.length, 2, 'two strong links (bivalue + conjugate)')
 assert.ok(weakNodes.every((n) => n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.linkWeak), 'weak links are dashed orange')
 assert.ok(strongNodes.every((n) => !n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.accent), 'strong links are solid blue')
-// auto shape: same-cell links (candidates ~20-41px apart) arc away from the cell centre; cross-cell links stay straight
+// auto shape: same-cell links arc away from the cell centre; cross-cell links stay
+// straight UNLESS an unrelated candidate sits on the chord, in which case they are
+// re-routed as an avoiding arc. Here r1c1:2 lies on the r1c1:1→r1c2:1 chord (both cells
+// in row 1, digit 1 slot), so that weak cross-cell link becomes an avoiding arc; the
+// r2c1:2→r2c2:2 conjugate link has no candidate on its chord and stays straight.
 const arcNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'arc')
 const lineNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'line')
-assert.equal(arcNodes.length, 1, 'only the same-cell link is drawn as an arc')
-assert.equal(arcNodes[0].props['data-sb-link-from'], 'r1c1:1')
-assert.equal(arcNodes[0].props['data-sb-link-to'], 'r1c1:2')
-assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(arcNodes[0].props.d), 'arc link uses a quadratic Bézier path (M…Q…), got ' + JSON.stringify(arcNodes[0].props.d))
-const arcQ = /Q([\d.]+) ([\d.]+)/.exec(arcNodes[0].props.d)
+assert.equal(arcNodes.length, 2, 'two arcs: same-cell bivalue link + obstacle-avoiding weak cross-cell link')
+assert.equal(lineNodes.length, 2, 'two straight cross-cell links with a clear chord')
+const sameCellArcNode = arcNodes.find((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c1:2')
+const avoidArcNode = arcNodes.find((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c2:1')
+assert.ok(sameCellArcNode && avoidArcNode, 'same-cell arc + avoiding arc both present')
+assert.equal(sameCellArcNode.props['data-sb-link-avoid'], undefined, 'unobstructed same-cell base arc is not marked avoid')
+assert.equal(avoidArcNode.props['data-sb-link-avoid'], 'true', 'r1c1:1–r1c2:1 chord is blocked by unrelated candidate r1c1:2 → marked data-sb-link-avoid')
+assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(sameCellArcNode.props.d), 'arc link uses a quadratic Bézier path (M…Q…), got ' + JSON.stringify(sameCellArcNode.props.d))
+assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(avoidArcNode.props.d), 'avoiding arc also uses Q, got ' + JSON.stringify(avoidArcNode.props.d))
+const arcQ = /Q([\d.]+) ([\d.]+)/.exec(sameCellArcNode.props.d)
 assert.ok(arcQ && Number(arcQ[2]) < 20, 'same-cell r1c1:1–r1c1:2 arc bows upward (away from the cell centre, control y < candidate y), got ' + JSON.stringify(arcQ && arcQ[0]))
-assert.equal(lineNodes.length, 3, 'cross-cell links (same digit, adjacent cells) stay straight')
 assert.ok(lineNodes.every((n) => /^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/.test(n.props.d)), 'straight links keep the M…L… path')
-assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:1-r1c2:1' && n.props['data-sb-link-shape'] === 'line'), 'weak cross-cell link r1c1:1–r1c2:1 is straight')
+assert.ok(lineNodes.some((n) => n.props['data-sb-link'] === 'r2c1:2-r2c2:2' && n.props['data-sb-link-avoid'] === undefined), 'clear r2c1:2–r2c2:2 conjugate link stays straight')
+assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:2-r2c1:2' && n.props['data-sb-link-shape'] === 'line'), 'weak cross-cell link r1c1:2–r2c1:2 stays straight (clear chord)')
 // same-cell links are ALWAYS arcs, even when the two candidates are far apart (diagonal 1↔9 would cross the centre candidate 5 otherwise)
 const farLinkModel = parseSpec(JSON.stringify({ title: 'far link probe', candidates: { r1c1: [1, 9] } }))
 const farLinkEd = createEditorState(farLinkModel)
@@ -1101,12 +1180,15 @@ assert.equal(walk(renderBoardSvg(colorDisplay, { theme: LIGHT_THEME })).filter((
 const linkCalls = []
 const linkTb = walk(renderEditorToolbar({
   editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'strong', linkFrom: { cell: 'r1c1', digit: 1 }, links: linkEditor.links,
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']), onUndoLink: () => linkCalls.push(['undo']),
+  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']), onUndo: () => linkCalls.push(['undo']), onUndoLink: () => linkCalls.push(['undo-link']), onLinkGroupedToggle: () => linkCalls.push(['grouped']), undoDisabled: false,
 }))
-assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear'], '链 offers explicit 强链/弱链/自动 + 隐藏 + 撤销 + 清除')
-const linkUndoBtn = linkTb.find((n) => n.props['data-sb-option'] === 'link:undo')
-assert.equal(flattenText([linkUndoBtn]), '撤销', 'undo button label is 撤销')
-assert.equal(linkUndoBtn.props.disabled, false, '撤销 enabled when links exist')
+assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped'], '链 offers 强链/弱链/自动 + 隐藏 + 清除 + 撤销 + 分组 (撤销 shares unified history; 分组 = grouped endpoint state button for Grouped X-Chain)')
+const sharedUndoBtn = linkTb.find((n) => n.props['data-sb-undo'] !== undefined)
+assert.ok(sharedUndoBtn, 'shared 撤销 button rendered')
+assert.equal(sharedUndoBtn.props['aria-keyshortcuts'], 'Z', 'shared 撤销 shortcut Z')
+assert.equal(sharedUndoBtn.props.disabled, false, 'shared 撤销 enabled when history has entries')
+assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, false, 'chain 撤销 enabled when a chain/source/history exists')
+assert.equal(flattenText(linkTb.find((n) => n.props['data-sb-option'] === 'link:undo')), '撤销', 'chain undo option label is 撤销')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, '隐藏 enabled when links exist')
 assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, '隐藏 unpressed when links are visible')
 assert.equal(flattenText([linkTb.find((n) => n.props['data-sb-option'] === 'link:hide')]), '隐藏', 'hide button label is 隐藏 while links are shown')
@@ -1116,13 +1198,23 @@ assert.equal(linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').prop
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:hide').props.onClick()
+sharedUndoBtn.props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:undo').props.onClick()
 linkTb.find((n) => n.props['data-sb-option'] === 'link:clear').props.onClick()
-assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['hide'], ['undo'], ['clear']])
+linkTb.find((n) => n.props['data-sb-option'] === 'link:grouped').props.onClick()
+assert.deepEqual(linkCalls, [['kind', 'weak'], ['kind', 'auto'], ['hide'], ['undo'], ['undo-link'], ['clear'], ['grouped']])
+const groupedTb = walk(renderEditorToolbar({ editor: linkEditor, selected: 'r1c1', mode: 'link', linkKind: 'auto', links: [], linkGrouped: true, groupDraftCount: 2, onLinkGroupedToggle: () => linkCalls.push(['grouped', 'toggle']), onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
+const groupedBtn = groupedTb.find((n) => n.props['data-sb-option'] === 'link:grouped')
+assert.equal(groupedBtn.props['aria-pressed'], true, '分组 state button pressed while grouping')
+assert.equal(flattenText(groupedBtn), '分组 2', '分组 button shows draft count while grouping')
+assert.equal(groupedBtn.props['data-sb-link-grouped'], 'true')
+assert.equal(groupedBtn.props['data-sb-group-draft-count'], '2')
+assert.match(flattenText(groupedTb), /分组中（2 个）/, 'note explains grouped draft state')
 const linkTbEmpty = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, 'link clear disabled when no links and no source')
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, true, '隐藏 disabled when there are no links (nothing to hide)')
-assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '撤销 disabled with no links/source/history')
+assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '链 撤销 disabled with no links/source/history')
+assert.equal(linkTbEmpty.find((n) => n.props['data-sb-undo'] !== undefined).props.disabled, false, 'shared 撤销 default enabled unless undoDisabled is passed')
 assert.equal(linkTbEmpty.find((n) => n.props['data-sb-option'] === 'linkkind:auto').props['aria-pressed'], true, 'default link kind is 自动')
 const linkTbStrongNoSource = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'weak', links: [], onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'linkkind:weak').props['aria-pressed'], true, 'explicit 弱链 button active regardless of selection')
@@ -1140,6 +1232,7 @@ assert.equal(flattenText([linkHiddenBtn]), '显示', 'hidden state flips the but
 assert.equal(linkHiddenBtn.props['aria-pressed'], true, '显示 pressed while links are hidden')
 assert.equal(linkHiddenBtn.props.disabled, false, '显示 enabled while hidden')
 assert.equal(linkTbHidden.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, false, '清除 still enabled with hidden links (link count retained)')
+assert.equal(linkTbHidden.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, false, '链 撤销 stays enabled with hidden links when links exist')
 assert.ok(/已隐藏 4 条/.test(flattenText(linkTbHidden)), 'hidden note reports 已隐藏 N 条, got ' + JSON.stringify(flattenText(linkTbHidden)))
 linkHiddenBtn.props.onClick()
 assert.deepEqual(linkHideCalls, ['hide'], '显示/隐藏 button calls onToggleLinksHidden')
@@ -1147,15 +1240,18 @@ const linkTbHiddenEmpty = walk(renderEditorToolbar({ editor: linkEditor, selecte
 assert.equal(flattenText([linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide')]), '显示', 'stale hidden flag with 0 links still shows 显示')
 assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:hide').props.disabled, false, 'stale hidden flag with 0 links can be reset via 显示')
 assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, '清除 disabled with 0 links even when hidden')
-assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '撤销 disabled with 0 links/source/history even when hidden')
-// after 清除 the history is non-empty → 撤销 can restore the cleared links even with links=[]
+assert.equal(linkTbHiddenEmpty.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, true, '链 撤销 disabled with 0 links and no source/history')
+assert.ok(linkTbHiddenEmpty.find((n) => n.props['data-sb-undo'] !== undefined), 'shared 撤销 button still present in 链 mode (one button for all tools)')
+// after 清除 the unified history is non-empty → shared 撤销 can restore the cleared links even with links=[]
 const linkUndoRestoreCalls = []
-const linkTbUndoRestore = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], linkCanUndo: true, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions, onUndoLink: () => linkUndoRestoreCalls.push('undo') }))
-const undoRestoreBtn = linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:undo')
-assert.equal(undoRestoreBtn.props.disabled, false, '撤销 enabled after 清除 (linkCanUndo=true, links=[])')
+const linkTbUndoRestore = walk(renderEditorToolbar({ editor: linkEditor, selected: null, mode: 'link', linkKind: 'auto', links: [], undoDisabled: false, linkCanUndo: true, onUndo: () => linkUndoRestoreCalls.push('undo'), onUndoLink: () => linkUndoRestoreCalls.push('undo-link'), onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
+const undoRestoreBtn = linkTbUndoRestore.find((n) => n.props['data-sb-undo'] !== undefined)
+assert.equal(undoRestoreBtn.props.disabled, false, 'shared 撤销 enabled after 清除 (history has entries)')
 assert.equal(linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:clear').props.disabled, true, '清除 stays disabled with 0 links')
+assert.equal(linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:undo').props.disabled, false, '链 撤销 enabled after 清除 (linkCanUndo from history)')
+linkTbUndoRestore.find((n) => n.props['data-sb-option'] === 'link:undo').props.onClick()
 undoRestoreBtn.props.onClick()
-assert.deepEqual(linkUndoRestoreCalls, ['undo'], '撤销 click calls onUndoLink')
+assert.deepEqual(linkUndoRestoreCalls, ['undo-link', 'undo'], '链 撤销 calls onUndoLink; shared 撤销 click calls onUndo')
 // candcolor options use palette names; brush pressed; clear count
 const ccCalls = []
 const ccTb = walk(renderEditorToolbar({

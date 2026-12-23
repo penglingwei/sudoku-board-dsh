@@ -713,11 +713,22 @@ async function runEditFlow(cdp, { expected, editCell }) {
       tb = f.querySelector('[data-sb-toolbar]');
       const colorOptions = tb ? tb.querySelectorAll('[data-sb-option]').length : 0;
       const tagBeforeColorDigit = txt('[data-sb-tag-value]');
+      // numeric keys inside 颜色 mode pick a swatch (2 = magenta on the selected cell),
+      // then shared 撤销 restores the paint; the value/tag/candidates never change.
       await press('2');
+      const colorDigitApplied = {
+        magentaPressed: (() => { const el = f.querySelector('[data-sb-option="color:m"]'); return el ? el.getAttribute('aria-pressed') === 'true' : null })(),
+        valueStill: txt('[data-sb-value="' + cell + '"]'),
+        tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeColorDigit,
+        candidateAbsent: !f.querySelector('[data-sb-candidate="' + cell + ':2"]'),
+      };
+      await press('z');
       const colorDigitIgnored = {
         valueStill: txt('[data-sb-value="' + cell + '"]'),
         tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeColorDigit,
         candidateAbsent: !f.querySelector('[data-sb-candidate="' + cell + ':2"]'),
+        undone: true,
+        applied: colorDigitApplied,
       };
       const fillRectBefore = f.querySelector('[data-cell="' + cell + '"]');
       const beforeFill = fillRectBefore ? fillRectBefore.getAttribute('fill') : null;
@@ -830,21 +841,28 @@ async function runEditFlow(cdp, { expected, editCell }) {
         feedback: txt('[data-sb-tag-feedback]'),
       };
 
-      // two-step reset restores the card
+      // two-step 重做 restores the initial puzzle (first click only arms + explains)
       const resetBtn = f.querySelector('[data-sb-reset]');
+      let resetLabel = null;
       let armedText = null;
+      let armedFeedback = null;
       if (resetBtn) {
+        resetLabel = resetBtn.textContent;
         resetBtn.click();
         await sleep(70);
         const armed = f.querySelector('[data-sb-reset]');
         armedText = armed ? armed.textContent : null;
+        armedFeedback = txt('[data-sb-tag-feedback]');
         if (armed) { armed.click(); await sleep(120); }
       }
       f = fig();
       let draftCleared = false;
       try { draftCleared = !Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:') === 0); } catch (e) { draftCleared = false; }
       const reset = {
+        label: resetLabel,
         armedText,
+        armedFeedback,
+        feedback: txt('[data-sb-tag-feedback]'),
         tagValue: txt('[data-sb-tag-value]'),
         summary: txt('[data-sb-state]'),
         valuePresent: Boolean(f.querySelector('[data-sb-value="' + cell + '"]')),
@@ -865,6 +883,7 @@ async function runEditFlow(cdp, { expected, editCell }) {
           text: el ? el.textContent : null,
           countAttr: el ? el.getAttribute('data-sb-selected-count') : null,
           multi: el ? el.getAttribute('data-sb-multi-selection') : null,
+          multiPressed: (() => { const b = f.querySelector('[data-sb-multi-toggle]'); return b ? b.getAttribute('aria-pressed') : null })(),
           figureMulti: (() => { const c = fig(); return c ? c.getAttribute('data-sb-multi-selection') : null })(),
         };
       };
@@ -949,6 +968,9 @@ async function captureShowcase(cdp, { spec, width, outPath, cell }) {
     if (!cellEl) return { error: 'no cell' };
     cellEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
     await sleep(90);
+    // fresh cards now default to 高亮; showcase the candidate tool explicitly
+    const candTab = document.querySelector('[data-sb-tool="candidate"]');
+    if (candTab) { candTab.click(); await sleep(110); }
     const cand = document.querySelector('[data-sb-option="candidate:4"]');
     if (cand) { cand.click(); await sleep(90); }
     const toolbar = document.querySelector('[data-sb-toolbar]');
@@ -1226,6 +1248,7 @@ async function runPinTest(cdp, { spec, width }) {
       toolbar: Boolean(tb),
       options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
       candidateActive: tabEls.some((t) => t.key === 'candidate' && t.pressed === 'true'),
+      highlightActive: tabEls.some((t) => t.key === 'highlight' && t.pressed === 'true'),
       optionsBeforeTabs: optsRow && tabsRow ? r(optsRow).bottom <= r(tabsRow).top + 1.5 : false,
       selectedText: selEl ? selEl.textContent : null,
       selectionCount: editPin1 ? editPin1.querySelectorAll('[data-sb-selection]').length : 0,
@@ -1234,7 +1257,10 @@ async function runPinTest(cdp, { spec, width }) {
       cardTag: tagBeforeEdit,
       inCards: cardEls.some((c) => editPin1 && c.contains(editPin1)),
     };
-    // toggle candidate 4 in the floating editor
+    // toggle candidate 4 in the floating editor (fresh card defaults to 高亮; switch to 候选 first)
+    const candTabPin = editPin1 ? editPin1.querySelector('[data-sb-tool="candidate"]') : null;
+    if (candTabPin) candTabPin.click();
+    await sleep(130);
     const candBtn = editPin1 ? editPin1.querySelector('[data-sb-option="candidate:4"]') : null;
     if (candBtn) candBtn.click();
     await sleep(240);
@@ -1670,6 +1696,7 @@ async function runPinDesktopTest(cdp, { spec, width }) {
       toolbar: Boolean(tb),
       options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
       candidateActive: Boolean(tb && tb.querySelector('[data-sb-tool="candidate"][aria-pressed="true"]')),
+      highlightActive: Boolean(tb && tb.querySelector('[data-sb-tool="highlight"][aria-pressed="true"]')),
       optionsBeforeTabs: optsRow && tabsRow ? r(optsRow).bottom <= r(tabsRow).top + 1.5 : false,
       actions: editPin1 ? editPin1.querySelectorAll('[data-sb-pin-action]').length : 0,
       selectionCount: editPin1 ? editPin1.querySelectorAll('[data-sb-selection]').length : 0,
@@ -1882,6 +1909,7 @@ async function runSidebarTest(cdp, { card, width }) {
           optionsGrid: readOptions(tb),
           tabs: tabs.length,
           candidateActive: tabs.some((t) => t.key === 'candidate' && t.pressed === 'true'),
+          highlightActive: tabs.some((t) => t.key === 'highlight' && t.pressed === 'true'),
           inside: tb.getBoundingClientRect().width > 0 && tb.getBoundingClientRect().height > 0,
           size: tb.getAttribute('data-sb-toolbar-size'),
           height: Math.round(tb.getBoundingClientRect().height * 100) / 100,
@@ -2018,7 +2046,7 @@ async function runSidebarTest(cdp, { card, width }) {
     };
     // Mobile/touch multi-select: long-press (touch hold 500ms) r4c6 enters multi
     // mode (trailing click suppressed); tapping r4c7 adds it; candidate 4 toggles
-    // on both; Backspace clears both; outside touch clears the selection.
+    // on both; Backspace clears both; outside touch KEEPS multi+selection (persistent state).
     const selSnap = () => {
       const el = fig.querySelector('[data-sb-selected]');
       return {
@@ -2106,6 +2134,9 @@ async function capturePinEditShowcase(cdp, { spec, width, outPath }) {
     const cell = pin ? pin.querySelector('[data-cell="r5c1"]') : null;
     if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
     await sleep(180);
+    const candTab = document.querySelector('[data-sb-pin] [data-sb-tool="candidate"]');
+    if (candTab) candTab.click();
+    await sleep(120);
     const opt = document.querySelector('[data-sb-pin] [data-sb-option="candidate:4"]');
     if (opt) opt.click();
     await sleep(260);
@@ -2163,6 +2194,9 @@ async function captureSidebarShowcase(cdp, { card, width, outPath }) {
     const cell = document.querySelector('[data-sb-card] [data-cell="r5c1"]');
     if (cell) cell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
     await sleep(120);
+    const candTab = document.querySelector('[data-sb-tool="candidate"]');
+    if (candTab) candTab.click();
+    await sleep(100);
     const cand = document.querySelector('[data-sb-option="candidate:4"]');
     if (cand) cand.click();
     await sleep(340);
@@ -2437,15 +2471,17 @@ async function runClassicChecks({ cdp, outDir }) {
     const errs = []
     classicAssert(errs, st && st.toolbarCount === 1, 'toolbar appears after cell click')
     if (st) {
-      classicAssert(errs, JSON.stringify(st.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two']), 'classic tabs 填数/候选/着色/高亮/链/候选色/双色, got ' + JSON.stringify(st.tabs))
-      classicAssert(errs, st.activeTab.join(',') === 'candidate', 'default tool is candidate')
-      classicAssert(errs, st.options.length === 10, '10 candidate options shown (1–9 + clear), got ' + String(st.options.length))
+      classicAssert(errs, JSON.stringify(st.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']), 'classic tabs 填数/候选/着色/高亮/链/候选色/双色/ALS, got ' + JSON.stringify(st.tabs))
+      classicAssert(errs, st.activeTab.join(',') === 'highlight', 'default tool is 高亮 (highlight)')
+      classicAssert(errs, JSON.stringify(st.options.map((o) => o.k)) === JSON.stringify(['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear']), 'default highlight options: 1–9 + XY + 清除 (11), got ' + JSON.stringify(st.options.map((o) => o.k)))
       classicAssert(errs, /r1c1 · 给定 5/.test(st.selected || ''), 'selected text shows 给定 5, got ' + JSON.stringify(st.selected))
-      classicAssert(errs, st.options.every((o) => o.disabled), 'all options disabled for a given-only selection, got ' + JSON.stringify(st.options.filter((o) => !o.disabled)))
+      classicAssert(errs, st.options.some((o) => o.k === 'highlight:5' && !o.disabled), 'give 5 auto-highlight: 高亮:5 option present/enabled, got ' + JSON.stringify(st.options))
       classicAssert(errs, st.givens.length === 23, 'givens intact')
     }
-    add('classic given: toolbar opens, 填数/候选/着色/高亮, 给定 5, options locked', errs.length === 0, '7 tabs; 10 options; selected r1c1 · 给定 5', errs)
+    add('classic given: default 高亮 toolbar opens after clicking given 5 (1–9 + XY + 清除, auto-highlight 5), 8 tabs incl ALS builder', errs.length === 0, '8 tabs (incl ALS builder); 11 highlight options; selected r1c1 · 给定 5', errs)
   }
+  // switch to candidate (W) to test locked given options / keys
+  await pressKey('w'); await sleep2(100)
   // click candidate on given (button disabled) + keyboard digits must not change given
   await clickSel('[data-sb-option="candidate:3"]', 'figure')
   await pressKey('3')
@@ -2539,8 +2575,8 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, st && st.activeTab.join(',') === 'digit', 'Q switches to 填数, got ' + JSON.stringify(st && st.activeTab))
-    classicAssert(errs, st && st.tabs.length === 7, 'still 7 tabs')
-    add('classic keyboard: Q switches candidate → 填数', errs.length === 0, 'active digit; 7 tabs', errs)
+    classicAssert(errs, st && st.tabs.length === 8, 'still 8 tabs')
+    add('classic keyboard: Q switches candidate → 填数', errs.length === 0, 'active digit; 8 tabs', errs)
   }
   await clickSel('[data-sb-option="digit:4"]', 'figure')
   await sleep2(120)
@@ -2566,17 +2602,17 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, st && st.activeTab.join(',') === 'color', 'E switches to 着色 in classic, active ' + JSON.stringify(st && st.activeTab))
-    classicAssert(errs, st && st.tabs.length === 7, 'still 7 tabs')
+    classicAssert(errs, st && st.tabs.length === 8, 'still 8 tabs')
     classicAssert(errs, st && st.options.length === 10, '着色 shows 9 swatches + 无色, got ' + String(st && st.options.length))
-    add('classic keyboard: E switches to 着色 (9 swatches + 无色)', errs.length === 0, 'active color; 7 tabs; 10 options', errs)
+    add('classic keyboard: E switches to 着色 (9 swatches + 无色)', errs.length === 0, 'active color; 8 tabs; 10 options', errs)
   }
   await pressKey('r')
   st = await readState('figure')
   {
     const errs = []
     classicAssert(errs, st && st.activeTab.join(',') === 'color', 'R is ignored in classic (stays on 着色), active ' + JSON.stringify(st && st.activeTab))
-    classicAssert(errs, st && st.tabs.length === 7 && !st.tabs.some((t) => t.key === 'border'), '7 tabs, no border tab appears in classic')
-    add('classic keyboard: R ignored (no border tab in classic)', errs.length === 0, 'active color; 6 tabs', errs)
+    classicAssert(errs, st && st.tabs.length === 8 && !st.tabs.some((t) => t.key === 'border'), '8 tabs, no border tab appears in classic')
+    add('classic keyboard: R ignored (no border tab in classic)', errs.length === 0, 'active color; 8 tabs', errs)
   }
   await pressKey('q')
   // select given again after editing → still locked
@@ -2749,7 +2785,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('l'); await sleep2(140)
   const linkStart = await evalAsync(cdp, `(() => {
     const tb = document.querySelector('figure [data-sb-toolbar]'); const hits = [...document.querySelectorAll('figure [data-sb-candidate-hit]')];
-    const clearEl = tb ? tb.querySelector('[data-sb-option="link:clear"]') : null; const kindEl = tb ? tb.querySelector('[data-sb-option="linkkind:strong"]') : null; const undoEl = tb ? tb.querySelector('[data-sb-option="link:undo"]') : null;
+    const clearEl = tb ? tb.querySelector('[data-sb-option="link:clear"]') : null; const kindEl = tb ? tb.querySelector('[data-sb-option="linkkind:strong"]') : null; const undoEl = tb ? tb.querySelector('[data-sb-undo]') : null;
     const cs = (el) => el ? getComputedStyle(el) : null;
     return {
       activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null,
@@ -2777,16 +2813,16 @@ async function runClassicChecks({ cdp, outDir }) {
   })()`)
   {
     const errs = []
-    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear']), '链 shows explicit 强链/弱链/自动 + 隐藏 + 撤销 + 清除 buttons, got ' + JSON.stringify(linkStart))
+    classicAssert(errs, linkStart.activeTab === 'link' && JSON.stringify(linkStart.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped']), '链 shows 强链/弱链/自动 + 隐藏 + 清除 + 撤销 buttons, got ' + JSON.stringify(linkStart))
     classicAssert(errs, linkStart.hits >= 7 && JSON.stringify(linkStart.r1c4cands) === JSON.stringify(['3', '6']), 'candidate hit targets available for link endpoints (incl. r1c4:3/6), got ' + JSON.stringify(linkStart))
     classicAssert(errs, linkStart.clearFont === linkStart.kindFont && linkStart.clearWeight === linkStart.kindWeight && linkStart.kindFont !== null, '清除 text matches sibling options in size/weight (no longer smaller): clear ' + JSON.stringify({ f: linkStart.clearFont, w: linkStart.clearWeight }) + ' vs option ' + JSON.stringify({ f: linkStart.kindFont, w: linkStart.kindWeight }))
-    classicAssert(errs, linkStart.undoLabel === '撤销', '链 toolbar has 撤销 button next to 清除, got ' + JSON.stringify(linkStart.undoLabel))
-    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 6 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 6 options (incl. 隐藏/撤销), got ' + JSON.stringify(autoLinkInfo))
+    classicAssert(errs, /^撤销/.test(linkStart.undoLabel || '') && /Z/.test(linkStart.undoLabel || ''), 'shared 撤销 button sits in the info row with a Z key badge, got ' + JSON.stringify(linkStart.undoLabel))
+    classicAssert(errs, autoLinkInfo.activeTab === 'link' && autoLinkInfo.options === 7 && JSON.stringify(autoLinkInfo.pressed) === JSON.stringify(['linkkind:auto']), 'L defaults to 自动 (pressed), 7 options (强链/弱链/自动/隐藏/清除/撤销/分组), got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, autoLinkInfo.links.length === 1 && autoLinkInfo.links[0].kind === 'strong' && autoLinkInfo.links[0].from === 'r1c4:3' && autoLinkInfo.links[0].to === 'r1c4:6' && autoLinkInfo.links[0].dash === null, 'auto: bivalue same-cell r1c4:3–r1c4:6 is a solid STRONG link (different digits), got ' + JSON.stringify(autoLinkInfo.links))
     classicAssert(errs, autoLinkInfo.links[0].shape === 'arc' && /Q/.test(autoLinkInfo.links[0].d || '') && !/L/.test(autoLinkInfo.links[0].d || ''), 'same-cell link r1c4:3–r1c4:6 is AUTO-drawn as an arc (quadratic Q path), got ' + JSON.stringify({ shape: autoLinkInfo.links[0].shape, d: autoLinkInfo.links[0].d }))
     classicAssert(errs, autoLinkInfo.links[0].stroke === '#0b4fbd' && autoLinkInfo.links[0].width === '3.2' && autoLinkInfo.source === 'r1c4:6' && autoLinkInfo.dots === 2, 'strong link blue/thick, source ring on r1c4:6, 2 dots, got ' + JSON.stringify(autoLinkInfo))
     classicAssert(errs, /强链/.test(autoLinkInfo.feedback || '') && /自动/.test(autoLinkInfo.feedback || ''), 'feedback announces 强链/自动, got ' + JSON.stringify(autoLinkInfo.feedback))
-    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell) drawn as an ARC; 清除 same font size as options', errs.length === 0, '6 buttons (强链/弱链/自动/隐藏/撤销/清除); auto pressed; 1 strong r1c4:3–r1c4:6 arc (Q path); blue 3.2; source r1c4:6; feedback 强链/自动; 清除 font = option font', errs)
+    add('classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell) drawn as an ARC; 清除 same font size as options', errs.length === 0, '7 buttons (强链/弱链/自动/隐藏/清除/撤销/分组; shared 撤销 in info row); auto pressed; 1 strong r1c4:3–r1c4:6 arc (Q path); blue 3.2; source r1c4:6; feedback 强链/自动; 清除 font = option font', errs)
   }
   // 2) explicit 弱链: click r2c1:4 (unrelated → moves source) then r2c2:4 → dashed WEAK
   await clickSel('[data-sb-option="linkkind:weak"]', 'figure'); await sleep2(100)
@@ -2825,7 +2861,7 @@ async function runClassicChecks({ cdp, outDir }) {
       source: (() => { const el = svg.querySelector('[data-sb-link-source]'); return el ? el.getAttribute('data-sb-link-source') : null })(),
       hideLabel: hideBtn ? hideBtn.textContent : null, hidePressed: hideBtn ? hideBtn.getAttribute('aria-pressed') : null,
       clearDisabled: (tb && tb.querySelector('[data-sb-option="link:clear"]')) ? tb.querySelector('[data-sb-option="link:clear"]').disabled : null,
-      undoDisabled: (tb && tb.querySelector('[data-sb-option="link:undo"]')) ? tb.querySelector('[data-sb-option="link:undo"]').disabled : null,
+      undoDisabled: (tb && tb.querySelector('[data-sb-undo]')) ? tb.querySelector('[data-sb-undo]').disabled : null,
       note: (tb && tb.querySelector('[data-sb-toolbar-note]')) ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
       feedback: fb ? fb.textContent : null,
     };
@@ -2869,24 +2905,27 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, linksCleared.links === 0 && linksCleared.dots === 0 && linksCleared.source === null && linksCleared.hideLabel === '隐藏' && linksCleared.hidePressed === 'false' && linksCleared.clearDisabled === true && !/已隐藏/.test(linksCleared.note || ''), '0 clears all links while hidden, the source ring, and resets the hidden view (label 隐藏/unpressed, 清除 disabled, no 已隐藏 note), got ' + JSON.stringify(linksCleared))
     add('classic 链: 0 clears all links + source ring (also resets 隐藏)', errs.length === 0, 'hidden then 0 → 0 links, 0 dots, 0 source rings, hidden reset to 隐藏/unpressed, 清除 disabled', errs)
   }
-  // 撤销：清除后撤销恢复全部链；再撤销回退最后添加的一条（并恢复当时起点）；无历史时逐条移除/取消起点
-  await clickSel('[data-sb-option="link:undo"]', 'figure'); await sleep2(240)
+  // shared 撤销 (one unified history for ALL tools): undo 0 → back to the cleared 3 links;
+  // undo again → back to before the last added link (2 links); 清除 works again after undo.
+  const undoInfo = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-undo]'); return b ? { label: b.textContent, disabled: b.disabled, key: b.getAttribute('aria-keyshortcuts') } : null })()`)
+  await clickSel('[data-sb-undo]', 'figure'); await sleep2(260)
   const linkUndoRestore = await readLinkVisibility()
-  await clickSel('[data-sb-option="link:undo"]', 'figure'); await sleep2(240)
+  await clickSel('[data-sb-undo]', 'figure'); await sleep2(260)
   const linkUndoAdd = await readLinkVisibility()
   await clickSel('[data-sb-option="link:clear"]', 'figure'); await sleep2(220)
   const linkUndoCleaned = await readLinkVisibility()
   {
     const errs = []
-    classicAssert(errs, linkUndoRestore.links === 3 && linkUndoRestore.dots === 6 && linkUndoRestore.source === null && linkUndoRestore.hideLabel === '隐藏' && linkUndoRestore.hidePressed === 'false' && linkUndoRestore.clearDisabled === false && linkUndoRestore.undoDisabled === false && /已撤销上一步链操作/.test(linkUndoRestore.feedback || '') && /现 3 条链/.test(linkUndoRestore.feedback || ''), '撤销 after 0 on hidden links: restores all 3 links (6 dots) visibly + hidden reset, source stays cleared (pre-clear snapshot had none), feedback 已撤销上一步链操作（现 3 条链）, got ' + JSON.stringify(linkUndoRestore))
-    classicAssert(errs, linkUndoAdd.links === 2 && linkUndoAdd.dots === 4 && linkUndoAdd.source === 'r3c1:7' && /现 2 条链/.test(linkUndoAdd.feedback || ''), 'second 撤销 pops the last ADDED link (strong r3c1:7–r3c2:7) and restores the source to r3c1:7; 2 links remain, feedback 现 2 条链, got ' + JSON.stringify({ links: linkUndoAdd.links, source: linkUndoAdd.source, feedback: linkUndoAdd.feedback }))
-    classicAssert(errs, linkUndoCleaned.links === 0 && linkUndoCleaned.source === null && linkUndoCleaned.clearDisabled === true && linkUndoCleaned.undoDisabled === false && linkUndoCleaned.hideLabel === '隐藏', '清除 after undo leaves 0 links, 清除 disabled, 撤销 still enabled (history retains the cleared 2 links) for cleanup, got ' + JSON.stringify(linkUndoCleaned))
-    add('classic 链: 撤销（不只清除）— 清除后撤销恢复 3 条链并复位隐藏；再撤销移除最后添加的强链并把起点退回 r3c1:7；清除后仍可继续撤销', errs.length === 0, 'undo after 0 → 3 links/6 dots back, feedback 现 3 条链; second undo → 2 links, source r3c1:7, feedback 现 2 条链; final 清除 → 0 links, 撤销 remains enabled', errs)
+    classicAssert(errs, undoInfo && /^撤销/.test(undoInfo.label || '') && undoInfo.disabled === false && undoInfo.key === 'Z', 'shared 撤销 button (Z, enabled) in the info row, got ' + JSON.stringify(undoInfo))
+    classicAssert(errs, linkUndoRestore.links === 3 && linkUndoRestore.dots === 6 && linkUndoRestore.hideLabel === '隐藏' && linkUndoRestore.hidePressed === 'false' && linkUndoRestore.clearDisabled === false && /已撤销：清除全部链/.test(linkUndoRestore.feedback || '') && /已记入时间轴/.test(linkUndoRestore.feedback || ''), 'shared 撤销 after 0 clears: appends 撤销：清除全部链, restores the 3 links (6 dots) + resets hidden (view pref), got ' + JSON.stringify({ links: linkUndoRestore.links, hide: linkUndoRestore.hideLabel, fb: linkUndoRestore.feedback }))
+    classicAssert(errs, linkUndoAdd.links === 2 && linkUndoAdd.dots === 4 && /已撤销：链 强 r3c1:7/.test(linkUndoAdd.feedback || ''), 'shared 撤销 again: steps back before the last added link (2 links remain), records 撤销：链 强 r3c1:7…; got ' + JSON.stringify({ links: linkUndoAdd.links, dots: linkUndoAdd.dots, fb: linkUndoAdd.feedback }))
+    classicAssert(errs, linkUndoCleaned.links === 0 && linkUndoCleaned.source === null && linkUndoCleaned.clearDisabled === true && linkUndoCleaned.undoDisabled === false && linkUndoCleaned.hideLabel === '隐藏', '清除 after undo leaves 0 links, 清除 disabled, shared 撤销 still enabled (history retains previous nodes), got ' + JSON.stringify(linkUndoCleaned))
+    add('classic 共享撤销 (统一历史): 链的添加/清除都进同一条历史；0 清除后点信息行「撤销」(Z) → 追加「撤销：清除全部链」并恢复 3 条链/复位隐藏；再撤销 → 追加「撤销：链 强…」回到 2 条链；清除后仍可继续撤销（撤销是可记录操作）', errs.length === 0, 'shared undo Z enabled; undo after 0 → 3 links/6 dots back + 已撤销：清除全部链 已记入时间轴; second undo → 2 links/4 dots + 已撤销：链 强 r3c1:7…; 清除 → 0 links, undo still enabled', errs)
   }
   // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
   await pressKey('k')
   await sleep2(120)
-  const candColorStart = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const tb = fig.querySelector('[data-sb-toolbar]'); const t = tb ? tb.querySelector('[data-sb-bilocal-toggle]') : null; const m = tb ? tb.querySelector('[data-sb-multi-toggle]') : null; return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: fig.querySelectorAll('[data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null, two: Boolean(tb && tb.querySelector('[data-sb-tool="two"]')), bilocal: Boolean(t && m && t.parentElement === m.parentElement && t.nextElementSibling === m) } })()`)
+  const candColorStart = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const tb = fig.querySelector('[data-sb-toolbar]'); const t = tb ? tb.querySelector('[data-sb-bilocal-toggle]') : null; const a = tb ? tb.querySelector('[data-sb-autosingle-toggle]') : null; const m = tb ? tb.querySelector('[data-sb-multi-toggle]') : null; return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: fig.querySelectorAll('[data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null, two: Boolean(tb && tb.querySelector('[data-sb-tool="two"]')), bilocal: Boolean(t && a && m && t.parentElement === m.parentElement && t.nextElementSibling === a && a.nextElementSibling === m) } })()`)
   const hitPoint = await evalAsync(cdp, `(() => { const el = document.querySelector('figure [data-sb-candidate-hit="r2c1:4"]'); if (!el) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, topHit: top ? top.getAttribute('data-sb-candidate-hit') : null } })()`)
   if (hitPoint) {
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hitPoint.x, y: hitPoint.y, button: 'none' })
@@ -3593,18 +3632,39 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, s('multiOn').multiPressed === 'true' && s('multiOn').pressedHl === 'highlight:4' && JSON.stringify(s('multiOn').hlValues) === JSON.stringify(four), 'turning 多选 on keeps 高亮 4, got ' + JSON.stringify(s('multiOn')))
     classicAssert(errs, JSON.stringify(s('addEmpty1').selectedCells) === JSON.stringify(['r2c1']) && s('addEmpty1').multiPressed === 'true' && s('addEmpty1').pressedHl === 'highlight:4' && s('addEmpty1').hlRings === 4, 'multi-select adding an EMPTY cell keeps 高亮 4, got ' + JSON.stringify(s('addEmpty1')))
     classicAssert(errs, JSON.stringify(s('addEmpty2').selectedCells) === JSON.stringify(['r2c1', 'r2c2']) && s('addEmpty2').pressedHl === 'highlight:4' && JSON.stringify(s('addEmpty2').hlValues) === JSON.stringify(four) && s('addEmpty2').hlRings === 4, 'multi-select adding a second EMPTY cell keeps 高亮 4, got ' + JSON.stringify(s('addEmpty2')))
-    classicAssert(errs, JSON.stringify(s('addFilled').selectedCells) === JSON.stringify(['r1c1', 'r2c1', 'r2c2']) && s('addFilled').pressedHl === 'highlight:5' && JSON.stringify(s('addFilled').hlValues) === JSON.stringify(five) && s('addFilled').hlRings === 3, 'clicking filled r1c1=5 while multi-selecting switches focus to 5, got ' + JSON.stringify(s('addFilled')))
-    classicAssert(errs, JSON.stringify(s('toggleOff').selectedCells) === JSON.stringify(['r1c1', 'r2c2']) && s('toggleOff').pressedHl === 'highlight:5' && s('toggleOff').hlRings === 3, 'toggling an empty cell off keeps 高亮 5, got ' + JSON.stringify(s('toggleOff')))
+    classicAssert(errs, JSON.stringify(s('addFilled').selectedCells) === JSON.stringify([]) && s('addFilled').multiPressed === 'true' && s('addFilled').pressedHl === 'highlight:5' && JSON.stringify(s('addFilled').hlValues) === JSON.stringify(five) && s('addFilled').hlRings === 3, 'clicking filled r1c1=5 while multi-selecting switches focus 4→5 and cancels the multi boxes (多选 stays on), got ' + JSON.stringify(s('addFilled')))
+    classicAssert(errs, JSON.stringify(s('toggleOff').selectedCells) === JSON.stringify(['r2c1']) && s('toggleOff').multiPressed === 'true' && s('toggleOff').pressedHl === 'highlight:5' && s('toggleOff').hlRings === 3, 'clicking empty r2c1 after the boxes were canceled adds a new box and keeps 高亮 5, got ' + JSON.stringify(s('toggleOff')))
     classicAssert(errs, JSON.stringify(s('escape').selectedCells) === JSON.stringify([]) && s('escape').multiPressed === 'false' && s('escape').pressedHl === 'highlight:5' && JSON.stringify(s('escape').hlValues) === JSON.stringify(five), 'Escape exits multi/selection but keeps 高亮 5 (0/清除 clears), got ' + JSON.stringify(s('escape')))
     classicAssert(errs, s('cleared').pressedHl === null && s('cleared').hlValues.length === 0 && s('cleared').hlRings === 0 && s('cleared').selectedCells.length === 0, '0 clears the sticky highlight + selection, got ' + JSON.stringify(s('cleared')))
-    add('classic 高亮保持: 选空格（单选/多选加选/取消）都不清高亮；点已填 5 切到 5；Escape 只退出多选并保留高亮；0/清除才清', errs.length === 0, 'single empty keeps 4; multi +empty keeps 4; filled r1c1 switches to 5; toggle-off keeps 5; Escape keeps 5; 0 clears', errs)
+    add('classic 高亮保持: 选空格（单选/多选加选/取消）都不清高亮；点已填 5 切到 5（并按新规则取消多选框、多选按钮保持 on）；之后点空格加框仍保持 5；Escape 只退出多选并保留高亮；0/清除才清', errs.length === 0, 'single empty keeps 4; multi +empty keeps 4; filled r1c1 switches 4→5 + cancels boxes (mode on); empty click adds r2c1 box keeps 5; Escape keeps 5; 0 clears', errs)
   }
   await pressKey('0'); await sleep2(140)
+  const errsReset = []
 
-  // two-step reset returns to the givens-only base
-  await clickSel('[data-sb-reset]', 'figure')
-  await clickSel('[data-sb-reset]', 'figure')
+  // two-step 重做 restarts the puzzle: first click only arms + explains, second click
+  // restores the givens-only base, clears the timeline and disables the button.
+  const resetInfo = async () => evalAsync(cdp, `(() => {
+    const fig = document.querySelector('figure');
+    const btn = fig.querySelector('[data-sb-reset]');
+    const svg = fig.querySelector('svg[data-sb-svg]');
+    const fb = fig.querySelector('[data-sb-tag-feedback]');
+    const tv = fig.querySelector('[data-sb-tag-value]');
+    return {
+      label: btn ? btn.textContent : null, disabled: btn ? btn.disabled : null, title: btn ? btn.title : '',
+      feedback: fb ? fb.textContent : '', values: svg.querySelectorAll('text[data-sb-value]').length,
+      bar: Boolean(fig.querySelector('[data-sb-history]')), tag: tv ? tv.textContent : null,
+    };
+  })()`)
+  const preReset = await resetInfo()
+  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /题目最初/.test(preReset.title) && preReset.bar === true, '重做 button present (label 重做, enabled, title says restore to 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
+  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click')
   await sleep2(160)
+  const armedReset = await resetInfo()
+  classicAssert(errsReset, armedReset.label === '再点一次重做' && /再点一次「重做」确认/.test(armedReset.feedback) && armedReset.values === preReset.values && armedReset.tag === preReset.tag && armedReset.bar === true, 'first 重做 click only arms (再点一次重做 + confirmation feedback; board/timeline unchanged); got ' + JSON.stringify(armedReset))
+  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click')
+  await sleep2(200)
+  const postReset = await resetInfo()
+  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === false && postReset.values === 23 && /已重做：已恢复到题目最初盘面/.test(postReset.feedback), 'second 重做 click restores the initial puzzle (23 givens only), clears the timeline, disables 重做; got ' + JSON.stringify(postReset))
   st = await readState('figure')
   {
     const errs = []
@@ -3613,7 +3673,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && !st.values.some((v) => v[0] === 'r1c2'), 'user fill removed by reset')
     const cleared = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); return { links: fig.querySelectorAll('[data-sb-link]').length, colored: fig.querySelectorAll('[data-sb-cand-color]').length, selections: fig.querySelectorAll('[data-sb-selection]').length, r1c2: (fig.querySelector('[data-cell="r1c2"]') || {}).getAttribute ? fig.querySelector('[data-cell="r1c2"]').getAttribute('fill') : null } })()`)
     classicAssert(errs, cleared.links === 0 && cleared.colored === 0 && cleared.selections === 0, 'reset clears links, candidate colours and selection, got ' + JSON.stringify(cleared))
-    add('classic reset: two-step 恢复原盘 restores givens-only base (links/colours/selection cleared)', errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errs)
+    add('classic 重做: two-step 重做 restores 题目最初 givens-only base (fills/candidates/links/colours/selection/timeline cleared; first click only arms 再点一次重做 + explains; button disabled when clean)', errsReset.length === 0 && errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errsReset.concat(errs))
   }
 
   // ---- 无选格时 填数/候选 的 1–9 数字键（和数字按钮）触发/切换高亮 ----
@@ -3695,19 +3755,20 @@ async function runClassicChecks({ cdp, outDir }) {
     if (sbState) {
       classicAssert(errs, sbState.givens.length === 23 && sbState.values.length === 23, 'sidebar 23 givens')
       classicAssert(errs, sbState.boxes.length === 4, 'sidebar 4 box dividers')
-      classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two']), 'sidebar classic tabs 7, got ' + JSON.stringify(sbState.tabs))
+      classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']), 'sidebar classic tabs 8 incl ALS, got ' + JSON.stringify(sbState.tabs))
       classicAssert(errs, sbState.hasTagValueNode === false && !/@Mefr#/.test(sbState.metaText), 'sidebar hides @Mefr# tag')
       classicAssert(errs, sbState.toolbarCount === 1 && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'sidebar fixed 4 rows, got ' + JSON.stringify(sbState.toolbarRows))
-      classicAssert(errs, /快捷键 Q\/W\/E\/H\/L\/K\/T 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || ''), 'sidebar note uses Q/W/E/H/L/K/T, got ' + JSON.stringify(sbState.noteText))
+      classicAssert(errs, (/快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || '')) || /高亮：/.test(sbState.noteText || ''), 'sidebar note shows the default 高亮 tool note (or the Q/W/E/H/L/K/T/A shortcut hint), got ' + JSON.stringify(sbState.noteText))
       classicAssert(errs, sbState.options.filter((o) => !o.k.endsWith(':clear')).every((o) => !o.disabled), 'digit/candidate options stay enabled without selection (clicks no-op), got ' + JSON.stringify(sbState.options.filter((o) => !o.k.endsWith(':clear') && o.disabled)))
     }
     classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'no sidebar overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.figure && sbMetrics.figure.right <= sbMetrics.shell.right + 1 && sbMetrics.figure.left >= sbMetrics.shell.left - 1, 'figure within shell width, figure=' + JSON.stringify(sbMetrics && sbMetrics.figure) + ' shell=' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 300 && sbMetrics.svg.h > 300, 'board fills sidebar, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
-    add('classic sidebar 760: givens/boxes/7 tabs/4 fixed rows, hides @Mefr#, fits', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; 4 rows; note Q/W/E/H/L/K/T', errs)
+    add('classic sidebar 760: givens/boxes/8 tabs/4 fixed rows, hides @Mefr#, fits', errs.length === 0, 'svg ' + JSON.stringify(sbMetrics && sbMetrics.svg && [sbMetrics.svg.w, sbMetrics.svg.h]) + '; 4 rows; note Q/W/E/H/L/K/T/A', errs)
   }
-  // sidebar edit: click r1c2 → candidate 2 → live sync; then q + digit 4 → live sync
+  // sidebar edit: click r1c2 → switch to candidate (default is 高亮) → candidate 2 → live sync; then q + digit 4 → live sync
   await clickCell('r1c2', sbRoot)
+  await pressKey('w')
   await clickSel('[data-sb-option="candidate:2"]', sbRoot)
   await sleep2(420)
   let posts = await evalAsync(cdp, 'window.__sidebarState.posts.map((p) => JSON.parse(JSON.stringify(p)))')
@@ -3737,7 +3798,18 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, sbAfter && sbAfter.toolbarRows.options === 1 && sbAfter.toolbarRows.note === 1, 'sidebar rows stable after edits')
     add('classic sidebar edit: Q + digit 4 fills r1c2, live post updates, rows stay 4', errs.length === 0, 'live values r1c2=4; givens 23; rows unchanged', errs)
   }
-  // sidebar record
+  // sidebar record = save snapshot + insert tag + 同步当前盘; the recording sidebar must
+  // NOT remount on the current-card updatedAt bump it caused (keep local timeline/history);
+  // other sidebars (2b below, external updatedAt) still auto-follow.
+  const sbRecBefore = await evalAsync(cdp, `(() => {
+    const root = document.querySelector('[data-sb-sidebar="ready"]');
+    const fig = root ? root.querySelector('figure') : null;
+    const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+    const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+    const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+    const el = svg ? svg.querySelector('text[data-sb-value="r1c2"]') : null;
+    return { updatedAt: window.__sidebarState.updatedAt, gets: window.__sidebarState.gets, hist: { count: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), current: bar ? bar.getAttribute('data-sb-history-current') : null }, r1c2: el ? el.textContent : null };
+  })()`)
   const sbTagRes = await evalAsync(cdp, `(() => {
     const root = document.querySelector('[data-sb-sidebar="ready"]');
     window.__insertedTags.length = 0; window.__snapshots.length = 0;
@@ -3745,8 +3817,23 @@ async function runClassicChecks({ cdp, outDir }) {
     btn.click();
     return new Promise((resolve) => setTimeout(() => {
       const fb = root.querySelector('[data-sb-tag-feedback]');
-      resolve({ inserted: window.__insertedTags.map((x) => ({ ...x })), snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))), feedback: fb ? fb.textContent : null });
-    }, 220));
+      const fig = root.querySelector('figure');
+      const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+      const el = svg ? svg.querySelector('text[data-sb-value="r1c2"]') : null;
+      resolve({ inserted: window.__insertedTags.map((x) => ({ ...x })), snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))), feedback: fb ? fb.textContent : null, updatedAt: window.__sidebarState.updatedAt, gets: window.__sidebarState.gets, hist: { count: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), current: bar ? bar.getAttribute('data-sb-history-current') : null }, r1c2: el ? el.textContent : null });
+    }, 260));
+  })()`)
+  await sleep2(1750)
+  const sbRecLater = await evalAsync(cdp, `(() => {
+    const root = document.querySelector('[data-sb-sidebar="ready"]');
+    const fig = root ? root.querySelector('figure') : null;
+    const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+    const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+    const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+    const el = svg ? svg.querySelector('text[data-sb-value="r1c2"]') : null;
+    return { gets: window.__sidebarState.gets, updatedAt: window.__sidebarState.updatedAt, r1c2: el ? el.textContent : null, hist: { count: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), current: bar ? bar.getAttribute('data-sb-history-current') : null } };
   })()`)
   {
     const errs = []
@@ -3754,8 +3841,117 @@ async function runClassicChecks({ cdp, outDir }) {
     const snap = sbTagRes && sbTagRes.snapshots && sbTagRes.snapshots[0] && sbTagRes.snapshots[0].snapshot
     classicAssert(errs, ins && ins.via === 'reference' && /^@Mefr#[0-9a-f]{8}:record$/.test(ins.ref || ''), 'sidebar record inserts @Mefr#…:record, got ' + JSON.stringify(ins))
     classicAssert(errs, snap && snap.variant === 'classic' && Object.keys(snap.givens || {}).length === 23 && snap.values.r1c2 === 4, 'sidebar record snapshot carries classic/givens/fill')
-    classicAssert(errs, /已插入/.test(sbTagRes && sbTagRes.feedback || ''), 'sidebar record feedback, got ' + JSON.stringify(sbTagRes && sbTagRes.feedback))
-    add('classic sidebar record: saves snapshot + inserts tag, feedback in fixed note row', errs.length === 0, 'snapshot variant/givens/fill; feedback 已插入', errs)
+    classicAssert(errs, sbTagRes && sbTagRes.snapshots && sbTagRes.snapshots[0] && sbTagRes.snapshots[0].sessionId === 'sess-ui', 'sidebar record POST carries its sessionId for the Host mirror, got ' + JSON.stringify(sbTagRes && sbTagRes.snapshots && sbTagRes.snapshots[0] && sbTagRes.snapshots[0].sessionId))
+    classicAssert(errs, /已插入/.test(sbTagRes && sbTagRes.feedback || '') && /已同步当前盘/.test(sbTagRes && sbTagRes.feedback || ''), 'sidebar record feedback says 已插入 + 已同步当前盘, got ' + JSON.stringify(sbTagRes && sbTagRes.feedback))
+    classicAssert(errs, sbRecBefore && sbTagRes && sbRecBefore.updatedAt !== sbTagRes.updatedAt && sbTagRes.updatedAt !== '', 'record sync bumps current-card.updatedAt (harness mimics Host), got before=' + JSON.stringify(sbRecBefore && sbRecBefore.updatedAt) + ' after=' + JSON.stringify(sbTagRes && sbTagRes.updatedAt))
+    classicAssert(errs, sbRecBefore && sbTagRes && sbRecBefore.hist.count >= 2 && sbTagRes.hist.count === sbRecBefore.hist.count && JSON.stringify(sbTagRes.hist.labels) === JSON.stringify(sbRecBefore.hist.labels) && sbTagRes.r1c2 === '4', 'own record: sidebar does NOT remount immediately (timeline labels kept, r1c2=4); before=' + JSON.stringify(sbRecBefore && sbRecBefore.hist) + ' after=' + JSON.stringify(sbTagRes && sbTagRes.hist))
+    classicAssert(errs, sbRecLater && sbTagRes && sbRecLater.gets > sbTagRes.gets && sbRecLater.hist.count === sbRecBefore.hist.count && JSON.stringify(sbRecLater.hist.labels) === JSON.stringify(sbRecBefore.hist.labels) && sbRecLater.hist.current === sbRecBefore.hist.current && sbRecLater.r1c2 === '4' && sbRecLater.updatedAt === sbTagRes.updatedAt, 'own record: polling ran but self-sync was ignored — local timeline/state kept (no remount); got ' + JSON.stringify({ gets: sbRecLater && sbRecLater.gets, beforeGets: sbTagRes && sbTagRes.gets, hist: sbRecLater && sbRecLater.hist, beforeHist: sbRecBefore && sbRecBefore.hist, r1c2: sbRecLater && sbRecLater.r1c2 }))
+    add('classic sidebar 记录 = 同步当前盘: 侧栏点记录 → 保存快照+插 tag+POST 带 sessionId，反馈「已同步当前盘」；Host 同步 current-card 后轮询看到 updatedAt 变化但这是自己的 record（self-sync guard 忽略一次），侧栏不重挂、本地时间轴/选区/已改状态保留；其他设备/聊天卡 record 的 updatedAt 变化仍走下面的自动跟随', errs.length === 0, 'snapshot+tag; sessionId sess-ui; feedback 已插入+已同步当前盘; updatedAt bumped; timeline labels count/current kept immediately & after 1.75s poll (gets grew); r1c2=4 kept', errs)
+  }
+
+  // 分析/提示 also save + sync current-card: sidebar records their refs, feedback says
+  // 已同步当前盘, current-card.updatedAt bumps, and the self-sync guard keeps this pane's
+  // timeline/state (no remount) after polling.
+  {
+    const errs = []
+    const sbMore = await evalAsync(cdp, `(() => {
+      const root = document.querySelector('[data-sb-sidebar="ready"]');
+      window.__insertedTags.length = 0; window.__snapshots.length = 0;
+      const read = () => {
+        const fig = root.querySelector('figure');
+        const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+        const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+        const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+        const el = svg ? svg.querySelector('text[data-sb-value="r1c2"]') : null;
+        return { hist: { count: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), current: bar ? bar.getAttribute('data-sb-history-current') : null }, r1c2: el ? el.textContent : null };
+      };
+      const click = (purpose) => new Promise((resolve) => {
+        const b = root.querySelector('[data-sb-tag-action="' + purpose + '"]');
+        if (!b) return resolve({ purpose, error: 'no ' + purpose + ' button' });
+        b.click();
+        setTimeout(() => { const fb = root.querySelector('[data-sb-tag-feedback]'); resolve({ purpose, feedback: fb ? fb.textContent : null, updatedAt: window.__sidebarState.updatedAt, gets: window.__sidebarState.gets }); }, 260);
+      });
+      return (async () => {
+        const a = await click('analyze');
+        const h = await click('hint');
+        return { analyze: a, hint: h, inserted: window.__insertedTags.map((x) => ({ ...x })), snapshots: window.__snapshots.map((x) => JSON.parse(JSON.stringify(x))), ...read(), gets: window.__sidebarState.gets, updatedAt: window.__sidebarState.updatedAt };
+      })();
+    })()`)
+    await sleep2(1750)
+    const sbMoreLater = await evalAsync(cdp, `(() => {
+      const root = document.querySelector('[data-sb-sidebar="ready"]');
+      const fig = root ? root.querySelector('figure') : null;
+      const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+      const el = svg ? svg.querySelector('text[data-sb-value="r1c2"]') : null;
+      return { gets: window.__sidebarState.gets, updatedAt: window.__sidebarState.updatedAt, r1c2: el ? el.textContent : null, hist: { count: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), current: bar ? bar.getAttribute('data-sb-history-current') : null } };
+    })()`)
+    const purposes = (sbMore && sbMore.snapshots || []).map((x) => x.purpose)
+    classicAssert(errs, sbMore && JSON.stringify(purposes) === JSON.stringify(['analyze', 'hint']), 'sidebar 分析/提示 each POST a snapshot (purposes analyze,hint), got ' + JSON.stringify(purposes))
+    classicAssert(errs, sbMore && (sbMore.inserted || []).length === 2 && /:analyze$/.test(sbMore.inserted[0].ref || '') && /:hint$/.test(sbMore.inserted[1].ref || ''), 'sidebar 分析/提示 insert @Mefr#…:analyze and :hint tags, got ' + JSON.stringify((sbMore && sbMore.inserted || []).map((x) => x.ref)))
+    classicAssert(errs, sbMore && (sbMore.snapshots || []).every((x) => x.sessionId === 'sess-ui'), 'sidebar 分析/提示 POSTs carry sessionId sess-ui, got ' + JSON.stringify((sbMore && sbMore.snapshots || []).map((x) => x.sessionId)))
+    classicAssert(errs, sbMore && sbMore.analyze && sbMore.hint && /已插入「分析」tag/.test(sbMore.analyze.feedback || '') && /已同步当前盘/.test(sbMore.analyze.feedback || '') && /已插入「提示」tag/.test(sbMore.hint.feedback || '') && /已同步当前盘/.test(sbMore.hint.feedback || ''), 'sidebar 分析/提示 feedback says 已插入 + 已同步当前盘, got ' + JSON.stringify(sbMore && { a: sbMore.analyze && sbMore.analyze.feedback, h: sbMore.hint && sbMore.hint.feedback }))
+    classicAssert(errs, sbMore && sbMore.analyze && sbMore.hint && sbMore.analyze.updatedAt && sbMore.analyze.updatedAt !== sbRecLater.updatedAt && sbMore.hint.updatedAt && sbMore.hint.updatedAt !== sbMore.analyze.updatedAt, 'sidebar 分析/提示 sync bumps current-card.updatedAt each time (harness mimics Host), got ' + JSON.stringify({ before: sbRecLater && sbRecLater.updatedAt, a: sbMore && sbMore.analyze && sbMore.analyze.updatedAt, h: sbMore && sbMore.hint && sbMore.hint.updatedAt }))
+    classicAssert(errs, sbMore && sbRecBefore && sbMore.hist.count === sbRecBefore.hist.count && JSON.stringify(sbMore.hist.labels) === JSON.stringify(sbRecBefore.hist.labels) && sbMore.r1c2 === '4', 'sidebar 分析/提示 self-sync: immediate timeline/state kept (no remount, r1c2=4), got ' + JSON.stringify(sbMore && { hist: sbMore.hist, before: sbRecBefore && sbRecBefore.hist, r1c2: sbMore.r1c2 }))
+    classicAssert(errs, sbMoreLater && sbMore && sbMoreLater.gets > sbMore.gets && sbMoreLater.hist.count === sbRecBefore.hist.count && JSON.stringify(sbMoreLater.hist.labels) === JSON.stringify(sbRecBefore.hist.labels) && sbMoreLater.r1c2 === '4' && sbMoreLater.updatedAt === sbMore.updatedAt, 'sidebar 分析/提示: polling ran but both self-syncs were ignored — local timeline/state kept; got ' + JSON.stringify({ gets: sbMoreLater && sbMoreLater.gets, beforeGets: sbMore && sbMore.gets, hist: sbMoreLater && sbMoreLater.hist, before: sbRecBefore && sbRecBefore.hist, r1c2: sbMoreLater && sbMoreLater.r1c2 }))
+    add('classic sidebar 分析/提示 also 存档+同步当前盘: 侧栏点分析、提示同样保存快照+插 tag+POST 带 sessionId，反馈「已同步当前盘」；current-card.updatedAt 各 bump 一次；self-sync guard 对每次自己的 tag 同步各忽略一次 → 轮询后时间轴/盘面/r1c2 保持不变（不重挂）；其他设备/聊天卡 tag 的更新仍自动跟随', errs.length === 0, 'purposes [analyze,hint]; refs :analyze/:hint; sessionId sess-ui; feedback 已插入+已同步当前盘; updatedAt bumped twice; timeline count/current & r1c2=4 kept immediately & after 1.75s poll (gets grew)', errs)
+  }
+
+  // ---- 2b) sidebar auto-follow: chat-side apply/backtrack (current-card updatedAt change)
+  // adopts the new board; own sidebar edits (POST /sidebar only) are NOT clobbered;
+  // derived 双值 white boxes / 双色 nets recompute from the adopted candidates ----
+  {
+    const errs = []
+    const baseCard = {
+      id: 'Mefr', variant: 'classic', title: 'Mefr · 侧栏自动跟随', givens: { r9c9: 9 }, values: {},
+      candidates: { r1c1: [1, 2], r1c2: [1, 2], r3c3: [5, 6], r3c4: [5, 6] },
+      candColors: { r1c1: { '1': 'white', '2': 'white' }, r1c2: { '1': 'white', '2': 'white' }, r3c3: { '5': 'white', '6': 'white' }, r3c4: { '5': 'white', '6': 'white' } },
+      twoNets: { 'blue-orange': 'r1c1:1' },
+    }
+    // server-side update: r1c2:2 and r3c4:6 removed (like a 三数对 elimination)
+    const newCard = {
+      id: 'Mefr', variant: 'classic', title: 'Mefr · 侧栏自动跟随', givens: { r9c9: 9 }, values: {},
+      candidates: { r1c1: [1, 2], r1c2: [1], r3c3: [5, 6], r3c4: [5] },
+      candColors: { r1c1: { '1': 'white', '2': 'white' }, r1c2: { '1': 'white' }, r3c3: { '5': 'white', '6': 'white' }, r3c4: { '5': 'white' } },
+      twoNets: { 'blue-orange': 'r1c1:1' },
+    }
+    const probe = async () => evalAsync(cdp, `(() => {
+      const root = document.querySelector('[data-sb-sidebar="ready"]');
+      const fig = root ? root.querySelector('[data-sb-card]') : null;
+      const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+      if (!root || !fig || !svg) return { error: 'missing sidebar' };
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      return {
+        values: svg.querySelectorAll('text[data-sb-value]').length, r1c1: val('r1c1'), r1c2: val('r1c2'), r9c9: val('r9c9'),
+        candidates: svg.querySelectorAll('text[data-sb-candidate]').length,
+        twoNet: svg.querySelectorAll('text[data-sb-two-net]').length,
+        bilocal: svg.querySelectorAll('text[data-sb-bilocal]').length,
+        red: svg.querySelectorAll('[data-sb-contradiction]').length,
+        overflow: Math.max(0, root.scrollWidth - root.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        gets: window.__sidebarState.gets,
+        posts: window.__sidebarState.posts.map((p) => p && p.state ? JSON.parse(JSON.stringify({ values: p.state.values, candidates: p.state.candidates, candColors: p.state.candColors, twoNets: p.state.twoNets })) : null),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(baseCard) + ', ' + JSON.stringify({ width: 760, height: 760, updatedAt: '2026-12-22T10:00:00.000Z' }) + ')')
+    await sleep2(480)
+    const init = await probe()
+    classicAssert(errs, rendered && rendered.ok && init.values === 1 && init.r9c9 === '9' && init.r1c1 === null && init.candidates === 8 && init.twoNet === 4 && init.bilocal === 4 && init.red === 0 && init.overflow === 0, 'sidebar auto-follow initial: 1 given, 8 candidates, 4 two-net glyphs (r1c1/r1c2), 4 white 双值 glyphs (r3c3/r3c4); got ' + JSON.stringify({ v: init.values, c: init.candidates, net: init.twoNet, bi: init.bilocal, ov: init.overflow }))
+    // own edit (fill r1c1=2 → r1c2 loses 2): poll sees SAME updatedAt → must NOT reload / clobber
+    await clickCell('r1c1', '[data-sb-sidebar="ready"]')
+    await pressKey('q'); await pressKey('2'); await sleep2(1600)
+    const own = await probe()
+    const ownPost = own.posts[own.posts.length - 1]
+    classicAssert(errs, own.r1c1 === '2' && own.values === 2 && own.candidates === 5 && own.red === 0 && own.gets >= init.gets + 1 && ownPost && ownPost.values.r1c1 === 2, 'own sidebar edit survives polling (same current-card.updatedAt): r1c1=2, 5 candidate glyphs, gets grew (poll ran), live post r1c1=2; got ' + JSON.stringify({ r1c1: own.r1c1, v: own.values, c: own.candidates, gets: own.gets, post: ownPost && ownPost.values }))
+    // server-side update (apply/backtrack writes current-card + new updatedAt): sidebar adopts it ~1.2s
+    await evalAsync(cdp, '(() => { window.__sidebarState.currentCard = ' + JSON.stringify(newCard) + '; window.__sidebarState.updatedAt = "2026-12-22T10:00:05.000Z"; return true })()')
+    await sleep2(2200)
+    const adopted = await probe()
+    const lastPost = adopted.posts[adopted.posts.length - 1]
+    classicAssert(errs, adopted.r1c1 === null && adopted.r9c9 === '9' && adopted.values === 1 && adopted.candidates === 6 && adopted.twoNet === 3 && adopted.bilocal === 2 && adopted.red === 0 && adopted.gets >= own.gets + 1, 'auto-follow adopts new current-card: old own fill r1c1 dropped (server authoritative), 6 candidates, 双色 net 4→3 glyphs (r1c2:2 removed), 双值 whites 4→2 (stale r3c3:6 white removed; r1c1/r1c2 in net), gets grew; got ' + JSON.stringify({ r1c1: adopted.r1c1, v: adopted.values, c: adopted.candidates, net: adopted.twoNet, bi: adopted.bilocal, gets: adopted.gets }))
+    classicAssert(errs, lastPost && lastPost.candidates.r1c2 && lastPost.candidates.r1c2.join(',') === '1' && lastPost.candidates.r3c4 && lastPost.candidates.r3c4.join(',') === '5' && lastPost.candColors.r3c3 && lastPost.candColors.r3c3['5'] === 'white' && !lastPost.candColors.r3c3['6'] && lastPost.candColors.r1c1 && lastPost.candColors.r1c1['1'] === 'white' && !lastPost.candColors.r1c1['2'], 'adopted sidebar live-syncs the new board: r1c2=[1], r3c4=[5]; stale whites (r3c3:6, r1c1:2) pruned; r3c3:5/r1c1:1 stay white; got ' + JSON.stringify({ r1c2: lastPost && lastPost.candidates && lastPost.candidates.r1c2, r3c4: lastPost && lastPost.candidates && lastPost.candidates.r3c4, r3c3: lastPost && lastPost.candColors && lastPost.candColors.r3c3, r1c1: lastPost && lastPost.candColors && lastPost.candColors.r1c1 }))
+    classicAssert(errs, adopted.overflow === 0 && adopted.bodyOverflow === 0, 'auto-follow no overflow')
+    add('classic sidebar 自动跟随 current-card: apply/backtrack 后右侧栏打开着也能在 ~1.2s 内采用新盘（不再被旧心跳写回）；自己的侧栏编辑（只 POST /sidebar、不改 current-card.updatedAt）不会被轮询覆盖；采用新盘后双色网/双值白框按新候选重算（4→3 网节点、4→2 白框，stale 白框自动剔除）并同步 live', errs.length === 0, 'T0: 8 candidates, net 4, bilocal 4; own fill r1c1=2 survives 1600ms poll (gets grows); T1 server card (r1c2:2/r3c4:6 removed) adopted within 2200ms: r1c1 null, 6 candidates, net 3, bilocal 2; last live post r1c2=[1], r3c4=[5], stale whites pruned; no overflow', errs)
   }
 
   // ---- 3) sidebar compact 420×700: no overflow, compact toolbar, 2 tabs -----
@@ -3772,7 +3968,7 @@ async function runClassicChecks({ cdp, outDir }) {
   {
     const errs = []
     classicAssert(errs, sb && sb.ok, 'compact sidebar loaded')
-    classicAssert(errs, sbState && sbState.givens.length === 23 && sbState.boxes.length === 4 && sbState.tabs.length === 7, 'compact sidebar givens/boxes/tabs')
+    classicAssert(errs, sbState && sbState.givens.length === 23 && sbState.boxes.length === 4 && sbState.tabs.length === 8, 'compact sidebar givens/boxes/tabs (incl ALS)')
     classicAssert(errs, sbState && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'compact sidebar 4 fixed rows')
     classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'compact sidebar no overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
     classicAssert(errs, sbMetrics && sbMetrics.svg && sbMetrics.svg.w > 240 && sbMetrics.svg.h > 240 && sbMetrics.svg.bottom <= sbMetrics.shell.h + 30, 'compact sidebar board fits, got ' + JSON.stringify(sbMetrics && sbMetrics.svg))
@@ -3869,7 +4065,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, pinState && pinState.pinCount === 1, 'classic latest card pins, got ' + JSON.stringify(pinState))
     classicAssert(errs, pinState && pinState.givens === 23 && pinState.boxes === 4, 'pinned classic board shows 23 givens + 4 boxes, got ' + JSON.stringify(pinState))
     classicAssert(errs, pinState && pinState.actions === 3, 'pinned tag bar keeps 3 buttons')
-    classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two']), 'pinned classic toolbar shows 7 tabs, got ' + JSON.stringify(pinTabs))
+    classicAssert(errs, JSON.stringify(pinTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']), 'pinned classic toolbar shows 8 tabs (ALS always available), got ' + JSON.stringify(pinTabs))
     classicAssert(errs, pinState && pinState.svg && pinState.svg.w >= 200 && pinState.svg.h >= 200, 'pinned classic board visible, got ' + JSON.stringify(pinState && pinState.svg))
     classicAssert(errs, pinState && pinState.head === 1 && /编号/.test(pinState.headTitle || '') && pinState.overlapsCells === false && pinState.toggleRect && pinState.boardRect && pinState.toggleRect.bottom <= pinState.boardRect.top + 0.5, 'pinned classic header strip must keep the top-right button off the grid (no cell overlap), got ' + JSON.stringify({ head: pinState && pinState.head, title: pinState && pinState.headTitle, overlaps: pinState && pinState.overlapsCells, toggle: pinState && pinState.toggleRect, board: pinState && pinState.boardRect }))
     classicAssert(errs, pinHl && pinHl.activeTab === 'highlight' && pinHl.pressed === 'true' && JSON.stringify(pinHl.values) === JSON.stringify(['r1c1', 'r3c8', 'r9c6']) && pinHl.rings === 3, 'pinned overlay shared highlight: clicking filled r1c1=5 then H should press 高亮 5 and light three 5s, got ' + JSON.stringify(pinHl))
@@ -3878,17 +4074,2189 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic pinned overlay', false, 'pinned flow threw', [err && err.message ? err.message : String(err)])
   }
 
-  // ---- 5) no page errors ------------------------------------------------------
+  // ---- ALS XY-Wing notation (`als`): A/B/C groups, RC X/Y badges, Z rings, target ghosts, legend ----
   {
     const errs = []
-    const pageErrors = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
-    classicAssert(errs, pageErrors.length === 0, 'no CDP exceptions/console errors: ' + pageErrors.slice(0, 5).join(' | '))
-    // restore default light theme / viewport state for harness cleanliness
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const alsCard = JSON.parse(alsText)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 760)')
+    await sleep2(240)
+    const st = await readState('figure')
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-notation-760.png')))
+    const dom = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      const svg = figure ? figure.querySelector('[data-sb-svg]') : null;
+      if (!svg) return { error: 'no svg' };
+      const all = (sel) => Array.from(figure.querySelectorAll(sel));
+      const attr = (el, a) => el.getAttribute(a);
+      const txt = (el) => el ? el.textContent : '';
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const center = (el) => { const b = el.getBBox(); return [b.x + b.width / 2, b.y + b.height / 2] };
+      const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const cellEl = (cell) => svg.querySelector('[data-cell="' + cell + '"]');
+      const groupDev = all('[data-sb-als-group]').map((el) => dist(center(el), center(cellEl(attr(el, 'data-sb-als-cell')))));
+      const rcDev = all('[data-sb-als-rc]').map((el) => {
+        const cand = svg.querySelector('text[data-sb-candidate="' + attr(el, 'data-sb-als-rc-candidate') + '"]');
+        return cand ? dist(center(el), center(cand)) : 99;
+      });
+      const ghostDev = all('[data-sb-als-target-digit]').map((el) => {
+        const g = svg.querySelector('text[data-sb-als-target-ghost="' + attr(el, 'data-sb-als-target-digit') + '"]');
+        return g ? dist(center(el), center(g)) : 99;
+      });
+      const targetDev = (() => {
+        const el = svg.querySelector('[data-sb-als-target="r4c3"]');
+        return el ? dist(center(el), center(cellEl('r4c3'))) : 99;
+      })();
+      const targetDigits = all('[data-sb-als-target-digit]').map((el) => ({ digit: attr(el, 'data-sb-als-target-digit'), state: attr(el, 'data-sb-als-target-state') }));
+      const cands = all('text[data-sb-candidate]');
+      // group watermarks are painted before the candidate digits (so digits stay on top)
+      const overlays = Array.from(svg.querySelector('g[pointer-events="none"]').children);
+      const firstCandidate = overlays.findIndex((el) => el.hasAttribute('data-sb-candidate'));
+      const lastLetter = overlays.reduce((last, el, i) => el.hasAttribute('data-sb-als-group-label') ? i : last, -1);
+      const firstZ = overlays.findIndex((el) => el.hasAttribute('data-sb-als-z'));
+      return {
+        groups: all('[data-sb-als-group]').map((el) => attr(el, 'data-sb-als-group') + ':' + attr(el, 'data-sb-als-cell')),
+        labels: all('[data-sb-als-group-label]').map((el) => txt(el).trim() + ':' + attr(el, 'data-sb-als-cell')),
+        rc: all('[data-sb-als-rc]').map((el) => attr(el, 'data-sb-als-rc') + ':' + attr(el, 'data-sb-als-rc-candidate') + ':' + attr(el, 'data-sb-als-rc-group')),
+        rcBadges: all('[data-sb-als-rc-tag]').map((el) => attr(el, 'data-sb-als-rc-tag') + ':' + attr(el, 'data-sb-als-rc-candidate')),
+        z: all('[data-sb-als-z]').map((el) => attr(el, 'data-sb-als-z-candidate')),
+        target: all('[data-sb-als-target]').map((el) => attr(el, 'data-sb-als-target')),
+        targetDigits,
+        targetGhosts: all('[data-sb-als-target-ghost]').map((el) => txt(el).trim()),
+        targetStrikes: all('[data-sb-als-target-strike]').map((el) => attr(el, 'data-sb-als-target-strike')),
+        targetGlyphs: all('[data-sb-als-target-glyph]').length,
+        targetCands: cands.filter((el) => attr(el, 'data-sb-candidate').startsWith('r4c3:')).map((el) => attr(el, 'data-sb-candidate')),
+        legend: legend ? {
+          groupChips: all('[data-sb-als-legend-group]').map((el) => attr(el, 'data-sb-als-legend-group') + '=' + txt(el)),
+          rcChips: all('[data-sb-als-legend-rc]').map((el) => attr(el, 'data-sb-als-legend-rc') + '=' + txt(el)),
+          zChips: all('[data-sb-als-legend-z]').map((el) => txt(el)),
+          targetChips: all('[data-sb-als-legend-target]').map((el) => txt(el)),
+          why: all('[data-sb-als-legend-why]').map((el) => txt(el)),
+          height: Math.round(legend.getBoundingClientRect().height),
+        } : null,
+        groupDev: Math.max(...groupDev),
+        rcDev: Math.max(...rcDev),
+        ghostDev: Math.max(...ghostDev),
+        targetDev,
+        layerOrder: { firstCandidate, lastLetter, firstZ },
+        candCount: cands.length,
+        figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth),
+      };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure && !rendered.alert, 'ALS card renders: ' + JSON.stringify(rendered))
+    classicAssert(errs, st && st.tag === '@Mefr#dca55633', 'ALS card tag is @Mefr#dca55633, got ' + JSON.stringify(st && st.tag))
+    classicAssert(errs, st && st.idText === '编号 Mefr', 'classic meta id shown, got ' + JSON.stringify(st && st.idText))
+    classicAssert(errs, st && st.givens.length === 23 && st.values.length === 30, '23 givens + 7 user values = 30 placed, got ' + JSON.stringify(st && [st.givens.length, st.values.length]))
+    classicAssert(errs, st && st.candidates.length === 144, '144 candidate glyphs after removing r4c3:7,8 (146 → 144), got ' + JSON.stringify(st && st.candidates.length))
+    classicAssert(errs, st && Array.isArray(st.candidates) && st.candidates.filter((c) => c[0].startsWith('r4c3:')).map((c) => c[0]).join(',') === 'r4c3:5,r4c3:9', 'target cell keeps only 5,9', errs)
+    classicAssert(errs, dom && !dom.error, 'ALS DOM probe works: ' + (dom && dom.error))
+    if (dom && !dom.error) {
+      const wantA = ['r4c1', 'r4c4', 'r4c6', 'r4c8'].map((c) => 'A:' + c).sort()
+      const wantB = ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'].map((c) => 'B:' + c).sort()
+      const wantC = ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'].map((c) => 'C:' + c).sort()
+      classicAssert(errs, dom.groups.slice().sort().join('|') === [...wantA, ...wantB, ...wantC].sort().join('|'), '16 ALS group cells = A 4 + B 6 + C 6, got ' + JSON.stringify(dom.groups))
+      classicAssert(errs, dom.labels.length === 16 && dom.labels.every((x) => /^[ABC]:/.test(x)) && dom.labels.slice().sort().join('|') === [...wantA, ...wantB, ...wantC].sort().join('|'), 'each ALS cell has its A/B/C watermark letter, got ' + JSON.stringify(dom.labels))
+      classicAssert(errs, dom.rc.slice().sort().join('|') === ['X:r2c4:5:C', 'X:r4c4:5:A', 'Y:r1c3:9:B', 'Y:r2c2:9:C'].sort().join('|'), '4 RC occurrences: X at r4c4:5 (A) & r2c4:5 (C); Y at r1c3:9 (B) & r2c2:9 (C), got ' + JSON.stringify(dom.rc))
+      classicAssert(errs, dom.rcBadges.slice().sort().join('|') === ['X:r2c4:5', 'X:r4c4:5', 'Y:r1c3:9', 'Y:r2c2:9'].sort().join('|'), 'each RC occurrence carries a solid gold X/Y badge, got ' + JSON.stringify(dom.rcBadges))
+      const wantZ = ['r1c3:8', 'r3c3:7', 'r3c3:8', 'r4c1:7', 'r4c1:8', 'r4c6:7', 'r4c8:8', 'r5c3:7', 'r6c3:8', 'r8c3:8'].sort().join('|')
+      classicAssert(errs, dom.z.slice().sort().join('|') === wantZ, '10 Z rings = every 7/8 in A∪B, got ' + JSON.stringify(dom.z))
+      classicAssert(errs, dom.target.join(',') === 'r4c3' && dom.targetCands.join(',') === 'r4c3:5,r4c3:9', 'target frame on r4c3; its 7/8 candidates are gone', errs)
+      classicAssert(errs, dom.targetDigits.length === 2 && dom.targetDigits.every((d) => d.state === 'ghost') && dom.targetDigits.map((d) => d.digit).sort().join(',') === '7,8', 'ghost ×7 ×8 target marks (already eliminated), got ' + JSON.stringify(dom.targetDigits))
+      classicAssert(errs, dom.targetGhosts.sort().join(',') === '7,8' && dom.targetStrikes.sort().join(',') === 'r4c3:7,r4c3:8' && dom.targetGlyphs === 0, 'ghost 7/8 drawn in their candidate slots with a red strike, got ' + JSON.stringify({ ghosts: dom.targetGhosts, strikes: dom.targetStrikes, glyphs: dom.targetGlyphs }))
+      classicAssert(errs, dom.legend !== null, 'ALS legend is rendered under the board')
+      if (dom.legend) {
+        classicAssert(errs, dom.legend.groupChips.length === 3 && dom.legend.groupChips.every((x) => /^[ABC]=/.test(x)) && dom.legend.groupChips[0].includes('r4c1468 {12578}') && dom.legend.groupChips[1].includes('r135689c3 {2356789}') && dom.legend.groupChips[2].includes('r2c124789 {2345679}'), 'legend lists A/B/C cells + digit sets, got ' + JSON.stringify(dom.legend.groupChips))
+        classicAssert(errs, dom.legend.rcChips.length === 2 && /X=5/.test(dom.legend.rcChips[0]) && dom.legend.rcChips[0].includes('r4c4 ↔ r2c4') && /Y=9/.test(dom.legend.rcChips[1]) && dom.legend.rcChips[1].includes('r1c3 ↔ r2c2'), 'legend X=5 (r4c4↔r2c4) / Y=9 (r1c3↔r2c2), got ' + JSON.stringify(dom.legend.rcChips))
+        classicAssert(errs, dom.legend.zChips.length === 1 && /Z=7,8/.test(dom.legend.zChips[0]) && /红框/.test(dom.legend.zChips[0]) && /r4c3 看见 A\/B 中全部 Z/.test(dom.legend.zChips[0]), 'legend Z=7,8 red-box note, got ' + JSON.stringify(dom.legend.zChips))
+        classicAssert(errs, dom.legend.targetChips.length === 1 && /删 r4c3:7、r4c3:8/.test(dom.legend.targetChips[0]), 'legend target eliminations, got ' + JSON.stringify(dom.legend.targetChips))
+        classicAssert(errs, dom.legend.why.length === 1 && /A 必含 X（5）/.test(dom.legend.why[0]) && /B 必含 Y（9）/.test(dom.legend.why[0]) && /C 同时缺 X、Y/.test(dom.legend.why[0]) && /矛盾/.test(dom.legend.why[0]), 'legend spells out the ALS contradiction, got ' + JSON.stringify(dom.legend.why))
+        classicAssert(errs, dom.legend.height > 50 && dom.legend.height < 180, 'legend is compact (2 group rows + link row + why line), got ' + dom.legend.height + 'px')
+      }
+      classicAssert(errs, dom.groupDev < 1.5, 'group outlines are centred on their cells, max déviation ' + dom.groupDev.toFixed(2) + 'px')
+      classicAssert(errs, dom.rcDev < 1.5, 'RC rings are centred on their candidate glyphs, max deviation ' + dom.rcDev.toFixed(2) + 'px')
+      classicAssert(errs, dom.ghostDev < 1.5 && dom.targetDev < 1.5, 'target frame/ghost rings sit on r4c3 and its 7/8 candidate slots, max deviation ' + JSON.stringify([dom.ghostDev.toFixed(2), dom.targetDev.toFixed(2)]))
+      classicAssert(errs, dom.layerOrder.firstCandidate > dom.layerOrder.lastLetter && dom.layerOrder.firstCandidate > -1 && dom.layerOrder.firstZ > dom.layerOrder.firstCandidate, 'group tints/letters paint before candidate glyphs; RC/Z/target marks paint above candidates, got ' + JSON.stringify(dom.layerOrder))
+      classicAssert(errs, dom.candCount === 144 && dom.figureOverflow === 0, '144 candidate glyphs, no horizontal overflow, got ' + JSON.stringify([dom.candCount, dom.figureOverflow]))
+    }
+    add('classic ALS XY-Wing notation: A/B/C group cells+watermarks, gold X/Y badges at RC candidates, red Z rings (10), target r4c3 frame + ghost ×7 ×8, legend & stateId', errs.length === 0, '16 group cells (A4/B6/C6); X=5 r4c4↔r2c4; Y=9 r1c3↔r2c2; Z=7,8 10 rings; r4c3 ghosts ×7 ×8; @Mefr#dca55633', errs)
+  }
+
+  // ---- ALS notation at 420px: same marks, legend wraps inside the card, no horizontal overflow ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 420)')
+    await sleep2(240)
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-notation-420.png')))
+    const probe = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const groups = figure.querySelectorAll('[data-sb-als-group]').length;
+      const rc = figure.querySelectorAll('[data-sb-als-rc]').length;
+      const z = figure.querySelectorAll('[data-sb-als-z]').length;
+      const ghosts = figure.querySelectorAll('[data-sb-als-target-ghost]').length;
+      const svg = figure.querySelector('[data-sb-svg]');
+      const fr = figure.getBoundingClientRect();
+      const sr = svg ? svg.getBoundingClientRect() : null;
+      return { legend: Boolean(legend), legendW: legend ? Math.round(legend.getBoundingClientRect().width) : 0, legendH: legend ? Math.round(legend.getBoundingClientRect().height) : 0, groups, rc, z, ghosts, figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), svgW: sr ? Math.round(sr.width) : 0, figW: Math.round(fr.width), tag: figure.querySelector('[data-sb-tag-value]') ? figure.querySelector('[data-sb-tag-value]').textContent : null };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure, 'narrow ALS card renders')
+    classicAssert(errs, probe && probe.legend && probe.groups === 16 && probe.rc === 4 && probe.z === 10 && probe.ghosts === 2, 'all ALS marks + legend present at 420px, got ' + JSON.stringify(probe))
+    classicAssert(errs, probe && probe.figureOverflow === 0 && probe.bodyOverflow === 0, 'no horizontal overflow at 420px, got ' + JSON.stringify(probe && [probe.figureOverflow, probe.bodyOverflow]))
+    classicAssert(errs, probe && probe.legendW <= probe.figW && probe.legendH < 260, 'legend wraps within the 420px card, got ' + JSON.stringify(probe && [probe.legendW, probe.figW, probe.legendH]))
+    classicAssert(errs, probe && probe.tag === '@Mefr#dca55633', '420px tag @Mefr#dca55633, got ' + JSON.stringify(probe && probe.tag))
+    add('classic ALS XY-Wing notation @420: A/B/C + RC + Z + ghost target + legend wrap inside the card, no horizontal overflow', errs.length === 0, '16 group cells, 4 RC, 10 Z, 2 ghosts; legend within card; @Mefr#dca55633', errs)
+  }
+
+  // ---- ALS notation dark theme: brightened A/B/C, RC, Z, target colours ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const rendered = await evalAsync(cdp, `(async () => {
+      document.body.setAttribute('data-ds-dark-theme', '');
+      document.documentElement.style.colorScheme = 'dark';
+      try { window.scrollTo(0, 0) } catch {}
+      return window.__renderCard(${JSON.stringify(alsText)}, 760);
+    })()`)
+    await sleep2(240)
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-dark-760.png')))
+    const probe = await evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const one = (sel, attr) => { const el = figure.querySelector(sel); return el ? el.getAttribute(attr) : null };
+      return {
+        aLetter: one('[data-sb-als-group-label="A"]', 'fill'),
+        bLetter: one('[data-sb-als-group-label="B"]', 'fill'),
+        cLetter: one('[data-sb-als-group-label="C"]', 'fill'),
+        aStroke: one('[data-sb-als-group="A"]', 'stroke'),
+        rcStroke: one('[data-sb-als-rc="X"]', 'stroke'),
+        badgeFill: one('[data-sb-als-rc-tag="X"]', 'fill'),
+        zStroke: one('[data-sb-als-z]', 'stroke'),
+        targetStroke: one('[data-sb-als-target="r4c3"]', 'stroke'),
+        ghostFill: one('[data-sb-als-target-ghost="7"]', 'fill'),
+        strikeStroke: one('[data-sb-als-target-strike="r4c3:7"]', 'stroke'),
+        legend: Boolean(figure.querySelector('[data-sb-als-legend]')),
+        darkAttr: document.body.hasAttribute('data-ds-dark-theme'),
+      };
+    })()`)
+    classicAssert(errs, rendered && rendered.ok && rendered.hasFigure, 'dark ALS card renders')
+    classicAssert(errs, probe && probe.darkAttr && probe.legend, 'dark attr set + legend rendered')
+    classicAssert(errs, probe && probe.aLetter === '#93c5fd' && probe.bLetter === '#86efac' && probe.cLetter === '#d8b4fe' && probe.aStroke === '#93c5fd', 'dark A/B/C = #93c5fd/#86efac/#d8b4fe, got ' + JSON.stringify(probe && [probe.aLetter, probe.bLetter, probe.cLetter, probe.aStroke]))
+    classicAssert(errs, probe && probe.rcStroke === '#fbbf24' && probe.badgeFill === '#fbbf24', 'dark RC = #fbbf24, got ' + JSON.stringify(probe && [probe.rcStroke, probe.badgeFill]))
+    classicAssert(errs, probe && probe.zStroke === '#fca5a5' && probe.targetStroke === '#f87171' && probe.ghostFill === '#f87171' && probe.strikeStroke === '#f87171', 'dark Z/target = #fca5a5/#f87171, got ' + JSON.stringify(probe && [probe.zStroke, probe.targetStroke, probe.ghostFill, probe.strikeStroke]))
+    add('classic ALS XY-Wing notation dark theme: A/B/C/RC/Z/target switch to bright colours, legend stays readable', errs.length === 0, 'A #93c5fd · B #86efac · C #d8b4fe · RC #fbbf24 · Z #fca5a5 · target #f87171', errs)
+    await evalAsync(cdp, `(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = ''; return true })()`)
+  }
+
+  // ---- ALS notation in the right sidebar (760 + 420): board marks + legend fit, live sync is clean ----
+  {
+    const errs = []
+    const alsCard = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+    for (const width of [760, 420]) {
+      const rendered = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(alsCard) + ', { width: ' + width + ', height: ' + (width === 760 ? 860 : 760) + ' })')
+      await sleep2(220)
+      shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-sidebar-' + width + '.png')))
+      const probe = await evalAsync(cdp, `(() => {
+        const shell = document.getElementById('sidebar-shell');
+        if (!shell) return { error: 'no shell' };
+        const fig = shell.querySelector('figure');
+        if (!fig) return { error: 'no figure' };
+        const legend = fig.querySelector('[data-sb-als-legend]');
+        const board = fig.querySelector('[data-sb-svg]');
+        const sr = shell.getBoundingClientRect();
+        const lr = legend ? legend.getBoundingClientRect() : null;
+        const br = board ? board.getBoundingClientRect() : null;
+        return {
+          groups: fig.querySelectorAll('[data-sb-als-group]').length,
+          rc: fig.querySelectorAll('[data-sb-als-rc]').length,
+          z: fig.querySelectorAll('[data-sb-als-z]').length,
+          ghosts: fig.querySelectorAll('[data-sb-als-target-ghost]').length,
+          legend: Boolean(legend),
+          legendW: lr ? Math.round(lr.width) : 0,
+          legendBottom: lr ? Math.round(lr.bottom - sr.top) : 0,
+          shellH: Math.round(sr.height),
+          legendInside: lr ? lr.bottom <= sr.bottom + 1 && lr.top >= sr.top : false,
+          boardH: br ? Math.round(br.height) : 0,
+          boardW: br ? Math.round(br.width) : 0,
+          figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth),
+        };
+      })()`)
+      classicAssert(errs, rendered && rendered.ok, 'sidebar renders ALS card at ' + width + 'px, got ' + JSON.stringify(rendered))
+      classicAssert(errs, probe && probe.groups === 16 && probe.rc === 4 && probe.z === 10 && probe.ghosts === 2 && probe.legend, 'sidebar @' + width + ' shows all ALS marks + legend, got ' + JSON.stringify(probe))
+      classicAssert(errs, probe && probe.legendInside && probe.legendBottom <= probe.shellH && probe.figureOverflow === 0, 'sidebar @' + width + ': legend fully inside the pane, no horizontal overflow, got ' + JSON.stringify(probe))
+      classicAssert(errs, probe && probe.boardH > 180 && probe.boardW > 180, 'sidebar @' + width + ': board keeps a usable size with the legend, got ' + JSON.stringify(probe && [probe.boardW, probe.boardH]))
+
+      // ALS tool tab in the sidebar: 8 tabs incl ALS, 9 options (incl 清除) in a fixed 5×2 grid, board size stable while switching tools,
+      // 隐藏 → clean board + compact readonly legend line inside the pane, 显示 → restore; no overflow.
+      const sideProbe = async () => evalAsync(cdp, `(() => {
+        const shell = document.getElementById('sidebar-shell');
+        if (!shell) return { error: 'no shell' };
+        const fig = shell.querySelector('figure');
+        if (!fig) return { error: 'no figure' };
+        const tb = fig.querySelector('[data-sb-toolbar]');
+        const legend = fig.querySelector('[data-sb-als-legend]');
+        const board = fig.querySelector('[data-sb-svg]');
+        const sr = shell.getBoundingClientRect();
+        const lr = legend ? legend.getBoundingClientRect() : null;
+        const br = board ? board.getBoundingClientRect() : null;
+        const optRow = tb ? tb.querySelector('[data-sb-options]') : null;
+        const tabEls = tb ? Array.from(tb.querySelectorAll('[data-sb-tool]')) : [];
+        const activeEl = tabEls.find((el) => el.getAttribute('aria-pressed') === 'true') || null;
+        const hide = tb ? tb.querySelector('[data-sb-option="als:hide"]') : null;
+        return {
+          tabs: tabEls.length,
+          hasAlsTab: tabEls.some((el) => el.getAttribute('data-sb-tool') === 'als'),
+          activeTab: activeEl ? activeEl.getAttribute('data-sb-tool') : null,
+          optionCount: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+          optionCols: optRow ? optRow.getAttribute('data-sb-options-cols') : null,
+          optionsOverflow: optRow ? Math.max(0, optRow.scrollWidth - optRow.clientWidth) : 0,
+          groups: fig.querySelectorAll('[data-sb-als-group]').length,
+          rc: fig.querySelectorAll('[data-sb-als-rc]').length,
+          z: fig.querySelectorAll('[data-sb-als-z]').length,
+          ghosts: fig.querySelectorAll('[data-sb-als-target-ghost]').length,
+          legend: Boolean(legend),
+          legendHidden: legend ? legend.getAttribute('data-sb-als-hidden') : null,
+          legendButtons: legend ? legend.querySelectorAll('button').length : 0,
+          legendInside: lr ? lr.bottom <= sr.bottom + 1 && lr.top >= sr.top : false,
+          legendW: lr ? Math.round(lr.width) : 0,
+          shellW: Math.round(sr.width),
+          boardH: br ? Math.round(br.height) : 0,
+          boardW: br ? Math.round(br.width) : 0,
+          hideLabel: hide ? hide.textContent.trim() : null,
+          hidePressed: hide ? hide.getAttribute('aria-pressed') : null,
+          figOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth),
+        };
+      })()`)
+      const clickSide = async (sel) => {
+        const ok = await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell ' + ${JSON.stringify(sel)}); if (!el || el.disabled) return false; if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return true })()`)
+        await sleep2(180)
+        return ok
+      }
+      const clickedTab = await clickSide('[data-sb-tool="als"]')
+      const alsSide = await sideProbe()
+      classicAssert(errs, clickedTab && alsSide && alsSide.tabs === 8 && alsSide.hasAlsTab && alsSide.activeTab === 'als' && alsSide.optionCount === 9 && alsSide.optionCols === '5' && alsSide.optionsOverflow === 0 && alsSide.figOverflow === 0, 'sidebar @' + width + ' ALS tab: 8 tabs, 9 options in 5-col grid, no overflow, got ' + JSON.stringify(alsSide))
+      classicAssert(errs, alsSide && Math.abs(alsSide.boardW - probe.boardW) <= 1 && Math.abs(alsSide.boardH - probe.boardH) <= 1 && alsSide.groups === 16 && alsSide.rc === 4 && alsSide.z === 10 && alsSide.ghosts === 2 && alsSide.hideLabel === '隐藏' && alsSide.hidePressed === 'false', 'sidebar @' + width + ': switching to ALS keeps board size (fixed toolbar rows) + full marks, got ' + JSON.stringify(alsSide && { board: [probe.boardW, probe.boardH, alsSide.boardW, alsSide.boardH], hide: [alsSide.hideLabel, alsSide.hidePressed] }))
+      const clickedHide = await clickSide('[data-sb-option="als:hide"]')
+      const hiddenSide = await sideProbe()
+      classicAssert(errs, clickedHide && hiddenSide && hiddenSide.groups === 0 && hiddenSide.rc === 0 && hiddenSide.z === 0 && hiddenSide.ghosts === 0 && hiddenSide.legendHidden === 'true' && hiddenSide.legendButtons === 0 && hiddenSide.legendInside && hiddenSide.legendW <= hiddenSide.shellW && hiddenSide.figOverflow === 0 && hiddenSide.activeTab === 'als' && hiddenSide.hideLabel === '显示' && hiddenSide.hidePressed === 'true' && hiddenSide.boardH > 180 && hiddenSide.boardH >= probe.boardH - 1, 'sidebar @' + width + ' ALS 隐藏: clean board, compact readonly legend line inside the pane, 显示 pressed, board stays usable/grows, no overflow, got ' + JSON.stringify(hiddenSide && { g: hiddenSide.groups, leg: [hiddenSide.legendHidden, hiddenSide.legendInside, hiddenSide.legendW, hiddenSide.shellW], hide: [hiddenSide.hideLabel, hiddenSide.hidePressed], board: [probe.boardH, hiddenSide.boardH] }))
+      const clickedShow = await clickSide('[data-sb-option="als:hide"]')
+      const restoredSide = await sideProbe()
+      classicAssert(errs, clickedShow && restoredSide && restoredSide.groups === 16 && restoredSide.rc === 4 && restoredSide.z === 10 && restoredSide.ghosts === 2 && restoredSide.legendHidden === null && restoredSide.legendInside && restoredSide.figOverflow === 0 && restoredSide.activeTab === 'als' && restoredSide.hideLabel === '隐藏' && restoredSide.hidePressed === 'false' && Math.abs(restoredSide.boardW - probe.boardW) <= 1 && Math.abs(restoredSide.boardH - probe.boardH) <= 1, 'sidebar @' + width + ' ALS 显示: marks + full legend restored, board size returns, 隐藏 label back, no overflow, got ' + JSON.stringify(restoredSide && { g: restoredSide.groups, rc: restoredSide.rc, z: restoredSide.z, gh: restoredSide.ghosts, hide: [restoredSide.hideLabel, restoredSide.hidePressed], board: [probe.boardW, probe.boardH, restoredSide.boardW, restoredSide.boardH] }))
+    }
+    add('classic ALS XY-Wing notation in sidebar: A/B/C + RC + Z + ghost target + readonly legend fit 760/420; ALS tab (8 tabs, 9 options incl 清除 in 5×2, fixed board size) + 隐藏/显示 without overflow', errs.length === 0, '760 & 420: 16 groups, 4 RC, 10 Z, 2 ghosts; legend inside pane; board ≥ 180px; ALS tab 8 tabs / 9 options 5-col; 隐藏→compact line inside, 显示→restore; no overflow', errs)
+  }
+
+  // ---- ALS tool tab: parallel to 填数/双色 (only on boards with ALS notation); 隐藏/显示 + A/B/C/X/Y/Z/目标 ----
+  {
+    const errs = []
+    // Add one unrelated candidate colour (r1c2:4 green) + one weak link so 清除 can
+    // prove it removes ONLY the ALS layer. Neither annotation changes stateId/tag.
+    const alsData = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+    alsData.candColors = Object.assign({}, alsData.candColors || {}, { r1c2: Object.assign({}, (alsData.candColors || {}).r1c2 || {}, { '4': 'green' }) })
+    alsData.links = (Array.isArray(alsData.links) ? alsData.links : []).concat([{ from: { cell: 'r5c3', digit: 3 }, to: { cell: 'r9c3', digit: 3 }, kind: 'weak' }])
+    const alsText = JSON.stringify(alsData)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const svg = figure.querySelector('[data-sb-svg]');
+      const tb = figure.querySelector('[data-sb-toolbar]');
+      const all = (sel) => Array.from(figure.querySelectorAll(sel));
+      const attr = (el, a) => el.getAttribute(a);
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const legendChips = {};
+      for (const layer of ['A', 'B', 'C', 'X', 'Y', 'Z', 'target']) {
+        const el = figure.querySelector('[data-sb-als-legend-layer="' + layer + '"]');
+        legendChips[layer] = el ? attr(el, 'data-sb-als-legend-on') : null;
+      }
+      const optionState = {};
+      for (const key of ['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear']) {
+        const el = tb ? tb.querySelector('[data-sb-option="' + key + '"]') : null;
+        optionState[key] = el ? { label: el.textContent.trim(), pressed: attr(el, 'aria-pressed') } : null;
+      }
+      const tabEls = tb ? Array.from(tb.querySelectorAll('[data-sb-tool]')) : [];
+      const activeEl = tabEls.find((el) => attr(el, 'aria-pressed') === 'true') || null;
+      const legendRect = legend ? legend.getBoundingClientRect() : null;
+      const svgRect = svg ? svg.getBoundingClientRect() : null;
+      const optRow = tb ? tb.querySelector('[data-sb-options]') : null;
+      return {
+        group: all('[data-sb-als-group]').length,
+        labels: all('[data-sb-als-group-label]').length,
+        groupIds: all('[data-sb-als-group]').map((el) => attr(el, 'data-sb-als-group')).sort().join(''),
+        rc: all('[data-sb-als-rc]').map((el) => attr(el, 'data-sb-als-rc-candidate')).sort().join(','),
+        rcBadges: all('[data-sb-als-rc-tag]').length,
+        z: all('[data-sb-als-z]').map((el) => attr(el, 'data-sb-als-z-candidate')).sort().join(','),
+        target: all('[data-sb-als-target]').length,
+        targetDigits: all('[data-sb-als-target-digit]').length,
+        ghosts: all('[data-sb-als-target-ghost]').length,
+        strikes: all('[data-sb-als-target-strike]').length,
+        legend: Boolean(legend),
+        legendHidden: legend ? attr(legend, 'data-sb-als-hidden') : null,
+        legendButtons: legend ? legend.querySelectorAll('button').length : 0,
+        legendChips,
+        legendGroups: legend ? legend.querySelectorAll('[data-sb-als-legend-group]').length : 0,
+        legendRc: legend ? legend.querySelectorAll('[data-sb-als-legend-rc]').length : 0,
+        legendWhy: legend ? legend.querySelectorAll('[data-sb-als-legend-why]').length : 0,
+        legendH: legendRect ? Math.round(legendRect.height) : 0,
+        legendOverflow: legend ? Math.max(0, legend.scrollWidth - legend.clientWidth) : 0,
+        legendText: legend ? legend.textContent : '',
+        tabs: tabEls.map((el) => attr(el, 'data-sb-tool')),
+        tabLabels: tabEls.map((el) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()),
+        toolKeys: tabEls.map((el) => { const k = el.querySelector('[data-sb-tool-key]'); return k ? attr(k, 'data-sb-tool-key') : null }),
+        tabsCount: tabEls.length,
+        activeTab: activeEl ? attr(activeEl, 'data-sb-tool') : null,
+        options: tb ? Array.from(tb.querySelectorAll('[data-sb-option]')).map((el) => attr(el, 'data-sb-option')) : [],
+        optionState,
+        note: tb && tb.querySelector('[data-sb-toolbar-note]') ? tb.querySelector('[data-sb-toolbar-note]').textContent : '',
+        selected: tb && tb.querySelector('[data-sb-selected]') ? tb.querySelector('[data-sb-selected]').textContent : null,
+        toolbar: Boolean(tb),
+        optionsH: optRow ? Math.round(optRow.getBoundingClientRect().height) : 0,
+        optionsOverflow: optRow ? Math.max(0, optRow.scrollWidth - optRow.clientWidth) : 0,
+        svgW: svgRect ? Math.round(svgRect.width) : 0,
+        svgH: svgRect ? Math.round(svgRect.height) : 0,
+        tag: figure.querySelector('[data-sb-tag-value]') ? figure.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(figure.querySelector('[data-sb-edited]')),
+        candidates: all('text[data-sb-candidate]').length,
+        values: all('[data-sb-value]').length,
+        givens: all('[data-sb-given]').length,
+        r4c3: all('text[data-sb-candidate]').filter((el) => attr(el, 'data-sb-candidate').startsWith('r4c3:')).map((el) => attr(el, 'data-sb-candidate')).sort().join(','),
+        candBoxes: all('[data-sb-cand-box]').length,
+        links: all('[data-sb-link]').length,
+        feedback: figure.querySelector('[data-sb-tag-feedback]') ? figure.querySelector('[data-sb-tag-feedback]').textContent : '',
+        figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth),
+        bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        error: null,
+      };
+    })()`)
+    const alsOptionKeys = ['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear']
+    const alsOptionLabels = ['隐藏', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '清除']
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 760)')
+    await sleep2(240)
+    const initial = await probe()
+    classicAssert(errs, rendered && rendered.ok && initial && !initial.error, 'ALS card renders for ALS tool test: ' + JSON.stringify(rendered))
+    classicAssert(errs, initial && initial.group === 16 && initial.labels === 16 && initial.rcBadges === 4 && initial.target === 1 && initial.targetDigits === 2 && initial.ghosts === 2 && initial.strikes === 2 && initial.candidates === 144 && initial.tag === '@Mefr#dca55633' && initial.edited === false, 'initial ALS marks/tag baseline, got ' + JSON.stringify(initial && { g: initial.group, rc: initial.rcBadges, z: initial.z, tg: initial.target, gh: initial.ghosts, c: initial.candidates, tag: initial.tag }))
+    classicAssert(errs, initial && initial.legend && initial.legendHidden === null && initial.legendButtons === 0 && initial.legendGroups === 3 && initial.legendRc === 2 && initial.legendWhy === 1 && Object.values(initial.legendChips).every((v) => v === 'true'), 'legend is read-only (no buttons) and all legend chips on at rest, got ' + JSON.stringify(initial && { hidden: initial.legendHidden, btns: initial.legendButtons, chips: initial.legendChips }))
+
+    // open the editor toolbar by selecting a cell (r4c8) — no board edit.
+    await clickCell('r4c8')
+    const open = await probe()
+    classicAssert(errs, open && open.toolbar && open.selected && /r4c8/.test(open.selected) && open.tabsCount === 8 && open.activeTab === 'highlight', 'toolbar opens on selecting r4c8: 8 tabs incl. ALS, default highlight, got ' + JSON.stringify(open && { tb: open.toolbar, sel: open.selected, tabs: open.tabs, active: open.activeTab }))
+    classicAssert(errs, open && JSON.stringify(open.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']) && JSON.stringify(open.tabLabels) === JSON.stringify(['填数', '候选', '着色', '高亮', '链', '候选色', '双色', 'ALS']) && JSON.stringify(open.toolKeys) === JSON.stringify(['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A']), 'ALS tab is parallel to 填数/…/双色 and named exactly ALS; key badges top-right Q/W/E/H/L/K/T/A, got ' + JSON.stringify(open && { tabs: open.tabs, labels: open.tabLabels, keys: open.toolKeys }))
+    classicAssert(errs, open && open.svgW === initial.svgW && open.svgH === initial.svgH && open.tag === '@Mefr#dca55633' && open.edited === false && open.figureOverflow === 0, 'opening toolbar / selecting a cell does not change board size, tag or edit state')
+
+    // click ALS tab → 8 options: 隐藏 + A B C + X Y Z + 目标.
+    classicAssert(errs, await clickSel('[data-sb-tool="als"]', 'figure'), 'clicking the ALS tab finds it')
+    const als = await probe()
+    classicAssert(errs, als && als.activeTab === 'als' && JSON.stringify(als.options) === JSON.stringify(alsOptionKeys), 'ALS tool shows exactly 隐藏 + A B C + X Y Z + 目标 + 清除 (9 options), got ' + JSON.stringify(als && als.options))
+    classicAssert(errs, als && JSON.stringify(alsOptionKeys.map((k) => als.optionState[k] && als.optionState[k].label)) === JSON.stringify(alsOptionLabels), 'ALS option labels: 隐藏/A/B/C/X/Y/Z/目标/清除, got ' + JSON.stringify(als && alsOptionKeys.map((k) => als.optionState[k] && als.optionState[k].label)))
+    classicAssert(errs, als && als.optionState['als:hide'].pressed === 'false' && ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => als.optionState['als:' + k].pressed === 'true'), 'default: 隐藏 unpressed; A/B/C/X/Y/Z/目标 pressed, got ' + JSON.stringify(als && als.optionState))
+    classicAssert(errs, als && /点 A\/B\/C/.test(als.note) && /只影响显示/.test(als.note), 'ALS tool note explains A/B/C toggles + view-only, got ' + JSON.stringify(als && als.note))
+    classicAssert(errs, als && als.svgW === initial.svgW && als.svgH === initial.svgH && als.tag === '@Mefr#dca55633' && als.edited === false && als.optionsOverflow === 0 && als.figureOverflow === 0 && als.optionsH > 0, 'switching candidate → ALS keeps board size; 8 options fit; tag/edited unchanged, got ' + JSON.stringify(als && { svg: [initial.svgW, als.svgW, initial.svgH, als.svgH], ov: [als.optionsOverflow, als.figureOverflow], h: als.optionsH }))
+
+    // keyboard: W → candidate, A → ALS.
+    await pressKey('w')
+    const kbW = await probe()
+    await pressKey('a')
+    const kbA = await probe()
+    classicAssert(errs, kbW && kbW.activeTab === 'candidate' && kbW.options.length === 12, 'W switches back to candidate, got ' + JSON.stringify(kbW && { active: kbW.activeTab, n: kbW.options && kbW.options.length }))
+    classicAssert(errs, kbA && kbA.activeTab === 'als' && JSON.stringify(kbA.options) === JSON.stringify(alsOptionKeys), 'A shortcut switches to the ALS tool, got ' + JSON.stringify(kbA && { active: kbA.activeTab, opts: kbA.options }))
+
+    // 1) 隐藏: all marks off, legend collapses to compact read-only line, option becomes 显示 pressed true.
+    classicAssert(errs, await clickSel('[data-sb-option="als:hide"]', 'figure'), 'clicking 隐藏 finds it')
+    const hidden = await probe()
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-hidden-760.png')))
+    classicAssert(errs, hidden && hidden.group === 0 && hidden.labels === 0 && hidden.rc === '' && hidden.rcBadges === 0 && hidden.z === '' && hidden.target === 0 && hidden.targetDigits === 0 && hidden.ghosts === 0 && hidden.strikes === 0, '隐藏 removes every ALS mark node, got ' + JSON.stringify(hidden && { g: hidden.group, rc: hidden.rc, z: hidden.z, tg: hidden.target, gh: hidden.ghosts, st: hidden.strikes }))
+    classicAssert(errs, hidden && hidden.optionState['als:hide'].label === '显示' && hidden.optionState['als:hide'].pressed === 'true' && ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => hidden.optionState['als:' + k].pressed === 'false'), '隐藏 → button becomes 显示 pressed; A/B/C/X/Y/Z/目标 unpressed, got ' + JSON.stringify(hidden && hidden.optionState))
+    classicAssert(errs, hidden && hidden.legend && hidden.legendHidden === 'true' && hidden.legendButtons === 0 && hidden.legendGroups === 0 && hidden.legendRc === 0 && hidden.legendWhy === 0 && hidden.legendH < initial.legendH && /「ALS」页签/.test(hidden.legendText || '') && /显示/.test(hidden.legendText || ''), '隐藏 collapses the legend to a compact read-only line pointing at the ALS tab, got ' + JSON.stringify(hidden && { hidden: hidden.legendHidden, btns: hidden.legendButtons, groups: hidden.legendGroups, h: [initial.legendH, hidden.legendH], txt: hidden.legendText }))
+    classicAssert(errs, hidden && /标记已隐藏/.test(hidden.note) && /「显示」恢复/.test(hidden.note), 'hidden note says 标记已隐藏 + 显示恢复, got ' + JSON.stringify(hidden && hidden.note))
+    classicAssert(errs, hidden && hidden.tag === '@Mefr#dca55633' && hidden.edited === false && hidden.candidates === 144 && hidden.values === 30 && hidden.givens === 23 && hidden.r4c3 === 'r4c3:5,r4c3:9' && hidden.svgW === initial.svgW && hidden.svgH === initial.svgH && hidden.optionsOverflow === 0 && hidden.figureOverflow === 0, '隐藏 is view-only: tag/edited/candidates/board size unchanged, no overflow, got ' + JSON.stringify(hidden && { tag: hidden.tag, edited: hidden.edited, c: hidden.candidates, svg: [initial.svgW, hidden.svgW], ov: [hidden.optionsOverflow, hidden.figureOverflow] }))
+
+    // 2) 显示: all marks/chips/legend return.
+    classicAssert(errs, await clickSel('[data-sb-option="als:hide"]', 'figure'), 'clicking 显示 finds it')
+    const restored = await probe()
+    classicAssert(errs, restored && restored.group === 16 && restored.labels === 16 && restored.rc === initial.rc && restored.z === initial.z && restored.target === 1 && restored.targetDigits === 2 && restored.ghosts === 2 && restored.strikes === 2 && restored.optionState['als:hide'].label === '隐藏' && restored.optionState['als:hide'].pressed === 'false' && ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => restored.optionState['als:' + k].pressed === 'true'), '显示 restores all 16 groups / 4 RC / 10 Z / target+ghosts; button back to 隐藏; all layer options pressed, got ' + JSON.stringify(restored && { g: restored.group, rc: restored.rc, z: restored.z, gh: restored.ghosts, opt: restored.optionState['als:hide'] }))
+    classicAssert(errs, restored && restored.legendHidden === null && restored.legendGroups === 3 && restored.legendRc === 2 && restored.legendWhy === 1 && restored.legendButtons === 0 && Object.values(restored.legendChips).every((v) => v === 'true') && restored.tag === '@Mefr#dca55633' && restored.edited === false, '显示 restores the full readonly legend + all chips; tag/edited unchanged')
+
+    // 3) A off → 12 cells (B+C), A-side X/Z hidden, A's legend chip dimmed, X/Y/Z chips still on.
+    classicAssert(errs, await clickSel('[data-sb-option="als:A"]', 'figure'), 'click A option')
+    const aOff = await probe()
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-hide-groups-760.png')))
+    classicAssert(errs, aOff && aOff.group === 12 && aOff.labels === 12 && aOff.groupIds === 'BBBBBBCCCCCC', 'A off: 12 cells remain = B6+C6, got ' + JSON.stringify(aOff && { g: aOff.group, ids: aOff.groupIds }))
+    classicAssert(errs, aOff && aOff.rc === 'r1c3:9,r2c2:9,r2c4:5' && aOff.rcBadges === 3 && aOff.z.split(',').filter(Boolean).length === 6 && !aOff.z.includes('r4c1:7') && aOff.z.includes('r3c3:7'), 'A off: A-side X (r4c4:5) + A Z rings (4) hidden; B/C marks + B Z rings (6) remain, got ' + JSON.stringify(aOff && { rc: aOff.rc, z: aOff.z }))
+    classicAssert(errs, aOff && aOff.target === 1 && aOff.targetDigits === 2 && aOff.ghosts === 2 && aOff.strikes === 2, 'A off: target frame + ghosts still shown')
+    classicAssert(errs, aOff && aOff.optionState['als:A'].pressed === 'false' && ['B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => aOff.optionState['als:' + k].pressed === 'true') && aOff.optionState['als:hide'].pressed === 'false' && /已隐藏 A 组/.test(aOff.note), 'A off: only A option unpressed, 隐藏 still 隐藏; note says 已隐藏 A 组, got ' + JSON.stringify(aOff && { opts: aOff.optionState, note: aOff.note }))
+    classicAssert(errs, aOff && aOff.legendHidden === null && aOff.legendButtons === 0 && aOff.legendChips.A === 'false' && aOff.legendChips.B === 'true' && aOff.legendChips.C === 'true' && aOff.legendChips.X === 'true' && aOff.legendChips.Y === 'true' && aOff.legendChips.Z === 'true' && aOff.legendChips.target === 'true', 'A off: readonly legend stays, only A chip dims (X still visible at C, Z still in B), got ' + JSON.stringify(aOff && aOff.legendChips))
+    classicAssert(errs, aOff && aOff.tag === '@Mefr#dca55633' && aOff.edited === false && aOff.candidates === 144 && aOff.optionsOverflow === 0 && aOff.figureOverflow === 0, 'A off is view-only, no overflow')
+
+    // X off while A is off: only Y marks remain (r1c3:9 B, r2c2:9 C); X chip dims.
+    classicAssert(errs, await clickSel('[data-sb-option="als:X"]', 'figure'), 'click X option while A off')
+    const aX = await probe()
+    classicAssert(errs, aX && aX.rc === 'r1c3:9,r2c2:9' && aX.rcBadges === 2 && aX.group === 12 && aX.z.split(',').filter(Boolean).length === 6 && aX.optionState['als:X'].pressed === 'false' && aX.optionState['als:A'].pressed === 'false' && aX.legendChips.X === 'false' && aX.legendChips.Y === 'true' && aX.legendChips.Z === 'true' && aX.edited === false, 'A off + X off: only Y occurrences remain, X legend chip dims; Z stays in B, got ' + JSON.stringify(aX && { rc: aX.rc, z: aX.z, chips: aX.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:X"]', 'figure'), 'click X again')
+    const aXOn = await probe()
+    classicAssert(errs, aXOn && aXOn.rc === aOff.rc && aXOn.rcBadges === 3 && aXOn.optionState['als:X'].pressed === 'true' && aXOn.legendChips.X === 'true' && aXOn.edited === false, 'X back on: 3 RC marks return')
+    // target off while A off: target frame/ghosts/strikes hidden; B/C + marks stay; legend target chip dims.
+    classicAssert(errs, await clickSel('[data-sb-option="als:target"]', 'figure'), 'click 目标 option while A off')
+    const aT = await probe()
+    classicAssert(errs, aT && aT.target === 0 && aT.targetDigits === 0 && aT.ghosts === 0 && aT.strikes === 0 && aT.group === 12 && aT.rc === aOff.rc && aT.z.split(',').filter(Boolean).length === 6 && aT.optionState['als:target'].pressed === 'false' && aT.legendChips.target === 'false' && aT.legendChips.A === 'false' && aT.tag === '@Mefr#dca55633' && aT.edited === false, 'A off + 目标 off: target/ghosts hidden; B/C marks stay; target legend chip dims, got ' + JSON.stringify(aT && { tg: aT.target, gh: aT.ghosts, chips: aT.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:target"]', 'figure'), 'click 目标 again')
+    const aTOn = await probe()
+    classicAssert(errs, aTOn && aTOn.target === 1 && aTOn.targetDigits === 2 && aTOn.ghosts === 2 && aTOn.strikes === 2 && aTOn.optionState['als:target'].pressed === 'true' && aTOn.legendChips.target === 'true', '目标 back on: frame + 2 ghosts + 2 strikes restored')
+    // A back on → full.
+    classicAssert(errs, await clickSel('[data-sb-option="als:A"]', 'figure'), 'click A again')
+    const fullAgain = await probe()
+    classicAssert(errs, fullAgain && fullAgain.group === 16 && fullAgain.rc === initial.rc && fullAgain.z === initial.z && fullAgain.target === 1 && fullAgain.ghosts === 2 && fullAgain.optionState['als:A'].pressed === 'true' && Object.values(fullAgain.legendChips).every((v) => v === 'true') && fullAgain.edited === false, 'A back on: full notation restored')
+
+    // 4) B off → 10 cells (A+C), 3 RC (B-side Y hidden), 4 Z (A's) ; C off → A only; then A off → only target; then target off → all hidden.
+    classicAssert(errs, await clickSel('[data-sb-option="als:B"]', 'figure'), 'click B option')
+    const bOff = await probe()
+    classicAssert(errs, bOff && bOff.group === 10 && bOff.groupIds === 'AAAACCCCCC' && bOff.rc === 'r2c2:9,r2c4:5,r4c4:5' && bOff.rcBadges === 3 && bOff.z === 'r4c1:7,r4c1:8,r4c6:7,r4c8:8' && bOff.target === 1 && bOff.ghosts === 2 && bOff.optionState['als:B'].pressed === 'false' && bOff.legendChips.B === 'false' && bOff.legendChips.A === 'true' && bOff.legendChips.C === 'true' && bOff.legendChips.X === 'true' && bOff.legendChips.Y === 'true' && bOff.legendChips.Z === 'true' && /已隐藏 B 组/.test(bOff.note) && bOff.edited === false, 'B off: 10 cells A+C; B-side Y r1c3:9 hidden; A Z rings remain; legend B dims, got ' + JSON.stringify(bOff && { g: bOff.group, ids: bOff.groupIds, rc: bOff.rc, z: bOff.z, chips: bOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:C"]', 'figure'), 'click C option')
+    const bcOff = await probe()
+    classicAssert(errs, bcOff && bcOff.group === 4 && bcOff.groupIds === 'AAAA' && bcOff.rc === 'r4c4:5' && bcOff.rcBadges === 1 && bcOff.z === 'r4c1:7,r4c1:8,r4c6:7,r4c8:8' && bcOff.target === 1 && bcOff.ghosts === 2 && bcOff.optionState['als:B'].pressed === 'false' && bcOff.optionState['als:C'].pressed === 'false' && bcOff.optionState['als:A'].pressed === 'true' && bcOff.legendChips.A === 'true' && bcOff.legendChips.B === 'false' && bcOff.legendChips.C === 'false' && bcOff.legendChips.X === 'true' && bcOff.legendChips.Y === 'false' && bcOff.legendChips.Z === 'true' && /已隐藏 B 组、C 组/.test(bcOff.note) && bcOff.edited === false, 'B+C off: only A (4 cells) + X at A + A Z rings + target; Y chip dims (no B/C), X/Z stay, got ' + JSON.stringify(bcOff && { g: bcOff.group, ids: bcOff.groupIds, rc: bcOff.rc, chips: bcOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:A"]', 'figure'), 'click A option (now all groups off)')
+    const groupsOff = await probe()
+    classicAssert(errs, groupsOff && groupsOff.group === 0 && groupsOff.labels === 0 && groupsOff.rc === '' && groupsOff.rcBadges === 0 && groupsOff.z === '' && groupsOff.target === 1 && groupsOff.targetDigits === 2 && groupsOff.ghosts === 2 && groupsOff.strikes === 2 && groupsOff.optionState['als:hide'].label === '隐藏' && groupsOff.optionState['als:hide'].pressed === 'false' && groupsOff.optionState['als:A'].pressed === 'false' && groupsOff.optionState['als:B'].pressed === 'false' && groupsOff.optionState['als:C'].pressed === 'false' && groupsOff.optionState['als:X'].pressed === 'true' && groupsOff.optionState['als:Y'].pressed === 'true' && groupsOff.optionState['als:Z'].pressed === 'true' && groupsOff.optionState['als:target'].pressed === 'true' && groupsOff.legendHidden === null && groupsOff.legendChips.A === 'false' && groupsOff.legendChips.B === 'false' && groupsOff.legendChips.C === 'false' && groupsOff.legendChips.X === 'false' && groupsOff.legendChips.Y === 'false' && groupsOff.legendChips.Z === 'false' && groupsOff.legendChips.target === 'true' && /已隐藏 A 组、B 组、C 组/.test(groupsOff.note), 'A+B+C off (target on): only target + ghosts remain; X/Y/Z flags stay pressed but their legend chips dim; full legend stays (not all hidden), got ' + JSON.stringify(groupsOff && { g: groupsOff.group, tg: groupsOff.target, gh: groupsOff.ghosts, chips: groupsOff.legendChips, opt: groupsOff.optionState['als:hide'] }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:target"]', 'figure'), 'click 目标 option (now all marks off)')
+    const allOff = await probe()
+    classicAssert(errs, allOff && allOff.group === 0 && allOff.target === 0 && allOff.targetDigits === 0 && allOff.ghosts === 0 && allOff.strikes === 0 && allOff.optionState['als:hide'].label === '显示' && allOff.optionState['als:hide'].pressed === 'true' && ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => allOff.optionState['als:' + k].pressed === 'false') && allOff.legendHidden === 'true' && allOff.legendGroups === 0 && allOff.legendButtons === 0 && allOff.legendH < initial.legendH && /标记已隐藏/.test(allOff.note) && allOff.tag === '@Mefr#dca55633' && allOff.edited === false, 'all layers off via options (A/B/C/target): board clean → legend compact, 隐藏 becomes 显示 pressed; tag/edited unchanged, got ' + JSON.stringify(allOff && { hidden: allOff.legendHidden, opt: allOff.optionState['als:hide'], h: allOff.legendH }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:hide"]', 'figure'), 'click 显示 from all-off')
+    const allOn = await probe()
+    classicAssert(errs, allOn && allOn.group === 16 && allOn.rc === initial.rc && allOn.z === initial.z && allOn.target === 1 && allOn.ghosts === 2 && allOn.optionState['als:hide'].label === '隐藏' && allOn.optionState['als:hide'].pressed === 'false' && ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'].every((k) => allOn.optionState['als:' + k].pressed === 'true') && allOn.legendHidden === null && allOn.legendGroups === 3 && Object.values(allOn.legendChips).every((v) => v === 'true') && allOn.edited === false, '显示 from all-off restores every layer + full legend + all options pressed')
+
+    // 5) X / Y / Z / 目标 independent toggles from full state.
+    classicAssert(errs, await clickSel('[data-sb-option="als:X"]', 'figure'), 'click X option from full')
+    let xOff = await probe()
+    classicAssert(errs, xOff && xOff.group === 16 && xOff.rc === 'r1c3:9,r2c2:9' && xOff.rcBadges === 2 && xOff.z.split(',').filter(Boolean).length === 10 && xOff.target === 1 && xOff.ghosts === 2 && xOff.optionState['als:X'].pressed === 'false' && xOff.optionState['als:Y'].pressed === 'true' && xOff.legendChips.X === 'false' && xOff.legendChips.Y === 'true' && xOff.legendChips.Z === 'true' && xOff.edited === false, 'X off: only the two X gold marks hidden (r4c4:5, r2c4:5); groups/Y/Z/target remain; X legend chip dims, got ' + JSON.stringify(xOff && { rc: xOff.rc, z: xOff.z, chips: xOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:X"]', 'figure'), 'click X again')
+    xOff = await probe()
+    classicAssert(errs, xOff && xOff.rc === initial.rc && xOff.rcBadges === 4 && xOff.optionState['als:X'].pressed === 'true' && xOff.legendChips.X === 'true', 'X back on: 4 RC marks restored')
+    classicAssert(errs, await clickSel('[data-sb-option="als:Y"]', 'figure'), 'click Y option')
+    let yOff = await probe()
+    classicAssert(errs, yOff && yOff.group === 16 && yOff.rc === 'r2c4:5,r4c4:5' && yOff.rcBadges === 2 && yOff.optionState['als:Y'].pressed === 'false' && yOff.optionState['als:X'].pressed === 'true' && yOff.legendChips.Y === 'false' && yOff.legendChips.X === 'true' && yOff.edited === false, 'Y off: only the two Y gold marks hidden (r1c3:9, r2c2:9); X/groups/Z/target remain, got ' + JSON.stringify(yOff && { rc: yOff.rc, chips: yOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:Y"]', 'figure'), 'click Y again')
+    yOff = await probe()
+    classicAssert(errs, yOff && yOff.rc === initial.rc && yOff.optionState['als:Y'].pressed === 'true' && yOff.legendChips.Y === 'true', 'Y back on: 4 RC marks restored')
+    classicAssert(errs, await clickSel('[data-sb-option="als:Z"]', 'figure'), 'click Z option')
+    let zOff = await probe()
+    classicAssert(errs, zOff && zOff.group === 16 && zOff.rc === initial.rc && zOff.rcBadges === 4 && zOff.z === '' && zOff.target === 1 && zOff.ghosts === 2 && zOff.optionState['als:Z'].pressed === 'false' && zOff.legendChips.Z === 'false' && zOff.legendChips.X === 'true' && zOff.legendChips.Y === 'true' && zOff.edited === false, 'Z off: 10 red Z rings hidden; groups/RC/target remain; Z legend chip dims, got ' + JSON.stringify(zOff && { z: zOff.z, tg: zOff.target, chips: zOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:Z"]', 'figure'), 'click Z again')
+    zOff = await probe()
+    classicAssert(errs, zOff && zOff.z === initial.z && zOff.optionState['als:Z'].pressed === 'true' && zOff.legendChips.Z === 'true', 'Z back on: 10 Z rings restored')
+    classicAssert(errs, await clickSel('[data-sb-option="als:target"]', 'figure'), 'click 目标 option from full')
+    const tOff = await probe()
+    classicAssert(errs, tOff && tOff.group === 16 && tOff.rc === initial.rc && tOff.z === initial.z && tOff.target === 0 && tOff.targetDigits === 0 && tOff.ghosts === 0 && tOff.strikes === 0 && tOff.optionState['als:target'].pressed === 'false' && tOff.legendChips.target === 'false' && tOff.legendChips.A === 'true' && tOff.legendChips.Z === 'true' && tOff.legendChips.X === 'true' && tOff.edited === false && tOff.tag === '@Mefr#dca55633', '目标 off: only target frame/ghosts/strikes hidden; groups/RC/Z remain; target legend chip dims, got ' + JSON.stringify(tOff && { tg: tOff.target, gh: tOff.ghosts, z: tOff.z, chips: tOff.legendChips }))
+    classicAssert(errs, await clickSel('[data-sb-option="als:target"]', 'figure'), 'click 目标 again')
+    const tOn = await probe()
+    classicAssert(errs, tOn && tOn.target === 1 && tOn.targetDigits === 2 && tOn.ghosts === 2 && tOn.strikes === 2 && tOn.optionState['als:target'].pressed === 'true' && tOn.legendChips.target === 'true', '目标 back on: frame + 2 ghosts + 2 strikes restored')
+    classicAssert(errs, tOn && tOn.tag === '@Mefr#dca55633' && tOn.edited === false && tOn.candidates === 144 && tOn.values === 30 && tOn.givens === 23 && tOn.r4c3 === 'r4c3:5,r4c3:9' && tOn.figureOverflow === 0 && tOn.optionsOverflow === 0 && tOn.bodyOverflow === 0 && tOn.tabsCount === 8, 'after all ALS tool toggles: view-only (tag/edited/candidates unchanged), 8 tabs, no overflow')
+
+    // 6) 清除: removes ONLY the ALS layer; ALS tab disappears; other annotations/values/candidates stay; 重做 restores ALS.
+    const preClear = await probe()
+    classicAssert(errs, await clickSel('[data-sb-option="als:clear"]', 'figure'), 'click 清除 option in the ALS tool')
+    const cleared = await probe()
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-cleared-760.png')))
+    classicAssert(errs, cleared && cleared.group === 0 && cleared.labels === 0 && cleared.rc === '' && cleared.rcBadges === 0 && cleared.z === '' && cleared.target === 0 && cleared.targetDigits === 0 && cleared.ghosts === 0 && cleared.strikes === 0 && cleared.legend === false && cleared.legendHidden === null, '清除 removes every ALS mark + legend (0 groups/RC/Z/target/ghosts/strikes, no legend), got ' + JSON.stringify(cleared && { g: cleared.group, rc: cleared.rc, z: cleared.z, tg: cleared.target, gh: cleared.ghosts, st: cleared.strikes, legend: cleared.legend }))
+    classicAssert(errs, cleared && cleared.tabsCount === 8 && cleared.tabs.includes('als') && cleared.activeTab === 'als' && JSON.stringify(cleared.options) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']), 'after 清除 on classic: ALS tab stays (8 tabs), the tool becomes the builder with 6 options (A 组/B 组/C 组/生成/清空/取消), got ' + JSON.stringify(cleared && { tabs: cleared.tabs, active: cleared.activeTab, opts: cleared.options }))
+    classicAssert(errs, cleared && cleared.candidates === 144 && cleared.values === 30 && cleared.givens === 23 && cleared.r4c3 === 'r4c3:5,r4c3:9' && cleared.candBoxes === preClear.candBoxes && cleared.candBoxes > 0 && cleared.links === preClear.links && cleared.links > 0 && cleared.tag === '@Mefr#dca55633' && cleared.edited === true && /已清除 ALS 标注/.test(cleared.feedback || ''), '清除 is ALS-only: candidates/values/givens/candidate-colour boxes/links (r1c2:4 green box + weak link kept)/tag unchanged; edited=true (ALS snapshot annotation removed); feedback confirms; 已改 shown, got ' + JSON.stringify(cleared && { c: cleared.candidates, v: cleared.values, boxes: [preClear.candBoxes, cleared.candBoxes], links: [preClear.links, cleared.links], tag: cleared.tag, edited: cleared.edited, fb: cleared.feedback }))
+    classicAssert(errs, cleared && cleared.figureOverflow === 0 && cleared.bodyOverflow === 0 && cleared.optionsOverflow === 0 && cleared.svgW === initial.svgW && cleared.svgH === initial.svgH && Boolean(cleared.feedback), '清除 keeps board size, no overflow, feedback present, got ' + JSON.stringify(cleared && { svg: [initial.svgW, cleared.svgW, initial.svgH, cleared.svgH], ov: [cleared.optionsOverflow, cleared.figureOverflow, cleared.bodyOverflow] }))
+    // 重做 (two-step) = 题目最初: classic → ONLY the 23 givens (no snapshot
+    // values/candidates/candColors/links/ALS); edited=false, tag = bare givens tag.
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click arms it')
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click restarts the puzzle')
+    const afterReset0 = await probe()
+    if (!afterReset0.toolbar || afterReset0.tabsCount !== 8) await clickCell('r4c8')
+    const afterReset = await probe()
+    classicAssert(errs, afterReset && afterReset.group === 0 && afterReset.labels === 0 && afterReset.rcBadges === 0 && afterReset.target === 0 && afterReset.targetDigits === 0 && afterReset.ghosts === 0 && afterReset.strikes === 0 && afterReset.legend === false && afterReset.legendHidden === null && afterReset.legendGroups === 0 && afterReset.tabsCount === 8 && afterReset.tabs.includes('als') && afterReset.activeTab === 'als' && afterReset.edited === false && afterReset.tag === '@Mefr#f66219f4' && afterReset.candidates === 0 && afterReset.values === 23 && afterReset.givens === 23 && afterReset.r4c3 === '' && /已重做：已恢复到题目最初盘面/.test(afterReset.feedback || ''), '重做 after 清除 = 题目最初: bare 23 givens, 0 candidates/ALS/candColors/links, edited=false, tag @Mefr#f66219f4, ALS tab stays as builder; got ' + JSON.stringify(afterReset && { g: afterReset.group, rc: afterReset.rcBadges, tg: afterReset.target, gh: afterReset.ghosts, st: afterReset.strikes, tabs: afterReset.tabs, c: afterReset.candidates, v: afterReset.values, edited: afterReset.edited, tag: afterReset.tag, fb: afterReset.feedback, sel: afterReset.selected }))
+    add('classic ALS tool tab (760): 「ALS」与填数/双色并行的工具页签（经典盘常驻：有记号=显隐/清除，无记号=构建器）；隐藏/显示、A/B/C、X/Y/Z/目标逐层显隐（含图例同步变暗/收起）；「清除」只删 ALS 标注（不动候选色/链/双色/填数），经典盘清除后变构建器、已改亮；重做 = 题目最初（只剩 23 给定，清空快照候选/候选色/链/ALS）；A 快捷键；显隐只影响显示、不改盘/状态/编辑态', errs.length === 0, '8 tabs incl ALS; 9 options 隐藏+A/B/C+X/Y/Z+目标+清除; 隐藏 → 0 marks + compact line + 显示 pressed; A off → 12 cells/3 RC/6 Z (A chip dim); A+B+C off → only target+ghosts, X/Y/Z chips dim; X/Y/Z/目标 independent; 清除 → 0 marks/legend, classic stays 8 tabs as builder (6 options A 组/B 组/C 组/生成/清空/取消), candidates/values/cand boxes/links/tag unchanged, edited true; 重做 → bare 23 givens, 0 candidates/annotations, edited false, tag @Mefr#f66219f4', errs)
+  }
+
+  // ---- ALS builder (classic): only pick A/B/C cell groups → auto-complete digits/X/Y/Z/targets ----
+  {
+    const errs = []
+    const fx = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+    const pre = Object.assign({}, fx, { als: undefined, title: 'Mefr · ALS 构建器', subtitle: '' })
+    pre.candidates = Object.assign({}, fx.candidates, { r4c3: [5, 7, 8, 9] })
+    const text = JSON.stringify(pre)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); if (!fig) return { error: 'no figure' };
+      const tb = fig.querySelector('[data-sb-toolbar]'); const svg = fig.querySelector('svg[data-sb-svg]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const all = (sel) => Array.from(fig.querySelectorAll(sel));
+      const optList = tb ? Array.from(tb.querySelectorAll('[data-sb-option]')) : [];
+      const valueOf = (cell) => { const el = svg ? svg.querySelector('text[data-sb-value="' + cell + '"]') : null; return el ? el.textContent : null };
+      const selEl = fig.querySelector('[data-sb-selected]');
+      const fbEl = fig.querySelector('[data-sb-tag-feedback]');
+      const tagEl = fig.querySelector('[data-sb-tag-value]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const activeEl = fig.querySelector('[data-sb-tool][aria-pressed="true"]');
+      return {
+        activeTab: activeEl ? attr(activeEl, 'data-sb-tool') : null,
+        tabs: all('[data-sb-tool]').map((el) => attr(el, 'data-sb-tool')),
+        options: optList.map((el) => attr(el, 'data-sb-option')),
+        labels: optList.map((el) => el.textContent.trim()),
+        state: Object.fromEntries(optList.map((el) => [attr(el, 'data-sb-option'), { label: el.textContent.trim(), pressed: attr(el, 'aria-pressed'), disabled: el.disabled }])),
+        selectedText: selEl ? selEl.textContent : '',
+        draft: all('path[data-sb-als-draft-group]').map((el) => attr(el, 'data-sb-als-draft-group') + ':' + attr(el, 'data-sb-als-draft-cell')),
+        draftValid: all('path[data-sb-als-draft-group]').map((el) => attr(el, 'data-sb-als-draft-group') + ':' + attr(el, 'data-sb-als-draft-valid')),
+        draftLabels: all('text[data-sb-als-draft-label]').map((el) => attr(el, 'data-sb-als-draft-label') + ':' + el.textContent),
+        groups: all('path[data-sb-als-group]').map((el) => attr(el, 'data-sb-als-group') + ':' + attr(el, 'data-sb-als-cell')),
+        rcBadges: all('[data-sb-als-rc-tag]').map((el) => attr(el, 'data-sb-als-rc-tag') + ':' + attr(el, 'data-sb-als-rc-candidate')),
+        rcTagText: all('[data-sb-als-rc-tag-text]').map((el) => el.textContent),
+        z: all('[data-sb-als-z]').map((el) => attr(el, 'data-sb-als-z-candidate')),
+        target: all('[data-sb-als-target]').map((el) => attr(el, 'data-sb-als-target')),
+        targetDigits: all('[data-sb-als-target-digit]').map((el) => attr(el, 'data-sb-als-target-digit') + '/' + attr(el, 'data-sb-als-target-state')),
+        targetGlyphs: all('[data-sb-als-target-glyph]').map((el) => attr(el, 'data-sb-als-target-glyph')),
+        ghosts: all('[data-sb-als-target-ghost]').map((el) => attr(el, 'data-sb-als-target-ghost')),
+        legend: (() => { const el = fig.querySelector('[data-sb-als-legend]'); return el ? el.textContent : null })(),
+        legendHidden: Boolean(fig.querySelector('[data-sb-als-legend][data-sb-als-hidden="true"]')),
+        tag: tagEl ? tagEl.textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        feedback: fbEl ? fbEl.textContent : '',
+        history: bar ? { count: Number(attr(bar, 'data-sb-history-count')), current: Number(attr(bar, 'data-sb-history-current')), labels: Array.from(bar.querySelectorAll('[data-sb-history-node]')).map((el) => attr(el, 'data-sb-history-label')) } : null,
+        r4c3: valueOf('r4c3'), values: all('[data-sb-value]').length, candidates: all('[data-sb-candidate]').length, givens: all('[data-sb-given]').length,
+        selection: all('[data-sb-selection]').length,
+        figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(280)
+    await clickCell('r4c1')
+    const opening = await probe()
+    classicAssert(errs, rendered && rendered.ok && opening.tabs.length === 8 && opening.tabs.includes('als') && opening.activeTab === 'highlight', 'classic no-ALS card still shows 8 tabs incl ALS (builder); initial active highlight, got ' + JSON.stringify({ tabs: opening.tabs, active: opening.activeTab }))
+    // open ALS: builder controls replace view toggles (no marks yet)
+    await clickSel('[data-sb-tool="als"]', 'figure'); await sleep2(220)
+    const start = await probe()
+    classicAssert(errs, start.activeTab === 'als' && JSON.stringify(start.options) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']), 'ALS tab on a clean classic board opens the builder: A 组/B 组/C 组/生成/清空/取消 (6), got ' + JSON.stringify({ active: start.activeTab, opts: start.options }))
+    classicAssert(errs, start.selection === 0 && start.state['als:group:A'].pressed === 'true' && start.state['als:generate'].disabled === true && start.state['als:clearDraft'].disabled === true && /ALS 构建 · 当前 A 组 · A 0 格 \/ B 0 格 \/ C 0 格/.test(start.selectedText) && /ALS 构建/.test((start.feedback || '') + '') === false, 'builder starts empty with A active, 生成/清空 disabled, info row shows status, got ' + JSON.stringify({ sel: start.selection, active: start.state['als:group:A'], gen: start.state['als:generate'], info: start.selectedText }))
+    // pick A group cells by clicking them; a second click removes
+    for (const cell of ['r4c1', 'r4c4', 'r4c6', 'r4c8']) { await clickCell(cell); await sleep2(60) }
+    await sleep2(160)
+    const a4 = await probe()
+    classicAssert(errs, a4.draft.length === 4 && JSON.stringify(a4.draft.map((d) => d.split(':')[1]).sort()) === JSON.stringify(['r4c1', 'r4c4', 'r4c6', 'r4c8']) && a4.draftValid.every((v) => v === 'A:true') && a4.draftLabels.filter((l) => l.startsWith('A:')).length === 4 && /A 4 格·5 候 ✓/.test(a4.selectedText) && /加入 A 组 r4c8/.test(a4.feedback || ''), 'clicking cells writes them into active A group (4 cells / 5 candidates ✓ ALS); preview frames + letters + feedback, got ' + JSON.stringify({ draft: a4.draft, valid: a4.draftValid, info: a4.selectedText, fb: a4.feedback }))
+    // clicking an assigned cell removes it; 3 cells still happen to be an ALS (4 candidates)
+    await clickCell('r4c4'); await sleep2(140)
+    const a3 = await probe()
+    classicAssert(errs, a3.draft.length === 3 && a3.draftValid.every((v) => v === 'A:true') && /A 3 格·4 候 ✓/.test(a3.selectedText) && /移出 A 组 r4c4/.test(a3.feedback || ''), 'clicking an assigned cell again removes it; 3 A cells / 4 candidates is still an ALS ✓, got ' + JSON.stringify({ draft: a3.draft, info: a3.selectedText }))
+    // remove another → 2 cells / 4 candidates is no longer an ALS → ✗ + dashed preview
+    await clickCell('r4c8'); await sleep2(140)
+    const a2 = await probe()
+    classicAssert(errs, a2.draft.length === 2 && a2.draftValid.includes('A:false') && /A 2 格·4 候 ✗/.test(a2.selectedText), '2 A cells / 4 candidates is not an ALS → ✗ + dashed preview, got ' + JSON.stringify({ draft: a2.draft, valid: a2.draftValid, info: a2.selectedText }))
+    await clickCell('r4c8'); await clickCell('r4c4'); await sleep2(160)
+    // switch to B group, add its cells
+    await clickSel('[data-sb-option="als:group:B"]', 'figure'); await sleep2(120)
+    for (const cell of ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3']) { await clickCell(cell); await sleep2(50) }
+    await sleep2(140)
+    const ab = await probe()
+    classicAssert(errs, ab.state['als:group:B'].pressed === 'true' && ab.state['als:group:A'].pressed === 'false' && ab.draft.length === 10 && ab.draftValid.filter((v) => v === 'B:true').length === 6 && /B 6 格·7 候 ✓/.test(ab.selectedText) && ab.state['als:generate'].disabled === true, 'B group: 6 cells / 7 candidates ✓ ALS; 生成 still disabled until C, got ' + JSON.stringify({ info: ab.selectedText, gen: ab.state['als:generate'], draft: ab.draft.length }))
+    // C: wrong first (1 cell → not an ALS) → 生成 enabled by non-empty groups → helpful error, no marks committed
+    await clickSel('[data-sb-option="als:group:C"]', 'figure'); await sleep2(120)
+    await clickCell('r2c1'); await sleep2(150)
+    const c1 = await probe()
+    classicAssert(errs, c1.draft.length === 11 && c1.state['als:generate'].disabled === false && c1.draftValid.includes('C:false'), 'C with 1 cell still enables 生成 (to give a diagnostic), got ' + JSON.stringify({ n: c1.draft.length, gen: c1.state['als:generate'] }))
+    await clickSel('[data-sb-option="als:generate"]', 'figure'); await sleep2(200)
+    const failed = await probe()
+    classicAssert(errs, failed.groups.length === 0 && failed.rcBadges.length === 0 && failed.draft.length === 11 && /ALS 构建失败：C 组不是 ALS：1 格共 3 个候选（需要 N\+1 = 2 个候选）/.test(failed.feedback || '') && failed.edited === false && failed.history === null, '生成 with an invalid C group: no ALS marks committed, feedback explains C is not an ALS (1 cell / 3 candidates), draft kept, edited false, got ' + JSON.stringify({ g: failed.groups.length, fb: failed.feedback, edited: failed.edited }))
+    await clickCell('r2c1'); await sleep2(120)
+    for (const cell of ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9']) { await clickCell(cell); await sleep2(50) }
+    await sleep2(180)
+    const ready = await probe()
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-build-760.png')))
+    classicAssert(errs, ready.draft.length === 16 && ready.draftValid.every((v) => v.endsWith(':true')) && ready.draftLabels.length === 16 && ready.state['als:generate'].disabled === false && /A 4 格·5 候 ✓ \/ B 6 格·7 候 ✓ \/ C 6 格·7 候 ✓/.test(ready.selectedText), 'all three groups assigned: 16 preview cells all valid ALS, A 4·5 / B 6·7 / C 6·7 ✓, 生成 enabled, got ' + JSON.stringify({ n: ready.draft.length, valid: ready.draftValid, info: ready.selectedText }))
+    // 生成 → auto-complete X=5 / Y=9 / Z=7,8 / target r4c3:7,8; only annotation added
+    await clickSel('[data-sb-option="als:generate"]', 'figure'); await sleep2(420)
+    const made = await probe()
+    classicAssert(errs, made.groups.length === 16 && made.draft.length === 0 && JSON.stringify(made.rcBadges.sort()) === JSON.stringify(['X:r2c4:5', 'X:r4c4:5', 'Y:r1c3:9', 'Y:r2c2:9']) && JSON.stringify(made.rcTagText) === JSON.stringify(['X', 'X', 'Y', 'Y']) && made.z.length === 10 && JSON.stringify(made.target) === JSON.stringify(['r4c3']) && JSON.stringify(made.targetGlyphs.sort()) === JSON.stringify(['7', '8']) && JSON.stringify(made.targetDigits.sort()) === JSON.stringify(['7/present', '8/present']) && made.ghosts.length === 0, '生成 auto-completes the whole ALS XY-Wing: 16 ALS cells, X=5 at r4c4/r2c4 + Y=9 at r1c3/r2c2, 10 Z rings, target r4c3 with 7/8 present; got ' + JSON.stringify({ g: made.groups.length, rc: made.rcBadges, z: made.z.length, target: made.target, glyphs: made.targetGlyphs, digits: made.targetDigits }))
+    classicAssert(errs, /X=5/.test(made.legend || '') && /Y=9/.test(made.legend || '') && /Z=7,8/.test(made.legend || '') && /删 r4c3:7、r4c3:8/.test(made.legend || '') && /A r4c1468 \{12578\}/.test(made.legend || '') && /B r135689c3 \{2356789\}/.test(made.legend || '') && /C r2c124789 \{2345679\}/.test(made.legend || ''), 'legend auto-filled from the groups (A/B/C cells+digits, X=5, Y=9, Z=7,8, 删 r4c3:7、r4c3:8), got ' + JSON.stringify(made.legend))
+    classicAssert(errs, made.activeTab === 'als' && JSON.stringify(made.options) === JSON.stringify(['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear']) && made.tabs.length === 8, 'after 生成 the ALS tab switches to view controls (9 options), 8 tabs, got ' + JSON.stringify({ opts: made.options, tabs: made.tabs.length }))
+    classicAssert(errs, made.tag === opening.tag && made.candidates === 146 && made.values === 30 && made.r4c3 === null && made.givens === 23 && made.edited === true && /已生成 ALS XY-Wing：A 4 格 \/ B 6 格 \/ C 6 格；X=5（A–C）、Y=9（B–C）、Z=7,8 → 删 r4c3:7、r4c3:8/.test(made.feedback || ''), '生成 is annotation-only: tag/stateId, candidates (r4c3:7,8 still there), values, givens unchanged; edited=true; feedback summarizes; got ' + JSON.stringify({ tagSame: made.tag === opening.tag, r4c3: made.r4c3, c: made.candidates, fb: made.feedback }))
+    classicAssert(errs, made.history && made.history.count === 2 && made.history.current === 1 && /^构建 ALS XY-Wing：X=5 Y=9 Z=7,8$/.test(made.history.labels[1] || ''), 'one unified-history node added (构建 ALS XY-Wing：X=5 Y=9 Z=7,8), got ' + JSON.stringify(made.history))
+    classicAssert(errs, made.figureOverflow === 0 && made.bodyOverflow === 0, 'builder + legend no overflow at 760')
+    // 清除 → class stays on ALS as builder (empty draft), no marks; shared 撤销 restores generated ALS
+    await clickSel('[data-sb-option="als:clear"]', 'figure'); await sleep2(260)
+    const cleared = await probe()
+    classicAssert(errs, cleared.groups.length === 0 && cleared.draft.length === 0 && cleared.legend === null && cleared.activeTab === 'als' && JSON.stringify(cleared.options) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']) && cleared.edited === false && cleared.tag === opening.tag && cleared.history.count === 3 && /ALS 页签已变为构建器/.test(cleared.feedback || ''), '清除 after building → classic stays on ALS builder (empty, 6 options), marks/legend gone, edited false (back to initial board), tag unchanged, history +1, got ' + JSON.stringify({ g: cleared.groups.length, active: cleared.activeTab, opts: cleared.options, edited: cleared.edited, fb: cleared.feedback, h: cleared.history }))
+    await clickSel('[data-sb-undo]', 'figure'); await sleep2(320)
+    const undone1 = await probe()
+    classicAssert(errs, undone1.groups.length === 16 && undone1.legend !== null && undone1.activeTab === 'als' && JSON.stringify(undone1.options) === JSON.stringify(['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear']) && undone1.history.count === 4 && undone1.history.current === 3 && JSON.stringify(undone1.history.labels) === JSON.stringify(['构建 ALS XY-Wing：X=5 Y=9 Z=7,8', '清除 ALS 标注', '撤销：清除 ALS 标注']) && /已撤销：清除 ALS 标注/.test(undone1.feedback || '') && /已记入时间轴/.test(undone1.feedback || ''), 'shared 撤销 after 清除 appends 撤销：清除 ALS 标注 (history count 4/current 3), restores generated ALS marks + view controls, got ' + JSON.stringify({ g: undone1.groups.length, opts: undone1.options, h: undone1.history, fb: undone1.feedback }))
+    await clickSel('[data-sb-undo]', 'figure'); await sleep2(320)
+    const undone2 = await probe()
+    classicAssert(errs, undone2.groups.length === 0 && undone2.legend === null && undone2.activeTab === 'als' && JSON.stringify(undone2.options) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']) && undone2.history.count === 5 && undone2.history.current === 4 && JSON.stringify(undone2.history.labels) === JSON.stringify(['构建 ALS XY-Wing：X=5 Y=9 Z=7,8', '清除 ALS 标注', '撤销 ×2']) && /已撤销：构建 ALS XY-Wing/.test(undone2.feedback || '') && undone2.edited === false, 'second 撤销 → back to 开始 and the two consecutive undo records aggregate as 撤销 ×2; original 构建/清除 records stay; empty builder, edited false; got ' + JSON.stringify({ g: undone2.groups.length, opts: undone2.options, h: undone2.history, fb: undone2.feedback, edited: undone2.edited }))
+    // clicking the older 构建 block is a NON-destructive look-back: it restores generated
+    // marks and keeps the 清除 + 撤销 ×2 records as gray future entries (nothing erased).
+    await clickSel('[data-sb-history-node="1"]', 'figure'); await sleep2(320)
+    const redone = await probe()
+    classicAssert(errs, redone.groups.length === 16 && redone.activeTab === 'als' && JSON.stringify(redone.options) === JSON.stringify(['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear']) && redone.history && redone.history.count === 5 && redone.history.current === 1 && JSON.stringify(redone.history.labels) === JSON.stringify(['构建 ALS XY-Wing：X=5 Y=9 Z=7,8', '清除 ALS 标注', '撤销 ×2']) && /已回到：构建 ALS XY-Wing/.test(redone.feedback || '') && /后面 3 个历史节点保留为灰色/.test(redone.feedback || ''), 'click 构建 block → restores generated marks and keeps later records as gray future entries (count stays 5/current 1), got ' + JSON.stringify({ g: redone.groups.length, opts: redone.options, h: redone.history, fb: redone.feedback }))
+    // 清除 → builder; then numeric keys: 2 B group, 5 clear draft, 6 cancel → back to default tool
+    await clickSel('[data-sb-option="als:clear"]', 'figure'); await sleep2(220)
+    await pressKey('2'); await sleep2(100)
+    const keyB = await probe()
+    classicAssert(errs, keyB.state['als:group:B'].pressed === 'true', 'builder numeric key 2 selects B group, got ' + JSON.stringify(keyB.state['als:group:B']))
+    await clickCell('r4c1'); await sleep2(140)
+    const keyCell = await probe()
+    classicAssert(errs, keyCell.draft.length === 1 && keyCell.draft[0] === 'B:r4c1', 'B group key + cell click writes to B, got ' + JSON.stringify(keyCell.draft))
+    await pressKey('5'); await sleep2(160)
+    const keyClear = await probe()
+    classicAssert(errs, keyClear.draft.length === 0 && keyClear.state['als:group:B'].pressed === 'true', 'builder numeric key 5 clears the draft (keeps active group), got ' + JSON.stringify({ draft: keyClear.draft, b: keyClear.state['als:group:B'] }))
+    await pressKey('6'); await sleep2(180)
+    const keyCancel = await probe()
+    classicAssert(errs, keyCancel.activeTab === 'highlight' && keyCancel.options.length === 11 && keyCancel.tabs.length === 8, 'builder numeric key 6 cancels → default highlight tool, ALS tab remains (builder available), got ' + JSON.stringify({ active: keyCancel.activeTab, opts: keyCancel.options.length, tabs: keyCancel.tabs.length }))
+    add('classic ALS 构建器 (760): 只指定 A/B/C 三组格子 → 自动补全 digits/X/Y/Z/目标并画出（X=5、Y=9、Z=7,8、r4c3:7,8）；预览框/字母 + 有效/无效虚线；非 ALS 分组报错不落盘；生成只加注解（tag/候选/填数不变）进共享历史；清除→构建器；共享撤销=追加撤销记录（连续两条聚合 撤销 ×2），点旧「构建」块=非破坏性回退（保留后面记录为灰色 future）；数字键 1/2/3 组、4 生成、5 清空、6 取消（空盘经典 8 页签）', errs.length === 0, '8 tabs; ALS builder 6 options; A 4·5✓ / B 6·7✓ / C 6·7✓ draft; invalid C → 生成 error, no marks; 生成 → 16 ALS cells, X=5/Y=9 badges, 10 Z rings, target r4c3:7,8; legend auto; candidates 146/values 30/tag unchanged; 1 history node; 清除 → builder; Z twice → marks back then 撤销 ×2 + 开始 builder; click 构建 block → marks back, later records kept gray future (count 5/current 1); keys 2/5/6', errs)
+  }
+
+  // ---- ALS tool tab at 420px: tab + 8 options fit, 隐藏 compacts legend/board clean, 显示 restores, no overflow ----
+  {
+    const errs = []
+    const alsText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const figure = document.querySelector('.chat figure');
+      if (!figure) return { error: 'no figure' };
+      const tb = figure.querySelector('[data-sb-toolbar]');
+      const svg = figure.querySelector('[data-sb-svg]');
+      const legend = figure.querySelector('[data-sb-als-legend]');
+      const lr = legend ? legend.getBoundingClientRect() : null;
+      const sr = svg ? svg.getBoundingClientRect() : null;
+      const fr = figure.getBoundingClientRect();
+      const optRow = tb ? tb.querySelector('[data-sb-options]') : null;
+      const tabEls = tb ? Array.from(tb.querySelectorAll('[data-sb-tool]')) : [];
+      const activeEl = tabEls.find((el) => el.getAttribute('aria-pressed') === 'true') || null;
+      const hide = tb ? tb.querySelector('[data-sb-option="als:hide"]') : null;
+      return {
+        group: figure.querySelectorAll('[data-sb-als-group]').length,
+        rc: figure.querySelectorAll('[data-sb-als-rc]').length,
+        z: figure.querySelectorAll('[data-sb-als-z]').length,
+        ghosts: figure.querySelectorAll('[data-sb-als-target-ghost]').length,
+        legendHidden: legend ? legend.getAttribute('data-sb-als-hidden') : null,
+        legendButtons: legend ? legend.querySelectorAll('button').length : 0,
+        legendGroups: legend ? legend.querySelectorAll('[data-sb-als-legend-group]').length : 0,
+        legendOverflow: legend ? Math.max(0, legend.scrollWidth - legend.clientWidth) : 0,
+        legendH: lr ? Math.round(lr.height) : 0,
+        legendW: lr ? Math.round(lr.width) : 0,
+        hideLabel: hide ? hide.textContent.trim() : null,
+        hidePressed: hide ? hide.getAttribute('aria-pressed') : null,
+        toolbar: Boolean(tb),
+        tabsCount: tabEls.length,
+        activeTab: activeEl ? activeEl.getAttribute('data-sb-tool') : null,
+        optionsCount: tb ? tb.querySelectorAll('[data-sb-option]').length : 0,
+        optionsH: optRow ? Math.round(optRow.getBoundingClientRect().height) : 0,
+        optionsOverflow: optRow ? Math.max(0, optRow.scrollWidth - optRow.clientWidth) : 0,
+        selected: tb && tb.querySelector('[data-sb-selected]') ? tb.querySelector('[data-sb-selected]').textContent : null,
+        figureOverflow: Math.max(0, figure.scrollWidth - figure.clientWidth),
+        bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        figW: Math.round(fr.width),
+        svgW: sr ? Math.round(sr.width) : 0,
+        candidates: figure.querySelectorAll('text[data-sb-candidate]').length,
+        tag: figure.querySelector('[data-sb-tag-value]') ? figure.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(figure.querySelector('[data-sb-edited]')),
+        error: null,
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(alsText) + ', 420)')
+    await sleep2(240)
+    const initial = await probe()
+    await clickCell('r4c8')
+    const open = await probe()
+    const clickedTab = await clickSel('[data-sb-tool="als"]', 'figure')
+    const als = await probe()
+    const clickedHide = await clickSel('[data-sb-option="als:hide"]', 'figure')
+    const hidden = await probe()
+    await pressKey('Escape')
+    const esc = await probe()
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-als-hidden-420.png')))
+    // reopen the toolbar if Escape also blurred it; the ALS tool stays selected, option now says 显示.
+    let reopened = false
+    if (!esc.toolbar || !(esc.hideLabel === '显示')) {
+      await clickCell('r4c8')
+      reopened = true
+    }
+    const preShow = await probe()
+    const clickedShow = await clickSel('[data-sb-option="als:hide"]', 'figure')
+    const restored = await probe()
+    classicAssert(errs, rendered && rendered.ok && initial && !initial.error, '420 ALS card renders')
+    classicAssert(errs, open && open.toolbar && open.tabsCount === 8 && open.activeTab === 'highlight' && open.svgW === initial.svgW, '420: selecting a cell opens toolbar with 8 tabs incl ALS; board width unchanged, got ' + JSON.stringify(open && { tb: open.toolbar, n: open.tabsCount, active: open.activeTab, svg: [initial.svgW, open.svgW] }))
+    classicAssert(errs, clickedTab && als && als.activeTab === 'als' && als.optionsCount === 9 && als.optionsOverflow === 0 && als.optionsH > 0 && als.optionsH <= 100 && als.svgW === initial.svgW && als.figureOverflow === 0 && als.bodyOverflow === 0, '420 ALS tool: 9 options (incl 清除) fit inside the card, no overflow, board size unchanged, got ' + JSON.stringify(als && { active: als.activeTab, n: als.optionsCount, h: als.optionsH, ov: [als.optionsOverflow, als.figureOverflow, als.bodyOverflow], svg: [initial.svgW, als.svgW] }))
+    classicAssert(errs, clickedHide && hidden && hidden.group === 0 && hidden.rc === 0 && hidden.z === 0 && hidden.ghosts === 0 && hidden.legendHidden === 'true' && hidden.legendButtons === 0 && hidden.legendGroups === 0 && hidden.hideLabel === '显示' && hidden.hidePressed === 'true' && hidden.candidates === 144, '420 隐藏: clean board + compact readonly legend + 显示 pressed, got ' + JSON.stringify(hidden))
+    classicAssert(errs, hidden && hidden.legendW <= hidden.figW && hidden.legendOverflow === 0 && hidden.figureOverflow === 0 && hidden.bodyOverflow === 0 && hidden.legendH < initial.legendH && hidden.svgW === initial.svgW && hidden.tag === '@Mefr#dca55633' && hidden.edited === false, '420 hidden line fits, no overflow, board width unchanged, tag/edited unchanged, got ' + JSON.stringify(hidden && { lw: hidden.legendW, fw: hidden.figW, ov: [hidden.legendOverflow, hidden.figureOverflow, hidden.bodyOverflow], h: [initial.legendH, hidden.legendH], svg: [initial.svgW, hidden.svgW] }))
+    classicAssert(errs, esc && esc.group === 0 && esc.legendHidden === 'true' && esc.candidates === 144 && esc.bodyOverflow === 0 && esc.figureOverflow === 0, '420 Escape after 隐藏 clears selection / keeps marks hidden and no overflow, got ' + JSON.stringify(esc && { g: esc.group, sel: esc.selected, tb: esc.toolbar, ov: [esc.figureOverflow, esc.bodyOverflow] }))
+    classicAssert(errs, clickedShow && preShow && preShow.hideLabel === '显示' && restored && restored.group === 16 && restored.rc === 4 && restored.z === 10 && restored.ghosts === 2 && restored.legendHidden === null && restored.legendGroups === 3 && restored.legendButtons === 0 && restored.hideLabel === '隐藏' && restored.hidePressed === 'false' && restored.optionsOverflow === 0 && restored.figureOverflow === 0 && restored.bodyOverflow === 0 && restored.svgW === initial.svgW && restored.tag === '@Mefr#dca55633' && restored.edited === false, '420 显示 restores all marks + readonly legend + 隐藏 label; no overflow; tag/edited/board size unchanged, got ' + JSON.stringify(restored && { g: restored.group, rc: restored.rc, z: restored.z, gh: restored.ghosts, hide: [restored.hideLabel, restored.hidePressed], ov: [restored.optionsOverflow, restored.figureOverflow, restored.bodyOverflow] }))
+    add('classic ALS tool tab @420: 「ALS」页签 + 9 个选项（含 清除）在 420 卡内排布不溢出；隐藏 → 干净盘面 + 图例收成只读提示行；显示完整恢复；盘面尺寸/tag/编辑态不变', errs.length === 0, '8 tabs incl ALS; 9 options fit; hidden: 0 marks + compact line + 显示 pressed; restored 16/4/10/2; no overflow; @Mefr#dca55633', errs)
+  }
+
+
+  // ---- unified history (760): every operation recorded; timeline blocks aggregate (撤销 ×N);
+  // recent 3 blocks shown, older folded behind 更早 N 条; clicking an older block restores its
+  // state and keeps later entries as dimmed/gray FUTURE blocks (clickable to move forward
+  // again; nothing deleted); a new operation from an older node discards the future branch;
+  // shared 撤销 (Z) appends recorded 撤销：… nodes. ----
+  {
+    const errs = []
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const tb = fig.querySelector('[data-sb-toolbar]');
+      const undo = fig.querySelector('[data-sb-undo]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const fresh = nodes.find((n) => n.getAttribute('data-sb-history-current') === 'true');
+      const older = bar ? bar.querySelector('[data-sb-history-older]') : null;
+      const futureEls = bar ? [...bar.querySelectorAll('[data-sb-history-future="true"]')] : [];
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      const cands = (cell) => [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => e.getAttribute('data-sb-candidate')).filter((x) => x.indexOf(cell + ':') === 0).map((x) => x.slice(cell.length + 1)).sort().join(',');
+      return {
+        hasAssume: Boolean(fig.querySelector('[data-sb-assume-toggle]')),
+        undo: undo ? { label: undo.textContent, disabled: undo.disabled, key: undo.getAttribute('aria-keyshortcuts') } : null,
+        bar: bar ? {
+          count: Number(attr(bar, 'data-sb-history-count')), steps: Number(attr(bar, 'data-sb-history-steps')), blocks: Number(attr(bar, 'data-sb-history-blocks')),
+          current: Number(attr(bar, 'data-sb-history-current')), expanded: attr(bar, 'data-sb-history-expanded') === 'true', hidden: Number(attr(bar, 'data-sb-history-hidden')),
+          futureCount: Number(attr(bar, 'data-sb-history-future-count')),
+          labels: nodes.map((n) => attr(n, 'data-sb-history-label')), nodeCount: nodes.length,
+          currentLabel: fresh ? attr(fresh, 'data-sb-history-label') : null, currentKind: fresh ? attr(fresh, 'data-sb-history-kind') : null,
+          currentBlockCount: fresh ? attr(fresh, 'data-sb-history-block-count') : null, currentTarget: fresh ? attr(fresh, 'data-sb-history-node') : null,
+          older: older ? older.textContent : null, olderExpanded: older ? attr(older, 'aria-expanded') : null,
+          title: (() => { const el = bar.querySelector('[data-sb-history-title]'); return el ? el.textContent : null })(),
+          futureNodes: futureEls.length, futureLabels: futureEls.map((n) => attr(n, 'data-sb-history-label')),
+          futureStyles: futureEls.map((n) => { const cs = getComputedStyle(n); return { label: attr(n, 'data-sb-history-label'), opacity: cs.opacity, filter: cs.filter, cursor: cs.cursor } }),
+        } : null,
+        values: svg.querySelectorAll('text[data-sb-value]').length, r4c8: val('r4c8'), r1c2: val('r1c2'), r1c2c: cands('r1c2'), r1c4c: cands('r1c4'),
+        groups: svg.querySelectorAll('[data-sb-als-group]').length, links: svg.querySelectorAll('[data-sb-link]').length, candBoxes: svg.querySelectorAll('[data-sb-cand-box]').length,
+        blue: svg.querySelectorAll('text[data-sb-two-net="blue-orange"]').length,
+        colorPressed: (() => { const el = fig.querySelector('[data-sb-option="color:b"]'); return el ? el.getAttribute('aria-pressed') : null })(),
+        tabs: [...fig.querySelectorAll('[data-sb-tool]')].map((el) => el.getAttribute('data-sb-tool')),
+        activeTab: (() => { const el = fig.querySelector('[data-sb-tool][aria-pressed="true"]'); return el ? el.getAttribute('data-sb-tool') : null })(),
+        tag: (() => { const el = fig.querySelector('[data-sb-tag-value]'); return el ? el.textContent : null })(),
+        edited: Boolean(fig.querySelector('[data-sb-edited]')), fb: fb ? fb.textContent : '',
+        overflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r4c8')
+    const initial = await probe()
+    classicAssert(errs, rendered && rendered.ok && initial.hasAssume === false && initial.undo && /^撤销/.test(initial.undo.label) && initial.undo.disabled === true && initial.undo.key === 'Z' && initial.bar === null, '初始: 无「假设」按钮；共享「撤销」(Z) 在起点禁用；还没有操作 → 不渲染时间轴，got ' + JSON.stringify({ assume: initial.hasAssume, undo: initial.undo, bar: initial.bar }))
+    // 1-8) build one edit per tool: 填, 清除, 候选, 着色, 链, 候选色, 双色, ALS 清除
+    await pressKey('q'); await pressKey('8'); await sleep2(240)
+    const n1 = await probe()
+    classicAssert(errs, n1.r4c8 === '8' && n1.values === 31 && n1.undo.disabled === false && n1.bar && n1.bar.count === 2 && n1.bar.steps === 1 && n1.bar.blocks === 2 && n1.bar.current === 1 && n1.bar.title === '时间轴 · 共 1 步' && JSON.stringify(n1.bar.labels) === JSON.stringify(['开始', '填 r4c8=8']) && n1.bar.currentLabel === '填 r4c8=8' && n1.bar.currentKind === 'edit' && n1.bar.older === null, '填 r4c8=8 → 时间轴 共 1 步: [开始, 填 r4c8=8], 撤销启用; got ' + JSON.stringify({ v: n1.r4c8, undo: n1.undo, bar: n1.bar }))
+    await pressKey('0'); await sleep2(240)
+    const n2 = await probe()
+    classicAssert(errs, n2.r4c8 === null && n2.values === 30 && n2.bar.count === 3 && n2.bar.steps === 2 && n2.bar.current === 2 && n2.bar.currentLabel === '清除 r4c8', '清除 r4c8 → 时间轴节点 2 (清除 r4c8), values 30, got ' + JSON.stringify(n2.bar))
+    await pressKey('w'); await clickCell('r1c2'); await pressKey('4'); await sleep2(240)
+    const n3 = await probe()
+    classicAssert(errs, n3.r1c2c === '2,6,8,9' && n3.bar.count === 4 && n3.bar.current === 3 && n3.bar.currentLabel === '候选 −4 r1c2', '候选 −4 r1c2 → 节点 3, candidates 2,6,8,9, got ' + JSON.stringify({ c: n3.r1c2c, bar: n3.bar }))
+    await pressKey('e'); await pressKey('1'); await sleep2(240)
+    const n4 = await probe()
+    classicAssert(errs, n4.colorPressed === 'true' && n4.bar.current === 4 && n4.bar.currentLabel === '着色 r1c2 蓝', '着色 r1c2 蓝 → 节点 4 (同一历史), got ' + JSON.stringify({ color: n4.colorPressed, bar: n4.bar }))
+    await pressKey('l'); await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c4:6"]', 'figure'); await sleep2(280)
+    const n5 = await probe()
+    classicAssert(errs, n5.links === 1 && n5.bar.current === 5 && /^链 强 r1c4:3/.test(n5.bar.currentLabel || ''), '链 强 r1c4:3 — r1c4:6 → 节点 5 (all tools share ONE history), got ' + JSON.stringify({ links: n5.links, bar: n5.bar }))
+    await pressKey('k'); await pressKey('3'); await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(280)
+    const n6 = await probe()
+    classicAssert(errs, n6.candBoxes >= 1 && n6.bar.current === 6 && /^候选色 r2c1:4/.test(n6.bar.currentLabel || ''), '候选色 r2c1:4 绿 → 节点 6, got ' + JSON.stringify({ boxes: n6.candBoxes, bar: n6.bar }))
+    await pressKey('t'); await pressKey('1'); await clickSel('[data-sb-candidate-hit="r2c5:5"]', 'figure'); await sleep2(320)
+    const n7 = await probe()
+    classicAssert(errs, n7.blue >= 2 && n7.bar.current === 7 && /^双色：起点 r2c5:5/.test(n7.bar.currentLabel || ''), '双色起点 r2c5:5 → 节点 7, blue net boxes ≥2, got ' + JSON.stringify({ blue: n7.blue, bar: n7.bar }))
+    await pressKey('a'); await pressKey('9'); await sleep2(320)
+    const n8 = await probe()
+    classicAssert(errs, n8.groups === 0 && n8.tabs.includes('als') && n8.activeTab === 'als' && n8.links === 1 && n8.candBoxes >= 1 && n8.bar.count === 9 && n8.bar.steps === 8 && n8.bar.blocks === 9 && n8.bar.current === 8 && n8.bar.currentLabel === '清除 ALS 标注' && n8.bar.expanded === false && n8.bar.hidden === 6 && n8.bar.nodeCount === 3 && JSON.stringify(n8.bar.labels) === JSON.stringify(['候选色 r2c1:4 → 绿色', '双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注']) && n8.bar.older === '更早 6 条 ▾' && n8.bar.title === '时间轴 · 共 8 步' && n8.bar.futureCount === 0, '8 个操作全部进时间轴；默认只显示近期 3 个操作块，其余 6 条折叠为「更早 6 条 ▾」；ALS 清除后经典盘停 ALS 构建器；got ' + JSON.stringify({ bar: n8.bar, g: n8.groups }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-history-760.png')))
+    // 撤销 button = recorded undo node (a new 撤销：… entry; history NOT erased)
+    await pressKey('z'); await sleep2(320)
+    const u1 = await probe()
+    classicAssert(errs, u1.bar.count === 10 && u1.bar.steps === 9 && u1.bar.blocks === 10 && u1.bar.current === 9 && u1.bar.hidden === 7 && u1.bar.nodeCount === 3 && JSON.stringify(u1.bar.labels) === JSON.stringify(['双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注', '撤销：清除 ALS 标注']) && u1.bar.currentLabel === '撤销：清除 ALS 标注' && u1.bar.currentKind === 'undo' && u1.bar.currentBlockCount === '1' && u1.bar.currentTarget === '9' && u1.bar.older === '更早 7 条 ▾' && u1.groups === 16 && u1.tabs.includes('als') && u1.activeTab === 'als' && u1.links === 1 && u1.blue >= 2 && /已撤销：清除 ALS 标注/.test(u1.fb) && /已记入时间轴/.test(u1.fb) && u1.undo.disabled === false && u1.bar.futureNodes === 0, 'Z 撤销：不是删历史，而是追加「撤销：清除 ALS 标注」节点（共 9 步/10 条，仍收起为近期 3 块 + 更早 7 条）；盘面回到清除 ALS 前（记号/蓝网/链回来），撤销仍可用；got ' + JSON.stringify({ bar: u1.bar, g: u1.groups, links: u1.links, fb: u1.fb }))
+    // expand older blocks: all 10 blocks visible, including 开始 + the recorded original operation and its undo record
+    classicAssert(errs, await clickSel('[data-sb-history-older]', 'figure'), 'click 更早 7 条 to expand')
+    await sleep2(240)
+    const u1x = await probe()
+    classicAssert(errs, u1x.bar.expanded === true && u1x.bar.nodeCount === 10 && JSON.stringify(u1x.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注', '撤销：清除 ALS 标注']) && u1x.bar.older === '收起较早 ▴' && u1x.bar.olderExpanded === 'true' && u1x.bar.current === 9, '展开更早：10 个操作块全部可见（开始→…→清除 ALS 标注→撤销：清除 ALS 标注），按钮变「收起较早 ▴」；got ' + JSON.stringify(u1x.bar))
+    // click an older block = NON-destructive jump: restore node 3, KEEP entries 4..9 as gray future blocks
+    classicAssert(errs, await clickSel('[data-sb-history-node="3"]', 'figure'), 'click timeline block 3 (候选 −4 r1c2)')
+    await sleep2(340)
+    const back3 = await probe()
+    classicAssert(errs, back3.bar.count === 10 && back3.bar.steps === 9 && back3.bar.blocks === 10 && back3.bar.current === 3 && back3.bar.expanded === true && back3.bar.hidden === 7 && back3.bar.nodeCount === 10 && JSON.stringify(back3.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注', '撤销：清除 ALS 标注']) && back3.bar.currentLabel === '候选 −4 r1c2' && back3.bar.currentKind === 'edit' && back3.bar.currentTarget === '3' && back3.bar.futureCount === 6 && back3.bar.futureNodes === 6 && JSON.stringify(back3.bar.futureLabels) === JSON.stringify(['着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注', '撤销：清除 ALS 标注']) && back3.bar.futureStyles.length === 6 && back3.bar.futureStyles.every((st) => Number(st.opacity) <= 0.45 && /grayscale/.test(st.filter) && st.cursor === 'pointer') && back3.values === 30 && back3.r1c2c === '2,6,8,9' && back3.groups === 16 && back3.links === 0 && back3.candBoxes === 0 && back3.blue === 0 && back3.colorPressed !== 'true' && /已回到：候选 −4 r1c2（后面 6 个历史节点保留为灰色/.test(back3.fb) && /新操作会丢弃后面/.test(back3.fb) && back3.undo.disabled === false, '点时间轴节点 3 = 非破坏性回退：回到节点 3（候选态；着色/链/候选色/双色/ALS 清除在盘面撤销），但后面 6 条不删除——保留为 6 个灰色 future 块（opacity≤0.45 + grayscale + 可点），总数仍 10/current 3；got ' + JSON.stringify({ bar: back3.bar, v: back3.values, c: back3.r1c2c, groups: back3.groups, links: back3.links, fb: back3.fb }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-history-future-760.png')))
+    // click a gray future block = forward jump (restores that step; blocks after it stay gray)
+    classicAssert(errs, await clickSel('[data-sb-history-node="6"]', 'figure'), 'click gray future block 6 (候选色 r2c1:4 → 绿色) to move forward')
+    await sleep2(340)
+    const fwd6 = await probe()
+    classicAssert(errs, fwd6.bar.count === 10 && fwd6.bar.current === 6 && fwd6.bar.nodeCount === 10 && fwd6.bar.currentLabel === '候选色 r2c1:4 → 绿色' && fwd6.bar.currentKind === 'edit' && fwd6.bar.futureCount === 3 && fwd6.bar.futureNodes === 3 && JSON.stringify(fwd6.bar.futureLabels) === JSON.stringify(['双色：起点 r2c5:5（蓝/橙）', '清除 ALS 标注', '撤销：清除 ALS 标注']) && fwd6.values === 30 && fwd6.r1c2c === '2,6,8,9' && fwd6.groups === 16 && fwd6.links === 1 && fwd6.candBoxes >= 1 && fwd6.blue === 0 && /已前进到：候选色 r2c1:4 → 绿色（恢复保留的后续步骤，后面还有 3 步灰色）/.test(fwd6.fb) && fwd6.undo.disabled === false, '点灰色后续块 6 = 前进：恢复候选色步骤（盘面回到节点 6），后面的 7–9 仍为 3 个灰色 future 块；current 6；got ' + JSON.stringify({ bar: fwd6.bar, v: fwd6.values, c: fwd6.r1c2c, links: fwd6.links, fb: fwd6.fb }))
+    // new edit from the older node truncates the future branch and appends after current
+    await pressKey('q'); await pressKey('6'); await sleep2(340)
+    const branch = await probe()
+    classicAssert(errs, branch.bar.count === 8 && branch.bar.steps === 7 && branch.bar.blocks === 8 && branch.bar.current === 7 && branch.bar.expanded === true && branch.bar.hidden === 5 && branch.bar.nodeCount === 8 && JSON.stringify(branch.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '填 r1c2=6']) && branch.bar.currentLabel === '填 r1c2=6' && branch.bar.currentKind === 'edit' && branch.bar.currentTarget === '7' && branch.bar.futureCount === 0 && branch.bar.futureNodes === 0 && branch.values === 31 && branch.r1c2 === '6' && branch.groups === 16 && branch.links === 0 && branch.candBoxes >= 1, '在节点 6 上继续填 r1c2=6 → 新操作丢弃 7–9 的未来分支并在当前之后追加：共 8 条/7 步，future 0，labels 到 填 r1c2=6；盘面 31 填、r1c2=6、旧链被剪、候选色保留；got ' + JSON.stringify({ bar: branch.bar, v: branch.r1c2, links: branch.links, fb: branch.fb }))
+    // two recorded undos: consecutive undo nodes aggregate into 撤销 ×2; history keeps both edits + both undo records
+    await pressKey('z'); await sleep2(300)
+    const z1 = await probe()
+    classicAssert(errs, z1.bar.count === 9 && z1.bar.steps === 8 && z1.bar.blocks === 9 && z1.bar.current === 8 && z1.bar.expanded === true && z1.bar.hidden === 6 && z1.bar.nodeCount === 9 && JSON.stringify(z1.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '填 r1c2=6', '撤销：填 r1c2=6']) && z1.bar.currentLabel === '撤销：填 r1c2=6' && z1.bar.currentKind === 'undo' && z1.r1c2 === null && z1.r1c2c === '2,6,8,9' && z1.values === 30 && z1.links === 1 && /已撤销：填 r1c2=6/.test(z1.fb), '第一次 Z：追加「撤销：填 r1c2=6」，回到填之前（r1c2 空、候选含 6、链回来）; got ' + JSON.stringify({ bar: z1.bar, r1c2: z1.r1c2, c: z1.r1c2c, links: z1.links, fb: z1.fb }))
+    await pressKey('z'); await sleep2(320)
+    const z2 = await probe()
+    classicAssert(errs, z2.bar.count === 10 && z2.bar.steps === 9 && z2.bar.blocks === 9 && z2.bar.current === 9 && z2.bar.expanded === true && z2.bar.hidden === 6 && z2.bar.nodeCount === 9 && JSON.stringify(z2.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '填 r1c2=6', '撤销 ×2']) && z2.bar.currentLabel === '撤销 ×2' && z2.bar.currentKind === 'undo' && z2.bar.currentBlockCount === '2' && z2.bar.currentTarget === '9' && z2.bar.futureCount === 0 && z2.bar.futureNodes === 0 && z2.r1c2 === null && z2.r1c2c === '2,6,8,9' && z2.values === 30 && z2.links === 1 && z2.candBoxes === 0 && z2.groups === 16 && /已撤销：候选色 r2c1:4 → 绿色/.test(z2.fb) && z2.undo.disabled === false, '第二次 Z：连续撤销聚合为「撤销 ×2」（1 个操作块，target=最后一条）；回到链步骤（候选色撤销，链保留）；记录保留填 r1c2=6 与两条撤销；got ' + JSON.stringify({ bar: z2.bar, r1c2c: z2.r1c2c, links: z2.links, fb: z2.fb }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-history-blocks-760.png')))
+    // click 开始 = jump to the start; ALL later entries stay as gray future blocks
+    classicAssert(errs, await clickSel('[data-sb-history-node="0"]', 'figure'), 'click 开始 block')
+    await sleep2(340)
+    const atStart = await probe()
+    classicAssert(errs, atStart.bar && atStart.bar.count === 10 && atStart.bar.steps === 9 && atStart.bar.blocks === 9 && atStart.bar.current === 0 && atStart.bar.expanded === true && atStart.bar.nodeCount === 9 && atStart.bar.currentLabel === '开始' && atStart.bar.currentKind === 'start' && atStart.bar.futureCount === 9 && atStart.bar.futureNodes === 8 && JSON.stringify(atStart.bar.futureLabels) === JSON.stringify(['填 r4c8=8', '清除 r4c8', '候选 −4 r1c2', '着色 r1c2 蓝', '链 强 r1c4:3 — r1c4:6', '候选色 r2c1:4 → 绿色', '填 r1c2=6', '撤销 ×2']) && atStart.bar.futureStyles.every((st) => Number(st.opacity) <= 0.45 && /grayscale/.test(st.filter)) && atStart.undo.disabled === true && atStart.groups === 16 && atStart.values === 30 && atStart.r4c8 === null && atStart.r1c2 === null && atStart.links === 0 && atStart.candBoxes === 0 && atStart.colorPressed !== 'true' && atStart.edited === false && /已回到「开始」（后面 9 个历史节点保留为灰色/.test(atStart.fb), '点「开始」= 回到初始盘但保留全部后续：共 10 条/current 0，9 个灰色 future 块（两条连续撤销合并为 撤销 ×2 块）；盘面初始（ALS 记号保留、填数/候选/链/候选色/着色全回退）、撤销禁用、edited false；got ' + JSON.stringify({ bar: atStart.bar, undo: atStart.undo, groups: atStart.groups, fb: atStart.fb }))
+    // a new edit from 开始 truncates all future entries (select r4c8 again first)
+    await clickCell('r4c8'); await sleep2(140)
+    await pressKey('q'); await pressKey('8'); await sleep2(340)
+    const rebranch = await probe()
+    classicAssert(errs, rebranch.bar && rebranch.bar.count === 2 && rebranch.bar.steps === 1 && rebranch.bar.blocks === 2 && rebranch.bar.current === 1 && rebranch.bar.expanded === false && rebranch.bar.nodeCount === 2 && JSON.stringify(rebranch.bar.labels) === JSON.stringify(['开始', '填 r4c8=8']) && rebranch.bar.currentLabel === '填 r4c8=8' && rebranch.bar.futureCount === 0 && rebranch.bar.futureNodes === 0 && rebranch.bar.older === null && rebranch.r4c8 === '8' && rebranch.values === 31 && rebranch.groups === 15 && rebranch.links === 0 && rebranch.candBoxes === 0 && rebranch.overflow === 0 && rebranch.bodyOverflow === 0, '在「开始」上继续填 r4c8=8 → 未来 9 条被丢弃并追加新节点：共 2 条/1 步 [开始, 填 r4c8=8]，future 0，时间轴恢复收起；got ' + JSON.stringify({ bar: rebranch.bar, v: rebranch.r4c8, g: rebranch.groups }))
+    add('classic 统一历史 (760): 所有操作从开始记录；默认只显示近期 3 个操作块、更早折叠（更早 N 条 ▾ 可展开/收起）；连续撤销聚合 撤销 ×2；点时间轴块 = 非破坏性回退（盘面回到该步、后面步骤保留为灰色 future 且可点前进；新操作才丢弃未来分支）；共享「撤销」(Z) = 追加一条「撤销：…」记录（链/ALS 清除/填数等都保留试错记录）；空盘经典 8 页签、无「假设」', errs.length === 0, '8 ops recorded (count 9/blocks 9); collapsed recent 3 + 更早 6 条; Z → 撤销：清除 ALS 标注 node (count 10/current 9, marks back); expand all 10; click node 3 → count 10/current 3, 6 future gray blocks, board rolled back; click gray node 6 → forward (3 future); new fill r1c2=6 → 8 entries (future truncated); Z twice → 撤销 ×2 block (count 10/blocks 9) + links restored; click 开始 → 10 entries/current 0 with 9 gray futures + initial board + undo disabled; new fill → 2 entries, future gone', errs)
+  }
+
+  // ---- unified history @420: timeline + shared 撤销 fit without overflow ----
+  {
+    const errs = []
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const tb = fig.querySelector('[data-sb-toolbar]');
+      const undo = fig.querySelector('[data-sb-undo]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const tabsRow = tb ? (tb.querySelector('[data-sb-toolbar-info]') || tb.querySelector('[data-sb-tabs]')) : null;
+      const infoRow = tb ? (tb.querySelector('[data-sb-toolbar-info]') || tb.querySelector('[data-sb-tabs]')) : null;
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const older = bar ? bar.querySelector('[data-sb-history-older]') : null;
+      return {
+        undo: undo ? { label: undo.textContent, disabled: undo.disabled, key: undo.getAttribute('aria-keyshortcuts') } : null,
+        bar: bar ? {
+          count: Number(bar.getAttribute('data-sb-history-count')), steps: Number(bar.getAttribute('data-sb-history-steps')), blocks: Number(bar.getAttribute('data-sb-history-blocks')),
+          current: Number(bar.getAttribute('data-sb-history-current')), expanded: bar.getAttribute('data-sb-history-expanded') === 'true',
+          nodes: nodes.length, labels: nodes.map((n) => n.getAttribute('data-sb-history-label')),
+          currentLabel: (() => { const el = nodes.find((n) => n.getAttribute('data-sb-history-current') === 'true'); return el ? el.getAttribute('data-sb-history-label') : null })(),
+          older: older ? older.textContent : null, overflow: Math.max(0, bar.scrollWidth - bar.clientWidth), w: Math.round(bar.getBoundingClientRect().width),
+        } : null,
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        r4c8: (() => { const el = svg.querySelector('text[data-sb-value="r4c8"]'); return el ? el.textContent : null })(),
+        figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth),
+        bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        figW: Math.round(fig.getBoundingClientRect().width),
+        infoOverflow: infoRow ? Math.max(0, infoRow.scrollWidth - infoRow.clientWidth) : 0,
+        tabsOverflow: tabsRow ? Math.max(0, tabsRow.scrollWidth - tabsRow.clientWidth) : 0,
+        svgW: Math.round(svg.getBoundingClientRect().width),
+        fb: fb ? fb.textContent : '',
+        hasAssume: Boolean(fig.querySelector('[data-sb-assume-toggle]')),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 420)')
+    await sleep2(260)
+    await clickCell('r4c8')
+    const base = await probe()
+    await pressKey('q'); await pressKey('8'); await sleep2(300)
+    const one = await probe()
+    await pressKey('z'); await sleep2(300)
+    const back = await probe()
+    classicAssert(errs, rendered && rendered.ok && base.hasAssume === false && base.undo && base.undo.disabled === true && base.bar === null && /^撤销/.test(one.undo.label), '420: no 假设 button; shared 撤销 in info row; timeline appears after first fill; got ' + JSON.stringify({ assume: base.hasAssume, undo: one.undo }))
+    classicAssert(errs, one.r4c8 === '8' && one.values === 31 && one.bar && one.bar.count === 2 && one.bar.steps === 1 && one.bar.blocks === 2 && one.bar.current === 1 && one.bar.nodes === 2 && JSON.stringify(one.bar.labels) === JSON.stringify(['开始', '填 r4c8=8']) && one.bar.older === null && one.bar.overflow === 0 && one.bar.w <= one.figW && one.figureOverflow === 0 && one.bodyOverflow === 0 && one.infoOverflow === 0 && one.tabsOverflow === 0 && one.undo.disabled === false, '420 timeline + shared 撤销 fit: 1 步 / 2 blocks visible (开始 + 填 r4c8=8), no overflow, board size stable; got ' + JSON.stringify({ bar: one.bar, fig: one.figW, ov: [one.figureOverflow, one.bodyOverflow, one.infoOverflow, one.tabsOverflow] }))
+    classicAssert(errs, back.r4c8 === null && back.values === 30 && back.bar.count === 3 && back.bar.steps === 2 && back.bar.blocks === 3 && back.bar.current === 2 && back.bar.nodes === 3 && JSON.stringify(back.bar.labels) === JSON.stringify(['开始', '填 r4c8=8', '撤销：填 r4c8=8']) && back.bar.currentLabel === '撤销：填 r4c8=8' && back.bar.overflow === 0 && back.bar.w <= back.figW && back.undo.disabled === true && /已撤销：填 r4c8=8/.test(back.fb), '420 shared 撤销 = recorded undo: appends 撤销：填 r4c8=8, board back to 开始 (values 30), undo disabled (nothing left), 3 blocks fit without overflow; got ' + JSON.stringify({ r4c8: back.r4c8, bar: back.bar, undo: back.undo, fb: back.fb }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-history-420.png')))
+    add('classic 统一历史 @420: 无假设按钮；共享撤销在信息行；时间轴（近期 3 块）换行不溢出；撤销 = 追加「撤销：填 r4c8=8」记录并回到开始，随后按钮禁用；盘面/信息行/tabs 无溢出', errs.length === 0, '420: fill → 2 blocks (开始/填 r4c8=8); Z → 3 blocks (开始/填/撤销：填 r4c8=8), values 30, undo disabled, no overflow', errs)
+  }
+
+  // ---- classic contradiction auto-red: empty cells with zero legal digits are automatically red (pure red frame + soft fill, no wording) ----
+  {
+    const errs = []
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'mefr-nocand-c011a802.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); if (!fig) return { error: 'no figure' };
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const all = (sel) => Array.from(fig.querySelectorAll(sel));
+      const tagEl = fig.querySelector('[data-sb-tag-value]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const undo = fig.querySelector('[data-sb-undo]');
+      return {
+        red: all('path[data-sb-contradiction]').map((el) => ({ cell: attr(el, 'data-sb-contradiction-cell'), kind: attr(el, 'data-sb-contradiction'), fill: attr(el, 'fill'), stroke: attr(el, 'stroke'), sw: attr(el, 'stroke-width') })),
+        labels: all('[data-sb-contradiction-label]').length, badges: all('[data-sb-contradiction-badge]').length, textNodes: all('[data-sb-contradiction-text]').length,
+        svgText: svg ? svg.textContent : '',
+        values: all('[data-sb-value]').length, candidates: all('text[data-sb-candidate]').length,
+        toolbar: Boolean(fig.querySelector('[data-sb-toolbar]')), tag: tagEl ? tagEl.textContent : null, edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        history: bar ? { count: Number(attr(bar, 'data-sb-history-count')), current: Number(attr(bar, 'data-sb-history-current')), labels: Array.from(bar.querySelectorAll('[data-sb-history-node]')).map((el) => attr(el, 'data-sb-history-label')) } : null,
+        undoDisabled: undo ? undo.disabled : null,
+        figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(280)
+    const init = await probe()
+    classicAssert(errs, rendered && rendered.ok && init.red && init.red.length === 2 && JSON.stringify(init.red.map((r) => [r.cell, r.kind]).sort()) === JSON.stringify([['r8c8', 'no-candidates'], ['r9c3', 'no-candidates']]) && init.red.every((r) => r.fill === 'rgba(220,38,38,.16)' && r.stroke === '#dc2626' && r.sw === '3.2'), 'c011a802 自动标红 2 格（r8c8、r9c3）：纯红框 + 淡红底（亮色 #dc2626 / rgba(220,38,38,.16)），got ' + JSON.stringify(init && init.red))
+    classicAssert(errs, init.labels === 0 && init.badges === 0 && init.textNodes === 0 && !init.svgText.includes('无候选'), '红格不带「无候选」文字/徽标（UI 自己说话），got ' + JSON.stringify({ labels: init.labels, badges: init.badges, text: init.textNodes }))
+    classicAssert(errs, init.values === 69 && init.candidates === 22 && init.edited === false && init.figureOverflow === 0 && init.bodyOverflow === 0, '红格直接随盘面渲染（无需任何操作）；69 填数/22 候选仍正常渲染；无溢出；got ' + JSON.stringify({ v: init.values, c: init.candidates, ov: [init.figureOverflow, init.bodyOverflow] }))
+    classicAssert(errs, init.red.every((r) => r.cell !== 'r2c8' && r.cell !== 'r9c9'), '只有无合法候选的格标红；有候选/仅未标候选的合法格不标红')
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-nocand-760.png')))
+    // dynamic: clearing the peer fill frees the dead cell → red disappears; recorded 撤销 restores value and red
+    const dynSpec = { id: 'Mefr', variant: 'classic', title: 'Mefr · 矛盾自动标红动态', givens: { r1c1: 1, r1c2: 2, r1c3: 3, r1c4: 4, r1c5: 5, r1c6: 6, r1c7: 7, r1c8: 8 }, values: { r2c9: 9 } }
+    const dynRendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(JSON.stringify(dynSpec)) + ', 760)')
+    await sleep2(260)
+    const d0 = await probe()
+    classicAssert(errs, dynRendered && dynRendered.ok && d0.red.length === 1 && d0.red[0].cell === 'r1c9' && d0.red[0].kind === 'no-candidates' && d0.values === 9, '动态盘：r1c9（行 1–8、列/宫有 9）自动红一格；got ' + JSON.stringify({ red: d0.red, v: d0.values }))
+    await clickCell('r2c9')
+    await pressKey('q'); await pressKey('0'); await sleep2(300)
+    const d1 = await probe()
+    classicAssert(errs, d1.red.length === 0 && d1.values === 8 && d1.tag !== d0.tag && d1.history && d1.history.count === 2 && d1.history.current === 1 && /^清除 r2c9$/.test(d1.history.labels[1] || ''), '清除 r2c9 → r1c9 有合法 9：红格自动消失（红标本身不产生历史/不改 tag，只有填数清除那一步进时间轴）；got ' + JSON.stringify({ red: d1.red, v: d1.values, h: d1.history, tag: d1.tag }))
+    await pressKey('z'); await sleep2(300)
+    const d2 = await probe()
+    classicAssert(errs, d2.red.length === 1 && d2.red[0].cell === 'r1c9' && d2.values === 9 && d2.tag === d0.tag && d2.history && d2.history.count === 3 && d2.history.current === 2 && d2.history.labels.includes('撤销：清除 r2c9') && d2.undoDisabled === true && d2.figureOverflow === 0 && d2.bodyOverflow === 0, '共享撤销=记录撤销：追加「撤销：清除 r2c9」并恢复 r2c9=9 与红格 r1c9（tag 回到原值；无剩余可撤销）；got ' + JSON.stringify({ red: d2.red, v: d2.values, h: d2.history, tag: d2.tag, undo: d2.undoDisabled }))
+    add('classic 无合法候选自动标红: c011a802 的 r8c8/r9c3 静息态自动红框+淡红底（纯红色，无「无候选」文字/徽标）；仅无合法可填数字的空格标红（合法但未标候选不误红）；派生视图不进快照/历史；清值/撤销动态更新', errs.length === 0, 'c011a802: 2 red cells r8c8/r9c3 (#dc2626 frame + rgba(220,38,38,.16) fill), no label/badge/text, 69 values/22 candidates intact, no toolbar needed; dynamic r1c9 red → clear r2c9 → red gone, history node 清除 r2c9 → Z recorded 撤销：清除 r2c9 → red + tag back, undo disabled', errs)
+  }
+
+  // ---- numeric keys inside every tool: each option button responds to 1–9 (order) / 0 (clear) ----
+  {
+    const errs = []
+    const numText = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const tb = fig ? fig.querySelector('[data-sb-toolbar]') : null;
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const opts = (sel) => tb ? Array.from(tb.querySelectorAll(sel)) : [];
+      const activeEl = fig ? fig.querySelector('[data-sb-tool][aria-pressed="true"]') : null;
+      return {
+        activeTab: activeEl ? attr(activeEl, 'data-sb-tool') : null,
+        tabs: fig ? Array.from(fig.querySelectorAll('[data-sb-tool]')).map((el) => attr(el, 'data-sb-tool')) : [],
+        color: Object.fromEntries(opts('[data-sb-option^="color:"]').map((el) => [attr(el, 'data-sb-option'), attr(el, 'aria-pressed')])),
+        candColorPressed: (() => { const el = tb ? tb.querySelector('[data-sb-option="candcolor:green"]') : null; return el ? attr(el, 'aria-pressed') : null })(),
+        candBoxes: fig ? Array.from(fig.querySelectorAll('[data-sb-cand-box]')).map((el) => attr(el, 'data-sb-cand-box') + ':' + attr(el, 'data-sb-cand-box-color')) : [],
+        linkKinds: tb ? Object.fromEntries(Array.from(tb.querySelectorAll('[data-sb-option^="linkkind:"]')).map((el) => [attr(el, 'data-sb-option'), attr(el, 'aria-pressed')])) : {},
+        linkHide: (() => { const el = tb ? tb.querySelector('[data-sb-option="link:hide"]') : null; return el ? { label: el.textContent.trim(), pressed: attr(el, 'aria-pressed') } : null })(),
+        links: fig ? fig.querySelectorAll('[data-sb-link]').length : 0,
+        twoActive: fig ? Array.from(fig.querySelectorAll('[data-sb-two-active="true"]')).map((el) => attr(el, 'data-sb-two-preset')) : [],
+        twoPressed: fig ? Array.from(fig.querySelectorAll('[data-sb-option^="two:pair:"]')).map((el) => attr(el, 'aria-pressed')) : [],
+        alsPressed: fig ? Object.fromEntries(Array.from(fig.querySelectorAll('[data-sb-option^="als:"]')).map((el) => [attr(el, 'data-sb-option'), attr(el, 'aria-pressed')])) : {},
+        alsHideLabel: (() => { const el = fig ? fig.querySelector('[data-sb-option="als:hide"]') : null; return el ? el.textContent.trim() : null })(),
+        groups: fig ? fig.querySelectorAll('[data-sb-als-group]').length : 0,
+        borders: fig ? fig.querySelectorAll('[data-sb-border]').length : 0,
+        edited: fig ? Boolean(fig.querySelector('[data-sb-edited]')) : false,
+        fb: fig && fig.querySelector('[data-sb-tag-feedback]') ? fig.querySelector('[data-sb-tag-feedback]').textContent : '',
+        hl3: (() => { const el = fig ? fig.querySelector('[data-sb-option="highlight:3"]') : null; return el ? attr(el, 'aria-pressed') : null })(),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(numText) + ', 760)')
+    await sleep2(240)
+    await clickCell('r4c8')
+    // 高亮 H: 3 toggles the digit-3 highlight like clicking option highlight:3
+    await pressKey('h')
+    await pressKey('3')
+    const hlOn = await probe()
+    await pressKey('3')
+    const hlOff = await probe()
+    classicAssert(errs, rendered && rendered.ok && hlOn.activeTab === 'highlight' && hlOn.hl3 === 'true' && hlOff.hl3 !== 'true', '高亮 H + 3: digit key toggles highlight:3 (same as clicking it), got ' + JSON.stringify({ on: hlOn && hlOn.hl3, off: hlOff && hlOff.hl3 }))
+    // 着色 E: 1..9 pick swatches (b..l), 0 = 无色
+    await pressKey('e')
+    await pressKey('1')
+    const c1 = await probe()
+    await pressKey('9')
+    const c9 = await probe()
+    await pressKey('0')
+    const c0 = await probe()
+    classicAssert(errs, c1.activeTab === 'color' && c1.color['color:b'] === 'true' && Object.entries(c1.color).filter(([k, v]) => k !== 'color:clear' && v === 'true').length === 1, '着色 E + 1: selects first swatch color:b, got ' + JSON.stringify(c1.color))
+    classicAssert(errs, c9.color['color:l'] === 'true' && c9.color['color:b'] !== 'true', '着色 E + 9: selects ninth swatch color:l, got ' + JSON.stringify(c9.color))
+    classicAssert(errs, Object.entries(c0.color).filter(([k, v]) => k !== 'color:clear' && v === 'true').length === 0, '着色 E + 0: 无色 clears the fill (no swatch pressed), got ' + JSON.stringify(c0.color))
+    // 候选色 K: 3 picks green brush, click r4c8:1 → green box; 0 clears candidate colours
+    await pressKey('k')
+    await pressKey('3')
+    const k3 = await probe()
+    await clickSel('[data-sb-candidate-hit="r4c8:1"]', 'figure')
+    const kBox = await probe()
+    await pressKey('0')
+    const k0 = await probe()
+    classicAssert(errs, k3.activeTab === 'candcolor' && k3.candColorPressed === 'true', '候选色 K + 3: selects green brush, got ' + JSON.stringify({ tab: k3.activeTab, green: k3.candColorPressed }))
+    classicAssert(errs, kBox.candBoxes.includes('r4c8:1:green'), '候选色 K: clicking r4c8:1 with green brush paints a green cand box, got ' + JSON.stringify(kBox.candBoxes))
+    classicAssert(errs, k0.candBoxes.length === 0 && /已清除 1 个候选色/.test(k0.fb || ''), '候选色 K + 0: 清除 removes the green cand colour, got ' + JSON.stringify({ boxes: k0.candBoxes, fb: k0.fb }))
+    // 链 L: 1/2/3 pick strong/weak/auto, 4 hide/show, 5 undo, 6 clear
+    await pressKey('l')
+    await pressKey('1')
+    const l1 = await probe()
+    await pressKey('2')
+    const l2 = await probe()
+    await pressKey('3')
+    const l3 = await probe()
+    classicAssert(errs, l1.activeTab === 'link' && l1.linkKinds['linkkind:strong'] === 'true' && l2.linkKinds['linkkind:weak'] === 'true' && l3.linkKinds['linkkind:auto'] === 'true', '链 L: 1/2/3 select 强链/弱链/自动, got ' + JSON.stringify({ l1: l1.linkKinds, l2: l2.linkKinds, l3: l3.linkKinds }))
+    await clickSel('[data-sb-candidate-hit="r4c8:1"]', 'figure')
+    await clickSel('[data-sb-candidate-hit="r4c8:8"]', 'figure')
+    const linkAdded = await probe()
+    await pressKey('4')
+    const linkHidden = await probe()
+    await pressKey('4')
+    const linkShown = await probe()
+    await pressKey('5')
+    const linkCleared = await probe()
+    await pressKey('6')
+    const linkUndo6 = await probe()
+    await pressKey('5')
+    const linkClearedAgain = await probe()
+    await pressKey('z')
+    const linkRestored = await probe()
+    await pressKey('5')
+    const linkCleared2 = await probe()
+    classicAssert(errs, linkAdded.links === 1 && linkHidden.links === 0 && linkHidden.linkHide.label === '显示' && linkHidden.linkHide.pressed === 'true' && linkShown.links === 1 && linkShown.linkHide.label === '隐藏', '链 L + 4: hides/shows the link (label 显示 pressed ↔ 隐藏), got ' + JSON.stringify({ added: linkAdded.links, hidden: linkHidden.links, label: linkHidden.linkHide, shown: linkShown.links }))
+    classicAssert(errs, linkCleared.links === 0 && /已清除全部链/.test(linkCleared.fb || '') && linkUndo6.links === 1 && /已撤销：清除全部链/.test(linkUndo6.fb || '') && linkClearedAgain.links === 0 && linkRestored.links === 1 && linkCleared2.links === 0, '链 L + 5 清除 clears all links; 数字键 6 = 链 撤销 restores the just-cleared link (records 撤销：清除全部链); 5 clears again; shared Z restores; 5 clears again, got ' + JSON.stringify({ cleared: linkCleared.links, undo6: linkUndo6.links, undo6fb: linkUndo6.fb, again: linkClearedAgain.links, restored: linkRestored.links, again2: linkCleared2.links }))
+    // 双色 T: 1/2/3 pick 蓝/橙, 绿/品红, 紫/黄
+    await pressKey('t')
+    await pressKey('1')
+    const t1 = await probe()
+    await pressKey('2')
+    const t2 = await probe()
+    await pressKey('3')
+    const t3 = await probe()
+    classicAssert(errs, t1.activeTab === 'two' && JSON.stringify(t1.twoActive) === JSON.stringify(['blue-orange']) && JSON.stringify(t2.twoActive) === JSON.stringify(['green-magenta']) && JSON.stringify(t3.twoActive) === JSON.stringify(['purple-yellow']), '双色 T: 1/2/3 select 蓝橙/绿品红/紫黄 pairs, got ' + JSON.stringify({ t1: t1.twoActive, t2: t2.twoActive, t3: t3.twoActive }))
+    // ALS A: 3 toggles B group, 1 hides/shows all, 9 clears only the ALS notation
+    await pressKey('a')
+    await pressKey('3')
+    const a3 = await probe()
+    await pressKey('3')
+    const a3b = await probe()
+    await pressKey('1')
+    const a1 = await probe()
+    await pressKey('1')
+    const a1b = await probe()
+    await pressKey('9')
+    await sleep2(140)
+    const a9 = await probe()
+    classicAssert(errs, a3.activeTab === 'als' && a3.alsPressed['als:B'] === 'false' && a3.groups === 10 && a3b.groups === 16, 'ALS A + 3: toggles B group (16 → 10 groups → 16), got ' + JSON.stringify({ a3: a3.groups, b: a3.alsPressed['als:B'], back: a3b.groups }))
+    classicAssert(errs, a1.groups === 0 && a1.alsHideLabel === '显示' && a1.alsPressed['als:hide'] === 'true' && a1b.groups === 16 && a1b.alsHideLabel === '隐藏', 'ALS A + 1: 隐藏/显示 all marks (0 groups, 显示 pressed → 16), got ' + JSON.stringify({ hidden: a1.groups, label: a1.alsHideLabel, shown: a1b.groups }))
+    classicAssert(errs, a9.groups === 0 && a9.tabs.includes('als') && a9.tabs.length === 8 && a9.activeTab === 'als' && a9.alsPressed['als:group:A'] !== undefined && a9.alsPressed['als:generate'] !== undefined && a9.edited === true, 'ALS A + 9: 清除 removes only ALS notation; classic stays on ALS as builder (8 tabs, 6 builder options), 已改 true, got ' + JSON.stringify({ groups: a9.groups, tabs: a9.tabs, active: a9.activeTab, opts: Object.keys(a9.alsPressed), edited: a9.edited }))
+    // 边界 R (MaEw): 1/2/3/4 toggle 上/右/下/左; 5 is ignored
+    const maewText = fs.readFileSync(path.join(PLUGIN_ROOT, 'examples', 'hint-H.json'), 'utf8')
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(maewText) + ', 760)')
+    await sleep2(260)
+    await clickCell('r5c5')
+    const bBase = await probe()
+    await pressKey('r')
+    await pressKey('1')
+    const b1 = await probe()
+    await pressKey('1')
+    const b1b = await probe()
+    await pressKey('2')
+    await pressKey('3')
+    await pressKey('4')
+    const b4 = await probe()
+    await pressKey('5')
+    const b5 = await probe()
+    classicAssert(errs, b1.activeTab === 'border' && b1.borders === bBase.borders + 1 && b1b.borders === bBase.borders, '边界 R + 1: toggles the up edge on/off, got ' + JSON.stringify({ base: bBase.borders, on: b1.borders, off: b1b.borders }))
+    classicAssert(errs, b4.borders === bBase.borders + 3 && b5.borders === b4.borders, '边界 R + 2/3/4: add right/down/left edges; 5 ignored, got ' + JSON.stringify({ four: b4.borders, five: b5.borders }))
+    add('classic 数字键工具响应: 高亮 H(1–9) / 着色 E(1–9, 0 无色) / 候选色 K(1–9, 0 清除) / 链 L(1–3 类型, 4 隐藏, 5 清除) / 双色 T(1–3 颜色对) / ALS A(1 隐藏 3 组 9 清除) / 边界 R(1–4 方向) 都按按钮顺序响应', errs.length === 0, 'highlight:3; color b/l/clear; K green box→clear; link 1/2/3 + hide + clear 5 + undo 6 + shared Z undo; two pair 1/2/3; ALS B off/on, hide/show, 9 clear→builder; border 1 toggles, 2/3/4 add, 5 ignored', errs)
+  }
+
+  // ---- 自动1 (auto single): quick toggle after 双值; fills cells with exactly 1 candidate, cascades; N key ----
+  {
+    const errs = []
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const tb = fig.querySelector('[data-sb-toolbar]');
+      const autoEl = fig.querySelector('[data-sb-autosingle-toggle]');
+      const keyEl = autoEl ? autoEl.querySelector('[data-sb-quick-key]') : null;
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      const cands = (cell) => [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => e.getAttribute('data-sb-candidate')).filter((x) => x.indexOf(cell + ':') === 0).map((x) => x.slice(cell.length + 1)).sort().join(',');
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const infoRow = tb ? (tb.querySelector('[data-sb-toolbar-info]') || tb.querySelector('[data-sb-tabs]')) : null;
+      return {
+        auto: autoEl ? { pressed: autoEl.getAttribute('aria-pressed'), state: autoEl.getAttribute('data-sb-autosingle'), key: keyEl ? keyEl.getAttribute('data-sb-quick-key') : null, shortcuts: autoEl.getAttribute('aria-keyshortcuts') } : null,
+        afterBi: Boolean(autoEl && fig.querySelector('[data-sb-bilocal-toggle]') && fig.querySelector('[data-sb-bilocal-toggle]').nextElementSibling === autoEl),
+        beforeMulti: Boolean(autoEl && fig.querySelector('[data-sb-multi-toggle]') && autoEl.nextElementSibling === fig.querySelector('[data-sb-multi-toggle]')),
+        r1c4: val('r1c4'), r2c5: val('r2c5'), r4c6: val('r4c6'),
+        r1c4c: cands('r1c4'), r2c5c: cands('r2c5'), r4c6c: cands('r4c6'),
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        fb: fb ? fb.textContent : '',
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r4c8')
+    await clickCell('r1c4')
+    const before = await probe()
+    classicAssert(errs, rendered && rendered.ok && before.r1c4c === '3,6' && before.auto && before.auto.state === 'false' && before.auto.pressed === 'false' && before.auto.key === 'N' && before.auto.shortcuts === 'N', '自动1 initial: r1c4 has 2 candidates, toggle off with N key badge; got ' + JSON.stringify({ c: before.r1c4c, auto: before.auto }))
+    classicAssert(errs, before.afterBi && before.beforeMulti, '自动1 sits immediately after 双值 and before 多选')
+    // leave r1c4 with a single candidate 6 while 自动1 is OFF → no fill
+    await pressKey('w'); await sleep2(120) // default 高亮 → 候选
+    await clickSel('[data-sb-option="candidate:3"]', 'figure')
+    await sleep2(200)
+    const oneCand = await probe()
+    classicAssert(errs, oneCand.r1c4c === '6' && oneCand.r1c4 === null && oneCand.auto.state === 'false', '自动1 off: a single-candidate cell is NOT auto-filled, got ' + JSON.stringify({ c: oneCand.r1c4c, v: oneCand.r1c4 }))
+    // N turns it on → fills r1c4=6 immediately
+    await pressKey('n')
+    await sleep2(360)
+    const on = await probe()
+    classicAssert(errs, on.auto.pressed === 'true' && on.auto.state === 'true' && on.r1c4 === '6' && on.r1c4c === '' && on.values === 31 && on.edited === true && /自动1 已开启/.test(on.fb) && /r1c4=6/.test(on.fb), '自动1 on (N): fills r1c4=6 at once, feedback names it; edited true, got ' + JSON.stringify({ auto: on.auto, r1c4: on.r1c4, c: on.r1c4c, v: on.values, fb: on.fb }))
+    // reactive: in 候选 mode, r2c5 [5,9] → remove 5 → single 9 → auto-fills 9 (and cascades)
+    await clickCell('r2c5')
+    await clickSel('[data-sb-option="candidate:5"]', 'figure')
+    await sleep2(420)
+    const reactive = await probe()
+    classicAssert(errs, reactive.r2c5 === '9' && reactive.r2c5c === '' && reactive.values > 31 && /自动1：填入/.test(reactive.fb) && /r2c5=9/.test(reactive.fb), '自动1 reactive: removing candidate 5 from r2c5 auto-fills r2c5=9 and cascades, got ' + JSON.stringify({ r2c5: reactive.r2c5, c: reactive.r2c5c, v: reactive.values, fb: reactive.fb }))
+    // N turns it OFF → a single candidate stays unfilled
+    await pressKey('n')
+    await sleep2(200)
+    const off = await probe()
+    await clickCell('r4c6')
+    await clickSel('[data-sb-option="candidate:1"]', 'figure')
+    await sleep2(260)
+    const offSingle = await probe()
+    classicAssert(errs, off.auto.pressed === 'false' && /已关闭自动1/.test(off.fb) && offSingle.r4c6 === null && offSingle.r4c6c === '7', '自动1 off (N): single-candidate r4c6 [7] is left alone, got ' + JSON.stringify({ auto: off.auto, r4c6: offSingle.r4c6, c: offSingle.r4c6c }))
+    // N on again → fills r4c6=7
+    await pressKey('n')
+    await sleep2(360)
+    const refill = await probe()
+    classicAssert(errs, refill.auto.pressed === 'true' && refill.r4c6 === '7' && refill.r4c6c === '' && /自动1 已开启：填入/.test(refill.fb) && /r4c6=7/.test(refill.fb), '自动1 on again: fills r4c6=7 (and any other singles that accumulated), got ' + JSON.stringify({ auto: refill.auto, r4c6: refill.r4c6, fb: refill.fb }))
+    // 重做 (two-step) turns 自动1 off and restarts the puzzle at 题目最初: only the
+    // 23 givens, 0 candidates (snapshot base values/candidates/ALS are discarded).
+    await clickSel('[data-sb-reset]', 'figure')
+    await clickSel('[data-sb-reset]', 'figure')
+    await sleep2(320)
+    let reset0 = await probe()
+    if (!reset0.auto) { await clickCell('r4c8'); await sleep2(180); reset0 = await probe() }
+    classicAssert(errs, reset0.auto && reset0.auto.state === 'false' && reset0.auto.pressed === 'false' && reset0.r1c4 === null && reset0.r1c4c === '' && reset0.r2c5 === null && reset0.r4c6 === null && reset0.values === 23 && reset0.edited === false && reset0.tag === '@Mefr#f66219f4' && /已重做：已恢复到题目最初盘面/.test(reset0.fb || ''), '重做 = 题目最初: 自动1 off, 23 givens only, 0 candidates (r1c4 candidates gone), edited false, bare tag @Mefr#f66219f4; got ' + JSON.stringify({ auto: reset0.auto, r1c4: [reset0.r1c4, reset0.r1c4c], v: reset0.values, edited: reset0.edited, tag: reset0.tag, fb: reset0.fb }))
+    add('classic 自动1: 双值旁「自动1」按钮(快捷键 N) — 单元格剩余候选恰 1 个就自动填入，连续推导；关掉不填；重做 = 题目最初（自动1 熄灭、只剩 23 给定/0 候选）；不动假设', errs.length === 0, 'toggle after 双值 before 多选 (N badge); off leaves single r1c4 [6]; N on → r1c4=6; remove cand 5 from r2c5 → auto r2c5=9 + cascade; N off leaves r4c6 [7]; N on → r4c6=7; reset → 23 givens, 0 candidates, off, @Mefr#f66219f4', errs)
+  }
+
+  // ---- 自动1 hidden singles: digits with only ONE legal marked position left in a box / row / column are filled too ----
+  {
+    const errs = []
+    const spec = {
+      id: 'Mefr', variant: 'classic', title: 'Mefr · 自动1 区块唯一位置', givens: {}, values: {},
+      candidates: {
+        r1c1: [8, 9], r1c2: [7, 8], r1c3: [7, 8],
+        r5c5: [1, 2], r5c8: [1, 2], r8c5: [1, 2], r8c8: [1, 2],
+      },
+    }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const autoEl = fig.querySelector('[data-sb-autosingle-toggle]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      return {
+        auto: autoEl ? { state: attr(autoEl, 'data-sb-autosingle'), pressed: attr(autoEl, 'aria-pressed') } : null,
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        candidates: svg.querySelectorAll('text[data-sb-candidate]').length,
+        red: svg.querySelectorAll('[data-sb-contradiction]').length,
+        v: { r1c1: val('r1c1'), r1c2: val('r1c2'), r1c3: val('r1c3'), r5c5: val('r5c5'), r5c8: val('r5c8'), r8c5: val('r8c5'), r8c8: val('r8c8'), r2c2: val('r2c2') },
+        bar: bar ? {
+          count: Number(attr(bar, 'data-sb-history-count')), current: Number(attr(bar, 'data-sb-history-current')),
+          labels: nodes.map((n) => attr(n, 'data-sb-history-label')),
+          currentLabel: (() => { const el = nodes.find((n) => attr(n, 'data-sb-history-current') === 'true'); return el ? attr(el, 'data-sb-history-label') : null })(),
+        } : null,
+        undoDisabled: (() => { const b = fig.querySelector('[data-sb-undo]'); return b ? b.disabled : null })(),
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        fb: fb ? fb.textContent : '',
+        overflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r1c1')
+    const before = await probe()
+    classicAssert(errs, rendered && rendered.ok && before.auto && before.auto.state === 'false' && before.values === 0 && before.candidates === 14 && before.bar === null && before.red === 0, 'hidden-single card: 7 cells × 2 candidate marks = 14 marks, no values, 自动1 off, no red; got ' + JSON.stringify({ v: before.values, c: before.candidates, auto: before.auto, bar: before.bar }))
+    // N turns auto1 on: row hidden r1c1=9, col hidden r1c2=7, box hidden r5c5=1 + naked cascade → 7 fills
+    await pressKey('n'); await sleep2(420)
+    const on = await probe()
+    classicAssert(errs, on.auto.state === 'true' && on.auto.pressed === 'true' && on.values === 7 && on.candidates === 0 && on.red === 0 && on.v.r1c1 === '9' && on.v.r1c2 === '7' && on.v.r1c3 === '8' && on.v.r5c5 === '1' && on.v.r5c8 === '2' && on.v.r8c5 === '2' && on.v.r8c8 === '1' && on.v.r2c2 === null && /自动1 已开启/.test(on.fb) && /r1c1=9/.test(on.fb) && /含 3 个区块唯一位置/.test(on.fb) && /同一宫\/行\/列只剩 1 格可填/.test(on.fb) && on.edited === true, '自动1 on: row-hidden r1c1=9, col-hidden r1c2=7, box-hidden r5c5=1 (+ naked r1c3=8/r5c8=2/r8c5=2/r8c8=1 = 7 fills), feedback notes 3 个区块唯一位置; got ' + JSON.stringify({ v: on.v, values: on.values, c: on.candidates, fb: on.fb }))
+    classicAssert(errs, on.bar && on.bar.count === 2 && on.bar.current === 1 && on.bar.labels.length === 2 && /^自动1：填入 r1c1=9、r1c2=7、r1c3=8、r5c5=1 等共 7 格（含 3 个区块唯一位置/.test(on.bar.currentLabel || '') && on.undoDisabled === false, 'the auto1 batch (naked + hidden) is ONE timeline node; label notes 区块唯一位置; got ' + JSON.stringify(on.bar))
+    // 撤销 (Z) = recorded undo: back to 14 candidates; auto1 stays on but does not immediately refill; undo node recorded
+    await pressKey('z'); await sleep2(360)
+    const undone = await probe()
+    classicAssert(errs, undone.values === 0 && undone.candidates === 14 && undone.red === 0 && undone.v.r1c1 === null && undone.auto.state === 'true' && undone.bar && undone.bar.count === 3 && undone.bar.current === 2 && undone.bar.labels.includes('撤销：自动1：填入 r1c1=9、r1c2=7、r1c3=8、r5c5=1 等共 7 格（含 3 个区块唯一位置：同一宫/行/列只剩 1 格可填）') && undone.undoDisabled === true && /已撤销：自动1：填入/.test(undone.fb), 'Z 撤销 records 撤销：自动1：填入…（含区块唯一位置）and restores 14 candidate marks; auto1 stays on without immediately refilling; undo disabled (back to start); got ' + JSON.stringify({ bar: undone.bar, v: undone.values, c: undone.candidates, undo: undone.undoDisabled, fb: undone.fb }))
+    classicAssert(errs, on.overflow === 0 && on.bodyOverflow === 0 && before.overflow === 0, 'hidden-single auto1 no overflow at 760')
+    add('classic 自动1 区块唯一位置: 除单候选格外，经典盘同一宫/行/列里某数字只剩 1 个合法候选位置（hidden single）也自动填入；先单候选后区块唯一（行→列→宫）；由当前候选标记计算，冲突旧候选不计入；撤销/关闭/重做行为不变', errs.length === 0, 'synthetic 7-cell board: row r1c1=9, col r1c2=7, box r5c5=1 hidden + r1c3=8/r5c8=2/r8c5=2/r8c8=1 naked = 7 fills in one history node; feedback/label 含 3 个区块唯一位置; Z records 撤销：自动1… and restores 14 candidates, undo disabled; no overflow', errs)
+  }
+
+  // ---- 自动1 merged into the triggering task: fill + auto1 cascade = ONE timeline node; one 撤销 undoes both ----
+  {
+    const errs = []
+    const spec = {
+      id: 'Mefr', variant: 'classic', title: 'Mefr · 自动1 并入任务', givens: {}, values: {},
+      candidates: { r1c1: [1, 2], r1c2: [1, 2], r2c1: [1, 2], r2c2: [1, 2] },
+    }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const autoEl = fig.querySelector('[data-sb-autosingle-toggle]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      return {
+        auto: autoEl ? { state: attr(autoEl, 'data-sb-autosingle'), pressed: attr(autoEl, 'aria-pressed') } : null,
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        candidates: svg.querySelectorAll('text[data-sb-candidate]').length,
+        red: svg.querySelectorAll('[data-sb-contradiction]').length,
+        v: { r1c1: val('r1c1'), r1c2: val('r1c2'), r2c1: val('r2c1'), r2c2: val('r2c2') },
+        bar: bar ? {
+          count: Number(attr(bar, 'data-sb-history-count')), steps: Number(attr(bar, 'data-sb-history-steps')), current: Number(attr(bar, 'data-sb-history-current')),
+          labels: nodes.map((n) => attr(n, 'data-sb-history-label')),
+          kinds: nodes.map((n) => attr(n, 'data-sb-history-kind')),
+          currentLabel: (() => { const el = nodes.find((n) => attr(n, 'data-sb-history-current') === 'true'); return el ? attr(el, 'data-sb-history-label') : null })(),
+        } : null,
+        undoDisabled: (() => { const b = fig.querySelector('[data-sb-undo]'); return b ? b.disabled : null })(),
+        fb: fb ? fb.textContent : '',
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r1c1')
+    await pressKey('n'); await sleep2(320)
+    const armed = await probe()
+    classicAssert(errs, rendered && rendered.ok && armed.auto && armed.auto.state === 'true' && armed.values === 0 && armed.candidates === 8 && armed.bar === null && /自动1 已开启：当前没有可自动填入的格/.test(armed.fb), 'auto1 on, no singles/hidden yet: nothing filled, 8 candidate marks, no history node; got ' + JSON.stringify({ auto: armed.auto, v: armed.values, c: armed.candidates, bar: armed.bar, fb: armed.fb }))
+    // manual fill r1c1=1 while auto1 is on → auto1 fills r1c2=2 as a CONSEQUENCE of the fill
+    await pressKey('q'); await pressKey('1'); await sleep2(420)
+    const merged = await probe()
+    classicAssert(errs, merged.auto.state === 'true' && merged.values === 2 && merged.candidates === 0 && merged.v.r1c1 === '1' && merged.v.r1c2 === '2' && merged.v.r2c1 === null && merged.v.r2c2 === null && merged.red === 0 && /自动1：填入 r1c2=2；已并入「填 r1c1=1」任务（撤销一次整步回退）/.test(merged.fb), 'fill r1c1=1 + auto1 r1c2=2: feedback says the auto1 batch is merged into the 填 r1c1=1 task; got ' + JSON.stringify({ v: merged.v, values: merged.values, c: merged.candidates, fb: merged.fb }))
+    classicAssert(errs, merged.bar && merged.bar.count === 2 && merged.bar.steps === 1 && merged.bar.current === 1 && JSON.stringify(merged.bar.labels) === JSON.stringify(['开始', '填 r1c1=1（自动1 1 格）']) && merged.bar.currentLabel === '填 r1c1=1（自动1 1 格）' && merged.undoDisabled === false, 'fill + auto1 = ONE timeline task/block: 填 r1c1=1（自动1 1 格）; no separate 自动1 node; got ' + JSON.stringify(merged.bar))
+    // one 撤销 undoes the entire task (fill + auto1) and records 撤销：填 r1c1=1（自动1 1 格）
+    await pressKey('z'); await sleep2(420)
+    const undone = await probe()
+    classicAssert(errs, undone.values === 0 && undone.candidates === 8 && undone.v.r1c1 === null && undone.v.r1c2 === null && undone.auto.state === 'true' && undone.red === 0 && undone.bar && undone.bar.count === 3 && undone.bar.current === 2 && JSON.stringify(undone.bar.labels) === JSON.stringify(['开始', '填 r1c1=1（自动1 1 格）', '撤销：填 r1c1=1（自动1 1 格）']) && undone.bar.currentLabel === '撤销：填 r1c1=1（自动1 1 格）' && undone.undoDisabled === true && /已撤销：填 r1c1=1（自动1 1 格）/.test(undone.fb) && /已记入时间轴/.test(undone.fb), 'ONE Z 撤销 undoes fill+auto1 together and records 撤销：填 r1c1=1（自动1 1 格）; 8 candidates restored, auto1 stays on without immediate refill, undo disabled (back to start); got ' + JSON.stringify({ bar: undone.bar, v: undone.v, c: undone.candidates, undo: undone.undoDisabled, fb: undone.fb }))
+    add('classic 自动1 并入触发任务: 自动1 因某次手动操作触发时，其结果并入该操作的同一时间轴节点（如 填 r1c1=1（自动1 1 格）），不再单独多一个「自动1」块；一次撤销回退整步（填 + 自动1）；显式按 N 开启触发的自动1 仍单独成节点（见区块唯一位置用例）；旧记录不改写', errs.length === 0, '2×2 [1,2] board: auto1 on → nothing filled; fill r1c1=1 → auto1 r1c2=2 merged into ONE node 填 r1c1=1（自动1 1 格） (count 2/steps 1); feedback 已并入；Z once → 撤销：填 r1c1=1（自动1 1 格）, 8 candidates restored, undo disabled; no separate 自动1 node', errs)
+  }
+
+  // ---- 双值/双色 reactivity: fills (填数) and assumption fills update white boxes + strong nets ----
+  {
+    const errs = []
+    const text = fs.readFileSync(path.join(PLUGIN_ROOT, 'test', 'fixtures', 'mefr-whites-twonets.json'), 'utf8')
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const bi = fig.querySelector('[data-sb-bilocal-toggle]');
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      return {
+        bilocal: bi ? { pressed: bi.getAttribute('aria-pressed'), auto: bi.getAttribute('data-sb-bilocal-auto') } : null,
+        blue: svg.querySelectorAll('text[data-sb-two-net="blue-orange"]').length,
+        green: svg.querySelectorAll('text[data-sb-two-net="green-magenta"]').length,
+        whiteBoxes: svg.querySelectorAll('[data-sb-bilocal-box]').length,
+        whiteGlyphs: svg.querySelectorAll('text[data-sb-bilocal]').length,
+        staleWhiteR1c3: Boolean(svg.querySelector('[data-sb-bilocal-box="r1c3:9"]')),
+        staleWhiteR4c2: Boolean(svg.querySelector('[data-sb-bilocal-box="r4c2:9"]')),
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        r4c3: val('r4c3'), r5c4: val('r5c4'),
+        tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        fb: fb ? fb.textContent : '',
+        activeTab: (fig.querySelector('[data-sb-tool][aria-pressed="true"]') || {}).getAttribute ? fig.querySelector('[data-sb-tool][aria-pressed="true"]').getAttribute('data-sb-tool') : null,
+        assumePressed: (fig.querySelector('[data-sb-assume-toggle]') || {}).getAttribute ? fig.querySelector('[data-sb-assume-toggle]').getAttribute('aria-pressed') : null,
+      };
+    })()`)
+    // A stored 双值 auto-follow '0' from an older card must NOT disable auto-follow on a
+    // board that already carries white boxes (board with whites counts as enabled).
+    await evalAsync(cdp, `(() => { try { localStorage.setItem('sudoku-board:bilocal-auto:v1', '0'); localStorage.setItem('sudoku-board:two-hidden:v1', '[]'); } catch (e) {} return true })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(360)
+    await clickCell('r4c3')
+    await sleep2(200)
+    const initial = await probe()
+    classicAssert(errs, rendered && rendered.ok && initial.bilocal && initial.bilocal.auto === 'true' && initial.bilocal.pressed === 'true' && initial.values === 30 && initial.blue === 36 && initial.green === 10 && initial.whiteBoxes > 0 && initial.staleWhiteR1c3 && initial.staleWhiteR4c2 && initial.tag === '@Mefr#dca55633', 'whites-bearing board enables 双值 auto even after stored 0: 30 values, blue 36/green 10, whites incl r1c3:9/r4c2:9, got ' + JSON.stringify(initial))
+    // 填数: fill r4c3=5 → candidates change → whites re-sync (stale r1c3:9/r4c2:9 removed) and 双色 nets recompute (blue 36→35, green 10→0)
+    await pressKey('q')
+    await pressKey('5')
+    await sleep2(480)
+    const afterFill = await probe()
+    classicAssert(errs, afterFill.r4c3 === '5' && afterFill.values === 31 && afterFill.bilocal.auto === 'true' && !afterFill.staleWhiteR1c3 && !afterFill.staleWhiteR4c2 && afterFill.blue === 35 && afterFill.green === 0, '填数 responds in 双值+双色: fill r4c3=5 → white boxes re-synced (no stale r1c3:9/r4c2:9), blue net 36→35, green 10→0; got ' + JSON.stringify({ r4c3: afterFill.r4c3, v: afterFill.values, auto: afterFill.bilocal && afterFill.bilocal.auto, stale: [afterFill.staleWhiteR1c3, afterFill.staleWhiteR4c2], nets: [afterFill.blue, afterFill.green] }))
+    // second 填数: fill r5c4=4 (the blue net start candidate) → blue net empties; shared Z undo restores it
+    await clickCell('r5c4')
+    await pressKey('q')
+    await pressKey('4')
+    await sleep2(480)
+    const second = await probe()
+    classicAssert(errs, second.r5c4 === '4' && second.values === 32 && second.blue === 0 && second.green === 0, 'second 填数 responds in 双色/双值: fill r5c4=4 removes the blue/orange start candidate → blue net 0, values 32, whites auto-synced; got ' + JSON.stringify({ r5c4: second.r5c4, v: second.values, nets: [second.blue, second.green], bilocal: second.bilocal }))
+    await clickSel('[data-sb-undo]', 'figure')
+    await sleep2(420)
+    const rolled = await probe()
+    classicAssert(errs, rolled.r5c4 === null && rolled.values === 31 && rolled.r4c3 === '5' && rolled.blue === 35 && rolled.green === 0 && rolled.bilocal && rolled.bilocal.auto === 'true' && rolled.bilocal.pressed === 'true', 'shared 撤销 restores the previous fill state (blue net 35 again, whites auto still on), got ' + JSON.stringify({ r5c4: rolled.r5c4, v: rolled.values, nets: [rolled.blue, rolled.green], bilocal: rolled.bilocal }))
+    add('classic 双值/双色 respond to 填数 (2 fills) + shared undo: 有白框的盘自动跟随(即使旧偏好 0)；填 r4c3=5 重算白框(去 stale r1c3:9/r4c2:9)+双色网(蓝36→35/绿10→0)；再填 r5c4=4 使蓝网 0；共享撤销恢复 35', errs.length === 0, 'auto-follow true despite stored 0; fill r4c3=5 → stale whites removed, blue 35, green 0; fill r5c4=4 → blue 0, values 32; shared undo → blue 35, values 31, auto whites still on', errs)
+  }
+
+  // ---- 全标候选: candidate tool's 全标 button fills EVERY empty cell's full legal candidates ----
+  {
+    const errs = []
+    const spec = { id: 'MfFill', variant: 'classic', title: '全标候选 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const cands = [...svg.querySelectorAll('[data-sb-candidate]')].map((el) => el.getAttribute('data-sb-candidate'));
+      const byCell = (cell) => cands.filter((id) => id.indexOf(cell + ':') === 0).map((id) => Number(id.split(':')[1])).sort((a, b) => a - b);
+      const bar = fig.querySelector('[data-sb-history]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const fresh = nodes.find((n) => n.getAttribute('data-sb-history-current') === 'true');
+      const fillBtn = fig.querySelector('[data-sb-option="candidate:fillAll"]');
+      const sel = fig.querySelector('[data-sb-selected]');
+      return {
+        optionKeys: [...fig.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')),
+        fillBtn: fillBtn ? { present: true, disabled: fillBtn.disabled, title: fillBtn.getAttribute('title') || '' } : null,
+        candCount: cands.length,
+        r1c2: byCell('r1c2'), r1c4: byCell('r1c4'), r2c1: byCell('r2c1'), r5c4: byCell('r5c4'),
+        filledCands: cands.filter((id) => /^r1c1:|^r2c2:|^r5c5:/.test(id)),
+        values: svg.querySelectorAll('text[data-sb-value]').length,
+        tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        fb: (fig.querySelector('[data-sb-tag-feedback]') || {}).textContent || '',
+        selectedAttr: sel ? sel.getAttribute('data-sb-selection') : null,
+        selectedText: sel ? sel.getAttribute('data-sb-selected') : null,
+        selectedCount: sel ? sel.getAttribute('data-sb-selected-count') : null,
+        bar: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), current: Number(bar.getAttribute('data-sb-history-current')), labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), currentLabel: fresh ? fresh.getAttribute('data-sb-history-label') : null } : null,
+        undoDisabled: (fig.querySelector('[data-sb-undo]') || {}).disabled,
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(240)
+    await clickCell('r1c2')
+    await pressKey('w'); await sleep2(120) // default 高亮 → 候选 for 全标
+    const before = await probe()
+    const baseTag = before.tag
+    classicAssert(errs, rendered && rendered.ok && before.optionKeys.length === 12 && before.optionKeys[9] === 'candidate:fillAll' && before.optionKeys[10] === 'candidate:clear' && before.optionKeys[11] === 'candidate:deleteOnly' && before.fillBtn && before.fillBtn.present && before.fillBtn.disabled === false && /全标候选/.test(before.fillBtn.title) && before.candCount === 0, '候选 tab shows 全标 between 1–9 and 清空 (+ 只删 toggle); enabled on an empty board; got ' + JSON.stringify({ opts: before.optionKeys, btn: before.fillBtn, c: before.candCount }))
+    await clickSel('[data-sb-option="candidate:fillAll"]', 'figure')
+    await sleep2(360)
+    const filled = await probe()
+    classicAssert(errs, filled.candCount === 644 && JSON.stringify(filled.r1c2) === JSON.stringify([1, 2, 4, 6, 7, 8, 9]) && JSON.stringify(filled.r1c4) === JSON.stringify([1, 2, 3, 4, 6, 7, 8, 9]) && JSON.stringify(filled.r2c1) === JSON.stringify([1, 2, 4, 6, 7, 8, 9]) && JSON.stringify(filled.r5c4) === JSON.stringify([1, 2, 3, 4, 5, 6, 8, 9]), '全标 fills all 644 legal candidates (78 empty cells): excludes row/col/box placed digits (r1c2 no 5/3; r5c4 no 7); got ' + JSON.stringify({ n: filled.candCount, r1c2: filled.r1c2, r1c4: filled.r1c4, r2c1: filled.r2c1, r5c4: filled.r5c4 }))
+    classicAssert(errs, filled.filledCands.length === 0 && filled.values === 3, 'filled/given cells get no candidates; 3 givens unchanged, got ' + JSON.stringify({ bad: filled.filledCands, v: filled.values }))
+    classicAssert(errs, filled.edited === true && filled.tag && filled.tag !== baseTag && /已全标候选：78 格 \/ 644 个候选（已排除同行\/列\/宫已填数字；覆盖原有候选）/.test(filled.fb) && filled.bar && filled.bar.count === 2 && filled.bar.current === 1 && filled.bar.labels[1] === '全标候选' && filled.bar.currentLabel === '全标候选' && filled.undoDisabled === false, '全标候选 is one history node: 78 格 / 644 候选; feedback/tag/edited; got ' + JSON.stringify({ fb: filled.fb, bar: filled.bar, edited: filled.edited, tag: filled.tag }))
+    await pressKey('z')
+    await sleep2(360)
+    const undone = await probe()
+    classicAssert(errs, undone.candCount === 0 && undone.values === 3 && undone.edited === false && undone.bar && undone.bar.count === 3 && undone.bar.current === 2 && JSON.stringify(undone.bar.labels) === JSON.stringify(['开始', '全标候选', '撤销：全标候选']) && undone.bar.currentLabel === '撤销：全标候选' && /已撤销：全标候选/.test(undone.fb) && undone.tag === baseTag, 'shared Z undo restores zero candidates + original tag, records 撤销：全标候选; got ' + JSON.stringify({ c: undone.candCount, bar: undone.bar, fb: undone.fb, tag: undone.tag }))
+    add('classic 候选「全标」: 候选页签 1–9 与 清空 之间是「全标」— 给每个空格填上全部合法候选（经典盘排除同行/列/宫已填数字；覆盖旧候选）；78 空格 / 644 候选；一个时间轴节点「全标候选」，共享撤销恢复', errs.length === 0, '12 options (1–9, 全标, 清空, 只删); givens {r1c1:5,r2c2:3,r5c5:7}; click 全标 → 644 candidates/78 cells; r1c2 [1,2,4,6,7,8,9] (no 5/3), r1c4 8 cands, r5c4 no 7; filled cells none; feedback; history 全标候选; Z → 0 candidates, 撤销：全标候选, original tag', errs)
+  }
+
+  // ---- 候选「只删」开关: 1–9 only delete existing candidates; no add / no fill conversion ----
+  {
+    const errs = []
+    const deleteSpec = {
+      id: 'MfDel', variant: 'classic', title: '只删候选 test',
+      givens: { r1c1: 5, r2c2: 3, r5c5: 7 },
+      candidates: { r1c2: [1, 2, 4, 8], r1c3: [2, 4, 6], r2c1: [4, 6, 8], r2c3: [1, 4, 6] },
+    }
+    const deleteText = JSON.stringify(deleteSpec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const tb = fig.querySelector('[data-sb-toolbar]');
+      const cands = (cell) => [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => e.getAttribute('data-sb-candidate')).filter((x) => x.indexOf(cell + ':') === 0).map((x) => Number(x.split(':')[1])).sort((a, b) => a - b);
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null; };
+      const btn = (k) => tb ? tb.querySelector('[data-sb-option="' + k + '"]') : null;
+      const bar = fig.querySelector('[data-sb-history]');
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const fresh = nodes.find((n) => n.getAttribute('data-sb-history-current') === 'true');
+      const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const note = fig.querySelector('[data-sb-toolbar-note]');
+      const active = tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null;
+      return {
+        tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        active: active ? active.getAttribute('data-sb-tool') : null,
+        optionKeys: tb ? [...tb.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')) : [],
+        toggle: btn('candidate:deleteOnly') ? { pressed: btn('candidate:deleteOnly').getAttribute('aria-pressed'), attr: btn('candidate:deleteOnly').getAttribute('data-sb-candidate-delete-only'), text: btn('candidate:deleteOnly').textContent, title: btn('candidate:deleteOnly').getAttribute('title') } : null,
+        title2: btn('candidate:2') ? btn('candidate:2').getAttribute('title') : null,
+        d2: btn('candidate:2') ? btn('candidate:2').disabled : null,
+        clear: btn('candidate:clear') ? { disabled: btn('candidate:clear').disabled, title: btn('candidate:clear').getAttribute('title') } : null,
+        fillAll: btn('candidate:fillAll') ? btn('candidate:fillAll').disabled : null,
+        r1c2: cands('r1c2'), r1c3: cands('r1c3'), r2c1: cands('r2c1'), r3c3: cands('r3c3'), val33: val('r3c3'),
+        selection: [...fig.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')),
+        bar: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), current: Number(bar.getAttribute('data-sb-history-current')), labels: nodes.map((n) => n.getAttribute('data-sb-history-label')), currentLabel: fresh ? fresh.getAttribute('data-sb-history-label') : null } : null,
+        fb: fb ? fb.textContent : '',
+        note: note ? note.textContent : '',
+        noteCount: fig.querySelectorAll('[data-sb-toolbar-note]').length,
+        hlValues: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(),
+        pressed: tb ? [...tb.querySelectorAll('[data-sb-option][aria-pressed="true"]')].map((el) => el.getAttribute('data-sb-option')) : [],
+        storage: (() => { try { return window.localStorage.getItem('sudoku-board:candidate-delete-only:v1'); } catch { return null; } })(),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(deleteText) + ', 760)')
+    await sleep2(240)
+    await clickCell('r1c2')
+    await pressKey('w'); await sleep2(140)
+    const s0 = await probe()
+    classicAssert(errs, rendered && rendered.ok && s0.active === 'candidate', '只删 test card renders; W switches to candidate, got ' + JSON.stringify(s0 && { active: s0.active }))
+    classicAssert(errs, s0 && JSON.stringify(s0.optionKeys) === JSON.stringify(['candidate:1', 'candidate:2', 'candidate:3', 'candidate:4', 'candidate:5', 'candidate:6', 'candidate:7', 'candidate:8', 'candidate:9', 'candidate:fillAll', 'candidate:clear', 'candidate:deleteOnly']) && s0.toggle && s0.toggle.pressed === 'false' && s0.toggle.attr === 'false' && s0.toggle.text === '只删' && /只删候选/.test(s0.toggle.title || ''), '候选 options include the 只删 switch (12 options; unpressed by default), got ' + JSON.stringify(s0 && { opts: s0.optionKeys, toggle: s0.toggle }))
+    classicAssert(errs, s0 && s0.storage !== '1' && s0.noteCount === 0 && /切换候选 2/.test(s0.title2 || ''), '只删 off by default: no delete-only note row; digit title says 切换候选; got ' + JSON.stringify(s0 && { storage: s0.storage, noteCount: s0.noteCount, title2: s0.title2 }))
+    const baseTag = s0.tag
+    const baseR1c2 = JSON.stringify(s0.r1c2)
+
+    // turn 只删 ON: preference saved; note explains; board/tag unchanged
+    await clickSel('[data-sb-option="candidate:deleteOnly"]', 'figure'); await sleep2(180)
+    const on = await probe()
+    classicAssert(errs, on && on.toggle.pressed === 'true' && on.toggle.attr === 'true' && on.storage === '1' && /只删候选已开启/.test(on.fb || '') && /只删候选已开启/.test(on.note || '') && on.noteCount >= 1 && on.tag === baseTag && JSON.stringify(on.r1c2) === baseR1c2, 'turning 只删 ON: pressed/storage=1, feedback + note explain, board/tag unchanged; got ' + JSON.stringify(on && { toggle: on.toggle, storage: on.storage, fb: on.fb, note: on.note, tag: on.tag }))
+    classicAssert(errs, on && /只删候选 2/.test(on.title2 || '') && on.clear && /清空只清/.test(on.clear.title || '') && /不动填数/.test(on.clear.title || ''), '只删 on: digit/清空 titles explain delete-only, got ' + JSON.stringify(on && { title2: on.title2, clear: on.clear }))
+
+    // absent candidate (click 9 + key 9): no add, no history node, no tag change
+    await clickSel('[data-sb-option="candidate:9"]', 'figure'); await sleep2(160)
+    await pressKey('9'); await sleep2(140)
+    const noop = await probe()
+    classicAssert(errs, noop && noop.tag === baseTag && noop.edited === false && JSON.stringify(noop.r1c2) === baseR1c2 && noop.bar === null, '只删: clicking/keying an absent candidate (9) is a no-op — no +9, no tag/history change; got ' + JSON.stringify(noop && { tag: noop.tag, r1c2: noop.r1c2, bar: noop.bar, edited: noop.edited }))
+
+    // delete existing candidate 2: one node `候选 −2 r1c2`
+    await clickSel('[data-sb-option="candidate:2"]', 'figure'); await sleep2(220)
+    const del = await probe()
+    classicAssert(errs, del && JSON.stringify(del.r1c2) === JSON.stringify([1, 4, 8]) && del.tag !== baseTag && del.edited === true && del.bar && del.bar.count === 2 && del.bar.current === 1 && del.bar.currentLabel === '候选 −2 r1c2' && JSON.stringify(del.bar.labels) === JSON.stringify(['开始', '候选 −2 r1c2']), '只删: existing 2 is removed → r1c2 [1,4,8], history node 候选 −2 r1c2; got ' + JSON.stringify(del && { r1c2: del.r1c2, bar: del.bar, tag: del.tag }))
+
+    // multi-select: r1c2 [1,4,8] + r1c3 [2,4,6] + r2c1 [4,6,8]; delete 4 from all 3
+    await clickSel('[data-sb-multi-toggle]', 'figure'); await sleep2(110)
+    await clickCell('r1c3'); await clickCell('r2c1'); await sleep2(150)
+    const multi = await probe()
+    classicAssert(errs, multi && multi.selection.length === 3 && JSON.stringify(multi.selection) === JSON.stringify(['r1c2', 'r1c3', 'r2c1']), '只删 multi: 3 cells selected, got ' + JSON.stringify(multi && multi.selection))
+    await clickSel('[data-sb-option="candidate:4"]', 'figure'); await sleep2(240)
+    const m4 = await probe()
+    classicAssert(errs, m4 && JSON.stringify(m4.r1c2) === JSON.stringify([1, 8]) && JSON.stringify(m4.r1c3) === JSON.stringify([2, 6]) && JSON.stringify(m4.r2c1) === JSON.stringify([6, 8]) && m4.bar && m4.bar.currentLabel === '候选 −4 多格×3', '只删 multi: 4 removed from all 3 cells → 候选 −4 多格×3, got ' + JSON.stringify(m4 && { r1c2: m4.r1c2, r1c3: m4.r1c3, r2c1: m4.r2c1, bar: m4.bar }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-cand-deleteonly-760.png')))
+
+    // partial hit: deselect r1c3 → r1c2 [1,8] + r2c1 [6,8]; delete 1 → only r1c2 changed; label counts actual hit (1) not selection size (2)
+    await clickCell('r1c3'); await sleep2(140)
+    const sel2 = await probe()
+    classicAssert(errs, sel2 && sel2.selection.length === 2 && JSON.stringify(sel2.selection) === JSON.stringify(['r1c2', 'r2c1']), '只删 multi: deselect r1c3 → selection r1c2+r2c1, got ' + JSON.stringify(sel2 && sel2.selection))
+    await clickSel('[data-sb-option="candidate:1"]', 'figure'); await sleep2(220)
+    const m1 = await probe()
+    classicAssert(errs, m1 && JSON.stringify(m1.r1c2) === JSON.stringify([8]) && JSON.stringify(m1.r2c1) === JSON.stringify([6, 8]) && m1.bar && m1.bar.currentLabel === '候选 −1 r1c2', '只删 multi: partial hit removes only where present; label counts actual changed cells → 候选 −1 r1c2 (not 多格×2), got ' + JSON.stringify(m1 && { r1c2: m1.r1c2, r2c1: m1.r2c1, bar: m1.bar }))
+
+    // Escape clears selection/multi (keeps highlight); fill r3c3=6; back to 候选 with delete-only:
+    // filled-only selection disables digit buttons + 清空; key 0 must NOT clear the fill.
+    await pressKey('Escape'); await sleep2(140)
+    const esc = await probe()
+    classicAssert(errs, esc && esc.selection.length === 0 && esc.active === 'candidate', '只删: Escape clears selection/multi, stays in candidate mode, got ' + JSON.stringify(esc && { sel: esc.selection, active: esc.active }))
+    await pressKey('q'); await sleep2(110)
+    await clickCell('r3c3'); await pressKey('6'); await sleep2(240)
+    const filled = await probe()
+    classicAssert(errs, filled && filled.val33 === '6', '只删: fill r3c3=6 in 填数 before testing filled-cell candidate behaviour, got ' + JSON.stringify(filled && { val33: filled.val33 }))
+    const tagAfterFill = filled.tag
+    await pressKey('w'); await sleep2(160)
+    const candFilled = await probe()
+    classicAssert(errs, candFilled && candFilled.active === 'candidate' && candFilled.d2 === true && candFilled.clear && candFilled.clear.disabled === true && candFilled.fillAll === false && candFilled.toggle && candFilled.toggle.pressed === 'true' && candFilled.val33 === '6', '只删 + filled-only selection: candidate digits and 清空 disabled (no fill conversion); 全标 + 只删 remain usable; value r3c3=6 kept; got ' + JSON.stringify(candFilled && { d2: candFilled.d2, clear: candFilled.clear, fillAll: candFilled.fillAll, toggle: candFilled.toggle, val33: candFilled.val33 }))
+    await pressKey('0'); await sleep2(160)
+    const zero = await probe()
+    classicAssert(errs, zero && zero.val33 === '6' && zero.tag === tagAfterFill && JSON.stringify(zero.r3c3) === '[]', '只删 + key 0 on filled cell: fill r3c3=6 NOT cleared, no candidate written, tag unchanged; got ' + JSON.stringify(zero && { val33: zero.val33, tag: zero.tag, r3c3: zero.r3c3 }))
+
+    // no-selection digits still toggle the shared highlight (5 → r1c1=5) and never edit candidates
+    await pressKey('Escape'); await sleep2(130)
+    const beforeHl = await probe()
+    await pressKey('5'); await sleep2(180)
+    const hl = await probe()
+    classicAssert(errs, hl && hl.selection.length === 0 && hl.pressed.includes('candidate:5') && JSON.stringify(hl.hlValues) === JSON.stringify(['r1c1']) && hl.val33 === '6' && hl.tag === tagAfterFill, '只删 + no selection: key 5 still toggles highlight (r1c1=5) without editing candidates; got ' + JSON.stringify(hl && { pressed: hl.pressed, hl: hl.hlValues, tag: hl.tag }))
+    await pressKey('5'); await sleep2(120)
+
+    // turn 只删 OFF: storage=0, note row gone; absent 9 now ADDS a candidate (normal toggle semantics)
+    await clickCell('r1c2'); await sleep2(130)
+    await clickSel('[data-sb-option="candidate:deleteOnly"]', 'figure'); await sleep2(180)
+    const off = await probe()
+    classicAssert(errs, off && off.toggle.pressed === 'false' && off.toggle.attr === 'false' && off.storage === '0' && off.noteCount === 0 && off.active === 'candidate', '只删 OFF: toggle unpressed, storage=0, note row removed; got ' + JSON.stringify(off && { toggle: off.toggle, storage: off.storage, noteCount: off.noteCount }))
+    await clickSel('[data-sb-option="candidate:9"]', 'figure'); await sleep2(220)
+    const added = await probe()
+    classicAssert(errs, added && JSON.stringify(added.r1c2) === JSON.stringify([8, 9]) && added.bar && added.bar.currentLabel === '候选 +9 r1c2', '只删 OFF: clicking absent 9 toggles it ON (normal candidate mode) → r1c2 [8,9], node 候选 +9 r1c2; got ' + JSON.stringify(added && { r1c2: added.r1c2, bar: added.bar }))
+    add('classic 候选「只删」开关: 候选页签内新增 只删 开关（12 选项；localStorage 记住）— 开启后选格时 1–9 只删除已有候选（不新增；无此候选时无操作/无历史节点）；多选只删命中的格并据实记「候选 −d 格/多格×N」；已填格不转换/不清值（候选键与清空禁用，0 也不清填数）；全标仍可补全；未选格时数字键仍是高亮；关闭后恢复可加可删', errs.length === 0, '12 options; toggle persisted; absent 9 no-op; −2 r1c2; multi −4 多格×3; partial −1 r1c2; filled r3c3=6 kept (digits/清空 disabled, key 0 no-op); no-selection 5 highlights r1c1; off → +9 r1c2; storage 1→0', errs)
+  }
+
+  // ---- 多选 is persistent state: draft/ui restore after refresh, survives outside click + tag click, carried in snapshots ----
+  {
+    const errs = []
+    const spec = { id: 'MfSel', variant: 'classic', title: '多选持久化 test', givens: { r1c1: 5, r2c2: 3 } }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const sel = fig.querySelector('[data-sb-selected]');
+      const multi = fig.querySelector('[data-sb-multi-toggle]');
+      const bar = fig.querySelector('[data-sb-history]');
+      const drafts = Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit:v1:') === 0).map((k) => ({ key: k, value: JSON.parse(localStorage.getItem(k)) }));
+      // P1.2: selection + 多选 persist in a separate small UI key (edit-ui:v1: prefix) so pure
+      // selection clicks never rewrite the full editor/timeline draft.
+      const uiKeys = Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).map((k) => JSON.parse(localStorage.getItem(k) || 'null')).filter(Boolean);
+      const uiDraft = uiKeys.length ? { selection: uiKeys[0].selection, multi: uiKeys[0].multi } : null;
+      const snaps = (window.__snapshots || []).map((entry) => ({ purpose: entry.purpose, selection: entry.snapshot && entry.snapshot.selection, multi: entry.snapshot && entry.snapshot.multi, stateId: entry.stateId, tag: entry.snapshot && entry.snapshot.tag }));
+      const tags = (window.__insertedTags || []).map((entry) => ({ ref: entry.ref, cells: entry.cells, stateId: entry.stateId, purpose: entry.purpose }));
+      return {
+        cells: [...fig.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort(),
+        selectedText: sel ? sel.textContent : null,
+        selectedMulti: sel ? sel.getAttribute('data-sb-multi-selection') : null,
+        multiPressed: multi ? multi.getAttribute('aria-pressed') : null,
+        figureMulti: fig.getAttribute('data-sb-multi-selection'),
+        toolbar: fig.querySelectorAll('[data-sb-toolbar]').length,
+        tag: fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')),
+        fb: (fig.querySelector('[data-sb-tag-feedback]') || {}).textContent || '',
+        draftKeys: drafts.map((d) => d.key),
+        uiKeys: uiKeys.length,
+        draftUi: uiDraft || (drafts.length && drafts[0].value ? drafts[0].value.ui || null : null),
+        snaps, tags,
+        history: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), labels: [...bar.querySelectorAll('[data-sb-history-node]')].map((n) => n.getAttribute('data-sb-history-label')) } : null,
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(240)
+    const baseTag = (await probe()).tag
+    await clickCell('r1c2')
+    await clickSel('[data-sb-multi-toggle]', 'figure')
+    await sleep2(140)
+    await clickCell('r1c3')
+    await clickCell('r1c4')
+    await sleep2(280)
+    const selected = await probe()
+    classicAssert(errs, rendered && rendered.ok && JSON.stringify(selected.cells) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && selected.multiPressed === 'true' && selected.figureMulti === 'true' && selected.selectedMulti === 'true' && selected.toolbar === 1 && selected.tag === baseTag && selected.edited === false, '多选 on + tap r1c3/r1c4 after r1c2 → 3 marked cells, multi on, tag/edited unchanged; got ' + JSON.stringify({ cells: selected.cells, multi: [selected.multiPressed, selected.figureMulti, selected.selectedMulti], toolbar: selected.toolbar, tag: selected.tag, edited: selected.edited }))
+    classicAssert(errs, selected.draftUi && JSON.stringify(selected.draftUi.selection) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && selected.draftUi.multi === true, 'draft persists the multi-selection state {selection, multi:true}; got ' + JSON.stringify({ ui: selected.draftUi, keys: selected.draftKeys }))
+    // Refresh (same card + session, localStorage kept): selection + 多选 mode come back from the draft.
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
+    await sleep2(360)
+    const reloaded = await probe()
+    classicAssert(errs, JSON.stringify(reloaded.cells) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && reloaded.multiPressed === 'true' && reloaded.figureMulti === 'true' && reloaded.selectedText && reloaded.selectedText.indexOf('已选 3 格') >= 0 && reloaded.toolbar === 1 && reloaded.tag === baseTag && reloaded.edited === false, 'after refresh: 多选 mode + 3 marked cells restored from the persistent state (toolbar sticky, tag unchanged); got ' + JSON.stringify({ cells: reloaded.cells, multi: [reloaded.multiPressed, reloaded.figureMulti], text: reloaded.selectedText, toolbar: reloaded.toolbar, tag: reloaded.tag }))
+    // Outside pointerdown keeps multi + selection (persistent state, not one-shot).
+    await evalAsync(cdp, `(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 201, pointerType: 'mouse', button: 0 })); return true })()`)
+    await sleep2(200)
+    const afterOutside = await probe()
+    classicAssert(errs, JSON.stringify(afterOutside.cells) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && afterOutside.multiPressed === 'true' && afterOutside.toolbar === 1 && afterOutside.draftUi && afterOutside.draftUi.multi === true, 'outside click keeps the 3-cell multi-selection + 多选 mode + toolbar; got ' + JSON.stringify({ cells: afterOutside.cells, multi: afterOutside.multiPressed, toolbar: afterOutside.toolbar, draftUi: afterOutside.draftUi }))
+    // Tag click: tag carries the cells, snapshot stores selection + multi, and the marks stay after tagging.
+    await evalAsync(cdp, `(() => { const b = document.querySelector('.chat figure [data-sb-tag-action="record"]'); if (b) b.click(); return Boolean(b) })()`)
+    await sleep2(460)
+    const tagged = await probe()
+    const taggedSnap = tagged.snaps[0] || null
+    const taggedTag = tagged.tags[0] || null
+    classicAssert(errs, taggedTag && taggedTag.ref === baseTag + ':record[r1c2,r1c3,r1c4]' && JSON.stringify(taggedTag.cells) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']), 'tag-with-cells carries the persistent 多选 cells, e.g. @MfSel#…:record[r1c2,r1c3,r1c4]; got ' + JSON.stringify(taggedTag))
+    classicAssert(errs, taggedSnap && taggedSnap.purpose === 'record' && taggedSnap.tag === baseTag && JSON.stringify(taggedSnap.selection) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && taggedSnap.multi === true, 'record snapshot persists selection [r1c2,r1c3,r1c4] + multi:true (stateId unchanged); got ' + JSON.stringify(taggedSnap))
+    classicAssert(errs, JSON.stringify(tagged.cells) === JSON.stringify(['r1c2', 'r1c3', 'r1c4']) && tagged.multiPressed === 'true' && tagged.draftUi && tagged.draftUi.multi === true, 'selection + 多选 mode survive clicking the tag button; got ' + JSON.stringify({ cells: tagged.cells, multi: tagged.multiPressed, draftUi: tagged.draftUi }))
+    // Escape is the explicit exit: clears selection + 多选 mode and removes the persisted ui state.
+    await pressKey('Escape')
+    await sleep2(320)
+    const cleared = await probe()
+    classicAssert(errs, cleared.cells.length === 0 && (cleared.multiPressed === null || cleared.multiPressed === 'false') && cleared.figureMulti === 'false' && cleared.toolbar === 0 && cleared.tag === baseTag && cleared.edited === false && cleared.draftKeys.length === 0 && cleared.uiKeys === 0 && cleared.draftUi === null, 'Escape clears selection + 多选 and the transient draft (no edits → draft + UI key removed); got ' + JSON.stringify({ cells: cleared.cells, multi: [cleared.multiPressed, cleared.figureMulti], toolbar: cleared.toolbar, draftKeys: cleared.draftKeys, uiKeys: cleared.uiKeys, draftUi: cleared.draftUi }))
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
+    await sleep2(320)
+    const afterClearReload = await probe()
+    classicAssert(errs, afterClearReload.cells.length === 0 && (afterClearReload.multiPressed === null || afterClearReload.multiPressed === 'false') && afterClearReload.toolbar === 0 && afterClearReload.draftUi === null, 'after Escape + refresh: no selection / no 多选 mode / no draft ui resurrected; got ' + JSON.stringify({ cells: afterClearReload.cells, multi: afterClearReload.multiPressed, toolbar: afterClearReload.toolbar, draftUi: afterClearReload.draftUi }))
+    // A plain single-cell click (多选 off) is transient: it is not persisted to the draft/snapshot state.
+    await clickCell('r1c2')
+    await sleep2(220)
+    const plainSingle = await probe()
+    classicAssert(errs, JSON.stringify(plainSingle.cells) === JSON.stringify(['r1c2']) && plainSingle.multiPressed === 'false' && plainSingle.draftUi === null, 'plain single click (多选 off) stays transient (no persisted ui); got ' + JSON.stringify({ cells: plainSingle.cells, multi: plainSingle.multiPressed, draftUi: plainSingle.draftUi, draftKeys: plainSingle.draftKeys }))
+    add('classic 多选持久化 state: 多选 + 选中格子是持久化状态（非一次性）— 草稿保存 {selection, multi}，刷新后恢复 3 格+多选+工具条；点卡片外保持；点 记录 后 tag 带格子、快照写 selection+multi、选区不消失；Escape 才清并移除草稿；普通单选不持久化', errs.length === 0, '3 cells r1c2/r1c3/r1c4; draft ui selection+multi; refresh keepStorage restores; outside click keeps; record tag [r1c2,r1c3,r1c4], snapshot selection+multi:true, selection survives; Escape clears + removes draft; refresh empty; plain single click not persisted', errs)
+  }
+
+  // ---- Ctrl pure selection + highlight switch cancels multi-select boxes ----
+  {
+    const errs = []
+    const spec = { id: 'MfRule', variant: 'classic', title: '多选规则 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure');
+      const svg = fig.querySelector('svg[data-sb-svg]');
+      const sel = fig.querySelector('[data-sb-selected]');
+      const b = fig.querySelector('[data-sb-multi-toggle]');
+      const hp = fig.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]');
+      const t = svg.querySelector('text[data-sb-value="r2c1"]');
+      return {
+        cells: [...fig.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+        multiPressed: b ? b.getAttribute('aria-pressed') : null,
+        figureMulti: fig.getAttribute('data-sb-multi-selection'),
+        selectedMulti: sel ? sel.getAttribute('data-sb-multi-selection') : null,
+        selectedText: sel ? sel.textContent : null,
+        hlPressed: hp ? hp.getAttribute('data-sb-option') : null,
+        hlValues: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(),
+        hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length,
+        r2c1: t ? t.textContent : null,
+        toolbar: fig.querySelectorAll('[data-sb-toolbar]').length,
+      };
+    })()`)
+    const ctrlClick = async (cell) => {
+      await evalAsync(cdp, `(() => {
+        const el = document.querySelector('.chat figure [data-cell="' + ${JSON.stringify(cell)} + '"]');
+        if (!el) return false;
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true }));
+        return true;
+      })()`)
+      await sleep2(130)
+    }
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(240)
+    await clickCell('r1c2')
+    const start = await probe()
+    // Ctrl+click filled givens: adds/toggles selection, keeps 多选 OFF and 高亮 unchanged (0)
+    await ctrlClick('r1c1')
+    const ctrlFilled = await probe()
+    await ctrlClick('r5c5')
+    const ctrlTwo = await probe()
+    await ctrlClick('r1c3')
+    const ctrlFour = await probe()
+    classicAssert(errs, rendered && rendered.ok && JSON.stringify(start.cells) === JSON.stringify(['r1c2']) && start.multiPressed === 'false' && start.hlPressed === null && start.hlValues.length === 0, 'start: single r1c2, 多选 off, highlight 0; got ' + JSON.stringify(start))
+    classicAssert(errs, JSON.stringify(ctrlFilled.cells) === JSON.stringify(['r1c1', 'r1c2']) && ctrlFilled.multiPressed === 'false' && ctrlFilled.figureMulti === 'false' && ctrlFilled.hlPressed === null && ctrlFilled.hlValues.length === 0 && ctrlFilled.hlRings === 0 && /已选 2 格/.test(ctrlFilled.selectedText || ''), 'Ctrl+click filled r1c1: adds it to selection but 多选 button stays OFF and 高亮 stays 0 (no switch); got ' + JSON.stringify(ctrlFilled))
+    classicAssert(errs, JSON.stringify(ctrlTwo.cells) === JSON.stringify(['r1c1', 'r1c2', 'r5c5']) && ctrlTwo.multiPressed === 'false' && ctrlTwo.hlValues.length === 0, 'Ctrl+click another filled r5c5: still 多选 off / no highlight; got ' + JSON.stringify(ctrlTwo))
+    classicAssert(errs, ctrlFour.cells.length === 4 && ctrlFour.multiPressed === 'false' && ctrlFour.hlValues.length === 0 && ctrlFour.selectedMulti === 'true' && ctrlFour.selectedText.includes('已选 4 格'), 'Ctrl+click 4 cells: boxes 4, selected span multi=true, but the 多选 button state is still OFF and no highlight; got ' + JSON.stringify(ctrlFour))
+    // Highlight switch via H + 4 (0 → 4) cancels the multi-select boxes even with 多选 off
+    await pressKey('h')
+    await clickSel('[data-sb-option="highlight:4"]', 'figure')
+    await sleep2(220)
+    const hlClearedCtrl = await probe()
+    classicAssert(errs, hlClearedCtrl.cells.length === 0 && hlClearedCtrl.hlPressed === 'highlight:4' && hlClearedCtrl.multiPressed === 'false' && hlClearedCtrl.toolbar === 1, 'H+4 switches highlight 0→4 → Ctrl multi-select boxes cancel (0 cells); 多选 stays off; highlight 4 active; got ' + JSON.stringify(hlClearedCtrl))
+    // Turn 多选 ON explicitly, select 3 empty cells, then click a filled given normally:
+    // highlight 4→5 switch cancels the multi boxes; the 多选 button itself stays ON.
+    await clickSel('[data-sb-multi-toggle]', 'figure')
+    await clickCell('r1c2'); await clickCell('r1c3'); await clickCell('r1c4')
+    const multi3 = await probe()
+    await clickCell('r1c1')
+    await sleep2(240)
+    const clickedFilled = await probe()
+    classicAssert(errs, multi3.cells.length === 3 && multi3.multiPressed === 'true' && multi3.hlPressed === 'highlight:4', '多选 on + 3 empty cells keeps highlight 4 (empty clicks sticky); got ' + JSON.stringify(multi3))
+    classicAssert(errs, clickedFilled.cells.length === 0 && clickedFilled.multiPressed === 'true' && clickedFilled.hlPressed === 'highlight:5' && clickedFilled.hlValues.includes('r1c1'), 'normal click on filled r1c1=5 while 多选 on: highlight 4→5 switch cancels the multi boxes; 多选 button stays ON; got ' + JSON.stringify(clickedFilled))
+    // 多选 still on + 2 boxes → H+4 switch 5→4 cancels boxes, mode stays on
+    await clickCell('r2c1'); await clickCell('r2c3')
+    const multi2 = await probe()
+    await clickSel('[data-sb-option="highlight:4"]', 'figure')
+    await sleep2(220)
+    const hlClearedMulti = await probe()
+    classicAssert(errs, multi2.cells.length === 2 && multi2.multiPressed === 'true' && multi2.hlPressed === 'highlight:5', '多选 on: r2c1/r2c3 selected, highlight still 5; got ' + JSON.stringify(multi2))
+    classicAssert(errs, hlClearedMulti.cells.length === 0 && hlClearedMulti.multiPressed === 'true' && hlClearedMulti.hlPressed === 'highlight:4', 'H+4 switch 5→4 cancels the 2 multi boxes; 多选 button stays ON; got ' + JSON.stringify(hlClearedMulti))
+    // Ctrl while 多选 is ON: adds filled r2c2=3 to selection without switching highlight 4; mode stays on
+    await clickCell('r2c1')
+    await ctrlClick('r2c2')
+    const ctrlWithMulti = await probe()
+    classicAssert(errs, JSON.stringify(ctrlWithMulti.cells) === JSON.stringify(['r2c1', 'r2c2']) && ctrlWithMulti.multiPressed === 'true' && ctrlWithMulti.hlPressed === 'highlight:4', 'Ctrl+click filled r2c2=3 while 多选 on: adds to selection, 多选 stays on, highlight stays 4; got ' + JSON.stringify(ctrlWithMulti))
+    // Filling a digit switches highlight 4→9 → multi boxes cancel; 多选 mode stays on
+    await pressKey('q')
+    await pressKey('9')
+    await sleep2(240)
+    const filledSwitch = await probe()
+    classicAssert(errs, filledSwitch.r2c1 === '9' && filledSwitch.cells.length === 0 && filledSwitch.multiPressed === 'true' && JSON.stringify(filledSwitch.hlValues) === JSON.stringify(['r2c1']), 'fill r2c1=9 switches highlight 4→9 → multi boxes cancel (0 cells); 多选 stays on; highlight 9 on r2c1; got ' + JSON.stringify(filledSwitch))
+    add('classic Ctrl 多选纯选择 + 高亮切换取消多选框: 电脑端 Ctrl+click 只切换选中成员——多选按钮 off 保持 off / on 保持 on，且点已填格不切换高亮数字；任何方式切换高亮数（H 按钮、点已填格、填数）→ 多选/≥2 格选区立即取消（多选按钮持久状态本身不变）；普通单格/空选不受影响', errs.length === 0, 'Ctrl on filled givens while 多选 off: 4 boxes, multiPressed false, highlight 0; H+4 → 0 boxes, highlight 4; 多选 on + 3 boxes + click filled 5 → 0 boxes, mode on, highlight 5; 2 boxes + H+4 → 0 boxes, mode on, highlight 4; Ctrl fills r2c2 with 多选 on → 2 boxes, highlight 4; fill r2c1=9 switches 4→9 → 0 boxes, mode on, highlight r2c1', errs)
+  }
+
+  // ---- 重做 = 题目最初 on a snapshot-base classic card: base carries user values/
+  // candidates/candColors; 重做 strips them to bare givens (NOT the snapshot), stays
+  // clean across refresh, then edits/undo work from that original base. ----
+  {
+    const errs = []
+    const spec = {
+      id: 'MfRestart', variant: 'classic', title: '重做 题目最初', subtitle: 'snapshot base with progress',
+      givens: { r1c1: 5, r2c2: 3, r5c5: 7 },
+      values: { r1c2: 2, r3c1: 4 }, candidates: { r4c1: [1, 6], r8c8: [7] }, candColors: { r4c1: { '6': 'green' } },
+    }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+      const btn = fig.querySelector('[data-sb-reset]'); const fb = fig.querySelector('[data-sb-tag-feedback]'); const tv = fig.querySelector('[data-sb-tag-value]');
+      const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      return {
+        tag: tv ? tv.textContent : null, values: svg.querySelectorAll('text[data-sb-value]').length,
+        r1c2: val('r1c2'), r3c1: val('r3c1'), r1c1: val('r1c1'),
+        cands: [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => e.getAttribute('data-sb-candidate')).sort(),
+        candBoxes: svg.querySelectorAll('[data-sb-cand-box]').length, candGreen: [...svg.querySelectorAll('[data-sb-cand-box]')].filter((e) => e.getAttribute('data-sb-cand-box-color') === 'green').length,
+        edited: Boolean(fig.querySelector('[data-sb-edited]')), bar: Boolean(fig.querySelector('[data-sb-history]')),
+        reset: btn ? { label: btn.textContent, disabled: btn.disabled, title: btn.title } : null, fb: fb ? fb.textContent : '',
+        figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const openToolbar = async () => {
+      let p = await probe()
+      if (!p.reset) { await clickCell('r4c1'); await sleep2(180); p = await probe() }
+      return p
+    }
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r4c1'); await sleep2(160)
+    const base = await probe()
+    classicAssert(errs, rendered && rendered.ok && base.tag === '@MfRestart#1e89f7dc' && base.values === 5 && base.r1c2 === '2' && base.r3c1 === '4' && base.cands.length === 3 && base.candGreen === 1 && base.edited === false && base.reset && base.reset.label === '重做' && base.reset.disabled === false && /题目最初/.test(base.reset.title) && base.bar === false, 'snapshot-base card starts at 5 values (3 givens + 2 source fills) + 3 candidates + 1 candColor; 重做 enabled despite edited=false (base != 题目最初); got ' + JSON.stringify(base))
+    // first click arms only; second click strips the snapshot to bare givens.
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click')
+    await sleep2(160)
+    const armed = await probe()
+    classicAssert(errs, armed.reset && armed.reset.label === '再点一次重做' && armed.values === 5 && armed.tag === base.tag && /再点一次「重做」确认/.test(armed.fb), 'first click only arms (board/tag unchanged); got ' + JSON.stringify(armed))
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click')
+    await sleep2(240)
+    const restarted = await openToolbar()
+    classicAssert(errs, restarted.values === 3 && restarted.r1c1 === '5' && restarted.r1c2 === null && restarted.r3c1 === null && restarted.cands.length === 0 && restarted.candBoxes === 0 && restarted.candGreen === 0 && restarted.tag === '@MfRestart#3e69ce72' && restarted.edited === false && restarted.reset && restarted.reset.label === '重做' && restarted.reset.disabled === true && restarted.bar === false && /已重做：已恢复到题目最初盘面/.test(restarted.fb) && restarted.figureOverflow === 0 && restarted.bodyOverflow === 0, '重做 on snapshot base = 题目最初: only 3 givens, 0 candidates/candColors, tag @MfRestart#3e69ce72 (not base 1e89f7dc), edited=false, 重做 disabled, timeline hidden; got ' + JSON.stringify(restarted))
+    // refresh (keepStorage): the clean 题目最初 state persists instead of reverting to the snapshot base.
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
+    await sleep2(300)
+    const reloaded = await openToolbar()
+    classicAssert(errs, reloaded.values === 3 && reloaded.r1c2 === null && reloaded.r3c1 === null && reloaded.cands.length === 0 && reloaded.tag === '@MfRestart#3e69ce72' && reloaded.edited === false && reloaded.reset && reloaded.reset.disabled === true, 'refresh after 重做 keeps 题目最初 (3 givens, 0 candidates, @MfRestart#3e69ce72, disabled 重做); got ' + JSON.stringify(reloaded))
+    // edit after restart: history starts from 题目最初; fill → edited/tag/reset enabled; undo → back to 题目最初 & disabled.
+    await clickCell('r1c2'); await pressKey('q'); await pressKey('2'); await sleep2(280)
+    const filled = await probe()
+    classicAssert(errs, filled.values === 4 && filled.r1c2 === '2' && filled.tag !== '@MfRestart#3e69ce72' && filled.tag !== base.tag && filled.edited === true && filled.reset && filled.reset.disabled === false && filled.bar === true, 'edit after 重做: fill r1c2=2 → 4 values, new tag, edited, 重做 re-enabled, timeline appears; got ' + JSON.stringify(filled))
+    await pressKey('z'); await sleep2(280)
+    const undone = await openToolbar()
+    classicAssert(errs, undone.values === 3 && undone.r1c2 === null && undone.tag === '@MfRestart#3e69ce72' && undone.edited === false && undone.reset && undone.reset.disabled === true && undone.bar === true, 'undo after restart edit returns to 题目最初 (3 givens, @MfRestart#3e69ce72, edited false, 重做 disabled); got ' + JSON.stringify(undone))
+    add('classic 重做 = 题目最初（快照底卡）: 当卡片底座本身带用户填数/候选/候选色（如 sidebar 从最新快照载入）时，重做不是回到快照底座，而是清空到只剩固定给定（经典盘）；重做前即使 edited=false 也可用；两步确认；清空候选/候选色/时间轴；已改灭、重做禁用、tag 变回纯给定；刷新后保持题目最初（草稿记住该状态而非快照底座）；之后编辑/撤销从题目最初起算', errs.length === 0, 'base @MfRestart#1e89f7dc 5 values + 3 candidates + 1 green box; first click arms only; second → 3 givens/0 candidates/0 boxes/@MfRestart#3e69ce72/edited false/重做 disabled; keepStorage refresh keeps it; fill r1c2=2 → edited+重做 enabled; Z → back to 3 givens @MfRestart#3e69ce72 & disabled', errs)
+  }
+
+  // ---- 链 tool 撤销: explicit 撤销 button in the 强链/弱链 row + numeric key 6.
+  // Uses the SAME unified history as the info-row 撤销/Z (recorded 撤销：… node);
+  // a pending source with no chain edit on top is cancelled; 清除 can be undone. ----
+  {
+    const errs = []
+    const spec = {
+      id: 'MfLinkUndo', variant: 'classic', title: '链撤销 test',
+      givens: { r1c1: 5, r2c2: 3, r5c5: 7 },
+      candidates: { r1c2: [1, 2], r1c3: [1, 2] },
+      candColors: { r1c2: { 1: 'green' } },
+    }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+      const bar = fig.querySelector('[data-sb-history]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const nodes = bar ? [...bar.querySelectorAll('[data-sb-history-node]')] : [];
+      const undoBtn = fig.querySelector('[data-sb-option="link:undo"]');
+      const shared = fig.querySelector('[data-sb-undo]');
+      const srcEl = svg.querySelector('[data-sb-link-source]');
+      const firstCand = svg.querySelector('[data-sb-candidate]');
+      const firstVal = svg.querySelector('[data-sb-value]');
+      const firstBox = svg.querySelector('[data-sb-cand-box]');
+      const linkEls = [...svg.querySelectorAll('[data-sb-link]')];
+      const dotEls = [...svg.querySelectorAll('[data-sb-link-dot]')];
+      const maskEls = [...svg.querySelectorAll('[data-sb-cand-mask]')];
+      const greenBox = svg.querySelector('[data-sb-cand-box="r1c2:1"]');
+      const greenMask = svg.querySelector('[data-sb-cand-mask="r1c2:1"]');
+      const plainMask = svg.querySelector('[data-sb-cand-mask="r1c2:2"]');
+      const greenGlyph = svg.querySelector('[data-sb-candidate="r1c2:1"]');
+      const follows = (a, b) => Boolean(a && b && (a.compareDocumentPosition(b) & 4));
+      return {
+        activeTab: (fig.querySelector('[data-sb-tool][aria-pressed="true"]') || {}).getAttribute ? fig.querySelector('[data-sb-tool][aria-pressed="true"]').getAttribute('data-sb-tool') : null,
+        options: [...fig.querySelectorAll('[data-sb-option]')].map((el) => el.getAttribute('data-sb-option')),
+        links: linkEls.length,
+        linkBelowDigits: linkEls.length > 0 && linkEls.every((el) => follows(el, firstCand) && follows(el, firstVal)) && dotEls.every((el) => follows(el, firstCand) && follows(el, firstVal)),
+        linkAboveBoxes: Boolean(firstBox && linkEls.length > 0 && linkEls.every((el) => follows(firstBox, el)) && dotEls.every((el) => follows(firstBox, el))),
+        masks: maskEls.length,
+        linkBelowMasks: linkEls.length > 0 && maskEls.length > 0 && linkEls.every((el) => maskEls.every((m) => follows(el, m))) && dotEls.every((el) => maskEls.every((m) => follows(el, m))),
+        masksBelowDigits: maskEls.length > 0 && maskEls.every((m) => follows(m, firstCand)),
+        boxedMask: greenMask && greenBox && greenGlyph ? {
+          kind: greenMask.getAttribute('data-sb-cand-mask-kind'), fill: greenMask.getAttribute('fill'), boxFill: greenBox.getAttribute('fill'),
+          aboveBox: follows(greenBox, greenMask), belowGlyph: follows(greenMask, greenGlyph), plainKind: plainMask ? plainMask.getAttribute('data-sb-cand-mask-kind') : null,
+          plainFill: plainMask ? plainMask.getAttribute('fill') : null, boxCount: svg.querySelectorAll('[data-sb-cand-box]').length,
+        } : null,
+        sourceAboveDigits: Boolean(srcEl && follows(firstCand, srcEl)),
+        source: srcEl ? attr(srcEl, 'data-sb-link-source') : null,
+        undo: undoBtn ? { label: undoBtn.textContent, disabled: undoBtn.disabled, title: undoBtn.title } : null,
+        sharedUndo: shared ? { disabled: shared.disabled } : null,
+        bar: bar ? { count: Number(attr(bar, 'data-sb-history-count')), labels: nodes.map((n) => attr(n, 'data-sb-history-label')) } : null,
+        fb: fb ? fb.textContent : '',
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r1c2')
+    await pressKey('l')
+    await sleep2(180)
+    const initial = await probe()
+    classicAssert(errs, rendered && rendered.ok && initial.activeTab === 'link' && JSON.stringify(initial.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped']) && initial.undo && initial.undo.label === '撤销' && initial.undo.disabled === true && initial.links === 0 && initial.source === null && initial.sharedUndo && initial.sharedUndo.disabled === true && initial.bar === null, '链 options = 7 incl 撤销 + 分组; 撤销 disabled at start (no chain/source/history); got ' + JSON.stringify(initial))
+    // pending source only → 撤销 enabled; clicking cancels the source (no history node)
+    await clickSel('[data-sb-candidate-hit="r1c2:1"]', 'figure'); await sleep2(180)
+    const pending = await probe()
+    classicAssert(errs, pending.links === 0 && pending.source === 'r1c2:1' && pending.undo.disabled === false && pending.sharedUndo.disabled === true && /链起点 r1c2:1/.test(pending.fb), 'pending source: 链撤销 enabled even without history; got ' + JSON.stringify(pending))
+    classicAssert(errs, await clickSel('[data-sb-option="link:undo"]', 'figure'), 'click 链撤销 (pending source)')
+    await sleep2(200)
+    const cancelled = await probe()
+    classicAssert(errs, cancelled.source === null && cancelled.links === 0 && cancelled.undo.disabled === true && cancelled.bar === null && /已取消链起点/.test(cancelled.fb), '链撤销 with only a pending source cancels the source (no edit, no timeline node); got ' + JSON.stringify(cancelled))
+    // add strong link → 撤销 enabled; click it → shared unified undo appends 撤销：链 …
+    await clickSel('[data-sb-candidate-hit="r1c2:1"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c2:2"]', 'figure'); await sleep2(220)
+    const added = await probe()
+    classicAssert(errs, added.links === 1 && added.source === 'r1c2:2' && added.undo.disabled === false && added.sharedUndo.disabled === false && added.bar && added.bar.count === 2 && JSON.stringify(added.bar.labels) === JSON.stringify(['开始', '链 强 r1c2:1 — r1c2:2']), 'strong link added: 1 link, source r1c2:2, undo enabled, history node 链 强…; got ' + JSON.stringify(added))
+    classicAssert(errs, added.linkBelowDigits === true && added.linkAboveBoxes === true && added.sourceAboveDigits === true, 'z-order: chain path + endpoint dots render ABOVE candidate background boxes (visible on colour/双值 boxes) yet BELOW candidate digits and placed values, so numbers stay readable; hollow source ring frames the source above digits; got ' + JSON.stringify({ below: added.linkBelowDigits, aboveBoxes: added.linkAboveBoxes, srcAbove: added.sourceAboveDigits }))
+    classicAssert(errs, added.masks === 4 && added.linkBelowMasks === true && added.masksBelowDigits === true && added.boxedMask && added.boxedMask.kind === 'box' && added.boxedMask.fill === added.boxedMask.boxFill && added.boxedMask.aboveBox === true && added.boxedMask.belowGlyph === true && added.boxedMask.plainKind === 'cell' && added.boxedMask.plainFill && added.boxedMask.boxCount === 1, 'fake background masks: one non-persisted path per candidate (4), ABOVE the chain layer and BELOW the glyphs; boxed r1c2:1 mask matches the real box fill (border kept), unboxed r1c2:2 uses the cell background fill; no extra data-sb-cand-box; got ' + JSON.stringify({ masks: added.masks, linkBelowMasks: added.linkBelowMasks, masksBelowDigits: added.masksBelowDigits, boxedMask: added.boxedMask }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-link-masks-760.png')))
+    classicAssert(errs, await clickSel('[data-sb-option="link:undo"]', 'figure'), 'click 链撤销 after adding link')
+    await sleep2(240)
+    const undone = await probe()
+    classicAssert(errs, undone.links === 0 && undone.source === null && /已撤销：链 强 r1c2:1 — r1c2:2/.test(undone.fb) && /已记入时间轴/.test(undone.fb) && undone.bar && undone.bar.count === 3 && JSON.stringify(undone.bar.labels) === JSON.stringify(['开始', '链 强 r1c2:1 — r1c2:2', '撤销：链 强 r1c2:1 — r1c2:2']) && undone.undo.disabled === true && undone.sharedUndo.disabled === true, '链撤销 uses unified history: removes the link, appends 撤销：链 强… (recorded), then disables (effective stack back at 开始); got ' + JSON.stringify(undone))
+    // numeric key 6 undoes a freshly added link (same handler)
+    await clickSel('[data-sb-candidate-hit="r1c2:1"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c2:2"]', 'figure'); await sleep2(200)
+    const added2 = await probe()
+    await pressKey('6'); await sleep2(240)
+    const undoneKey = await probe()
+    classicAssert(errs, added2.links === 1 && undoneKey.links === 0 && /已撤销：链 强 r1c2:1 — r1c2:2/.test(undoneKey.fb) && undoneKey.bar && undoneKey.bar.count === 5 && undoneKey.bar.labels[2] === '撤销：链 强 r1c2:1 — r1c2:2' && undoneKey.undo.disabled === true, 'numeric key 6 in link mode triggers 链撤销; got ' + JSON.stringify({ added: added2.links, links: undoneKey.links, bar: undoneKey.bar, fb: undoneKey.fb }))
+    // clear then chain undo restores the cleared link (records 撤销：清除全部链)
+    await clickSel('[data-sb-candidate-hit="r1c2:1"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c2:2"]', 'figure'); await sleep2(200)
+    classicAssert(errs, await clickSel('[data-sb-option="link:clear"]', 'figure'), 'click 清除')
+    await sleep2(220)
+    const cleared = await probe()
+    classicAssert(errs, cleared.links === 0 && cleared.undo.disabled === false && cleared.sharedUndo.disabled === false && /已清除全部链/.test(cleared.fb), '清除 leaves 链撤销 enabled (history top = 清除全部链); got ' + JSON.stringify(cleared))
+    classicAssert(errs, await clickSel('[data-sb-option="link:undo"]', 'figure'), 'click 链撤销 after 清除')
+    await sleep2(240)
+    const clearedUndone = await probe()
+    classicAssert(errs, clearedUndone.links === 1 && /已撤销：清除全部链/.test(clearedUndone.fb) && /已记入时间轴/.test(clearedUndone.fb) && clearedUndone.bar && clearedUndone.bar.count === 8 && clearedUndone.bar.labels[2] === '撤销：清除全部链' && clearedUndone.undo.disabled === false && clearedUndone.sharedUndo.disabled === false, '链撤销 after 清除 restores the link via unified history and records 撤销：清除全部链; got ' + JSON.stringify({ links: clearedUndone.links, bar: clearedUndone.bar, fb: clearedUndone.fb, undo: clearedUndone.undo, sharedUndo: clearedUndone.sharedUndo }))
+    classicAssert(errs, await clickSel('[data-sb-option="link:undo"]', 'figure'), 'click 链撤销 again (undo restored link)')
+    await sleep2(240)
+    const twiceUndone = await probe()
+    classicAssert(errs, twiceUndone.links === 0 && /已撤销：链 强 r1c2:1 — r1c2:2/.test(twiceUndone.fb) && twiceUndone.bar && twiceUndone.bar.count === 9 && twiceUndone.bar.labels[2] === '撤销 ×2', '链撤销 again walks further back via the same unified history (two consecutive undo nodes aggregate 撤销 ×2); got ' + JSON.stringify({ links: twiceUndone.links, bar: twiceUndone.bar, fb: twiceUndone.fb }))
+    add('classic 链撤销: 强链/弱链选项行新增「撤销」第 6 项 + 数字键 6 — 与信息行「撤销」/ Z 共用统一历史（追加 撤销：链… / 撤销：清除全部链 记录）；可连续回退链；清除可用链撤销恢复；仅选起点（无编辑）时撤销取消起点且不记时间轴；无链/无起点/无可撤销时禁用', errs.length === 0, '7 options incl link:undo + link:grouped; initial disabled; pending source enabled→click cancels (no node); add link → click 撤销 → 0 links + 撤销：链 强 r1c2:1 — r1c2:2; add again → key 6 undoes; clear → 链撤销 restores 1 link + 撤销：清除全部链; click 撤销 again undoes restored link; 撤销 feedback 已重做/已记入时间轴; unified stack', errs)
+  }
+
+  // ---- grouped chain endpoints (Grouped X-Chain / 超X链): the 分组 state button builds a
+  // same-digit candidate group draft, commits it as a chain endpoint on the second press,
+  // and supports group→group / group→single / single→group strong+weak links, draft preview,
+  // dedicated group frames + member rings + 组N badges, accent grouped-source frame, and
+  // Escape cancelling a draft/source without touching the links.
+  {
+    const errs = []
+    const spec = {
+      id: 'MfGrouped', variant: 'classic', title: 'Grouped X-Chain probe',
+      givens: { r5c5: 5 },
+      candidates: {
+        r1c2: [3, 4, 6], r1c4: [3, 8], r1c5: [3, 5, 6],
+        r2c1: [3, 6], r2c5: [3, 8], r2c7: [3, 6], r2c9: [3, 6],
+        r3c2: [3, 4, 6], r4c4: [3, 8],
+        r6c5: [3, 5, 7, 9], r6c9: [3, 5, 6, 7],
+      },
+    }
+    const text = JSON.stringify(spec)
+    const probe = async () => evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); const svg = fig.querySelector('svg[data-sb-svg]');
+      const bar = fig.querySelector('[data-sb-history]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const attr = (el, a) => el ? el.getAttribute(a) : null;
+      const opt = fig.querySelector('[data-sb-option="link:grouped"]');
+      const links = [...svg.querySelectorAll('[data-sb-link]')];
+      const frames = [...svg.querySelectorAll('[data-sb-link-group]')];
+      const rings = [...svg.querySelectorAll('[data-sb-link-group-member]')];
+      const badges = [...svg.querySelectorAll('[data-sb-link-group-badge-text]')].map((e) => e.textContent);
+      const srcEl = svg.querySelector('[data-sb-link-source]');
+      return {
+        activeTab: (() => { const el = fig.querySelector('[data-sb-tool][aria-pressed="true"]'); return el ? attr(el, 'data-sb-tool') : null })(),
+        options: [...fig.querySelectorAll('[data-sb-option]')].map((el) => attr(el, 'data-sb-option')),
+        grouped: opt ? { label: opt.textContent.trim(), pressed: attr(opt, 'aria-pressed'), draft: attr(opt, 'data-sb-group-draft-count'), flag: attr(opt, 'data-sb-link-grouped'), disabled: opt.disabled } : null,
+        links: links.map((el) => ({ kind: attr(el, 'data-sb-link-kind'), from: attr(el, 'data-sb-link-from'), to: attr(el, 'data-sb-link-to'), grouped: attr(el, 'data-sb-link-grouped'), fromGroup: attr(el, 'data-sb-link-from-group'), toGroup: attr(el, 'data-sb-link-to-group'), fromCand: attr(el, 'data-sb-link-from-candidates'), toCand: attr(el, 'data-sb-link-to-candidates'), shape: attr(el, 'data-sb-link-shape') })),
+        frames: frames.map((el) => ({ id: attr(el, 'data-sb-link-group'), role: attr(el, 'data-sb-link-group-role'), draft: attr(el, 'data-sb-link-group-draft'), cands: attr(el, 'data-sb-link-group-candidates'), count: attr(el, 'data-sb-link-group-count'), stroke: attr(el, 'stroke'), dash: attr(el, 'stroke-dasharray') })),
+        rings: rings.map((el) => ({ member: attr(el, 'data-sb-link-group-member'), role: attr(el, 'data-sb-link-group-role'), id: attr(el, 'data-sb-link-group-id') })),
+        badges,
+        source: srcEl ? { value: attr(srcEl, 'data-sb-link-source'), group: attr(srcEl, 'data-sb-link-source-group'), tag: srcEl.tagName } : null,
+        bar: bar ? {
+          count: Number(attr(bar, 'data-sb-history-count')), current: Number(attr(bar, 'data-sb-history-current')),
+          labels: [...bar.querySelectorAll('[data-sb-history-node]')].map((n) => attr(n, 'data-sb-history-label')),
+          currentLabel: (() => { const n = bar.querySelector('[data-sb-history-current="true"]'); return n ? attr(n, 'data-sb-history-label') : null })(),
+        } : null,
+        fb: fb ? fb.textContent : '', hasHistory: Boolean(bar),
+        overflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+      };
+    })()`)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    await clickCell('r2c1'); await pressKey('l'); await sleep2(220)
+    const init = await probe()
+    classicAssert(errs, rendered && rendered.ok && init.activeTab === 'link' && JSON.stringify(init.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped']) && init.grouped && init.grouped.label === '分组' && init.grouped.pressed === 'false' && init.grouped.flag === 'false' && init.grouped.draft === '0' && init.links.length === 0 && init.frames.length === 0 && init.rings.length === 0 && init.badges.length === 0 && init.hasHistory === false, '分组 is the 7th chain option (state button, initially off); no group frames/rings/badges yet; got ' + JSON.stringify({ opts: init.options, g: init.grouped, f: init.frames.length }))
+    // 1) group→group strong (row-2 four threes split 2+2): 分组 → click two members → 分组 commit source → 分组 → two members → 分组 commit link
+    await pressKey('7'); await sleep2(140)
+    const on = await probe()
+    classicAssert(errs, on.grouped.pressed === 'true' && on.grouped.label === '分组' && on.grouped.draft === '0' && /分组：点同数字候选加入\/移出分组/.test(on.fb), '数字键 7 presses 分组: grouped state on, draft empty, feedback explains group building; got ' + JSON.stringify({ g: on.grouped, fb: on.fb }))
+    await clickSel('[data-sb-candidate-hit="r2c1:3"]', 'figure'); await sleep2(300)
+    const afterFirst = await probe()
+    await clickSel('[data-sb-candidate-hit="r2c5:3"]', 'figure'); await sleep2(300)
+    const draft1 = await probe()
+    classicAssert(errs, afterFirst.grouped && afterFirst.grouped.label === '分组 1' && afterFirst.grouped.draft === '1' && afterFirst.frames.length === 1 && afterFirst.frames[0].id === 'r2c1:3' && afterFirst.frames[0].role === 'draft' && afterFirst.rings.length === 1 && JSON.stringify(afterFirst.badges) === JSON.stringify(['组1']) && /分组：已选 r2c1:3/.test(afterFirst.fb), 'first grouped member click immediately previews a 1-cell group draft (分组 1, ring, 组1 badge); got ' + JSON.stringify({ g: afterFirst.grouped, frames: afterFirst.frames, rings: afterFirst.rings, badges: afterFirst.badges, fb: afterFirst.fb }))
+    classicAssert(errs, draft1.grouped.pressed === 'true' && draft1.grouped.label === '分组 2' && draft1.grouped.draft === '2' && draft1.frames.length === 1 && draft1.frames[0].role === 'draft' && draft1.frames[0].draft === 'true' && draft1.frames[0].cands === 'r2c1:3,r2c5:3' && draft1.frames[0].dash === '5 4' && draft1.rings.length === 2 && JSON.stringify(draft1.rings.map((r) => r.member)) === JSON.stringify(['r2c1:3', 'r2c5:3']) && draft1.badges.length === 1 && draft1.badges[0] === '组2' && draft1.links.length === 0 && /分组 \+r2c5:3（当前 2 个；再点「分组」提交为链端点）/.test(draft1.fb), 'group draft preview: 分组 2 pressed, dashed teal frame around r2c1+r2c5, 2 member rings, 组2 badge, no link yet; got ' + JSON.stringify({ g: draft1.grouped, frames: draft1.frames, rings: draft1.rings, badges: draft1.badges, fb: draft1.fb }))
+    await pressKey('7'); await sleep2(220)
+    const src1 = await probe()
+    classicAssert(errs, src1.grouped.pressed === 'false' && src1.grouped.label === '分组' && src1.links.length === 0 && src1.frames.length === 1 && src1.frames[0].role === 'source' && src1.frames[0].dash === null && src1.source && src1.source.value === 'group:r2c1+r2c5:3' && src1.source.group === 'true' && src1.source.tag === 'path' && src1.rings.length === 2 && /分组起点 组3@r2c1\+r2c5/.test(src1.fb), 'second 分组 press commits the group as pending grouped source (accent frame, 组3 badge, dashed→solid); grouped state off; got ' + JSON.stringify({ g: src1.grouped, frames: src1.frames, src: src1.source, fb: src1.fb }))
+    await pressKey('7'); await sleep2(140)
+    await clickSel('[data-sb-candidate-hit="r2c7:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r2c9:3"]', 'figure'); await sleep2(200)
+    const draft2 = await probe()
+    classicAssert(errs, draft2.grouped.label === '分组 2' && draft2.frames.length === 2 && draft2.rings.length === 4 && JSON.stringify(draft2.badges) === JSON.stringify(['组2', '组2']) && draft2.links.length === 0 && draft2.frames.find((f) => f.id === 'r2c7+r2c9:3').role === 'draft', 'second group draft while a grouped source is pending: 2 frames (source r2c1+r2c5 + draft r2c7+r2c9), 4 rings, two 组2 badges; got ' + JSON.stringify({ frames: draft2.frames, rings: draft2.rings.length, badges: draft2.badges }))
+    await pressKey('7'); await sleep2(260)
+    const link1 = await probe()
+    classicAssert(errs, link1.links.length === 1 && link1.links[0].kind === 'strong' && link1.links[0].from === 'r2c1+r2c5:3' && link1.links[0].to === 'r2c7+r2c9:3' && link1.links[0].grouped === 'true' && link1.links[0].fromGroup === 'true' && link1.links[0].toGroup === 'true' && link1.links[0].fromCand === 'r2c1:3,r2c5:3' && link1.links[0].toCand === 'r2c7:3,r2c9:3' && link1.links[0].shape === 'line' && link1.frames.length === 2 && link1.rings.length === 4 && JSON.stringify(link1.badges) === JSON.stringify(['组2', '组2']) && link1.source && link1.source.value === 'group:r2c7+r2c9:3' && link1.source.group === 'true' && /强链 组3@r2c1\+r2c5 — 组3@r2c7\+r2c9/.test(link1.fb) && link1.bar && link1.bar.count === 2 && link1.bar.current === 1 && link1.bar.currentLabel === '链 强 组3@r2c1+r2c5 — 组3@r2c7+r2c9', 'group↔group strong link (row-2 3s split 2+2): one path with grouped endpoint ids/candidates, 2 frames, 4 rings, two 组2 badges, source becomes target group; history node records grouped labels; got ' + JSON.stringify({ links: link1.links, frames: link1.frames, src: link1.source, bar: link1.bar, fb: link1.fb }))
+    // 2) group→single weak: current grouped source r2c7+r2c9 → click r2c5:3 (sees both in row 2; 4 threes in row 2 → weak only)
+    await clickSel('[data-sb-candidate-hit="r2c5:3"]', 'figure'); await sleep2(260)
+    const link2 = await probe()
+    classicAssert(errs, link2.links.length === 2 && link2.links[1].kind === 'weak' && link2.links[1].from === 'r2c7+r2c9:3' && link2.links[1].to === 'r2c5:3' && link2.links[1].grouped === 'true' && link2.links[1].fromGroup === 'true' && link2.links[1].toGroup === null && link2.links[1].toCand === null && link2.source && link2.source.value === 'r2c5:3' && link2.source.group === null && link2.frames.length === 2 && link2.rings.length === 4 && /弱链 组3@r2c7\+r2c9 — r2c5:3/.test(link2.fb) && link2.bar.count === 3 && link2.bar.current === 2 && link2.bar.currentLabel === '链 弱 组3@r2c7+r2c9 — r2c5:3', 'group→single weak link: group r2c7+r2c9 → r2c5:3 is weak (4 row-2 threes, no strong partition), source moves to single r2c5:3 (hollow ring), grouped labels in history; got ' + JSON.stringify({ links: link2.links, src: link2.source, bar: link2.bar, fb: link2.fb }))
+    // 3) single→group: start a group, try an invalid pair first (draft preserved + error), fix members, commit → strong box-2 link
+    await pressKey('7'); await sleep2(140)
+    await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r4c4:3"]', 'figure'); await sleep2(220)
+    const draftInv = await probe()
+    classicAssert(errs, draftInv.grouped.label === '分组 2' && draftInv.grouped.pressed === 'true' && draftInv.links.length === 2 && draftInv.frames.length === 3 && draftInv.rings.length === 6 && draftInv.frames.find((f) => f.id === 'r1c4+r4c4:3').role === 'draft', 'invalid-candidate group draft preview: 2 links stay, 3 frames (2 link groups + draft r1c4+r4c4), 6 rings; got ' + JSON.stringify({ frames: draftInv.frames, n: draftInv.links.length }))
+    await pressKey('7'); await sleep2(260)
+    const invalid = await probe()
+    classicAssert(errs, invalid.links.length === 2 && invalid.grouped.pressed === 'true' && invalid.grouped.label === '分组 2' && invalid.grouped.draft === '2' && invalid.frames.length === 3 && invalid.bar.count === 3 && invalid.bar.current === 2 && /不能连链：.*分组弱链要求/.test(invalid.fb) && /分组草稿保留/.test(invalid.fb), 'committing an invalid group against r2c5:3 is rejected with the grouped weak-link explanation; draft and grouped state stay so the user can adjust; no history node; got ' + JSON.stringify({ g: invalid.grouped, fb: invalid.fb, bar: invalid.bar }))
+    await clickSel('[data-sb-candidate-hit="r4c4:3"]', 'figure'); await sleep2(160)
+    const removedMember = await probe()
+    classicAssert(errs, removedMember.grouped.label === '分组 1' && removedMember.frames.length === 3 && removedMember.frames.find((f) => f.id === 'r1c4:3' && f.role === 'draft') && removedMember.rings.length === 5 && /已从分组移出 r4c4:3（当前 1 个）/.test(removedMember.fb), 'clicking a draft member removes it from the draft (分组 1; 1 ring for the remaining draft cell); got ' + JSON.stringify({ g: removedMember.grouped, frames: removedMember.frames, fb: removedMember.fb }))
+    await clickSel('[data-sb-candidate-hit="r1c5:3"]', 'figure'); await sleep2(180)
+    const fixed = await probe()
+    classicAssert(errs, fixed.grouped.label === '分组 2' && fixed.frames.find((f) => f.id === 'r1c4+r1c5:3' && f.role === 'draft' && f.cands === 'r1c4:3,r1c5:3') && /分组 \+r1c5:3（当前 2 个；再点「分组」提交为链端点）/.test(fixed.fb), 'draft fixed to r1c4+r1c5 (box-2 group); got ' + JSON.stringify({ g: fixed.grouped, frames: fixed.frames, fb: fixed.fb }))
+    await pressKey('7'); await sleep2(280)
+    const link3 = await probe()
+    classicAssert(errs, link3.links.length === 3 && link3.links[2].kind === 'strong' && link3.links[2].from === 'r2c5:3' && link3.links[2].to === 'r1c4+r1c5:3' && link3.links[2].grouped === 'true' && link3.links[2].toGroup === 'true' && link3.links[2].toCand === 'r1c4:3,r1c5:3' && link3.links[2].fromGroup === null && link3.frames.length === 3 && link3.rings.length === 6 && JSON.stringify(link3.badges) === JSON.stringify(['组2', '组2', '组2']) && link3.source && link3.source.value === 'group:r1c4+r1c5:3' && link3.source.group === 'true' && /强链 r2c5:3 — 组3@r1c4\+r1c5/.test(link3.fb) && link3.bar.count === 4 && link3.bar.current === 3 && link3.bar.currentLabel === '链 强 r2c5:3 — 组3@r1c4+r1c5' && JSON.stringify(link3.bar.labels) === JSON.stringify(['链 强 组3@r2c1+r2c5 — 组3@r2c7+r2c9', '链 弱 组3@r2c7+r2c9 — r2c5:3', '链 强 r2c5:3 — 组3@r1c4+r1c5']) && link3.overflow === 0 && link3.bodyOverflow === 0, 'single→group strong link (box-2 3s: r1c4+r1c5 + r2c5): 3 links (group↔group strong, group→single weak, single→group strong), 3 group frames, 6 rings, three 组2 badges, new source = box-2 group; timeline recent 3 grouped labels; no overflow; got ' + JSON.stringify({ links: link3.links, frames: link3.frames, badges: link3.badges, src: link3.source, bar: link3.bar, fb: link3.fb }))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-links-grouped-760.png')))
+    // Escape cancels a pending draft/source without touching links
+    await pressKey('7'); await sleep2(120)
+    await clickSel('[data-sb-candidate-hit="r2c1:3"]', 'figure'); await sleep2(200)
+    const escDraft = await probe()
+    classicAssert(errs, escDraft.grouped.pressed === 'true' && escDraft.grouped.label === '分组 1' && escDraft.links.length === 3 && escDraft.frames.length === 4 && escDraft.rings.length === 7, 'draft started again while a grouped source is pending: 3 links intact, 4 frames (3 links + 1-cell draft r2c1:3), 7 rings; got ' + JSON.stringify({ g: escDraft.grouped, frames: escDraft.frames.length, rings: escDraft.rings.length }))
+    await pressKey('Escape'); await sleep2(240)
+    const esc = await probe()
+    classicAssert(errs, esc.grouped.pressed === 'false' && esc.grouped.label === '分组' && esc.grouped.draft === '0' && esc.links.length === 3 && esc.frames.length === 3 && esc.rings.length === 6 && esc.source === null && JSON.stringify(esc.badges) === JSON.stringify(['组2', '组2', '组2']) && esc.bar.count === 4 && esc.bar.current === 3 && esc.overflow === 0, 'Escape cancels the pending group draft + grouped source state, leaving all 3 grouped links/frames/rings intact; got ' + JSON.stringify({ g: esc.grouped, links: esc.links.length, frames: esc.frames.length, src: esc.source, bar: esc.bar }))
+    add('classic 链分组端点 (Grouped X-Chain / 超X链): 链选项行第 7 项「分组」状态按钮（数字键 7）— 开启后点同数字候选组成分组草稿（虚线青框 + 成员环 + 组N 徽标），再点「分组」提交为链端点（单↔组 / 组↔组，强/弱/自动校验：组内全部候选与另一端互见=弱链；两端恰好覆盖某单元全部同数字候选=强链）；分组起点带 accent 框；无效分组保留草稿并说明原因；Escape 取消草稿/起点不动已连链', errs.length === 0, '7 options incl link:grouped; draft 2 → source group; group↔group strong row2; group→single weak; invalid draft rejected (draft kept); single→group strong box2; 3 links/3 frames/6 rings/组2×3; history grouped labels; Escape clears draft/source, links intact; no overflow', errs)
+  }
+
+  // ---- 链弧线绕开不相关候选数: a straight chord crossing unrelated candidates is
+  // re-routed as a quadratic arc around them (best clean bow on the roomier side) ----
+  {
+    const errs = []
+    const spec = {
+      id: 'MfAvoid', variant: 'classic', title: '链弧线绕开 test',
+      givens: { r5c5: 9 },
+      candidates: { r1c1: [1], r1c2: [1, 2, 3], r1c3: [1] },
+    }
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(JSON.stringify(spec)) + ', 760)')
+    await sleep2(260)
+    await clickCell('r1c1')
+    await pressKey('l')
+    await sleep2(180)
+    await clickSel('[data-sb-candidate-hit="r1c1:1"]', 'figure')
+    await clickSel('[data-sb-candidate-hit="r1c3:1"]', 'figure')
+    await sleep2(260)
+    const probe = await evalAsync(cdp, `(() => {
+      const fig = document.querySelector('.chat figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const fb = fig.querySelector('[data-sb-tag-feedback]');
+      const link = svg.querySelector('[data-sb-link]');
+      const cands = [...svg.querySelectorAll('[data-sb-candidate]')].map((el) => ({ id: el.getAttribute('data-sb-candidate'), x: Number(el.getAttribute('x')), y: Number(el.getAttribute('y')) }));
+      const src = svg.querySelector('[data-sb-link-source]');
+      return {
+        activeTab: (fig.querySelector('[data-sb-tool][aria-pressed="true"]') || {}).getAttribute ? fig.querySelector('[data-sb-tool][aria-pressed="true"]').getAttribute('data-sb-tool') : null,
+        count: svg.querySelectorAll('[data-sb-link]').length,
+        kind: link ? link.getAttribute('data-sb-link-kind') : null,
+        shape: link ? link.getAttribute('data-sb-link-shape') : null,
+        avoid: link ? link.getAttribute('data-sb-link-avoid') : null,
+        d: link ? link.getAttribute('d') : null,
+        dots: svg.querySelectorAll('[data-sb-link-dot]').length,
+        source: src ? src.getAttribute('data-sb-link-source') : null,
+        cands, fb: fb ? fb.textContent : '',
+      };
+    })()`)
+    const valid = rendered && rendered.ok && probe.activeTab === 'link' && probe.count === 1 && probe.kind === 'weak' && probe.dots === 2 && probe.source === 'r1c3:1' && /弱链 r1c1:1 — r1c3:1/.test(probe.fb || '')
+    classicAssert(errs, valid, 'weak link r1c1:1 → r1c3:1 added (auto weak; 1 appears 3× in row 1/box 1); got ' + JSON.stringify(probe))
+    classicAssert(errs, probe.shape === 'arc' && probe.avoid === 'true' && /^M[-\d.]+ [-\d.]+Q[-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+$/.test(probe.d || '') && !/L/.test(probe.d || ''), 'straight chord crosses r1c2 candidates 1/2/3 → path becomes a quadratic arc marked data-sb-link-avoid; got ' + JSON.stringify({ shape: probe.shape, avoid: probe.avoid, d: probe.d }))
+    const m = /^M([-\d.]+) ([-\d.]+)Q([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)$/.exec(probe.d || '')
+    const pos = Object.fromEntries((probe.cands || []).map((c) => [c.id, c]))
+    if (m && pos['r1c1:1'] && pos['r1c3:1'] && pos['r1c2:1'] && pos['r1c2:2'] && pos['r1c2:3']) {
+      const [ax, ay, cx, cy, bx, by] = m.slice(1).map(Number)
+      const sample = (px, py) => {
+        let best = Infinity
+        for (let i = 0; i <= 240; i += 1) {
+          const t = i / 240; const u = 1 - t
+          const qx = u * u * ax + 2 * u * t * cx + t * t * bx
+          const qy = u * u * ay + 2 * u * t * cy + t * t * by
+          best = Math.min(best, Math.hypot(px - qx, py - qy))
+        }
+        return best
+      }
+      const ds = ['r1c2:1', 'r1c2:2', 'r1c2:3'].map((id) => ({ id, d: Number(sample(pos[id].x, pos[id].y).toFixed(2)) }))
+      classicAssert(errs, Math.abs(ax - pos['r1c1:1'].x) < 0.02 && Math.abs(ay - pos['r1c1:1'].y) < 0.02 && Math.abs(bx - pos['r1c3:1'].x) < 0.02 && Math.abs(by - pos['r1c3:1'].y) < 0.02, 'arc endpoints are exactly r1c1:1 and r1c3:1; got ' + JSON.stringify({ a: [ax, ay], b: [bx, by] }))
+      classicAssert(errs, ds.every((o) => o.d > 9.8), 'avoiding arc clears all three unrelated r1c2 candidates (sample distance > plate half 8 + stroke half 1.6): ' + JSON.stringify(ds))
+      classicAssert(errs, Math.abs(cy - (ay + by) / 2) > 20, 'arc bows clearly off the straight chord (control point well below row 1); got control y ' + cy)
+    } else classicAssert(errs, false, 'arc path/positions parse failed: ' + JSON.stringify(probe))
+    shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-link-avoid-760.png')))
+    add('classic 链弧线绕开不相关候选数: r1c1:1 → r1c3:1 直线会穿过 r1c2 的候选 1/2/3 → 自动改画二次弧线绕开（Q 路径 + data-sb-link-avoid）并贴着两端点起止；半径/弧顶在空格内，后端的候选也保持间距；弱链虚线橙', errs.length === 0, '1 weak dashed link; shape=arc; avoid=true; d=M…Q…; endpoints r1c1:1/r1c3:1; min sample distance to r1c2:1/2/3 > 9.8; control bows >20px off chord', errs)
+  }
+
+  await runP12Checks({ cdp, evalAsync, sleep2, clickCell, pressKey, clickSel, add, classicAssert })
+
+  {
+    const errs = cdp.errorEvents.slice(errMark).map((e) => e.source + ': ' + e.text)
     add('classic errors', errs.length === 0, 'no CDP exceptions/console errors', errs)
   }
 
   const ok = checks.every((c) => c.ok)
   return { ok, checks, shots: shots.map((s) => ({ path: s.path, width: s.pngWidth, height: s.pngHeight, bytes: s.bytes })) }
+}
+
+/* ------------------------------- P1.2 draft + sidebar sync gating (issue #4) */
+
+async function runP12Checks(ctx) {
+  const { cdp, evalAsync, sleep2, clickCell, pressKey, clickSel, add, classicAssert } = ctx
+  // ---- P1.2: draft v3 + UI key + refresh restore + quota fallback ----
+  {
+    const errs = []
+    const spec = { id: 'MfP12', variant: 'classic', title: 'P1.2 草稿同步 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const text = JSON.stringify(spec)
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-p12" })')
+    await sleep2(360)
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      window.__p12OrigSet = Storage.prototype.setItem;
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) window.__p12WR.main.push({ k: k, bytes: v.length, raw: v });
+        else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ k: k, bytes: v.length, raw: v });
+        else if (k === 'sudoku-board:sidebar-active') window.__p12WR.beat += 1;
+        return orig.call(this, k, v);
+      };
+      return true;
+    })()`)
+    const readDraft = async () => evalAsync(cdp, `(() => {
+      const ls = window.localStorage;
+      const main = Object.keys(ls).filter((k) => k.indexOf('sudoku-board:edit:v1:') === 0).map((k) => ({ key: k, raw: ls.getItem(k), bytes: (ls.getItem(k) || '').length, parsed: JSON.parse(ls.getItem(k)) }));
+      const ui = Object.keys(ls).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).map((k) => ({ key: k, raw: ls.getItem(k), bytes: (ls.getItem(k) || '').length, parsed: JSON.parse(ls.getItem(k)) }));
+      const fig = document.querySelector('figure');
+      const svg = fig ? fig.querySelector('svg[data-sb-svg]') : null;
+      const bar = fig ? fig.querySelector('[data-sb-history]') : null;
+      const writeKeys = ['main', 'ui', 'beat'].reduce((o, k) => { o[k] = window.__p12WR ? window.__p12WR[k] : null; return o }, {});
+      return {
+        main, ui, uiKeys: ui.length, writes: writeKeys,
+        cells: fig ? [...fig.querySelectorAll('[data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort() : [],
+        multiPressed: fig && fig.querySelector('[data-sb-multi-toggle]') ? fig.querySelector('[data-sb-multi-toggle]').getAttribute('aria-pressed') : null,
+        toolbar: fig ? fig.querySelectorAll('[data-sb-toolbar]').length : 0,
+        tag: fig && fig.querySelector('[data-sb-tag-value]') ? fig.querySelector('[data-sb-tag-value]').textContent : null,
+        edited: Boolean(fig && fig.querySelector('[data-sb-edited]')),
+        cands: svg ? [...svg.querySelectorAll('[data-sb-candidate]')].map((n) => n.getAttribute('data-sb-candidate')).sort() : [],
+        fills: svg ? [...svg.querySelectorAll('[data-sb-value]')].filter((n) => !n.hasAttribute('data-sb-given')).map((n) => [n.getAttribute('data-sb-value'), n.textContent]) : [],
+        history: bar ? { count: Number(bar.getAttribute('data-sb-history-count')), current: Number(bar.getAttribute('data-sb-history-current')), labels: [...bar.querySelectorAll('[data-sb-history-node]')].map((n) => n.getAttribute('data-sb-history-label')) } : null,
+      };
+    })()`)
+    // (a) selection-only: 多选 + 3 cells → 0 main-draft writes; tiny UI key only
+    await evalAsync(cdp, 'window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await clickCell('r1c2')
+    await clickSel('[data-sb-multi-toggle]')
+    await sleep2(120)
+    await clickCell('r3c4')
+    await clickCell('r4c7')
+    await sleep2(440)
+    const selOnly = await readDraft()
+    classicAssert(errs, selOnly.writes.main.length === 0, 'P1.2: pure selection clicks (多选 + 3 cells) write 0 full main-draft payloads; got ' + JSON.stringify(selOnly.writes.main.map((w) => w.bytes)))
+    classicAssert(errs, selOnly.main.length === 0, 'P1.2: no main draft key before any edit (selection-only lives in the UI key); got ' + JSON.stringify(selOnly.main.map((m) => m.key)))
+    {
+      const lastUi = selOnly.ui.length ? selOnly.ui[selOnly.ui.length - 1] : null
+      classicAssert(errs, selOnly.uiKeys === 1 && selOnly.ui.length >= 1 && selOnly.ui.every((u) => u.bytes < 1024) && lastUi && lastUi.parsed.v === 1 && JSON.stringify(lastUi.parsed.selection) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && lastUi.parsed.multi === true, 'P1.2: selection + 多选 persisted in a separate tiny UI key (<1KB, v1, one key); got ' + JSON.stringify({ uiKeys: selOnly.uiKeys, writes: selOnly.ui.map((u) => ({ bytes: u.bytes, parsed: u.parsed })) }))
+    }
+    classicAssert(errs, JSON.stringify(selOnly.cells) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && selOnly.multiPressed === 'true' && selOnly.toolbar === 1, 'P1.2: 3 cells + multi + toolbar; got ' + JSON.stringify({ cells: selOnly.cells, multi: selOnly.multiPressed, toolbar: selOnly.toolbar }))
+    // (b) one edit that keeps the selection: candidate +2 on the 3 selected cells (a fill would
+    // switch the highlight and cancel multi boxes, so the selection would legitimately clear).
+    await evalAsync(cdp, 'window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await pressKey('w')
+    await sleep2(140)
+    await pressKey('2')
+    await sleep2(720)
+    const edited = await readDraft()
+    const wantCands = ['r1c2:2', 'r3c4:2', 'r4c7:2']
+    classicAssert(errs, edited.main.length === 1 && edited.main[0].parsed.v === 3, 'P1.2: edit persists main draft v3 once after the debounce; got ' + JSON.stringify(edited.main.map((m) => ({ v: m.parsed.v, bytes: m.bytes }))))
+    const h3 = edited.main.length ? edited.main[0].parsed.history : null
+    classicAssert(errs, h3 && h3.entries.length === 2 && h3.entries[0].state && h3.entries[1].delta && !h3.entries[1].state && h3.current === 1, 'P1.2: v3 history = 首条全量 state + 后续 delta 链; got ' + JSON.stringify(h3 && h3.entries.map((e) => ({ label: e.label, state: Boolean(e.state), delta: Boolean(e.delta) }))))
+    classicAssert(errs, JSON.stringify(edited.cands) === JSON.stringify(wantCands), 'P1.2: 候选 +2 on 3 selected cells → 3 candidate marks; got ' + JSON.stringify(edited.cands))
+    classicAssert(errs, edited.writes.ui.length === 0, 'P1.2: an edit that keeps the selection does not rewrite the UI key; got ' + edited.writes.ui.length)
+    classicAssert(errs, edited.main[0].bytes < 8 * 1024, 'P1.2: 2-entry v3 draft stays small; got ' + edited.main[0].bytes + ' bytes')
+    // (c) refresh (keepStorage) → editor + timeline + selection + multi restored from v3 + UI key
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-p12", keepStorage: true })')
+    await sleep2(460)
+    const reloaded = await readDraft()
+    classicAssert(errs, JSON.stringify(reloaded.cands) === JSON.stringify(wantCands), 'P1.2: refresh restores the candidate marks from the v3 delta history; got ' + JSON.stringify(reloaded.cands))
+    classicAssert(errs, JSON.stringify(reloaded.cells) === JSON.stringify(['r1c2', 'r3c4', 'r4c7']) && reloaded.multiPressed === 'true' && reloaded.toolbar === 1, 'P1.2: refresh restores selection + 多选 + toolbar from the UI key; got ' + JSON.stringify({ cells: reloaded.cells, multi: reloaded.multiPressed, toolbar: reloaded.toolbar }))
+    classicAssert(errs, reloaded.history && reloaded.history.count === 2 && reloaded.history.current === 1 && reloaded.edited === true, 'P1.2: refresh restores the v3 timeline (2 entries, current 1, edited); got ' + JSON.stringify(reloaded.history) + ' edited=' + reloaded.edited)
+    await clickSel('[data-sb-history-node="0"]')
+    await sleep2(280)
+    const back = await readDraft()
+    await clickSel('[data-sb-history-node="1"]')
+    await sleep2(260)
+    const fwd = await readDraft()
+    classicAssert(errs, back.cands.length === 0 && JSON.stringify(fwd.cands) === JSON.stringify(wantCands), 'P1.2: timeline look-back/forward works after the v3 reload (开始 → 0 candidates; 候选 → 3 candidates); got ' + JSON.stringify({ back: back.cands, fwd: fwd.cands }))
+    // (d) quota fallback: payloads carrying a timeline are rejected by the mocked quota → degraded editor-only draft; refresh still recovers the current board
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-quota", keepStorage: false })')
+    await sleep2(360)
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) {
+          let carriesHistory = false
+          try { carriesHistory = Boolean(JSON.parse(v).history) } catch (e) { carriesHistory = false }
+          // Simulate quota exhaustion: any payload with a timeline is rejected, so saveDraft
+          // must degrade: trimmed history still has one → editor-only (no history) fits.
+          if (carriesHistory) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e }
+          window.__p12WR.main.push({ bytes: v.length, raw: v });
+        } else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ bytes: v.length });
+        return orig.call(this, k, v);
+      };
+      return true;
+    })()`)
+    await clickCell('r1c2')
+    await pressKey('q'); await pressKey('2')
+    await sleep2(140)
+    await clickCell('r1c3')
+    await pressKey('q'); await pressKey('4')
+    await sleep2(140)
+    await clickCell('r1c4')
+    await pressKey('q'); await pressKey('6')
+    await sleep2(800)
+    const quota = await readDraft()
+    classicAssert(errs, quota.main.length >= 1, 'P1.2: quota fallback still persists a degraded draft (editor-only) when full payloads exceed quota; got ' + JSON.stringify(quota.main.map((m) => m.bytes)))
+    const qRaw = quota.main.length ? JSON.parse(quota.main[quota.main.length - 1].raw) : null
+    classicAssert(errs, qRaw && qRaw.v === 3 && qRaw.history === undefined, 'P1.2: degraded draft is v3 editor-only (no history); got v=' + (qRaw && qRaw.v) + ' history=' + (qRaw && qRaw.history ? 'present' : 'absent'))
+    await evalAsync(cdp, 'Storage.prototype.setItem = window.__p12OrigSet; true')
+    await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { sessionId: "sess-quota", keepStorage: true })')
+    await sleep2(460)
+    const qReload = await readDraft()
+    const qFills = qReload.fills.map((f) => f[0] + '=' + f[1]).sort()
+    classicAssert(errs, qFills.length === 3 && qFills.indexOf('r1c2=2') >= 0 && qFills.indexOf('r1c3=4') >= 0 && qFills.indexOf('r1c4=6') >= 0, 'P1.2: after quota degradation + refresh the latest 3 fills are recovered; got ' + JSON.stringify(qFills))
+    await evalAsync(cdp, 'Storage.prototype.setItem = window.__p12OrigSet; true')
+    add('classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级: 纯选区只写 <1KB UI key（0 次整盘草稿重写）；编辑防抖写 v3 增量历史（首条 state + 后续 delta）；刷新恢复候选/时间轴/选区/多选；时间轴回看/前进可解码；配额超限降级为仅当前盘面且刷新仍可恢复', errs.length === 0, 'selection-only: 0 main writes, UI key <1KB; candidate edit → 1 main write v3 (2 entries, delta chain) + UI unchanged; refresh restores 3 candidates + 3 cells/multi/toolbar + timeline; look-back/forward works; quota → editor-only v3, refresh recovers 3 fills', errs)
+  }
+  // ---- P1.2: sidebar visibility gate + unchanged-state skip + selection no full POST + resume align ----
+  {
+    const errs = []
+    const spec = { id: 'MfP12S', variant: 'classic', title: 'P1.2 侧栏同步 test', givens: { r1c1: 5, r2c2: 3, r5c5: 7 } }
+    const spec2 = { id: 'MfP12S2', variant: 'classic', title: 'P1.2 侧栏同步 test 2', givens: { r1c1: 5, r2c2: 3, r5c5: 7, r9c9: 8 } }
+    const r = await evalAsync(cdp, 'window.__renderSidebar(' + JSON.stringify(spec) + ', { width: 420, height: 700, updatedAt: "2026-12-22T10:00:00.000Z" })')
+    await sleep2(560)
+    classicAssert(errs, r && r.ok && r.posts >= 1, 'P1.2: sidebar initial live-sync POST still fires (200ms debounce within settle); got ' + JSON.stringify(r))
+    await evalAsync(cdp, `(() => {
+      window.__p12WR = { main: [], ui: [], beat: 0 };
+      if (!window.__p12OrigSet) window.__p12OrigSet = Storage.prototype.setItem;
+      const orig = window.__p12OrigSet;
+      Storage.prototype.setItem = function (k, v) {
+        k = String(k); v = String(v);
+        if (k.indexOf('sudoku-board:edit:v1:') === 0) window.__p12WR.main.push({ bytes: v.length });
+        else if (k.indexOf('sudoku-board:edit-ui:v1:') === 0) window.__p12WR.ui.push({ bytes: v.length });
+        else if (k === 'sudoku-board:sidebar-active') window.__p12WR.beat += 1;
+        return orig.call(this, k, v);
+      };
+      window.__sidebarState.gets = 0; window.__sidebarState.posts = [];
+      return true;
+    })()`)
+    // visible, no edits (~1.7s covers poll ticks): polling continues, no POST, no heartbeat write in window
+    await sleep2(1700)
+    const visibleIdle = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length })`)
+    classicAssert(errs, visibleIdle.gets >= 1 && visibleIdle.gets <= 3, 'P1.2: visible 1.7s still polls current-card (follow latency ≤2s); got ' + JSON.stringify(visibleIdle))
+    classicAssert(errs, visibleIdle.posts === 0 && visibleIdle.main === 0 && visibleIdle.beat === 0, 'P1.2: visible idle (state unchanged) → 0 live POSTs, 0 draft writes, 0 heartbeat writes in window; got ' + JSON.stringify(visibleIdle))
+    // pure selection in sidebar: click r1c2 + Ctrl+click r3c4 (2 cells → persistent UI state,
+    // 多选 stays off) → 0 live POSTs, 0 main-draft writes, one tiny UI key write
+    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.main.length = 0; window.__p12WR.ui.length = 0; true')
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r1c2"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true })()`)
+    await sleep2(150)
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r3c4"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true })); return true })()`)
+    await sleep2(600)
+    const sidebarSel = await evalAsync(cdp, `({ posts: window.__sidebarState.posts.map((p) => ({ bytes: JSON.stringify(p).length, purpose: p.state && p.state.purpose })), gets: window.__sidebarState.gets, main: window.__p12WR.main.length, ui: window.__p12WR.ui.slice(), uiKey: Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit-ui:v1:') === 0).length, cells: [...document.querySelectorAll('#sidebar-shell [data-sb-selection]')].map((el) => el.getAttribute('data-sb-selection-cell')).sort() })`)
+    classicAssert(errs, sidebarSel.posts.length === 0, 'P1.2: sidebar pure selection clicks → 0 live POSTs (600ms window); got ' + JSON.stringify(sidebarSel.posts))
+    classicAssert(errs, JSON.stringify(sidebarSel.cells) === JSON.stringify(['r1c2', 'r3c4']), 'P1.2: sidebar 2-cell selection via plain click + Ctrl+click; got ' + JSON.stringify(sidebarSel.cells))
+    classicAssert(errs, sidebarSel.main === 0 && sidebarSel.ui.length >= 1 && sidebarSel.ui.every((w) => w.bytes < 1024) && sidebarSel.uiKey === 1, 'P1.2: sidebar selection → 0 main-draft writes, tiny UI key writes (<1KB, one key); got ' + JSON.stringify({ main: sidebarSel.main, ui: sidebarSel.ui, uiKey: sidebarSel.uiKey }))
+    // edit (candidate 1 on r1c3) → debounced live POST + main draft write; state carries edited:true
+    await evalAsync(cdp, 'window.__sidebarState.posts = []; window.__p12WR.main.length = 0; true')
+    await evalAsync(cdp, `(() => { const el = document.querySelector('#sidebar-shell [data-cell="r1c3"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true })()`)
+    await sleep2(160)
+    await pressKey('w')
+    await sleep2(160)
+    await pressKey('1')
+    await sleep2(780)
+    const sidebarEdit = await evalAsync(cdp, `({ posts: window.__sidebarState.posts.map((p) => ({ sessionId: p.sessionId, purpose: p.state && p.state.purpose, edited: p.state && p.state.edited, stateId: p.state && p.state.stateId })), gets: window.__sidebarState.gets, main: window.__p12WR.main.slice() })`)
+    classicAssert(errs, sidebarEdit.posts.length === 1 && sidebarEdit.posts[0].purpose === 'live' && sidebarEdit.posts[0].edited === true, 'P1.2: sidebar edit → exactly one debounced live-sync POST with edited=true; got ' + JSON.stringify(sidebarEdit.posts))
+    classicAssert(errs, sidebarEdit.main.length === 1, 'P1.2: sidebar edit → one debounced main-draft write (v3); got ' + JSON.stringify(sidebarEdit.main))
+    // hidden (~2.7s covers 2 poll ticks): 0 GET, 0 POST, 0 heartbeat write, 0 draft write, marker removed
+    await evalAsync(cdp, 'window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__p12WR.beat = 0; window.__p12WR.main.length = 0; window.__setSidebarHidden(true); true')
+    await sleep2(2700)
+    const hidden = await evalAsync(cdp, `({ gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, beat: window.__p12WR.beat, main: window.__p12WR.main.length, marker: localStorage.getItem('sudoku-board:sidebar-active'), hidden: document.hidden, shell: document.getElementById('sidebar-shell') ? document.getElementById('sidebar-shell').style.display : null })`)
+    classicAssert(errs, hidden.hidden === true && hidden.shell === 'none', 'P1.2: hidden sim active (document.hidden + shell display:none); got ' + JSON.stringify({ hidden: hidden.hidden, shell: hidden.shell }))
+    classicAssert(errs, hidden.gets === 0 && hidden.posts === 0 && hidden.beat === 0 && hidden.main === 0 && hidden.marker === null, 'P1.2: hidden 2.7s → 0 GET / 0 POST / 0 heartbeat write / 0 draft write and marker removed; got ' + JSON.stringify(hidden))
+    // restore visible + server current-card changed → immediate align: GET + adopt new card within 2s
+    await evalAsync(cdp, `(() => { window.__sidebarState.gets = 0; window.__sidebarState.posts = []; window.__sidebarState.currentCard = ${JSON.stringify(spec2)}; window.__sidebarState.updatedAt = '2026-12-22T11:00:00.000Z'; window.__setSidebarHidden(false); return true })()`)
+    await sleep2(1700)
+    const resumed = await evalAsync(cdp, `(() => { const f = document.querySelector('#sidebar-shell figure'); const idEl = f ? f.querySelector('[data-sb-id]') : null; return { gets: window.__sidebarState.gets, posts: window.__sidebarState.posts.length, idText: idEl ? idEl.textContent : null, title: f ? f.textContent.indexOf('P1.2 侧栏同步 test 2') >= 0 : false, edited: Boolean(f && f.querySelector('[data-sb-edited]')) } })()`)
+    classicAssert(errs, resumed.gets >= 1 && resumed.idText && resumed.idText.indexOf('MfP12S2') >= 0 && resumed.title === true, 'P1.2: becoming visible again immediately aligns (GET + adopts changed current-card within 2s); got ' + JSON.stringify(resumed))
+    classicAssert(errs, resumed.edited === false, 'P1.2: adopted server board starts clean (edited false); got ' + JSON.stringify(resumed))
+    await evalAsync(cdp, 'window.__setSidebarHidden(false); if (window.__p12OrigSet) Storage.prototype.setItem = window.__p12OrigSet; true')
+    add('classic P1.2 侧栏同步门控: 可见空闲 0 POST/0 心跳写（轮询仍跟随）；纯选区 0 live POST/0 整盘草稿（仅小 UI key）；编辑防抖 1 次 POST + 1 次草稿；不可见/后台 0 GET/0 POST/0 心跳并清 marker；恢复可见立即对齐（GET + 采纳变化的 current-card）', errs.length === 0, 'visible idle: poll GET 1–3, 0 POST/heartbeat/draft; selection: 0 POST/main, tiny UI key; edit: 1 live POST edited:true + 1 main draft; hidden 2.7s: 0 GET/POST/heartbeat/draft + marker null; resume: GET + adopts MfP12S2, edited false', errs)
+  }
 }
 
 /* ------------------------------------- multi-select marking + tag-with-cells (Mefr card) */
@@ -3919,6 +6287,15 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
     })()`)
     await sleep2(160)
     return ok
+  }
+  const ctrlClick = async (cell) => {
+    await evalAsync(cdp, `(() => {
+      const el = document.querySelector('figure [data-cell="' + ${JSON.stringify(cell)} + '"]');
+      if (!el) return false;
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true }));
+      return true;
+    })()`)
+    await sleep2(140)
   }
   const readVibe = async () => evalAsync(cdp, `(() => {
     const f = document.querySelector('figure');
@@ -3993,8 +6370,9 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
     add('multi-mark: multi-select r2c1+r2c2 only marks cells — no auto quote/reference, focus + selection stay on the board', errs.length === 0, 'selected r2c1,r2c2; draft/refs/inserts empty; card keeps focus', errs)
   }
 
-  // Add a third cell; still no composer activity.
-  await clickCell('r2c3')
+  // Add a third cell (r2c3 is a filled given: Ctrl+click is pure selection — no highlight
+  // switch, so the multi boxes stay); still no composer activity.
+  await ctrlClick('r2c3')
   await sleep2(700)
   const three = await readVibe()
   {
@@ -4035,13 +6413,15 @@ async function runVibeAutoRefChecks({ cdp, outDir }) {
   }
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-tag-cells-760.png')))
 
-  // 提示 with an out-of-order multi-selection (r2c3 then r2c1) → cells sorted row-major; tag includes them.
+  // 提示 with the same multi-selection (toggle empty r2c2/r2c1 with plain clicks; r2c3 is a
+  // filled given so toggle it with Ctrl+click — pure selection, no highlight switch/cancel)
+  // → cells stay sorted row-major; tag includes them.
   await clickCell('r2c2') // toggle r2c2 off → r2c1+r2c3
   await clickCell('r2c2') // back on (deterministic 3 cells regardless of prior state)
   await clickCell('r2c1') // toggle off
   await clickCell('r2c1') // back on
-  await clickCell('r2c3') // toggle off
-  await clickCell('r2c3') // back on
+  await ctrlClick('r2c3') // toggle off (Ctrl: keep boxes / no highlight switch)
+  await ctrlClick('r2c3') // back on
   await sleep2(160)
   await clickSel('figure [data-sb-tag-action="hint"]')
   await sleep2(420)

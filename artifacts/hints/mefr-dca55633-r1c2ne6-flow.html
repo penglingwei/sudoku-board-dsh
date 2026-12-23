@@ -1,0 +1,79 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:#0f172a}
+.page{width:1000px;height:800px;margin:0;padding:16px 22px 12px;display:flex;flex-direction:column;background:#eef2f7}
+.card{background:#fff;border:1px solid #dbe3ee;border-radius:18px;box-shadow:0 8px 26px rgba(15,23,42,.10);padding:18px 26px 12px;flex:1 1 auto;display:flex;flex-direction:column}
+.title{font-size:27px;font-weight:850;letter-spacing:.01em;line-height:1.25}
+.title .red{color:#dc2626}
+.sub{margin-top:4px;font-size:14.5px;color:#475569;line-height:1.5}
+.sub b{color:#0f172a}
+.root{margin-top:11px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rootpill{display:inline-flex;align-items:center;gap:7px;background:#fee2e2;border:1.8px solid #dc2626;color:#b91c1c;border-radius:999px;padding:5px 14px;font-size:17px;font-weight:850;line-height:1.2}
+.rootnote{font-size:13.5px;color:#64748b;line-height:1.45}
+.flowlabel{margin:8px 0 4px 4px;font-size:12.5px;color:#64748b;font-weight:700;letter-spacing:.04em}
+.branch{border-left:5px solid #ccc;background:#fbfdff;border-radius:10px;padding:8px 14px 8px 12px;margin-bottom:7px}
+.branch.red{border-left-color:#dc2626;background:#fff1f2}
+.branch.blue{border-left-color:#2563eb;background:#eff6ff}
+.branch.green{border-left-color:#16a34a;background:#f0fdf4}
+.branch.purple{border-left-color:#9333ea;background:#faf5ff}
+.bhead{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.bnum{display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;color:#fff;font-size:13px;font-weight:800;flex:0 0 21px}
+.bnum.red{background:#dc2626} .bnum.blue{background:#2563eb} .bnum.green{background:#16a34a} .bnum.purple{background:#9333ea}
+.btitle{font-size:15px;font-weight:800;color:#0f172a;letter-spacing:.01em}
+.bchain{font-size:14.5px;line-height:1.9;color:#334155;display:flex;flex-wrap:wrap;align-items:center;gap:2px 3px}
+.bnote{margin-top:3px;font-size:12.5px;color:#64748b}
+.pl{white-space:nowrap}
+.ar{color:#94a3b8;font-weight:800;padding:0 2px;white-space:nowrap}
+.pill{display:inline-block;border-radius:7px;padding:1px 7px;font-size:13.8px;font-weight:750;line-height:1.65;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.prem{background:#fff;border:1.3px solid #bfdbfe;color:#1d4ed8}
+.pill.prem.red{background:#fff1f2;border:1.4px solid #fca5a5;color:#b91c1c}
+.pill.elim{background:#fee2e2;border:1.3px solid #fca5a5;color:#b91c1c}
+.pill.true.red{background:#fff;border:1.5px solid #dc2626;color:#b91c1c}
+.pill.true.blue{background:#fff;border:1.5px solid #2563eb;color:#1d4ed8}
+.pill.true.green{background:#fff;border:1.5px solid #16a34a;color:#15803d}
+.pill.true.purple{background:#fff;border:1.5px solid #9333ea;color:#7e22ce}
+.merge{margin-top:9px;border:1.5px solid #cbd5e1;background:#f8fafc;border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:7px 8px}
+.mergelabel{font-size:14px;font-weight:800;color:#0f172a}
+.twochip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.4px solid #fca5a5;border-radius:8px;padding:2px 8px 2px 5px;line-height:1.5}
+.twochip .colon{font-size:13px;font-weight:800;color:#94a3b8;margin:0 -1px}
+.twochip .strike{color:#b91c1c;font-size:14px;font-weight:850;text-decoration:line-through;text-decoration-thickness:2px}
+.twochip .cname{font-size:13.5px;font-weight:750;color:#b91c1c}
+.arrows{font-size:15px;color:#94a3b8;font-weight:800}
+.hotbox{display:inline-flex;align-items:center;gap:6px;background:#fee2e2;border:1.6px solid #dc2626;color:#b91c1c;border-radius:9px;padding:3px 10px;font-size:14.5px;font-weight:850}
+.okbox{display:inline-flex;align-items:center;gap:6px;background:#dcfce7;border:1.8px solid #16a34a;color:#15803d;border-radius:999px;padding:5px 15px;font-size:16px;font-weight:850}
+.tip{margin-top:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:7px 12px;font-size:12.8px;line-height:1.62;color:#713f12}
+.tip b{color:#92400e}
+.foot{margin-top:auto;padding-top:7px;font-size:11.2px;color:#64748b;display:flex;justify-content:space-between;gap:8px}
+.foot .tag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#475569}
+</style></head><body><div class="page"><div class="card">
+<div class="title">强制链反证：为什么 <span class="red">r1c2 ≠ 6</span></div>
+<div class="sub">假设 <b>r1c2 = 6</b> → 第 1 行的 <b>2</b> 被四处排除 → 第 1 行没有 2 可放 → 矛盾。下面四条分支都从同一个假设出发。</div>
+<div class="root"><span class="rootpill">假设 r1c2 = 6</span><span class="rootnote">同格立即可排除 2、4、8、9；第 ②③ 支都用 <b>r1c2≠4</b>，第 ④ 支用 <b>r1c2=6</b>。</span></div>
+<div class="flowlabel">四条分支（红 / 蓝 / 绿 / 紫 = 棋盘上的 ①–④）</div>
+<div class="branch red">
+  <div class="bhead"><span class="bnum red">①</span><span class="btitle">同格（红）</span></div>
+  <div class="bchain"><span class="pill prem red">r1c2=6</span><span class="ar">→</span><span class="pill elim">r1c2≠2</span></div>
+  <div class="bnote">同时 r1c2≠4（供第 ②③ 支使用）</div>
+</div><div class="branch blue">
+  <div class="bhead"><span class="bnum blue">②</span><span class="btitle">第 2 列 → 第 5 行 → 第 3 列（蓝）</span></div>
+  <div class="bchain"><span class="pill prem">r1c2≠4</span><span class="ar">→</span><span class="pl">第 2 列 4 只剩 r1c2 / r5c2</span><span class="ar">→</span><span class="pill true blue">r5c2=4</span><span class="ar">→</span><span class="pl">第 5 行 3 只剩 r5c2 / r5c3</span><span class="ar">→</span><span class="pill true blue">r5c3=3</span><span class="ar">→</span><span class="pl">r9c3 只剩 2、3</span><span class="ar">→</span><span class="pill true blue">r9c3=2</span><span class="ar">→</span><span class="pill elim">r1c3≠2</span></div>
+  
+</div><div class="branch green">
+  <div class="bhead"><span class="bnum green">③</span><span class="btitle">第 1 行（绿）</span></div>
+  <div class="bchain"><span class="pill prem">r1c2≠4</span><span class="ar">→</span><span class="pl">第 1 行 4 只剩 r1c2 / r1c8</span><span class="ar">→</span><span class="pill true green">r1c8=4</span><span class="ar">→</span><span class="pill elim">r1c8≠2</span></div>
+  
+</div><div class="branch purple">
+  <div class="bhead"><span class="bnum purple">④</span><span class="btitle">第 1 宫 → 第 3 行 → 第 9 列（紫）</span></div>
+  <div class="bchain"><span class="pill prem red">r1c2=6</span><span class="ar">→</span><span class="pl">第 1 宫 r3c2、r3c3 的 6 被排除</span><span class="ar">→</span><span class="pl">第 3 行 6 只剩 r3c9</span><span class="ar">→</span><span class="pill true purple">r3c9=6</span><span class="ar">→</span><span class="pill elim">r3c9≠8</span><span class="ar">→</span><span class="pl">第 9 列 8 只剩 r1c9 / r3c9</span><span class="ar">→</span><span class="pill true purple">r1c9=8</span><span class="ar">→</span><span class="pill elim">r1c9≠2</span></div>
+  
+</div>
+<div class="merge">
+  <span class="mergelabel">第 1 行的 2 只在：</span><span class="twochip"><span class="cname">r1c2</span><span class="colon">:</span><span class="strike">2</span></span><span class="twochip"><span class="cname">r1c3</span><span class="colon">:</span><span class="strike">2</span></span><span class="twochip"><span class="cname">r1c8</span><span class="colon">:</span><span class="strike">2</span></span><span class="twochip"><span class="cname">r1c9</span><span class="colon">:</span><span class="strike">2</span></span>
+  <span class="arrows">→</span><span class="hotbox">四处全部被排除 ⇒ 第 1 行没有 2</span>
+  <span class="arrows">→</span><span class="hotbox">矛盾</span>
+  <span class="arrows">⇒</span><span class="okbox">所以 r1c2 ≠ 6</span><span class="rootnote">删候选 6 后：r1c2 = (2, 4, 8, 9)</span>
+</div>
+<div class="tip"><b>读法：</b>每一步都是“强链”——某数字在一个单元只剩两处（或某格只剩两个候选），排除一端就逼出另一端；<b>第 ④ 支</b>先用 r1c2=6 一次排掉第 1 宫两处 6，于是第 3 行的 6 只剩 r3c9，后面继续连锁。</div>
+<div class="foot"><span><span class="tag">@Mefr#dca55633:hint</span> · 当前候选 144（r4c3 已删 7、8）· HoDoKu Forcing Chain Contradiction · 仅提示，未改盘</span><span>棋盘标注版见另一张图</span></div>
+</div></div></body></html>

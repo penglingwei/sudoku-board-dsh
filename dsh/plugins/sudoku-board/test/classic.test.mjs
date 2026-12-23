@@ -20,7 +20,22 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // ---- Client module ---------------------------------------------------------
 const source = fs.readFileSync(path.join(pluginDir, 'client.js'), 'utf8')
 let definition = null
-vm.runInNewContext(source, { window: { __ModuleLoader__: { load(def) { definition = def } } }, console })
+// Mock localStorage so the draft helpers (loadDraft/saveDraft/saveDraftUi/clearDraft) can
+// be exercised in Node; window.localStorage is looked up at call time.
+const mockStorage = (() => {
+  const map = new Map()
+  const ls = {
+    get length() { return map.size },
+    key(i) { const keys = [...map.keys()]; return i >= 0 && i < keys.length ? keys[i] : null },
+    getItem(k) { const key = String(k); return map.has(key) ? map.get(key) : null },
+    setItem(k, v) { map.set(String(k), String(v)) },
+    removeItem(k) { map.delete(String(k)) },
+    clear() { map.clear() },
+  }
+  return ls
+})()
+const clientWindow = { __ModuleLoader__: { load(def) { definition = def } }, localStorage: mockStorage }
+vm.runInNewContext(source, { window: clientWindow, console })
 const mod = definition.factory((name) => {
   if (name === 'react') return { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) }
   if (name === 'react-dom') return { createPortal: (children) => children }
@@ -198,8 +213,10 @@ function renderToolbar(selectedCell, mode, ed, extra) {
   }, extra || {})))
 }
 let tb = renderToolbar('r1c1', 'digit')
-assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two'], 'classic shows 填数/候选/着色/高亮/链/候选色/双色 tabs (no border)')
-assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => textOf(node)), ['填数', '候选', '着色', '高亮', '链', '候选色', '双色'], 'classic labels colour as 着色 and adds 双色')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als'], 'classic shows 填数/候选/着色/高亮/链/候选色/双色/ALS tabs (no border; ALS is always available as the builder)')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => textOf(node)), ['填数Q', '候选W', '着色E', '高亮H', '链L', '候选色K', '双色T', 'ALSA'], 'classic labels colour as 着色 and adds 双色 + ALS; shortcut key badge sits at the top-right of each tab label')
+assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-tool-key']).map((node) => node.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'], 'classic tool tabs carry data-sb-tool-key Q/W/E/H/L/K/T/A')
+assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-quick-key']).map((node) => node.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'quick toggles carry data-sb-quick-key B (双值) / N (自动1) / Z (撤销)')
 let opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
 assert.equal(opts.length, 10)
 assert.ok(opts.every((node) => node.props.disabled === true), 'options are disabled on a given-only selection')
@@ -218,9 +235,9 @@ const sideTb = walk(T.renderEditorToolbar({
   onMode() {}, onAction() {}, onReset() {},
 }))
 const noteText = textOf(sideTb.find((node) => hasAttr(node, 'data-sb-toolbar-note')))
-assert.match(noteText, /快捷键 Q\/W\/E\/H\/L\/K\/T 切工具/)
+assert.match(noteText, /快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/)
 assert.equal(/E\/R/.test(noteText), false, 'classic hint advertises 着色 (E)/高亮 (H)/链 (L)/候选色 (K), not the hidden border (R) shortcut')
-assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 7)
+assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 8)
 // classic 着色: nine free swatches + 无色; colours may be painted on any cell (annotation only)
 const colorTb = renderToolbar('r1c2', 'color')
 assert.deepEqual(colorTb.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), base.colorOptions.map((o) => 'color:' + o.key).concat(['color:clear']))
@@ -345,13 +362,19 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   const biKOff = renderToolbar(null, 'candcolor', editor, { candBrush: 'blue', candColorCount: 0, biLocalActive: false, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {} })
   assert.equal(biKOff.find((node) => hasAttr(node, 'data-sb-bilocal-toggle')).props['aria-pressed'], false, '双值 unpressed without white candidate colours')
   assert.equal(biKOff.find((node) => node.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, '清除 disabled without candidate colours')
-  // 双值 quick toggle is next to 多选 in the sidebar info row too
-  const sideK = walk(T.renderEditorToolbar({ editor: biColEd, selected: 'r2c1', selectedCells: ['r2c1'], mode: 'candcolor', edited: true, resetArmed: false, colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, biLocalActive: true, biLocalAuto: true, candBrush: 'blue', candColorCount: 1, onMode() {}, onAction() {}, onReset() {}, onBiLocalColor() {}, onMultiToggle() {} }))
+  // 双值 → 自动1 → 多选 in the sidebar info row too (自动1 sits right after 双值)
+  const sideK = walk(T.renderEditorToolbar({ editor: biColEd, selected: 'r2c1', selectedCells: ['r2c1'], mode: 'candcolor', edited: true, resetArmed: false, colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, biLocalActive: true, biLocalAuto: true, candBrush: 'blue', candColorCount: 1, onMode() {}, onAction() {}, onReset() {}, onBiLocalColor() {}, onMultiToggle() {}, autoSingle: true, onAutoSingleToggle() {} }))
   const sideInfo = sideK.find((node) => hasAttr(node, 'data-sb-toolbar-info'))
   const sideKids = sideInfo.children
   const sideBi = sideKids.findIndex((k) => k && hasAttr(k, 'data-sb-bilocal-toggle'))
+  const sideAuto = sideKids.findIndex((k) => k && hasAttr(k, 'data-sb-autosingle-toggle'))
   const sideMulti = sideKids.findIndex((k) => k && hasAttr(k, 'data-sb-multi-toggle'))
-  assert.equal(sideMulti, sideBi + 1, 'sidebar info row: 双值 immediately before 多选')
+  assert.equal(sideAuto, sideBi + 1, 'sidebar info row: 自动1 immediately after 双值')
+  assert.equal(sideMulti, sideAuto + 1, 'sidebar info row: 多选 immediately after 自动1')
+  assert.equal(sideKids[sideAuto].props['aria-pressed'], true, '自动1 pressed when autoSingle on')
+  assert.equal(sideKids[sideAuto].props['aria-keyshortcuts'], 'N', '自动1 shortcut N')
+  assert.equal(sideKids[sideAuto].props['data-sb-autosingle'], 'true', '自动1 state exposed')
+  assert.deepEqual(walk(sideKids[sideAuto]).filter((n) => n.props && n.props['data-sb-quick-key']).map((n) => n.props['data-sb-quick-key']), ['N'], '自动1 carries the N key badge')
   // 双值 must not overwrite candidates that already carry another colour: r2c1:7 red is skipped
   const biSkipPlan = T.biLocalWhitePlan(biModel, { r2c1: { '7': 'red' } })
   assert.deepEqual(biSkipPlan.skipped, ['r2c1:7'], '双值 skips the already-red bi-local candidate r2c1:7')
@@ -513,6 +536,27 @@ const crossLinksC = linkNodesC.filter((node) => node.props['data-sb-link-from'] 
 assert.equal(crossLinksC.length, 2)
 assert.ok(crossLinksC.every((node) => node.props['data-sb-link-shape'] === 'line' && /L/.test(node.props.d)), 'classic cross-cell links stay straight')
 assert.equal(linkSvgC.filter((node) => node.props && node.props['data-sb-link-source']).length, 1)
+// z-order: chain lines + endpoint dots render UNDER placed/candidate digits (numbers stay
+// readable); the hollow source ring stays above candidate digits to frame the source.
+{
+  const firstValue = linkSvgC.findIndex((node) => node.props && node.props['data-sb-value'])
+  const firstCand = linkSvgC.findIndex((node) => node.props && node.props['data-sb-candidate'])
+  const linkPathIdx = linkNodesC.map((node) => linkSvgC.indexOf(node))
+  const linkDotIdx = linkSvgC.filter((node) => node.props && node.props['data-sb-link-dot']).map((node) => linkSvgC.indexOf(node))
+  const srcIdx = linkSvgC.findIndex((node) => node.props && node.props['data-sb-link-source'])
+  const maskNodes = linkSvgC.filter((node) => node.props && node.props['data-sb-cand-mask'])
+  const maskIdx = maskNodes.map((node) => linkSvgC.indexOf(node))
+  const candCount = Object.values(linkedEd.candidates).reduce((n, arr) => n + (arr ? arr.length : 0), 0)
+  assert.ok(firstValue >= 0 && firstCand >= 0 && srcIdx >= 0 && candCount > 0, 'values/candidates/source/masks present')
+  assert.equal(linkDotIdx.length, 6, '3 links × 2 endpoint dots')
+  assert.equal(maskNodes.length, candCount, 'one fake background mask per candidate digit')
+  assert.ok(maskNodes.every((node) => node.props['data-sb-cand-mask-kind'] === 'cell' && node.props.fill && node.props.stroke === 'none'), 'unboxed masks use the cell background fill, no stroke')
+  assert.ok(linkPathIdx.every((i) => i < firstValue && i < firstCand), 'all strong/weak link paths render below placed and candidate digits')
+  assert.ok(linkDotIdx.every((i) => i < firstValue && i < firstCand), 'all link endpoint dots render below digits')
+  assert.ok(linkPathIdx.every((i) => i < Math.min(...maskIdx)) && linkDotIdx.every((i) => i < Math.min(...maskIdx)), 'chain paths/dots draw below the fake candidate masks (masks cut chains around each digit)')
+  assert.ok(maskIdx.every((i) => i < firstCand), 'fake masks draw below candidate glyphs')
+  assert.ok(srcIdx > firstCand && srcIdx > firstValue, 'source ring stays above candidate digits (frames the chosen candidate)')
+}
 // candidate colour on a classic candidate + prune when it is removed
 const coloredEd = T.withCandColor(linkedEd, 'r2c1', 4, 'green')
 assert.equal(T.countCandColors(coloredEd.candColors), 1)
@@ -520,6 +564,30 @@ const coloredSnap = T.makeSnapshot(base, coloredEd, T.editorToModel(base, colore
 assert.deepEqual(coloredSnap.candColors, { r2c1: { 4: 'green' } })
 assert.equal(coloredSnap.stateId, linkedDisplay.state.stateId, 'candidate colour does not change stateId')
 const colorSvgC = walk(T.renderBoardSvg(T.editorToModel(base, coloredEd), { candColors: coloredEd.candColors, theme: T.LIGHT_THEME }))
+// chain layer vs candidate background boxes: links/dots sit ABOVE candidate colour boxes
+// (so arcs stay visible on boxed candidates) yet still BELOW every digit.
+{
+  const clSvg = walk(T.renderBoardSvg(T.editorToModel(base, coloredEd), { links: coloredEd.links, candColors: coloredEd.candColors, theme: T.LIGHT_THEME }))
+  const firstBox = clSvg.findIndex((node) => node.props && node.props['data-sb-cand-box'])
+  const firstPath = clSvg.findIndex((node) => node.props && node.props['data-sb-link'])
+  const firstGlyph = clSvg.findIndex((node) => node.props && node.props['data-sb-candidate'])
+  const firstVal = clSvg.findIndex((node) => node.props && node.props['data-sb-value'])
+  assert.ok(firstBox >= 0 && firstPath >= 0 && firstGlyph >= 0 && firstVal >= 0, 'boxes/link/glyph/value present')
+  assert.ok(firstBox < firstPath, 'candidate colour box draws below the chain layer (chains stay visible on boxes)')
+  assert.ok(firstPath < firstGlyph && firstPath < firstVal, 'chain layer draws below candidate and placed digits')
+  const greenBox = clSvg.find((node) => node.props && node.props['data-sb-cand-box'] === 'r2c1:4')
+  const greenMask = clSvg.find((node) => node.props && node.props['data-sb-cand-mask'] === 'r2c1:4')
+  const plainMask = clSvg.find((node) => node.props && node.props['data-sb-cand-mask'] === 'r2c2:4')
+  assert.ok(greenMask && plainMask, 'both boxed and unboxed candidates get a fake mask')
+  assert.equal(greenMask.props['data-sb-cand-mask-kind'], 'box')
+  assert.equal(greenMask.props.fill, greenBox.props.fill, 'boxed candidate mask matches the real box fill (border remains from the box below)')
+  assert.equal(plainMask.props['data-sb-cand-mask-kind'], 'cell')
+  const lastLinkIdx = Math.max(...clSvg.map((node, i) => (node.props && (node.props['data-sb-link'] || node.props['data-sb-link-dot']) ? i : -1)))
+  const maskIdxs = clSvg.map((node, i) => (node.props && node.props['data-sb-cand-mask'] ? i : -1)).filter((i) => i >= 0)
+  const firstGlyphIdx = clSvg.findIndex((node) => node.props && node.props['data-sb-candidate'])
+  assert.ok(lastLinkIdx < Math.min(...maskIdxs) && Math.max(...maskIdxs) < firstGlyphIdx, 'masks sit between chain layer and candidate glyphs')
+  assert.equal(clSvg.filter((node) => node.props && node.props['data-sb-cand-box']).length, 1, 'fake masks are not candidate colour boxes')
+}
 const candNodeC = colorSvgC.find((node) => node.props && node.props['data-sb-candidate'] === 'r2c1:4')
 assert.equal(candNodeC.props['data-sb-cand-color'], 'green')
 assert.equal(candNodeC.props.fill, '#16202c', 'green candidate glyph uses dark ink on its box')
@@ -527,20 +595,25 @@ assert.equal(colorSvgC.find((node) => node.props['data-sb-cand-box'] === 'r2c1:4
 const greenRemoved = T.pruneEditorAnnotations(T.applyEditorAction(coloredEd, { type: 'candidate', cell: 'r2c1', digit: 4 }))
 assert.equal(T.countCandColors(greenRemoved.candColors), 0, 'classic candidate colour pruned with its candidate')
 // toolbar: classic link/candcolor options + 多选 button
-const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, onUndoLink() {}, multiMode: false, onMultiToggle() {} })
-assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:undo', 'link:clear'], 'classic 链: 强链/弱链/自动 + 隐藏 + 撤销 + 清除')
+const undoLinkCalls = []
+const linkTbC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'strong', linkFrom: { cell: 'r2c1', digit: 4 }, links: linkedEd.links, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, onUndo() { undoLinkCalls.push('undo') }, onUndoLink() { undoLinkCalls.push('undo-link') }, undoDisabled: false, multiMode: false, onMultiToggle() {} })
+assert.deepEqual(linkTbC.filter((node) => hasAttr(node, 'data-sb-option')).map((node) => node.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped'], 'classic 链: 强链/弱链/自动 + 隐藏 + 清除 + 撤销 + 分组 (撤销 shares unified history; 分组 = Grouped X-Chain endpoint state button)')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'linkkind:strong').props['aria-pressed'], true, 'classic explicit 强链 active')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props.disabled, false, 'classic 隐藏 enabled when links exist')
 assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:hide').props['aria-pressed'], false, 'classic 隐藏 unpressed while links visible')
-assert.equal(textOf([linkTbC.find((node) => node.props['data-sb-option'] === 'link:undo')]), '撤销', 'classic undo button label is 撤销')
-assert.equal(linkTbC.find((node) => node.props['data-sb-option'] === 'link:undo').props.disabled, false, 'classic 撤销 enabled when links exist')
-const undoLinkCalls = []
-const linkTbUndoC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: [], linkCanUndo: true, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, onUndoLink() { undoLinkCalls.push('undo') }, multiMode: false, onMultiToggle() {} })
-const undoBtnC = linkTbUndoC.find((node) => node.props['data-sb-option'] === 'link:undo')
-assert.equal(undoBtnC.props.disabled, false, 'classic 撤销 enabled after 清除 (linkCanUndo)')
-undoBtnC.props.onClick()
-assert.deepEqual(undoLinkCalls, ['undo'], 'classic 撤销 calls onUndoLink')
-assert.equal(renderToolbar('r2c1', 'link', linkedEd, { links: [], onMode() {}, onAction() {}, onReset() {}, colorOptions: base.colorOptions }).find((node) => node.props['data-sb-option'] === 'link:undo').props.disabled, true, 'classic 撤销 disabled with no links/source/history')
+const linkUndoC = linkTbC.find((node) => node.props['data-sb-option'] === 'link:undo')
+assert.ok(linkUndoC, '链 撤销 option present in the chain options row')
+assert.equal(textOf(linkUndoC), '撤销', '链 撤销 label')
+assert.equal(linkUndoC.props.disabled, false, '链 撤销 enabled when links/source exist')
+const sharedUndoC = linkTbC.find((node) => hasAttr(node, 'data-sb-undo'))
+assert.ok(sharedUndoC, 'shared 撤销 button in the info row')
+assert.equal(textOf(sharedUndoC), '撤销Z', 'shared 撤销 label + Z key badge')
+assert.equal(sharedUndoC.props.disabled, false, 'shared 撤销 enabled when history has entries')
+linkUndoC.props.onClick()
+sharedUndoC.props.onClick()
+assert.deepEqual(undoLinkCalls, ['undo-link', 'undo'], '链 撤销 calls onUndoLink; shared 撤销 calls onUndo')
+const linkTbUndoC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: [], undoDisabled: true, onUndo() {}, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() {}, multiMode: false, onMultiToggle() {} })
+assert.equal(linkTbUndoC.find((node) => hasAttr(node, 'data-sb-undo')).props.disabled, true, 'shared 撤销 disabled at the timeline start (undoDisabled)')
 const linkHideCallsC = []
 const linkTbHiddenC = renderToolbar('r2c1', 'link', linkedEd, { linkKind: 'auto', links: linkedEd.links, linksHidden: true, onLinkKind() {}, onClearLinks() {}, onToggleLinksHidden() { linkHideCallsC.push('toggle') }, multiMode: false, onMultiToggle() {} })
 const linkHideBtnC = linkTbHiddenC.find((node) => node.props['data-sb-option'] === 'link:hide')
@@ -556,6 +629,949 @@ const ccTbC = renderToolbar(null, 'candcolor', coloredEd, { candBrush: 'green', 
 assert.equal(ccTbC.filter((node) => hasAttr(node, 'data-sb-option')).length, 10, 'classic 候选色: 9 swatches + clear = 10 options')
 assert.equal(ccTbC.find((node) => node.props['data-sb-option'] === 'candcolor:green').props['aria-pressed'], true)
 assert.ok(ccTbC.find((node) => hasAttr(node, 'data-sb-bilocal-toggle')), 'classic toolbar includes 双值 quick toggle next to 多选')
+
+// ---- 链弧线绕开不相关候选数 (obstacle-avoiding quadratic arcs) ----
+{
+  const avoidSpec = T.parseSpec(JSON.stringify({
+    id: 'MfAvoid', variant: 'classic', title: 'avoid probe',
+    givens: { r5c5: 9 },
+    candidates: { r1c1: [1], r1c2: [1, 2, 3], r1c3: [1] },
+  }))
+  const avoidStart = T.createEditorState(avoidSpec)
+  // r1c2 holds candidates 1,2,3 right on the straight r1c1:1 → r1c3:1 chord; digit 1
+  // appears 3× in row 1/box 1, so auto picks a weak link.
+  const avoidLink = T.addEditorLink(avoidStart, avoidSpec, { cell: 'r1c1', digit: 1 }, { cell: 'r1c3', digit: 1 })
+  assert.equal(avoidLink.kind, 'weak', 'avoid probe link is weak (3 cells with digit 1)')
+  const avoidEd = avoidLink.editor
+  const avoidDisplay = T.editorToModel(avoidSpec, avoidEd)
+  const avoidSvg = walk(T.renderBoardSvg(avoidDisplay, { links: avoidEd.links, theme: T.LIGHT_THEME }))
+  const avoidPath = avoidSvg.find((node) => node.props && node.props['data-sb-link'] === 'r1c1:1-r1c3:1')
+  assert.ok(avoidPath, 'avoid probe link path rendered')
+  assert.equal(avoidPath.props['data-sb-link-shape'], 'arc', 'straight path blocked by unrelated r1c2 candidates → drawn as an arc')
+  assert.equal(avoidPath.props['data-sb-link-avoid'], 'true', 'avoiding arc marked data-sb-link-avoid')
+  assert.ok(/Q/.test(avoidPath.props.d) && !/L/.test(avoidPath.props.d), 'avoiding path is a quadratic Bézier (Q), not a straight L')
+  const m = /^M([-\d.]+) ([-\d.]+)Q([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)$/.exec(avoidPath.props.d)
+  assert.ok(m, 'avoiding arc d parses as M…Q…: ' + avoidPath.props.d)
+  const [ax, ay, cx, cy, bx, by] = m.slice(1).map(Number)
+  const glyphPos = {}
+  avoidSvg.filter((node) => node.props && node.props['data-sb-candidate']).forEach((node) => { glyphPos[node.props['data-sb-candidate']] = { x: Number(node.props.x), y: Number(node.props.y) } })
+  assert.ok(Math.abs(ax - glyphPos['r1c1:1'].x) < 0.02 && Math.abs(ay - glyphPos['r1c1:1'].y) < 0.02, 'arc starts at endpoint r1c1:1')
+  assert.ok(Math.abs(bx - glyphPos['r1c3:1'].x) < 0.02 && Math.abs(by - glyphPos['r1c3:1'].y) < 0.02, 'arc ends at endpoint r1c3:1')
+  const midY = (ay + by) / 2
+  assert.ok(Math.abs(cy - midY) > 20, 'arc control point bows well off the straight chord')
+  const minDist = (px, py) => {
+    let best = Infinity
+    for (let i = 0; i <= 240; i += 1) {
+      const t = i / 240
+      const u = 1 - t
+      const qx = u * u * ax + 2 * u * t * cx + t * t * bx
+      const qy = u * u * ay + 2 * u * t * cy + t * t * by
+      best = Math.min(best, Math.hypot(px - qx, py - qy))
+    }
+    return best
+  }
+  for (const id of ['r1c2:1', 'r1c2:2', 'r1c2:3']) {
+    const d = minDist(glyphPos[id].x, glyphPos[id].y)
+    assert.ok(d > 9.8, 'avoiding arc clears unrelated candidate ' + id + ' (min distance ' + d.toFixed(2) + ' > plate 8 + stroke half 1.6)')
+  }
+}
+
+// ---- ALS XY-Wing notation (`als`): A/B/C groups, RC X/Y, Z, target ----------
+const alsFixture = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
+const alsModel = T.parseSpec(JSON.stringify(alsFixture))
+const alsNotation = alsFixture.als[0]
+assert.equal(alsModel.state.stateId, 'dca55633', 'ALS hint fixture hashes to dca55633 (r4c3:7,8 removed; no fills)')
+assert.equal(alsModel.als.length, 1, 'parseSpec accepts the als array')
+{
+  const n = alsModel.als[0]
+  assert.equal(n.type, 'als-xy-wing')
+  assert.deepEqual(n.groups.A, { cells: ['r4c1', 'r4c4', 'r4c6', 'r4c8'], digits: [1, 2, 5, 7, 8] })
+  assert.deepEqual(n.groups.B, { cells: ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'], digits: [2, 3, 5, 6, 7, 8, 9] })
+  assert.deepEqual(n.groups.C, { cells: ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'], digits: [2, 3, 4, 5, 6, 7, 9] })
+  assert.deepEqual(n.rc, [{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }], 'X connects A–C, Y connects B–C')
+  assert.deepEqual(n.z, [7, 8], 'Z digits are the common A∩B elimination digits')
+  assert.deepEqual(n.targets, [{ cell: 'r4c3', digits: [7, 8] }], 'target r4c3:7,8')
+  assert.deepEqual(alsModel.candidates.get('r4c3'), [5, 9], 'fixture already has the ALS eliminations applied')
+}
+assert.equal(T.compactCells(['r4c1', 'r4c4', 'r4c6', 'r4c8']), 'r4c1468', 'same-row cells compact like HoDoKu')
+assert.equal(T.compactCells(['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3']), 'r135689c3', 'same-column cells compact like HoDoKu')
+assert.equal(T.compactCells(['r2c1', 'r2c2', 'r2c4']), 'r2c124', 'same-row cells compact')
+assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells stay a cell list')
+{
+  // Normalisation: single object accepted; invalid notations dropped.
+  const single = T.normalizeEditorAls(alsNotation)
+  assert.equal(single.length, 1)
+  assert.deepEqual(single[0], alsModel.als[0])
+  const bad = [
+    Object.assign({}, alsNotation, { type: 'nishio' }),
+    Object.assign({}, alsNotation, { groups: Object.assign({}, alsNotation.groups, { A: { cells: ['r4c1'], digits: [1, 2, 5] } }) }),
+    Object.assign({}, alsNotation, { groups: Object.assign({}, alsNotation.groups, { B: { cells: ['r4c1'], digits: [2, 3] } }) }),
+    Object.assign({}, alsNotation, { rc: [{ id: 'X', digit: 5, between: ['A', 'B'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }] }),
+    Object.assign({}, alsNotation, { z: [2] }),
+    Object.assign({}, alsNotation, { targets: [{ cell: 'r4c1', digits: [7] }] }),
+    Object.assign({}, alsNotation, { targets: [{ cell: 'r4c3', digits: [6] }] }),
+  ]
+  assert.equal(T.normalizeEditorAls(bad).length, 0, 'dropped: wrong type / non-ALS / overlapping groups / wrong RC pair / z not in A∩B / target inside A / target digit not Z')
+  assert.equal(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: bad }))).als.length, 0)
+  assert.equal(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: alsNotation }))).als.length, 1, 'a single notation object is accepted too')
+  assert.equal(T.alsEliminationPairs(alsModel.als[0]).map((e) => e.cell + ':' + e.digit).join('|'), 'r4c3:7|r4c3:8')
+}
+{
+  // Annotation layer: als never changes stateId / candidates, but is persisted + marks the draft edited.
+  const noAls = Object.assign({}, alsFixture, { als: undefined })
+  const noAlsModel = T.parseSpec(JSON.stringify(noAls))
+  assert.equal(noAlsModel.state.stateId, alsModel.state.stateId, 'als is outside the state hash')
+  assert.equal(noAlsModel.als.length, 0)
+  const noAlsInitial = T.createEditorState(noAlsModel)
+  assert.equal(T.annotationsSignature(T.createEditorState(alsModel)) === T.annotationsSignature(noAlsInitial), false, 'annotationsSignature includes als')
+  const withAlsEd = Object.assign({}, noAlsInitial, { als: alsModel.als })
+  const withAlsDisplay = T.editorToModel(noAlsModel, withAlsEd)
+  assert.deepEqual(withAlsDisplay.als, alsModel.als, 'editorToModel carries als')
+  const withAlsSnap = T.makeSnapshot(noAlsModel, withAlsEd, withAlsDisplay, 'record')
+  assert.equal(withAlsSnap.stateId, noAlsModel.state.stateId, 'snapshot stateId stays the board hash')
+  assert.deepEqual(withAlsSnap.als, alsModel.als, 'makeSnapshot persists als')
+  assert.equal(withAlsSnap.edited, true, 'an annotation-only als change marks the snapshot edited')
+  const alsInitial = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsInitial)
+  assert.deepEqual(alsDisplay.als, alsModel.als, 'createEditorState/editorToModel keep als')
+  const alsSnap = T.makeSnapshot(alsModel, alsInitial, alsDisplay, 'record')
+  assert.equal(alsSnap.stateId, alsModel.state.stateId)
+  assert.deepEqual(alsSnap.als, alsModel.als)
+  assert.equal(alsSnap.edited, false, 'unchanged als card stays not edited')
+  // ordinary candidate edits keep the notation (never auto-pruned like links/candColors)
+  const toggled = T.applyEditorAction(alsInitial, { type: 'candidate', cell: 'r1c2', digit: 3 })
+  assert.equal(toggled.als, alsInitial.als, 'applyEditorAction passes als through untouched')
+  assert.equal(toggled.candidates.r1c2.includes(3), true)
+  assert.equal(T.pruneEditorAnnotations(toggled).als.length, 1, 'pruneEditorAnnotations leaves als alone (target ghosts must survive target removal)')
+  const draft = T.normalizeEditorState(alsModel, JSON.parse(JSON.stringify(alsInitial)))
+  assert.deepEqual(draft.als, alsModel.als, 'normalizeEditorState restores als from a draft')
+  const noAlsDraft = JSON.parse(JSON.stringify(noAlsInitial))
+  assert.deepEqual(T.normalizeEditorState(alsModel, noAlsDraft).als, [], 'a draft without als falls back to empty (draft wins)')
+}
+{
+  // Rendering: group cells/letters, RC rings + X/Y badges at occurrences, Z rings in A/B, target frame + ghost/struck digits.
+  const alsEd = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsEd)
+  const nodes = walk(T.renderBoardSvg(alsDisplay, { theme: T.LIGHT_THEME }))
+  const pick = (name) => nodes.filter((node) => hasAttr(node, name))
+  const groupNodes = pick('data-sb-als-group')
+  assert.equal(groupNodes.length, 16, '16 ALS cells get a tinted rounded outline')
+  const groupLabels = pick('data-sb-als-group-label')
+  assert.equal(groupLabels.length, 16, 'each ALS cell gets its A/B/C watermark letter')
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'A').length, 4)
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'B').length, 6)
+  assert.equal(groupNodes.filter((node) => node.props['data-sb-als-group'] === 'C').length, 6)
+  assert.equal(groupLabels.map((node) => node.props['data-sb-als-group-label']).sort().join(''), 'AAAABBBBBBCCCCCC', '4×A + 6×B + 6×C watermark letters')
+  assert.ok(groupNodes.every((node) => node.props.fillOpacity > 0 && node.props.fillOpacity < 0.3), 'group tint is light (candidates stay readable)')
+  const rcNodes = pick('data-sb-als-rc')
+  assert.equal(rcNodes.length, 4, 'X at r4c4:5 & r2c4:5, Y at r1c3:9 & r2c2:9')
+  assert.deepEqual(rcNodes.map((node) => node.props['data-sb-als-rc'] + '@' + node.props['data-sb-als-rc-candidate']).sort(), ['X@r2c4:5', 'X@r4c4:5', 'Y@r1c3:9', 'Y@r2c2:9'])
+  assert.deepEqual(rcNodes.map((node) => node.props['data-sb-als-rc-group'] + ':' + node.props['data-sb-als-rc']).sort(), ['A:X', 'B:Y', 'C:X', 'C:Y'], 'X occurs in A/C, Y in B/C')
+  const rcBadges = pick('data-sb-als-rc-tag')
+  assert.equal(rcBadges.length, 4, 'each RC occurrence carries a solid gold X/Y badge')
+  assert.deepEqual(rcBadges.map((node) => node.props['data-sb-als-rc-tag']).sort(), ['X', 'X', 'Y', 'Y'])
+  const zNodes = pick('data-sb-als-z')
+  assert.equal(zNodes.length, 10, 'Z=7,8 occurrences in A∪B get red rings')
+  assert.deepEqual(zNodes.map((node) => node.props['data-sb-als-z-candidate']).sort(), ['r1c3:8', 'r3c3:7', 'r3c3:8', 'r4c1:7', 'r4c1:8', 'r4c6:7', 'r4c8:8', 'r5c3:7', 'r6c3:8', 'r8c3:8'])
+  assert.ok(zNodes.every((node) => node.props['data-sb-als-z'] === node.props['data-sb-als-z-candidate'].split(':')[1]), 'Z ring data matches its digit')
+  const targetNodes = pick('data-sb-als-target')
+  assert.equal(targetNodes.length, 1)
+  assert.equal(targetNodes[0].props['data-sb-als-target'], 'r4c3')
+  const targetDigits = pick('data-sb-als-target-digit')
+  assert.equal(targetDigits.length, 2)
+  assert.ok(targetDigits.every((node) => node.props['data-sb-als-target-state'] === 'ghost'), 'removed target digits render as ghosts')
+  assert.deepEqual(targetDigits.map((node) => node.props['data-sb-als-target-digit']).sort(), ['7', '8'])
+  assert.deepEqual(pick('data-sb-als-target-ghost').map((node) => node.props['data-sb-als-target-ghost']).sort(), ['7', '8'], 'ghost 7/8 drawn in place')
+  assert.equal(pick('data-sb-als-target-strike').length, 2, 'ghost digits are struck through')
+  assert.equal(pick('data-sb-als-target-glyph').length, 0, 'no present-state glyph when already removed')
+  // Before applying the elimination the same notation marks the target digits as present + struck red.
+  const presentModel = T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { candidates: Object.assign({}, alsFixture.candidates, { r4c3: [5, 7, 8, 9] }) })))
+  const presentNodes = walk(T.renderBoardSvg(T.editorToModel(presentModel, T.createEditorState(presentModel)), { theme: T.LIGHT_THEME }))
+  const presentDigits = presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-digit'))
+  assert.equal(presentDigits.length, 2)
+  assert.ok(presentDigits.every((node) => node.props['data-sb-als-target-state'] === 'present'), 'unremoved target digits render as present + struck')
+  assert.deepEqual(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-glyph')).map((node) => node.props['data-sb-als-target-glyph']).sort(), ['7', '8'], 'red target glyphs redrawn over the candidates')
+  assert.equal(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-ghost')).length, 0)
+  assert.equal(presentNodes.filter((node) => hasAttr(node, 'data-sb-als-target-strike')).length, 2)
+  // No notation → no ALS nodes; dark theme uses the brightened A/B/C colours.
+  const noAlsNodes = walk(T.renderBoardSvg(T.parseSpec(JSON.stringify(Object.assign({}, alsFixture, { als: undefined })))))
+  assert.equal(noAlsNodes.filter((node) => hasAttr(node, 'data-sb-als-group') || hasAttr(node, 'data-sb-als-rc') || hasAttr(node, 'data-sb-als-z') || hasAttr(node, 'data-sb-als-target')).length, 0, 'no ALS marks without the layer')
+  const darkNodes = walk(T.renderBoardSvg(alsDisplay, { theme: T.DARK_THEME }))
+  const darkLabel = darkNodes.find((node) => node.props && node.props['data-sb-als-group-label'] === 'A')
+  assert.equal(darkLabel.props.fill, '#93c5fd', 'dark theme uses the brightened A colour')
+  const lightLabel = groupLabels.find((node) => node.props['data-sb-als-group-label'] === 'A')
+  assert.equal(lightLabel.props.fill, '#1d4ed8', 'light theme A colour')
+}
+{
+  // Legend: groups + digits, X/Y with occurrence cells, Z, target eliminations, and the contradiction.
+  const alsEd = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsEd)
+  const legend = T.renderAlsLegend(alsEd.als, T.LIGHT_THEME, alsDisplay)
+  assert.ok(legend, 'legend rendered when als exists')
+  const legendText = textOf(legend)
+  for (const needle of ['ALS XY-Wing', 'r4c1468 {12578}', 'r135689c3 {2356789}', 'r2c124789 {2345679}', 'X=5', 'r4c4 ↔ r2c4', 'Y=9', 'r1c3 ↔ r2c2', 'Z=7,8', '删 r4c3:7、r4c3:8', '矛盾']) {
+    assert.ok(legendText.includes(needle), 'legend mentions ' + JSON.stringify(needle) + ', got ' + legendText.slice(0, 300))
+  }
+  const legendNodes = walk(legend)
+  assert.deepEqual(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-group')).map((node) => node.props['data-sb-als-legend-group']), ['A', 'B', 'C'])
+  assert.deepEqual(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-rc')).map((node) => node.props['data-sb-als-legend-rc']), ['X', 'Y'])
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-z')).length, 1)
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-target')).length, 1)
+  assert.equal(legendNodes.filter((node) => hasAttr(node, 'data-sb-als-legend-why')).length, 1)
+  assert.ok(/若 r4c3 的 Z 为真.*A 必含 X（5）.*B 必含 Y（9）.*C 同时缺 X、Y/.test(legendText), 'legend spells out the ALS contradiction')
+  assert.equal(T.renderAlsLegend([], T.LIGHT_THEME, alsDisplay), null, 'no legend without als')
+}
+
+// ---- ALS notation 标记开关（视图层）：A/B/C/X/Y/Z/目标 逐层显隐 + 隐藏全部/显示全部 ----
+{
+  assert.deepEqual(T.ALS_LAYER_KEYS, ['A', 'B', 'C', 'X', 'Y', 'Z', 'target'])
+  assert.deepEqual(T.alsAllLayers(), { A: true, B: true, C: true, X: true, Y: true, Z: true, target: true })
+  assert.deepEqual(T.alsAllLayers(false), { A: false, B: false, C: false, X: false, Y: false, Z: false, target: false })
+  assert.deepEqual(T.normalizeAlsLayers({ A: false, X: false }), { A: false, B: true, C: true, X: false, Y: true, Z: true, target: true }, 'unspecified layers default visible; only explicit false hides')
+  assert.equal(T.alsAnyLayerVisible(T.alsAllLayers(false)), false)
+  assert.equal(T.alsAnyLayerVisible({ target: false }), true, 'one visible layer still counts')
+  assert.equal(T.alsMarksVisible({ target: false }), true, 'A/B/C groups still paint marks')
+  assert.equal(T.alsMarksVisible({ A: false, B: false, C: false, target: true }), true, 'target alone is a visible mark')
+  assert.equal(T.alsMarksVisible({ A: false, B: false, C: false, target: false }), false, 'no group + no target → no mark can paint even if X/Y/Z flags stay on')
+  assert.equal(T.alsMarksVisible({ A: false, B: false, C: false, target: false, X: true, Y: true, Z: true }), false, 'stale X/Y/Z flags do not keep the legend open')
+  const alsEd = T.createEditorState(alsModel)
+  const alsDisplay = T.editorToModel(alsModel, alsEd)
+  const renderWithLayers = (layers) => walk(T.renderBoardSvg(alsDisplay, { theme: T.LIGHT_THEME, alsLayers: layers }))
+  const counts = (nodes) => {
+    const pick = (name) => nodes.filter((node) => hasAttr(node, name))
+    return {
+      groups: pick('data-sb-als-group').length,
+      labels: pick('data-sb-als-group-label').length,
+      groupIds: pick('data-sb-als-group').map((node) => node.props['data-sb-als-group']).sort().join(''),
+      rc: pick('data-sb-als-rc').map((node) => node.props['data-sb-als-rc'] + '@' + node.props['data-sb-als-rc-candidate'] + ':' + node.props['data-sb-als-rc-group']).sort().join('|'),
+      rcBadges: pick('data-sb-als-rc-tag').length,
+      z: pick('data-sb-als-z-candidate').map((node) => node.props['data-sb-als-z-candidate']).sort().join('|'),
+      target: pick('data-sb-als-target').length,
+      targetDigits: pick('data-sb-als-target-digit').length,
+      ghosts: pick('data-sb-als-target-ghost').map((node) => node.props['data-sb-als-target-ghost']).sort().join(''),
+      strikes: pick('data-sb-als-target-strike').length,
+    }
+  }
+  const full = counts(renderWithLayers(undefined))
+  assert.equal(full.groups, 16); assert.equal(full.labels, 16); assert.equal(full.rcBadges, 4); assert.equal(full.target, 1); assert.equal(full.targetDigits, 2); assert.equal(full.ghosts, '78'); assert.equal(full.strikes, 2)
+  // default (no alsLayers) === all visible
+  assert.deepEqual(counts(renderWithLayers(T.alsAllLayers())), full, 'default and all-true layers render the full notation')
+  // A off: A cells + A-side RC/Z candidate marks hidden; B/C cells, C-side marks, target stay.
+  let c = counts(renderWithLayers({ A: false }))
+  assert.equal(c.groups, 12); assert.equal(c.labels, 12); assert.equal(c.groupIds, 'BBBBBBCCCCCC', 'A 4 cells hidden, B6+C6 remain')
+  assert.equal(c.rc, 'X@r2c4:5:C|Y@r1c3:9:B|Y@r2c2:9:C', 'A\'s X occurrence r4c4:5 hidden; C\'s X and B/C Y remain')
+  assert.equal(c.rcBadges, 3)
+  assert.equal(c.z.split('|').length, 6, 'A\'s 4 Z rings hidden, B\'s 6 remain')
+  assert.equal(c.z.includes('r4c1:7'), false); assert.equal(c.z.includes('r3c3:7'), true)
+  assert.equal(c.target, 1); assert.equal(c.ghosts, '78')
+  // B off: B cells + B-side Y/Z hidden; A/C stay.
+  c = counts(renderWithLayers({ B: false }))
+  assert.equal(c.groups, 10); assert.equal(c.groupIds, 'AAAACCCCCC')
+  assert.equal(c.rc, 'X@r2c4:5:C|X@r4c4:5:A|Y@r2c2:9:C', 'B\'s Y occurrence r1c3:9 hidden')
+  assert.equal(c.z, 'r4c1:7|r4c1:8|r4c6:7|r4c8:8', 'A\'s 4 Z rings remain, B\'s 6 hidden')
+  assert.equal(c.target, 1)
+  // C off: C cells + C-side X/Y hidden; A/B + Z/target stay.
+  c = counts(renderWithLayers({ C: false }))
+  assert.equal(c.groups, 10); assert.equal(c.groupIds, 'AAAABBBBBB')
+  assert.equal(c.rc, 'X@r4c4:5:A|Y@r1c3:9:B', 'C side of both RCs hidden')
+  assert.equal(c.z.split('|').length, 10)
+  // X/Y/Z/target toggles are independent of groups.
+  c = counts(renderWithLayers({ X: false }))
+  assert.equal(c.rc, 'Y@r1c3:9:B|Y@r2c2:9:C'); assert.equal(c.groups, 16); assert.equal(c.z.split('|').length, 10)
+  c = counts(renderWithLayers({ Y: false }))
+  assert.equal(c.rc, 'X@r2c4:5:C|X@r4c4:5:A'); assert.equal(c.z.split('|').length, 10)
+  c = counts(renderWithLayers({ Z: false }))
+  assert.equal(c.z, ''); assert.equal(c.groups, 16); assert.equal(c.rc.split('|').length, 4); assert.equal(c.target, 1)
+  c = counts(renderWithLayers({ target: false }))
+  assert.equal(c.target, 0); assert.equal(c.targetDigits, 0); assert.equal(c.ghosts, ''); assert.equal(c.strikes, 0); assert.equal(c.groups, 16); assert.equal(c.z.split('|').length, 10)
+  c = counts(renderWithLayers({ A: false, X: false }))
+  assert.equal(c.rc, 'Y@r1c3:9:B|Y@r2c2:9:C', 'group + role filters compose (A hides its X occurrence already; X hides C\'s X)')
+  c = counts(renderWithLayers(T.alsAllLayers(false)))
+  assert.deepEqual(c, { groups: 0, labels: 0, groupIds: '', rc: '', rcBadges: 0, z: '', target: 0, targetDigits: 0, ghosts: '', strikes: 0 }, 'all layers off = no ALS marks at all')
+  // legend is READ-ONLY now (controls live in the ALS tool tab): chips dim with their layer,
+  // no hide/show buttons; all marks hidden → compact read-only line pointing at the ALS tab.
+  const legendState = (layers) => {
+    const legend = T.renderAlsLegend(alsEd.als, T.LIGHT_THEME, alsDisplay, layers === undefined ? undefined : { layers })
+    const nodes = walk(legend)
+    const chip = (attr, value) => nodes.find((node) => hasAttr(node, attr) && (value === undefined || node.props[attr] === value))
+    const layerOn = (layer) => {
+      const node = nodes.find((n) => n.props && n.props['data-sb-als-legend-layer'] === layer)
+      return node ? node.props['data-sb-als-legend-on'] : null
+    }
+    return {
+      legend, nodes, chip, layerOn,
+      hidden: hasAttr(legend, 'data-sb-als-hidden'),
+      buttons: nodes.filter((node) => node.props && node.props.type === 'button').length,
+      hideAll: nodes.filter((node) => hasAttr(node, 'data-sb-als-hide-all') || hasAttr(node, 'data-sb-als-show-all')).length,
+      groupChips: nodes.filter((node) => hasAttr(node, 'data-sb-als-legend-group')).length,
+      rcChips: nodes.filter((node) => hasAttr(node, 'data-sb-als-legend-rc')).length,
+      why: nodes.filter((node) => hasAttr(node, 'data-sb-als-legend-why')).length,
+    }
+  }
+  const plainLegend = legendState()
+  assert.equal(plainLegend.hidden, false); assert.equal(plainLegend.buttons, 0, 'legend is read-only (no buttons); controls live in the ALS tool tab')
+  assert.equal(plainLegend.hideAll, 0, 'no hide/show buttons inside the legend')
+  assert.equal(plainLegend.groupChips, 3); assert.equal(plainLegend.rcChips, 2); assert.equal(plainLegend.why, 1)
+  for (const layer of ['A', 'B', 'C', 'X', 'Y', 'Z', 'target']) assert.equal(plainLegend.layerOn(layer), 'true', 'legend ' + layer + ' chip is on by default')
+  const legendAOff = legendState(T.normalizeAlsLayers({ A: false }))
+  assert.equal(legendAOff.hidden, false); assert.equal(legendAOff.layerOn('A'), 'false'); assert.equal(legendAOff.layerOn('B'), 'true'); assert.equal(legendAOff.layerOn('C'), 'true')
+  assert.equal(legendAOff.layerOn('X'), 'true', 'X still visible at C'); assert.equal(legendAOff.layerOn('Y'), 'true'); assert.equal(legendAOff.layerOn('Z'), 'true', 'Z still visible in B')
+  assert.equal(legendAOff.layerOn('target'), 'true')
+  const legendABOff = legendState(T.normalizeAlsLayers({ A: false, B: false }))
+  assert.equal(legendABOff.layerOn('A'), 'false'); assert.equal(legendABOff.layerOn('B'), 'false'); assert.equal(legendABOff.layerOn('C'), 'true')
+  assert.equal(legendABOff.layerOn('X'), 'true', 'X visible at C'); assert.equal(legendABOff.layerOn('Y'), 'true', 'Y visible at C')
+  assert.equal(legendABOff.layerOn('Z'), 'false', 'Z only lives in A/B → dimmed when both off'); assert.equal(legendABOff.layerOn('target'), 'true')
+  const legendGroupsOff = legendState(T.normalizeAlsLayers({ A: false, B: false, C: false }))
+  assert.equal(legendGroupsOff.hidden, false, 'target still on → full legend remains')
+  assert.equal(legendGroupsOff.layerOn('A'), 'false'); assert.equal(legendGroupsOff.layerOn('X'), 'false'); assert.equal(legendGroupsOff.layerOn('Y'), 'false')
+  assert.equal(legendGroupsOff.layerOn('Z'), 'false'); assert.equal(legendGroupsOff.layerOn('target'), 'true')
+  const legendTargetOff = legendState(T.normalizeAlsLayers({ target: false }))
+  assert.equal(legendTargetOff.hidden, false); assert.equal(legendTargetOff.layerOn('target'), 'false'); assert.equal(legendTargetOff.layerOn('A'), 'true')
+  const legendXOff = legendState(T.normalizeAlsLayers({ X: false }))
+  assert.equal(legendXOff.layerOn('X'), 'false'); assert.equal(legendXOff.layerOn('Y'), 'true'); assert.equal(legendXOff.layerOn('A'), 'true')
+  c = counts(renderWithLayers(T.alsAllLayers(true)))
+  assert.equal(c.groups, 16)
+  // all marks hidden: compact READ-ONLY line; no chips/why/buttons.
+  for (const layers of [T.alsAllLayers(false), T.normalizeAlsLayers({ A: false, B: false, C: false, target: false }), T.normalizeAlsLayers({ A: false, B: false, C: false, target: false, X: true, Y: true, Z: true })]) {
+    const hiddenLegend = legendState(layers)
+    assert.equal(hiddenLegend.hidden, true, 'all groups + target off → compact hidden line even if X/Y/Z flags stay on')
+    assert.equal(hiddenLegend.groupChips, 0); assert.equal(hiddenLegend.rcChips, 0); assert.equal(hiddenLegend.why, 0); assert.equal(hiddenLegend.buttons, 0); assert.equal(hiddenLegend.hideAll, 0)
+    const txt = textOf(hiddenLegend.legend)
+    assert.ok(txt.includes('ALS XY-Wing') && txt.includes('标记已隐藏') && txt.includes('「ALS」页签'), 'compact line says marks are hidden and where to restore: ' + txt)
+  }
+  // ---- ALS is a first-class toolbar tool tab (parallel to 填数/双色): appears only with ALS notation --------
+  const alsCalls = []
+  const alsHandlers = {
+    onMode: (mode) => alsCalls.push('mode:' + mode),
+    onAlsToggleLayer: (layer) => alsCalls.push('toggle:' + layer),
+    onAlsHideAll: () => alsCalls.push('hide'),
+    onAlsShowAll: () => alsCalls.push('show'),
+    onClearAls: () => alsCalls.push('clear'),
+  }
+  const alsToolbar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers))
+  assert.deepEqual(alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).map((n) => n.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als'], 'ALS card gets an extra ALS tab after 双色')
+  assert.deepEqual(alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).map((n) => textOf(n)), ['填数Q', '候选W', '着色E', '高亮H', '链L', '候选色K', '双色T', 'ALSA'], 'tab name is exactly ALS (plus its A key badge)')
+  assert.deepEqual(alsToolbar.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'], 'ALS card keys: Q/W/E/H/L/K/T/A')
+  assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-pressed'], true)
+  assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-keyshortcuts'], 'A')
+  const alsOpts = alsToolbar.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.deepEqual(alsOpts.map((n) => n.props['data-sb-option']), ['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear'], 'ALS options: 隐藏/显示 + A B C + X Y Z + 目标 + 清除')
+  assert.deepEqual(alsOpts.map((n) => textOf(n)), ['隐藏', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '清除'])
+  assert.deepEqual(alsOpts.map((n) => n.props['aria-pressed']), [false, true, true, true, true, true, true, true, undefined], 'all layers visible by default → hide button unpressed, A/B/C/X/Y/Z/目标 pressed; 清除 is an action (no pressed)')
+  assert.equal(alsOpts[8].props.disabled, false, '清除 enabled while ALS notation exists')
+  assert.match(String(alsOpts[8].props.title || ''), /清除全部 ALS 标注.*不动候选色\/链\/双色\/填数/, '清除 tooltip says it only removes the ALS layer')
+  alsOpts.forEach((n) => n.props.onClick())
+  assert.deepEqual(alsCalls, ['hide', 'toggle:A', 'toggle:B', 'toggle:C', 'toggle:X', 'toggle:Y', 'toggle:Z', 'toggle:target', 'clear'], 'each ALS option calls its handler (清除 → onClearAls)')
+  alsCalls.length = 0
+  alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).forEach((n) => n.props.onClick())
+  assert.ok(alsCalls.includes('mode:two') && alsCalls.includes('mode:als'), 'tab buttons still switch tools')
+  // all hidden → first option becomes 显示 (pressed), layers unpressed, note says hidden.
+  const alsHiddenBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.alsAllLayers(false) }, alsHandlers))
+  let hOpts = alsHiddenBar.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.deepEqual(hOpts.map((n) => textOf(n)), ['显示', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '清除'], '隐藏 ↔ 显示 label reflects state')
+  assert.deepEqual(hOpts.map((n) => n.props['aria-pressed']), [true, false, false, false, false, false, false, false, undefined], 'all hidden: 显示 pressed; A/B/C/X/Y/Z/目标 unpressed')
+  alsCalls.length = 0; hOpts[0].props.onClick(); assert.deepEqual(alsCalls, ['show'], 'clicking 显示 restores all layers')
+  assert.match(textOf(alsHiddenBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /标记已隐藏.*「显示」恢复/, 'hidden note explains how to restore')
+  // partial hidden: 隐藏 stays label; hidden layers unpressed; note lists them.
+  const alsPartialBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.normalizeAlsLayers({ A: false, target: false }) }, alsHandlers))
+  hOpts = alsPartialBar.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.equal(textOf(hOpts[0]), '隐藏', 'partially hidden → button still says 隐藏 (hides the rest)')
+  assert.equal(hOpts[0].props['aria-pressed'], false)
+  assert.deepEqual(hOpts.map((n) => n.props['aria-pressed']), [false, false, true, true, true, true, true, false, undefined])
+  assert.match(textOf(alsPartialBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /已隐藏 A 组、目标/)
+  alsCalls.length = 0; hOpts[0].props.onClick(); assert.deepEqual(alsCalls, ['hide'], '部分隐藏时点「隐藏」= 全部隐藏')
+  // A/B/C + target off while X/Y/Z flags stay on → effective all hidden → 显示 pressed + hidden note.
+  const alsNoGroupsBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.normalizeAlsLayers({ A: false, B: false, C: false, target: false }) }, alsHandlers))
+  hOpts = alsNoGroupsBar.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.deepEqual(hOpts.map((n) => textOf(n)), ['显示', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '清除'])
+  assert.equal(hOpts[0].props['aria-pressed'], true, 'no group + no target → effective all hidden → 显示 pressed')
+  assert.match(textOf(alsNoGroupsBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /标记已隐藏/)
+  // sidebar: 8 ALS options → 5-col grid (2 rows, fixed height); ALS tab fits; hint advertises /A only on ALS cards.
+  const alsSideTb = walk(T.renderEditorToolbar(Object.assign({
+    editor: alsEd, selected: 'r4c8', selectedCells: ['r4c8'], mode: 'als', edited: false, resetArmed: false,
+    colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
+    onMode() {}, onAction() {}, onReset() {},
+  }, { alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers)))
+  assert.equal(alsSideTb.filter((n) => hasAttr(n, 'data-sb-tool')).length, 8)
+  assert.equal(alsSideTb.find((n) => hasAttr(n, 'data-sb-options')).props['data-sb-options-cols'], '5')
+  assert.equal(alsSideTb.filter((n) => hasAttr(n, 'data-sb-option')).length, 9)
+  const alsHintTb = walk(T.renderEditorToolbar(Object.assign({
+    editor: alsEd, selected: null, selectedCells: [], mode: 'candidate', edited: false, resetArmed: false,
+    colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
+    onMode() {}, onAction() {}, onReset() {},
+  }, { alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers)))
+  assert.match(textOf(alsHintTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/, 'ALS card hint advertises A for ALS')
+  // Classic without ALS marks still shows 8 tabs (ALS = builder); its ALS tab renders the
+  // builder controls instead of the view toggles.
+  const noAlsTb = renderToolbar('r1c2', 'candidate')
+  assert.equal(noAlsTb.filter((n) => hasAttr(n, 'data-sb-tool')).length, 8, 'classic always shows 8 tabs incl ALS')
+  assert.deepEqual(noAlsTb.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'])
+  const buildCalls = []
+  const buildHandlers = {
+    onAlsBuildGroup: (g) => buildCalls.push(['group', g]),
+    onAlsBuildGenerate: () => buildCalls.push(['generate']),
+    onAlsBuildClear: () => buildCalls.push(['clear']),
+    onAlsBuildCancel: () => buildCalls.push(['cancel']),
+  }
+  const emptyBuild = { active: 'A', groups: { A: [], B: [], C: [] } }
+  const buildTb = renderToolbar('r1c2', 'als', alsEd, Object.assign({ alsCount: 0, alsBuild: emptyBuild }, buildHandlers))
+  const buildOpts = buildTb.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.deepEqual(buildOpts.map((n) => n.props['data-sb-option']), ['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild'], 'ALS builder controls: A 组/B 组/C 组 + 生成/清空/取消 (6)')
+  assert.deepEqual(buildOpts.map((n) => textOf(n)), ['A 组', 'B 组', 'C 组', '生成', '清空', '取消'])
+  assert.deepEqual(buildOpts.map((n) => n.props['aria-pressed']), [true, false, false, false, false, false], 'A group is active by default')
+  assert.equal(buildOpts[3].props.disabled, true, '生成 disabled until all three groups have cells')
+  assert.equal(buildOpts[4].props.disabled, true, '清空 disabled while draft empty')
+  assert.equal(buildOpts[5].props.disabled, false, '取消 always enabled')
+  assert.match(textOf(buildTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /ALS 构建/)
+  assert.match(textOf(buildTb.find((n) => hasAttr(n, 'data-sb-selected'))), /ALS 构建 · 当前 A 组 · A 0 格 \/ B 0 格 \/ C 0 格/)
+  buildOpts.forEach((n) => n.props.onClick())
+  assert.deepEqual(buildCalls, [['group', 'A'], ['group', 'B'], ['group', 'C'], ['generate'], ['clear'], ['cancel']], 'builder options call their handlers')
+  // partial groups: active B, B 1 cell, generate still disabled; clear enabled
+  const partialBuild = { active: 'B', groups: { A: ['r4c1'], B: ['r4c2'], C: [] } }
+  const partialTb = renderToolbar('r1c2', 'als', alsEd, Object.assign({ alsCount: 0, alsBuild: partialBuild }, buildHandlers))
+  const pOpts = partialTb.filter((n) => hasAttr(n, 'data-sb-option'))
+  assert.equal(pOpts[1].props['aria-pressed'], true, 'active B group pressed')
+  assert.equal(pOpts[3].props.disabled, true, '生成 still disabled with C empty')
+  assert.equal(pOpts[4].props.disabled, false, '清空 enabled once any group has cells')
+  assert.match(textOf(partialTb.find((n) => hasAttr(n, 'data-sb-selected'))), /A 1 格·\d+ 候 ✗ \/ B 1 格·\d+ 候 ✗ \/ C 0 格/)
+  assert.equal(pOpts[0].props.title.includes('数字键 1'), true, 'group A title mentions numeric key 1')
+  assert.equal(pOpts[3].props.title.includes('数字键 4'), true, '生成 title mentions numeric key 4')
+  // all groups non-empty → 生成 enabled
+  const fullBuild = { active: 'C', groups: { A: ['r4c1'], B: ['r5c1'], C: ['r2c1'] } }
+  const fullTb = renderToolbar('r1c2', 'als', alsEd, Object.assign({ alsCount: 0, alsBuild: fullBuild }, buildHandlers))
+  assert.equal(fullTb.find((n) => n.props['data-sb-option'] === 'als:generate').props.disabled, false, '生成 enabled when all three groups have cells')
+  // sidebar 420-ish: 6 builder options use the 5-col grid and fit two rows
+  const buildSide = walk(T.renderEditorToolbar(Object.assign({
+    editor: alsEd, selected: null, selectedCells: [], mode: 'als', edited: false, resetArmed: false,
+    colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
+    onMode() {}, onAction() {}, onReset() {},
+  }, { alsCount: 0, alsLayers: T.alsAllLayers(), alsBuild: emptyBuild }, buildHandlers)))
+  assert.equal(buildSide.find((n) => hasAttr(n, 'data-sb-options')).props['data-sb-options-cols'], '5')
+  assert.equal(buildSide.filter((n) => hasAttr(n, 'data-sb-option')).length, 6)
+}
+
+// ---- ALS builder: A/B/C cell groups → auto-complete digits / X / Y / Z / targets ----
+{
+  // Reconstruct the state before HoDoKu's r4c3:7,8 deletion (same as 71064506): add 7,8 back
+  // to r4c3, drop the als notation; builder must derive the exact same notation.
+  const preAlsSpec = Object.assign({}, alsFixture, { als: undefined, candidates: Object.assign({}, alsFixture.candidates, { r4c3: [5, 7, 8, 9] }) })
+  const preModel = T.parseSpec(JSON.stringify(preAlsSpec))
+  const preEd = T.createEditorState(preModel)
+  const knownGroups = {
+    A: ['r4c1', 'r4c4', 'r4c6', 'r4c8'],
+    B: ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'],
+    C: ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'],
+  }
+  const infoA = T.alsBuildGroupInfo(preEd, knownGroups.A)
+  assert.equal(infoA.count, 4); assert.deepEqual(infoA.digits, [1, 2, 5, 7, 8]); assert.equal(infoA.valid, true)
+  assert.equal(T.alsBuildGroupInfo(preEd, ['r4c1', 'r4c4', 'r4c6']).valid, false, '3 cells / 5 candidates is not an ALS')
+  assert.equal(T.alsBuildGroupInfo(preEd, ['r1c1']).filled, true, 'filled/given cells are not ALS cells')
+  const built = T.buildAlsXyWing(preEd, knownGroups)
+  assert.equal(built.ok, true, 'known A/B/C groups derive a valid ALS XY-Wing: ' + (built.message || ''))
+  assert.deepEqual(built.notation, alsModel.als[0], 'builder reproduces the HoDoKu notation exactly (A/B/C + X=5/Y=9 + Z=7,8 + target r4c3)')
+  assert.equal(built.combos, 1, 'known example has one valid X/Y combination')
+  assert.deepEqual(built.xCandidates, [5]); assert.deepEqual(built.yCandidates, [9])
+  assert.deepEqual(T.alsEliminationPairs(built.notation).map((e) => e.cell + ':' + e.digit).join('|'), 'r4c3:7|r4c3:8')
+  // builder output passes the same structural normalizer used for snapshots
+  assert.deepEqual(T.normalizeEditorAls([built.notation]), [alsModel.als[0]])
+  // A/B/C group might include C as target only when C has a Z candidate; no target candidate → fails helpfully
+  const noTargetSpec = JSON.parse(JSON.stringify(preAlsSpec))
+  noTargetSpec.candidates.r4c3 = [5, 9] // 7,8 already gone
+  const noTargetEd = T.createEditorState(T.parseSpec(JSON.stringify(noTargetSpec)))
+  const noTarget = T.buildAlsXyWing(noTargetEd, knownGroups)
+  assert.equal(noTarget.ok, false, 'no target candidates → builder refuses instead of inventing eliminations')
+  assert.match(noTarget.message, /没有可删的目标候选/)
+  // invalid groups: non-ALS / empty / overlap
+  const badA = T.buildAlsXyWing(preEd, Object.assign({}, knownGroups, { A: ['r4c1', 'r4c4', 'r4c6'] }))
+  assert.equal(badA.ok, false); assert.match(badA.message, /A 组不是 ALS：3 格共 5 个候选（需要 N\+1 = 4 个候选）/)
+  const badEmpty = T.buildAlsXyWing(preEd, { A: [], B: [], C: [] })
+  assert.equal(badEmpty.ok, false); assert.match(badEmpty.message, /请先为 A 组选格/)
+  const badOverlap = T.buildAlsXyWing(preEd, { A: knownGroups.C, B: knownGroups.C, C: knownGroups.B })
+  assert.equal(badOverlap.ok, false); assert.match(badOverlap.message, /重叠/)
+  // X candidate missing: C without any restricted common with A
+  const badC = T.buildAlsXyWing(preEd, Object.assign({}, knownGroups, { C: ['r2c1', 'r2c2', 'r2c8'] }))
+  assert.equal(badC.ok, false); assert.match(badC.message, /不是 ALS|没有受限公共候选/)
+  // numeric keys while building: 1/2/3 group, 4 生成, 5 清空, 6 取消, 0/退格 clear
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 0, 'Backspace', 'Delete', 7].map((k) => T.alsBuildCommand(String(k))), [
+    { type: 'als-build-group', group: 'A' }, { type: 'als-build-group', group: 'B' }, { type: 'als-build-group', group: 'C' },
+    { type: 'als-build-generate' }, { type: 'als-build-clear' }, { type: 'als-build-cancel' },
+    { type: 'als-build-clear' }, { type: 'als-build-clear' }, { type: 'als-build-clear' }, null,
+  ], 'ALS builder numeric keys: 1/2/3 groups, 4 generate, 5 clear, 6 cancel, 0/退格 clear')
+  // draft preview rendering: group frames + dashed invalid hints, distinct from committed ALS marks
+  const draftSvg = T.renderBoardSvg(preModel, {
+    alsDraft: { groups: { A: { cells: knownGroups.A, valid: true }, B: { cells: knownGroups.B, valid: true }, C: { cells: knownGroups.C, valid: false } } },
+  })
+  const draftNodes = walk(draftSvg)
+  assert.equal(draftNodes.filter((n) => hasAttr(n, 'data-sb-als-draft-group') && !hasAttr(n, 'data-sb-als-draft-label')).length, 16, 'draft preview draws 4+6+6 group frames')
+  assert.equal(draftNodes.filter((n) => n.props['data-sb-als-draft-group'] === 'C' && n.props['data-sb-als-draft-valid'] === 'false').length, 6, 'invalid group C frames are marked dashed')
+  assert.equal(draftNodes.filter((n) => n.props['data-sb-als-draft-valid'] === 'true').length, 10, 'valid A/B frames are solid')
+  assert.equal(draftNodes.filter((n) => hasAttr(n, 'data-sb-als-draft-label')).map((n) => textOf(n)).join(''), 'AAAABBBBBBCCCCCC', 'draft group letters rendered (4 A + 6 B + 6 C)')
+  assert.equal(draftNodes.filter((n) => hasAttr(n, 'data-sb-als-group') || hasAttr(n, 'data-sb-als-target')).length, 0, 'draft preview adds no committed ALS notation marks')
+  const noDraftSvg = walk(T.renderBoardSvg(preModel, {}))
+  assert.equal(noDraftSvg.filter((n) => hasAttr(n, 'data-sb-als-draft-group')).length, 0, 'no draft → no preview frames')
+}
+
+// ---- 自动标红：无合法候选的矛盾格（经典盘；纯红色框+淡红底，无文字；派生视图） ----
+{
+  // Synthetic classic board: row 1 = 1..8 (givens), r2c9 = 9 (user fill) → r1c9 has no legal digit.
+  const deadSpec = {
+    id: 'Mefr', variant: 'classic', title: '矛盾格测试',
+    givens: { r1c1: 1, r1c2: 2, r1c3: 3, r1c4: 4, r1c5: 5, r1c6: 6, r1c7: 7, r1c8: 8 },
+    values: { r2c9: 9 },
+  }
+  const deadModel = T.parseSpec(JSON.stringify(deadSpec))
+  const deadEd = T.createEditorState(deadModel)
+  const deadDisplay = T.editorToModel(deadModel, deadEd)
+  assert.deepEqual(T.contradictionCellsForModel(deadDisplay).map((c) => [c.cell, c.kind, c.marked]), [['r1c9', 'no-candidates', 0]], 'empty cell with zero legal digits is flagged (r1c9)')
+  const deadNodes = walk(T.renderBoardSvg(deadDisplay, { theme: T.LIGHT_THEME }))
+  const redPaths = deadNodes.filter((node) => hasAttr(node, 'data-sb-contradiction'))
+  assert.equal(redPaths.length, 1, 'one red contradiction mark')
+  assert.equal(redPaths[0].props['data-sb-contradiction'], 'no-candidates')
+  assert.equal(redPaths[0].props['data-sb-contradiction-cell'], 'r1c9')
+  assert.equal(redPaths[0].props.stroke, '#dc2626', 'light theme red frame')
+  assert.equal(redPaths[0].props.fill, 'rgba(220,38,38,.16)', 'light theme soft red fill')
+  assert.equal(redPaths[0].props.strokeWidth, 3.2)
+  assert.equal(deadNodes.filter((n) => hasAttr(n, 'data-sb-contradiction-label') || hasAttr(n, 'data-sb-contradiction-badge')).length, 0, 'no text label / ! badge: red speaks for itself')
+  assert.equal(deadNodes.some((n) => n.props && typeof n.props.children === 'string' && n.props.children.includes('无候选')), false, 'no visible 无候选 wording')
+  assert.equal(deadNodes.filter((n) => n.type === 'text' && n.props && n.props['data-sb-contradiction-text']).length, 0, 'no contradiction text node')
+  // stale marked candidates on a dead cell: still red, marked count recorded
+  const staleModel = T.parseSpec(JSON.stringify(Object.assign({}, deadSpec, { candidates: { r1c9: [1, 2] } })))
+  assert.deepEqual(T.contradictionCellsForModel(staleModel).map((c) => [c.cell, c.kind, c.marked]), [['r1c9', 'stale-candidates', 2]], 'stale illegal candidates still count as a dead cell (marked count recorded)')
+  const staleNodes = walk(T.renderBoardSvg(staleModel, { theme: T.LIGHT_THEME }))
+  assert.equal(staleNodes.filter((n) => n.props && n.props['data-sb-contradiction-cell'] === 'r1c9' && hasAttr(n, 'data-sb-contradiction')).length, 1)
+  // dark theme colours
+  const darkNodes = walk(T.renderBoardSvg(deadDisplay, { theme: T.DARK_THEME }))
+  const darkRed = darkNodes.find((n) => hasAttr(n, 'data-sb-contradiction'))
+  assert.equal(darkRed.props.stroke, '#f87171', 'dark theme red frame')
+  assert.equal(darkRed.props.fill, 'rgba(248,113,113,.22)', 'dark theme soft red fill')
+  // clean / unmarked boards never get red marks (fresh board with empty cells stays clean)
+  assert.deepEqual(T.contradictionCellsForModel(base), [], 'fresh Mefr board has no contradictions')
+  assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((n) => hasAttr(n, 'data-sb-contradiction')).length, 0, 'no red marks on a clean board')
+  // a cell whose candidates were cleared but still has legal digits is NOT a contradiction
+  const clearedCandSpec = { id: 'Mefr', variant: 'classic', givens: { r1c1: 5 } }
+  const clearedModel = T.parseSpec(JSON.stringify(clearedCandSpec))
+  assert.deepEqual(T.contradictionCellsForModel(clearedModel), [], 'unmarked legal cells are not red (no candidate-clearing false positives)')
+  // chaos boards are skipped (regions/clues are not a fixed 3×3 house system)
+  assert.deepEqual(T.contradictionCellsForModel(Object.assign({}, deadDisplay, { variant: '' })), [], 'chaos variant is skipped')
+  // derived only: no snapshot/stateId/history pollution
+  const deadSnap = T.makeSnapshot(deadModel, deadEd, deadDisplay, 'record')
+  assert.equal(JSON.stringify(deadSnap).includes('contradiction'), false, 'contradiction marks are never stored in the snapshot')
+  assert.equal(deadSnap.stateId, deadDisplay.state.stateId)
+  // real recorded board c011a802 → r8c8 and r9c3 are the two dead cells
+  const realFixture = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'mefr-nocand-c011a802.json'), 'utf8'))
+  const realModel = T.parseSpec(JSON.stringify(realFixture))
+  assert.equal(realModel.state.stateId, 'c011a802')
+  assert.deepEqual(T.contradictionCellsForModel(realModel).map((c) => c.cell), ['r8c8', 'r9c3'], 'c011a802: r8c8 & r9c3 auto-flagged red')
+  const realRed = walk(T.renderBoardSvg(realModel, { theme: T.LIGHT_THEME })).filter((n) => hasAttr(n, 'data-sb-contradiction'))
+  assert.deepEqual(realRed.map((n) => n.props['data-sb-contradiction-cell']).sort(), ['r8c8', 'r9c3'])
+  assert.equal(realRed.every((n) => n.props['data-sb-contradiction'] === 'no-candidates' && n.props.fill === 'rgba(220,38,38,.16)' && n.props.stroke === '#dc2626'), true, 'both c011a802 dead cells render red frames + soft fill')
+}
+
+// ---- timeline semantics: click node = erase history; 撤销 = recorded undo; blocks aggregate; all steps retained ----
+{
+  const S = (n) => ({ values: { r1c1: n }, fresh: {}, candidates: {}, fills: new Array(81).fill(''), borders: [], givens: {}, variant: 'classic', links: [], candColors: {}, twoNets: {}, als: [], assumptions: [] })
+  const hist = {
+    entries: [
+      { label: '开始', kind: 'start', state: S(0) },
+      { label: '填 r1c2=6', kind: 'edit', state: S(1) },
+      { label: '自动1：填入 a', kind: 'edit', state: S(2) },
+      { label: '填 r5c2=4', kind: 'edit', state: S(3) },
+      { label: '撤销：填 r5c2=4', kind: 'undo', state: S(2) },
+      { label: '撤销：自动1：填入 a', kind: 'undo', state: S(1) },
+    ],
+    current: 5,
+  }
+  // effective stack: edits push, undo pops → [start, 填6]; repeated 撤销 keeps walking back
+  assert.equal(T.historyCanUndo(hist), true, 'two recorded undos leave 填 r1c2=6 to undo')
+  assert.equal(T.historyUndoTarget(hist).undoneLabel, '填 r1c2=6')
+  assert.equal(T.historyUndoTarget(hist).state.values.r1c1, 0, 'next recorded 撤销 returns to 开始')
+  // aggregation: consecutive undo entries merge into one 撤销 ×2 block; target = last entry
+  const blocks = T.historyBlocks(hist)
+  assert.deepEqual(blocks.map((b) => b.label), ['开始', '填 r1c2=6', '自动1：填入 a', '填 r5c2=4', '撤销 ×2'], 'consecutive undo records aggregate into 撤销 ×2')
+  assert.equal(blocks[4].count, 2); assert.equal(blocks[4].kind, 'undo'); assert.equal(blocks[4].targetIndex, 5)
+  assert.match(blocks[4].detail, /撤销：填 r5c2=4；撤销：自动1：填入 a/)
+  assert.equal(T.HISTORY_RECENT_BLOCKS, 3, 'timeline shows the recent 3 blocks by default')
+  // repeated identical edit labels also aggregate (e.g. same candidate toggle twice)
+  const rep = T.historyBlocks({ entries: [{ label: '开始', kind: 'start', state: S(0) }, { label: '填 r1c2=6', kind: 'edit', state: S(1) }, { label: '填 r1c2=6', kind: 'edit', state: S(1) }] })
+  assert.deepEqual(rep.map((b) => [b.label, b.count]), [['开始', 1], ['填 r1c2=6 ×2', 2]])
+  // one undo of a single operation → canUndo false (effective start), though history still records 填 + 撤销
+  const one = { entries: [{ label: '开始', kind: 'start', state: S(0) }, { label: '填 r1c2=6', kind: 'edit', state: S(1) }, { label: '撤销：填 r1c2=6', kind: 'undo', state: S(0) }], current: 2 }
+  assert.equal(T.historyCanUndo(one), false, 'after undoing the only operation the 撤销 button disables; attempt nodes remain recorded')
+  // undo after undo + new edit: next undo targets the new edit's previous effective state
+  const branched = { entries: [
+    { label: '开始', kind: 'start', state: S(0) }, { label: '填 a', kind: 'edit', state: S(1) }, { label: '填 b', kind: 'edit', state: S(2) },
+    { label: '撤销：填 b', kind: 'undo', state: S(1) }, { label: '填 c', kind: 'edit', state: S(3) },
+  ], current: 4 }
+  assert.equal(T.historyCanUndo(branched), true)
+  assert.equal(T.historyUndoTarget(branched).undoneLabel, '填 c')
+  assert.equal(T.historyUndoTarget(branched).state.values.r1c1, 1, 'new edit after undo undoes back to the state after 填 a (not to 填 b)')
+  // all operations retained: 45 nodes survive historyBlocks (no 30-cap slicing here) and 3 recent blocks default
+  const many = { entries: [{ label: '开始', kind: 'start', state: S(0) }] }
+  for (let i = 1; i <= 45; i += 1) many.entries.push({ label: '填 r' + String(i) + 'c1=1', kind: 'edit', state: S(i) })
+  many.current = 45
+  const manyBlocks = T.historyBlocks(many)
+  assert.equal(manyBlocks.length, 46, 'all 46 operations/blocks retained')
+  assert.equal(manyBlocks.slice(-3).map((b) => b.label).join('|'), '填 r43c1=1|填 r44c1=1|填 r45c1=1', 'recent 3 blocks are the latest operations')
+  assert.equal(manyBlocks.slice(0, 43).reduce((sum, b) => sum + b.count, 0), 43, 'older 43 blocks/operations fold behind 更早 N 步')
+  // auto1 merged into the triggering fill task: ONE node holds fill+auto state; one 撤销 undoes both
+  const mergedTask = {
+    entries: [
+      { label: '开始', kind: 'start', state: S(0) },
+      { label: '填 r4c1=2（自动1 44 格·含 4 个区块唯一位置）', kind: 'edit', state: S(1) },
+    ],
+    current: 1,
+  }
+  assert.equal(T.historyCanUndo(mergedTask), true)
+  assert.deepEqual(T.historyUndoTarget(mergedTask), { state: S(0), undoneLabel: '填 r4c1=2（自动1 44 格·含 4 个区块唯一位置）' }, 'one 撤销 targets the merged fill+auto1 task as a single operation')
+  assert.deepEqual(T.historyBlocks(mergedTask).map((b) => b.label), ['开始', '填 r4c1=2（自动1 44 格·含 4 个区块唯一位置）'], 'merged task is one timeline block (no separate 自动1 block)')
+  // non-destructive look-back: entries after `current` stay as a dimmed future branch and are ignored by undo/stack/snapshot history
+  const future = {
+    entries: [
+      { label: '开始', kind: 'start', state: S(0) },
+      { label: '填 a', kind: 'edit', state: S(1) },
+      { label: '填 b', kind: 'edit', state: S(2) },
+      { label: '撤销：填 b', kind: 'undo', state: S(1) },
+      { label: '填 c', kind: 'edit', state: S(3) },
+    ],
+    current: 1,
+  }
+  assert.equal(T.historyFutureCount(future), 3, 'entries after current are future steps')
+  assert.deepEqual(T.historyEffectiveStack(future).map((e) => e.label), ['开始', '填 a'], 'future entries (including future undo nodes) are ignored by the active stack')
+  assert.equal(T.historyCanUndo(future), true, 'at node 1 (after 填 a) undo is still possible')
+  assert.equal(T.historyUndoTarget(future).undoneLabel, '填 a', 'undo targets the active path only')
+  assert.equal(T.historyUndoTarget(future).state.values.r1c1, 0)
+  assert.deepEqual(T.historySummary(future), { nodes: ['开始', '填 a'], current: 1 }, 'snapshot history only carries the active path up to current')
+  const futureAtStart = { entries: future.entries, current: 0 }
+  assert.equal(T.historyCanUndo(futureAtStart), false, 'at 开始 with future steps kept, undo is disabled')
+  assert.equal(T.historyUndoTarget(futureAtStart), null)
+  assert.equal(T.historyFutureCount(futureAtStart), 4)
+  // blocks still cover all entries so the UI can dim future blocks; firstIndex tells which side of current they are on
+  assert.deepEqual(T.historyBlocks(future).map((b) => [b.label, b.firstIndex, b.targetIndex]), [
+    ['开始', 0, 0], ['填 a', 1, 1], ['填 b', 2, 2], ['撤销：填 b', 3, 3], ['填 c', 4, 4],
+  ])
+  const futureAfterUndo = { entries: future.entries, current: 3 }
+  assert.deepEqual(T.historyEffectiveStack(futureAfterUndo).map((e) => e.label), ['开始', '填 a'], 'replaying up to a recorded undo node pops the undone edit')
+  assert.equal(T.historyUndoTarget(futureAfterUndo).undoneLabel, '填 a')
+  assert.equal(T.historyFutureCount(futureAfterUndo), 1)
+}
+
+// ---- 自动1 (auto single): fill cells whose remaining candidates are exactly one digit ----
+{
+  const blanks = '........./........./........./........./........./........./........./........./.........'
+  const mk = (values, candidates, extra) => Object.assign({ variant: 'classic', values, candidates, fresh: {}, fills: blanks, borders: [], givens: {}, candColors: {}, links: [], twoNets: {}, als: [], assumptions: [] }, extra || {})
+  const ed = mk({ r1c1: 5 }, {
+    r1c2: [6], r1c3: [6, 7], r1c4: [7, 8], r2c2: [6, 9], r2c1: [5],
+  }, { candColors: { r2c2: { '9': 'white' } } })
+  const plan = T.autoSinglePlan(ed)
+  assert.deepEqual(plan.filled, [{ cell: 'r1c2', digit: 6 }, { cell: 'r1c3', digit: 7 }, { cell: 'r1c4', digit: 8 }, { cell: 'r2c2', digit: 9 }], '自动1 cascades: r1c2=6 → r1c3=7 → r1c4=8 → r2c2=9 (row/box cleanups), got ' + JSON.stringify(plan.filled))
+  assert.equal(plan.editor.values.r1c2, 6); assert.equal(plan.editor.values.r1c3, 7); assert.equal(plan.editor.values.r1c4, 8); assert.equal(plan.editor.values.r2c2, 9)
+  assert.equal(plan.editor.values.r2c1, undefined, 'conflicting lone candidate r2c1:5 (peer r1c1=5) is NOT filled')
+  assert.deepEqual(plan.skipped, [{ cell: 'r2c1', digit: 5 }], 'stale/conflicting single is reported in skipped')
+  assert.deepEqual(plan.editor.candidates.r2c1, [5], 'skipped cell keeps its candidate untouched')
+  assert.equal(plan.editor.candColors.r2c2, undefined, 'filling r2c2=9 prunes its candidate colour')
+  assert.deepEqual(plan.editor.candidates.r1c2, undefined, 'filled cell loses its candidates')
+  const stable = T.autoSinglePlan(plan.editor)
+  assert.equal(stable.editor, plan.editor, '稳定后再跑一次无变化（同引用）')
+  assert.deepEqual(stable.filled, [])
+  assert.deepEqual(stable.skipped, [{ cell: 'r2c1', digit: 5 }], 'the conflicting lone candidate stays reported as skipped, never filled')
+  // 2×2 block of [1,2] pairs: every digit appears twice in each row/col/box → no naked AND no hidden single
+  const noSingles = mk({}, { r1c2: [1, 2], r1c3: [1, 2], r2c2: [1, 2], r2c3: [1, 2] })
+  assert.equal(T.autoSinglePlan(noSingles).editor, noSingles, 'no 1-candidate cells and no hidden singles → same editor reference')
+  assert.equal(T.autoSinglePlan(noSingles).filled.length, 0)
+  const conflictOnly = mk({ r1c1: 5 }, { r2c1: [5] })
+  const co = T.autoSinglePlan(conflictOnly)
+  assert.equal(co.editor, conflictOnly, 'only a conflicting lone candidate → no change (same reference)')
+  assert.deepEqual(co.skipped, [{ cell: 'r2c1', digit: 5 }])
+  assert.deepEqual(co.filled, [])
+  assert.equal(T.autoSingleMessage([{ cell: 'r2c2', digit: 9 }], []), 'r2c2=9')
+  // ---- 自动1 hidden singles (区块唯一位置): a digit has only ONE legal marked position left in a box / row / column ----
+  // row hidden: row 1 digit 9 only at r1c1 (7 twice, 8 three times; all cells have ≥2 candidates → no naked first)
+  const rowPlan = T.autoSinglePlan(mk({}, { r1c1: [8, 9], r1c2: [7, 8], r1c3: [7, 8] }))
+  assert.deepEqual(rowPlan.filled[0], { cell: 'r1c1', digit: 9, kind: 'hidden', unit: 'row 1' }, 'row hidden single: r1c1=9 (digit 9 only position in row 1)')
+  assert.deepEqual(rowPlan.filled[1], { cell: 'r1c2', digit: 7, kind: 'hidden', unit: 'col 2' }, 'then col 2 hidden single r1c2=7 (r1c3 no longer has 7)')
+  assert.deepEqual(rowPlan.filled[2], { cell: 'r1c3', digit: 8 }, 'naked single r1c3=8 finishes the cascade')
+  assert.deepEqual(rowPlan.editor.values, { r1c1: 9, r1c2: 7, r1c3: 8 })
+  assert.equal(T.autoSingleMessage(rowPlan.filled, rowPlan.skipped), 'r1c1=9、r1c2=7、r1c3=8（含 2 个区块唯一位置：同一宫/行/列只剩 1 格可填）')
+  // box hidden: box 1 digit 1 only at r1c1; row 1 has another 1 at r1c4 and col 1 has another 1 at r4c1 → only the box unit is unique
+  const boxPlan = T.autoSinglePlan(mk({}, { r1c1: [1, 2], r1c4: [1, 2], r4c1: [1, 2], r4c4: [1, 2] }))
+  assert.deepEqual(boxPlan.filled[0], { cell: 'r1c1', digit: 1, kind: 'hidden', unit: 'box 1' }, 'box hidden single: box 1 digit 1 only at r1c1 (row1/col1 each have 2 occurrences)')
+  assert.deepEqual(boxPlan.editor.values, { r1c1: 1, r1c4: 2, r4c1: 2, r4c4: 1 }, 'box hidden cascade: r1c1=1 → naked r1c4=2 → r4c1=2 → r4c4=1')
+  // column hidden: col 1 digit 9 only at r1c1; rows are paired so no row hidden fires first; col1 is scanned before col4
+  const colPlan = T.autoSinglePlan(mk({}, { r1c1: [8, 9], r1c4: [8, 9], r4c1: [7, 8], r4c4: [7, 8], r7c1: [6, 7], r7c4: [6, 7], r9c1: [6, 8], r9c4: [6, 8] }))
+  assert.deepEqual(colPlan.filled[0], { cell: 'r1c1', digit: 9, kind: 'hidden', unit: 'col 1' }, 'column hidden single: col 1 digit 9 at r1c1 (row 1 has 9 at r1c4 too → not row-hidden)')
+  // combined: row hidden → col hidden → box hidden + naked cascade
+  const combo = T.autoSinglePlan(mk({}, { r1c1: [8, 9], r1c2: [7, 8], r1c3: [7, 8], r5c5: [1, 2], r5c8: [1, 2], r8c5: [1, 2], r8c8: [1, 2] }))
+  assert.deepEqual(combo.filled.filter((f) => f.kind === 'hidden').map((f) => [f.cell, f.digit, f.unit]), [['r1c1', 9, 'row 1'], ['r1c2', 7, 'col 2'], ['r5c5', 1, 'box 5']], 'hidden singles discovered in row / column / box units')
+  assert.deepEqual(combo.editor.values, { r1c1: 9, r1c2: 7, r1c3: 8, r5c5: 1, r5c8: 2, r8c5: 2, r8c8: 1 }, 'combined hidden+naked cascade reaches the correct 7 fills')
+  assert.match(T.autoSingleMessage(combo.filled, combo.skipped), /等共 7 格（含 3 个区块唯一位置/)
+  // auto1 consequence merged into the triggering task (task label + one-undo semantics)
+  assert.equal(T.autoSingleSummary([]), '', 'no fills → empty summary')
+  assert.equal(T.autoSingleSummary([{ cell: 'r1c2', digit: 6 }, { cell: 'r1c3', digit: 7 }]), '自动1 2 格', 'naked-only summary')
+  assert.equal(T.autoSingleSummary(combo.filled), '自动1 7 格·含 3 个区块唯一位置', 'hidden-aware summary')
+  assert.equal(T.autoSingleMergedLabel('填 r4c1=2', combo.filled), '填 r4c1=2（自动1 7 格·含 3 个区块唯一位置）', 'merged label keeps the task label and appends the concise auto1 suffix')
+  assert.equal(T.autoSingleMergedLabel('填 r1c2=6', [{ cell: 'r1c2', digit: 6 }]), '填 r1c2=6（自动1 1 格）', 'naked-only merged label')
+  assert.equal(T.autoSingleMergedLabel('填 r4c1=2（自动1 7 格·含 3 个区块唯一位置）', combo.filled), '填 r4c1=2（自动1 7 格·含 3 个区块唯一位置）', 'merging again replaces the existing suffix (never stacks)')
+  assert.equal(T.autoSingleMergedLabel('候选 −2 r4c1', []), '候选 −2 r4c1', 'no auto fills → label unchanged')
+  // stale marked occurrences do not count as a position: r1c9:7 conflicts with r5c9=7 → row 1 digit 7 only at r1c2
+  const stalePlan = T.autoSinglePlan(mk({ r5c9: 7 }, { r1c2: [7, 8], r1c9: [7, 8] }))
+  assert.deepEqual(stalePlan.filled[0], { cell: 'r1c2', digit: 7, kind: 'hidden', unit: 'row 1' }, 'stale occurrence r1c9:7 (col 9 already has 7) is ignored; hidden single is r1c2=7')
+  assert.deepEqual(stalePlan.editor.values, { r5c9: 7, r1c2: 7, r1c9: 8 }, 'after r1c2=7, r1c9 becomes naked single 8')
+  // hidden singles are classic-only (chaos regions/colour groups may be incomplete; naked singles still work)
+  const chaosEd = mk({}, { r1c1: [8, 9], r1c2: [7, 8], r1c3: [7, 8] }, { variant: '' })
+  const chaosPlan = T.autoSinglePlan(chaosEd)
+  assert.equal(chaosPlan.editor, chaosEd, 'chaos board: hidden singles are skipped (naked singles only)')
+  assert.equal(chaosPlan.filled.length, 0)
+}
+
+// ---- 自动1 优化回归（P1.1）：边界 / 0 填 / 真实题参考输出 / 幂等 / 不 mutate 输入 ----
+{
+  const blankFills = new Array(81).fill('')
+  const mk2 = (values, candidates, extra) => Object.assign({ variant: 'classic', values, candidates, fresh: {}, fills: blankFills.slice(), borders: [], givens: {}, candColors: {}, links: [], twoNets: {}, als: [], assumptions: [] }, extra || {})
+  // 无候选空盘 → 0 填且返回同一 editor 引用
+  const emptyEd = mk2({}, {})
+  const emptyPlan = T.autoSinglePlan(emptyEd)
+  assert.equal(emptyPlan.editor, emptyEd, '无候选空盘 → 同引用')
+  assert.deepEqual(emptyPlan.filled, [])
+  assert.deepEqual(emptyPlan.skipped, [])
+  // 满盘 → 0 填且返回同一 editor 引用（即使有被忽略的旧候选）
+  const fullValues = {}
+  for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) fullValues['r' + r + 'c' + c] = 1
+  const fullEd = mk2(fullValues, { r1c1: [2] })
+  const fullPlan = T.autoSinglePlan(fullEd)
+  assert.equal(fullPlan.editor, fullEd, '满盘 → 同引用')
+  assert.equal(fullPlan.filled.length, 0)
+  assert.deepEqual(fullPlan.skipped, [])
+  // 57 候选格、0 填充：24 个 3–9 给定 + 每个空格候选 [1,2]；每行/列/宫至少 6 个空格 →
+  // 无裸单（每格 2 候选）、无隐藏单（数字 1/2 在每单元至少出现 2 次），且无 stale 候选。
+  const zeroValues = {}
+  const zeroRows = { 0: [0, 3, 6], 1: [0, 3, 6], 2: [0, 3, 6], 3: [1, 4, 7], 4: [1, 4, 7], 5: [1, 4, 7], 6: [2, 5, 8], 7: [2, 5, 8] }
+  for (const r of Object.keys(zeroRows).map(Number)) for (const c of zeroRows[r]) zeroValues['r' + (r + 1) + 'c' + (c + 1)] = ((r * 3 + c) % 7) + 3
+  const zeroCands = {}
+  for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) { const cell = 'r' + (r + 1) + 'c' + (c + 1); if (zeroValues[cell] === undefined) zeroCands[cell] = [1, 2] }
+  const zeroEd = mk2(zeroValues, zeroCands)
+  assert.equal(Object.keys(zeroCands).length, 57, '57 个候选格')
+  const zeroPlan = T.autoSinglePlan(zeroEd)
+  assert.equal(zeroPlan.filled.length, 0, '57 候选格 0 填充：无裸单、无隐藏单')
+  assert.equal(zeroPlan.editor, zeroEd, '0 填充 → 同引用')
+  assert.deepEqual(zeroPlan.skipped, [])
+
+  // 真实题参考输出：reference/Nx*.json 全标候选后跑 auto1（与 issue #3 验收数字对齐）
+  const nxFull = (id) => {
+    const raw = JSON.parse(fs.readFileSync(path.join(pluginDir, 'reference', id + '.json'), 'utf8'))
+    const spec = T.parseSpec(JSON.stringify({ id: raw.id, variant: raw.variant, title: raw.title, givens: raw.givens }))
+    const full = T.autoCandidatesEditor(T.createEditorState(spec)).editor
+    return { full, givenCount: Object.keys(raw.givens).length }
+  }
+  const nxCases = [
+    ['Nx25', 18, 12, 42],
+    ['Nx24', 11, 9, 36],
+    ['Nx32', 20, 13, 43],
+    ['Nx23', 3, 3, 27],
+  ]
+  for (const [id, fills, hidden, totalValues] of nxCases) {
+    const { full, givenCount } = nxFull(id)
+    assert.equal(Object.keys(full.candidates).length, 81 - givenCount, id + ' 全标候选格数 = 空格数')
+    const before = JSON.stringify(full)
+    const plan = T.autoSinglePlan(full)
+    assert.equal(plan.filled.length, fills, id + ' 全标后 auto1 填数')
+    assert.equal(plan.filled.filter((f) => f.kind === 'hidden').length, hidden, id + ' 隐藏单数')
+    assert.equal(plan.skipped.length, 0, id + ' 全标盘无 stale 候选')
+    assert.equal(Object.keys(plan.editor.values).length, totalValues, id + ' 级联后已填格总数')
+    assert.equal(JSON.stringify(full), before, id + ' autoSinglePlan 不 mutate 输入 editor')
+    const stable = T.autoSinglePlan(plan.editor)
+    assert.equal(stable.editor, plan.editor, id + ' 重复调用幂等（稳定后同引用）')
+    assert.deepEqual(stable.filled, [], id + ' 稳定后 0 填')
+  }
+  // 末尾操作再跑 auto1：与 issue #3 验收数字对齐。按真实 UI 流程（全标 → auto1 首批 →
+  // 手动填一格 → auto1 级联 → 末尾操作 → auto1）重建，Nx25 36 填/0 隐藏、Nx32 37 填/1 隐藏、
+  // Nx24 44 填/1 隐藏都与 issue 一致且终盘 = 完整解；也固定了“直接重建”的结果（38/0、38/1）。
+  const fillEd = (ed, cell, digit) => T.pruneEditorAnnotations(T.applyEditorAction(ed, { type: 'fill', cell, digit }))
+  const rmCandEd = (ed, cell, digit) => T.pruneEditorAnnotations(T.applyEditorAction(ed, { type: 'candidate', cell, digit, removeOnly: true }))
+  const runAuto1 = (ed) => { const plan = T.autoSinglePlan(ed); return { plan, ed: plan.filled.length ? plan.editor : ed } }
+  // Nx25: 全标 → 18/12 → 填 r3c2=4 → 1/0 (r3c1=9) → 填 r7c2=6 → 36/0（终盘 81 格）
+  {
+    let st = runAuto1(nxFull('Nx25').full)
+    assert.equal(st.plan.filled.length, 18, 'Nx25 首批 18 填')
+    let step = runAuto1(fillEd(st.ed, 'r3c2', 4))
+    assert.deepEqual(step.plan.filled, [{ cell: 'r3c1', digit: 9 }], 'Nx25 填 r3c2=4 后 auto1 填 r3c1=9')
+    st = runAuto1(fillEd(step.ed, 'r7c2', 6))
+    assert.equal(st.plan.filled.length, 36, 'Nx25 末尾 填 r7c2=6 后 auto1 36 填（与 issue 一致）')
+    assert.equal(st.plan.filled.filter((f) => f.kind === 'hidden').length, 0, 'Nx25 末尾批次 0 隐藏单')
+    assert.equal(Object.keys(st.ed.values).length, 81, 'Nx25 终盘 81 格')
+  }
+  // Nx25 直接重建（全标 → auto1 → 填 r7c2=6 → auto1）= 38 填/0 隐藏（与 issue 的 36/0 差 2 个前置手动填数）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx25').full).editor
+    const tailPlan = T.autoSinglePlan(fillEd(after, 'r7c2', 6))
+    assert.equal(tailPlan.filled.length, 38, 'Nx25 直接重建末尾 auto1 38 填')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 0, 'Nx25 直接重建末尾 0 隐藏单')
+  }
+  // Nx24: 全标 → 11/9 → 填 r4c3=2 → 44/1（终盘 81 格，与 issue 一致）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx24').full).editor
+    const tailPlan = T.autoSinglePlan(fillEd(after, 'r4c3', 2))
+    assert.equal(tailPlan.filled.length, 44, 'Nx24 末尾 填 r4c3=2 后 auto1 44 填（与 issue 一致）')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx24 末尾批次含 1 个隐藏单')
+    assert.equal(Object.keys(tailPlan.editor.values).length, 81, 'Nx24 终盘 81 格')
+  }
+  // Nx32: 全标 → 20/13 → 填 r1c6=7 → 0/0 → 删 r8c7:1 → 37/1（r8c9=1 row 8，终盘 81 格，与 issue 一致）
+  {
+    let st = runAuto1(nxFull('Nx32').full)
+    assert.equal(st.plan.filled.length, 20, 'Nx32 首批 20 填')
+    let step = runAuto1(fillEd(st.ed, 'r1c6', 7))
+    assert.equal(step.plan.filled.length, 0, 'Nx32 填 r1c6=7 后 auto1 0 填')
+    st = runAuto1(rmCandEd(step.ed, 'r8c7', 1))
+    assert.equal(st.plan.filled.length, 37, 'Nx32 末尾 删 r8c7:1 后 auto1 37 填（与 issue 一致）')
+    assert.equal(st.plan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx32 末尾批次含 1 个隐藏单')
+    assert.deepEqual(st.plan.filled.filter((f) => f.kind === 'hidden').map((f) => [f.cell, f.digit, f.unit]), [['r8c9', 1, 'row 8']], 'Nx32 隐藏单 r8c9=1 (row 8)')
+    assert.equal(Object.keys(st.ed.values).length, 81, 'Nx32 终盘 81 格')
+  }
+  // Nx32 直接重建（全标 → auto1 → 删 r8c7:1 → auto1）= 38 填/1 隐藏（与 issue 的 37/1 差 1 个前置手动填数）
+  {
+    const after = T.autoSinglePlan(nxFull('Nx32').full).editor
+    const tailPlan = T.autoSinglePlan(rmCandEd(after, 'r8c7', 1))
+    assert.equal(tailPlan.filled.length, 38, 'Nx32 直接重建末尾 auto1 38 填')
+    assert.equal(tailPlan.filled.filter((f) => f.kind === 'hidden').length, 1, 'Nx32 直接重建末尾含 1 个隐藏单')
+  }
+}
+
+// ---- 全标候选 (fill all legal candidates into every empty cell) ----
+{
+  const seedEd = T.createEditorState(base)
+  const res = T.autoCandidatesEditor(seedEd)
+  assert.equal(res.changed, true, '全标候选 changes a fresh board')
+  assert.equal(res.emptyCells, 58, 'Mefr seed: 81 - 23 givens = 58 empty cells')
+  assert.equal(res.candidateCells, 58, 'every empty cell gets candidates')
+  assert.equal(res.candidateDigits, 224, 'Mefr seed: 224 legal candidate marks total')
+  assert.equal(res.deadCells, 0)
+  assert.deepEqual(res.editor.candidates.r1c2, [2, 3, 4, 6, 8, 9], 'r1c2 excludes row1 5/7/1, col2 7, box1 5/1')
+  assert.deepEqual(res.editor.candidates.r1c4, [3, 6], 'r1c4 excludes row1 5/7/1, col4 9, box2 8/4/2')
+  assert.equal(res.editor.candidates.r1c1, undefined, 'given cells get no candidates')
+  assert.deepEqual(res.editor.values, seedEd.values, '全标候选 never changes fills/givens')
+  const again = T.autoCandidatesEditor(res.editor)
+  assert.equal(again.changed, false, 'second 全标候选 is a no-op')
+  assert.equal(again.editor, res.editor, 'no-op returns the same editor reference')
+  // stale candidates are overwritten; candidate colours on removed candidates are pruned
+  let dirty = T.applyEditorAction(seedEd, { type: 'candidate', cell: 'r1c2', digit: 5, on: true })
+  dirty = T.applyEditorAction(dirty, { type: 'candidate', cell: 'r1c2', digit: 3, on: true })
+  dirty = Object.assign({}, dirty, { candColors: { r1c2: { '5': 'red', '3': 'blue' } } })
+  const fixed = T.autoCandidatesEditor(dirty)
+  assert.deepEqual(fixed.editor.candidates.r1c2, [2, 3, 4, 6, 8, 9], 'stale candidate 5 is replaced by the full legal set')
+  assert.equal(fixed.editor.candColors.r1c2['5'], undefined, 'colour on removed candidate 5 is pruned')
+  assert.equal(fixed.editor.candColors.r1c2['3'], 'blue', 'colour on retained candidate 3 is kept')
+  // links whose endpoint candidate disappears are pruned; twoNets/derived annotations are kept
+  const linkEd = Object.assign({}, T.createEditorState(base), {
+    links: [{ from: { cell: 'r1c2', digit: 5 }, to: { cell: 'r1c2', digit: 3 }, kind: 'weak' }],
+    twoNets: { 'blue-orange': 'r1c2:3' },
+  })
+  const fixedLink = T.autoCandidatesEditor(linkEd)
+  assert.equal((fixedLink.editor.links || []).length, 0, 'link on removed candidate 5 is pruned')
+  assert.deepEqual(fixedLink.editor.twoNets, { 'blue-orange': 'r1c2:3' }, 'twoNets annotation is kept')
+  // chaos: excludes row/column + same-colour region-group values, NOT 3×3 boxes
+  const fills = new Array(81).fill('')
+  fills[1] = 'a'          // r1c2 label a
+  fills[4 * 9 + 4] = 'a'  // r5c5 same colour group → value 7 must be excluded from r1c2
+  fills[1 * 9 + 2] = 'b'  // r2c3 different colour group, same 3×3 box → value 3 must NOT be excluded in chaos
+  const chaosEd = { variant: '', values: { r1c1: 5, r5c5: 7, r2c3: 3 }, candidates: {}, fills, borders: [], givens: {}, candColors: {}, links: [], twoNets: {}, als: [] }
+  const chaosRes = T.autoCandidatesEditor(chaosEd)
+  assert.deepEqual(chaosRes.editor.candidates.r1c2, [1, 2, 3, 4, 6, 8, 9], 'chaos r1c2: excludes row 5 + same-colour 7, keeps box-mate 3 (different colour)')
+  const classicSame = T.autoCandidatesEditor(Object.assign({}, chaosEd, { variant: 'classic' }))
+  assert.deepEqual(classicSame.editor.candidates.r1c2, [1, 2, 4, 6, 7, 8, 9], 'classic r1c2: excludes row 5 + box 3; 7 is legal (no colour-group rule)')
+  // toolbar: candidate options are 1–9 + 全标 + 清空 + 只删 (12); 全标 calls the handler; disabled on a full board
+  let fillAllCalls = 0
+  const tb = walk(T.renderEditorToolbar({ editor: initial, selected: 'r1c2', mode: 'candidate', edited: false, resetArmed: false, colorOptions: base.colorOptions, classic: true, onMode() {}, onAction() {}, onReset() {}, onFillAllCandidates() { fillAllCalls += 1 } }))
+  const opts = tb.filter((n) => n.props && n.props['data-sb-option']).map((n) => n.props['data-sb-option'])
+  assert.deepEqual(opts, ['candidate:1', 'candidate:2', 'candidate:3', 'candidate:4', 'candidate:5', 'candidate:6', 'candidate:7', 'candidate:8', 'candidate:9', 'candidate:fillAll', 'candidate:clear', 'candidate:deleteOnly'], 'candidate options: 1–9 + 全标 + 清空 + 只删 (12)')
+  const fillBtn = tb.find((n) => n.props['data-sb-option'] === 'candidate:fillAll')
+  assert.equal(fillBtn.props.disabled, false, '全标 enabled while there are empty cells')
+  assert.equal(fillBtn.props['aria-pressed'], undefined, '全标 is an action button, not a pressed toggle')
+  assert.match(fillBtn.props.title || '', /全标候选/)
+  fillBtn.props.onClick()
+  assert.equal(fillAllCalls, 1, 'clicking 全标 calls onFillAllCandidates')
+  const fullVals = {}
+  for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) fullVals['r' + r + 'c' + c] = ((r * 3 + Math.floor((r - 1) / 3) + c - 1) % 9) + 1
+  const completeEd = Object.assign({}, initial, { values: fullVals, candidates: {} })
+  const tbFull = walk(T.renderEditorToolbar({ editor: completeEd, selected: null, mode: 'candidate', edited: true, resetArmed: false, colorOptions: base.colorOptions, classic: true, onMode() {}, onAction() {}, onReset() {}, onFillAllCandidates() {} }))
+  assert.equal(tbFull.find((n) => n.props['data-sb-option'] === 'candidate:fillAll').props.disabled, true, '全标 disabled on a full board')
+}
+
+// ---- persistent 多选 state: selection/multi in card/snapshot/draft; never in stateId ----
+{
+  // parseSpec: selection is normalized (sorted row-major, deduped); multi inferred for 2+ cells; stateId unchanged
+  const selModel = T.parseSpec(JSON.stringify({ ...seed, selection: ['r2c2', 'r1c2', 'r1c2'], multi: true }))
+  assert.deepEqual(selModel.selection, ['r1c2', 'r2c2'], 'selection sorted row-major + deduped')
+  assert.equal(selModel.multi, true)
+  assert.equal(selModel.state.stateId, base.state.stateId, 'selection/multi are UI state: stateId is unchanged')
+  assert.equal(selModel.state.tag, base.state.tag)
+  const selModel2 = T.parseSpec(JSON.stringify({ ...seed, selection: ['r3c1'] }))
+  assert.deepEqual(selModel2.selection, ['r3c1'])
+  assert.equal(selModel2.multi, false, 'a single selected cell does not imply 多选')
+  const selModel3 = T.parseSpec(JSON.stringify({ ...seed, multi: true }))
+  assert.deepEqual(selModel3.selection, [])
+  assert.equal(selModel3.multi, true, '多选 mode alone persists even with no selected cell')
+  assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, selection: ['bad'] })), /selection/)
+  assert.throws(() => T.parseSpec(JSON.stringify({ ...seed, multi: 'yes' })), /multi/)
+  // persistentSelectionState: 2+ cells or 多选 mode persist; a plain single click is transient
+  assert.deepEqual(T.persistentSelectionState(['r2c2', 'r1c1', 'bad'], false), { selection: ['r1c1', 'r2c2'], multi: false }, '2+ marked cells persist even after toggling 多选 off; multi flag records mode explicitly')
+  assert.deepEqual(T.persistentSelectionState(['r1c2'], false), { selection: [], multi: false })
+  assert.deepEqual(T.persistentSelectionState(['r1c2'], true), { selection: ['r1c2'], multi: true })
+  assert.deepEqual(T.persistentSelectionState([], true), { selection: [], multi: true })
+  // makeSnapshot: selection/multi saved when 多选/2+; plain single selection is not saved; stateId unchanged
+  const selEd = T.createEditorState(selModel)
+  const selSnap = T.makeSnapshot(selModel, selEd, T.editorToModel(selModel, selEd), 'live', null, { selection: ['r2c2', 'r1c2'], multi: true })
+  assert.deepEqual(selSnap.selection, ['r1c2', 'r2c2'], 'snapshot persists the multi-selected cells')
+  assert.equal(selSnap.multi, true, 'snapshot persists 多选 mode')
+  assert.equal(selSnap.stateId, base.state.stateId, 'snapshot stateId ignores selection/multi')
+  const modeSnap = T.makeSnapshot(base, initial, T.editorToModel(base, initial), 'live', null, { selection: [], multi: true })
+  assert.equal(modeSnap.multi, true, '多选 mode with no cells is still persisted')
+  assert.equal(modeSnap.selection, undefined)
+  const twoSnap = T.makeSnapshot(base, initial, T.editorToModel(base, initial), 'live', null, { selection: ['r1c3', 'r1c2'], multi: false })
+  assert.equal(twoSnap.multi, false, '多选 mode flag is persisted explicitly')
+  assert.deepEqual(twoSnap.selection, ['r1c2', 'r1c3'])
+  const twoModel = T.parseSpec(JSON.stringify({ ...seed, selection: ['r1c2', 'r1c3'], multi: false }))
+  assert.equal(twoModel.multi, false, 'explicit multi:false survives parseSpec')
+  const inferModel = T.parseSpec(JSON.stringify({ ...seed, selection: ['r1c2', 'r1c3'] }))
+  assert.equal(inferModel.multi, true, '2+ selection without an explicit multi flag implies 多选 mode')
+  const plainSnap = T.makeSnapshot(base, initial, T.editorToModel(base, initial), 'live', null, { selection: ['r1c2'], multi: false })
+  assert.equal(plainSnap.selection, undefined, 'a plain single-cell click is not persisted as multi state')
+  assert.equal(plainSnap.multi, undefined)
+  // tag snapshot with 多选 on + 1 selected cell keeps selection in the snapshot, while the tag itself
+  // still carries cells only for a real 2+ selection (selectionCellsForTag unchanged).
+  const oneSnap = T.makeSnapshot(base, initial, T.editorToModel(base, initial), 'analyze', null, { selection: ['r1c4'], multi: true })
+  assert.deepEqual(oneSnap.selection, ['r1c4'])
+  assert.equal(oneSnap.multi, true)
+  assert.deepEqual(T.selectionCellsForTag(['r1c4']), [], 'single selection keeps the plain tag (tag cells need 2+)')
+  assert.deepEqual(T.selectionCellsForTag(['r2c2', 'r1c2']), ['r1c2', 'r2c2'])
+  assert.deepEqual(T.normalizeSelectedCells(['r9c9', 'nope', 'r1c1', 'r9c9']), ['r1c1', 'r9c9'])
+}
+
+// ---- numeric keys inside every tool: 1–9 = option button order, 0/Backspace/Delete = clear ----
+{
+  const cmd = T.toolNumericCommand
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => cmd('color', String(d))), Array.from({ length: 9 }, (_, i) => ({ type: 'color', index: i })), '着色: 1–9 pick colorOptions[0..8]')
+  assert.deepEqual([0, 'Backspace', 'Delete'].map((k) => cmd('color', k)), [{ type: 'color-clear' }, { type: 'color-clear' }, { type: 'color-clear' }], '着色: 0/Backspace/Delete → 无色')
+  assert.equal(cmd('color', 'x'), null)
+  assert.deepEqual([1, 2, 3, 4].map((d) => cmd('border', String(d))), ['up', 'right', 'down', 'left'].map((side) => ({ type: 'border', side })), '边界: 1–4 = 上/右/下/左')
+  assert.equal(cmd('border', '5'), null); assert.equal(cmd('border', '0'), null)
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((d) => cmd('link', String(d))), [
+    { type: 'link-kind', kind: 'strong' }, { type: 'link-kind', kind: 'weak' }, { type: 'link-kind', kind: 'auto' },
+    { type: 'link-hide' }, { type: 'link-clear' }, { type: 'link-undo' }, { type: 'link-grouped' },
+  ], '链: 1 强链 / 2 弱链 / 3 自动 / 4 隐藏 / 5 清除 / 6 撤销 / 7 分组')
+  assert.equal(cmd('link', '8'), null); assert.equal(cmd('link', '9'), null)
+  assert.deepEqual([0, 'Backspace', 'Delete'].map((k) => cmd('link', k)), [{ type: 'link-clear' }, { type: 'link-clear' }, { type: 'link-clear' }], '链: 0/Backspace/Delete → 清除')
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => cmd('candcolor', String(d))), Array.from({ length: 9 }, (_, i) => ({ type: 'candcolor-pick', index: i })), '候选色: 1–9 pick color swatch')
+  assert.deepEqual([0, 'Backspace', 'Delete'].map((k) => cmd('candcolor', k)), [{ type: 'candcolor-clear' }, { type: 'candcolor-clear' }, { type: 'candcolor-clear' }], '候选色: 0/Backspace/Delete → 清除候选色')
+  assert.equal(cmd('candcolor', 'x'), null)
+  assert.deepEqual([1, 2, 3].map((d) => cmd('two', String(d))), [0, 1, 2].map((index) => ({ type: 'two-pair', index })), '双色: 1/2/3 = 蓝橙/绿品红/紫黄')
+  assert.equal(cmd('two', '4'), null); assert.equal(cmd('two', '0'), null)
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((d) => cmd('als', String(d))), ['hide', 'A', 'B', 'C', 'X', 'Y', 'Z', 'target'].map((action) => ({ type: 'als-layer', action })), 'ALS: 1 隐藏/显示 + 2–8 A/B/C/X/Y/Z/目标')
+  assert.deepEqual([9, 0, 'Backspace', 'Delete'].map((k) => cmd('als', String(k))), [{ type: 'als-clear' }, { type: 'als-clear' }, { type: 'als-clear' }, { type: 'als-clear' }], 'ALS: 9 / 0 / Backspace / Delete → 清除')
+  assert.equal(cmd('als', 'x'), null)
+  assert.deepEqual([1, 9].map((d) => cmd('highlight', String(d))), [{ type: 'highlight', digit: 1 }, { type: 'highlight', digit: 9 }], '高亮: 1–9 pick digit')
+  assert.deepEqual([0, 'Backspace'].map((k) => cmd('highlight', k)), [{ type: 'highlight-clear' }, { type: 'highlight-clear' }], '高亮: 0/Backspace → 清除')
+  assert.equal(cmd('digit', '1'), null); assert.equal(cmd('candidate', '1'), null); assert.equal(cmd('assume', '1'), null)
+  assert.deepEqual(['q', 'w', 'e', 'r', 'h', 'l', 'k', 't', 'a'].map((k) => T.TOOL_KEY_MAP[k]), ['digit', 'candidate', 'color', 'border', 'highlight', 'link', 'candcolor', 'two', 'als'])
+}
 
 // ---- Host half -------------------------------------------------------------
 const host = await import('../index.js')
@@ -652,6 +1668,11 @@ const badCases = [
   { id: 'bad00003', purpose: 'hint', mutate: (s) => { s.values.r2c2 = 5 }, expect: /区域 A 重复数字 5: r1c1, r2c2/ },
   { id: 'bad00004', purpose: 'analyze', mutate: (s) => { s.candidates = { r1c2: [1] } }, expect: /失效候选 r1c2: 1/ },
   { id: 'bad00005', purpose: 'record', mutate: (s) => { s.candidates = { r1c1: [5] } }, expect: /已填格上仍有候选: r1c1/ },
+  // classic dead cell: row 9 fills 1–6/8/9 leaving only 7, but column 9 already has 7 at r2c9 → r9c9 has no legal digit
+  { id: 'bad00006', purpose: 'record', mutate: (s) => {
+    Object.assign(s.values, { r9c2: 1, r9c3: 3, r9c4: 2, r9c5: 6, r9c8: 4, r2c9: 7 })
+    delete s.candidates.r9c9
+  }, expect: /无合法候选（矛盾）: r9c9/ },
 ]
 for (const item of badCases) {
   await sleep(2)
@@ -789,6 +1810,355 @@ out = await run({ action: 'backtrack', dryRun: 'true' })
 assert.equal(out.ok, false)
 assert.match(out.error, /no record\/analyze\/hint snapshots found for puzzle Mefr/)
 assert.equal(out.puzzle, 'Mefr')
+
+// ---- grouped chain endpoints (Grouped X-Chain / 超X链) ----
+{
+  const spec = {
+    id: 'Grp', variant: 'classic', title: 'grouped chain probe', givens: { r5c5: 5 },
+    candidates: {
+      r1c2: [3, 4, 6], r1c4: [3, 8], r1c5: [3, 5, 6], r3c5: [3, 6],
+      r2c1: [3, 6], r2c9: [3, 6], r3c9: [3, 4, 7, 8], r4c4: [3, 8],
+      r6c5: [3, 5, 7, 9], r6c9: [3, 5, 6, 7],
+    },
+  }
+  const gModel = T.parseSpec(JSON.stringify(spec))
+  const gEd = T.createEditorState(gModel)
+  const gFrom = { cells: ['r1c4', 'r1c5'], digit: 3 }
+  const gTo = { cell: 'r1c2', digit: 3 }
+  // 1) row-1 group {r1c4,r1c5} + r1c2 cover all 3s in row 1 → strong (and weak: every member sees r1c2)
+  const relRow = T.linkRelation(gModel, gEd, gFrom, gTo)
+  assert.deepEqual(relRow, { strong: true, weak: true, kind: 'strong', group: true, digit: 3, positions: 3, groupCount: 2 }, 'row-1 grouped strong link: group {r1c4,r1c5} + r1c2 partitions the row-1 3s')
+  // 2) box-2 group {r1c4,r1c5} + r3c5: only when r1c2:3 is gone (row-1 leftover removed from the candidate marks)
+  const gEdNoR1c2 = Object.assign({}, gEd, { candidates: Object.assign({}, gEd.candidates, { r1c2: [4, 6] }) })
+  const relBox = T.linkRelation(gModel, gEdNoR1c2, gFrom, { cell: 'r3c5', digit: 3 })
+  assert.equal(relBox.strong, true, 'box-2 grouped strong link: group {r1c4,r1c5} + r3c5 partitions box-2 3s')
+  assert.equal(relBox.weak, true, 'weak too: r1c4 sees r3c5 in box 2 and r1c5 sees it in column 5')
+  // 3) weak-only: extra 3s in row 1 / box 2 / column 5 break the partition; all members still see r3c5
+  const gEdWeak = Object.assign({}, gEd, { candidates: Object.assign({}, gEd.candidates, { r1c6: [3, 5], r2c6: [3, 8], r3c6: [3, 8] }) })
+  const relWeak = T.linkRelation(gModel, gEdWeak, gFrom, { cell: 'r3c5', digit: 3 })
+  assert.equal(relWeak.strong, false, 'with extra 3s no unit is fully covered → not strong')
+  assert.equal(relWeak.weak, true, 'members still see r3c5 → weak only')
+  assert.equal(relWeak.kind, 'weak')
+  // 4) invalid group links
+  assert.match(T.linkRelation(gModel, gEd, gFrom, { cell: 'r3c5', digit: 6 }).error, /相同数字/, 'grouped link requires equal digits')
+  assert.match(T.linkRelation(gModel, gEd, gFrom, { cells: ['r1c5', 'r1c2'], digit: 3 }).error, /不能共用/, 'grouped endpoints must be disjoint')
+  assert.match(T.linkRelation(gModel, gEd, gFrom, { cell: 'r4c4', digit: 3 }).error, /分组弱链要求/, 'group {r1c4,r1c5} cannot link r4c4:3 (r1c5 does not see r4c4)')
+  const midStrong = T.addEditorLink(gEd, gModel, gFrom, { cell: 'r4c4', digit: 3 }, 'strong')
+  assert.match(midStrong.error || '', /不能连链|分组弱链要求/, 'invalid grouped pair (neither weak nor strong) is rejected')
+  // 5) group↔group strong split of box 1 (4 threes)
+  const e4 = Object.assign({}, gEd, { candidates: { r1c1: [3, 4], r1c2: [3, 5], r1c4: [3, 8], r1c5: [3, 6], r2c1: [4], r2c2: [5], r2c4: [8], r2c5: [6] } })
+  const relGG = T.linkRelation(gModel, e4, { cells: ['r1c1', 'r1c2'], digit: 3 }, { cells: ['r1c4', 'r1c5'], digit: 3 })
+  assert.equal(relGG.strong, true, 'group↔group strong link partitions the row-1 3s (2+2)')
+  assert.equal(relGG.weak, true, 'all members are row peers → weak too')
+  // 6) addEditorLink auto/weak/strong, labels, duplicate detection, clone/normalize
+  const added = T.addEditorLink(gEd, gModel, gFrom, gTo, 'auto')
+  assert.equal(added.error, undefined)
+  assert.equal(added.kind, 'strong')
+  assert.deepEqual(added.editor.links, [{ from: { cells: ['r1c4', 'r1c5'], digit: 3 }, to: { cell: 'r1c2', digit: 3 }, kind: 'strong' }], 'grouped endpoint cells are sorted and stored')
+  assert.equal(T.linkEndpointLabel(added.editor.links[0].from), '组3@r1c4+r1c5')
+  assert.equal(T.linkEndpointLabel(added.editor.links[0].to), 'r1c2:3')
+  assert.equal(T.linkEndpointId(added.editor.links[0].from), 'r1c4+r1c5:3')
+  assert.equal(T.addEditorLink(gEd, gModel, { cells: ['r1c5', 'r1c4'], digit: 3 }, gTo, 'auto').error, undefined, 'group member order does not matter')
+  assert.match(T.addEditorLink(added.editor, gModel, gFrom, gTo, 'auto').error || '', /已经有链/, 'duplicate grouped pair is rejected')
+  const weakAdd = T.addEditorLink(gEdWeak, gModel, gFrom, { cell: 'r3c5', digit: 3 }, 'auto')
+  assert.equal(weakAdd.kind, 'weak')
+  assert.match(T.addEditorLink(gEdWeak, gModel, gFrom, { cell: 'r3c5', digit: 3 }, 'strong').error || '', /分组强链要求/, 'explicit strong rejected on a weak-only grouped pair')
+  assert.equal(T.normalizeEditorLinks([
+    { from: { cells: ['r1c5', 'r1c4', 'r1c4'], digit: 3 }, to: { cell: 'r1c2', digit: 3 }, kind: 'strong' },
+    { from: { cells: ['r1c4', 'r1c5'], digit: 3 }, to: { cell: 'r1c2', digit: 3 }, kind: 'weak' },
+    { from: { cells: ['r1c4', 'r1c5'], digit: 3 }, to: { cell: 'r1c5', digit: 3 }, kind: 'weak' },
+    { from: { cells: ['r1c4', 'r1c5'], digit: 3 }, to: { cell: 'r1c2', digit: 4 }, kind: 'weak' },
+  ]).length, 1, 'normalize dedupes unordered grouped pairs and drops overlap/different-digit entries')
+  const cloned = T.cloneLinks(added.editor.links)
+  cloned[0].from.cells.push('r9c9')
+  assert.deepEqual(added.editor.links[0].from.cells, ['r1c4', 'r1c5'], 'cloneLinks deep-copies grouped member arrays')
+  // 7) prune: removing any member candidate drops the whole grouped link; single links remain intact
+  const mixed = T.addEditorLink(added.editor, gModel, { cell: 'r2c1', digit: 3 }, { cell: 'r2c9', digit: 3 }, 'auto')
+  assert.equal(mixed.kind, 'strong')
+  const prunedOk = T.pruneEditorAnnotations(mixed.editor)
+  assert.equal(prunedOk.links.length, 2, 'both links intact while all candidates exist')
+  const memberGone = Object.assign({}, mixed.editor, { candidates: Object.assign({}, mixed.editor.candidates, { r1c5: [5, 6] }) })
+  const pruned = T.pruneEditorAnnotations(memberGone)
+  assert.equal(pruned.links.length, 1, 'dropping one member candidate removes the grouped link entirely')
+  assert.deepEqual(pruned.links[0].from, { cell: 'r2c1', digit: 3 }, 'the unrelated single link survives')
+  // 8) render: group frame + member rings + badge + grouped source frame + link attrs; draft preview
+  const gDisplay = T.editorToModel(gModel, added.editor)
+  const gSvg = walk(T.renderBoardSvg(gDisplay, { links: added.editor.links, linkSource: { cells: ['r1c4', 'r1c5'], digit: 3 }, linkGroupDraft: { cells: ['r1c4'], digit: 3 }, theme: T.LIGHT_THEME }))
+  const gLink = gSvg.find((n) => n.props && n.props['data-sb-link'])
+  assert.ok(gLink, 'grouped link path rendered')
+  assert.equal(gLink.props['data-sb-link-from'], 'r1c4+r1c5:3')
+  assert.equal(gLink.props['data-sb-link-to'], 'r1c2:3')
+  assert.equal(gLink.props['data-sb-link-kinds'] === undefined, true)
+  assert.equal(gLink.props['data-sb-link-kind'], 'strong')
+  assert.equal(gLink.props['data-sb-link-grouped'], 'true')
+  assert.equal(gLink.props['data-sb-link-from-group'], 'true')
+  assert.equal(gLink.props['data-sb-link-from-candidates'], 'r1c4:3,r1c5:3')
+  assert.equal(gLink.props['data-sb-link-shape'], 'line')
+  assert.equal(gSvg.filter((n) => n.props && n.props['data-sb-link-dot']).length, 2, 'two endpoint dots (one at the group centroid)')
+  const gFrames = gSvg.filter((n) => n.props && n.props['data-sb-link-group'])
+  assert.equal(gFrames.length, 2, 'one frame per group (linked group also serving as source, plus the 1-cell draft preview)')
+  assert.equal(gFrames.find((n) => n.props['data-sb-link-group'] === 'r1c4+r1c5:3').props['data-sb-link-group-candidates'], 'r1c4:3,r1c5:3')
+  assert.equal(gFrames.find((n) => n.props['data-sb-link-group'] === 'r1c4+r1c5:3').props['data-sb-link-group-role'], 'source')
+  assert.equal(gFrames.find((n) => n.props['data-sb-link-group'] === 'r1c4:3').props['data-sb-link-group-draft'], 'true', 'single-candidate draft preview is dashed/flagged')
+  assert.equal(gSvg.filter((n) => n.props && n.props['data-sb-link-group-member']).length, 3, 'member rings: 2 for the linked/source group + 1 for the draft')
+  assert.deepEqual(gSvg.filter((n) => n.props && n.props['data-sb-link-group-badge-text']).map((n) => n.children.join('')), ['组1', '组2'])
+  const gSrc = gSvg.find((n) => n.props && n.props['data-sb-link-source'])
+  assert.equal(gSrc.props['data-sb-link-source'], 'group:r1c4+r1c5:3')
+  assert.equal(gSrc.props['data-sb-link-source-group'], 'true')
+  // grouped link alone (no source/draft): one frame + one 组2 badge + two rings; badge text 组2
+  const gOnly = walk(T.renderBoardSvg(gDisplay, { links: added.editor.links, theme: T.LIGHT_THEME }))
+  assert.equal(gOnly.filter((n) => n.props && n.props['data-sb-link-group']).length, 1)
+  assert.equal(gOnly.filter((n) => n.props && n.props['data-sb-link-group-member']).length, 2)
+  assert.deepEqual(gOnly.filter((n) => n.props && n.props['data-sb-link-group-badge-text']).map((n) => n.children.join('')), ['组2'])
+  // 9) grouped links are annotations: stateId unchanged; snapshot keeps them; history summary + AI-safe round-trip
+  assert.equal(gDisplay.state.stateId, gModel.state.stateId, 'grouped links do not change stateId')
+  const gSnap = T.makeSnapshot(gModel, added.editor, gDisplay, 'record')
+  assert.deepEqual(gSnap.links, added.editor.links)
+  assert.equal(gSnap.stateId, gModel.state.stateId)
+  const gRound = T.parseSpec(JSON.stringify({ id: 'Grp', variant: 'classic', title: 'x', givens: { r5c5: 5 }, candidates: spec.candidates, links: added.editor.links }))
+  assert.deepEqual(gRound.links, added.editor.links, 'grouped links round-trip through parseSpec/card JSON')
+}
+
+
+// ---- P1.2 draft v3 (delta-chain history) / UI key / v2 compat / quota fallback / prune ----
+{
+  const hstate = (e) => {
+    const candidates = {}
+    for (const cell of Object.keys(e.candidates || {})) {
+      const list = e.candidates[cell]
+      if (Array.isArray(list) && list.length > 0) candidates[cell] = list.slice()
+    }
+    return {
+      values: Object.assign({}, e.values || {}), fresh: Object.assign({}, e.fresh || {}), candidates,
+      fills: Array.isArray(e.fills) ? e.fills.slice() : new Array(81).fill(''), borders: Array.isArray(e.borders) ? e.borders.slice() : [],
+      givens: Object.assign({}, e.givens || {}), variant: e.variant || '', links: JSON.parse(JSON.stringify(e.links || [])),
+      candColors: JSON.parse(JSON.stringify(e.candColors || {})), twoNets: JSON.parse(JSON.stringify(e.twoNets || {})),
+      als: JSON.parse(JSON.stringify(e.als || [])), assumptions: JSON.parse(JSON.stringify(e.assumptions || [])),
+    }
+  }
+  const mefrBase = T.parseSpec(JSON.stringify(seed))
+  const fullSeed = T.autoCandidatesEditor(T.createEditorState(mefrBase)).editor
+  const candCells = Object.keys(fullSeed.candidates).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  // Build N candidate-toggle history entries (same shape as perf's draft builder): entries[0]=开始.
+  const buildToggleHistory = (steps, startEditor) => {
+    let ed = startEditor || fullSeed
+    const entries = [{ label: '开始', kind: 'start', state: hstate(ed) }]
+    for (let s = 0; s < steps - 1; s += 1) {
+      const cell = candCells[Math.floor(s / 2) % candCells.length]
+      const digit = (fullSeed.candidates[cell] || [1])[0]
+      const removing = s % 2 === 0
+      ed = T.applyEditorAction(ed, { type: 'candidate', cell, digit, on: !removing })
+      entries.push({ label: '候选 ' + (removing ? '−' : '+') + digit + ' ' + cell, kind: 'edit', state: hstate(ed) })
+    }
+    return { entries, current: entries.length - 1, editor: ed }
+  }
+  const encode = (hist, editor) => T.buildDraftPayload(mefrBase.state.stateId, editor, hist)
+  const decode = (payload, base = mefrBase) => T.parseDraftPayload(JSON.stringify(payload), base)
+
+  // 1) v3 roundtrip: first entry full state, later entries delta-only; every step decodes identically.
+  {
+    const hist = buildToggleHistory(8)
+    const payload = encode(hist, hist.editor)
+    assert.equal(payload.v, 3, 'new draft payload is v3')
+    assert.equal(payload.base, mefrBase.state.stateId)
+    assert.equal(payload.ui, undefined, 'v3 main draft carries no ui field (selection lives in the UI key)')
+    assert.equal(payload.history.entries.length, 8)
+    assert.ok(payload.history.entries[0].state && Object.keys(payload.history.entries[0].state).length > 0, 'first entry keeps a full state')
+    assert.ok(payload.history.entries.slice(1).every((e) => e.delta && e.state === undefined), 'later entries are delta-only (no full state)')
+    const decoded = decode(payload)
+    assert.equal(decoded.history.entries.length, 8)
+    assert.equal(decoded.history.current, 7)
+    for (let i = 0; i < hist.entries.length; i += 1) {
+      assert.deepEqual(decoded.history.entries[i].state, hist.entries[i].state, 'v3 decode restores state ' + i)
+      assert.equal(decoded.history.entries[i].label, hist.entries[i].label, 'v3 decode restores label ' + i)
+      assert.equal(decoded.history.entries[i].kind, hist.entries[i].kind, 'v3 decode restores kind ' + i)
+    }
+    assert.deepEqual(decoded.editor.values, hist.editor.values, 'v3 decode restores the editor')
+    // undo stack derivation works on decoded states (recorded undo node + jump target)
+    const withUndo = { entries: hist.entries.concat([{ label: '撤销：' + hist.entries[7].label, kind: 'undo', of: hist.entries[7].label, state: JSON.parse(JSON.stringify(hist.entries[6].state)) }]), current: 8 }
+    const uDecoded = decode(encode(withUndo, hist.editor))
+    assert.deepEqual(T.historyEffectiveStack(uDecoded.history).map((e) => e.label), hist.entries.slice(0, 7).map((e) => e.label), 'decoded undo node pops correctly')
+    const tgt = T.historyUndoTarget(uDecoded.history)
+    assert.equal(tgt.undoneLabel, hist.entries[6].label, 'decoded undo target is the previous effective edit')
+    assert.deepEqual(tgt.state, hist.entries[5].state, 'decoded undo target state comes from a delta-reconstructed entry')
+  }
+
+  // 2) 500-step timeline: delta chain stays ≤300 KB and every entry round-trips; cache makes re-encode cheap.
+  {
+    const hist500 = buildToggleHistory(500)
+    const payload500 = encode(hist500, hist500.editor)
+    const raw500 = JSON.stringify(payload500)
+    assert.ok(raw500.length <= 300 * 1024, '500-step v3 draft payload ≤300 KB (got ' + (raw500.length / 1024).toFixed(1) + ' KB)')
+    const v2raw = JSON.stringify({ v: 2, base: mefrBase.state.stateId, editor: hist500.editor, savedAt: 1, history: { entries: hist500.entries.map((e) => ({ label: e.label, kind: e.kind, state: e.state })), current: 499 } })
+    assert.ok(raw500.length < v2raw.length / 4, 'v3 delta chain is >4× smaller than the v2 full-state payload (' + (raw500.length / 1024).toFixed(1) + ' vs ' + (v2raw.length / 1024).toFixed(1) + ' KB)')
+    const decoded500 = decode(payload500)
+    assert.equal(decoded500.history.entries.length, 500)
+    for (const i of [0, 1, 2, 123, 250, 377, 499]) assert.deepEqual(decoded500.history.entries[i].state, hist500.entries[i].state, '500-step decode state ' + i)
+    // delta cache: second encode of the same history reuses cached deltas (same raw bytes/length)
+    const raw500b = JSON.stringify(encode(hist500, hist500.editor))
+    assert.equal(raw500b.length, raw500.length, 're-encode is stable')
+    // 18/24-step sizes stay tiny (non-regression vs 39/51 KB v2 caps)
+    const raw18 = JSON.stringify(encode(buildToggleHistory(18), hist500.editor))
+    const raw24 = JSON.stringify(encode(buildToggleHistory(24), hist500.editor))
+    assert.ok(raw18.length < 16 * 1024 && raw24.length < 18 * 1024, '18/24-step v3 drafts stay well under the v2 sizes (' + (raw18.length / 1024).toFixed(1) + ' / ' + (raw24.length / 1024).toFixed(1) + ' KB)')
+  }
+
+  // 3) fill-heavy / undo-heavy histories also stay compact and decode losslessly.
+  {
+    let ed = T.createEditorState(mefrBase)
+    const entries = [{ label: '开始', kind: 'start', state: hstate(ed) }]
+    const empties = ['r1c2', 'r1c3', 'r1c4', 'r2c1', 'r2c4', 'r3c1', 'r4c1', 'r4c4', 'r6c1', 'r6c4', 'r7c1', 'r8c1']
+    for (let i = 0; i < 8; i += 1) {
+      ed = T.applyEditorAction(ed, { type: 'fill', cell: empties[i], digit: 2 + (i % 5) })
+      entries.push({ label: '填 ' + empties[i] + '=' + (2 + (i % 5)), kind: 'edit', state: hstate(ed) })
+      ed = T.applyEditorAction(ed, { type: 'fill', cell: empties[i], digit: 1 + (i % 3) })
+      entries.push({ label: '填 ' + empties[i] + '=' + (1 + (i % 3)), kind: 'edit', state: hstate(ed) })
+    }
+    const hist = { entries, current: entries.length - 1, editor: ed }
+    const decoded = decode(encode(hist, ed))
+    for (let i = 0; i < entries.length; i += 1) assert.deepEqual(decoded.history.entries[i].state, entries[i].state, 'fill-heavy state ' + i)
+  }
+
+  // 4) v2 compatibility: v2 full-state entries + ui in main payload still load; a separate UI key wins when present.
+  {
+    const hist = buildToggleHistory(5)
+    const v2payload = { v: 2, base: mefrBase.state.stateId, editor: hist.editor, savedAt: 111, history: { entries: hist.entries.map((e) => ({ label: e.label, kind: e.kind, state: e.state })), current: 4 }, ui: { selection: ['r1c2', 'r1c3'], multi: true } }
+    const parsedV2 = T.parseDraftPayload(JSON.stringify(v2payload), mefrBase)
+    assert.equal(parsedV2.history.entries.length, 5, 'v2 full-state history still parses')
+    assert.deepEqual(parsedV2.history.entries[2].state, hist.entries[2].state, 'v2 state preserved')
+    assert.deepEqual(parsedV2.ui, { selection: ['r1c2', 'r1c3'], multi: true }, 'v2 main-payload ui still read as fallback')
+    // v1 is rejected (pre-timeline drafts must not resurrect a backtracked board)
+    assert.equal(T.parseDraftPayload(JSON.stringify({ v: 1, base: mefrBase.state.stateId, editor: hist.editor }), mefrBase), null, 'v1 draft rejected')
+    // wrong base rejected
+    assert.equal(T.parseDraftPayload(JSON.stringify(v2payload), T.parseSpec(JSON.stringify({ id: 'Other', variant: 'classic', title: 'x', givens: { r1c1: 1 } }))), null, 'draft for another base is ignored')
+    // corrupt delta chain: the timeline is dropped (history=null) but the current editor still recovers; never throws
+    const bad = encode(hist, hist.editor)
+    bad.history.entries[2] = { label: '坏', kind: 'edit', delta: { values: 123 } }
+    const parsedBad = T.parseDraftPayload(JSON.stringify(bad), mefrBase)
+    assert.ok(parsedBad, 'corrupt history does not throw or drop the editor')
+    assert.equal(parsedBad.history, null, 'corrupt delta chain → history dropped')
+    assert.deepEqual(parsedBad.editor.values, hist.editor.values, 'corrupt history keeps the current editor recoverable')
+    // malformed JSON → null, never throws
+    assert.equal(T.parseDraftPayload('{not json', mefrBase), null, 'malformed draft JSON → null')
+    assert.equal(T.loadDraft(mefrBase, 'no-such-session', ''), null, 'missing draft → null')
+  }
+
+  // 5) UI key split: selection/multi persist in a tiny separate key; transient single click writes nothing;
+  //    main draft does not contain ui; loadDraft merges main editor/history + UI key (or falls back to v2 ui).
+  {
+    mockStorage.clear()
+    const hist = buildToggleHistory(3)
+    mockStorage.setItem(T.draftKey(mefrBase, 'sess-a', ''), JSON.stringify(encode(hist, hist.editor)))
+    const mainRaw = mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', ''))
+    assert.equal(JSON.parse(mainRaw).ui, undefined, 'main draft v3 never embeds ui')
+    // pure selection (multi off, single cell) is transient → no UI key
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c2'], multi: false })
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'plain single selection is not persisted')
+    // multi + 3 cells → tiny UI key written; main draft untouched (same bytes)
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c4', 'r1c2', 'r1c3'], multi: true })
+    const uiRaw = mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', ''))
+    assert.ok(uiRaw && uiRaw.length < 1024, 'UI key is tiny (<1 KB), got ' + String(uiRaw && uiRaw.length))
+    assert.equal(JSON.parse(uiRaw).v, 1)
+    assert.deepEqual(JSON.parse(uiRaw).selection, ['r1c2', 'r1c3', 'r1c4'], 'UI key selection is sorted')
+    assert.equal(JSON.parse(uiRaw).multi, true)
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', '')), mainRaw, 'writing the UI key does not touch the main draft')
+    const loaded = T.loadDraft(mefrBase, 'sess-a', '')
+    assert.deepEqual(loaded.ui, { selection: ['r1c2', 'r1c3', 'r1c4'], multi: true }, 'loadDraft merges the UI key')
+    assert.equal(loaded.history.entries.length, 3, 'loadDraft keeps the main draft timeline')
+    assert.deepEqual(loaded.editor.values, hist.editor.values)
+    // clearing selection removes the UI key; clearDraft removes both
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: [], multi: false })
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'empty selection removes the UI key')
+    T.saveDraftUi(mefrBase, 'sess-a', '', { selection: ['r1c2', 'r1c3'], multi: true })
+    T.clearDraft(mefrBase, 'sess-a', '')
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-a', '')), null, 'clearDraft removes the main draft')
+    assert.equal(mockStorage.getItem(T.draftUiKey(mefrBase, 'sess-a', '')), null, 'clearDraft removes the UI key')
+    // UI-only (no edits): loadDraft returns the selection with no editor; main key stays absent
+    T.saveDraftUi(mefrBase, 'sess-only', '', { selection: ['r1c2', 'r3c4'], multi: true })
+    const uiOnly = T.loadDraft(mefrBase, 'sess-only', '')
+    assert.equal(uiOnly.editor, null, 'UI-only load has no editor (card falls back to its base)')
+    assert.deepEqual(uiOnly.ui, { selection: ['r1c2', 'r3c4'], multi: true })
+    assert.equal(mockStorage.getItem(T.draftKey(mefrBase, 'sess-only', '')), null, 'UI-only save writes no main draft')
+    // separate scopes are independent keys (sidebar vs chat card)
+    T.saveDraftUi(mefrBase, 'sess-a', 'sidebar', { selection: ['r1c2', 'r1c3'], multi: true })
+    assert.ok(T.draftUiKey(mefrBase, 'sess-a', 'sidebar') !== T.draftUiKey(mefrBase, 'sess-a', ''), 'scope is part of the UI key')
+  }
+
+  // 6) quota fallback: full payload throws → history-trimmed → editor-only; always-throw reports failure.
+  {
+    const hist = buildToggleHistory(200)
+    const rawFull = JSON.stringify(encode(hist, hist.editor))
+    const trimmedHist = { entries: hist.entries.slice(hist.entries.length - 80), current: 79 }
+    const rawTrim = JSON.stringify(encode(trimmedHist, hist.editor))
+    const editorOnly = JSON.stringify({ v: 3, base: mefrBase.state.stateId, editor: hist.editor, savedAt: Date.now() })
+    assert.ok(rawFull.length > rawTrim.length && rawTrim.length > editorOnly.length, 'test sizes: full > trimmed > editor-only (' + rawFull.length + ' > ' + rawTrim.length + ' > ' + editorOnly.length + ')')
+    const origSet = mockStorage.setItem
+    const tryLimit = (limit) => {
+      mockStorage.clear()
+      mockStorage.setItem = function (k, v) { if (String(k).indexOf('sudoku-board:edit:v1:') === 0 && String(v).length > limit) { const err = new Error('QuotaExceededError'); err.name = 'QuotaExceededError'; throw err } return origSet.call(this, k, v) }
+      const res = T.saveDraft(mefrBase, 'sess-q', hist.editor, '', hist)
+      mockStorage.setItem = origSet
+      return res
+    }
+    // limit between full and trimmed → trimmed history kept (last 80 entries ending at current 79)
+    const midLimit = Math.floor((rawFull.length + rawTrim.length) / 2)
+    const resTrim = tryLimit(midLimit)
+    assert.equal(resTrim.ok, true, 'trimmed fallback succeeds')
+    assert.equal(resTrim.degraded, 'history-trimmed', 'degraded mode is history-trimmed, got ' + JSON.stringify(resTrim))
+    const loadedTrim = T.loadDraft(mefrBase, 'sess-q', '')
+    assert.equal(loadedTrim.history.entries.length, 80, 'trimmed fallback keeps the recent 80-entry window')
+    assert.equal(loadedTrim.history.current, 79)
+    assert.deepEqual(loadedTrim.history.entries[79].state, hist.entries[199].state, 'trimmed window ends at the latest state')
+    assert.deepEqual(loadedTrim.editor.values, hist.editor.values)
+    // limit between trimmed and editor-only → editor-only fallback; refresh recovers the current board
+    const lowLimit = Math.floor((rawTrim.length + editorOnly.length) / 2)
+    const resLow = tryLimit(lowLimit)
+    assert.equal(resLow.ok, true, 'editor-only fallback succeeds')
+    assert.equal(resLow.degraded, 'editor-only', 'degraded mode is editor-only, got ' + JSON.stringify(resLow))
+    const loadedLow = T.loadDraft(mefrBase, 'sess-q', '')
+    assert.deepEqual(loadedLow.editor.values, hist.editor.values, 'editor-only fallback still recovers the current board')
+    assert.equal(loadedLow.history, null, 'editor-only fallback has no timeline')
+    // always throwing → {ok:false} but never throws out of saveDraft
+    mockStorage.clear()
+    mockStorage.setItem = function () { const err = new Error('QuotaExceededError'); err.name = 'QuotaExceededError'; throw err }
+    const resFail = T.saveDraft(mefrBase, 'sess-q', hist.editor, '', hist)
+    mockStorage.setItem = origSet
+    assert.equal(resFail.ok, false, 'unrecoverable quota failure reports ok:false without throwing')
+  }
+
+  // 7) pruneDraftStorage: current keys + a few newest others survive; stale base/scope keys are dropped.
+  {
+    mockStorage.clear()
+    const hist = buildToggleHistory(2)
+    const baseA = mefrBase
+    const others = ['sess-1', 'sess-2', 'sess-3', 'sess-4', 'sess-5'].map((sess, i) => ({ sess, raw: JSON.stringify(Object.assign(encode(hist, hist.editor), { savedAt: 1000 + i })) }))
+    for (const o of others) mockStorage.setItem(T.draftKey(baseA, o.sess, ''), o.raw)
+    const keepMain = T.draftKey(baseA, 'sess-2', '')
+    const keepUi = T.draftUiKey(baseA, 'sess-2', '')
+    mockStorage.setItem(keepUi, JSON.stringify({ v: 1, base: baseA.state.stateId, selection: ['r1c2', 'r1c3'], multi: true, savedAt: 2000 }))
+    T.pruneDraftStorage(keepMain, keepUi)
+    assert.ok(mockStorage.getItem(keepMain), 'current main key survives prune')
+    assert.ok(mockStorage.getItem(keepUi), 'current UI key survives prune')
+    assert.equal(mockStorage.getItem(T.draftKey(baseA, 'sess-1', '')), null, 'oldest other draft key is pruned')
+    const remaining = Object.keys(Object.fromEntries([...Array(mockStorage.length)].map((_, i) => [mockStorage.key(i), 1]))).filter((k) => k.indexOf('sudoku-board:edit') === 0)
+    assert.ok(remaining.length <= 1 + 4, 'prune keeps a bounded set (current + ≤4 others), got ' + remaining.length)
+    assert.ok(mockStorage.getItem(T.draftKey(baseA, 'sess-5', '')) || mockStorage.getItem(T.draftKey(baseA, 'sess-4', '')), 'newest other key(s) survive')
+    // unrelated keys are never touched
+    mockStorage.setItem('some-other-app-key', 'keep')
+    T.pruneDraftStorage(keepMain, keepUi)
+    assert.equal(mockStorage.getItem('some-other-app-key'), 'keep', 'prune only touches draft keys')
+    // loading a card with no draft for its base still prunes stale draft keys (keeps ≤4 others)
+    mockStorage.clear()
+    for (let i = 0; i < 7; i += 1) mockStorage.setItem(T.draftKey(baseA, 'old-' + i, ''), JSON.stringify(Object.assign(encode(hist, hist.editor), { savedAt: 100 + i })))
+    mockStorage.setItem(T.draftUiKey(baseA, 'old-ui', ''), JSON.stringify({ v: 1, base: baseA.state.stateId, selection: ['r1c2', 'r1c3'], multi: true, savedAt: 200 }))
+    assert.equal(T.loadDraft(baseA, 'sess-fresh', ''), null, 'no draft for this base → null')
+    const afterPrune = [...Array(mockStorage.length)].map((_, i) => mockStorage.key(i)).filter((k) => k.indexOf('sudoku-board:edit') === 0)
+    assert.ok(afterPrune.length <= 4, 'load-time prune drops stale draft keys (≤4 newest others kept), got ' + afterPrune.length)
+    assert.equal(mockStorage.getItem(T.draftKey(baseA, 'old-0', '')), null, 'oldest stale draft removed on load')
+    assert.ok(mockStorage.getItem(T.draftKey(baseA, 'old-6', '')), 'newest stale draft kept')
+  }
+  mockStorage.clear()
+}
 
 fs.rmSync(tmpDir, { recursive: true, force: true })
 console.log('sudoku-board classic: Mefr givens/boxes/editor/snapshot/Host validation/backtrack/puzzle-scope OK')
