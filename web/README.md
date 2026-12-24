@@ -16,6 +16,7 @@
   - 校验：81 格、至少 1 个给定、行列宫无重复给定；拒绝格式错误并给出原因。给定少于 17 个时警告但仍可载入。
   - **不支持**：sudoku.coach 的 `/s/<short>` 分享短链（需要访问其服务器解析；静态页无后端）。请改用盘面上的 `Ctrl+C` / `Ctrl+X` 复制题面；错误提示里也会说明。
   - sudoku.coach 文本的 `16_`（hex）编码可解；`64_` / `62_` 等旧编码暂不支持（当前默认 `32_`）。`SCv2–SCv7` 壳都按 `SCv<ver>_<encoding>_<payload>` 解析。
+- **导出带历史记录的盘面**：右上角「导出盘面」→ 生成可发给助手分析/校验的自包含文本：当前盘面（与 DSH `sudoku-board/snapshot@1` 同结构：`puzzle/stateId/tag/ref/summary/givens/values/candidates/colors/fills/borders/links/candColors/twoNets/als/selection/multi/...`）+ `history`（当前有效路径，含撤销节点）+ `timeline`（全部节点索引、当前指针、`future` 灰色未来分支、每步 `stateId`/`filled`/`candidateCells`/`summary`）+ `view`（导出时的工具、选区、多选、高亮、已改）。`复制给我分析` 会连同「请分析校验…」和 ```` ```sudoku-board-export ```` 代码块一起复制；`下载 .json` 存原始 JSON。可选勾选「附带每步完整状态」把每步 editor state 也放进 `timelineStates`，用于逐步骤复核/重放；默认只带时间轴索引（约 3–6KB）。
 - **本地持久化**：当前内置/自定义题面、编辑进度与时间轴、选区/多选、编辑器偏好都存在浏览器 `localStorage`；刷新/关页再开可继续（换题不丢草稿）；无后端、不上传盘面。
 - **桌面单屏工作台**（≥960px 宽且 ≥560px 高）：页面本身不滚动（`100dvh` app shell）；棋盘在左、工具/时间轴在右；棋盘 SVG 同时适配可用宽高（`fit` + `preserveAspectRatio`），工具区内部在极窄高度时才滚动。
 - **3×3 数字九宫格**：1–9 按 3 行 × 3 列排列；功能键在下方按宽行排布（高亮：XY/清除；候选：全标/清空/只删；着色/候选色：9 色 3×3 + 全色清除；链：3×2 + 分组；双色：3 条全宽色对；ALS：3×2）。工具页签 4×2；底部 5 个快捷动作（撤销/双值/自动1/多选/重做）等宽一行。
@@ -36,12 +37,22 @@
 - **移动端保留原有滚动流**：单列 棋盘卡片 → 工具卡片 → 时间轴卡片；同样 3×3 键盘；显示使用说明/页脚。桌面断点同时要求高度 ≥560px，过矮窗口回退单列滚动，避免控件被裁切。
 - **体积/依赖**：未引入新依赖；纯 CSS 布局 + `BoardCard` 新增可选 `webPanel` prop（仅 web 传 true；DSH 聊天卡/右侧栏默认不传，DOM 不变）与两个只读 `data-sb-*` 属性（`data-sb-options-mode`、`data-sb-active-tool`）供样式挂钩。
 
+**导出格式（`sudoku-board/web-export@1`）**：
+- 顶层字段 = DSH snapshot 字段（`makeSnapshot` 生成；`stateId` 与同一盘面在 DSH 里算出的哈希一致；`ref` 形如 `@Nx25#<stateId>:analyze`）加上导出元信息（`format`/`exportedAt`/`source`/`note`）。
+- `history`: `{nodes:[label...], current}`——**当前有效路径**，与 DSH snapshot 的 history 完全一致（因此回看后的 future 不会混进有效历史；撤销节点保留）。
+- `timeline`: `{total, current, futureCount, entries:[{i,label,kind,future,stateId,filled,candidateCells,summary}]}`——编辑器完整时间轴（含回看后保留的灰色未来节点；`kind` = `start|edit|undo`；`future=true` 表示 `i > current`）。每个节点的 `stateId/filled/candidateCells` 便于核对轨迹；`current` 对应节点 `stateId` 必然等于导出 `stateId`。
+- `view`: `{mode, selectedCells, multiMode, highlightDigit, edited}`——导出时查看态；2+ 多选或开启多选时 `snapshot.selection`/`multi` 也会带上（与 DSH tag-with-cells 语义一致；普通单格点选点到 header 导出按钮会按点外清选区规则清掉，此时看 `view.selectedCells` 为空；用多选/Ctrl 多选可保留）。
+- 可选 `timelineStates.entries`: 与 `timeline.entries` 同索引的完整 editor state（`values/fresh/candidates/fills/borders/links/candColors/twoNets/als/assumptions`）；5 步示例默认约 3.6KB、含每步状态约 18KB；长对局可下载 `.json`，不必整段贴聊天。
+- 网页不能写入 DSH Host 的 snapshot 库，所以导出文本自包含；把「复制给我分析」得到的内容直接发到对话里，助手即可按 `analyze` 校验当前盘面/历史（不依赖 Host 的 `@tag` 快照）。下载的 `.json` 去掉代码块外壳，便于归档/回传。
+- 自定义题目同样可导出（`puzzle:"DIY"`、`title:"自定义题目"`、`givens` 等）；导出不会修改盘面或触发历史节点。
+
 **验证**（headless Chrome CDP，改版后）：
 - 1366×768 / 1440×900 / 1280×720 / 1024×700 / 1024×600 / 960×600 / 1280×650 / 1920×1080：`scrollWidth == innerWidth`、`scrollHeight == innerHeight`（页面不滚），棋盘左/工具右，右侧无横向溢出，棋盘可视尺寸 422–899px。
 - 数字九宫格：`highlight:1..9` 为 3 行 × 3 列；candidate 为 9 键 + 3 功能键；color/candcolor 为 9 色块 3×3 + 清除；two 为 3 条全宽；tabs 4×2；快捷动作 5×1。
 - 真实鼠标坐标：点击缩放后的棋盘格（`rect[data-cell]` 屏幕中心）能选中；点击九宫格键能切高亮；点击已填给定格会切到该数字高亮。
 - 暗色：`body[data-ds-dark-theme]` 生效，键盘键 `#1b2430`、页签 `#19212c`（surface-soft）、卡片 `#141a22`、页面 `#0a0d12`，无白色按钮；深色色块标签为浅色字；导入弹窗/说明弹窗/textarea 均深色。
 - 导入回归：81 位、`SCv7_32_` 压缩文本、全局粘贴、错误提示、刷新恢复题面 + 草稿、切换 10 题；移动端 390×844 无横向溢出、弹窗在视口内。
+- 导出回归：新盘导出（24 给定、history 开始、timeline 1）；候选 → 填数 → 填数 → 撤销 → 回看后导出（`history.nodes` 只含有效路径、`timeline` 5 条含 2 条 `future`、记录撤销 `kind:undo`、当前节点 stateId 与导出 stateId 一致、未来填充/撤销状态可区分）；勾选每步状态后 `timelineStates` 5 条且可重放；真实聚焦点击「复制给我分析」剪贴板内容与文本框一致且含 fence；下载 `.json` 文件解析正确；深色导出弹窗非白底；960/1024/1366/1440 桌面下 header 5 个按钮不溢出、导出弹窗打开时页面仍不滚；移动端 390px 三个 header 按钮等宽、导出弹窗在视口内；自定义题（DIY）+ 2 格多选导出携带 `selection`/`view.selectedCells`。
 - 插件侧 `npm test` 全过；`ui-check` 回归见提交记录/运行日志（客户端仅增加可选 prop 与 data 属性，默认渲染路径不变）。
 
 ## 内置 10 题

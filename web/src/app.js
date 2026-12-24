@@ -19,7 +19,7 @@ const mod = def.factory((name) => {
   if (name === 'react-dom') return ReactDOM
   throw new Error('unknown module required by sudoku-board client: ' + String(name))
 })
-const { BoardCard, parseSpec, clearDraft } = mod.__test
+const { BoardCard, parseSpec, clearDraft, makeSnapshot, editorToModel, createEditorState } = mod.__test
 
 const STORE_KEY = 'sudoku-board-web:state:v1'
 const SESSION = 'web'
@@ -75,6 +75,7 @@ function helpParagraphs() {
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
     h('p', { key: 'p-builtin' }, '本页自带 10 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②（均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-export' }, '导出盘面：点右上角「导出盘面」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给我分析」后直接粘贴到对话里说「分析校验」即可。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
@@ -95,7 +96,15 @@ function App() {
   const [helpOpen, setHelpOpen] = React.useState(false)
   const [importText, setImportText] = React.useState('')
   const [importErrors, setImportErrors] = React.useState([])
+  const [exportOpen, setExportOpen] = React.useState(false)
+  const [exportIncludeStates, setExportIncludeStates] = React.useState(false)
+  const [exportInfo, setExportInfo] = React.useState(null)
+  const [exportCopied, setExportCopied] = React.useState(false)
+  const [exportError, setExportError] = React.useState('')
   const importTextareaRef = React.useRef(null)
+  const exportTextareaRef = React.useRef(null)
+  const liveStateRef = React.useRef(null)
+  const handleEditorState = React.useCallback((state) => { liveStateRef.current = state }, [])
 
   const puzzles = React.useMemo(() => (imported ? [...BUILTIN_PUZZLES, imported] : BUILTIN_PUZZLES), [imported])
   const active = puzzles.find((p) => p.id === activeId) || puzzles[0]
@@ -115,11 +124,12 @@ function App() {
   }, [status])
 
   React.useEffect(() => {
-    if (!importOpen && !helpOpen) return undefined
+    if (!importOpen && !helpOpen && !exportOpen) return undefined
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      if (importOpen) setImportOpen(false)
+      if (exportOpen) setExportOpen(false)
+      else if (importOpen) setImportOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey)
@@ -127,7 +137,7 @@ function App() {
       ? setTimeout(() => { try { importTextareaRef.current && importTextareaRef.current.focus() } catch { /* ignore */ } }, 30)
       : null
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
-  }, [importOpen, helpOpen])
+  }, [importOpen, helpOpen, exportOpen])
 
   /** 解析并载入自定义题（含 sudoku.coach 压缩文本解压）；返回 {ok, errors} 供弹窗显示错误。 */
   const runImport = React.useCallback(async (raw) => {
@@ -191,6 +201,153 @@ function App() {
     setStatus('随机换题：' + puzzleLabel(pick))
   }
 
+  /**
+   * Build a self-contained export: DSH-snapshot-compatible fields for the current board
+   * plus the complete timeline (active path + gray future nodes) and optional per-step
+   * full states. The web page cannot write to the DSH Host snapshot store, so the exported
+   * text carries everything needed for analyze/validate directly.
+   */
+  const buildExport = React.useCallback((includeStates) => {
+    const live = liveStateRef.current
+    const baseModel = parsed.model
+    const matches = Boolean(live && live.base && live.base.state && live.base.state.stateId === baseModel.state.stateId)
+    const base = matches ? live.base : baseModel
+    const editor = matches ? live.editor : createEditorState(baseModel)
+    const display = matches && live.displayModel ? live.displayModel : editorToModel(base, editor)
+    const rawHistory = matches && live.history && Array.isArray(live.history.entries) && live.history.entries.length
+      ? live.history
+      : { entries: [{ label: '开始', kind: 'start', state: createEditorState(baseModel) }], current: 0 }
+    const entries = rawHistory.entries
+    const current = Math.max(0, Math.min(entries.length - 1, Number(rawHistory.current) || 0))
+    const selectedCells = matches && Array.isArray(live.selectedCells) ? live.selectedCells.slice() : []
+    const multiMode = matches ? Boolean(live.multiMode) : false
+    const snap = makeSnapshot(base, editor, display, 'analyze', rawHistory, { selection: selectedCells, multi: multiMode })
+    const historyMeta = snap.history || {
+      nodes: entries.slice(0, current + 1).map((entry) => String((entry && entry.label) || '修改')),
+      current,
+    }
+    const timelineEntries = entries.map((entry, index) => {
+      const kind = entry && entry.kind === 'undo' ? 'undo' : entry && entry.kind === 'start' ? 'start' : 'edit'
+      const out = { i: index, label: String((entry && entry.label) || '修改'), kind, future: index > current }
+      if (entry && entry.of !== undefined) out.of = String(entry.of)
+      try {
+        const model = editorToModel(base, (entry && entry.state) || {})
+        out.stateId = model.state.stateId
+        out.filled = model.state.filled
+        out.candidateCells = model.state.candidateCells
+        out.summary = model.state.summary
+      } catch { /* keep label-only info if a state is unavailable */ }
+      return out
+    })
+    const exportObj = {
+      format: 'sudoku-board/web-export@1',
+      exportedAt: new Date().toISOString(),
+      source: {
+        app: 'sudoku-board-web',
+        url: typeof location !== 'undefined' ? location.origin + location.pathname : '',
+        includesTimelineStates: Boolean(includeStates),
+      },
+      note: '网页版导出的自包含盘面快照，字段与 DSH sudoku-board snapshot 一致。history 是当前有效路径（含撤销）；timeline 含全部节点（future=true 为回看后保留的灰色未来节点）；view 是导出时的选区/工具等查看态。请按 analyze 校验当前盘面与历史。',
+      ...snap,
+      history: historyMeta,
+      timeline: {
+        total: entries.length,
+        current,
+        futureCount: Math.max(0, entries.length - 1 - current),
+        entries: timelineEntries,
+      },
+      view: {
+        mode: matches ? live.mode : 'highlight',
+        selectedCells,
+        multiMode,
+        highlightDigit: matches ? live.highlightDigit : 0,
+        edited: matches ? Boolean(live.edited) : Boolean(snap.edited),
+      },
+    }
+    if (includeStates) {
+      exportObj.timelineStates = {
+        note: '按 timeline.entries 同索引排列的每步完整 editor state（values/fresh/candidates/fills/borders/links/candColors/twoNets/als/assumptions），用于逐步骤复核与重放。',
+        entries: entries.map((entry, index) => ({
+          i: index,
+          label: String((entry && entry.label) || '修改'),
+          kind: entry && entry.kind === 'undo' ? 'undo' : entry && entry.kind === 'start' ? 'start' : 'edit',
+          state: entry && entry.state ? entry.state : null,
+        })),
+      }
+    }
+    const raw = JSON.stringify(exportObj, null, 2)
+    const message = '请分析校验以下网页版导出的数独盘面（含历史记录）：\n\n```sudoku-board-export\n' + raw + '\n```\n'
+    return {
+      raw,
+      message,
+      stateId: snap.stateId,
+      title: snap.title || active.title,
+      summary: snap.summary,
+      steps: Math.max(0, entries.length - 1),
+      current,
+      futureCount: Math.max(0, entries.length - 1 - current),
+      size: new Blob([message]).size,
+      rawSize: new Blob([raw]).size,
+    }
+  }, [parsed, active])
+
+  const refreshExport = React.useCallback((includeStates) => {
+    const info = buildExport(includeStates)
+    setExportInfo(info)
+    setExportCopied(false)
+    setExportError('')
+    return info
+  }, [buildExport])
+  const openExport = () => {
+    setExportIncludeStates(false)
+    setExportOpen(true)
+    refreshExport(false)
+  }
+  const toggleExportStates = (checked) => {
+    setExportIncludeStates(checked)
+    refreshExport(checked)
+  }
+  const copyExport = async () => {
+    if (!exportInfo) return
+    let ok = false
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(exportInfo.message)
+        ok = true
+      }
+    } catch { ok = false }
+    if (!ok) {
+      try {
+        const ta = exportTextareaRef.current
+        if (ta) { ta.focus(); ta.select(); ok = document.execCommand('copy') }
+      } catch { ok = false }
+    }
+    if (ok) {
+      setExportCopied(true)
+      setExportError('')
+      try { setTimeout(() => setExportCopied(false), 2600) } catch { /* ignore */ }
+    } else {
+      setExportError('自动复制失败：请在文本框内全选（Ctrl/Cmd+A）后手动复制。')
+      try { exportTextareaRef.current && exportTextareaRef.current.select() } catch { /* ignore */ }
+    }
+  }
+  const downloadExport = () => {
+    if (!exportInfo) return
+    try {
+      const blob = new Blob([exportInfo.raw], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'sudoku-export-' + active.id + '-' + exportInfo.stateId + '.json'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1500)
+    } catch (err) {
+      setExportError('下载失败：' + String(err && err.message ? err.message : err))
+    }
+  }
+
   const board = parsed.ok
     ? h(BoardCard, {
       key: active.id + ':' + String(nonce),
@@ -202,6 +359,7 @@ function App() {
       sidebarMode: true,
       webPanel: true,
       largeControls: false,
+      onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},
       onTagSyncStart: noop,
@@ -230,6 +388,7 @@ function App() {
         ),
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, '随机一题'),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
+        h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出当前盘面 + 历史记录（发给助手分析/校验）' }, '导出盘面'),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, '导入题目'),
       ),
     ),
@@ -290,6 +449,45 @@ function App() {
         h('div', { className: 'help-body help-modal-body' }, helpParagraphs()),
         h('div', { className: 'modal-actions' },
           h('button', { type: 'button', className: 'btn btn-primary', onClick: () => setHelpOpen(false) }, '知道了'),
+        ),
+      ),
+    ) : null,
+    exportOpen && exportInfo ? h('div', {
+      className: 'modal-backdrop', 'data-web-export-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setExportOpen(false) },
+    },
+      h('div', { className: 'modal modal-export', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
+        h('div', { className: 'modal-head' },
+          h('h2', { id: 'export-title' }, '导出盘面（含历史记录）'),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setExportOpen(false) }, '×'),
+        ),
+        h('div', { className: 'export-meta', 'data-web-export-meta': '' },
+          h('span', { className: 'export-chip' }, '题号 ' + active.id),
+          h('span', { className: 'export-chip' }, '状态 ' + exportInfo.stateId),
+          h('span', { className: 'export-chip' }, exportInfo.summary),
+          h('span', { className: 'export-chip' }, '时间轴 ' + String(exportInfo.steps) + ' 步 · 当前第 ' + String(exportInfo.current) + ' 步' + (exportInfo.futureCount ? ' · 未来 ' + String(exportInfo.futureCount) + ' 步' : '')),
+          h('span', { className: 'export-chip' }, '约 ' + String(Math.max(1, Math.round(exportInfo.size / 1024))) + ' KB'),
+        ),
+        h('p', { className: 'modal-desc' }, '复制后直接粘贴到对话里（已包含「请分析校验…」和 sudoku-board-export 代码块）；也可下载 .json。网页无法写入 DSH Host 的快照库，所以这是一份自包含文本；字段与 DSH snapshot 一致（givens/values/candidates/标注/history），另带完整时间轴索引与查看态。'),
+        h('label', { className: 'export-option' },
+          h('input', { type: 'checkbox', 'data-web-export-states': '', checked: exportIncludeStates, onChange: (e) => toggleExportStates(e.target.checked) }),
+          h('span', null, '附带每步完整状态（逐步骤校验/重放用；体积较大，默认只带时间轴索引）'),
+        ),
+        h('textarea', {
+          ref: exportTextareaRef,
+          className: 'export-textarea',
+          'data-web-export-text': '',
+          readOnly: true,
+          value: exportInfo.message,
+          rows: 10,
+          spellCheck: false,
+          'aria-label': '导出的盘面文本',
+        }),
+        exportError ? h('div', { className: 'import-errors', role: 'alert' }, exportError) : null,
+        h('div', { className: 'modal-actions export-actions' },
+          h('button', { type: 'button', className: 'btn btn-ghost', 'data-web-export-download': '', onClick: downloadExport }, '下载 .json'),
+          h('button', { type: 'button', className: 'btn btn-ghost', onClick: () => setExportOpen(false) }, '关闭'),
+          h('button', { type: 'button', className: 'btn btn-primary', 'data-web-export-copy': '', onClick: copyExport }, exportCopied ? '已复制 ✓' : '复制给我分析'),
         ),
       ),
     ) : null,

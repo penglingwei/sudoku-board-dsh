@@ -6085,6 +6085,7 @@ window.__ModuleLoader__.load({
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const webPanel = Boolean(props && props.webPanel === true)
+      const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
       const theme = dark ? DARK_THEME : LIGHT_THEME
@@ -8035,6 +8036,17 @@ window.__ModuleLoader__.load({
       const onRootFocusStable = React.useCallback(() => setFocused(true), [])
       const onRootEnterStable = React.useCallback(() => setHovered(true), [])
       const onRootLeaveStable = React.useCallback(() => setHovered(false), [])
+      // Optional live-state reporting for the standalone web shell's snapshot export:
+      // gives the page the current editor, the complete in-memory timeline (including
+      // gray future entries after a look-back) and transient selection/mode context,
+      // without waiting for the debounced draft. DSH cards/sidebar don't pass this prop.
+      React.useLayoutEffect(() => {
+        if (typeof onEditorState !== 'function') return
+        onEditorState({
+          base, editor, displayModel, history: historyRef.current,
+          selectedCells, multiMode, mode, highlightDigit, edited,
+        })
+      }, [onEditorState, base, editor, displayModel, selectedCells, multiMode, mode, highlightDigit, edited, historyVersion])
       // Optional web shell layout (webPanel=true): split the card into a left board column
       // and a right tools/timeline column; the standalone web page positions/stylises these
       // two wrappers (DSH chat cards / right sidebar keep the default single-column tree).
