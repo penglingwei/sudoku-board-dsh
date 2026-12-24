@@ -22,6 +22,7 @@ const mod = def.factory((name) => {
 const { BoardCard, parseSpec, clearDraft, makeSnapshot, editorToModel, createEditorState } = mod.__test
 
 const STORE_KEY = 'sudoku-board-web:state:v1'
+const PROGRESS_KEY = 'sudoku-board-web:progress:v1'
 const SESSION = 'web'
 const SCOPE = 'web'
 const CUSTOM_ID = 'DIY'
@@ -39,6 +40,36 @@ function loadStored() {
       ? parsed.imported : null
     return { activeId: typeof parsed.activeId === 'string' ? parsed.activeId : '', imported }
   } catch { return {} }
+}
+
+/** Local per-puzzle progress cache (drives the "做过" marks in the level picker). */
+function loadProgress() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {}
+    const raw = window.localStorage.getItem(PROGRESS_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const out = {}
+    for (const [id, v] of Object.entries(parsed)) {
+      if (!v || typeof v !== 'object' || !v.edited) continue
+      out[id] = {
+        edited: true,
+        filled: Number.isFinite(v.filled) ? Math.max(0, Math.min(81, Math.round(v.filled))) : 0,
+        candidates: Number.isFinite(v.candidates) ? Math.max(0, Math.round(v.candidates)) : 0,
+        updatedAt: Number.isFinite(v.updatedAt) ? v.updatedAt : 0,
+      }
+    }
+    return out
+  } catch { return {} }
+}
+
+function saveProgress(map) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(map))
+    }
+  } catch { /* ignore quota / privacy mode */ }
 }
 
 function puzzleSpec(p) {
@@ -93,7 +124,7 @@ function helpParagraphs() {
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
     h('p', { key: 'p-builtin' }, '本页自带 10 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②（均来自同一个题库，不含答案显示）。'),
-    h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度「宗师 / 地狱 / 炼狱 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。'),
+    h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度「宗师 / 地狱 / 炼狱 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；重做回到题目最初后标注消失）。'),
     h('p', { key: 'p-export' }, '导出盘面：点右上角「导出盘面」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给我分析」后直接粘贴到对话里说「分析校验」即可。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
@@ -122,23 +153,66 @@ function App() {
   const [exportError, setExportError] = React.useState('')
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
+  const [progress, setProgress] = React.useState(loadProgress)
   const importTextareaRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
   const pickerSelectedRef = React.useRef(null)
   const liveStateRef = React.useRef(null)
-  const handleEditorState = React.useCallback((state) => { liveStateRef.current = state }, [])
+  const progressRef = React.useRef(progress)
+  progressRef.current = progress
+  const activeIdRef = React.useRef('')
+  const handleEditorState = React.useCallback((state) => {
+    liveStateRef.current = state
+    const id = activeIdRef.current
+    if (!id) return
+    const edited = Boolean(state && state.edited)
+    const st = state && state.displayModel && state.displayModel.state
+    const filled = st && Number.isFinite(st.filled) ? st.filled : 0
+    const candidates = st && Number.isFinite(st.candidateCells) ? st.candidateCells : 0
+    const prev = progressRef.current[id]
+    if (edited) {
+      if (prev && prev.edited && prev.filled === filled && prev.candidates === candidates) return
+      const next = { ...progressRef.current, [id]: { edited: true, filled, candidates, updatedAt: Date.now() } }
+      progressRef.current = next
+      setProgress(next)
+      saveProgress(next)
+    } else if (prev) {
+      const next = { ...progressRef.current }
+      delete next[id]
+      progressRef.current = next
+      setProgress(next)
+      saveProgress(next)
+    }
+  }, [])
+  const clearProgressFor = React.useCallback((id) => {
+    if (!progressRef.current[id]) return
+    const next = { ...progressRef.current }
+    delete next[id]
+    progressRef.current = next
+    setProgress(next)
+    saveProgress(next)
+  }, [])
 
   const puzzles = React.useMemo(() => (imported ? [...BUILTIN_PUZZLES, imported] : BUILTIN_PUZZLES), [imported])
   const active = puzzles.find((p) => p.id === activeId) || puzzles[0]
+  activeIdRef.current = active.id
   const levelCounts = React.useMemo(() => {
     const counts = {}
     for (const p of puzzles) counts[p.level || '题目'] = (counts[p.level || '题目'] || 0) + 1
     return counts
   }, [puzzles])
   const pickerLevels = React.useMemo(() => LEVEL_ORDER.filter((level) => levelCounts[level] > 0), [levelCounts])
+  const attemptedCount = React.useMemo(
+    () => puzzles.reduce((n, p) => n + (progress[p.id] && progress[p.id].edited ? 1 : 0), 0),
+    [puzzles, progress],
+  )
   const pickerFiltered = React.useMemo(
-    () => (pickerFilter === 'all' ? puzzles : puzzles.filter((p) => (p.level || '') === pickerFilter)),
-    [puzzles, pickerFilter],
+    () => {
+      if (pickerFilter === 'all') return puzzles
+      if (pickerFilter === '做过') return puzzles.filter((p) => progress[p.id] && progress[p.id].edited)
+      return puzzles.filter((p) => (p.level || '') === pickerFilter)
+    },
+    [puzzles, pickerFilter, progress],
   )
   const parsed = React.useMemo(() => {
     try { return { ok: true, ...resolvePuzzle(active) } } catch (err) { return { ok: false, error: String(err && err.message ? err.message : err) } }
@@ -192,6 +266,7 @@ function App() {
     let resolved
     try { resolved = resolvePuzzle(p) } catch (err) { return { ok: false, errors: [String(err && err.message ? err.message : err)] } }
     try { clearDraft(resolved.model, SESSION, SCOPE + ':' + CUSTOM_ID) } catch { /* ignore */ }
+    clearProgressFor(CUSTOM_ID)
     setImported(p)
     setActiveId(CUSTOM_ID)
     setNonce((n) => n + 1)
@@ -202,7 +277,7 @@ function App() {
     const from = result.format === 'sudoku.coach' ? ' · sudoku.coach 文本' : ''
     setStatus('已载入自定义题目 · ' + String(result.givensCount) + ' 给定' + from + note)
     return { ok: true, warnings: result.warnings || [] }
-  }, [])
+  }, [clearProgressFor])
 
   const runImportRef = React.useRef(runImport)
   runImportRef.current = runImport
@@ -475,7 +550,7 @@ function App() {
           h('div', { className: 'picker-head-text' },
             h('p', { className: 'picker-eyebrow' }, '题目库'),
             h('h2', { id: 'picker-title' }, '选择关卡'),
-            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + ' · 按难度筛选，点击卡片切换'),
+            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + ' · 按难度筛选，点击卡片切换'),
           ),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setPickerOpen(false) }, '×'),
         ),
@@ -487,6 +562,18 @@ function App() {
             'data-web-picker-filter': 'all',
             onClick: () => setPickerFilter('all'),
           }, '全部', h('span', { className: 'picker-chip-count' }, String(puzzles.length))),
+          attemptedCount > 0 ? h('button', {
+            key: 'attempted',
+            type: 'button',
+            className: 'picker-chip picker-chip-attempted' + (pickerFilter === '做过' ? ' is-active' : ''),
+            'aria-pressed': pickerFilter === '做过',
+            'data-web-picker-filter': '做过',
+            onClick: () => setPickerFilter('做过'),
+          },
+            h('span', { className: 'picker-chip-dot', 'aria-hidden': 'true' }),
+            '做过',
+            h('span', { className: 'picker-chip-count' }, String(attemptedCount)),
+          ) : null,
           pickerLevels.map((level) => h('button', {
             key: level,
             type: 'button',
@@ -506,21 +593,32 @@ function App() {
               const selected = p.id === active.id
               const tone = levelTone(p.level)
               const dots = difficultyDots(p)
+              const prog = progress[p.id]
+              const attempted = Boolean(prog && prog.edited)
+              const filled = attempted ? prog.filled : p.givensCount
+              const candidates = attempted ? prog.candidates : 0
+              const pct = attempted ? Math.max(0, Math.min(100, Math.round((filled / 81) * 100))) : 0
               return h('button', {
                 key: p.id,
                 type: 'button',
-                className: 'level-card level-tone-' + tone + (selected ? ' is-selected' : ''),
+                className: 'level-card level-tone-' + tone + (selected ? ' is-selected' : '') + (attempted ? ' is-attempted' : ''),
                 'data-web-picker-card': '',
                 'data-puzzle-id': p.id,
                 'data-level': p.level || '',
+                'data-attempted': attempted ? 'true' : undefined,
+                'data-progress-filled': attempted ? String(filled) : undefined,
+                'data-progress-candidates': attempted ? String(candidates) : undefined,
                 'aria-current': selected ? 'true' : undefined,
-                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (selected ? '（当前）' : ''),
+                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
                 ref: selected ? pickerSelectedRef : undefined,
                 onClick: () => choosePuzzle(p),
               },
                 h('span', { className: 'level-card-top' },
                   h('span', { className: 'level-card-id' }, p.id),
-                  selected ? h('span', { className: 'level-card-check', 'aria-hidden': 'true' }, '✓') : null,
+                  h('span', { className: 'level-card-top-right' },
+                    attempted ? h('span', { className: 'level-card-flag' }, '做过') : null,
+                    selected ? h('span', { className: 'level-card-check', 'aria-hidden': 'true' }, '✓') : null,
+                  ),
                 ),
                 h('span', { className: 'level-card-main' },
                   h('span', { className: 'level-card-title' }, shortTitle(p)),
@@ -528,7 +626,10 @@ function App() {
                     Array.from({ length: 5 }, (_, i) => h('span', { key: i, className: 'level-dot' + (i < dots ? ' is-on' : '') })),
                   ) : null,
                 ),
-                h('span', { className: 'level-card-meta' }, String(p.givensCount) + ' 给定 · 经典 9×9'),
+                h('span', { className: 'level-card-meta' }, attempted
+                  ? '已填 ' + String(filled) + '/81' + (candidates ? ' · 候选 ' + String(candidates) : '')
+                  : String(p.givensCount) + ' 给定 · 经典 9×9'),
+                attempted ? h('span', { className: 'level-card-progress', 'aria-hidden': 'true', style: { width: pct + '%' } }) : null,
               )
             }),
           ),

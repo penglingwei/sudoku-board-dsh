@@ -843,6 +843,8 @@ body[data-ds-dark-theme] .picker-chip.is-active { background: #e8eef6; color: #0
 .picker-chip-count { font-size: 10.5px; font-weight: 650; opacity: .62; font-variant-numeric: tabular-nums; }
 .picker-chip-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 999px; background: var(--lv); }
 .picker-chip.is-active .picker-chip-dot { background: currentColor; opacity: .7; }
+.picker-chip-attempted .picker-chip-dot { background: var(--accent); }
+.picker-chip-attempted.is-active .picker-chip-dot { background: currentColor; opacity: .7; }
 
 .picker-scroll {
   flex: 1 1 auto;
@@ -908,6 +910,29 @@ body[data-ds-dark-theme] .level-card.is-selected {
 }
 .level-card.is-selected::before { opacity: 1; }
 .level-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+.level-card-top-right { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; }
+.level-card-flag {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 18px; padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--lv-ink);
+  font-size: 10px; font-weight: 750; line-height: 1; letter-spacing: .02em;
+  white-space: nowrap;
+}
+.level-card-flag::before {
+  content: ""; flex: 0 0 auto;
+  width: 5px; height: 5px; border-radius: 999px; background: var(--lv);
+}
+.level-card.is-selected .level-card-flag { border-color: var(--lv); }
+.level-card-progress {
+  position: absolute; left: 0; bottom: 0;
+  height: 2px; border-radius: 0 2px 2px 0;
+  background: var(--lv); opacity: .8;
+  pointer-events: none;
+}
+.level-card.is-selected .level-card-progress { opacity: 1; }
 .level-card-id {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 10.5px; font-weight: 650; letter-spacing: .04em;
