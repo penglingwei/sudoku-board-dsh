@@ -8014,7 +8014,7 @@ window.__ModuleLoader__.load({
         return out
       }, [])
       const editorToolbar = showToolbar ? h(EditorToolbarView, { info: toolbarInfo, actions: tbActions }) : null
-      const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
+      const toolbar = editorToolbar ? h('div', { key: 'toolbar-wrap', 'data-sb-toolbar-wrap': '', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, editorToolbar) : null
       const legend = base.legend.length > 0 ? h('div', { key: 'legend', style: { display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: '10px', fontSize: '12.5px', lineHeight: 1.35, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.legend.map((item, index) => renderLegendItem(item, index, theme))) : null
       const alsLegend = h(AlsLegendView, { als: editor.als, theme, model: displayModel, layers: alsLayers })
       const notes = base.notes.length > 0 ? h('div', { key: 'notes', style: { marginTop: '8px', fontSize: '12.5px', lineHeight: 1.65, color: TEXT_SECONDARY, flex: sidebarMode ? '0 0 auto' : undefined } }, base.notes.map((note, index) => h('div', { key: 'note:' + String(index), style: { overflowWrap: 'anywhere' } }, note))) : null
@@ -8052,7 +8052,9 @@ window.__ModuleLoader__.load({
       // two wrappers (DSH chat cards / right sidebar keep the default single-column tree).
       const metaNode = h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow)
       const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, header, metaNode, board) : null
-      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } }, toolbar, historyBar, alsLegend, legend, notes) : null
+      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
+        h('div', { key: 'web-tools-head', 'data-sb-web-tools-head': '' }, '工具'),
+        toolbar, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

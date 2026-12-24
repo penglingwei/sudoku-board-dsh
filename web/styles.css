@@ -298,6 +298,8 @@ body[data-ds-dark-theme] .board-host [data-sb-card][data-sb-web-panel] {
   flex-direction: column;
   gap: 10px;
 }
+/* Desktop-only rail label ("工具"); on mobile the cards are self-explanatory. */
+.board-host [data-sb-web-tools-head] { display: none; }
 .board-host [data-sb-toolbar] {
   margin-top: 0 !important;
   padding: 11px 11px 10px !important;
@@ -830,13 +832,23 @@ kbd {
     display: block !important;
     border-radius: 10px;
   }
+  /* Right rail: a full-height inspector card matching the board card's top/bottom
+     edges. "工具" anchors the top, timeline anchors the bottom, and the keypad/tools
+     are vertically centered in the remaining space via auto margins (which collapse
+     to 0 when content is taller than the rail, so scrolling never clips the top). */
   .board-host [data-sb-web-right] {
     height: 100%;
     min-height: 0;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px;
+    padding: 10px 12px 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-card);
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 0 3px 2px 0;
-    gap: 9px;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
@@ -844,7 +856,54 @@ kbd {
   .board-host [data-sb-web-right]::-webkit-scrollbar-thumb {
     background: var(--border-strong); border-radius: 8px; border: 2px solid transparent; background-clip: content-box;
   }
-  .board-host [data-sb-toolbar] { padding: 12px 12px 10px !important; }
+  .board-host [data-sb-web-tools-head] {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
+    padding: 1px 2px 0;
+    font-size: 11.5px;
+    font-weight: 750;
+    letter-spacing: .10em;
+    line-height: 1.5;
+    color: var(--muted);
+    user-select: none;
+  }
+  .board-host [data-sb-web-tools-head]::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 6px; height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .board-host [data-sb-web-right] > [data-sb-toolbar-wrap] {
+    flex: 0 0 auto !important;
+    margin-top: auto !important;
+    margin-bottom: auto !important;
+    min-width: 0;
+  }
+  .board-host [data-sb-web-right] > [data-sb-toolbar-wrap] > [data-sb-toolbar] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    margin-top: 0 !important;
+  }
+  .board-host [data-sb-web-right] > [data-sb-history] {
+    flex: 0 0 auto !important;
+    margin-top: 0 !important;
+    padding: 8px 2px 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    gap: 5px !important;
+  }
+  .board-host [data-sb-web-right] > [data-sb-als-legend],
+  .board-host [data-sb-web-right] > [data-sb-legend],
+  .board-host [data-sb-web-right] > [data-sb-notes] { flex: 0 0 auto !important; }
   .board-host [data-sb-options] { grid-auto-rows: 46px !important; gap: 6px !important; }
   .board-host [data-sb-options] > button { height: 46px !important; }
   .board-host [data-sb-tabs] { margin-top: 10px !important; gap: 6px !important; }
