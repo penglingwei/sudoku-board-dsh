@@ -310,11 +310,26 @@ export async function decodeSudokuCoachText(raw) {
   if (state.gridSize !== undefined && Number(state.gridSize) !== 9) {
     return { ok: false, errors: ['这是 ' + String(state.gridSize) + '×' + String(state.gridSize) + ' 的 sudoku.coach 题面，本页只支持经典 9×9。'] }
   }
+  // 仅支持经典 3×3 宫：拼图/混沌用非标准 regions；杀手/对角线等变体带 givenConstraints。
+  if (state.regions !== undefined && !isClassicRegions(state.regions)) {
+    return { ok: false, errors: ['这是非经典 3×3 宫题面（拼图/混沌/变体区域），本页只支持经典 9×9。'] }
+  }
+  if (Array.isArray(state.givenConstraints) && state.givenConstraints.length > 0) {
+    return { ok: false, errors: ['这是带额外约束的 sudoku.coach 变体题面（如杀手/对角线等），本页只支持经典 9×9。'] }
+  }
   const given = state.givenDigits
   if (typeof given !== 'string' || !/^[0-9]{81}$/.test(given)) {
     return { ok: false, errors: ['sudoku.coach 文本里没有可用的 givenDigits（81 位题面）；请复制包含题面的盘面文本（Copy Sudoku / Ctrl+C）或 81 位题面（Ctrl+X）。'] }
   }
   return { ok: true, givenDigits: given, version, encoding }
+}
+
+function isClassicRegions(regions) {
+  if (!Array.isArray(regions) || regions.length !== 81) return false
+  for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
+    if (Number(regions[r * 9 + c]) !== Math.floor(r / 3) * 3 + Math.floor(c / 3) + 1) return false
+  }
+  return true
 }
 
 /**

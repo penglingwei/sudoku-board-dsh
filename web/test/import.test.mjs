@@ -88,7 +88,21 @@ assert.equal(digits81.length, 81)
   assert.equal(r.ok, true, JSON.stringify(r))
   assert.deepEqual(r.givens, nx25.givens)
 }
-console.log('web import tests OK (9 groups)')
+
+
+async function parseSudokuCoachState(state) {
+  const cs = new CompressionStream('deflate')
+  const writer = cs.writable.getWriter()
+  const fed = writer.write(new TextEncoder().encode(JSON.stringify(state))).then(() => writer.close())
+  const reader = cs.readable.getReader()
+  const chunks = []
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value) }
+  await fed
+  let size = 0; for (const c of chunks) size += c.length
+  const merged = new Uint8Array(size); let off = 0
+  for (const c of chunks) { merged.set(c, off); off += c.length }
+  return parsePuzzleTextAsync('SCv7_32_' + encodeScBase32(merged))
+}
 
 // 10) sudoku.coach compressed state text: SCv7_32_<base32(zlib(JSON{givenDigits,...}))>
 {
@@ -130,6 +144,16 @@ console.log('web import tests OK (9 groups)')
   assert.ok(rGrid.errors.some((e) => /6×6/.test(e)), JSON.stringify(rGrid.errors))
   const rNoGiven = await parsePuzzleTextAsync(await encodeSudokuCoachText('0'.repeat(81), {}))
   assert.equal(rNoGiven.ok, false)
+  const rJigsaw = await parseSudokuCoachState({ gridSize: 9, givenDigits: digits33, regions: Array.from({ length: 81 }, (_, i) => (i % 9 < 4 ? 1 : 2)) })
+  assert.equal(rJigsaw.ok, false)
+  assert.ok(rJigsaw.errors.some((e) => /非经典/.test(e)), JSON.stringify(rJigsaw.errors))
+  const rKiller = await parseSudokuCoachState({ gridSize: 9, givenDigits: digits33, givenConstraints: [{ type: 'cage', cells: [0, 1] }] })
+  assert.equal(rKiller.ok, false)
+  assert.ok(rKiller.errors.some((e) => /额外约束/.test(e)), JSON.stringify(rKiller.errors))
+  // classic standard regions array is accepted
+  const classicRegions = Array.from({ length: 81 }, (_, i) => Math.floor(Math.floor(i / 9) / 3) * 3 + Math.floor((i % 9) / 3) + 1)
+  const rStdRegions = await parseSudokuCoachState({ gridSize: 9, givenDigits: digits33, regions: classicRegions })
+  assert.equal(rStdRegions.ok, true, JSON.stringify(rStdRegions))
   const rUrl = await parsePuzzleTextAsync('https://sudoku.coach/en/play/32_abcdef')
   assert.equal(rUrl.ok, false)
 }
