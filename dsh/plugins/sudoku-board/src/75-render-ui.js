@@ -595,7 +595,7 @@
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
         const optionRow = h('div', {
-          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols),
+          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols), 'data-sb-options-mode': mode,
           style: large
             ? { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: optionAreaH + 'px', gap: '5px', minWidth: 0 }
             : { display: options ? 'grid' : 'flex', gridTemplateColumns: options ? 'repeat(' + optionCols + ', minmax(0, 1fr))' : undefined, gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center', justifyItems: 'stretch', overflow: 'hidden', height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0 },
@@ -609,7 +609,7 @@
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
           fb ? null : noteText)
-        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
+        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', 'data-sb-active-tool': mode, style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
       }
 
       const optionsRow = h('div', Object.assign({ key: 'options', 'data-sb-options': '', style: options ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' } : { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: TEXT_SECONDARY } }, options ? {} : { 'data-sb-tool-hint': '' }), options || h('span', null, note))

@@ -1,6 +1,6 @@
 # MaEw《Double-Stuffed Crust #1》研究：规则 + 极简操作 skill
 
-> **网页版（GitHub Pages）**：<https://penglingwei.github.io/sudoku-board-dsh/> — 右侧栏数独编辑器独立成静态页（同一套 `client.js` `BoardCard`）：完整标注工具条 + 统一时间轴，内置 10 道高难题（宗师③–⑤、地狱①–⑤、炼狱①–②），支持粘贴 sudoku.coach 题面（`Ctrl+C` 压缩文本 / `Ctrl+X` 81 位 / 9 行网格）与直接 `Ctrl+V` 载入；进度存浏览器本地。源码与构建/发布说明见 [web/README.md](web/README.md)。仓库已按用户要求于 2026-12-24 改为 Public。
+> **网页版（GitHub Pages）**：<https://penglingwei.github.io/sudoku-board-dsh/> — 右侧栏数独编辑器独立成静态页（同一套 `client.js` `BoardCard`）：完整标注工具条 + 统一时间轴，内置 10 道高难题（宗师③–⑤、地狱①–⑤、炼狱①–②），支持粘贴 sudoku.coach 题面（`Ctrl+C` 压缩文本 / `Ctrl+X` 81 位 / 9 行网格）与直接 `Ctrl+V` 载入；进度存浏览器本地。**2026-12-24 视图重设计**：桌面单屏工作台（棋盘左 / 工具右、数字 3×3 九宫格、不产生整页滚动）、真实深色模式（按钮不再白底）、移动端单列滚动；源码与设计/构建说明见 [web/README.md](web/README.md)。仓库已按用户要求于 2026-12-24 改为 Public。
 
 对象：<https://sudoku.coach/zh-cn/s/MaEw>（作者 Kaylee，难度 5/10，混沌数独）。
 本仓库同时交付两条线：

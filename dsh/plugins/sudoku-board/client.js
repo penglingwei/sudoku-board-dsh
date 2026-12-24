@@ -5285,7 +5285,7 @@ window.__ModuleLoader__.load({
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
         const optionRow = h('div', {
-          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols),
+          key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols), 'data-sb-options-mode': mode,
           style: large
             ? { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', overflow: 'hidden', height: optionAreaH + 'px', gap: '5px', minWidth: 0 }
             : { display: options ? 'grid' : 'flex', gridTemplateColumns: options ? 'repeat(' + optionCols + ', minmax(0, 1fr))' : undefined, gridAutoRows: rowOption + 'px', alignContent: 'start', alignItems: 'center', justifyItems: 'stretch', overflow: 'hidden', height: optionAreaH + 'px', gap: '6px 4px', minWidth: 0 },
@@ -5299,7 +5299,7 @@ window.__ModuleLoader__.load({
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
           fb ? null : noteText)
-        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
+        return h('div', Object.assign({}, toolbarProps, { 'data-sb-toolbar-layout': 'sidebar', 'data-sb-toolbar-size': large ? 'large' : 'small', 'data-sb-active-tool': mode, style: Object.assign({}, toolbarBox, { flex: '0 0 auto' }) }), optionRow, tabsRow, infoRow, noteRow)
       }
 
       const optionsRow = h('div', Object.assign({ key: 'options', 'data-sb-options': '', style: options ? { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' } : { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: TEXT_SECONDARY } }, options ? {} : { 'data-sb-tool-hint': '' }), options || h('span', null, note))
@@ -6084,6 +6084,7 @@ window.__ModuleLoader__.load({
       const pinEnabled = !(props && props.pinEnabled === false)
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
+      const webPanel = Boolean(props && props.webPanel === true)
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
       const theme = dark ? DARK_THEME : LIGHT_THEME
@@ -8034,9 +8035,17 @@ window.__ModuleLoader__.load({
       const onRootFocusStable = React.useCallback(() => setFocused(true), [])
       const onRootEnterStable = React.useCallback(() => setHovered(true), [])
       const onRootLeaveStable = React.useCallback(() => setHovered(false), [])
+      // Optional web shell layout (webPanel=true): split the card into a left board column
+      // and a right tools/timeline column; the standalone web page positions/stylises these
+      // two wrappers (DSH chat cards / right sidebar keep the default single-column tree).
+      const metaNode = h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow)
+      const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, header, metaNode, board) : null
+      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } }, toolbar, historyBar, alsLegend, legend, notes) : null
+      const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
         'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
+        'data-sb-web-panel': webPanel ? 'true' : undefined,
         onPointerDown: onRootPointerDown, onFocus: onRootFocusStable, onBlur: onRootBlur,
         onMouseEnter: onRootEnterStable, onMouseLeave: onRootLeaveStable,
         style: Object.assign({
@@ -8045,7 +8054,7 @@ window.__ModuleLoader__.load({
           color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
           boxShadow: focused ? 'var(--sb-card-focus-shadow)' : 'var(--sb-card-shadow)',
         }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
-      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, historyBar, alsLegend, legend, notes)
+      }, ...cardChildren)
 
       let pinned = null
       if (pin) {

@@ -8,6 +8,7 @@
       const pinEnabled = !(props && props.pinEnabled === false)
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
+      const webPanel = Boolean(props && props.webPanel === true)
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
       const theme = dark ? DARK_THEME : LIGHT_THEME
@@ -1958,9 +1959,17 @@
       const onRootFocusStable = React.useCallback(() => setFocused(true), [])
       const onRootEnterStable = React.useCallback(() => setHovered(true), [])
       const onRootLeaveStable = React.useCallback(() => setHovered(false), [])
+      // Optional web shell layout (webPanel=true): split the card into a left board column
+      // and a right tools/timeline column; the standalone web page positions/stylises these
+      // two wrappers (DSH chat cards / right sidebar keep the default single-column tree).
+      const metaNode = h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow)
+      const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, header, metaNode, board) : null
+      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } }, toolbar, historyBar, alsLegend, legend, notes) : null
+      const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',
         'data-sb-multi-selection': multiMode ? 'true' : 'false', 'aria-label': base.title.trim() || 'sudoku-board',
+        'data-sb-web-panel': webPanel ? 'true' : undefined,
         onPointerDown: onRootPointerDown, onFocus: onRootFocusStable, onBlur: onRootBlur,
         onMouseEnter: onRootEnterStable, onMouseLeave: onRootLeaveStable,
         style: Object.assign({
@@ -1969,7 +1978,7 @@
           color: TEXT_PRIMARY, fontFamily: 'inherit', textAlign: 'left', outline: 'none',
           boxShadow: focused ? 'var(--sb-card-focus-shadow)' : 'var(--sb-card-shadow)',
         }, sidebarMode ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' } : {}),
-      }, header, h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow), board, toolbar, historyBar, alsLegend, legend, notes)
+      }, ...cardChildren)
 
       let pinned = null
       if (pin) {

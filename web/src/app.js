@@ -70,6 +70,16 @@ function makeImported(result) {
   }
 }
 
+function helpParagraphs() {
+  return [
+    h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
+    h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
+    h('p', { key: 'p-builtin' }, '本页自带 10 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②（均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
+    h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
+  ]
+}
+
 function App() {
   const initial = React.useMemo(loadStored, [])
   const [imported, setImported] = React.useState(initial.imported || null)
@@ -82,9 +92,9 @@ function App() {
   const [nonce, setNonce] = React.useState(0)
   const [status, setStatus] = React.useState('')
   const [importOpen, setImportOpen] = React.useState(false)
+  const [helpOpen, setHelpOpen] = React.useState(false)
   const [importText, setImportText] = React.useState('')
   const [importErrors, setImportErrors] = React.useState([])
-  const [wide, setWide] = React.useState(() => typeof window !== 'undefined' && window.innerWidth >= 720)
   const importTextareaRef = React.useRef(null)
 
   const puzzles = React.useMemo(() => (imported ? [...BUILTIN_PUZZLES, imported] : BUILTIN_PUZZLES), [imported])
@@ -97,21 +107,27 @@ function App() {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, activeId: active.id, imported })) } catch { /* ignore quota */ }
   }, [active.id, imported])
 
+  // Transient toast: never part of the page flow (desktop stays a single-screen workspace).
   React.useEffect(() => {
-    const onResize = () => setWide(window.innerWidth >= 720)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+    if (!status) return undefined
+    const t = setTimeout(() => setStatus(''), 4600)
+    return () => clearTimeout(t)
+  }, [status])
 
   React.useEffect(() => {
-    if (!importOpen) return undefined
+    if (!importOpen && !helpOpen) return undefined
     const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); setImportOpen(false) }
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      if (importOpen) setImportOpen(false)
+      else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey)
-    const t = setTimeout(() => { try { importTextareaRef.current && importTextareaRef.current.focus() } catch { /* ignore */ } }, 30)
+    const t = importOpen
+      ? setTimeout(() => { try { importTextareaRef.current && importTextareaRef.current.focus() } catch { /* ignore */ } }, 30)
+      : null
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
-  }, [importOpen])
+  }, [importOpen, helpOpen])
 
   /** 解析并载入自定义题（含 sudoku.coach 压缩文本解压）；返回 {ok, errors} 供弹窗显示错误。 */
   const runImport = React.useCallback(async (raw) => {
@@ -184,7 +200,8 @@ function App() {
       pinEnabled: false,
       liveSync: false,
       sidebarMode: true,
-      largeControls: wide,
+      webPanel: true,
+      largeControls: false,
       insertBoardTag: noop,
       inputActions: {},
       onTagSyncStart: noop,
@@ -212,6 +229,7 @@ function App() {
           }, puzzles.map((p) => h('option', { key: p.id, value: p.id }, puzzleLabel(p)))),
         ),
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, '随机一题'),
+        h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, '导入题目'),
       ),
     ),
@@ -223,13 +241,7 @@ function App() {
       h('p', { className: 'save-hint' }, '进度自动保存在本机浏览器（localStorage）；换题不丢，刷新可继续；每题可用工具条里的「重做」回到题目最初。'),
       h('details', { className: 'help' },
         h('summary', null, '使用说明 · 导入 sudoku.coach 题面 · 快捷键'),
-        h('div', { className: 'help-body' },
-          h('p', null, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
-          h('p', null, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
-          h('p', null, '本页自带 10 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②（均来自同一个题库，不含答案显示）。'),
-          h('p', null, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
-          h('p', { className: 'muted' }, '页面的题面与你的编辑只在当前浏览器本地保存；本页为静态站点，无后端、不会上传你的盘面。'),
-        ),
+        h('div', { className: 'help-body' }, helpParagraphs()),
       ),
     ),
     h('footer', { className: 'app-footer' },
@@ -263,6 +275,21 @@ function App() {
             h('button', { type: 'button', className: 'btn btn-ghost', onClick: () => setImportOpen(false) }, '取消'),
             h('button', { type: 'submit', className: 'btn btn-primary', 'data-web-import-submit': '', disabled: !importText.trim() }, '载入题面'),
           ),
+        ),
+      ),
+    ) : null,
+    helpOpen ? h('div', {
+      className: 'modal-backdrop', 'data-web-help-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setHelpOpen(false) },
+    },
+      h('div', { className: 'modal modal-help', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'help-title' },
+        h('div', { className: 'modal-head' },
+          h('h2', { id: 'help-title' }, '使用说明 · 快捷键'),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setHelpOpen(false) }, '×'),
+        ),
+        h('div', { className: 'help-body help-modal-body' }, helpParagraphs()),
+        h('div', { className: 'modal-actions' },
+          h('button', { type: 'button', className: 'btn btn-primary', onClick: () => setHelpOpen(false) }, '知道了'),
         ),
       ),
     ) : null,
