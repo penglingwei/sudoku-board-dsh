@@ -173,7 +173,7 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **尺寸单位**：`getBoundingClientRect` 用保留 2 位；tolerance 0.75（同像素对齐）/1.5（clamp 后）合理；不要对字体宽度做刚性像素断言。
 - **不要写死旧约束**：如“置顶宽 ≤420”仅移动端；桌面 520–640。更新断言时同步文档的“限制/未验证”。
 - **用户否定过的方案**：Tag 菜单已删除；不要从历史提交里再带回来。键盘是“加功能”，不是替代点击；三个 tag 按钮保留。
-- **commit/仓库**：`.browser/`（浏览器本地态）、`node_modules/`、`__pycache__`、`dsh/plugins/sudoku-live/public/`（已停用的第三方镜像资产）不入库；其余源码/测试/文档/截图可入库；仓库默认 Private（含题面/解答资产），用户明确要求再公开。
+- **commit/仓库**：`.browser/`（浏览器本地态）、`node_modules/`、`__pycache__`、`dsh/plugins/sudoku-live/public/`（已停用的第三方镜像资产）不入库；其余源码/测试/文档/截图可入库；仓库已于 2026-12-24 按用户明确要求从 Private 改为 Public（含题面/解答资产，公开前已做过 secrets 扫描）；网页版见 `web/` + `gh-pages` 分支（GitHub Pages），改动后需重新构建发布。
 
 ## 5. 交付前最后 30 秒自查
 

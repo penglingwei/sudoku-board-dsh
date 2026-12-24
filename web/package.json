@@ -1,0 +1,17 @@
+{
+  "name": "sudoku-board-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone web page for the sudoku-board editor (GitHub Pages). Built from the same client.js as the DSH plugin.",
+  "scripts": {
+    "build": "node scripts/gen-puzzles.mjs && node build.mjs",
+    "test": "node test/import.test.mjs",
+    "gen:puzzles": "node scripts/gen-puzzles.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
