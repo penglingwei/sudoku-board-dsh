@@ -2,7 +2,7 @@
  * sudoku-board 独立网页入口（GitHub Pages）。
  *
  * 直接复用插件客户端 `client.js` 的 BoardCard（sidebarMode：常显工具条、无 tag 按钮、无置顶/同步），
- * 外层只提供：标题栏、10 道内置题切换、题面导入（sudoku.coach 81 位 / 9 行网格）、本地进度/选区恢复。
+ * 外层只提供：标题栏、关卡卡片选择器（多行多列 + 难度筛选）、题面导入（sudoku.coach 81 位 / 9 行网格）、本地进度/选区恢复。
  */
 import React from 'react'
 import * as ReactDOM from 'react-dom'
@@ -51,12 +51,30 @@ function resolvePuzzle(p) {
   return { spec, model }
 }
 
-function puzzleLabel(p) {
-  if (p.id === CUSTOM_ID) return '自定义题目（' + String(p.givensCount) + ' 给定）'
+function shortTitle(p) {
+  if (p.id === CUSTOM_ID) return '自定义题目'
   const short = String(p.title || '').replace(/^经典 9×9 · /, '')
     .replace(/^宗师练习 /, '宗师 ').replace(/^地狱练习 /, '地狱 ').replace(/^炼狱练习 /, '炼狱 ')
     .replace(/^大师练习 /, '大师 ').replace(/^挑战练习 /, '挑战 ').replace(/^进阶练习 /, '进阶 ').replace(/^中等练习 /, '中等 ')
-  return short + '（' + String(p.givensCount) + ' 给定）'
+  return short
+}
+
+function puzzleLabel(p) {
+  if (p.id === CUSTOM_ID) return '自定义题目 · ' + String(p.givensCount) + ' 给定'
+  return shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定'
+}
+
+const LEVEL_ORDER = ['宗师', '地狱', '炼狱', '自定义']
+const LEVEL_TONE = { 宗师: 'zongshi', 地狱: 'diyu', 炼狱: 'lianyu', 自定义: 'custom' }
+const LEVEL_DOTS = { 宗师: 3, 地狱: 4, 炼狱: 5, 大师: 2, 挑战: 2, 进阶: 1, 中等: 1 }
+
+function levelTone(level) {
+  return LEVEL_TONE[level] || 'other'
+}
+
+function difficultyDots(p) {
+  if (p.id === CUSTOM_ID) return 0
+  return LEVEL_DOTS[p.level] || 3
 }
 
 function makeImported(result) {
@@ -75,6 +93,7 @@ function helpParagraphs() {
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
     h('p', { key: 'p-builtin' }, '本页自带 10 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②（均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度「宗师 / 地狱 / 炼狱 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。'),
     h('p', { key: 'p-export' }, '导出盘面：点右上角「导出盘面」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给我分析」后直接粘贴到对话里说「分析校验」即可。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
@@ -101,13 +120,26 @@ function App() {
   const [exportInfo, setExportInfo] = React.useState(null)
   const [exportCopied, setExportCopied] = React.useState(false)
   const [exportError, setExportError] = React.useState('')
+  const [pickerOpen, setPickerOpen] = React.useState(false)
+  const [pickerFilter, setPickerFilter] = React.useState('all')
   const importTextareaRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
+  const pickerSelectedRef = React.useRef(null)
   const liveStateRef = React.useRef(null)
   const handleEditorState = React.useCallback((state) => { liveStateRef.current = state }, [])
 
   const puzzles = React.useMemo(() => (imported ? [...BUILTIN_PUZZLES, imported] : BUILTIN_PUZZLES), [imported])
   const active = puzzles.find((p) => p.id === activeId) || puzzles[0]
+  const levelCounts = React.useMemo(() => {
+    const counts = {}
+    for (const p of puzzles) counts[p.level || '题目'] = (counts[p.level || '题目'] || 0) + 1
+    return counts
+  }, [puzzles])
+  const pickerLevels = React.useMemo(() => LEVEL_ORDER.filter((level) => levelCounts[level] > 0), [levelCounts])
+  const pickerFiltered = React.useMemo(
+    () => (pickerFilter === 'all' ? puzzles : puzzles.filter((p) => (p.level || '') === pickerFilter)),
+    [puzzles, pickerFilter],
+  )
   const parsed = React.useMemo(() => {
     try { return { ok: true, ...resolvePuzzle(active) } } catch (err) { return { ok: false, error: String(err && err.message ? err.message : err) } }
   }, [active])
@@ -124,11 +156,12 @@ function App() {
   }, [status])
 
   React.useEffect(() => {
-    if (!importOpen && !helpOpen && !exportOpen) return undefined
+    if (!importOpen && !helpOpen && !exportOpen && !pickerOpen) return undefined
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
-      if (exportOpen) setExportOpen(false)
+      if (pickerOpen) setPickerOpen(false)
+      else if (exportOpen) setExportOpen(false)
       else if (importOpen) setImportOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
@@ -137,7 +170,19 @@ function App() {
       ? setTimeout(() => { try { importTextareaRef.current && importTextareaRef.current.focus() } catch { /* ignore */ } }, 30)
       : null
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
-  }, [importOpen, helpOpen, exportOpen])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen])
+
+  // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
+  React.useEffect(() => {
+    if (!pickerOpen) return undefined
+    const t = setTimeout(() => {
+      try {
+        const el = pickerSelectedRef.current
+        if (el && typeof el.focus === 'function') el.focus({ preventScroll: true })
+      } catch { /* ignore */ }
+    }, 40)
+    return () => clearTimeout(t)
+  }, [pickerOpen])
 
   /** 解析并载入自定义题（含 sudoku.coach 压缩文本解压）；返回 {ok, errors} 供弹窗显示错误。 */
   const runImport = React.useCallback(async (raw) => {
@@ -190,9 +235,19 @@ function App() {
     const out = await runImport(importText)
     if (!out.ok) setImportErrors(out.errors || ['题面无法识别。'])
   }
-  const selectPuzzle = (id) => {
-    setActiveId(id)
-    setStatus('')
+  const openPicker = () => {
+    setPickerFilter('all')
+    setPickerOpen(true)
+    setImportOpen(false)
+    setHelpOpen(false)
+    setExportOpen(false)
+  }
+  const choosePuzzle = (p) => {
+    if (p.id !== active.id) {
+      setActiveId(p.id)
+      setStatus('已切换：' + shortTitle(p) + ' · ' + p.id)
+    }
+    setPickerOpen(false)
   }
   const randomPuzzle = () => {
     const pool = BUILTIN_PUZZLES.filter((p) => p.id !== active.id)
@@ -371,20 +426,24 @@ function App() {
     h('header', { className: 'app-header' },
       h('div', { className: 'brand' },
         h('div', { className: 'brand-mark', 'aria-hidden': 'true' }, '数'),
-        h('div', null,
-          h('h1', null, '数独'),
-          h('p', { className: 'tagline' }, 'Sudoku Board · 标注编辑与逻辑推理'),
-        ),
+        h('h1', null, '数独'),
       ),
       h('div', { className: 'controls' },
-        h('label', { className: 'select-wrap' },
-          h('span', { className: 'sr-only' }, '选择题号'),
-          h('select', {
-            'data-web-puzzle-select': '',
-            'aria-label': '选择题号',
-            value: active.id,
-            onChange: (e) => selectPuzzle(e.target.value),
-          }, puzzles.map((p) => h('option', { key: p.id, value: p.id }, puzzleLabel(p)))),
+        h('button', {
+          type: 'button',
+          className: 'level-trigger level-tone-' + levelTone(active.level),
+          'data-web-puzzle-picker': '',
+          'data-web-puzzle-id': active.id,
+          'aria-haspopup': 'dialog',
+          'aria-expanded': pickerOpen ? 'true' : 'false',
+          'aria-label': '选择题目：当前 ' + shortTitle(active) + ' · ' + active.id,
+          onClick: openPicker,
+          title: '选择题目（关卡卡片列表）',
+        },
+          h('span', { className: 'level-trigger-dot', 'aria-hidden': 'true' }),
+          h('span', { className: 'level-trigger-title' }, shortTitle(active)),
+          h('span', { className: 'level-trigger-meta' }, active.id + ' · ' + String(active.givensCount) + ' 给定'),
+          h('span', { className: 'level-trigger-chevron', 'aria-hidden': 'true' }),
         ),
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, '随机一题'),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
@@ -407,6 +466,84 @@ function App() {
       h('span', null, 'Sudoku Board · 开源静态页'),
       h('span', null, '内置 10 题 · 支持 sudoku.coach 题面导入'),
     ),
+    pickerOpen ? h('div', {
+      className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setPickerOpen(false) },
+    },
+      h('div', { className: 'modal modal-picker', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'picker-title' },
+        h('div', { className: 'picker-head' },
+          h('div', { className: 'picker-head-text' },
+            h('p', { className: 'picker-eyebrow' }, '题目库'),
+            h('h2', { id: 'picker-title' }, '选择关卡'),
+            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + ' · 按难度筛选，点击卡片切换'),
+          ),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setPickerOpen(false) }, '×'),
+        ),
+        h('div', { className: 'picker-filters', role: 'group', 'aria-label': '按难度筛选' },
+          h('button', {
+            type: 'button',
+            className: 'picker-chip' + (pickerFilter === 'all' ? ' is-active' : ''),
+            'aria-pressed': pickerFilter === 'all',
+            'data-web-picker-filter': 'all',
+            onClick: () => setPickerFilter('all'),
+          }, '全部', h('span', { className: 'picker-chip-count' }, String(puzzles.length))),
+          pickerLevels.map((level) => h('button', {
+            key: level,
+            type: 'button',
+            className: 'picker-chip picker-chip-level level-tone-' + levelTone(level) + (pickerFilter === level ? ' is-active' : ''),
+            'aria-pressed': pickerFilter === level,
+            'data-web-picker-filter': level,
+            onClick: () => setPickerFilter(level),
+          },
+            h('span', { className: 'picker-chip-dot', 'aria-hidden': 'true' }),
+            level,
+            h('span', { className: 'picker-chip-count' }, String(levelCounts[level] || 0)),
+          )),
+        ),
+        h('div', { className: 'picker-scroll', 'data-web-picker-scroll': '' },
+          h('div', { className: 'level-grid', 'data-web-picker-grid': '', role: 'group', 'aria-label': '题目列表' },
+            pickerFiltered.map((p) => {
+              const selected = p.id === active.id
+              const tone = levelTone(p.level)
+              const dots = difficultyDots(p)
+              return h('button', {
+                key: p.id,
+                type: 'button',
+                className: 'level-card level-tone-' + tone + (selected ? ' is-selected' : ''),
+                'data-web-picker-card': '',
+                'data-puzzle-id': p.id,
+                'data-level': p.level || '',
+                'aria-current': selected ? 'true' : undefined,
+                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (selected ? '（当前）' : ''),
+                ref: selected ? pickerSelectedRef : undefined,
+                onClick: () => choosePuzzle(p),
+              },
+                h('span', { className: 'level-card-top' },
+                  h('span', { className: 'level-card-id' }, p.id),
+                  selected ? h('span', { className: 'level-card-check', 'aria-hidden': 'true' }, '✓') : null,
+                ),
+                h('span', { className: 'level-card-main' },
+                  h('span', { className: 'level-card-title' }, shortTitle(p)),
+                  dots ? h('span', { className: 'level-card-dots', 'aria-hidden': 'true' },
+                    Array.from({ length: 5 }, (_, i) => h('span', { key: i, className: 'level-dot' + (i < dots ? ' is-on' : '') })),
+                  ) : null,
+                ),
+                h('span', { className: 'level-card-meta' }, String(p.givensCount) + ' 给定 · 经典 9×9'),
+              )
+            }),
+          ),
+        ),
+        h('div', { className: 'picker-foot' },
+          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢'),
+          h('button', {
+            type: 'button',
+            className: 'btn btn-ghost picker-random',
+            'data-web-picker-random': '',
+            onClick: () => { randomPuzzle(); setPickerOpen(false) },
+          }, '随机一题'),
+        ),
+      ),
+    ) : null,
     importOpen ? h('div', {
       className: 'modal-backdrop', 'data-web-import-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setImportOpen(false) },

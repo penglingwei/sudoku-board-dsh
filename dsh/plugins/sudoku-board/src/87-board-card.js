@@ -1975,9 +1975,10 @@
       // and a right tools/timeline column; the standalone web page positions/stylises these
       // two wrappers (DSH chat cards / right sidebar keep the default single-column tree).
       const metaNode = h('div', { key: 'meta', style: { flex: sidebarMode ? '0 0 auto' : undefined } }, metaRow)
-      const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, header, metaNode, board) : null
+      // Web layout: the board stage shows ONLY the board (puzzle identity lives in the
+      // page's app bar / picker), so the board is optically centred with symmetric padding.
+      const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, board) : null
       const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
-        h('div', { key: 'web-tools-head', 'data-sb-web-tools-head': '' }, '工具'),
         toolbar, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
