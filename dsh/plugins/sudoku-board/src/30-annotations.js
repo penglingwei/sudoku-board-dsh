@@ -992,33 +992,69 @@
     }
 
     /**
-     * Preset colour pairs for 双色 networks. Each pair can be bound to one candidate
-     * start (e.g. r1c2:4) to paint its strong-relation network with A/B alternating;
-     * several presets → several networks at once. Pairs use six distinct palette
-     * colours and each pair is a high-contrast, hue-opposite combo (blue/orange,
-     * green/magenta, purple/yellow) so the alternating A/B boxes read clearly even
-     * at candidate-box size. Legacy ids (green-purple / magenta-lime) are aliased
-     * to the new presets so a stored twoNets start survives the palette change.
+     * Preset colour pairs for 双色 networks (2026-12-25, 色弱友好重做). Each pair can be
+     * bound to one candidate start (e.g. r1c2:4) to paint its strong-relation network with
+     * A/B alternating; several presets → several networks at once.
+     *
+     * Accessibility rule (uniform for every preset): **A is always a deep fill with white
+     * ink; B is always a light fill with dark ink**. Even when hue is hard to tell apart,
+     * fill lightness + ink colour distinguish A from B; every pair also passes a strong
+     * luminance-contrast / grayscale check. Pairs are tuned for colour-vision deficiency
+     * (yellow vs orange no longer sit at the same lightness, and the old ice-cyan/sky-blue
+     * light pair was replaced by light green vs sky blue).
+     *
+     * `a`/`b` are also the derived overlay colour tokens stored in `resolveTwoColorLayers`
+     * (`navy`, `yellow`, …); `aHex`/`bHex` are the actual candidate-box fills in BOTH
+     * themes and `aInk`/`bInk` the digit inks. Candidate-colour K's nine soft palette
+     * colours are untouched.
+     *
+     * Legacy ids: old `twoNets` starts (`blue-orange` / `green-magenta` / `purple-yellow`,
+     * plus older aliases `green-purple` / `magenta-lime`) normalize onto the new presets so
+     * existing boards keep their starts; legacy candColors-painted networks are migrated by
+     * `migrateLegacyTwoNets` using the old palette pairs.
      */
     const TWO_COLOR_PRESETS = [
-      { id: 'blue-orange', a: 'blue', b: 'orange', label: '蓝/橙' },
-      { id: 'green-magenta', a: 'green', b: 'magenta', label: '绿/品红' },
-      { id: 'purple-yellow', a: 'purple', b: 'yellow', label: '紫/黄' },
+      { id: 'navy-yellow', a: 'navy', b: 'yellow', aHex: '#123F9E', bHex: '#FFE066', aInk: '#ffffff', bInk: '#16202c', aName: '夜航蓝', bName: '亮黄', label: '夜航蓝/亮黄' },
+      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#FFC7DE', aInk: '#ffffff', bInk: '#16202c', aName: '深松绿', bName: '亮粉', label: '深松绿/亮粉' },
+      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B1D5E', bHex: '#A8F0B8', aInk: '#ffffff', bInk: '#16202c', aName: '梅紫', bName: '嫩绿', label: '梅紫/嫩绿' },
+      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#B91C1C', bHex: '#C7E8FF', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
     ]
-    const TWO_PRESET_ALIASES = { 'green-purple': 'green-magenta', 'magenta-lime': 'purple-yellow' }
-    const DEFAULT_TWO_COLORS = { a: 'blue', b: 'orange' }
+    const TWO_PRESET_ALIASES = {
+      'blue-orange': 'navy-yellow',
+      'green-magenta': 'pine-pink',
+      'green-purple': 'pine-pink',
+      'purple-yellow': 'plum-green',
+      'magenta-lime': 'plum-green',
+    }
+    const DEFAULT_TWO_COLORS = { a: TWO_COLOR_PRESETS[0].a, b: TWO_COLOR_PRESETS[0].b }
+    /** Derived-overlay colour token → rendered box fill/ink + human name. */
+    const TWO_COLOR_INFO = {}
+    for (const preset of TWO_COLOR_PRESETS) {
+      TWO_COLOR_INFO[preset.a] = { fill: preset.aHex, ink: preset.aInk, name: preset.aName, presetId: preset.id, side: 'a' }
+      TWO_COLOR_INFO[preset.b] = { fill: preset.bHex, ink: preset.bInk, name: preset.bName, presetId: preset.id, side: 'b' }
+    }
+    function twoColorInfo(name) {
+      return typeof name === 'string' && TWO_COLOR_INFO[name] ? TWO_COLOR_INFO[name] : null
+    }
+    /** Old preset ids/pairs used by legacy candColors-painted networks (no twoNets field). */
+    const LEGACY_TWO_PALETTE = {
+      'navy-yellow': [['blue', 'orange']],
+      'pine-pink': [['green', 'magenta'], ['green', 'purple']],
+      'plum-green': [['purple', 'yellow'], ['magenta', 'lime']],
+    }
     const TWO_NET_START_RE = /^(r[1-9]c[1-9]):([1-9])$/
 
     function normalizeTwoPair(pair) {
       const a = pair && (Array.isArray(pair) ? pair[0] : pair.a)
       const b = pair && (Array.isArray(pair) ? pair[1] : pair.b)
-      const ok = (name) => typeof name === 'string' && name !== 'white' && Boolean(SOFT[name])
+      const ok = (name) => typeof name === 'string' && name !== 'white' && (Boolean(SOFT[name]) || Boolean(TWO_COLOR_INFO[name]))
       if (ok(a) && ok(b) && a !== b) return { a, b }
       return { a: DEFAULT_TWO_COLORS.a, b: DEFAULT_TWO_COLORS.b }
     }
 
     function twoPresetById(id) {
-      const canonical = TWO_PRESET_ALIASES[id] || id
+      let canonical = typeof id === 'string' ? id : ''
+      for (let guard = 0; TWO_PRESET_ALIASES[canonical] && guard < 8; guard += 1) canonical = TWO_PRESET_ALIASES[canonical]
       return TWO_COLOR_PRESETS.find((preset) => preset.id === canonical) || TWO_COLOR_PRESETS[0]
     }
 
@@ -1027,9 +1063,13 @@
       const out = {}
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
       for (const preset of TWO_COLOR_PRESETS) {
-        // canonical id first, then legacy alias ids (green-purple / magenta-lime)
-        const legacyKey = Object.keys(TWO_PRESET_ALIASES).find((oldId) => TWO_PRESET_ALIASES[oldId] === preset.id)
-        const value = typeof raw[preset.id] === 'string' ? raw[preset.id] : (legacyKey && typeof raw[legacyKey] === 'string' ? raw[legacyKey] : null)
+        // canonical id first, then legacy alias ids (old blue-orange/green-magenta/purple-yellow
+        // and older green-purple/magenta-lime); first valid string wins.
+        let value = null
+        const keys = [preset.id].concat(Object.keys(TWO_PRESET_ALIASES).filter((oldId) => TWO_PRESET_ALIASES[oldId] === preset.id))
+        for (const key of keys) {
+          if (typeof raw[key] === 'string') { value = raw[key]; break }
+        }
         if (typeof value !== 'string') continue
         const m = TWO_NET_START_RE.exec(value.trim())
         if (m) out[preset.id] = m[1] + ':' + m[2]
@@ -1053,7 +1093,8 @@
       const out = []
       if (!Array.isArray(raw)) return out
       for (const item of raw) {
-        const id = TWO_PRESET_ALIASES[item] || item
+        let id = typeof item === 'string' ? item : ''
+        for (let guard = 0; TWO_PRESET_ALIASES[id] && guard < 8; guard += 1) id = TWO_PRESET_ALIASES[id]
         if (TWO_COLOR_PRESETS.some((preset) => preset.id === id) && out.indexOf(id) < 0) out.push(id)
       }
       return out
@@ -1188,14 +1229,20 @@
       for (const preset of TWO_COLOR_PRESETS) {
         const adj = strongRelationGraph(model)
         let found = null
-        for (const start of [...adj.keys()].sort()) {
-          const plan = strongTwoColorPlan(model, start, preset)
-          if (plan.nodes.length < 2) continue
-          const matches = plan.nodes.every((id) => {
-            const parts = id.split(':')
-            return candColorAt(remaining, parts[0], Number(parts[1])) === plan.colors.get(id)
-          })
-          if (matches) { found = { start, plan }; break }
+        // Old cards painted the network directly into candColors with the old palette
+        // names (blue/orange, green/magenta, purple/yellow; plus the older green/purple and
+        // magenta/lime variants). Try those pairs before moving the colours to twoNets.
+        for (const [oldA, oldB] of (LEGACY_TWO_PALETTE[preset.id] || [])) {
+          for (const start of [...adj.keys()].sort()) {
+            const plan = strongTwoColorPlan(model, start, { a: oldA, b: oldB })
+            if (plan.nodes.length < 2) continue
+            const matches = plan.nodes.every((id) => {
+              const parts = id.split(':')
+              return candColorAt(remaining, parts[0], Number(parts[1])) === plan.colors.get(id)
+            })
+            if (matches) { found = { start, plan }; break }
+          }
+          if (found) break
         }
         if (!found) continue
         nets[preset.id] = found.start

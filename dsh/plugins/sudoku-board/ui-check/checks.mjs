@@ -1631,8 +1631,8 @@ function checkInteraction(expected, snapshot, interaction) {
     ['l', interaction.modeKeyL, 'link', 7],
     // 候选色: 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside K)
     ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
-    // 双色: 3 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
-    ['t', interaction.modeKeyT, 'two', 3],
+    // 双色: 4 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
+    ['t', interaction.modeKeyT, 'two', 4],
   ]
   for (const [key, got, tool, opts] of modeKeys) {
     if (!got) { errors.push('mode key ' + key.toUpperCase() + ': not captured'); continue }

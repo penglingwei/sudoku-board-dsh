@@ -1377,8 +1377,8 @@
         let aCount = 0
         let bCount = 0
         for (const node of plan.nodes) { if (plan.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-        const cnA = CAND_COLOR_CN[preset.a] || preset.a
-        const cnB = CAND_COLOR_CN[preset.b] || preset.b
+        const cnA = preset.aName
+        const cnB = preset.bName
         const conflictNote = plan.conflicts.length ? '；奇环提示 ' + String(plan.conflicts.length) + ' 条' : ''
         const oldNote = existing && existing !== start ? '（起点从 ' + existing + ' 改为 ' + start + '）' : ''
         note('双色 · ' + preset.label + '：起点 ' + start + '，' + cnA + ' ' + String(aCount) + ' / ' + cnB + ' ' + String(bCount) + ' 个候选' + oldNote

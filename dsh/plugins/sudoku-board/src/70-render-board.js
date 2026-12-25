@@ -113,20 +113,24 @@
       const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
       const whiteColor = colorName === 'white'
       const twoNetId = twoOwnerMap ? (twoOwnerMap[key + ':' + digit] || '') : ''
+      // 双色 network presets carry their own fills/inks: A = deep fill + white ink,
+      // B = light fill + dark ink (both themes; same hex on light/dark board). This is
+      // independent of the nine soft palette colours used by candidate colouring (K).
+      const twoInfo = twoNetId ? twoColorInfo(colorName) : null
       // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
       // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
       // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
-      const boxHex = colorName ? (whiteColor ? '#ffffff' : (SOFT[colorName] || null)) : null
+      const boxHex = colorName ? (whiteColor ? '#ffffff' : (twoInfo ? twoInfo.fill : (SOFT[colorName] || null))) : null
       const boxed = Boolean(boxHex)
       const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
       const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
-      const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
-      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+      const boxFill = boxed ? (whiteColor ? '#ffffff' : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
+      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
       // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
       // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
       // border on the box (white box + highlight: dark accent glyph as before).
       const fill = boxed
-        ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : (dark ? '#f8fafc' : '#16202c'))
+        ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : twoInfo ? twoInfo.ink : (dark ? '#f8fafc' : '#16202c'))
         : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : entry.ink.candidate
       return { colorName, whiteColor, twoNetId, boxed, colored, boxFill, boxStroke, fill }
     }

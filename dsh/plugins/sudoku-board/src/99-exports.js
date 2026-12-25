@@ -21,7 +21,7 @@
         autoSingleSummary, autoSingleMergedLabel,
         themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,
         historyEffectiveStack, historyCanUndo, historyUndoTarget, historyBlocks, historyFutureCount, historySummary, HISTORY_RECENT_BLOCKS,
-        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
+        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_COLOR_INFO, TWO_PRESET_ALIASES, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }
   },

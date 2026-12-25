@@ -85,7 +85,7 @@ window.__ModuleLoader__.load({
           if (digit === 7) return { type: 'link-grouped' }
           return null
         case 'candcolor': return { type: 'candcolor-pick', index: digit - 1 }
-        case 'two': return digit <= 3 ? { type: 'two-pair', index: digit - 1 } : null
+        case 'two': return digit <= TWO_COLOR_PRESETS.length ? { type: 'two-pair', index: digit - 1 } : null
         case 'als':
           if (digit <= 8) return { type: 'als-layer', action: ['hide', 'A', 'B', 'C', 'X', 'Y', 'Z', 'target'][digit - 1] }
           return { type: 'als-clear' }
@@ -1842,33 +1842,69 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Preset colour pairs for 双色 networks. Each pair can be bound to one candidate
-     * start (e.g. r1c2:4) to paint its strong-relation network with A/B alternating;
-     * several presets → several networks at once. Pairs use six distinct palette
-     * colours and each pair is a high-contrast, hue-opposite combo (blue/orange,
-     * green/magenta, purple/yellow) so the alternating A/B boxes read clearly even
-     * at candidate-box size. Legacy ids (green-purple / magenta-lime) are aliased
-     * to the new presets so a stored twoNets start survives the palette change.
+     * Preset colour pairs for 双色 networks (2026-12-25, 色弱友好重做). Each pair can be
+     * bound to one candidate start (e.g. r1c2:4) to paint its strong-relation network with
+     * A/B alternating; several presets → several networks at once.
+     *
+     * Accessibility rule (uniform for every preset): **A is always a deep fill with white
+     * ink; B is always a light fill with dark ink**. Even when hue is hard to tell apart,
+     * fill lightness + ink colour distinguish A from B; every pair also passes a strong
+     * luminance-contrast / grayscale check. Pairs are tuned for colour-vision deficiency
+     * (yellow vs orange no longer sit at the same lightness, and the old ice-cyan/sky-blue
+     * light pair was replaced by light green vs sky blue).
+     *
+     * `a`/`b` are also the derived overlay colour tokens stored in `resolveTwoColorLayers`
+     * (`navy`, `yellow`, …); `aHex`/`bHex` are the actual candidate-box fills in BOTH
+     * themes and `aInk`/`bInk` the digit inks. Candidate-colour K's nine soft palette
+     * colours are untouched.
+     *
+     * Legacy ids: old `twoNets` starts (`blue-orange` / `green-magenta` / `purple-yellow`,
+     * plus older aliases `green-purple` / `magenta-lime`) normalize onto the new presets so
+     * existing boards keep their starts; legacy candColors-painted networks are migrated by
+     * `migrateLegacyTwoNets` using the old palette pairs.
      */
     const TWO_COLOR_PRESETS = [
-      { id: 'blue-orange', a: 'blue', b: 'orange', label: '蓝/橙' },
-      { id: 'green-magenta', a: 'green', b: 'magenta', label: '绿/品红' },
-      { id: 'purple-yellow', a: 'purple', b: 'yellow', label: '紫/黄' },
+      { id: 'navy-yellow', a: 'navy', b: 'yellow', aHex: '#123F9E', bHex: '#FFE066', aInk: '#ffffff', bInk: '#16202c', aName: '夜航蓝', bName: '亮黄', label: '夜航蓝/亮黄' },
+      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#FFC7DE', aInk: '#ffffff', bInk: '#16202c', aName: '深松绿', bName: '亮粉', label: '深松绿/亮粉' },
+      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B1D5E', bHex: '#A8F0B8', aInk: '#ffffff', bInk: '#16202c', aName: '梅紫', bName: '嫩绿', label: '梅紫/嫩绿' },
+      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#B91C1C', bHex: '#C7E8FF', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
     ]
-    const TWO_PRESET_ALIASES = { 'green-purple': 'green-magenta', 'magenta-lime': 'purple-yellow' }
-    const DEFAULT_TWO_COLORS = { a: 'blue', b: 'orange' }
+    const TWO_PRESET_ALIASES = {
+      'blue-orange': 'navy-yellow',
+      'green-magenta': 'pine-pink',
+      'green-purple': 'pine-pink',
+      'purple-yellow': 'plum-green',
+      'magenta-lime': 'plum-green',
+    }
+    const DEFAULT_TWO_COLORS = { a: TWO_COLOR_PRESETS[0].a, b: TWO_COLOR_PRESETS[0].b }
+    /** Derived-overlay colour token → rendered box fill/ink + human name. */
+    const TWO_COLOR_INFO = {}
+    for (const preset of TWO_COLOR_PRESETS) {
+      TWO_COLOR_INFO[preset.a] = { fill: preset.aHex, ink: preset.aInk, name: preset.aName, presetId: preset.id, side: 'a' }
+      TWO_COLOR_INFO[preset.b] = { fill: preset.bHex, ink: preset.bInk, name: preset.bName, presetId: preset.id, side: 'b' }
+    }
+    function twoColorInfo(name) {
+      return typeof name === 'string' && TWO_COLOR_INFO[name] ? TWO_COLOR_INFO[name] : null
+    }
+    /** Old preset ids/pairs used by legacy candColors-painted networks (no twoNets field). */
+    const LEGACY_TWO_PALETTE = {
+      'navy-yellow': [['blue', 'orange']],
+      'pine-pink': [['green', 'magenta'], ['green', 'purple']],
+      'plum-green': [['purple', 'yellow'], ['magenta', 'lime']],
+    }
     const TWO_NET_START_RE = /^(r[1-9]c[1-9]):([1-9])$/
 
     function normalizeTwoPair(pair) {
       const a = pair && (Array.isArray(pair) ? pair[0] : pair.a)
       const b = pair && (Array.isArray(pair) ? pair[1] : pair.b)
-      const ok = (name) => typeof name === 'string' && name !== 'white' && Boolean(SOFT[name])
+      const ok = (name) => typeof name === 'string' && name !== 'white' && (Boolean(SOFT[name]) || Boolean(TWO_COLOR_INFO[name]))
       if (ok(a) && ok(b) && a !== b) return { a, b }
       return { a: DEFAULT_TWO_COLORS.a, b: DEFAULT_TWO_COLORS.b }
     }
 
     function twoPresetById(id) {
-      const canonical = TWO_PRESET_ALIASES[id] || id
+      let canonical = typeof id === 'string' ? id : ''
+      for (let guard = 0; TWO_PRESET_ALIASES[canonical] && guard < 8; guard += 1) canonical = TWO_PRESET_ALIASES[canonical]
       return TWO_COLOR_PRESETS.find((preset) => preset.id === canonical) || TWO_COLOR_PRESETS[0]
     }
 
@@ -1877,9 +1913,13 @@ window.__ModuleLoader__.load({
       const out = {}
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
       for (const preset of TWO_COLOR_PRESETS) {
-        // canonical id first, then legacy alias ids (green-purple / magenta-lime)
-        const legacyKey = Object.keys(TWO_PRESET_ALIASES).find((oldId) => TWO_PRESET_ALIASES[oldId] === preset.id)
-        const value = typeof raw[preset.id] === 'string' ? raw[preset.id] : (legacyKey && typeof raw[legacyKey] === 'string' ? raw[legacyKey] : null)
+        // canonical id first, then legacy alias ids (old blue-orange/green-magenta/purple-yellow
+        // and older green-purple/magenta-lime); first valid string wins.
+        let value = null
+        const keys = [preset.id].concat(Object.keys(TWO_PRESET_ALIASES).filter((oldId) => TWO_PRESET_ALIASES[oldId] === preset.id))
+        for (const key of keys) {
+          if (typeof raw[key] === 'string') { value = raw[key]; break }
+        }
         if (typeof value !== 'string') continue
         const m = TWO_NET_START_RE.exec(value.trim())
         if (m) out[preset.id] = m[1] + ':' + m[2]
@@ -1903,7 +1943,8 @@ window.__ModuleLoader__.load({
       const out = []
       if (!Array.isArray(raw)) return out
       for (const item of raw) {
-        const id = TWO_PRESET_ALIASES[item] || item
+        let id = typeof item === 'string' ? item : ''
+        for (let guard = 0; TWO_PRESET_ALIASES[id] && guard < 8; guard += 1) id = TWO_PRESET_ALIASES[id]
         if (TWO_COLOR_PRESETS.some((preset) => preset.id === id) && out.indexOf(id) < 0) out.push(id)
       }
       return out
@@ -2038,14 +2079,20 @@ window.__ModuleLoader__.load({
       for (const preset of TWO_COLOR_PRESETS) {
         const adj = strongRelationGraph(model)
         let found = null
-        for (const start of [...adj.keys()].sort()) {
-          const plan = strongTwoColorPlan(model, start, preset)
-          if (plan.nodes.length < 2) continue
-          const matches = plan.nodes.every((id) => {
-            const parts = id.split(':')
-            return candColorAt(remaining, parts[0], Number(parts[1])) === plan.colors.get(id)
-          })
-          if (matches) { found = { start, plan }; break }
+        // Old cards painted the network directly into candColors with the old palette
+        // names (blue/orange, green/magenta, purple/yellow; plus the older green/purple and
+        // magenta/lime variants). Try those pairs before moving the colours to twoNets.
+        for (const [oldA, oldB] of (LEGACY_TWO_PALETTE[preset.id] || [])) {
+          for (const start of [...adj.keys()].sort()) {
+            const plan = strongTwoColorPlan(model, start, { a: oldA, b: oldB })
+            if (plan.nodes.length < 2) continue
+            const matches = plan.nodes.every((id) => {
+              const parts = id.split(':')
+              return candColorAt(remaining, parts[0], Number(parts[1])) === plan.colors.get(id)
+            })
+            if (matches) { found = { start, plan }; break }
+          }
+          if (found) break
         }
         if (!found) continue
         nets[preset.id] = found.start
@@ -3704,20 +3751,24 @@ window.__ModuleLoader__.load({
       const colorName = candColorMap ? candColorAt(candColorMap, key, digit) : ''
       const whiteColor = colorName === 'white'
       const twoNetId = twoOwnerMap ? (twoOwnerMap[key + ':' + digit] || '') : ''
+      // 双色 network presets carry their own fills/inks: A = deep fill + white ink,
+      // B = light fill + dark ink (both themes; same hex on light/dark board). This is
+      // independent of the nine soft palette colours used by candidate colouring (K).
+      const twoInfo = twoNetId ? twoColorInfo(colorName) : null
       // Candidate colouring = a small box with a BACKGROUND colour behind the digit:
       // white for 双值格 (bi-local), the palette colour for blue..lime, and blue/red for
       // 强关系双色. Unknown names fall back to the legacy coloured-ink rendering.
-      const boxHex = colorName ? (whiteColor ? '#ffffff' : (SOFT[colorName] || null)) : null
+      const boxHex = colorName ? (whiteColor ? '#ffffff' : (twoInfo ? twoInfo.fill : (SOFT[colorName] || null))) : null
       const boxed = Boolean(boxHex)
       const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
       const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
-      const boxFill = boxed ? (whiteColor ? '#ffffff' : fillForTheme(boxHex, dark)) : null
-      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+      const boxFill = boxed ? (whiteColor ? '#ffffff' : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
+      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
       // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
       // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
       // border on the box (white box + highlight: dark accent glyph as before).
       const fill = boxed
-        ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : (dark ? '#f8fafc' : '#16202c'))
+        ? (whiteColor ? (hlMatch ? (dark ? '#0b4fbd' : theme.accent) : '#16202c') : twoInfo ? twoInfo.ink : (dark ? '#f8fafc' : '#16202c'))
         : hlMatch ? theme.accent : colored ? colored[dark ? 1 : 0] : entry.ink.candidate
       return { colorName, whiteColor, twoNetId, boxed, colored, boxFill, boxStroke, fill }
     }
@@ -5118,14 +5169,18 @@ window.__ModuleLoader__.load({
           const on = Boolean(start) && !hidden
           const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
           const valid = Boolean(layer && layer.active)
-          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
+          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + preset.aName + '（深底白字）/ B=' + preset.bName + '（浅底深字））：'
             + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
               : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
                 : '未设起点；点此选中，再点盘面候选数设为起点')
           const style = sidebar
             ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
             : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-          const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          const swatch = (color) => {
+            const info = twoColorInfo(color)
+            const fill = info ? info.fill : fillForTheme(SOFT[color], dark)
+            return h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fill, border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          }
           return h('button', {
             key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
             'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, 'aria-keyshortcuts': String(presetIndex + 1), title, onClick: () => onTwoPair(preset.id), style,
@@ -5146,7 +5201,7 @@ window.__ModuleLoader__.load({
             let aCount = 0
             let bCount = 0
             for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + preset.aName + ' ' + String(aCount) + ' / ' + preset.bName + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
           } else {
             note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；点该颜色对可隐藏' + hiddenNote + overlapNote
           }
@@ -5155,7 +5210,7 @@ window.__ModuleLoader__.load({
         } else {
           note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
         }
-        note += '；数字键 1–3 选颜色对（1 蓝/橙 2 绿/品红 3 紫/黄）'
+        note += '；数字键 1–' + String(TWO_COLOR_PRESETS.length) + ' 选颜色对（' + TWO_COLOR_PRESETS.map((preset, i) => String(i + 1) + ' ' + preset.label).join(' ') + '）'
       } else if (mode === 'als') {
         // Classic ALS tab: with no ALS marks yet (or while builder state is open) it is
         // the builder: pick A/B/C groups → auto-complete digits/X/Y/Z/targets. With marks
@@ -7453,8 +7508,8 @@ window.__ModuleLoader__.load({
         let aCount = 0
         let bCount = 0
         for (const node of plan.nodes) { if (plan.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-        const cnA = CAND_COLOR_CN[preset.a] || preset.a
-        const cnB = CAND_COLOR_CN[preset.b] || preset.b
+        const cnA = preset.aName
+        const cnB = preset.bName
         const conflictNote = plan.conflicts.length ? '；奇环提示 ' + String(plan.conflicts.length) + ' 条' : ''
         const oldNote = existing && existing !== start ? '（起点从 ' + existing + ' 改为 ' + start + '）' : ''
         note('双色 · ' + preset.label + '：起点 ' + start + '，' + cnA + ' ' + String(aCount) + ' / ' + cnB + ' ' + String(bCount) + ' 个候选' + oldNote
@@ -8500,7 +8555,7 @@ window.__ModuleLoader__.load({
         autoSingleSummary, autoSingleMergedLabel,
         themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,
         historyEffectiveStack, historyCanUndo, historyUndoTarget, historyBlocks, historyFutureCount, historySummary, HISTORY_RECENT_BLOCKS,
-        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_PRESET_ALIASES, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
+        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_COLOR_INFO, TWO_PRESET_ALIASES, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }
   },

@@ -428,14 +428,18 @@
           const on = Boolean(start) && !hidden
           const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
           const valid = Boolean(layer && layer.active)
-          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + (CAND_COLOR_CN[preset.a] || preset.a) + ' / B=' + (CAND_COLOR_CN[preset.b] || preset.b) + '）：'
+          const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + preset.aName + '（深底白字）/ B=' + preset.bName + '（浅底深字））：'
             + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
               : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
                 : '未设起点；点此选中，再点盘面候选数设为起点')
           const style = sidebar
             ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
             : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-          const swatch = (color) => h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fillForTheme(SOFT[color], dark), border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          const swatch = (color) => {
+            const info = twoColorInfo(color)
+            const fill = info ? info.fill : fillForTheme(SOFT[color], dark)
+            return h('span', { key: 'sw:' + color, style: { width: '12px', height: '12px', borderRadius: '3px', background: fill, border: '1px solid var(--sb-swatch-border)', display: 'inline-block', flex: '0 0 12px', boxSizing: 'border-box' } })
+          }
           return h('button', {
             key: 'two-pair:' + preset.id, type: 'button', 'data-sb-option': 'two:pair:' + preset.id, 'data-sb-two-preset': preset.id,
             'data-sb-two-start': start, 'data-sb-two-hidden': hidden ? 'true' : 'false', 'data-sb-two-active': selected ? 'true' : 'false', 'aria-pressed': on, 'aria-keyshortcuts': String(presetIndex + 1), title, onClick: () => onTwoPair(preset.id), style,
@@ -456,7 +460,7 @@
             let aCount = 0
             let bCount = 0
             for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + (CAND_COLOR_CN[preset.a] || preset.a) + ' ' + String(aCount) + ' / ' + (CAND_COLOR_CN[preset.b] || preset.b) + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + preset.aName + ' ' + String(aCount) + ' / ' + preset.bName + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
           } else {
             note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；点该颜色对可隐藏' + hiddenNote + overlapNote
           }
@@ -465,7 +469,7 @@
         } else {
           note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
         }
-        note += '；数字键 1–3 选颜色对（1 蓝/橙 2 绿/品红 3 紫/黄）'
+        note += '；数字键 1–' + String(TWO_COLOR_PRESETS.length) + ' 选颜色对（' + TWO_COLOR_PRESETS.map((preset, i) => String(i + 1) + ' ' + preset.label).join(' ') + '）'
       } else if (mode === 'als') {
         // Classic ALS tab: with no ALS marks yet (or while builder state is open) it is
         // the builder: pick A/B/C groups → auto-complete digits/X/Y/Z/targets. With marks

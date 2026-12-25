@@ -408,9 +408,9 @@ body[data-ds-dark-theme] .board-host [data-sb-options] > button:hover:not(:disab
   font-weight: 650 !important;
   border-radius: 10px !important;
 }
-/* double-colour pair buttons: full-width rows with A/B swatches + label */
+/* double-colour pair buttons: 2 × 2 cards with A/B swatches + label (4 presets) */
 .board-host [data-sb-options][data-sb-options-mode="two"] > button {
-  grid-column: span 6 !important;
+  grid-column: span 3 !important;
   height: 44px !important;
   font-size: 13px !important;
   border-radius: 10px !important;

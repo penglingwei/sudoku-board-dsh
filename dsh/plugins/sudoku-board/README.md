@@ -24,6 +24,25 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 
 **DSH 右侧栏「数独」也已改成同款交互编辑器**（不再加载官网镜像/iframe）：右侧栏与聊天卡片共用同一个 `BoardCard` 组件（默认高亮、选项在上、9 色、三类 tag），只是以 `pinEnabled:false` 渲染、没有置顶，初始盘面从 Host 的当前卡片（`GET /sudoku-board/current-card`）读取；编辑自动实时 POST 到 `/sudoku-board/sidebar`（`~/.dsh/state/sudoku-board/sidebar.json` / `sidebar-<sessionId>.json`），agent 在没有卡片 tag 时用 `sudoku_board({"action":"sidebar"})` 读取当前盘面。旧的 `sudoku-live` 官网镜像插件已停用（`include:sudoku-live: false`），`sudoku_live` 工具不再加载。
 
+## 双色配色（2026-12-25：4 组色弱友好预设，A 深底白字 / B 浅底深字）
+
+用户反馈旧三组（蓝/橙、绿/品红、紫/黄）颜色太相近（尤其黄/橙），且自己是色弱；四轮预览定稿后替换旧三组为四组新预设：
+
+| # | id | A（深底白字） | B（浅底深字） | 关系 | 候选框对比 | 色弱模拟 ΔE（红/绿/蓝弱） |
+|---|---|---|---|---|---|---|
+| 1 | `navy-yellow` | 夜航蓝 `#123F9E` | 亮黄 `#FFE066` | 冷/暖 · 深/浅 | 7.2:1 | 130 / 134 / 68 |
+| 2 | `pine-pink` | 深松绿 `#0A5544` | 亮粉 `#FFC7DE` | 冷/暖 · 深/浅 | 6.0:1 | 53 / 57 / 70 |
+| 3 | `plum-green` | 梅紫 `#6B1D5E` | 嫩绿 `#A8F0B8` | 暖/冷 · 深/浅 | 8.1:1 | 86 / 69 / 89 |
+| 4 | `red-sky` | 中国红 `#B91C1C` | 晴空蓝 `#C7E8FF` | 暖/冷 · 深/浅 | 5.1:1 | 74 / 77 / 110 |
+
+> 旧配色（蓝/橙、绿/品红、紫/黄）已替换；旧 `blue-orange` / `green-magenta` / `purple-yellow` 等 id 仅作为迁移别名保留。
+
+- **统一规则**：A 永远深色底 + 白字，B 永远浅色底 + 深字（按框的 token 选字色，不随浅/深主题反转）；候选框填充在浅/深主题使用同一 hex；去色后对比仍 5.1–8.1:1。亮黄只做 B、中国红做 A，旧黄/橙不再同明度；`中国红` 替换了预览阶段的焦糖橙。
+- **渲染**：`TWO_COLOR_INFO` / `twoColorInfo(token)` 把派生 overlay 的 A/B token（`navy`/`yellow`/`pine`/`pink`/`plum`/`green`/`red`/`sky`）映射到 fill/ink；`boardCandidateVisual` 对带 `twoNetId` 的候选使用自定义 fill + 白字/深字（高亮压在双色框上保留原字色 + accent 描边）；候选色 K 的九色软调色板与双值白框不动。
+- **工具栏**：`T` 后数字键 **1–4** 选色对；双色页签恰好 4 个颜色对按钮（无 `清除`）：web 桌面 2×2、手机紧凑 2×2（40px 行、选项区 86px、工具卡仍 191px）、DSH 760 一行 4 个；显示/隐藏、起点、note/feedback 全部使用新 label 与 A/B 名字（`aName`/`bName`）。
+- **兼容**：`normalizeTwoNets` / `normalizeTwoHidden` / `normalizeEditorState` 把旧 `twoNets` id 归一化（`blue-orange`→`navy-yellow`、`green-magenta`→`pine-pink`、`purple-yellow`→`plum-green`，含旧别名 `green-purple`→`pine-pink`、`magenta-lime`→`plum-green`）；旧 `candColors` 绘制的网络（无 `twoNets`）由 `migrateLegacyTwoNets` 用旧调色板对（blue/orange、green/magenta、purple/yellow；兼容 green/purple、magenta/lime）推断起点并移到新 preset；显式 `twoNets:{}` 不迁移。
+- **测试**：`npm test` 全过（build/run/host/classic/vibe/…/lint/host-sync）；`ui-check --classic` **82/82 + 31 图**（`classic-mefr-strongcolor-760.png` 已更新为新色）；默认 MaEw **6/60/6 + 3/3 + 3/3**；web `npm test`、v2/picker/progress/export/mobile compact 回归 + 新双色 web CDP 测试（4 色对、A/B fill/ink、深浅主题、T+3/4 键、导出 canonical `twoNets`、手机 2×2）全过。
+
 ## 安装 / 更新
 
 - 插件目录 `dsh/plugins/sudoku-board`；Client 半 `client.js` 注册 `conversation.chat.markdown.fence` 的 `sudoku-board` 围栏；Host 半 `index.js` 提供 `/sudoku-board/snapshot`、`/sudoku-board/health`、`sudoku_board` 工具与 `sudoku-board:guide` 系统提示。
@@ -58,6 +77,8 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 **P0 边界**：只回新卡（不原地改当前卡/不双向同步）；引用只覆盖“选格 + 当时盘面”，之后改盘或输入正文不会改写引用；带 `base` 时只按 reference/snapshot；假设/分支只读；`:analyze`/`:hint` 行为不变。**P1 更新**：`llm/stream` 快思考、`/sudoku-fast-think`、`sudoku_fast_think` 已接线（见文末）；轨迹/自进化/脚本沙箱仍 P2 未做。
 
 ## 候选数着色：背景色小方框 + 双值归 K（white，不覆盖其它色）+ 强关系双色（起始格 + A/B 两色）+ 高亮保持 + 侧栏减边距（2026-12-21 晚）
+
+> **历史记录（2026-12-21 初版）**：当时的双色是「先选起始格 + A/B 两色」；现行为「4 组色弱友好预设 + `twoNets` 起点」，见上一节「双色配色（2026-12-25）」。
 
 用户先后要求：双值格白框 →「我说错了，应该是候选数着色…应该属于着色的逻辑」→「候选数强关系双色着色。候选数着色，应该是一个带背景颜色的小方框」→「双色强关系网…需要指定起始格子，以及用哪两种颜色」→「有其它颜色的格子，双值格就不要再覆盖了」→「右边栏插件，卡片边距再小一点…手机上能看得轻松一点」。终态：
 
@@ -123,7 +144,7 @@ HoDoKu 的 ALS XY-Wing 无法用 links/candColors/twoNets 表达（组/受限公
   - `边界`：选中格后出现 `上/右/下/左` 四个方向按钮，分别切换与相邻格之间的边界；出界方向禁用；激活方向高亮。边界条数实时变化（快照 summary 同步更新；UI 不显示状态摘要）。经典盘不提供。
   - `高亮`（快捷键 `H`）：**只有一个共享状态 `highlightDigit`**（`0` 关闭 / `1–9` 高亮数字 / `'xy'` 候选数恰 2 的格）；**11 个选项 = 1–9 + XY + 清除**（`双值`/`双色` 已归候选色 K）。点 1–9 高亮该数字的所有填数（浅蓝 `highlightFill` 底 + 蓝环）与候选含它的格（候选数字改 accent 色加粗）；**点盘面上已填数字的格（给定或用户填数）等价于点对应数字的「高亮」按钮**——切到高亮页签时该数字按钮 `aria-pressed=true`；再点已填格切到新数字；**填数**（填入数字 → 高亮该数字）；**选空格（单选/多选加选/取消/拖框）不清高亮（sticky）**；`0`/清除取消（并清选择）；`Escape` 只清选区/退出多选、保留高亮。**`XY`（快捷键 `X`；候选数恰 2 的格 / 双候选格，绝不叫双值格）**：整格 tint + accent 环，两个候选数字 accent 加粗（`data-sb-highlight="xy"` / `data-sb-highlight-xy="true"`）；单/三候选格不受影响。**抗失焦**：高亮激活时 blur 或点卡片外部不会清掉高亮、选区与工具条（`keepEditorState`）；`0`/`清除` 才清（Escape 保留高亮）。
   - `链`（快捷键 `L`，候选端点）：**直接点候选数字**（命中层 `data-sb-candidate-hit`；先点起点候选，蓝环 `data-sb-link-source`；再点终点候选加链并前移起点，可连续延长；再点起点取消；`清除`/`0` 清空全部链）。选项行为 **`强链` / `弱链` / `自动` / `隐藏` / `清除` / `撤销` / `分组`**（7 项；数字键 1–6 不变，7=分组；分组=Grouped X-Chain/超X链 的分组端点状态按钮，详见文末 2026-12-23 晚）；强链=同格恰 2 个候选的格的两个不同数字候选，或同数字在共享行/列/宫（混沌：完整同色组）中恰 2 个候选位置（共轭对）；弱链=同格任意两候选，或同数字互为 peer；`自动` 默认满足强链画强链否则弱链；手动 `强链` 遇到非共轭/非双值格会拒绝并反馈原因（如“共享行/列/宫中有 3 个候选位置”）；`弱链` 对强链对也允许；点第二个候选与起点无关时把起点移到它，便于另起新链。渲染：强链实线蓝 3.2px，弱链虚线橙 2.3px，端点圆点；`data-sb-link`/`data-sb-link-kind`/`data-sb-link-from`/`data-sb-link-to` 带候选 id（如 `r1c4:3`）。链存 `editor.links`，同格不同数字 / 不同格同数字；随快照 `links`、草稿、侧栏 live 保存；候选被删/被填时由 `pruneEditorAnnotations` 自动剪掉失效链；不改 `stateId`。用户盘面候选不全时，强/弱判定以当前候选表为准（必要时先补候选）。
-  - `候选色`（快捷键 `K`）：9 色笔刷 + `双值` + `双色` + `清除`（12 选项；A/B 两色小色块在信息行/页签行，不是选项）。先点色块选笔（默认 blue），再直接点盘面候选数字（命中层 `data-sb-candidate-hit`）着色 → **带背景色的小方框**（浅色柔和色 + 深色字；暗色暗柔和色 + 浅色字；`rect[data-sb-cand-box]` / `data-sb-cand-box-color`，字 `data-sb-cand-color`）；再点同色取消、点另一色换色、点 `清除` 清全部（含 white/蓝/橙/绿）。`双值`：给未着色的双值格候选设候选色 `white`（白底方框；**已有其它候选色的候选跳过保留**；同一数字在行/列/宫恰 2 格候选；再点只清 white；`B` 键）。`双色`：先选起始格，按默认蓝/橙（或点 A/B 再点色块换两色）只涂该起始格强关系网（同格 2 候选/同数字共轭对 BFS 交替；网内覆盖、网外保留；再点取消；奇环提示）。存 `editor.candColors`，随快照 `candColors`、草稿、侧栏 live 保存；候选被删/被填时剪掉；高亮压在带框候选上时字保持可读色、框描边 accent；不改 `stateId`。
+  - `候选色`（快捷键 `K`）：9 色笔刷 + `双值` + `双色` + `清除`（12 选项；A/B 两色小色块在信息行/页签行，不是选项）。先点色块选笔（默认 blue），再直接点盘面候选数字（命中层 `data-sb-candidate-hit`）着色 → **带背景色的小方框**（浅色柔和色 + 深色字；暗色暗柔和色 + 浅色字；`rect[data-sb-cand-box]` / `data-sb-cand-box-color`，字 `data-sb-cand-color`）；再点同色取消、点另一色换色、点 `清除` 清全部（含 white/蓝/橙/绿）。`双值`：给未着色的双值格候选设候选色 `white`（白底方框；**已有其它候选色的候选跳过保留**；同一数字在行/列/宫恰 2 格候选；再点只清 white；`B` 键）。`双色`：独立页签（T）；4 组色弱友好预设色对（夜航蓝/亮黄、深松绿/亮粉、梅紫/嫩绿、中国红/晴空蓝；A 恒深底白字 / B 恒浅底深字）；每对各自 1 个候选数起点（`twoNets`），点颜色对切换该网显示/隐藏（隐藏保留起点，无清除按钮），再点同候选取消；网内覆盖白框/旧色、网外保留；盘面变化自动重算、奇环提示；详见「双色配色（2026-12-25）」一节。候选色存 `editor.candColors`、随快照/草稿/侧栏 live 保存；双色起点存 `twoNets`（不改 `stateId`）；高亮压在带框候选上时字保持可读色、框描边 accent。
 - **已改 / 恢复**：编辑后元信息行出现 `已改`；工具条右侧有 `重做`，点击一次变为 `再点一次重做`（2.5 秒内再点才真正还原，防误触），还原后 tag 回到卡片原值并清掉本地草稿（状态摘要行本就已取消）。
 - **草稿自动保存**：编辑结果按 `(sessionId, 原卡 tag)` 存在本机 `localStorage`（`sudoku-board:edit:v1:…`）；刷新页面后同一张卡会恢复未完成的编辑。只有点三个 tag 按钮才会把当前盘面写入 Host 快照；点 `重做` 或清掉草稿则回到原卡。
 - **最新盘面自动置顶 + 收起/展开 + 自由拖动 + 浮层内直接编辑**：只对聊天区 DOM 里**最后一张** `[data-sb-card][data-sb-pin-eligible="true"]` 生效（右侧栏的 `BoardCard` 是 `data-sb-pin-eligible="false"`，不参与）。监听滚动（最近的可滚动祖先，如 `.scroll`，否则 window）：当最新盘面被聊天可视区顶端**遮住 ≥80%**（`hiddenRatio = (vp.top - board.top) / board.height >= PIN_TRIGGER_RATIO 0.8`；即自然位置上移出视口、只剩底部约 20% 可见）时，才渲染一个 `position: fixed` 的浮层，原位盘面 `visibility:hidden` 占位、工具条隐藏；旧卡片即使被滚过也不置顶。刚露出一点（例如只遮 70%）不弹浮层。
@@ -442,7 +463,7 @@ node ui-check/run.mjs --spec ../../../.browser/current-board-card.json --width 7
 - 自己编辑（POST /sidebar）不改 current-card.updatedAt → 轮询不重载；仅服务器 apply/backtrack/POST current-card 才切盘（服务器权威）。采用后 BoardCard 重挂载 → `biLocalAuto` sync 白框、`resolveTwoColorLayers` 重算双色网。
 - harness：`window.__sidebarState = {currentCard, gets, posts, mode, updatedAt:''}`；stub GET 返回 `updatedAt`；`__renderSidebar(card,{updatedAt})` 设置；既有测试无 updatedAt → ''，不触发。
 - UI 新 check `classic sidebar 自动跟随 current-card`（760）：
-  - `baseCard`: givens `{r9c9:9}`, candidates `{r1c1:[1,2],r1c2:[1,2],r3c3:[5,6],r3c4:[5,6]}`, candColors 全 white, twoNets `{'blue-orange':'r1c1:1'}`, `updatedAt:'2026-12-22T10:00:00.000Z'`。初始：values 1（r9c9）、candidates 8、`text[data-sb-two-net]` 4（r1c1/r1c2）、`text[data-sb-bilocal]` 4（r3c3/r3c4；r1 被网覆盖）、red 0、overflow 0。
+  - `baseCard`: givens `{r9c9:9}`, candidates `{r1c1:[1,2],r1c2:[1,2],r3c3:[5,6],r3c4:[5,6]}`, candColors 全 white, twoNets `{'navy-yellow':'r1c1:1'}`, `updatedAt:'2026-12-22T10:00:00.000Z'`。初始：values 1（r9c9）、candidates 8、`text[data-sb-two-net]` 4（r1c1/r1c2）、`text[data-sb-bilocal]` 4（r3c3/r3c4；r1 被网覆盖）、red 0、overflow 0。
   - 自己编辑：clickCell r1c1 (root `[data-sb-sidebar="ready"]`) → `q` → `2` → 等 1600ms（>1200 poll）：r1c1=2、values 2、candidates 5、red 0、gets 增长、最后 live post values.r1c1===2（轮询不覆盖）。
   - 服务器更新：`__sidebarState.currentCard = newCard`（candidates r1c2:[1], r3c4:[5]；candColors 保留 r1c1:2/r3c3:6 white 由 sync 清理）, `updatedAt='2026-12-22T10:00:05.000Z'`；等 2200ms：r1c1 null、values 1、candidates 6、twoNet 3、bilocal 2（stale white r3c3:6 / r1c1:2 被 sync 去掉）、red 0、gets 增长；最后 live post：candidates.r1c2=[1], r3c4=[5]；candColors.r3c3={5:'white'}（无 6）、r1c1={1:'white'}（无 2）。
 - 计数：classic **70/70 + 26 图**；默认 MaEw 6/60/6 + 3/3 + 3/3；npm test 10；lint 0/0；self-test 18/18。

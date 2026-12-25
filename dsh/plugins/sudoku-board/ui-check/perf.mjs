@@ -435,9 +435,9 @@ function buildScaleFixtures(T, mid) {
     if (link.kind === 'strong') { starts.push(link.from.cell + ':' + link.from.digit); starts.push(link.to.cell + ':' + link.to.digit) }
   }
   const uniqStarts = Array.from(new Set(starts))
-  if (uniqStarts[0]) twoNets['blue-orange'] = uniqStarts[0]
-  if (uniqStarts[Math.min(2, uniqStarts.length - 1)] && uniqStarts[Math.min(2, uniqStarts.length - 1)] !== uniqStarts[0]) twoNets['green-magenta'] = uniqStarts[Math.min(2, uniqStarts.length - 1)]
-  else if (uniqStarts[1]) twoNets['green-magenta'] = uniqStarts[1]
+  if (uniqStarts[0]) twoNets['navy-yellow'] = uniqStarts[0]
+  if (uniqStarts[Math.min(2, uniqStarts.length - 1)] && uniqStarts[Math.min(2, uniqStarts.length - 1)] !== uniqStarts[0]) twoNets['pine-pink'] = uniqStarts[Math.min(2, uniqStarts.length - 1)]
+  else if (uniqStarts[1]) twoNets['pine-pink'] = uniqStarts[1]
   const annotatedCard = { ...freshCard, candColors, links: ed.links, twoNets }
   // validate by parsing
   const annModel = T.parseSpec(JSON.stringify(annotatedCard))
@@ -1712,7 +1712,7 @@ async function runScale(cdp, scaleFixtures) {
     midGame: 'seed/Mefr.json + 19 legal user fills (42/81) + full legal candidates in 39 empty cells (110 candidates) + 33 candidate colours; rendered at rest (default 高亮 tool, toolbar closed)',
     fullMarked: 'seed/Mefr.json + 全标候选 (23 givens, 58 empty cells, 224 candidates); rendered at rest',
     hitLayer: 'same full-marked board + mousedown selection on empty r1c2 + click 链 tab → candidate hit layer (224 hit rects) generated',
-    fullAnnotated: 'same full-marked board + 30 candidate colours + 12 valid links + 2 twoNets (blue-orange / green-magenta) + click filled r1c1 (highlight 5) + select r1c2 + 候选色 mode (hit layer)',
+    fullAnnotated: 'same full-marked board + 30 candidate colours + 12 valid links + 2 twoNets (navy-yellow / pine-pink) + click filled r1c1 (highlight 5) + select r1c2 + 候选色 mode (hit layer)',
   }
   const out = {}
   for (const key of ['midGame', 'fullMarked', 'hitLayer', 'fullAnnotated']) {

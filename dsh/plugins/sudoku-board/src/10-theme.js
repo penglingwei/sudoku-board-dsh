@@ -66,7 +66,7 @@
           if (digit === 7) return { type: 'link-grouped' }
           return null
         case 'candcolor': return { type: 'candcolor-pick', index: digit - 1 }
-        case 'two': return digit <= 3 ? { type: 'two-pair', index: digit - 1 } : null
+        case 'two': return digit <= TWO_COLOR_PRESETS.length ? { type: 'two-pair', index: digit - 1 } : null
         case 'als':
           if (digit <= 8) return { type: 'als-layer', action: ['hide', 'A', 'B', 'C', 'X', 'Y', 'Z', 'target'][digit - 1] }
           return { type: 'als-clear' }
