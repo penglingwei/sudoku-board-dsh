@@ -1,0 +1,202 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box} body{margin:0;background:#eef3f9;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.45}
+.page{max-width:1120px;margin:0 auto;padding:26px 30px 34px}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+h1{font-size:23px;margin:0 0 4px} .lead{color:#475569;font-size:12.5px;margin:0}
+.sourcebox{text-align:right;font-size:10.5px;color:#64748b;line-height:1.55}
+h2{font-size:15px;margin:22px 0 8px;display:flex;align-items:center;gap:8px} h2:before{content:"";width:4px;height:14px;border-radius:2px;background:#123F9E}
+h3{font-size:13px;margin:0} code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.02em}
+.pal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.palcard{background:#fff;border-radius:12px;padding:12px 13px 10px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.06)}
+.palcard:first-child{grid-column:span 2} .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px} .ph code{color:#64748b;font-size:10px}
+.chips{display:flex;flex-wrap:wrap;gap:5px} .chip{border-radius:7px;padding:4px 6px;display:flex;flex-direction:column;min-width:76px;line-height:1.2;border:1px solid rgba(15,23,42,.12)} .chip b{font-size:10px;font-weight:700} .chip code{font-size:9.5px;opacity:.82}
+.pgroup{display:flex;gap:8px;align-items:flex-start;margin-top:7px} .glabel{flex:0 0 88px;font-size:10.5px;color:#475569;padding-top:5px;font-weight:600} .pgroup .chips{flex:1}
+.pnote{margin:8px 0 0;color:#475569;font-size:11px}
+.diag{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.diag .d{background:#fff;border-radius:11px;padding:10px 11px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 0 0 1px rgba(15,23,42,.06)} .d b{display:block;font-size:12px;margin-bottom:3px} .d p{margin:0;font-size:10.8px;color:#475569}
+.scheme{background:#fff;border-radius:14px;padding:13px 14px 12px;margin-top:11px;box-shadow:0 1px 3px rgba(15,23,42,.07),0 0 0 1px rgba(15,23,42,.07)}
+.s-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:9px} .s-head h3{display:flex;align-items:center;gap:7px} .badge{font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:99px;background:#e8effb;color:#123F9E} .sub{margin:3px 0 0;font-size:10.8px;color:#64748b}
+.s-sum{display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-end;font-size:10.5px;color:#475569;white-space:nowrap} .s-sum b{color:#0f172a;font-size:12px}
+.pairs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.paircard{border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 8px 7px;min-width:0}
+.pc-head{display:flex;align-items:center;gap:5px;font-size:11px;margin-bottom:6px;white-space:nowrap} .pno{font-size:9px;font-weight:800;color:#64748b;background:#e2e8f0;border-radius:4px;padding:1px 4px} .pc-body{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.pc-sw{display:flex;flex-direction:column;gap:3px;min-width:0} .sw{display:flex;align-items:center;gap:4px;border-radius:5px;padding:2px 5px;min-width:68px;border:1px solid rgba(15,23,42,.12)} .sw em{font-style:normal;font-size:9px;font-weight:800;opacity:.9} .sw code{font-size:9px}
+.demo-cells{display:flex;gap:4px} .cellbox{background:#fff;border:1px solid #cbd5e1;border-radius:4px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;gap:1px;padding:1px} .cand{width:9px;height:9px;font-size:6.5px;font-weight:800;font-style:normal;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.pc-meta{display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:7px;font-size:9.2px;color:#64748b;line-height:1.35} .pc-meta b{color:#334155}
+.note{margin:8px 0 0;font-size:10.5px;color:#475569}
+.reco{margin-top:14px;background:linear-gradient(135deg,#123f9e,#1d4ed8);color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:18px;align-items:flex-start} .reco h3{font-size:14px;margin:0 0 4px} .reco p{margin:0;font-size:11.5px;line-height:1.55;color:#dbeafe} .reco .r-num{font-size:27px;font-weight:800;line-height:1;letter-spacing:-.02em} .reco .r-num small{display:block;font-size:9px;font-weight:600;letter-spacing:.06em;color:#bfdbfe;margin-top:3px}
+footer{margin-top:12px;font-size:9.6px;color:#64748b;line-height:1.6}
+</style></head><body><div class="page">
+<header><div><h1>成熟配色表调研 · 双色预设</h1><p class="lead">先找公开、被广泛使用的色表，再看哪些能直接落到我们的「A 深底白字 / B 浅底深字」双色候选框。</p></div><div class="sourcebox">实测计算：WCAG 相对亮度对比 + CIELAB ΔE<br>色弱模拟：Machado 2009（P / D / T，severity 1.0）<br>2026-12-25 · 数据来自原文与 palettable 源文件</div></header>
+
+<h2>一、原文色表（原始 hex + 出处）</h2>
+<div class="pal-grid"><article class="palcard"><div class="ph"><h3>Okabe-Ito / Wong（CUD）</h3><code>jfly.uni-koeln.de/color · Wong 2011, Nat. Methods</code></div><div class="chips"><span class="chip" style="background:#000000;color:#ffffff"><b>black</b><code>#000000</code></span><span class="chip" style="background:#E69F00;color:#16202c"><b>orange</b><code>#E69F00</code></span><span class="chip" style="background:#56B4E9;color:#16202c"><b>sky blue</b><code>#56B4E9</code></span><span class="chip" style="background:#009E73;color:#16202c"><b>bluish green</b><code>#009E73</code></span><span class="chip" style="background:#F0E442;color:#16202c"><b>yellow</b><code>#F0E442</code></span><span class="chip" style="background:#0072B2;color:#ffffff"><b>blue</b><code>#0072B2</code></span><span class="chip" style="background:#D55E00;color:#16202c"><b>vermillion</b><code>#D55E00</code></span><span class="chip" style="background:#CC79A7;color:#16202c"><b>reddish purple</b><code>#CC79A7</code></span></div><p class="pnote">色盲安全事实标准；原文建议：冷暖交替；同温必须拉明度/饱和度；小字避免浅蓝、黄。</p></article><article class="palcard"><div class="ph"><h3>Paul Tol — bright / high-contrast / medium-contrast / light / dark</h3><code>sronpersonalpages.nl/~pault</code></div><div class="pgroup"><span class="glabel">bright</span><div class="chips"><span class="chip" style="background:#4477AA;color:#ffffff"><b>blue</b><code>#4477AA</code></span><span class="chip" style="background:#EE6677;color:#16202c"><b>red</b><code>#EE6677</code></span><span class="chip" style="background:#228833;color:#ffffff"><b>green</b><code>#228833</code></span><span class="chip" style="background:#CCBB44;color:#16202c"><b>yellow</b><code>#CCBB44</code></span><span class="chip" style="background:#66CCEE;color:#16202c"><b>cyan</b><code>#66CCEE</code></span><span class="chip" style="background:#AA3377;color:#ffffff"><b>purple</b><code>#AA3377</code></span><span class="chip" style="background:#BBBBBB;color:#16202c"><b>grey</b><code>#BBBBBB</code></span></div></div><div class="pgroup"><span class="glabel">high-contrast</span><div class="chips"><span class="chip" style="background:#004488;color:#ffffff"><b>blue</b><code>#004488</code></span><span class="chip" style="background:#DDAA33;color:#16202c"><b>yellow</b><code>#DDAA33</code></span><span class="chip" style="background:#BB5566;color:#ffffff"><b>red</b><code>#BB5566</code></span></div></div><div class="pgroup"><span class="glabel">medium-contrast（3 对）</span><div class="chips"><span class="chip" style="background:#6699CC;color:#16202c"><b>light blue</b><code>#6699CC</code></span><span class="chip" style="background:#004488;color:#ffffff"><b>dark blue</b><code>#004488</code></span><span class="chip" style="background:#EECC66;color:#16202c"><b>light yellow</b><code>#EECC66</code></span><span class="chip" style="background:#994455;color:#ffffff"><b>dark red</b><code>#994455</code></span><span class="chip" style="background:#997700;color:#ffffff"><b>dark yellow</b><code>#997700</code></span><span class="chip" style="background:#EE99AA;color:#16202c"><b>light red</b><code>#EE99AA</code></span></div></div><div class="pgroup"><span class="glabel">light</span><div class="chips"><span class="chip" style="background:#77AADD;color:#16202c"><b>light blue</b><code>#77AADD</code></span><span class="chip" style="background:#EE8866;color:#16202c"><b>orange</b><code>#EE8866</code></span><span class="chip" style="background:#EEDD88;color:#16202c"><b>light yellow</b><code>#EEDD88</code></span><span class="chip" style="background:#FFAABB;color:#16202c"><b>pink</b><code>#FFAABB</code></span><span class="chip" style="background:#99DDFF;color:#16202c"><b>light cyan</b><code>#99DDFF</code></span><span class="chip" style="background:#44BB99;color:#16202c"><b>mint</b><code>#44BB99</code></span><span class="chip" style="background:#BBCC33;color:#16202c"><b>pear</b><code>#BBCC33</code></span><span class="chip" style="background:#AAAA00;color:#16202c"><b>olive</b><code>#AAAA00</code></span><span class="chip" style="background:#DDDDDD;color:#16202c"><b>pale grey</b><code>#DDDDDD</code></span></div></div><div class="pgroup"><span class="glabel">dark</span><div class="chips"><span class="chip" style="background:#4477BB;color:#ffffff"><b>blue</b><code>#4477BB</code></span><span class="chip" style="background:#CC4466;color:#ffffff"><b>red</b><code>#CC4466</code></span><span class="chip" style="background:#228833;color:#ffffff"><b>green</b><code>#228833</code></span><span class="chip" style="background:#2255AA;color:#ffffff"><b>sapphire</b><code>#2255AA</code></span><span class="chip" style="background:#993366;color:#ffffff"><b>maroon</b><code>#993366</code></span><span class="chip" style="background:#006644;color:#ffffff"><b>pine</b><code>#006644</code></span><span class="chip" style="background:#117788;color:#ffffff"><b>teal</b><code>#117788</code></span><span class="chip" style="background:#882288;color:#ffffff"><b>purple</b><code>#882288</code></span><span class="chip" style="background:#BB4488;color:#ffffff"><b>magenta</b><code>#BB4488</code></span><span class="chip" style="background:#775500;color:#ffffff"><b>brown</b><code>#775500</code></span><span class="chip" style="background:#444444;color:#ffffff"><b>grey</b><code>#444444</code></span></div></div><p class="pnote">科研配色常用；medium-contrast 是官方 3 对成对方案；light 专为「黑字填色小块」设计，dark 为白底≥4.5 的文字/线条设计。</p></article><article class="palcard"><div class="ph"><h3>IBM colorblind-safe（5）</h3><code>IBM Design Language · davidmathlogic.com/colorblind</code></div><div class="chips"><span class="chip" style="background:#648FFF;color:#16202c"><b>blue</b><code>#648FFF</code></span><span class="chip" style="background:#785EF0;color:#ffffff"><b>purple</b><code>#785EF0</code></span><span class="chip" style="background:#DC267F;color:#ffffff"><b>magenta</b><code>#DC267F</code></span><span class="chip" style="background:#FE6100;color:#16202c"><b>orange</b><code>#FE6100</code></span><span class="chip" style="background:#FFB000;color:#16202c"><b>gold</b><code>#FFB000</code></span></div><p class="pnote">常见于 IBM 图表；5 色均为中明度，适合白底线条/标记，不是深/浅成对表。</p></article><article class="palcard"><div class="ph"><h3>Tableau Color Blind 10 / Tableau 20</h3><code>Tableau（Maureen Stone）· palettable</code></div><div class="pgroup"><span class="glabel">Color Blind 10</span><div class="chips"><span class="chip" style="background:#006BA4;color:#ffffff"><b>dark blue</b><code>#006BA4</code></span><span class="chip" style="background:#FF800E;color:#16202c"><b>orange</b><code>#FF800E</code></span><span class="chip" style="background:#ABABAB;color:#16202c"><b>grey</b><code>#ABABAB</code></span><span class="chip" style="background:#595959;color:#ffffff"><b>charcoal</b><code>#595959</code></span><span class="chip" style="background:#5F9ED1;color:#16202c"><b>blue</b><code>#5F9ED1</code></span><span class="chip" style="background:#C85200;color:#ffffff"><b>dark orange</b><code>#C85200</code></span><span class="chip" style="background:#898989;color:#16202c"><b>grey</b><code>#898989</code></span><span class="chip" style="background:#A2C8EC;color:#16202c"><b>light blue</b><code>#A2C8EC</code></span><span class="chip" style="background:#FFBC79;color:#16202c"><b>light orange</b><code>#FFBC79</code></span><span class="chip" style="background:#CFCFCF;color:#16202c"><b>light grey</b><code>#CFCFCF</code></span></div></div><div class="pgroup"><span class="glabel">Tableau 20（深 / 浅成对，节选）</span><div class="chips"><span class="chip" style="background:#1F77B4;color:#ffffff"><b>dark blue</b><code>#1F77B4</code></span><span class="chip" style="background:#AEC7E8;color:#16202c"><b>light blue</b><code>#AEC7E8</code></span><span class="chip" style="background:#FF7F0E;color:#16202c"><b>dark orange</b><code>#FF7F0E</code></span><span class="chip" style="background:#FFBB78;color:#16202c"><b>light orange</b><code>#FFBB78</code></span><span class="chip" style="background:#D62728;color:#ffffff"><b>dark red</b><code>#D62728</code></span><span class="chip" style="background:#FF9896;color:#16202c"><b>light red</b><code>#FF9896</code></span><span class="chip" style="background:#9467BD;color:#ffffff"><b>dark purple</b><code>#9467BD</code></span><span class="chip" style="background:#C5B0D5;color:#16202c"><b>light purple</b><code>#C5B0D5</code></span></div></div><p class="pnote">Color Blind 10 是成熟信息图色板；Tableau 20 是现成的浅/深 10 对，但同色相成对，直接用于 A/B 不如交叉配对。</p></article><article class="palcard"><div class="ph"><h3>ColorBrewer — Paired 12 / Dark2 8</h3><code>colorbrewer2.org · Cynthia Brewer</code></div><div class="pgroup"><span class="glabel">Paired 12</span><div class="chips"><span class="chip" style="background:#A6CEE3;color:#16202c"><b>light blue</b><code>#A6CEE3</code></span><span class="chip" style="background:#1F78B4;color:#ffffff"><b>dark blue</b><code>#1F78B4</code></span><span class="chip" style="background:#B2DF8A;color:#16202c"><b>light green</b><code>#B2DF8A</code></span><span class="chip" style="background:#33A02C;color:#16202c"><b>dark green</b><code>#33A02C</code></span><span class="chip" style="background:#FB9A99;color:#16202c"><b>light red</b><code>#FB9A99</code></span><span class="chip" style="background:#E31A1C;color:#ffffff"><b>dark red</b><code>#E31A1C</code></span><span class="chip" style="background:#FDBF6F;color:#16202c"><b>light orange</b><code>#FDBF6F</code></span><span class="chip" style="background:#FF7F00;color:#16202c"><b>dark orange</b><code>#FF7F00</code></span><span class="chip" style="background:#CAB2D6;color:#16202c"><b>light purple</b><code>#CAB2D6</code></span><span class="chip" style="background:#6A3D9A;color:#ffffff"><b>dark purple</b><code>#6A3D9A</code></span><span class="chip" style="background:#FFFF99;color:#16202c"><b>light yellow</b><code>#FFFF99</code></span><span class="chip" style="background:#B15928;color:#ffffff"><b>brown</b><code>#B15928</code></span></div></div><div class="pgroup"><span class="glabel">Dark2</span><div class="chips"><span class="chip" style="background:#1B9E77;color:#16202c"><b>teal</b><code>#1B9E77</code></span><span class="chip" style="background:#D95F02;color:#16202c"><b>orange</b><code>#D95F02</code></span><span class="chip" style="background:#7570B3;color:#ffffff"><b>purple</b><code>#7570B3</code></span><span class="chip" style="background:#E7298A;color:#ffffff"><b>magenta</b><code>#E7298A</code></span><span class="chip" style="background:#66A61E;color:#16202c"><b>green</b><code>#66A61E</code></span><span class="chip" style="background:#E6AB02;color:#16202c"><b>gold</b><code>#E6AB02</code></span><span class="chip" style="background:#A6761D;color:#16202c"><b>brown</b><code>#A6761D</code></span><span class="chip" style="background:#666666;color:#ffffff"><b>grey</b><code>#666666</code></span></div></div><p class="pnote">Paired 12 是现成的 6 组浅/深对（同色相深浅）；Dark2 为 8 色深色分类板。Paired 整体并非逐对色盲安全，red/green 对最弱。</p></article><article class="palcard"><div class="ph"><h3>seaborn colorblind（10）</h3><code>seaborn 0.13 · palette &quot;colorblind&quot;</code></div><div class="chips"><span class="chip" style="background:#0173B2;color:#ffffff"><b>blue</b><code>#0173B2</code></span><span class="chip" style="background:#DE8F05;color:#16202c"><b>orange</b><code>#DE8F05</code></span><span class="chip" style="background:#029E73;color:#16202c"><b>green</b><code>#029E73</code></span><span class="chip" style="background:#D55E00;color:#16202c"><b>vermillion</b><code>#D55E00</code></span><span class="chip" style="background:#CC78BC;color:#16202c"><b>purple</b><code>#CC78BC</code></span><span class="chip" style="background:#CA9161;color:#16202c"><b>tan</b><code>#CA9161</code></span><span class="chip" style="background:#FBAFE4;color:#16202c"><b>pink</b><code>#FBAFE4</code></span><span class="chip" style="background:#949494;color:#16202c"><b>grey</b><code>#949494</code></span><span class="chip" style="background:#ECE133;color:#16202c"><b>yellow</b><code>#ECE133</code></span><span class="chip" style="background:#56B4E9;color:#16202c"><b>sky blue</b><code>#56B4E9</code></span></div><p class="pnote">Python 数据可视化常用色板；可视为 Okabe-Ito 的扩展（加入浅粉、黄、灰等），同样以中明度为主。</p></article></div>
+
+<h2>二、为什么不能直接照搬来做「双色」</h2>
+<div class="diag">
+  <div class="d"><b>Okabe-Ito 原色直用</b><p>8 色里只有 <b>#000000 / #0072B2</b> 压白字能达到 4.5:1；想凑 4 组「深底白字」不可能。其余多在 3–4:1，靠色相辨认。</p></div>
+  <div class="d"><b>IBM / Tableau CB10</b><p>IBM 5 色仅 2 色白字≥4.5（都刚好 4.5）；Tableau CB10 以中明度为主。都是给白底线条/标记用的，不是深/浅成对表。</p></div>
+  <div class="d"><b>Tol medium-contrast</b><p>官方唯一的 <b>3 对</b>成对方案（为灰度也设计）；框对比仅 <b>1.96–4.06:1</b>，CVD ΔE 28–48，且第一对同为蓝色系，凑不出 4 对。</p></div>
+  <div class="d"><b>ColorBrewer Paired</b><p>有 6 组现成浅/深对，但都是<b>同色相</b>；整体并非逐对色盲安全（红/绿最弱）。交叉重配后 4 对框对比 2.90–4.52:1，弱于现状。</p></div>
+</div>
+
+<h2>三、可落地的候选（都保留「A 深底白字 / B 浅底深字」）</h2>
+<section class="scheme">
+      <div class="s-head"><div><h3>现状（今天我们上线的 4 组） <span class="badge">非官方原表</span></h3><p class="sub">按 Okabe-Ito 色相 + 深/浅调校；A 深底白字 / B 浅底深字</p></div><div class="s-sum"><span>最低框对比 <b>5.06:1</b></span><span>最低 CVD ΔE <b>53</b></span><span>最低字对比 <b>6.5:1</b></span></div></div>
+      <div class="pairs"><div class="paircard">
+          <div class="pc-head"><span class="pno">01</span><b>夜航蓝 / 亮黄</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#123F9E;color:#fff"><em>A</em><code>#123F9E</code></span><span class="sw" style="background:#FFE066;color:#16202c"><em>B</em><code>#FFE066</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#123F9E;color:#ffffff">5</i><i class="cand" style="background:#123F9E;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#FFE066;color:#16202c">5</i><i class="cand" style="background:#FFE066;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>7.22:1</b></span><span>去色 <b>7.22:1</b></span><span>字对比 <b>9.4/12.6</b></span><span>CVD ΔE <b>68</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">02</span><b>深松绿 / 亮粉</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#0A5544;color:#fff"><em>A</em><code>#0A5544</code></span><span class="sw" style="background:#FFC7DE;color:#16202c"><em>B</em><code>#FFC7DE</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#0A5544;color:#ffffff">3</i><i class="cand" style="background:#0A5544;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#FFC7DE;color:#16202c">3</i><i class="cand" style="background:#FFC7DE;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>6.04:1</b></span><span>去色 <b>6.00:1</b></span><span>字对比 <b>8.8/11.3</b></span><span>CVD ΔE <b>53</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">03</span><b>梅紫 / 嫩绿</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#6B1D5E;color:#fff"><em>A</em><code>#6B1D5E</code></span><span class="sw" style="background:#A8F0B8;color:#16202c"><em>B</em><code>#A8F0B8</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#6B1D5E;color:#ffffff">5</i><i class="cand" style="background:#6B1D5E;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#A8F0B8;color:#16202c">5</i><i class="cand" style="background:#A8F0B8;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>8.06:1</b></span><span>去色 <b>8.03:1</b></span><span>字对比 <b>10.7/12.4</b></span><span>CVD ΔE <b>69</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">04</span><b>中国红 / 晴空蓝</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#B91C1C;color:#fff"><em>A</em><code>#B91C1C</code></span><span class="sw" style="background:#C7E8FF;color:#16202c"><em>B</em><code>#C7E8FF</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#B91C1C;color:#ffffff">3</i><i class="cand" style="background:#B91C1C;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#C7E8FF;color:#16202c">3</i><i class="cand" style="background:#C7E8FF;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.06:1</b></span><span>去色 <b>5.05:1</b></span><span>字对比 <b>6.5/12.9</b></span><span>CVD ΔE <b>74</b></span></div>
+        </div></div>
+      <p class="note">框对比 5.06–8.06:1；CVD ΔE 最低 52.5；A/B 字对比最低 6.5 / 11.3。胜在灰度对比最强，但颜色是手工调出来的，不是某张公开原表。</p>
+    </section><section class="scheme">
+      <div class="s-head"><div><h3>方案 B（推荐）· Paul Tol dark × light（无灰） <span class="badge">全部来自 Tol 原表</span></h3><p class="sub">8 个 hex 全部原样取自 Tol 的 dark 与 light 两张表；A 用 dark（白底≥4.5，压白字），B 用 light（为黑字填色设计，压深字）</p></div><div class="s-sum"><span>最低框对比 <b>3.98:1</b></span><span>最低 CVD ΔE <b>58</b></span><span>最低字对比 <b>6.8:1</b></span></div></div>
+      <div class="pairs"><div class="paircard">
+          <div class="pc-head"><span class="pno">01</span><b>宝蓝 / 浅粉</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#2255AA;color:#fff"><em>A</em><code>#2255AA</code></span><span class="sw" style="background:#FFAABB;color:#16202c"><em>B</em><code>#FFAABB</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#2255AA;color:#ffffff">5</i><i class="cand" style="background:#2255AA;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#FFAABB;color:#16202c">5</i><i class="cand" style="background:#FFAABB;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>3.98:1</b></span><span>去色 <b>3.95:1</b></span><span>字对比 <b>7.1/9.2</b></span><span>CVD ΔE <b>58</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">02</span><b>酒红 / 浅黄</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#993366;color:#fff"><em>A</em><code>#993366</code></span><span class="sw" style="background:#EEDD88;color:#16202c"><em>B</em><code>#EEDD88</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#993366;color:#ffffff">3</i><i class="cand" style="background:#993366;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#EEDD88;color:#16202c">3</i><i class="cand" style="background:#EEDD88;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.08:1</b></span><span>去色 <b>5.11:1</b></span><span>字对比 <b>7.0/12.0</b></span><span>CVD ΔE <b>62</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">03</span><b>紫 / 梨绿</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#882288;color:#fff"><em>A</em><code>#882288</code></span><span class="sw" style="background:#BBCC33;color:#16202c"><em>B</em><code>#BBCC33</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#882288;color:#ffffff">5</i><i class="cand" style="background:#882288;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#BBCC33;color:#16202c">5</i><i class="cand" style="background:#BBCC33;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>4.48:1</b></span><span>去色 <b>4.46:1</b></span><span>字对比 <b>8.0/9.2</b></span><span>CVD ΔE <b>61</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">04</span><b>赭棕 / 浅青</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#775500;color:#fff"><em>A</em><code>#775500</code></span><span class="sw" style="background:#99DDFF;color:#16202c"><em>B</em><code>#99DDFF</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#775500;color:#ffffff">3</i><i class="cand" style="background:#775500;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#99DDFF;color:#16202c">3</i><i class="cand" style="background:#99DDFF;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>4.59:1</b></span><span>去色 <b>4.58:1</b></span><span>字对比 <b>6.8/11.1</b></span><span>CVD ΔE <b>76</b></span></div>
+        </div></div>
+      <p class="note">框对比 3.98–5.08:1；CVD ΔE 最低 58；A/B 字对比最低 6.8 / 9.2。严格来源：dark = sapphire / maroon / purple / brown；light = pink / light yellow / pear / light cyan。</p>
+    </section><section class="scheme">
+      <div class="s-head"><div><h3>方案 C · Paul Tol dark × light（含灰，全部≥5:1） <span class="badge">全部来自 Tol 原表</span></h3><p class="sub">同样全部来自 Tol 原表；用石墨灰/浅灰替换两组，把框对比抬到 5.18 以上</p></div><div class="s-sum"><span>最低框对比 <b>5.18:1</b></span><span>最低 CVD ΔE <b>47</b></span><span>最低字对比 <b>7.0:1</b></span></div></div>
+      <div class="pairs"><div class="paircard">
+          <div class="pc-head"><span class="pno">01</span><b>宝蓝 / 浅黄</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#2255AA;color:#fff"><em>A</em><code>#2255AA</code></span><span class="sw" style="background:#EEDD88;color:#16202c"><em>B</em><code>#EEDD88</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#2255AA;color:#ffffff">5</i><i class="cand" style="background:#2255AA;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#EEDD88;color:#16202c">5</i><i class="cand" style="background:#EEDD88;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.20:1</b></span><span>去色 <b>5.19:1</b></span><span>字对比 <b>7.1/12.0</b></span><span>CVD ΔE <b>63</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">02</span><b>紫 / 浅青</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#882288;color:#fff"><em>A</em><code>#882288</code></span><span class="sw" style="background:#99DDFF;color:#16202c"><em>B</em><code>#99DDFF</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#882288;color:#ffffff">3</i><i class="cand" style="background:#882288;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#99DDFF;color:#16202c">3</i><i class="cand" style="background:#99DDFF;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.37:1</b></span><span>去色 <b>5.36:1</b></span><span>字对比 <b>8.0/11.1</b></span><span>CVD ΔE <b>47</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">03</span><b>石墨灰 / 梨绿</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#444444;color:#fff"><em>A</em><code>#444444</code></span><span class="sw" style="background:#BBCC33;color:#16202c"><em>B</em><code>#BBCC33</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#444444;color:#ffffff">5</i><i class="cand" style="background:#444444;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#BBCC33;color:#16202c">5</i><i class="cand" style="background:#BBCC33;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.47:1</b></span><span>去色 <b>5.47:1</b></span><span>字对比 <b>9.7/9.2</b></span><span>CVD ΔE <b>50</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">04</span><b>松绿 / 浅灰</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#006644;color:#fff"><em>A</em><code>#006644</code></span><span class="sw" style="background:#DDDDDD;color:#16202c"><em>B</em><code>#DDDDDD</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#006644;color:#ffffff">3</i><i class="cand" style="background:#006644;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#DDDDDD;color:#16202c">3</i><i class="cand" style="background:#DDDDDD;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>5.18:1</b></span><span>去色 <b>5.16:1</b></span><span>字对比 <b>7.0/12.1</b></span><span>CVD ΔE <b>51</b></span></div>
+        </div></div>
+      <p class="note">框对比 5.18–5.47:1；CVD ΔE 最低 47；A/B 字对比最低 7.0 / 9.2。对比度最高，但 4 组里有两组带灰（石墨灰/梨绿、松绿/浅灰）。</p>
+    </section><section class="scheme">
+      <div class="s-head"><div><h3>方案 D · ColorBrewer Paired 12 交叉配对 <span class="badge">Paired 12 交叉配对</span></h3><p class="sub">A/B 全部取自 Paired 12 的深色/浅色；官方 6 对是同色相浅/深，这里按色相交叉重配</p></div><div class="s-sum"><span>最低框对比 <b>2.90:1</b></span><span>最低 CVD ΔE <b>45</b></span><span>最低字对比 <b>4.7:1</b></span></div></div>
+      <div class="pairs"><div class="paircard">
+          <div class="pc-head"><span class="pno">01</span><b>深蓝 / 浅橙</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#1F78B4;color:#fff"><em>A</em><code>#1F78B4</code></span><span class="sw" style="background:#FDBF6F;color:#16202c"><em>B</em><code>#FDBF6F</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#1F78B4;color:#ffffff">5</i><i class="cand" style="background:#1F78B4;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#FDBF6F;color:#16202c">5</i><i class="cand" style="background:#FDBF6F;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>2.92:1</b></span><span>去色 <b>2.89:1</b></span><span>字对比 <b>4.8/10.1</b></span><span>CVD ΔE <b>68</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">02</span><b>深紫 / 浅红</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#6A3D9A;color:#fff"><em>A</em><code>#6A3D9A</code></span><span class="sw" style="background:#FB9A99;color:#16202c"><em>B</em><code>#FB9A99</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#6A3D9A;color:#ffffff">3</i><i class="cand" style="background:#6A3D9A;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#FB9A99;color:#16202c">3</i><i class="cand" style="background:#FB9A99;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>3.71:1</b></span><span>去色 <b>3.71:1</b></span><span>字对比 <b>7.6/8.0</b></span><span>CVD ΔE <b>53</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">03</span><b>棕 / 浅蓝</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#B15928;color:#fff"><em>A</em><code>#B15928</code></span><span class="sw" style="background:#A6CEE3;color:#16202c"><em>B</em><code>#A6CEE3</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#B15928;color:#ffffff">5</i><i class="cand" style="background:#B15928;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#A6CEE3;color:#16202c">5</i><i class="cand" style="background:#A6CEE3;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>2.90:1</b></span><span>去色 <b>2.92:1</b></span><span>字对比 <b>4.9/9.8</b></span><span>CVD ΔE <b>65</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">04</span><b>深红 / 浅黄</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#E31A1C;color:#fff"><em>A</em><code>#E31A1C</code></span><span class="sw" style="background:#FFFF99;color:#16202c"><em>B</em><code>#FFFF99</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#E31A1C;color:#ffffff">3</i><i class="cand" style="background:#E31A1C;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#FFFF99;color:#16202c">3</i><i class="cand" style="background:#FFFF99;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>4.52:1</b></span><span>去色 <b>4.50:1</b></span><span>字对比 <b>4.7/15.7</b></span><span>CVD ΔE <b>45</b></span></div>
+        </div></div>
+      <p class="note">框对比 2.90–4.52:1；CVD ΔE 最低 45；A/B 字对比最低 4.7 / 8.0。蓝/浅橙、深红/浅黄、紫/浅红尚可，但棕/浅蓝只有 2.90:1。</p>
+    </section><section class="scheme">
+      <div class="s-head"><div><h3>方案 E · Paul Tol medium-contrast（官方成对） <span class="badge">官方唯一成对表</span></h3><p class="sub">Tol 专门为「成对 + 灰度」设计的 3 对；但只有 3 对，且第一对同为蓝色系</p></div><div class="s-sum"><span>最低框对比 <b>1.96:1</b></span><span>最低 CVD ΔE <b>28</b></span><span>最低字对比 <b>4.2:1</b></span></div></div>
+      <div class="pairs"><div class="paircard">
+          <div class="pc-head"><span class="pno">01</span><b>深蓝 / 浅蓝</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#004488;color:#fff"><em>A</em><code>#004488</code></span><span class="sw" style="background:#6699CC;color:#16202c"><em>B</em><code>#6699CC</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#004488;color:#ffffff">5</i><i class="cand" style="background:#004488;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#6699CC;color:#16202c">5</i><i class="cand" style="background:#6699CC;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>3.20:1</b></span><span>去色 <b>3.20:1</b></span><span>字对比 <b>9.6/5.5</b></span><span>CVD ΔE <b>32</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">02</span><b>深红 / 浅黄</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#994455;color:#fff"><em>A</em><code>#994455</code></span><span class="sw" style="background:#EECC66;color:#16202c"><em>B</em><code>#EECC66</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#994455;color:#ffffff">3</i><i class="cand" style="background:#994455;color:#ffffff">9</i></span><span class="cellbox"><i class="cand" style="background:#EECC66;color:#16202c">3</i><i class="cand" style="background:#EECC66;color:#16202c">9</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>4.06:1</b></span><span>去色 <b>4.10:1</b></span><span>字对比 <b>6.3/10.5</b></span><span>CVD ΔE <b>48</b></span></div>
+        </div><div class="paircard">
+          <div class="pc-head"><span class="pno">03</span><b>深黄 / 浅红</b></div>
+          <div class="pc-body">
+            <div class="pc-sw"><span class="sw" style="background:#997700;color:#fff"><em>A</em><code>#997700</code></span><span class="sw" style="background:#EE99AA;color:#16202c"><em>B</em><code>#EE99AA</code></span></div>
+            <span class="demo-cells"><span class="cellbox"><i class="cand" style="background:#997700;color:#ffffff">5</i><i class="cand" style="background:#997700;color:#ffffff">6</i></span><span class="cellbox"><i class="cand" style="background:#EE99AA;color:#16202c">5</i><i class="cand" style="background:#EE99AA;color:#16202c">6</i></span></span>
+          </div>
+          <div class="pc-meta"><span>框对比 <b>1.96:1</b></span><span>去色 <b>1.97:1</b></span><span>字对比 <b>4.2/7.7</b></span><span>CVD ΔE <b>28</b></span></div>
+        </div></div>
+      <p class="note">框对比 1.96–4.06:1；CVD ΔE 最低 28；不是 4 对，且深黄 #997700 的 A 白字对比只有 4.2:1。不适合直接替换当前 4 组。</p>
+    </section>
+
+<div class="reco"><div class="r-num">B<small>推荐方向</small></div><div><h3>要「有出处」的成熟表 → 选方案 B（Paul Tol dark × light，无灰）</h3><p>8 个 hex 全部原样来自 Tol 的 dark / light 两张表，不是手工调色；正好对应 Tol 的原始用途（dark = 白底≥4.5 的文字/线条，light = 黑字填色小块）。最低框对比 3.98:1、最低 CVD ΔE 58，比现状（52.5）在色弱区分上更稳；代价是灰度对比从 5.06–8.06 降到 3.98–5.08。若想全部 ≥5:1，选方案 C（含灰）；若想保留最强灰度对比，维持现状即可。</p></div></div>
+
+<footer>来源：Okabe &amp; Ito, Color Universal Design — https://jfly.uni-koeln.de/color/ ；Wong 2011, Nature Methods 8:441 — https://doi.org/10.1038/nmeth.1618 ；Paul Tol's Notes — https://sronpersonalpages.nl/~pault/ ；IBM Design Language / davidmathlogic.com/colorblind ；Tableau palettes (palettable) ；ColorBrewer 2.0 — https://colorbrewer2.org/ ；seaborn "colorblind" — https://seaborn.pydata.org/tutorial/color_palettes.html 。Hex 已对照 palettable / seaborn / Tol 源文件与原文核对。</footer>
+</div></body></html>
