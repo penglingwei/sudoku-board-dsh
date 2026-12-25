@@ -6,7 +6,7 @@
  *   node build.mjs --out /tmp/site               # 自定义输出目录
  *
  * 复用插件客户端 `dsh/plugins/sudoku-board/client.js`（含全部编辑器/标注/时间轴代码），
- * 只在本页加外层页面壳、10 道内置题与 sudoku.coach 题面导入。
+ * 只在本页加外层页面壳、20 道内置题与 sudoku.coach 题面导入。
  * 产物为静态三件：index.html + app.js + styles.css；无运行时网络依赖。
  */
 import { build } from 'esbuild'
