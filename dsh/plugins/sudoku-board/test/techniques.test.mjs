@@ -373,10 +373,22 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
 /* ------------------------------------------------------------- uniqueness */
 
 {
+  // UR1（2026-12-25 修）：三格恰为 pair {1,2}、第四格 r3c4 还有额外候选 3 →
+  // 为避免致命矩形多解，r3c4 不能取 1/2，应删 pair {1,2}、保留额外候选 3（旧实现反转，误删 3）。
   const r = det(candState({ r1c1: [1, 2], r1c4: [1, 2], r3c1: [1, 2], r3c4: [1, 2, 3] }), 'unique-rectangle-1')
   assert.equal(r.matched, true)
-  assert.deepEqual(r.eliminations, [{ cell: 'r3c4', digit: 3 }])
+  assert.deepEqual(r.eliminations, [{ cell: 'r3c4', digit: 1 }, { cell: 'r3c4', digit: 2 }])
   assert.ok(/第一类唯一矩形/.test(r.matches[0].explanation))
+  assert.ok(!hasElim(r, 'r3c4', 3), 'UR1 不得删第四格的额外候选（那是唯一解）')
+  // 真实盘面形状（bug 复现件，hunter-rare 2026-12-25 发现）：pair={2,4}，三格 {2,4}，第四格 r4c4 [1,2,4]；
+  // 该格真解为 1。旧实现删 r4c4:1（真解）→ 路径必死；正确实现删 {2,4}、保留 1。
+  const state = candState({ r3c4: [2, 4], r3c5: [2, 4], r4c5: [2, 4], r4c4: [1, 2, 4] })
+  const rr = det(state, 'unique-rectangle-1')
+  assert.equal(rr.matched, true)
+  const ur = rr.matches.find((m) => m.kind === 'unique-rectangle-1' && m.patternCells.includes('r4c4') && m.pair.includes(4))
+  assert.ok(ur, '应命中 r3c4/r3c5/r4c4/r4c5 的唯一矩形')
+  assert.deepEqual(ur.eliminations, [{ cell: 'r4c4', digit: 2 }, { cell: 'r4c4', digit: 4 }])
+  assert.ok(!hasElim(rr, 'r4c4', 1), 'UR1 不得删 r4c4:1（真解）')
   const generic = det(candState({ r1c1: [1, 2], r1c4: [1, 2], r3c1: [1, 2], r3c4: [1, 2, 3] }), 'unique-rectangle')
   assert.equal(generic.matched, true)
   assert.equal(generic.digit, null)
