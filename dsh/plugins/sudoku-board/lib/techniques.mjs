@@ -1003,7 +1003,9 @@ function detectUniqueRectangle1(board) {
       const fourth = cells.find((c) => !exact.includes(c))
       const extras = [...cands(board, fourth)].filter((d) => !pairSet.has(d))
       if (!extras.length) continue
-      const elims = extras.map((d) => ({ cell: fourth, digit: d }))
+      // 唯一矩形第一类：三格恰为 pair，第四格还有额外候选；为避免致命矩形多解，
+      // 第四格不能取 pair 中任一数字 —— 删的是 pair，保留额外候选（不是删额外候选）。
+      const elims = pair.map((d) => ({ cell: fourth, digit: d }))
       const key = 'ur1|' + cells.join(',') + '|' + pair.join('') + '|' + eliminationsSignature(elims)
       if (seen.has(key)) continue
       seen.add(key)
@@ -1011,7 +1013,7 @@ function detectUniqueRectangle1(board) {
         digit: null, kind: 'unique-rectangle-1', patternCells: cells.slice(),
         units: [{ kind: 'row', index: R(cells[0]) }, { kind: 'row', index: R(cells[2]) }, { kind: 'col', index: C(cells[0]) }, { kind: 'col', index: C(cells[1]) }],
         placements: [], eliminations: elims, pair,
-        explanation: `第一类唯一矩形：${cells.join('、')} 构成两行两列两宫的致命矩形，公共候选 ${digitsText(pair)}；其中三格恰为 ${digitsText(pair)}，若 ${fourth} 也取 ${digitsText(pair)} 会多解，故删掉 ${fourth} 的额外候选：${elimText(elims)}。`,
+        explanation: `第一类唯一矩形：${cells.join('、')} 构成两行两列两宫的致命矩形，公共候选 ${digitsText(pair)}；其中三格恰为 ${digitsText(pair)}，若 ${fourth} 也取 ${digitsText(pair)} 会多解，故 ${fourth} 不能取这对候选，删掉 ${fourth} 的这对候选：${elimText(elims)}。`,
       })
     }
   }

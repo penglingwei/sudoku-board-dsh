@@ -1,12 +1,12 @@
 # 经典数独题库（后台）
 
-`classic-bank.json` 是为「再来一道」准备的后台题库：**34 道经典 9×9**（中等 3 / 进阶 7 / 挑战 2 / 大师 10 / 宗师 5 / 地狱 5 / 炼狱 2），全部由 `build-bank.mjs`、`build-master.mjs`、`build-supreme.mjs`、`build-hell.mjs`、`build-inferno.mjs` 生成并校验：
+`classic-bank.json` 是为「再来一道」准备的后台题库：**45 道经典 9×9**（中等 3 / 进阶 7 / 挑战 2 / 大师 10 / 宗师 5 / 地狱 6 / 炼狱 2 / **奇趣 10**），由 `build-bank.mjs`、`build-master.mjs`、`build-supreme.mjs`、`build-hell.mjs`、`build-inferno.mjs` 生成，以及 `build-jiqi.mjs` 精选/固化/复核：
 
 - 每道题有**唯一解**（独立回溯计数）；
 - 每道题都能只靠逻辑推进解完（不靠猜）：先用 单候选/唯一候选（裸单/隐藏单），卡住后按
   区块排除/数对/数组 → 鱼/翼/染色/唯一矩形/BUG → 链 的顺序用插件自带的
   `lib/techniques.mjs` 检测器走通；
-- 按**实际需要的非单步技巧**分级：`中等`（仅区块/数对/数组）、`进阶`（需要至少一个鱼/翼/染色/UR/BUG+1）、`挑战`（XY链或 3+ 个进阶技巧步骤）、`大师`（24–26 给定；至少 4 步进阶/XY链硬步骤、3 种以上不同进阶技巧、5–8 步非单步）、`宗师`（23–25 给定；至少 5 步硬步骤、4 种以上不同进阶技巧、6–9 步非单步）、`地狱`（22–24 给定；至少 5 步硬步骤、7–9 步非单步、4 种以上硬技巧，且至少含一步链/染色/XY链）、`炼狱`（21–23 给定；至少 6 步硬步骤，或 5 步含 XY链 + ≥2 步链/染色；7–9 步非单步）；
+- 按**实际需要的非单步技巧**分级：`中等`（仅区块/数对/数组）、`进阶`（需要至少一个鱼/翼/染色/UR/BUG+1）、`挑战`（XY链或 3+ 个进阶技巧步骤）、`大师`（24–26 给定；至少 4 步进阶/XY链硬步骤、3 种以上不同进阶技巧、5–8 步非单步）、`宗师`（23–25 给定；至少 5 步硬步骤、4 种以上不同进阶技巧、6–9 步非单步）、`地狱`（22–24 给定；至少 5 步硬步骤、7–9 步非单步、4 种以上硬技巧，且至少含一步链/染色/XY链）、`炼狱`（21–23 给定；至少 6 步硬步骤，或 5 步含 XY链 + ≥2 步链/染色；7–9 步非单步）、**`奇趣`**（2026-12-25 新增：22–24 给定（主 23–24，含 1 道 22 给定）；每题一个主看家技巧，规范路径 6–14 步非单步、5–10 步硬技巧、4–8 种不同硬技巧、每种硬技巧最多 2 次、≤1 条 XY 链（7/10 题 0 条）、区块排除 0–3 步；不用强制链/试数——不是「更难」，而是「每道都有看头」）；
 - 全部题目原文、答案、逐步技巧路径、统计都在 `classic-bank.json` 里；**答案/focus/tags 不要提前发给玩家**。
 
 ## 题库一览（后台视角）
@@ -47,8 +47,19 @@
 | Nx32 | 炼狱 | 23 | 显性数对 + 隐性数对 + X翼 + X链 + Y翼 + 区块排除 + W翼 + XY链 | 8 |
 | Nx33 | 地狱 | 23 | 区块排除（14 排除）+ 双线风筝 + XYZ翼 + 显性数对 + 区块排除 + XY链 ×2 + 带鳍X翼（2026-12-24 补货） | 8 |
 | Nx34 | 地狱 | 23 | 区块排除 + 显性数对 + 显性三数组 + 摩天楼 + 双线风筝 + 带鳍X翼 + X链 + XY链（2026-12-24 补货） | 8 |
+| Nx35 | 地狱 | 24 | 区块排除 ×3 + 双线风筝 + Y翼 + 隐性三数组 + XYZ翼 + 带鳍X翼 + XY链（2026-12-24 补货） | 9 |
+| Nx36 | 奇趣 | 24 | **全明星·无链**：X翼 + 带鳍剑鱼 + W翼 + 基础染色 + Y翼 + 带鳍X翼 + 摩天楼（7 种硬技巧各一次；0 区块排除、0 XY链；另含隐性/显性数对） | 9 |
+| Nx37 | 奇趣 | 24 | **双色链三连**：XY链 + X链 + 基础染色同场，配 XYZ翼 / W翼 / X翼 / Y翼（7 种硬技巧各一次） | 11 |
+| Nx38 | 奇趣 | 23 | **X链＋鱼翼**：X链 + X翼 + 带鳍X翼 + Y翼 + XYZ翼（5 种硬技巧、无 XY链、8 步） | 8 |
+| Nx39 | 奇趣 | 24 | **剑鱼八步全明星**：双线风筝 → Y翼 → XYZ翼 → W翼 → 剑鱼（三阶鱼，3 排除）→ 带鳍X翼 → 基础染色（另 1 次区块排除；8 步 7 类硬技巧全不重复、0 XY链） | 8 |
+| Nx40 | 奇趣 | 24 | **带鳍双鱼·零锁零链**：带鳍X翼 + 带鳍剑鱼 + XYZ翼 + 双线风筝 + Y翼（6 步全硬招、0 重复、0 区块排除、0 XY链） | 6 |
+| Nx41 | 奇趣 | 24 | **唯一矩形 II**：双线风筝 → W翼 → 第二类唯一矩形（删 3 处）→ 显性数对 → XYZ翼 → 摩天楼 → 带鳍X翼（另 1 次区块排除；8 步 6 类硬技巧全不重复、0 XY链） | 8 |
+| Nx42 | 奇趣 | 24 | **BUG+1 收尾**：摩天楼 + X链 + 带鳍剑鱼 + Y翼 + W翼 + BUG+1（开局自动1 仅填 8 格；6 种硬技巧无重复、无 XY链） | 9 |
+| Nx43 | 奇趣 | 23 | **四数组**：显性三数组 → 显性四数组连击，再双线风筝 ×2 / 带鳍X翼 / XYZ翼 / XY链 | 10 |
+| Nx44 | 奇趣 | 22 | **22 给定·翼与鱼无XY**（全库最少给定）：区块排除 → 摩天楼 → 双线风筝 → Y翼 → W翼 → 带鳍X翼 → X翼 → Y翼（8 步 7 硬、6 类硬技巧、0 XY链；Y翼 ×2） | 8 |
+| Nx45 | 奇趣 | 24 | **带鳍水母（Boss）**：双线风筝 → X翼 → XYZ翼 → 带鳍X翼 → Y翼 → W翼 → **带鳍水母（四阶鱼）** → XY链 → X翼 → Y翼（10 步硬招、8 类硬技巧；全程 14 步非单步） | 14 |
 
-推荐上题顺序：**先中等热身**（Nx03 → Nx02 → Nx01），再进阶（Nx05 → Nx06 → Nx07 → Nx09 → Nx10 → Nx08；可按玩家兴致换顺序），再挑战（Nx11 → Nx12），觉得太简单再上 **大师**（Nx15 → Nx16 → Nx17 → Nx18 → Nx19 → Nx20 → Nx21 → Nx22 → Nx13 → Nx14 按玩家反馈灵活），然后 **宗师**（Nx23 → Nx24 → Nx25 → Nx26 → Nx27），再 **地狱**（Nx28 → Nx29 → Nx30 → Nx33 → Nx34）、**炼狱**（Nx31 → Nx32）。`served` 记录已发出的编号，避免重复（以 `classic-bank.json` 的 `served` 为准；2026-12-24 已发 Nx33）。
+推荐上题顺序：**先中等热身**（Nx03 → Nx02 → Nx01），再进阶（Nx05 → Nx06 → Nx07 → Nx09 → Nx10 → Nx08；可按玩家兴致换顺序），再挑战（Nx11 → Nx12），觉得太简单再上 **大师**（Nx15 → Nx16 → Nx17 → Nx18 → Nx19 → Nx20 → Nx21 → Nx22 → Nx13 → Nx14 按玩家反馈灵活），然后 **宗师**（Nx23 → Nx24 → Nx25 → Nx26 → Nx27），再 **地狱**（Nx28 → Nx29 → Nx30 → Nx33 → Nx34 → Nx35）、**炼狱**（Nx31 → Nx32）；想换口味/找「有看头」的题走 **奇趣**（Nx36 → Nx45，每题一个看家技巧：基础染色→XY链→X链→剑鱼→带鳍剑鱼→唯一矩形 II→BUG+1→显性四数组→摩天楼(22 给定)→带鳍水母；建议从 ① 全明星开始、⑩ 带鳍水母压轴，④ 八步全明星与 ⑨ 22 给定是两道质感最特别的）。`served` 记录已发出的编号，避免重复（以 `classic-bank.json` 的 `served` 为准；2026-12-25 奇趣 10 题上 GitHub Pages 并记入 `served`）。
 
 ## 出题（给玩家）步骤
 
@@ -61,7 +72,7 @@
 4. 在回复里贴 ```sudoku-board 围栏（同一卡片 JSON）；玩家即可在新卡片上做题，旧卡保留。
 5. 玩家点 `记录/分析/提示` 后会生成新快照/tag；`:analyze`/`:hint` 用 `classic-bank.json` 的 `solution`（后台）核对，不泄露答案；如果题目被 `重做` 或改动了给定，以快照的 `givens` 为准。
 
-`reference/Nx01.json … Nx32.json` 已写入插件，含 3×3 宫区域和给定（无答案），供 Host 校验/回溯识别经典盘。
+`reference/Nx01.json … Nx45.json` 已写入插件（47 个文件，另含 MaEw / Mefr），含 3×3 宫区域和给定（无答案），供 Host 校验/回溯识别经典盘。2026-12-25 发现 `Nx28–Nx31` 四个 reference 此前从未入库（`classic-bank.json` 有题但 `reference/` 缺文件），已由 `build-jiqi.mjs --finalize` 按题库给定补齐（只补缺、不覆盖已有），`--verify` 现在会核对全题库 reference 齐全。同日修正 `lib/techniques.mjs` 的**第一类唯一矩形（UR1）检测器反转 bug**（旧实现删第四格的额外候选 = 删掉真解数字；正确为删 pair、保留额外候选；`test/techniques.test.mjs` 同步改正并加真实盘回归），`--verify --all` 复核全题库 45 题旧路径 replay 不漂移（45/45）。
 
 ## 重新生成
 
@@ -69,13 +80,19 @@
 node puzzles/build-bank.mjs --max-attempts 2500 --max-seconds 120    # 中等/进阶/挑战 -> classic-bank.json
 node puzzles/build-master.mjs --max-attempts 2000 --max-seconds 120  # 大师 -> master-bank.json（再合并进 classic-bank）
 node puzzles/build-supreme.mjs --max-attempts 5000 --max-seconds 180 # 宗师 -> supreme-bank.json（再合并进 classic-bank）
-node puzzles/build-hell.mjs --max-attempts 8000 --max-seconds 150     # 地狱 -> hell-bank.json（再合并）
+node puzzles/build-hell.mjs --max-attempts 9000 --max-seconds 150     # 地狱 -> hell-bank.json（再合并）
 node puzzles/build-inferno.mjs --max-attempts 12000 --max-seconds 200 # 炼狱 -> inferno-bank.json（再合并）
+# 奇趣：curated（不随机重跑）；--hunt 只探索候选、--finalize 从固定 givensKey 重算并入库、--verify 复核
+node puzzles/build-jiqi.mjs --finalize   # 由 CURATED 重建 jiqi-bank.json + 合并 classic-bank（Nx36–Nx45 + served/restock）+ reference + web/src/puzzles.js
+node puzzles/build-jiqi.mjs --verify     # 独立唯一解/解一致 + 逐步 replay 规范路径 + reference/web 同步 + 无答案泄露
+node puzzles/build-jiqi.mjs --hunt --clues 24 --seed 101 --max-attempts 5000 --out /tmp/jiqi-pool.jsonl  # 探索候选池（不改仓库）
 ```
 
-`build-bank.mjs` / `build-master.mjs` / `build-supreme.mjs` / `build-hell.mjs` / `build-inferno.mjs` 都是随机生成器（每次重跑会得到另一批题并覆盖各自输出文件）；**题库已固定，平时不要重跑**。`build-master.mjs` 要求：24–26 给定、硬步骤（进阶+XY链）≥4、非单步 5–8 步、至少 3 种不同进阶技巧；`build-supreme.mjs` 要求：23–25 给定、硬步骤≥5、非单步 6–9 步、至少 4 种不同进阶技巧。2026-12-24 补货记录：因玩家反馈「大师段位太简单」，重跑 `build-hell.mjs`（8000 attempts）生成 2 道新地狱题，追加为 Nx33（地狱④）/ Nx34（地狱⑤）并补 `reference/Nx33.json`、`reference/Nx34.json`；原 Nx28–Nx30 保留，Nx33 已发、Nx34 备用；`hell-bank.json` 为本次新批原稿；`inferno-bank.json` 未变动（旧 2 题保留）。
+`build-bank.mjs` / `build-master.mjs` / `build-supreme.mjs` / `build-hell.mjs` / `build-inferno.mjs` 都是随机生成器（每次重跑会得到另一批题并覆盖各自输出文件）；**题库已固定，平时不要重跑**。`build-master.mjs` 要求：24–26 给定、硬步骤（进阶+XY链）≥4、非单步 5–8 步、至少 3 种不同进阶技巧；`build-supreme.mjs` 要求：23–25 给定、硬步骤≥5、非单步 6–9 步、至少 4 种不同进阶技巧。2026-12-24 补货记录（第一批）：因玩家反馈「大师段位太简单」，重跑 `build-hell.mjs`（8000 attempts）生成 2 道新地狱题，追加为 Nx33（地狱④）/ Nx34（地狱⑤）并补 `reference/Nx33.json`、`reference/Nx34.json`；原 Nx28–Nx30 保留，Nx33 已发、Nx34 备用。2026-12-24 补货记录（第二批）：玩家完成 Nx33/Nx34 后再次重跑 `build-hell.mjs`（9000 attempts 上限 / 150s；3122 attempts 接受 1 道）生成 1 道新地狱题，追加为 Nx35（地狱⑥）并补 `reference/Nx35.json`，已发；`hell-bank.json` 已覆盖为本次新批原稿（上一批 Nx33/Nx34 原稿见 git 历史）；`inferno-bank.json` 未变动（旧 2 题保留）。
 
-`master-bank.json` / `supreme-bank.json` / `hell-bank.json` / `inferno-bank.json` 是生成原稿，合并入 `classic-bank.json` 时按难度重排为 Nx18–Nx22（大师⑥–⑩）、Nx23–Nx27（宗师①–⑤）、Nx28–Nx30（地狱①–③）、Nx31–Nx32（炼狱①–②）；`master-bank.batch1.json` 是第一批大师题（已并入 Nx13–Nx17）的存档。**补货规则**：当未出的硬题（大师+宗师+地狱+炼狱）≤3 道时，重跑对应生成器并把新题追加进 `classic-bank.json`、补 `reference/NxNN.json`。脚本会：
+**奇趣（2026-12-25，Nx36–Nx45）**：用户反馈「太简单 / 一个双色染色就解决了 / 别加无聊的，要技巧丰富」后，按「有看头 + 技巧丰富 + 不靠试数」专门做的一批：与 `build-hell.mjs` 同口径的随机 carve + simple-first 规范求解扫描，两轮共约 10 万次随机尝试——初扫 40,000 次（24 给定 seeds 101–104 ×5000 + 23 给定 seeds 201–204 ×5000）→ 943 条候选池；二轮补扫约 6 万次（hunter-rich：23/24 给定 8k attempts 分片 + 5,000 次 22 给定探测；hunter-rare：稀有钩子定向探针）→ 合并去重约 2,700 条已评分候选、104 条独立验证。再人工精选 10 条：**每题一个不同主看家技巧**（基础染色、XY链、X链、剑鱼、带鳍剑鱼、唯一矩形 II、BUG+1、显性四数组、摩天楼、带鳍水母，10 个各不相同；7 条来自初扫、3 条来自二轮：④ Nx39 八步全明星剑鱼、⑥ Nx41 富 UR2、⑨ Nx44 22 给定翼与鱼），整条规范路径 22–24 给定、6–14 步非单步、5–10 步硬技巧、4–8 类硬技巧、每种硬技巧 ≤2 次、≤1 条 XY 链（7 题 0 条）、区块排除 0–3 步、无强制链/试数；**Nx44 是 22 给定（全库最少给定）**，二轮 22 给定探测（168 carved / 143 solved）里唯一达标的硬题。固定 10 条存于 `puzzles/jiqi-bank.json` 与 `build-jiqi.mjs` 的 `CURATED`（`--finalize` 只从固定 `givensKey` 重算，不重新随机）；`--hunt` 可继续探索新候选池供以后补货；`--verify` 独立复核唯一解/逐步 replay/web-reference 同步，`--verify --all` 额外复核全题库 45 题路径不漂移。10 题均已上 GitHub Pages 并记入 `served`（DSH 聊天「下一题」不会重复发同一题）。**稀有钩子结论**：规范 simple-first 路径里未找到纯水母 / 隐性四数组 / 隐性数组 / 通用唯一矩形（起重机被 X 链优先级结构性抢占、隐性数组与通用 UR 被更高优先级检测器覆盖）；**唯一矩形 I 检测器原有反转 bug**（删第四格额外候选 = 删真解数字，2026-12-25 发现并修正；回归 + 全库路径复核见 `test/techniques.test.mjs` 与 `--verify --all`），本批未使用 UR1（保留显性四数组与 UR2）。
+
+`master-bank.json` / `supreme-bank.json` / `hell-bank.json` / `inferno-bank.json` 是生成原稿，合并入 `classic-bank.json` 时按难度重排为 Nx18–Nx22（大师⑥–⑩）、Nx23–Nx27（宗师①–⑤）、Nx28–Nx30（地狱①–③）、Nx31–Nx32（炼狱①–②）；`master-bank.batch1.json` 是第一批大师题（已并入 Nx13–Nx17）的存档；`jiqi-bank.json` 是奇趣 10 题的精选原稿（与 `classic-bank.json` 中 Nx36–Nx45 逐字段一致，`--verify` 核对）。**补货规则**：当未出的硬题（大师+宗师+地狱+炼狱）≤3 道时，重跑对应生成器并把新题追加进 `classic-bank.json`、补 `reference/NxNN.json`。脚本会：
 - 随机终盘 → 挖到 26–30 个给定，逐格检查唯一解；
 - 用 `lib/techniques.mjs` 的逻辑路径求解并分级；
 - 过滤掉纯单步题、逻辑解不动的题、步骤过多的题；尽量让每道进阶题的主要技巧/签名不重复；

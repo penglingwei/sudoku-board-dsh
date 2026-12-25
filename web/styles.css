@@ -142,11 +142,13 @@ body[data-ds-dark-theme] .brand-mark {
 .level-tone-zongshi { --lv: #0b4fbd; --lv-soft: #e8f1ff; --lv-ink: #0b4a9e; }
 .level-tone-diyu { --lv: #b45309; --lv-soft: #fff4e5; --lv-ink: #8a3d00; }
 .level-tone-lianyu { --lv: #b42318; --lv-soft: #fdeceb; --lv-ink: #9b1c13; }
+.level-tone-qiqi { --lv: #0f766e; --lv-soft: #e6faf6; --lv-ink: #0f5f58; }
 .level-tone-custom { --lv: #6d28d9; --lv-soft: #f1ecff; --lv-ink: #5b21b6; }
 .level-tone-other { --lv: #0b4fbd; --lv-soft: #e8f1ff; --lv-ink: #0b4a9e; }
 body[data-ds-dark-theme] .level-tone-zongshi { --lv: #7cb0ff; --lv-soft: #16263e; --lv-ink: #b7d2ff; }
 body[data-ds-dark-theme] .level-tone-diyu { --lv: #fbbf24; --lv-soft: #2a2113; --lv-ink: #fcd34d; }
 body[data-ds-dark-theme] .level-tone-lianyu { --lv: #f87171; --lv-soft: #2b1717; --lv-ink: #fca5a5; }
+body[data-ds-dark-theme] .level-tone-qiqi { --lv: #5eead4; --lv-soft: #122a29; --lv-ink: #99f6e4; }
 body[data-ds-dark-theme] .level-tone-custom { --lv: #c4b5fd; --lv-soft: #231d38; --lv-ink: #ddd6fe; }
 body[data-ds-dark-theme] .level-tone-other { --lv: #7cb0ff; --lv-soft: #16263e; --lv-ink: #b7d2ff; }
 
