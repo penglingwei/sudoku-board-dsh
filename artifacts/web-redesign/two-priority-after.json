@@ -1,6 +1,6 @@
 {
   "mode": "after",
-  "url": "http://127.0.0.1:8801/",
+  "url": "https://penglingwei.github.io/sudoku-board-dsh/",
   "s0": {
     "boxes": [
       "r1c2:1:navy-yellow",
