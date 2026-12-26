@@ -1,40 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独 · Sudoku Board">
   <!--
-    数独 · Sudoku Board app icon — "朱砂九宫 / Vermilion Seal" (2026-12-26).
-    Deep ink-navy squircle + cream Songti "数" over a faint 3×3 grid + a tilted
-    vermilion seal carrying a 3×3 dot lattice (九宫). Canonical raster exports live
-    next to this file: apple-touch-icon.png (180), icon-192/512, icon-maskable-512.
-    The "数" glyph uses Songti SC (macOS/iOS) with serif fallbacks; the PNG exports
-    are the source of truth for the home-screen icon.
+    数独 · Sudoku Board app icon — "米白墨绿 · 数独竖排" (2026-12-26 late, v2).
+    User 21:04: 「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行」
+    → replaces the 朱砂九宫 / Vermilion Seal design (dark navy + 宋体「数」 + red seal).
+    Reference: the App Store 「数独」 apps with a warm cream + forest-green wordmark
+    (e.g. 数独 – 经典乐趣: cream #FBF7E6 + olive-green bold 数独 + SUDOKU). Here the two
+    characters 「数」「独」 are stacked VERTICALLY, the SAME size, centred, in the same
+    cream/forest-green palette — bold rounded sans (PingFang SC Semibold + stroke) so it
+    stays readable at 60px on the home screen. No seal, no grid clutter.
+    Canonical raster exports live next to this file: apple-touch-icon-*-v3.png (180/167/152/120),
+    icon-192/512, icon-maskable-512. PNG exports are the source of truth for the home-screen icon.
   -->
   <defs>
-    <radialGradient id="icon-bg" cx="26%" cy="14%" r="112%">
-      <stop offset="0" stop-color="#24477F"/>
-      <stop offset=".52" stop-color="#12274D"/>
-      <stop offset="1" stop-color="#071224"/>
-    </radialGradient>
-    <linearGradient id="icon-seal" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF855C"/>
-      <stop offset=".52" stop-color="#F25432"/>
-      <stop offset="1" stop-color="#D6351C"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF4"/>
+      <stop offset="1" stop-color="#F6EFD9"/>
     </linearGradient>
-    <filter id="icon-glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="60"/>
-    </filter>
+    <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4E6B2E"/>
+      <stop offset="1" stop-color="#3A5322"/>
+    </linearGradient>
   </defs>
-  <rect width="1024" height="1024" fill="url(#icon-bg)"/>
-  <ellipse cx="480" cy="470" rx="360" ry="330" fill="#4C8DFF" opacity=".16" filter="url(#icon-glow)"/>
-  <g stroke="#F8F0E0" stroke-width="13" stroke-linecap="round" opacity=".22">
-    <path d="M176 400H848M176 624H848M400 176V848M624 176V848"/>
-  </g>
-  <rect x="148" y="148" width="728" height="728" rx="74" fill="none" stroke="#F8F0E0" stroke-width="13" opacity=".34"/>
-  <text x="500" y="664" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif" font-weight="900" font-size="510" fill="#FFF7EA">数</text>
-  <g transform="rotate(-7 790 790)">
-    <rect x="732" y="732" width="112" height="112" rx="27" fill="url(#icon-seal)"/>
-    <g fill="#FFF7EA">
-      <circle cx="762" cy="762" r="9.2"/><circle cx="788" cy="762" r="9.2"/><circle cx="814" cy="762" r="9.2"/>
-      <circle cx="762" cy="788" r="9.2"/><circle cx="788" cy="788" r="9.2"/><circle cx="814" cy="788" r="9.2"/>
-      <circle cx="762" cy="814" r="9.2"/><circle cx="788" cy="814" r="9.2"/><circle cx="814" cy="814" r="9.2"/>
-    </g>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif" font-weight="600" fill="url(#fg)" stroke="url(#fg)" stroke-width="12" stroke-linejoin="round" paint-order="stroke fill">
+    <text x="512" y="292" dominant-baseline="central" font-size="404">数</text>
+    <text x="512" y="736" dominant-baseline="central" font-size="404">独</text>
   </g>
 </svg>

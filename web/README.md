@@ -85,7 +85,16 @@
 - **实测（390×844 / 768×1024 / 820×1180 / 1024×768 / 1180×820）**：390：盘面 112–478、工具栏 488–805（首屏 844 内可完成选格→数字→撤销）；768：盘面 62–736、工具栏 746–1007（首屏 1024 内；时间轴 1015–1079 在下方滚动）；820：工具栏 828–1089（<1180）；1024/1180 并排布局工具栏/时间轴全部在视口内；全部无横向溢出。**Before/After 截图**：`artifacts/touch-stylus/`（Before：`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`；After：`after-768x1024-firstscreen.png`、`after-390x844-firstscreen.png`、`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png` 等）。
 - **未做（Phase 1/2）**：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、可配置项、触觉/动效、真机矩阵。真机（iPad + Apple Pencil / Android 平板）未实测——模拟仅用于定位；完整调研与真机清单见 `docs/touch-stylus-interaction.md` 与 issue #12。
 
-## App 图标（2026-12-26「朱砂九宫 / Vermilion Seal」）
+## App 图标（2026-12-26；**当前 = v2「米白墨绿 · 数独竖排」**，晚 21:04 替换 v1「朱砂九宫」）
+
+> **当前生效 = v2**（2026-12-26 晚 21:04 之后）。用户 21:04：「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行。」→ 参考 App Store「数独」类应用（如「数独 – 经典乐趣」的米白底 + 墨绿粗体字），把 **「数」「独」两个字上下竖排、同字号** 放在米白底（`#FFFDF4 → #F6EFD9`）上、墨绿渐变（`#4E6B2E → #3A5322`，PingFang SC Semibold + 描边加粗），去掉朱砂印/九宫格/宋体单字；60px 主屏仍清晰。favicon 改为同色系圆角米白瓦片 + 墨绿「数」（单字 16px 可读）；maskable 为同设计 0.80 安全区；DSH 插件 `icon.svg` 保持原 36px 蓝色数独块（插件内用，非主屏图标）。
+> - **文件**：`web/icons/icon.svg`（v2 母版）、`icon-maskable.svg`、`favicon.svg`、`apple-touch-icon-{180,167,152,120}-v3.png`（**新 `-v3` 文件名再破 iOS 主屏图标缓存**；旧 `-180/167/152/120.png` 已删）、legacy `apple-touch-icon.png`（= 新 180）、`icon-192/512.png`、`icon-maskable-512.png`、`favicon-16/32.png`；站点根 `dist/apple-touch-icon.png`（= 新 180）。`index.html` 四个 apple-touch-icon 指向 `-v3`、favicon/manifest `?v=3`；`site.webmanifest` 图标 `?v=3`；`build.mjs` 自检同步。
+> - **重生成**：`node web/scripts/render-icons.mjs`（Chrome + sips；`artifacts/icon/icon-1024.png`、`icon-maskable-1024.png`、`favicon-1024.png` 一并更新）。
+> - **验证**：本地/线上 `apple-touch-icon-{180,167,152,120}-v3.png` 200 且尺寸 180/167/152/120；根 `apple-touch-icon.png` 180；manifest 0 errors（`?v=3`）；`index.html` 4 个 apple-touch-icon + `?v=3` favicon/manifest。
+> - **Before/After 证据**：`artifacts/icon/icon-v2-before-after.png`（旧朱砂九宫 vs 新竖排数独：230px 大图、主屏 76px、180/120/60、favicon 16/32）；`icon-v1-1024.png`（旧母版存档）、`icon-v2-1024.png`（= `icon-1024.png` 新母版）。
+> - **用户侧**：删旧主屏图标 → 重新「添加到主屏幕」（新 `-v3` URL 会取新图；旧快捷方式不删不会刷新）。
+
+### v1（2026-12-26 下午）「朱砂九宫 / Vermilion Seal」— 已被 v2 替换
 
 用户 2026-12-26 15:27：「我添加到桌面，图标一般般，能给我设计一款好一点的图标吗」「有点特色与设计感」。原站点只有一枚内联 data-URI favicon（通用蓝底九宫格），**没有 `apple-touch-icon`、没有 manifest**——添加到主屏时 iOS 只能回退到截图/通用图标。现改为新设计的「朱砂九宫」图标：
 
