@@ -1,0 +1,1304 @@
+#!/usr/bin/env node
+/**
+ * 工具操作「闭环检测」(closed-loop checks) for the web Sudoku app.
+ *
+ * Each loop drives the REAL page with real mouse/keyboard input, then checks the whole
+ * chain a user relies on:
+ *
+ *   操作 (click / key) → 界面可见结果 (DOM: values / candidates / fills / links / cand boxes /
+ *   nets / ALS / highlight / selection / timeline) → 状态导出 JSON (导出状态) →
+ *   记录导出 JSON (导出记录: snapshot + timeline) → 撤销 (Z / 撤销 option) →
+ *   回看/前进 (timeline blocks) → 刷新 (draft / localStorage) → 重做 (two-step reset) → 导出/导入.
+ *
+ * Usage:
+ *   node web/scripts/tool-loop-check.mjs                 # serve web/dist locally + headless Chrome
+ *   node web/scripts/tool-loop-check.mjs --url <base>    # run against an already deployed page
+ *   node web/scripts/tool-loop-check.mjs --only fill     # only loops whose name includes "fill"
+ *   node web/scripts/tool-loop-check.mjs --json          # machine-readable report
+ *   node web/scripts/tool-loop-check.mjs --out /tmp/tool-loop.json
+ *
+ * Needs: Node >= 22 (global WebSocket + fetch), Chrome/Chromium (CHROME_PATH or auto-detected),
+ * built web/dist (`cd web && npm run build`). No npm dependencies.
+ *
+ * Exit code: 0 = all loops passed; 1 = at least one check failed; 2 = harness/setup error.
+ */
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { dirname, extname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import net from 'node:net'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const WEB = resolve(HERE, '..')
+const DIST = join(WEB, 'dist')
+const argv = process.argv.slice(2)
+const flag = (name, def = '') => { const i = argv.indexOf('--' + name); return i >= 0 ? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : 'true') : def }
+const has = (name) => argv.includes('--' + name)
+const URL_ARG = flag('url', '')
+const ONLY = flag('only', '')
+const OUT = flag('out', '')
+const JSON_OUT = has('json')
+const VERBOSE = has('verbose')
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/* ------------------------------------------------------------------ Chrome + static server */
+
+function findChrome() {
+  const cands = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean)
+  for (const c of cands) if (existsSync(c)) return c
+  try {
+    const base = join(homedir(), '.cache', 'ms-playwright')
+    for (const d of readdirSync(base)) {
+      if (!/^chromium/.test(d)) continue
+      for (const rel of ['chrome-headless-shell', 'chrome-linux/chrome', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium']) {
+        const p = join(base, d, rel)
+        if (existsSync(p)) return p
+      }
+    }
+  } catch { /* ignore */ }
+  return null
+}
+
+function freePort() {
+  return new Promise((res, rej) => {
+    const s = net.createServer()
+    s.once('error', rej)
+    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)) })
+  })
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+}
+
+async function startStaticServer() {
+  if (!existsSync(join(DIST, 'index.html'))) throw new Error('web/dist/index.html not found — run `cd web && npm run build` first')
+  const server = createServer((req, res) => {
+    try {
+      const u = new URL(req.url, 'http://x')
+      let p = decodeURIComponent(u.pathname)
+      if (p.endsWith('/')) p += 'index.html'
+      const file = join(DIST, p)
+      if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return }
+      res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
+      res.end(readFileSync(file))
+    } catch { res.writeHead(500); res.end('error') }
+  })
+  const port = await freePort()
+  await new Promise((r) => server.listen(port, '127.0.0.1', r))
+  return { server, base: 'http://127.0.0.1:' + port + '/' }
+}
+
+async function launchChrome() {
+  const chrome = findChrome()
+  if (!chrome) throw new Error('No Chrome/Chromium found — set CHROME_PATH')
+  const port = await freePort()
+  const profile = mkdtempSync(join(tmpdir(), 'sudoku-loop-chrome-'))
+  const args = [
+    '--headless', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    '--no-sandbox', '--disable-dev-shm-usage',
+    '--disable-background-networking', '--disable-sync', '--mute-audio',
+    '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--window-size=1280,900', 'about:blank',
+  ]
+  const child = spawn(chrome, args, { stdio: 'ignore' })
+  const deadline = Date.now() + 20000
+  let target = null
+  while (Date.now() < deadline) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+      target = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)
+      if (target) break
+    } catch { /* not up yet */ }
+    await sleep(150)
+  }
+  if (!target) { try { child.kill('SIGKILL') } catch { /* ignore */ } throw new Error('Chrome did not expose a page target') }
+  return { child, port, profile, target }
+}
+
+/* ------------------------------------------------------------------ CDP client */
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws
+    this.nextId = 1
+    this.pending = new Map()
+    this.exceptions = []
+    this.consoleErrors = []
+    ws.addEventListener('message', (ev) => {
+      let msg
+      try { msg = JSON.parse(ev.data) } catch { return }
+      if (msg.id) {
+        const p = this.pending.get(msg.id)
+        if (!p) return
+        this.pending.delete(msg.id)
+        if (msg.error) p.reject(new Error(msg.error.message || JSON.stringify(msg.error)))
+        else p.resolve(msg.result)
+        return
+      }
+      if (msg.method === 'Runtime.exceptionThrown') this.exceptions.push(msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'exception')
+      if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') this.consoleErrors.push((msg.params.args || []).map((a) => a.value || a.description || '').join(' '))
+    })
+  }
+  send(method, params = {}) {
+    const id = this.nextId++
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      this.ws.send(JSON.stringify({ id, method, params }))
+    })
+  }
+}
+
+/* ------------------------------------------------------------------ page driver */
+
+class Page {
+  constructor(cdp, base) {
+    this.cdp = cdp
+    this.base = base
+    this.nav = 0
+  }
+  async eval(expression, { awaitPromise = true } = {}) {
+    const r = await this.cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise, userGesture: true })
+    if (r.exceptionDetails) throw new Error('page eval failed: ' + (r.exceptionDetails.exception?.description || r.exceptionDetails.text || 'unknown'))
+    return r.result?.value
+  }
+  async waitFor(expression, timeout = 12000, label = '') {
+    const deadline = Date.now() + timeout
+    while (Date.now() < deadline) {
+      try { if (await this.eval(expression)) return true } catch { /* keep polling */ }
+      await sleep(80)
+    }
+    throw new Error('waitFor timeout' + (label ? ': ' + label : '') + ' — ' + String(expression).slice(0, 100))
+  }
+  async waitBoard() {
+    await this.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 15000, 'board mounted')
+    await this.waitFor(`!document.querySelector('[data-web-state-modal],[data-web-export-modal],[data-web-import-modal],[data-web-picker-modal]')`, 4000, 'no modal')
+    await sleep(180)
+  }
+  async navigate(url) {
+    await this.cdp.send('Page.navigate', { url: url + (url.includes('?') ? '&' : '?') + 'loop=' + (++this.nav) })
+    await this.waitBoard()
+  }
+  async fresh() {
+    await this.eval(`(() => { try { localStorage.clear() } catch (e) {} return true })()`)
+    await this.navigate(this.base)
+  }
+  async reload() {
+    await this.cdp.send('Page.reload', { ignoreCache: true })
+    await sleep(120)
+    await this.waitBoard()
+    await sleep(180)
+  }
+  /** Click at the center of a selector (real mouse events). Returns false when missing/disabled. */
+  async click(sel, { modifiers = 0, at = 'center', root = null, js = false, allowDisabled = false } = {}) {
+    const info = await this.eval(`(() => {
+      const root = ${root ? 'document.querySelector(' + JSON.stringify(root) + ')' : 'null'} || document;
+      const el = root.querySelector(${JSON.stringify(sel)});
+      if (!el) return { missing: true };
+      const disabled = !!el.disabled || el.getAttribute('aria-disabled') === 'true';
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      const r = el.getBoundingClientRect();
+      return { disabled, x: r.left, y: r.top, w: r.width, h: r.height };
+    })()`)
+    if (!info || info.missing) throw new Error('click: missing ' + sel)
+    if (info.disabled && !allowDisabled) return false
+    if (info.w <= 0 || info.h <= 0) throw new Error('click: zero-size ' + sel)
+    if (js) {
+      await this.eval(`(() => { const root = ${root ? 'document.querySelector(' + JSON.stringify(root) + ')' : 'null'} || document; const el = root.querySelector(${JSON.stringify(sel)}); el.click(); return true })()`)
+      await sleep(110)
+      return true
+    }
+    let x = info.x + info.w / 2
+    let y = info.y + info.h / 2
+    if (at === 'corner') { x = info.x + 3; y = info.y + 3 }
+    await sleep(40)
+    if (process.env.LOOP_DEBUG) {
+      const hit = await this.eval(`(() => { const el = document.elementFromPoint(${x}, ${y}); if (!el) return 'none'; return el.tagName + ' ' + [...el.attributes].map((a) => a.name + '=' + a.value).slice(0, 4).join(' ') })()`)
+      console.error('[click]', sel, JSON.stringify({ x: Math.round(x), y: Math.round(y), hit }))
+    }
+    const base = { x, y, button: 'left', buttons: 1, clickCount: 1, modifiers }
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', modifiers })
+    await this.cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mousePressed' }, base))
+    await sleep(25)
+    await this.cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mouseReleased' }, base, { buttons: 0 }))
+    await sleep(110)
+    return true
+  }
+  /** Click a board cell. Top-left corner avoids candidate hit targets / value glyphs. */
+  async cell(cell, opts = {}) {
+    const hasValue = await this.eval(`!!document.querySelector('figure [data-sb-value="${cell}"]')`)
+    return this.click(`[data-cell="${cell}"]`, Object.assign({ at: hasValue ? 'center' : 'corner' }, opts))
+  }
+  async cand(cell, digit, opts = {}) {
+    return this.click(`[data-sb-candidate-hit="${cell}:${digit}"]`, opts)
+  }
+  async tab(tool) {
+    const ok = await this.click(`[data-sb-tool="${tool}"]`)
+    if (!ok) throw new Error('tab failed: ' + tool)
+    await sleep(90)
+  }
+  async opt(key) { return this.click(`[data-sb-option="${key}"]`) }
+  async quick(name) {
+    const map = {
+      undo: '[data-sb-undo]', bilocal: '[data-sb-bilocal-toggle]', auto1: '[data-sb-autosingle-toggle]',
+      multi: '[data-sb-multi-toggle]', reset: '[data-sb-reset]',
+    }
+    const ok = await this.click(map[name] || name)
+    if (!ok) throw new Error('quick button disabled/missing: ' + name)
+    await sleep(120)
+    return ok
+  }
+  async key(k) {
+    const code = /^[0-9]$/.test(k) ? 'Digit' + k : (k === 'Escape' || k === 'Backspace' || k === 'Enter' ? k : /^[a-z]$/i.test(k) ? 'Key' + k.toUpperCase() : k)
+    await this.eval(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, code: ${JSON.stringify(code)}, bubbles: true, cancelable: true })); return true })()`)
+    await sleep(120)
+  }
+  async escape() { await this.key('Escape') }
+  async closeModal() {
+    await this.eval(`(() => { const m = document.querySelector('[data-web-state-modal],[data-web-export-modal],[data-web-import-modal],[data-web-picker-modal]'); if (!m) return false; const b = [...m.querySelectorAll('button')].find((x) => /关闭|取消/.test(x.textContent || '')); if (b) { b.click(); return true } return false })()`)
+    await sleep(160)
+  }
+
+  /** Visible board / toolbar / timeline snapshot (DOM truth). */
+  async dom() {
+    return this.eval(`(() => {
+      const f = document.querySelector('figure');
+      if (!f) return null;
+      const svg = f.querySelector('svg[data-sb-svg]');
+      const q = (s, r = svg) => [...r.querySelectorAll(s)];
+      const attr = (el, n) => (el ? el.getAttribute(n) : null);
+      const values = {};
+      q('text[data-sb-value]').forEach((e) => { values[attr(e, 'data-sb-value')] = Number(e.textContent.trim()) });
+      const givens = q('text[data-sb-value][data-sb-given]').map((e) => attr(e, 'data-sb-value'));
+      const candidates = q('[data-sb-candidate]').map((e) => attr(e, 'data-sb-candidate'));
+      const fills = {};
+      q('rect[data-cell]').forEach((e) => { fills[attr(e, 'data-cell')] = attr(e, 'fill') });
+      const hl = {
+        values: q('[data-sb-highlight="value"]').map((e) => attr(e, 'data-sb-highlight-cell') + ':' + attr(e, 'data-sb-highlight-digit')),
+        candidates: q('[data-sb-highlight="candidate"]').map((e) => attr(e, 'data-sb-highlight-cell') + ':' + attr(e, 'data-sb-highlight-digit')),
+        rings: q('[data-sb-highlight-ring]').length,
+        xy: [...new Set(q('[data-sb-highlight-xy]').map((e) => attr(e, 'data-sb-highlight-cell') || '').filter(Boolean))],
+      };
+      const sel = q('[data-sb-selection-cell]').map((e) => attr(e, 'data-sb-selection-cell'));
+      const pressed = q('[data-sb-option][aria-pressed="true"]', f).map((e) => attr(e, 'data-sb-option'));
+      const disabled = q('[data-sb-option]', f).filter((e) => e.disabled).map((e) => attr(e, 'data-sb-option'));
+      const activeTab = attr(f.querySelector('[data-sb-tool][aria-pressed="true"]'), 'data-sb-tool') || '';
+      const pressedOf = (s) => { const e = f.querySelector(s); return e ? e.getAttribute('aria-pressed') === 'true' : null };
+      const hist = f.querySelector('[data-sb-history]');
+      const blocks = q('[data-sb-history-block]', f).map((e) => ({
+        first: Number(attr(e, 'data-sb-history-block')), label: attr(e, 'data-sb-history-label'), kind: attr(e, 'data-sb-history-kind'),
+        future: attr(e, 'data-sb-history-future') === 'true', current: attr(e, 'data-sb-history-current') === 'true',
+        count: Number(attr(e, 'data-sb-history-block-count') || 1),
+      }));
+      return {
+        values, givens, candidates, fills, hl,
+        selection: sel, multi: pressedOf('[data-sb-multi-toggle]'), bilocal: pressedOf('[data-sb-bilocal-toggle]'), auto1: pressedOf('[data-sb-autosingle-toggle]'),
+        undoDisabled: attr(f.querySelector('[data-sb-undo]'), 'data-sb-undo-disabled') === 'true',
+        resetDisabled: !!f.querySelector('[data-sb-reset]') && f.querySelector('[data-sb-reset]').disabled,
+        activeTab, pressed, disabled,
+        selectedText: (f.querySelector('[data-sb-selected]') || {}).textContent || '',
+        note: (f.querySelector('[data-sb-toolbar-note]') || {}).textContent || '',
+        edited: !!f.querySelector('[data-sb-edited]'),
+        history: hist ? {
+          count: Number(attr(hist, 'data-sb-history-count')), steps: Number(attr(hist, 'data-sb-history-steps')),
+          current: Number(attr(hist, 'data-sb-history-current')), futureCount: Number(attr(hist, 'data-sb-history-future-count')),
+          older: !!f.querySelector('[data-sb-history-older]'), expanded: attr(hist, 'data-sb-history-expanded') === 'true', blocks,
+        } : null,
+        links: q('[data-sb-link]').map((e) => ({ kind: attr(e, 'data-sb-link-kind'), from: attr(e, 'data-sb-link-from'), to: attr(e, 'data-sb-link-to'), shape: attr(e, 'data-sb-link-shape') })),
+        linkSource: !!f.querySelector('[data-sb-link-source]'),
+        candBoxes: q('[data-sb-cand-box]').map((e) => ({ key: attr(e, 'data-sb-cand-box'), color: attr(e, 'data-sb-cand-box-color') })),
+        bilocalBoxes: q('[data-sb-bilocal-box]').map((e) => attr(e, 'data-sb-bilocal-box')),
+        twoNets: q('[data-sb-two-net]').map((e) => ({ net: attr(e, 'data-sb-two-net'), color: attr(e, 'data-sb-two-color') })),
+        twoPairPressed: q('[data-sb-two-preset][aria-pressed="true"]').map((e) => attr(e, 'data-sb-two-preset')),
+        als: {
+          notation: q('[data-sb-als-notation]').length,
+          groups: [...new Set(q('[data-sb-als-group]').map((e) => attr(e, 'data-sb-als-group')))],
+          legendRows: q('[data-sb-als-legend-row]', f).length,
+          targets: [...new Set(q('[data-sb-als-target]').map((e) => attr(e, 'data-sb-als-target')))],
+          hidden: !!f.querySelector('[data-sb-als-hidden]'),
+        },
+        draftKeys: Object.keys(localStorage).filter((k) => k.startsWith('sudoku-board:edit')).sort(),
+        progress: (() => { try { return JSON.parse(localStorage.getItem('sudoku-board-web:progress:v1') || '{}') } catch { return {} } })(),
+      };
+    })()`)
+  }
+
+  _extract(text, kind) {
+    const tick = String.fromCharCode(96).repeat(3)
+    if (kind === 'state') {
+      const marker = tick + 'json'
+      const i = text.indexOf(marker)
+      if (i < 0) throw new Error('export state: no json fence')
+      const j = text.indexOf(tick, i + marker.length)
+      return JSON.parse(text.slice(i + marker.length, j).trim())
+    }
+    const marker = tick + 'sudoku-board-export'
+    const i = text.indexOf(marker)
+    if (i < 0) throw new Error('export record: no sudoku-board-export fence')
+    const j = text.indexOf(tick, i + marker.length)
+    return JSON.parse(text.slice(i + marker.length, j).trim())
+  }
+  /** 导出状态 → state JSON (values/candidates/colors/links/candColors/twoNets/als/stateId/view). */
+  async exportState() {
+    await this.click('[data-web-state-open]')
+    await this.waitFor(`!!document.querySelector('[data-web-state-text]') && document.querySelector('[data-web-state-text]').value.length > 50`, 5000, 'state export text')
+    const text = await this.eval(`document.querySelector('[data-web-state-text]').value`)
+    await this.closeModal()
+    const state = this._extract(text, 'state')
+    return { state, text }
+  }
+  /** 导出记录 → self-contained snapshot + history + timeline. */
+  async exportRecord() {
+    await this.click('[data-web-export-open]')
+    await this.waitFor(`!!document.querySelector('[data-web-export-text]') && document.querySelector('[data-web-export-text]').value.length > 50`, 5000, 'record export text')
+    const text = await this.eval(`document.querySelector('[data-web-export-text]').value`)
+    await this.closeModal()
+    const rec = this._extract(text, 'record')
+    return { rec, text }
+  }
+  async choosePuzzle(id) {
+    await this.click('[data-web-puzzle-picker]')
+    await this.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
+    await this.click(`[data-puzzle-id="${id}"]`)
+    await this.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
+    await this.waitBoard()
+    await sleep(250)
+  }
+  async resetPuzzle() {
+    await this.quick('reset')
+    await sleep(160)
+    await this.quick('reset')
+    await sleep(320)
+  }
+  async importPuzzle(gridText) {
+    await this.click('[data-web-import-open]')
+    await this.waitFor(`!!document.querySelector('[data-web-import-textarea]')`, 4000, 'import modal')
+    await this.eval(`(() => {
+      const ta = document.querySelector('[data-web-import-textarea]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      setter.call(ta, ${JSON.stringify(gridText)});
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`)
+    await sleep(220)
+    await this.click('[data-web-import-submit]')
+    await sleep(500)
+    await this.waitFor(`!document.querySelector('[data-web-import-modal]')`, 5000, 'import modal closed')
+    await this.waitBoard()
+    await sleep(250)
+  }
+}
+
+/* ------------------------------------------------------------------ check helpers */
+
+const S = {
+  cell: (r, c) => 'r' + r + 'c' + c,
+  candidatesOf: (st) => st.candidates || {},
+  candidateKeys: (st) => { const out = []; for (const [cell, digits] of Object.entries(st.candidates || {})) for (const d of digits || []) out.push(cell + ':' + d); return out.sort() },
+  valuesOf: (st) => st.values || {},
+  valuesText: (st) => String(st.valuesText || ''),
+  colorsOf: (st) => st.colors || {},
+  linksOf: (st) => Array.isArray(st.links) ? st.links : [],
+  candColorsOf: (st) => st.candColors || {},
+  whiteKeys: (st) => { const out = []; for (const [cell, map] of Object.entries(st.candColors || {})) for (const [d, c] of Object.entries(map || {})) if (c === 'white') out.push(cell + ':' + d); return out.sort() },
+  nonWhiteKeys: (st) => { const out = []; for (const [cell, map] of Object.entries(st.candColors || {})) for (const [d, c] of Object.entries(map || {})) if (c && c !== 'white') out.push(cell + ':' + d + '=' + c); return out.sort() },
+  peerCells: (cell) => {
+    const r = Number(cell[1]), c = Number(cell[3])
+    const out = new Set()
+    for (let i = 1; i <= 9; i += 1) { out.add('r' + r + 'c' + i); out.add('r' + i + 'c' + c) }
+    const br = Math.floor((r - 1) / 3) * 3 + 1, bc = Math.floor((c - 1) / 3) * 3 + 1
+    for (let rr = br; rr < br + 3; rr += 1) for (let cc = bc; cc < bc + 3; cc += 1) out.add('r' + rr + 'c' + cc)
+    out.delete(cell)
+    return out
+  },
+  /** Bi-local candidates: same digit in exactly two cells of a row / column / 3×3 box. */
+  biLocalKeys: (st) => {
+    const vals = S.valuesOf(st)
+    const cands = S.candidatesOf(st)
+    const keys = new Set()
+    const units = []
+    for (let r = 1; r <= 9; r += 1) units.push(Array.from({ length: 9 }, (_, i) => 'r' + r + 'c' + (i + 1)))
+    for (let c = 1; c <= 9; c += 1) units.push(Array.from({ length: 9 }, (_, i) => 'r' + (i + 1) + 'c' + c))
+    for (let br = 0; br < 3; br += 1) for (let bc = 0; bc < 3; bc += 1) {
+      const u = []
+      for (let r = br * 3 + 1; r <= br * 3 + 3; r += 1) for (let c = bc * 3 + 1; c <= bc * 3 + 3; c += 1) u.push('r' + r + 'c' + c)
+      units.push(u)
+    }
+    for (const u of units) for (let d = 1; d <= 9; d += 1) {
+      const hits = u.filter((cell) => !vals[cell] && Array.isArray(cands[cell]) && cands[cell].includes(d))
+      if (hits.length === 2) { keys.add(hits[0] + ':' + d); keys.add(hits[1] + ':' + d) }
+    }
+    return [...keys].sort()
+  },
+  legalDigits: (st, cell) => {
+    const vals = S.valuesOf(st)
+    const used = new Set()
+    for (const p of S.peerCells(cell)) if (vals[p] !== undefined) used.add(Number(vals[p]))
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !used.has(d))
+  },
+  sameMap: (a, b) => { const ka = Object.keys(a || {}).sort(), kb = Object.keys(b || {}).sort(); if (JSON.stringify(ka) !== JSON.stringify(kb)) return false; return ka.every((k) => String(a[k]) === String(b[k])) },
+  emptyCells: (st) => { const vals = S.valuesOf(st); const out = []; for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) { const k = S.cell(r, c); if (vals[k] === undefined) out.push(k) } return out },
+  /** Find a unit (row/col/box) where digit d has exactly 3 candidate cells → grouped {a,b} + single {c} covers the unit (grouped strong link). */
+  findGroupedTriple: (st) => {
+    const cands = S.candidatesOf(st)
+    const units = []
+    for (let r = 1; r <= 9; r += 1) units.push({ name: 'row' + r, cells: Array.from({ length: 9 }, (_, i) => 'r' + r + 'c' + (i + 1)) })
+    for (let c = 1; c <= 9; c += 1) units.push({ name: 'col' + c, cells: Array.from({ length: 9 }, (_, i) => 'r' + (i + 1) + 'c' + c) })
+    for (let b = 0; b < 9; b += 1) { const br = Math.floor(b / 3) * 3, bc = (b % 3) * 3; const cells = []; for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) cells.push('r' + (br + r + 1) + 'c' + (bc + c + 1)); units.push({ name: 'box' + (b + 1), cells }) }
+    for (const unit of units) for (let d = 1; d <= 9; d += 1) {
+      const hits = unit.cells.filter((k) => Array.isArray(cands[k]) && cands[k].includes(d))
+      if (hits.length === 3) return { a: hits[0], b: hits[1], c: hits[2], d, unit: unit.name }
+    }
+    return null
+  },
+  /** Find an ALS XY-Wing for the builder: A/B/C are 1-cell or 2-cell ALS groups (N cells, N+1 digits),
+   *  X = restricted common A–C, Y = B–C, Z = common A∩B with target cells seeing every Z occurrence in A & B. */
+  findAlsXyWing: (st) => {
+    const vals = S.valuesOf(st)
+    const cands = S.candidatesOf(st)
+    const empty = S.emptyCells(st)
+    const units = []
+    const seen = new Set()
+    for (const c of empty) {
+      const ds = (cands[c] || []).slice().sort((a, b) => a - b)
+      if (ds.length === 2) { units.push({ cells: [c], digits: ds }); seen.add(c) }
+    }
+    // 2-cell ALS: two empty cells in the same row / column / 3×3 box whose union has exactly 3 digits
+    const pairSeen = new Set()
+    for (const unit of [...Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => 'r' + (r + 1) + 'c' + (c + 1))), ...Array.from({ length: 9 }, (_, c) => Array.from({ length: 9 }, (_, r) => 'r' + (r + 1) + 'c' + (c + 1))), ...Array.from({ length: 9 }, (_, b) => { const br = Math.floor(b / 3) * 3, bc = (b % 3) * 3; const out = []; for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) out.push('r' + (br + r + 1) + 'c' + (bc + c + 1)); return out })]) {
+      const cells = unit.filter((k) => vals[k] === undefined && (cands[k] || []).length >= 2)
+      for (let i = 0; i < cells.length; i += 1) for (let j = i + 1; j < cells.length; j += 1) {
+        const a = cells[i], b = cells[j]
+        const pk = a < b ? a + '|' + b : b + '|' + a
+        if (pairSeen.has(pk)) continue
+        pairSeen.add(pk)
+        const ds = [...new Set([...(cands[a] || []), ...(cands[b] || [])])].sort((x, y) => x - y)
+        if (ds.length === 3) units.push({ cells: [a, b].sort(), digits: ds })
+      }
+    }
+    const peer = (a, b) => S.peerCells(a).has(b)
+    const occ = (u, d) => u.cells.filter((c) => (cands[c] || []).includes(d))
+    const restricted = (u1, u2, d) => { const a = occ(u1, d), b = occ(u2, d); return a.length > 0 && b.length > 0 && a.every((x) => b.every((y) => peer(x, y))) }
+    const disjoint = (u1, u2) => u1.cells.every((c) => !u2.cells.includes(c))
+    const hasZ = (cell, d) => Array.isArray(cands[cell]) && cands[cell].includes(d)
+    // singles first (smaller groups), then 2-cell groups
+    units.sort((a, b) => a.cells.length - b.cells.length || a.cells[0].localeCompare(b.cells[0]))
+    for (const C of units) {
+      const restrictedUnits = []
+      for (const d of C.digits) for (const U of units) {
+        if (U === C || !disjoint(U, C) || !U.digits.includes(d)) continue
+        if (restricted(U, C, d)) restrictedUnits.push({ U, d })
+      }
+      if (restrictedUnits.length < 2) continue
+      for (const a of restrictedUnits) for (const b of restrictedUnits) {
+        if (a.U === b.U || a.d === b.d || !disjoint(a.U, b.U)) continue
+        const A = a.U, B = b.U, X = a.d, Y = b.d
+        if (!A.digits.includes(X) || !B.digits.includes(Y) || !C.digits.includes(X) || !C.digits.includes(Y)) continue
+        const zAll = A.digits.filter((d) => B.digits.includes(d) && d !== X && d !== Y)
+        for (const Z of zAll) {
+          const occA = occ(A, Z), occB = occ(B, Z)
+          if (!occA.length || !occB.length) continue
+          const targets = empty.filter((k) => !A.cells.includes(k) && !B.cells.includes(k) && hasZ(k, Z) && occA.every((o) => peer(k, o)) && occB.every((o) => peer(k, o)))
+          if (targets.length) {
+            return {
+              groups: { A: { cells: A.cells, digits: A.digits.slice() }, B: { cells: B.cells, digits: B.digits.slice() }, C: { cells: C.cells, digits: C.digits.slice() } },
+              x: X, y: Y, z: Z, targets: targets.slice().sort(),
+            }
+          }
+        }
+      }
+    }
+    return null
+  },
+}
+
+/* ------------------------------------------------------------------ runner */
+
+const loops = []
+function loop(name, fn) { loops.push({ name, fn }) }
+function makeChecker() {
+  const checks = []
+  const errors = []
+  const check = (name, cond, detail) => {
+    const ok = Boolean(cond)
+    checks.push({ name, ok, detail: detail === undefined ? '' : String(detail) })
+    if (!ok) errors.push(name + (detail !== undefined ? ' — ' + String(detail) : ''))
+    return ok
+  }
+  return { check, checks, errors }
+}
+
+/* ================================================================== LOOPS */
+
+loop('fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  let d0 = await p.dom()
+  check('fresh: 24 givens only', Object.keys(d0.values).length === d0.givens.length && d0.candidates.length === 0 && d0.edited === false, JSON.stringify({ values: Object.keys(d0.values).length, givens: d0.givens.length, cands: d0.candidates.length }))
+  check('fresh: draft/progress empty', d0.draftKeys.length === 0 && Object.keys(d0.progress).length === 0, JSON.stringify({ draft: d0.draftKeys, progress: d0.progress }))
+
+  const cell = S.emptyCells(base)[0]
+  const d = S.legalDigits(base, cell)[0]
+  const peers = [...S.peerCells(cell)]
+  const peer = peers.find((q) => S.emptyCells(base).includes(q) && S.legalDigits(base, q).includes(d))
+  check('test setup: empty cell + peer + legal digit', !!cell && !!peer && !!d, JSON.stringify({ cell, peer, d }))
+
+  await p.tab('candidate')
+  await p.cell(cell); await p.opt('candidate:' + d)
+  await p.cell(peer); await p.opt('candidate:' + d)
+  const pre = (await p.exportState()).state
+  check('candidate setup: cell & peer both carry candidate d', (pre.candidates[cell] || []).includes(d) && (pre.candidates[peer] || []).includes(d), JSON.stringify({ cell: pre.candidates[cell], peer: pre.candidates[peer] }))
+
+  await p.tab('digit')
+  await p.cell(cell)
+  const clicked = await p.opt('digit:' + d)
+  check('digit option enabled for the selected empty cell', clicked === true)
+  await sleep(120)
+  const st = await p.dom()
+  const post = (await p.exportState()).state
+  check('DOM: filled value appears in the cell', st.values[cell] === d, JSON.stringify({ cell, value: st.values[cell] }))
+  check('DOM: filled cell is marked 新填 (not given)', await p.eval(`!!document.querySelector('[data-sb-value="${cell}"]:not([data-sb-given])')`))
+  check('DOM: peer candidate d auto-cleaned', !st.candidates.includes(peer + ':' + d), JSON.stringify(st.candidates.filter((x) => x.startsWith(peer + ':'))))
+  check('DOM: cell candidate d gone (cell filled)', !st.candidates.includes(cell + ':' + d))
+  check('export: values/valuesText include the fill', Number(post.values[cell]) === d && S.valuesText(post)[(Number(cell[1]) - 1) * 9 + (Number(cell[3]) - 1)] === String(d), JSON.stringify({ v: post.values[cell] }))
+  check('export: candidate auto-cleaned in peer & cell', !(post.candidates[peer] || []).includes(d) && !(post.candidates[cell] || []).includes(d), JSON.stringify({ peer: post.candidates[peer], cell: post.candidates[cell] }))
+  check('export: stateId changes after fill', post.stateId !== baseId, JSON.stringify({ baseId, post: post.stateId }))
+  const hist = await p.exportRecord()
+  const labels = hist.rec.timeline.entries.map((e) => e.label)
+  check('record: timeline has the 填 label', labels.some((l) => l === '填 ' + cell + '=' + d), JSON.stringify(labels))
+  check('record: snapshot matches export state', hist.rec.stateId === post.stateId && S.valuesText(hist.rec) === S.valuesText(post))
+  check('DOM: timeline block shows 填', st.history.blocks.some((b) => b.label === '填 ' + cell + '=' + d), JSON.stringify(st.history.blocks))
+
+  await p.quick('undo')
+  const afterUndo = await p.dom()
+  const undoState = (await p.exportState()).state
+  const undoRec = await p.exportRecord()
+  const undoLabels = undoRec.rec.timeline.entries.map((e) => e.label)
+  check('undo: value removed from DOM', afterUndo.values[cell] === undefined, JSON.stringify({ cell, value: afterUndo.values[cell] }))
+  check('undo: peer candidate d restored', afterUndo.candidates.includes(peer + ':' + d), JSON.stringify(afterUndo.candidates.filter((x) => x.startsWith(peer + ':'))))
+  check('undo: export state back to the pre-fill state (candidates restored)', undoState.stateId === pre.stateId && undoState.stateId !== post.stateId, JSON.stringify({ pre: pre.stateId, got: undoState.stateId }))
+  check('undo: recorded node 撤销：填 … in timeline', undoLabels.includes('撤销：填 ' + cell + '=' + d), JSON.stringify(undoLabels))
+  check('undo: button stays enabled (can walk further back)', afterUndo.undoDisabled === false, JSON.stringify({ undoDisabled: afterUndo.undoDisabled }))
+
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(140)
+  const redoState = (await p.exportState()).state
+  await p.reload()
+  const afterReload = await p.dom()
+  const reloadState = (await p.exportState()).state
+  check('refresh: fill persists in DOM', afterReload.values[cell] === d, JSON.stringify({ cell, value: afterReload.values[cell] }))
+  check('refresh: export stateId identical after reload', reloadState.stateId === redoState.stateId, JSON.stringify({ before: redoState.stateId, after: reloadState.stateId }))
+  check('refresh: timeline survives reload', afterReload.history.steps >= 3, JSON.stringify(afterReload.history))
+  check('refresh: progress map marks the puzzle 做过', !!afterReload.progress['Nx25'] && afterReload.progress['Nx25'].edited === true, JSON.stringify(afterReload.progress))
+
+  await p.resetPuzzle()
+  const resetDom = await p.dom()
+  const resetState = (await p.exportState()).state
+  check('重做: back to givens only, no candidates/edited', Object.keys(resetDom.values).length === resetDom.givens.length && resetDom.candidates.length === 0 && resetDom.edited === false, JSON.stringify({ v: Object.keys(resetDom.values).length, g: resetDom.givens.length, c: resetDom.candidates.length, edited: resetDom.edited }))
+  check('重做: stateId back to base; timeline reset to 开始', resetState.stateId === baseId && resetDom.history.steps === 0 && resetDom.history.blocks.length === 1 && resetDom.history.blocks[0].label === '开始', JSON.stringify({ stateId: resetState.stateId, hist: resetDom.history }))
+  check('重做: draft + progress cleared; reset disabled', resetDom.draftKeys.length === 0 && Object.keys(resetDom.progress).length === 0 && resetDom.resetDisabled === true, JSON.stringify({ draft: resetDom.draftKeys, progress: resetDom.progress, resetDisabled: resetDom.resetDisabled }))
+  await p.reload()
+  const afterResetReload = await p.dom()
+  check('重做 + refresh: stays at 题目最初 (not resurrected)', Object.keys(afterResetReload.values).length === afterResetReload.givens.length && afterResetReload.edited === false, JSON.stringify({ v: Object.keys(afterResetReload.values).length, edited: afterResetReload.edited }))
+})
+
+loop('candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const cell = S.emptyCells(base)[0]
+  const [d1, d2] = S.legalDigits(base, cell).slice(0, 2)
+  await p.tab('candidate')
+  await p.cell(cell)
+  await p.opt('candidate:' + d1); await p.opt('candidate:' + d2)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  check('candidate: DOM shows the two toggled candidates', st.candidates.includes(cell + ':' + d1) && st.candidates.includes(cell + ':' + d2), JSON.stringify(st.candidates))
+  check('candidate: export candidates[cell] sorted [d1,d2]', JSON.stringify(ex.candidates[cell]) === JSON.stringify([d1, d2].sort((a, b) => a - b)), JSON.stringify(ex.candidates[cell]))
+  check('candidate: stateId changes; history 候选 label recorded', ex.stateId !== base.stateId && st.history.blocks.some((b) => /候选/.test(b.label)), JSON.stringify(st.history.blocks.map((b) => b.label)))
+
+  await p.cell(cell)
+  await p.opt('candidate:' + d1)
+  st = await p.dom(); ex = (await p.exportState()).state
+  check('candidate toggle-off: only d2 remains', JSON.stringify(ex.candidates[cell]) === JSON.stringify([d2]), JSON.stringify(ex.candidates[cell]))
+
+  const fillAllClicked = await p.opt('candidate:fillAll')
+  await sleep(220)
+  st = await p.dom(); ex = (await p.exportState()).state
+  const fullCount = st.candidates.length
+  check('全标候选: enabled & fills many cells', fillAllClicked === true && fullCount > 30, JSON.stringify({ fullCount }))
+  check('全标候选: DOM candidates == export candidates', JSON.stringify(st.candidates.slice().sort()) === JSON.stringify(S.candidateKeys(ex)), JSON.stringify({ dom: fullCount, exp: S.candidateKeys(ex).length }))
+  check('全标候选: no candidate on filled/given cells', Object.keys(ex.candidates).every((k) => ex.values[k] === undefined), 'candidate on filled cell')
+  check('全标候选: history label 全标候选', st.history.blocks.some((b) => b.label === '全标候选'), JSON.stringify(st.history.blocks.map((b) => b.label)))
+
+  const delCell = Object.keys(ex.candidates).find((k) => (ex.candidates[k] || []).length >= 2)
+  const delDigits = ex.candidates[delCell].slice()
+  const present = delDigits[0]
+  const absent = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !delDigits.includes(d))
+  await p.cell(delCell)
+  const delOn = await p.opt('candidate:deleteOnly')
+  await sleep(120)
+  const afterDelOn = await p.dom()
+  check('只删: toggle enabled & pressed', delOn === true && afterDelOn.pressed.includes('candidate:deleteOnly'), JSON.stringify(afterDelOn.pressed))
+  await p.opt('candidate:' + absent)
+  await sleep(100)
+  const afterAbsent = (await p.exportState()).state
+  check('只删: clicking an absent digit adds nothing', !(afterAbsent.candidates[delCell] || []).includes(absent), JSON.stringify({ delCell, absent, got: afterAbsent.candidates[delCell] }))
+  await p.cell(delCell) // re-select: reading 导出状态 clears a plain single-cell selection
+  await p.opt('candidate:' + present)
+  await sleep(100)
+  const afterPresent = (await p.exportState()).state
+  check('只删: clicking a present digit removes it', !(afterPresent.candidates[delCell] || []).includes(present), JSON.stringify({ delCell, present, got: afterPresent.candidates[delCell] }))
+  await p.opt('candidate:deleteOnly')
+  await sleep(100)
+  const delOff = await p.dom()
+  check('只删: toggle off restores normal mode', !delOff.pressed.includes('candidate:deleteOnly'), JSON.stringify(delOff.pressed))
+
+  // 清空候选 with a selected cell clears only that cell's candidate marks (values/fills kept)
+  await p.cell(delCell)
+  await p.opt('candidate:clear'); await sleep(160)
+  st = await p.dom(); ex = (await p.exportState()).state
+  const otherCands = S.candidateKeys(ex).filter((k) => !k.startsWith(delCell + ':'))
+  check('清空候选 (所选格): delCell candidates gone, other cells kept', !(ex.candidates[delCell] || []).length && otherCands.length > 30, JSON.stringify({ delCell: ex.candidates[delCell], others: otherCands.length }))
+  check('清空候选: values unchanged', Object.keys(ex.values).length === Object.keys(base.values).length, 'values changed')
+  check('清空候选: history label 清空候选 r1c1', st.history.blocks.some((b) => b.label === '清空候选 ' + delCell), JSON.stringify(st.history.blocks.map((b) => b.label)))
+
+  await p.quick('undo')
+  const undoEx = (await p.exportState()).state
+  check('undo 清空候选: delCell candidates restored to pre-clear set (present digit already removed by 只删)', JSON.stringify(undoEx.candidates[delCell] || []) === JSON.stringify(delDigits.filter((x) => x !== present)), JSON.stringify({ want: delDigits.filter((x) => x !== present), got: undoEx.candidates[delCell] }))
+  check('undo 清空候选: recorded node 撤销：清空候选 …', (await p.exportRecord()).rec.timeline.entries.some((e) => e.label === '撤销：清空候选 ' + delCell), 'missing undo label')
+  await p.quick('undo'); await sleep(160) // walk one more step back: 只删 removal undone
+  const undo2 = (await p.exportState()).state
+  check('undo 只删: present digit restored (walk further back)', JSON.stringify(undo2.candidates[delCell] || []) === JSON.stringify(delDigits), JSON.stringify({ want: delDigits, got: undo2.candidates[delCell] }))
+
+  await p.cell(cell); await p.opt('candidate:' + d1); await sleep(160)
+  const beforeReload = (await p.exportState()).state
+  await p.reload()
+  const afterReload = (await p.exportState()).state
+  const domReload = await p.dom()
+  check('refresh: candidates persist', JSON.stringify(afterReload.candidates[cell] || []) === JSON.stringify(beforeReload.candidates[cell] || []) && domReload.candidates.length === S.candidateKeys(afterReload).length, JSON.stringify({ cell: afterReload.candidates[cell] }))
+  check('refresh: stateId identical', afterReload.stateId === beforeReload.stateId, JSON.stringify({ a: beforeReload.stateId, b: afterReload.stateId }))
+})
+
+loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭', async (p, { check }) => {
+  await p.fresh()
+  const easy = '530070000\n600195000\n098000060\n800060003\n400803001\n700020006\n060000280\n000419005\n000080079'
+  await p.importPuzzle(easy)
+  const d0 = await p.dom()
+  check('import easy puzzle: 30 givens loaded as 自定义题目', d0.givens.length === 30 && Object.keys(d0.values).length === 30, JSON.stringify({ givens: d0.givens.length, values: Object.keys(d0.values).length }))
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const pre = (await p.exportState()).state
+  const preFilled = Object.keys(pre.values).length
+  await p.quick('auto1')
+  await sleep(320)
+  const st = await p.dom(); const post = (await p.exportState()).state
+  const filledNow = Object.keys(post.values).length
+  check('自动1 ON: fills naked/hidden singles (fills grow)', filledNow > preFilled, JSON.stringify({ preFilled, filledNow }))
+  const expV = Object.fromEntries(Object.entries(post.values).map(([k, v]) => [k, Number(v)]))
+  const diffKeys = [...new Set([...Object.keys(st.values), ...Object.keys(expV)])].filter((k) => st.values[k] !== expV[k]).slice(0, 8)
+  check('自动1: DOM values == export values', S.sameMap(st.values, expV), JSON.stringify({ domN: Object.keys(st.values).length, expN: Object.keys(expV).length, diff: diffKeys.map((k) => [k, st.values[k], expV[k]]) }))
+  check('自动1: pressed state ON; auto batch node recorded', st.auto1 === true && st.history.blocks.some((b) => /自动1/.test(b.label)), JSON.stringify({ auto1: st.auto1, blocks: st.history.blocks.map((b) => b.label) }))
+  const autoRec = await p.exportRecord()
+  const autoEntry = autoRec.rec.timeline.entries.find((e) => /自动1/.test(e.label))
+  check('自动1: record timeline carries the batch label', !!autoEntry, JSON.stringify(autoRec.rec.timeline.entries.map((e) => e.label)))
+  await p.quick('undo')
+  const undoEx = (await p.exportState()).state
+  check('自动1 undo: fills back to pre-auto count', Object.keys(undoEx.values).length === preFilled, JSON.stringify({ got: Object.keys(undoEx.values).length, want: preFilled }))
+  check('自动1 undo: candidates restored & recorded 撤销：自动1', JSON.stringify(S.candidateKeys(undoEx)) === JSON.stringify(S.candidateKeys(pre)) && (await p.exportRecord()).rec.timeline.entries.some((e) => /撤销：自动1/.test(e.label)), 'candidates/undo label mismatch')
+
+  const cell = S.emptyCells(undoEx).find((k) => (undoEx.candidates[k] || []).length > 0)
+  const d = undoEx.candidates[cell][0]
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(380)
+  const mergedEx = (await p.exportState()).state
+  const mergedRec = await p.exportRecord()
+  const last = mergedRec.rec.timeline.entries[mergedRec.rec.timeline.entries.length - 1]
+  check('自动1 并入触发任务: node label 填 cell=d（自动1 …）', /^填 /.test(last.label) && /自动1/.test(last.label), JSON.stringify(last))
+  check('自动1 并入: auto1 filled more cells in the same node', Object.keys(mergedEx.values).length > Object.keys(undoEx.values).length + 1, JSON.stringify({ before: Object.keys(undoEx.values).length, after: Object.keys(mergedEx.values).length }))
+  await p.quick('undo')
+  const backEx = (await p.exportState()).state
+  check('自动1 并入: one undo reverts fill + auto batch', Object.keys(backEx.values).length === Object.keys(undoEx.values).length && JSON.stringify(S.candidateKeys(backEx)) === JSON.stringify(S.candidateKeys(undoEx)), JSON.stringify({ got: Object.keys(backEx.values).length, want: Object.keys(undoEx.values).length }))
+
+  await p.resetPuzzle()
+  const resetDom = await p.dom(); const resetEx = (await p.exportState()).state
+  check('重做: auto1 off, fills back to 30 givens, draft/progress cleared', resetDom.auto1 === false && Object.keys(resetEx.values).length === 30 && resetDom.draftKeys.length === 0, JSON.stringify({ auto1: resetDom.auto1, values: Object.keys(resetEx.values).length, draft: resetDom.draftKeys.length }))
+})
+
+loop('color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const [c1, c2] = S.emptyCells(base).slice(0, 2)
+  await p.tab('color')
+  await p.cell(c1); await p.opt('color:g'); await sleep(120)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  check('着色: DOM fill changes from blank', st.fills[c1] !== st.fills[c2], JSON.stringify({ c1: st.fills[c1], c2: st.fills[c2] }))
+  check('着色: export colors[c1] === green', ex.colors && ex.colors[c1] === 'green', JSON.stringify(ex.colors))
+  check('着色: stateId changes (cell fills are part of stateId; classic colours stay free annotations for rules)', ex.stateId !== base.stateId, JSON.stringify({ base: base.stateId, got: ex.stateId }))
+  check('着色: history label 着色', st.history.blocks.some((b) => /着色/.test(b.label)), JSON.stringify(st.history.blocks.map((b) => b.label)))
+  await p.cell(c2); await p.opt('color:r'); await sleep(120)
+  ex = (await p.exportState()).state
+  check('着色: two cells keep independent colours', ex.colors[c1] === 'green' && ex.colors[c2] === 'red', JSON.stringify(ex.colors))
+  await p.cell(c1); await p.opt('color:clear'); await sleep(120)
+  ex = (await p.exportState()).state
+  check('无色: c1 colour cleared, c2 kept', !ex.colors[c1] && ex.colors[c2] === 'red', JSON.stringify(ex.colors))
+  await p.quick('undo')
+  ex = (await p.exportState()).state
+  check('撤销: c1 green restored', ex.colors[c1] === 'green', JSON.stringify(ex.colors))
+  const preReload = (await p.exportState()).state
+  await p.reload()
+  const afterReload = (await p.exportState()).state
+  check('refresh: colours persist', afterReload.colors[c1] === 'green' && afterReload.colors[c2] === 'red', JSON.stringify(afterReload.colors))
+  check('refresh: stateId stable across reload (== pre-reload stateId)', afterReload.stateId === preReload.stateId, JSON.stringify({ before: preReload.stateId, after: afterReload.stateId }))
+  check('着色: stateId still differs from base (fills in stateId)', afterReload.stateId !== base.stateId, JSON.stringify({ base: base.stateId, got: afterReload.stateId }))
+})
+
+loop('highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const full = (await p.exportState()).state
+  const filledCell = Object.keys(base.values)[0]
+  const filledDigit = Number(base.values[filledCell])
+  await p.tab('highlight')
+  await p.cell(filledCell); await sleep(160)
+  let st = await p.dom()
+  check('高亮: clicking a filled cell highlights its digit (shared state)', st.hl.values.length > 0 && st.hl.values.every((x) => x.endsWith(':' + filledDigit)) && st.hl.values.some((x) => x.startsWith(filledCell + ':')), JSON.stringify(st.hl.values))
+  check('高亮: pressed option highlight:' + filledDigit, st.pressed.includes('highlight:' + filledDigit), JSON.stringify(st.pressed))
+  const empty = S.emptyCells(full)[0]
+  await p.cell(empty); await sleep(140)
+  const sticky = await p.dom()
+  check('高亮 sticky: selecting an empty cell keeps the highlight', sticky.hl.values.length > 0 && sticky.hl.values.every((x) => x.endsWith(':' + filledDigit)) && sticky.selection.includes(empty), JSON.stringify({ hl: sticky.hl.values.length, sel: sticky.selection }))
+  await p.opt('highlight:xy'); await sleep(180)
+  const xyDom = await p.dom()
+  const xyCells = Object.keys(full.candidates).filter((k) => (full.candidates[k] || []).length === 2).sort()
+  check('XY: highlights exactly the 2-candidate cells', xyDom.hl.xy.length > 0 && JSON.stringify(xyDom.hl.xy.slice().sort()) === JSON.stringify(xyCells), JSON.stringify({ dom: xyDom.hl.xy, want: xyCells }))
+  await p.opt('highlight:clear'); await sleep(160)
+  const cleared = await p.dom()
+  check('清除: no highlight nodes/rings and selection cleared', cleared.hl.values.length === 0 && cleared.hl.rings === 0 && cleared.selection.length === 0 && cleared.hl.xy.length === 0, JSON.stringify({ hl: cleared.hl, sel: cleared.selection }))
+  const afterHl = (await p.exportState()).state
+  check('高亮: does not change stateId or exported snapshot', afterHl.stateId === full.stateId && JSON.stringify(afterHl.values) === JSON.stringify(full.values) && JSON.stringify(afterHl.candidates) === JSON.stringify(full.candidates), JSON.stringify({ full: full.stateId, after: afterHl.stateId }))
+  await p.reload()
+  const afterReload = await p.dom()
+  check('refresh: highlight is view-only (not persisted)', afterReload.hl.values.length === 0 && afterReload.hl.rings === 0, JSON.stringify(afterReload.hl))
+})
+
+loop('link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  const biv = Object.keys(base.candidates).find((k) => (base.candidates[k] || []).length === 2)
+  const [d1, d2] = base.candidates[biv].slice().sort((a, b) => a - b)
+  await p.tab('link')
+  await p.cand(biv, d1); await p.cand(biv, d2); await sleep(180)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  check('链 自动: bivalue same-cell pair becomes a strong link', st.links.length === 1 && st.links[0].kind === 'strong', JSON.stringify(st.links))
+  check('链: export links[0] matches (strong, same cell)', S.linksOf(ex).length === 1 && S.linksOf(ex)[0].kind === 'strong', JSON.stringify(S.linksOf(ex)))
+  check('链: stateId unchanged (annotations)', ex.stateId === baseId, JSON.stringify({ base: baseId, got: ex.stateId }))
+  check('链: history label 链 强 …', st.history.blocks.some((b) => /^链 强 /.test(b.label)), JSON.stringify(st.history.blocks.map((b) => b.label)))
+  const hideClicked = await p.opt('link:hide'); await sleep(160)
+  const hidden = await p.dom(); const hiddenEx = (await p.exportState()).state
+  check('链 隐藏: DOM lines omitted, export links kept', hideClicked === true && hidden.links.length === 0 && S.linksOf(hiddenEx).length === 1, JSON.stringify({ dom: hidden.links.length, exp: S.linksOf(hiddenEx).length }))
+  await p.opt('link:hide'); await sleep(160)
+  const shown = await p.dom()
+  check('链 显示: lines back', shown.links.length === 1, JSON.stringify(shown.links.length))
+
+  await p.escape()
+  // same-cell pair in a cell with >=3 candidates is weak (not bivalue) → explicit weak link
+  const weakCell = Object.keys(base.candidates).find((k) => (base.candidates[k] || []).length >= 3)
+  const [w1, w2] = base.candidates[weakCell].slice().sort((a, b) => a - b).slice(0, 2)
+  await p.opt('linkkind:weak'); await sleep(100)
+  await p.cand(weakCell, w1); await p.cand(weakCell, w2); await sleep(180)
+  st = await p.dom(); ex = (await p.exportState()).state
+  const weak = st.links.filter((l) => l.kind === 'weak')
+  check('链 弱链: explicit weak on same-cell pair (3-candidate cell) recorded as weak', weak.length === 1 && S.linksOf(ex).filter((l) => l.kind === 'weak').length === 1, JSON.stringify(st.links))
+
+  const before = st.links.length
+  let badPair = null
+  for (let r = 1; r <= 9 && !badPair; r += 1) for (let d = 1; d <= 9 && !badPair; d += 1) {
+    const hits = []
+    for (let c = 1; c <= 9; c += 1) { const k = S.cell(r, c); if ((base.candidates[k] || []).includes(d)) hits.push(k) }
+    if (hits.length >= 3) badPair = { a: hits[0], b: hits[1], d, row: r, count: hits.length }
+  }
+  check('test setup: found non-conjugate same-digit pair', !!badPair, JSON.stringify(badPair))
+  await p.escape()
+  await p.opt('linkkind:strong'); await sleep(100)
+  await p.cand(badPair.a, badPair.d); await p.cand(badPair.b, badPair.d); await sleep(180)
+  st = await p.dom()
+  check('链 强链拒绝: non-strong pair rejected with explanation, no link added', st.links.length === before && /强链|不是强链|不成立|无效|弱链/.test(st.note), JSON.stringify({ before, after: st.links.length, note: st.note }))
+  await p.escape()
+  await p.opt('link:clear'); await sleep(180)
+  const cleared = await p.dom(); const clearedEx = (await p.exportState()).state
+  check('清除全部链: DOM 0 & export links gone; stateId unchanged', cleared.links.length === 0 && S.linksOf(clearedEx).length === 0 && clearedEx.stateId === baseId, JSON.stringify({ links: cleared.links.length, exp: S.linksOf(clearedEx).length }))
+  const undoLink = await p.opt('link:undo'); await sleep(200)
+  const restored = await p.dom(); const restoredEx = (await p.exportState()).state
+  check('链撤销 (option 6): restores links', undoLink === true && restored.links.length === before && S.linksOf(restoredEx).length === before, JSON.stringify({ before, after: restored.links.length, exp: S.linksOf(restoredEx).length }))
+  check('链撤销: record timeline has 撤销：清除全部链', (await p.exportRecord()).rec.timeline.entries.some((e) => /撤销：清除全部链/.test(e.label)), 'missing label')
+  await p.reload()
+  const afterReload = await p.dom(); const reloadEx = (await p.exportState()).state
+  check('refresh: links persist (DOM & export)', afterReload.links.length === before && S.linksOf(reloadEx).length === before, JSON.stringify({ dom: afterReload.links.length, exp: S.linksOf(reloadEx).length }))
+  check('refresh: stateId still base', reloadEx.stateId === baseId, JSON.stringify({ base: baseId, got: reloadEx.stateId }))
+})
+
+loop('candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const key = S.candidateKeys(base)[0]
+  const [cell, d] = key.split(':')
+  await p.tab('candcolor')
+  await p.cand(cell, Number(d)); await sleep(160)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  const box = st.candBoxes.find((b) => b.key === key)
+  check('候选色: candidate gets a background box (blue)', !!box && box.color === 'blue', JSON.stringify(st.candBoxes.slice(0, 4)))
+  check('候选色: export candColors[cell][d] === blue', S.candColorsOf(ex)[cell] && S.candColorsOf(ex)[cell][d] === 'blue', JSON.stringify(S.candColorsOf(ex)))
+  check('候选色: stateId unchanged', ex.stateId === base.stateId, JSON.stringify({ base: base.stateId, got: ex.stateId }))
+  await p.opt('candcolor:red'); await sleep(100)
+  await p.cand(cell, Number(d)); await sleep(160)
+  ex = (await p.exportState()).state
+  check('候选色 换色: blue → red', S.candColorsOf(ex)[cell][d] === 'red', JSON.stringify(S.candColorsOf(ex)[cell]))
+  const clearClicked = await p.opt('candcolor:clear'); await sleep(160)
+  st = await p.dom(); ex = (await p.exportState()).state
+  check('候选色 清除: boxes gone & export candColors empty', clearClicked === true && st.candBoxes.length === 0 && Object.keys(S.candColorsOf(ex)).length === 0, JSON.stringify({ boxes: st.candBoxes.length, cc: S.candColorsOf(ex) }))
+  await p.quick('undo'); ex = (await p.exportState()).state
+  check('候选色 撤销: red restored', S.candColorsOf(ex)[cell][d] === 'red', JSON.stringify(S.candColorsOf(ex)[cell]))
+  await p.reload()
+  const reloadEx = (await p.exportState()).state; const reloadDom = await p.dom()
+  check('refresh: candColors persist in DOM & export', S.candColorsOf(reloadEx)[cell][d] === 'red' && reloadDom.candBoxes.some((b) => b.key === key && b.color === 'red'), JSON.stringify(reloadDom.candBoxes.slice(0, 4)))
+})
+
+loop('bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  const biKeys = S.biLocalKeys(base)
+  check('test setup: board has bi-local candidates', biKeys.length > 0, JSON.stringify({ biKeys: biKeys.length }))
+  const painted = biKeys[0]
+  const [pCell, pDigit] = painted.split(':')
+  await p.tab('candcolor'); await p.cand(pCell, Number(pDigit)); await sleep(160)
+  await p.quick('bilocal'); await sleep(240)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  const whites = S.whiteKeys(ex)
+  check('双值 B: white boxes appear (DOM & export)', st.bilocal === true && st.bilocalBoxes.length > 0 && whites.length === st.bilocalBoxes.length, JSON.stringify({ on: st.bilocal, dom: st.bilocalBoxes.length, exp: whites.length }))
+  check('双值: every white candidate is bi-local; every uncoloured bi-local is white', whites.every((k) => biKeys.includes(k)) && biKeys.every((k) => whites.includes(k) || k === painted), JSON.stringify({ missing: biKeys.filter((k) => !whites.includes(k) && k !== painted), extra: whites.filter((k) => !biKeys.includes(k)) }))
+  check('双值: existing candidate colour preserved (blue, not white)', S.candColorsOf(ex)[pCell][pDigit] === 'blue' && !st.bilocalBoxes.includes(painted), JSON.stringify({ painted, cc: S.candColorsOf(ex)[pCell] }))
+  check('双值: stateId unchanged', ex.stateId === baseId, JSON.stringify({ base: baseId, got: ex.stateId }))
+
+  const cell = S.emptyCells(base).find((k) => (base.candidates[k] || []).length > 0 && k !== pCell)
+  const d = base.candidates[cell][0]
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(320)
+  const followEx = (await p.exportState()).state; const followDom = await p.dom()
+  const biAfter = S.biLocalKeys(followEx)
+  const whitesAfter = S.whiteKeys(followEx)
+  check('双值 自动跟随: whites re-synced to the new bi-local set', whitesAfter.every((k) => biAfter.includes(k)) && biAfter.every((k) => whitesAfter.includes(k) || k === painted), JSON.stringify({ missing: biAfter.filter((k) => !whitesAfter.includes(k) && k !== painted), extra: whitesAfter.filter((k) => !biAfter.includes(k)) }))
+  check('双值 自动跟随: DOM boxes match export whites', followDom.bilocalBoxes.length === whitesAfter.length, JSON.stringify({ dom: followDom.bilocalBoxes.length, exp: whitesAfter.length }))
+  check('双值: still auto-follow ON & blue preserved after fill', followDom.bilocal === true && S.candColorsOf(followEx)[pCell][pDigit] === 'blue', JSON.stringify({ on: followDom.bilocal, painted: S.candColorsOf(followEx)[pCell] }))
+
+  await p.quick('bilocal'); await sleep(260)
+  st = await p.dom(); ex = (await p.exportState()).state
+  check('双值 OFF: all whites removed, blue preserved', st.bilocal === false && st.bilocalBoxes.length === 0 && S.whiteKeys(ex).length === 0 && S.candColorsOf(ex)[pCell][pDigit] === 'blue', JSON.stringify({ on: st.bilocal, whites: S.whiteKeys(ex).length, cc: S.candColorsOf(ex)[pCell] }))
+
+  await p.quick('bilocal'); await sleep(260)
+  const onEx = (await p.exportState()).state
+  await p.reload()
+  const reloadDom = await p.dom(); const reloadEx = (await p.exportState()).state
+  check('refresh: whites & auto-follow persist after reload', reloadDom.bilocal === true && reloadDom.bilocalBoxes.length > 0 && S.whiteKeys(reloadEx).length === reloadDom.bilocalBoxes.length && S.candColorsOf(reloadEx)[pCell][pDigit] === 'blue', JSON.stringify({ on: reloadDom.bilocal, boxes: reloadDom.bilocalBoxes.length, whites: S.whiteKeys(reloadEx).length }))
+  check('refresh: stateId unchanged by 双值 + reload', reloadEx.stateId === onEx.stateId && reloadEx.stateId !== baseId, JSON.stringify({ baseId, on: onEx.stateId, reload: reloadEx.stateId }))
+})
+
+loop('two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  const biv = Object.keys(base.candidates).filter((k) => (base.candidates[k] || []).length === 2)
+  const startCell = biv[0]; const startDigit = base.candidates[startCell].slice().sort((a, b) => a - b)[0]
+  const startKey = startCell + ':' + startDigit
+  await p.tab('two')
+  check('双色: 4 preset pair buttons present', (await p.eval(`document.querySelectorAll('[data-sb-two-preset]').length`)) === 4, '')
+  await p.opt('two:pair:navy-yellow'); await sleep(120)
+  await p.cand(startCell, startDigit); await sleep(260)
+  let st = await p.dom(); let ex = (await p.exportState()).state
+  check('双色: setting a start paints a net (DOM two-net nodes > 0)', st.twoNets.length > 0, JSON.stringify({ nets: st.twoNets.length }))
+  check('双色: export twoNets["navy-yellow"] = cell:digit', (ex.twoNets || {})['navy-yellow'] === startKey, JSON.stringify(ex.twoNets))
+  check('双色: stateId unchanged; history 双色 label', ex.stateId === baseId && st.history.blocks.some((b) => /双色/.test(b.label)), JSON.stringify({ stateId: ex.stateId, blocks: st.history.blocks.map((b) => b.label) }))
+  await p.opt('two:pair:navy-yellow'); await sleep(240)
+  const hiddenDom = await p.dom(); const hiddenEx = (await p.exportState()).state
+  check('双色 隐藏: net paint gone, start retained in export', hiddenDom.twoNets.length === 0 && (hiddenEx.twoNets || {})['navy-yellow'] === startKey, JSON.stringify({ dom: hiddenDom.twoNets.length, nets: hiddenEx.twoNets }))
+  await p.opt('two:pair:navy-yellow'); await sleep(240)
+  const shownDom = await p.dom()
+  check('双色 显示: net paints again', shownDom.twoNets.length > 0, JSON.stringify({ nets: shownDom.twoNets.length }))
+  await p.escape()
+  await p.tab('candcolor')
+  const someKey = S.candidateKeys(base).find((k) => !k.startsWith(startCell + ':'))
+  const [ccCell, ccDigit] = someKey.split(':')
+  await p.cand(ccCell, Number(ccDigit)); await sleep(160)
+  await p.opt('candcolor:clear'); await sleep(220)
+  const afterK = (await p.exportState()).state; const afterKDom = await p.dom()
+  check('K 清除: clears manual candColors only, keeps twoNets start & net paint', Object.keys(S.candColorsOf(afterK)).filter((k) => Object.values(S.candColorsOf(afterK)[k] || {}).some((c) => c !== 'white')).length === 0 && (afterK.twoNets || {})['navy-yellow'] === startKey && afterKDom.twoNets.length > 0, JSON.stringify({ cc: S.candColorsOf(afterK), nets: afterK.twoNets, paint: afterKDom.twoNets.length }))
+  await p.tab('two')
+  const otherCell = biv.find((k) => k !== startCell) || biv[1]
+  const otherDigit = base.candidates[otherCell].slice().sort((a, b) => a - b)[0]
+  await p.opt('two:pair:pine-pink'); await sleep(120)
+  await p.cand(otherCell, otherDigit); await sleep(260)
+  const twoEx = (await p.exportState()).state; const twoDom = await p.dom()
+  check('双色 多网络: two presets coexist with their own starts', (twoEx.twoNets || {})['navy-yellow'] === startKey && (twoEx.twoNets || {})['pine-pink'] === otherCell + ':' + otherDigit && twoDom.twoNets.length > 0, JSON.stringify(twoEx.twoNets))
+  await p.opt('two:pair:navy-yellow'); await sleep(120)
+  await p.cand(startCell, startDigit); await sleep(260)
+  const cancelEx = (await p.exportState()).state
+  check('双色 取消: clicking its start again removes that net, other kept', !(cancelEx.twoNets || {})['navy-yellow'] && (cancelEx.twoNets || {})['pine-pink'] === otherCell + ':' + otherDigit, JSON.stringify(cancelEx.twoNets))
+  await p.reload()
+  const reloadEx = (await p.exportState()).state; const reloadDom = await p.dom()
+  check('refresh: twoNets start & paint persist', (reloadEx.twoNets || {})['pine-pink'] === otherCell + ':' + otherDigit && reloadDom.twoNets.length > 0, JSON.stringify({ nets: reloadEx.twoNets, paint: reloadDom.twoNets.length }))
+})
+
+loop('als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新', async (p, { check }) => {
+  await p.fresh()
+  await p.choosePuzzle('Nx34') // 地狱练习 ⑤ — full candidates contain an ALS XY-Wing
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  const wing = S.findAlsXyWing(base)
+  check('test setup: Nx34 + 全标; found an ALS XY-Wing (1–2 cell groups)', !!wing, wing ? JSON.stringify({ A: wing.groups.A.cells, B: wing.groups.B.cells, C: wing.groups.C.cells, x: wing.x, y: wing.y, z: wing.z, targets: wing.targets }) : 'none found')
+  if (!wing) return
+  await p.tab('als')
+  for (const gid of ['A', 'B', 'C']) {
+    await p.opt('als:group:' + gid); await sleep(90)
+    for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) }
+  }
+  const draft = await p.dom()
+  const genEnabled = await p.eval(`(() => { const b = document.querySelector('[data-sb-option="als:generate"]'); return !!b && !b.disabled })()`)
+  check('ALS builder: draft groups registered; 生成 enabled', genEnabled === true, JSON.stringify({ genEnabled, groups: draft.als.groups }))
+  await p.opt('als:generate'); await sleep(360)
+  const st = await p.dom(); const ex = (await p.exportState()).state
+  const als0 = Array.isArray(ex.als) && ex.als.length === 1 ? ex.als[0] : null
+  const exTargets = als0 ? (als0.targets || []).map((t) => t.cell).sort() : []
+  check('ALS 生成: notation + legend + target markers rendered; DOM targets == export targets', st.als.notation > 0 && st.als.legendRows > 0 && st.als.targets.length === exTargets.length && JSON.stringify(st.als.targets.slice().sort()) === JSON.stringify(exTargets), JSON.stringify({ notation: st.als.notation, legendRows: st.als.legendRows, dom: st.als.targets, exp: exTargets }))
+  check('ALS 生成: export als[0] is als-xy-wing with the chosen groups, X/Y between A–C / B–C, Z, targets', !!als0 && als0.type === 'als-xy-wing' && JSON.stringify(als0.groups.A.cells) === JSON.stringify(wing.groups.A.cells) && JSON.stringify(als0.groups.B.cells) === JSON.stringify(wing.groups.B.cells) && JSON.stringify(als0.groups.C.cells) === JSON.stringify(wing.groups.C.cells) && Array.isArray(als0.rc) && als0.rc.length === 2 && als0.rc[0].between.join() === 'A,C' && als0.rc[1].between.join() === 'B,C' && Array.isArray(als0.z) && als0.z.length > 0 && exTargets.length > 0 && als0.targets.every((t) => Array.isArray(t.digits) && t.digits.length > 0), JSON.stringify(als0 && { type: als0.type, groups: als0.groups, rc: als0.rc, z: als0.z, targets: als0.targets }))
+  check('ALS: stateId unchanged (annotation only); history label ALS', ex.stateId === baseId && st.history.blocks.some((b) => /ALS|als/.test(b.label)), JSON.stringify({ stateId: ex.stateId, blocks: st.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(240)
+  const undoDom = await p.dom(); const undoEx = (await p.exportState()).state
+  check('ALS 撤销: notation gone & export als empty', undoDom.als.notation === 0 && (undoEx.als || []).length === 0, JSON.stringify({ notation: undoDom.als.notation, als: undoEx.als }))
+  for (const gid of ['A', 'B', 'C']) { await p.opt('als:group:' + gid); await sleep(80); for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) } }
+  await p.opt('als:generate'); await sleep(340)
+  const clearClicked = await p.opt('als:clear'); await sleep(260)
+  const clearedDom = await p.dom(); const clearedEx = (await p.exportState()).state
+  check('ALS 清除: notation gone, export als empty, stateId unchanged', clearClicked === true && clearedDom.als.notation === 0 && (clearedEx.als || []).length === 0 && clearedEx.stateId === baseId, JSON.stringify({ clicked: clearClicked, notation: clearedDom.als.notation, als: clearedEx.als, stateId: clearedEx.stateId }))
+  for (const gid of ['A', 'B', 'C']) { await p.opt('als:group:' + gid); await sleep(80); for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) } }
+  await p.opt('als:generate'); await sleep(340)
+  const beforeReload = (await p.exportState()).state
+  await p.reload()
+  const reloadDom = await p.dom(); const reloadEx = (await p.exportState()).state
+  check('refresh: ALS notation + export als persist', reloadDom.als.notation > 0 && Array.isArray(reloadEx.als) && reloadEx.als.length === 1 && reloadEx.stateId === beforeReload.stateId, JSON.stringify({ notation: reloadDom.als.notation, als: (reloadEx.als || []).length }))
+})
+
+loop('multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const [c1, c2, c3] = S.emptyCells(base).slice(0, 3)
+  await p.cell(c1); await p.cell(c2, { modifiers: 2 }); await p.cell(c3, { modifiers: 2 }); await sleep(160)
+  let st = await p.dom()
+  check('Ctrl+click: 3 cells selected, 多选 button stays OFF', JSON.stringify(st.selection.slice().sort()) === JSON.stringify([c1, c2, c3].sort()) && st.multi === false, JSON.stringify({ sel: st.selection, multi: st.multi }))
+  const selState = (await p.exportState()).state
+  check('export view: selectedCells carries the 3 cells (multiMode false)', JSON.stringify((selState.view || {}).selectedCells || []) === JSON.stringify([c1, c2, c3].sort()) && (selState.view || {}).multiMode === false, JSON.stringify(selState.view))
+  check('selection: no board edit; stateId unchanged', selState.stateId === base.stateId && Object.keys(selState.values).length === Object.keys(base.values).length)
+  await p.escape(); await p.escape()
+  const d0 = await p.dom()
+  check('Escape: clears selection', d0.selection.length === 0, JSON.stringify(d0.selection))
+  await p.quick('multi'); await sleep(120)
+  await p.cell(c1); await p.cell(c2); await sleep(160)
+  st = await p.dom()
+  check('多选 ON: tapping toggles cells (2 selected, multi pressed)', JSON.stringify(st.selection.slice().sort()) === JSON.stringify([c1, c2].sort()) && st.multi === true, JSON.stringify({ sel: st.selection, multi: st.multi }))
+  check('多选: draft UI key written (selection/multi persisted)', st.draftKeys.some((k) => k.startsWith('sudoku-board:edit-ui:v1:')), JSON.stringify(st.draftKeys))
+  await p.reload()
+  const reloaded = await p.dom()
+  check('refresh: selection + 多选 mode restored from draft', JSON.stringify(reloaded.selection.slice().sort()) === JSON.stringify([c1, c2].sort()) && reloaded.multi === true, JSON.stringify({ sel: reloaded.selection, multi: reloaded.multi }))
+  await p.tab('highlight')
+  await p.opt('highlight:5'); await sleep(200)
+  const afterHl = await p.dom()
+  check('高亮切换: cancels multi-selection (2+ cells) while 多选 button stays ON', afterHl.selection.length === 0 && afterHl.multi === true, JSON.stringify({ sel: afterHl.selection, multi: afterHl.multi }))
+  await p.cell(c1); await sleep(120)
+  const single = await p.dom()
+  check('多选 ON: single cell selected keeps 多选 pressed', JSON.stringify(single.selection) === JSON.stringify([c1]) && single.multi === true, JSON.stringify({ sel: single.selection, multi: single.multi }))
+  await p.escape(); await sleep(120)
+  const esc = await p.dom()
+  check('Escape: clears selection + drops persisted UI state (多选 off)', esc.selection.length === 0 && esc.multi === false && !esc.draftKeys.some((k) => k.startsWith('sudoku-board:edit-ui:v1:')), JSON.stringify({ sel: esc.selection, multi: esc.multi, draft: esc.draftKeys }))
+})
+
+loop('timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const [c1, c2] = S.emptyCells(base).slice(0, 2)
+  const d1 = S.legalDigits(base, c1)[0]
+  const d2 = S.legalDigits(base, c2)[0]
+  await p.tab('candidate')
+  await p.cell(c1); await p.opt('candidate:' + d1); await sleep(140)
+  const s1 = (await p.exportState()).state
+  await p.cell(c2); await p.opt('candidate:' + d2); await sleep(140)
+  const s2 = (await p.exportState()).state
+  await p.tab('color'); await p.cell(c2); await p.opt('color:g'); await sleep(140)
+  const s3 = (await p.exportState()).state
+  let st = await p.dom()
+  check('3 ops: latest 3 blocks shown (开始 folded under 更早), current at last', st.history.blocks.length === 3 && st.history.blocks[2].current === true && st.history.blocks[0].first === 1 && st.history.older === true && st.history.steps === 3 && st.history.count === 4, JSON.stringify({ blocks: st.history.blocks.map((b) => [b.first, b.label, b.current, b.future]), older: st.history.older, steps: st.history.steps, count: st.history.count }))
+  await p.click(`[data-sb-history-block="1"]`); await sleep(260)
+  const backDom = await p.dom(); const backEx = (await p.exportState()).state
+  check('回看: board returns to op1 state', backEx.stateId === s1.stateId && backEx.stateId !== s3.stateId, JSON.stringify({ s1: s1.stateId, got: backEx.stateId }))
+  check('回看: later blocks kept as gray future (2 future, current at op1)', backDom.history.futureCount === 2 && backDom.history.blocks.filter((b) => b.future).length === 2 && backDom.history.blocks[0].current === true && backDom.history.blocks[0].label === '候选 +' + d1 + ' ' + c1, JSON.stringify(backDom.history.blocks.map((b) => [b.first, b.label, b.current, b.future])))
+  const backRec = await p.exportRecord()
+  check('回看: export record timeline marks future=true entries & futureCount=2', backRec.rec.timeline.futureCount === 2 && backRec.rec.timeline.entries.filter((e) => e.future).length === 2 && backRec.rec.stateId === s1.stateId, JSON.stringify({ fc: backRec.rec.timeline.futureCount, fut: backRec.rec.timeline.entries.map((e) => e.future) }))
+  await p.click(`[data-sb-history-block="3"]`); await sleep(260)
+  const fwdDom = await p.dom(); const fwdEx = (await p.exportState()).state
+  check('前进: gray future block restores op3 state; future count 0', fwdEx.stateId === s3.stateId && fwdDom.history.futureCount === 0, JSON.stringify({ s3: s3.stateId, got: fwdEx.stateId, fc: fwdDom.history.futureCount }))
+  await p.click(`[data-sb-history-block="1"]`); await sleep(260)
+  await p.tab('color'); await p.cell(c1); await p.opt('color:r'); await sleep(180)
+  const truncDom = await p.dom(); const truncEx = (await p.exportState()).state
+  check('新操作截断: future branch discarded (steps 2, future 0, new current)', truncDom.history.futureCount === 0 && truncDom.history.steps === 2 && truncEx.stateId !== s2.stateId && truncEx.stateId !== s3.stateId, JSON.stringify({ steps: truncDom.history.steps, fc: truncDom.history.futureCount, blocks: truncDom.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(200)
+  let u = await p.dom(); let ue = (await p.exportState()).state
+  check('撤销 Z: recorded 撤销 node; board back to op1 state', ue.stateId === s1.stateId && u.history.blocks.some((b) => /^撤销：/.test(b.label)), JSON.stringify({ stateId: ue.stateId, blocks: u.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(200)
+  ue = (await p.exportState()).state
+  check('撤销 Z 连续: second undo back to base (no candidate on c1)', ue.stateId === base.stateId, JSON.stringify({ base: base.stateId, got: ue.stateId }))
+  u = await p.dom()
+  check('撤销 Z: disabled when active path is back at 开始', u.undoDisabled === true, JSON.stringify({ undoDisabled: u.undoDisabled }))
+  const rec = await p.exportRecord()
+  const lastNode = rec.rec.history.nodes[rec.rec.history.nodes.length - 1]
+  check('record: history.nodes end with 撤销：…; current points at last', /^撤销：/.test(lastNode) && rec.rec.history.current === rec.rec.history.nodes.length - 1, JSON.stringify(rec.rec.history))
+})
+
+loop('redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双值/时间轴/草稿 + 刷新保持', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const full = (await p.exportState()).state
+  const [c1, c2] = S.emptyCells(full).slice(0, 2)
+  const d = full.candidates[c1][0]
+  await p.tab('digit'); await p.cell(c1); await p.opt('digit:' + d); await sleep(160)
+  await p.tab('color'); await p.cell(c2); await p.opt('color:g'); await sleep(140)
+  const biv = Object.keys(full.candidates).find((k) => (full.candidates[k] || []).length === 2)
+  const [bd1, bd2] = full.candidates[biv].slice().sort((a, b) => a - b)
+  await p.tab('link'); await p.cand(biv, bd1); await p.cand(biv, bd2); await sleep(180)
+  await p.tab('candcolor'); await p.cand(biv, bd1); await sleep(160)
+  await p.quick('bilocal'); await sleep(260)
+  const dirty = await p.dom()
+  check('test setup: board has fill + colour + link + candColor + 双值 + timeline', Object.keys(dirty.values).length > 24 && Object.keys((await p.exportState()).state.colors || {}).length > 0 && dirty.links.length === 1 && dirty.bilocal === true, JSON.stringify({ values: Object.keys(dirty.values).length, links: dirty.links.length, bilocal: dirty.bilocal }))
+  await p.quick('reset'); await sleep(220)
+  const armed = await p.dom()
+  check('重做 第一步: arms only, board unchanged', Object.keys(armed.values).length > 24 && armed.links.length === 1 && armed.history.steps > 0, JSON.stringify({ values: Object.keys(armed.values).length, links: armed.links.length }))
+  await p.quick('reset'); await sleep(360)
+  const resetDom = await p.dom(); const resetEx = (await p.exportState()).state
+  check('重做 第二步: back to givens only; all annotations cleared', Object.keys(resetEx.values).length === Object.keys(base.values).length && Object.keys(resetEx.candidates || {}).length === 0 && Object.keys(resetEx.colors || {}).length === 0 && (resetEx.links || []).length === 0 && Object.keys(resetEx.candColors || {}).length === 0 && (resetEx.als || []).length === 0 && Object.keys(resetEx.twoNets || {}).length === 0, JSON.stringify({ values: Object.keys(resetEx.values).length, cands: Object.keys(resetEx.candidates || {}).length, colors: Object.keys(resetEx.colors || {}).length, links: (resetEx.links || []).length, cc: Object.keys(resetEx.candColors || {}).length }))
+  check('重做: stateId back to base; timeline 开始; 双值 off; edited false; reset disabled', resetEx.stateId === baseId && resetDom.history.steps === 0 && resetDom.bilocal === false && resetDom.edited === false && resetDom.resetDisabled === true, JSON.stringify({ stateId: resetEx.stateId, steps: resetDom.history.steps, bilocal: resetDom.bilocal, edited: resetDom.edited, resetDisabled: resetDom.resetDisabled }))
+  check('重做: draft cleared (no stale edit keys) & progress cleared', resetDom.draftKeys.length === 0 && Object.keys(resetDom.progress).length === 0, JSON.stringify({ draft: resetDom.draftKeys, progress: resetDom.progress }))
+  await p.reload()
+  const reloadDom = await p.dom(); const reloadEx = (await p.exportState()).state
+  check('重做 + refresh: stays at 题目最初', reloadEx.stateId === baseId && Object.keys(reloadEx.values).length === Object.keys(base.values).length && reloadDom.history.steps === 0, JSON.stringify({ stateId: reloadEx.stateId, steps: reloadDom.history.steps }))
+})
+
+loop('export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致', async (p, { check }) => {
+  await p.fresh()
+  const base = (await p.exportState()).state
+  const [c1, c2] = S.emptyCells(base).slice(0, 2)
+  const d = S.legalDigits(base, c1)[0]
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const full = (await p.exportState()).state
+  const biv = Object.keys(full.candidates).find((k) => (full.candidates[k] || []).length === 2)
+  const [bd1, bd2] = full.candidates[biv].slice().sort((a, b) => a - b)
+  await p.tab('digit'); await p.cell(c1); await p.opt('digit:' + d); await sleep(160)
+  await p.tab('color'); await p.cell(c2); await p.opt('color:g'); await sleep(140)
+  await p.tab('link'); await p.cand(biv, bd1); await p.cand(biv, bd2); await sleep(180)
+  await p.tab('candcolor'); await p.cand(biv, bd1); await sleep(160)
+  await p.quick('bilocal'); await sleep(260)
+  const dom = await p.dom()
+  const stateExp = await p.exportState()
+  const recExp = await p.exportRecord()
+  const st = stateExp.state; const rec = recExp.rec
+  check('导出状态: markdown has 题目/进度/当前盘面/候选/标注/状态 JSON sections', /## 题目状态/.test(stateExp.text) && /\| 进度 \|/.test(stateExp.text) && /\*\*当前盘面\*\*/.test(stateExp.text) && /\*\*候选\*\*/.test(stateExp.text) && /\*\*标注\*\*/.test(stateExp.text) && /\*\*状态 JSON\*\*/.test(stateExp.text), stateExp.text.slice(0, 120))
+  check('导出状态: state JSON matches DOM (values/candidates/links/colors)', S.sameMap(st.values, dom.values) && JSON.stringify(S.candidateKeys(st)) === JSON.stringify(dom.candidates.slice().sort()) && S.linksOf(st).length === dom.links.length && Object.keys(st.colors || {}).length === 1, JSON.stringify({ v: Object.keys(st.values).length, c: S.candidateKeys(st).length, links: S.linksOf(st).length }))
+  check('导出状态: annotations summary present; no history/timeline in state export', /标注/.test(stateExp.text) && !('history' in st) && !('timeline' in st), JSON.stringify(Object.keys(st)))
+  check('导出记录: sudoku-board-export fence has snapshot + history + timeline + view', /sudoku-board-export/.test(recExp.text) && Array.isArray(rec.timeline?.entries) && !!rec.history && !!rec.view && rec.stateId === st.stateId, JSON.stringify({ format: rec.format, keys: Object.keys(rec).slice(0, 14) }))
+  check('导出记录: snapshot matches 导出状态 (values/candidates/links/colors/stateId)', S.sameMap(rec.values, st.values) && JSON.stringify(S.candidateKeys(rec)) === JSON.stringify(S.candidateKeys(st)) && S.linksOf(rec).length === S.linksOf(st).length && rec.stateId === st.stateId, JSON.stringify({ stateId: rec.stateId, st: st.stateId }))
+  check('导出记录: timeline entries match DOM history blocks/labels', rec.timeline.entries.length === dom.history.count && rec.timeline.current === dom.history.current && rec.timeline.entries.some((e) => /填 /.test(e.label)) && rec.timeline.entries.some((e) => /链/.test(e.label)), JSON.stringify({ total: rec.timeline.entries.length, domCount: dom.history.count, labels: rec.timeline.entries.map((e) => e.label) }))
+  check('导出记录: copy-ready message wraps the sudoku-board-export JSON fence', /请分析校验以下网页版导出的数独盘面/.test(recExp.text) && /sudoku-board-export/.test(recExp.text) && rec.format === 'sudoku-board/web-export@1', JSON.stringify({ head: recExp.text.slice(0, 60), format: rec.format }))
+})
+
+loop('import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做', async (p, { check }) => {
+  await p.fresh()
+  const grid = '530070000\n600195000\n098000060\n800060003\n400803001\n700020006\n060000280\n000419005\n000080079'
+  await p.importPuzzle(grid)
+  const st = await p.dom()
+  const ex = (await p.exportState()).state
+  check('导入: 自定义题目 loaded with 30 givens', st.givens.length === 30 && Object.keys(ex.values).length === 30 && st.givens.every((k) => st.values[k] !== undefined), JSON.stringify({ givens: st.givens.length, values: Object.keys(ex.values).length }))
+  check('导入: puzzle id is DIY', ex.puzzle === 'DIY' || ex.id === 'DIY' || /DIY/.test(JSON.stringify(ex.puzzleInfo || {})), JSON.stringify({ puzzle: ex.puzzle, info: ex.puzzleInfo }))
+  const cell = S.emptyCells(ex).find((k) => S.legalDigits(ex, k).length === 1) || S.emptyCells(ex)[0]
+  const d = S.legalDigits(ex, cell)[0]
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(160)
+  const filledEx = (await p.exportState()).state
+  check('导入题编辑: fill applied, stateId changes', Number(filledEx.values[cell]) === d && filledEx.stateId !== ex.stateId, JSON.stringify({ cell, d }))
+  await p.reload()
+  const reloadEx = (await p.exportState()).state; const reloadDom = await p.dom()
+  check('导入题 refresh: custom puzzle + fill persist', Number(reloadEx.values[cell]) === d && reloadEx.stateId === filledEx.stateId && reloadDom.givens.length === 30, JSON.stringify({ v: reloadEx.values[cell], givens: reloadDom.givens.length }))
+  await p.resetPuzzle()
+  const resetEx = (await p.exportState()).state
+  check('导入题 重做: back to the 30 imported givens', Object.keys(resetEx.values).length === 30 && resetEx.stateId === ex.stateId, JSON.stringify({ values: Object.keys(resetEx.values).length, base: ex.stateId, got: resetEx.stateId }))
+})
+
+loop('linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
+  const base = (await p.exportState()).state
+  const baseId = base.stateId
+  const tri = S.findGroupedTriple(base)
+  check('test setup: unit with exactly 3 candidate cells for one digit', !!tri, JSON.stringify(tri))
+  if (!tri) return
+  const { a, b, c, d } = tri
+  await p.tab('link')
+  // 分组 ON → click two same-digit candidates → draft group → 分组 again commits it as pending grouped source
+  const gOn = await p.opt('link:grouped'); await sleep(120)
+  check('链 分组: toggle pressed (group-building mode)', gOn === true, '')
+  await p.cand(a, d); await p.cand(b, d); await sleep(160)
+  const draft = await p.dom()
+  const draftInfo = await p.eval(`({ frames: document.querySelectorAll('[data-sb-link-group-draft]').length, members: document.querySelectorAll('[data-sb-link-group-member]').length, draftCount: document.querySelector('[data-sb-group-draft-count]') ? document.querySelector('[data-sb-group-draft-count]').getAttribute('data-sb-group-draft-count') : null })`)
+  check('链 分组: draft shows a 2-member group, not yet a source', draft.linkSource === false && draftInfo.members === 2 && draftInfo.frames >= 1, JSON.stringify({ source: draft.linkSource, ...draftInfo }))
+  await p.opt('link:grouped'); await sleep(180)
+  const pending = await p.dom()
+  const srcGroup = await p.eval(`!!document.querySelector('[data-sb-link-source][data-sb-link-source-group="true"]')`)
+  check('链 分组: committing the draft makes it the pending grouped source', pending.linkSource === true && srcGroup === true, JSON.stringify({ source: pending.linkSource, group: srcGroup }))
+  // click the third same-digit cell → grouped strong link (group↔single covers all 3 candidates of the unit)
+  await p.cand(c, d); await sleep(220)
+  const st = await p.dom(); const ex = (await p.exportState()).state
+  const links = S.linksOf(ex)
+  const groupedEnd = links.length === 1 ? [links[0].from, links[0].to].find((e) => e && Array.isArray(e.cells)) : null
+  const singleEnd = links.length === 1 ? [links[0].from, links[0].to].find((e) => e && e.cell) : null
+  check('链 分组: group↔single strong link added (DOM & export)', st.links.length === 1 && st.links[0].kind === 'strong' && links.length === 1 && links[0].kind === 'strong', JSON.stringify({ dom: st.links, exp: links }))
+  check('链 分组: export endpoint is grouped {cells:[a,b],digit} ↔ single {cell:c,digit}', !!groupedEnd && groupedEnd.cells.slice().sort().join() === [a, b].sort().join() && groupedEnd.digit === d && !!singleEnd && singleEnd.cell === c && singleEnd.digit === d, JSON.stringify({ groupedEnd, singleEnd }))
+  check('链 分组: stateId unchanged; history label mentions 组', ex.stateId === baseId && st.history.blocks.some((b) => /^链 强 /.test(b.label) && /组/.test(b.label)), JSON.stringify({ stateId: ex.stateId, blocks: st.history.blocks.map((b) => b.label) }))
+  // chain-tool undo removes the grouped link
+  const undoLink = await p.opt('link:undo'); await sleep(220)
+  const undoDom = await p.dom(); const undoEx = (await p.exportState()).state
+  check('链 分组 撤销: grouped link removed & recorded 撤销：链 强 …', undoLink === true && undoDom.links.length === 0 && S.linksOf(undoEx).length === 0 && (await p.exportRecord()).rec.timeline.entries.some((e) => /撤销：链 强 /.test(e.label) && /组/.test(e.label)), JSON.stringify({ links: undoDom.links.length }))
+  // rebuild the grouped link (grouped mode may have been reset by undo), refresh → persisted
+  await p.escape()
+  if (!(await p.dom()).pressed.includes('link:grouped')) { await p.opt('link:grouped'); await sleep(120) }
+  await p.cand(a, d); await p.cand(b, d); await sleep(120)
+  await p.opt('link:grouped'); await sleep(180)
+  await p.cand(c, d); await sleep(240)
+  const rebuiltDom = await p.dom(); const rebuilt = (await p.exportState()).state
+  check('链 分组 重建: strong grouped link restored before reload', rebuiltDom.links.length === 1 && rebuiltDom.links[0].kind === 'strong', JSON.stringify(rebuiltDom.links))
+  await p.reload()
+  const reloadEx = (await p.exportState()).state; const reloadDom = await p.dom()
+  const rl = S.linksOf(reloadEx)
+  check('refresh: grouped link persists (DOM & export, grouped endpoint intact)', reloadDom.links.length === 1 && rl.length === 1 && rl[0].kind === 'strong' && [rl[0].from, rl[0].to].some((e) => e && Array.isArray(e.cells) && e.cells.length === 2) && reloadEx.stateId === rebuilt.stateId && reloadEx.stateId === baseId, JSON.stringify({ dom: reloadDom.links.length, exp: rl }))
+})
+
+loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持', async (p, { check }) => {
+  await p.fresh()
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
+  const cards = await p.eval(`document.querySelectorAll('[data-web-picker-card]').length`)
+  check('选关: picker opens with 30 builtin cards', cards === 30, JSON.stringify({ cards }))
+  await p.click('[data-puzzle-id="Nx26"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
+  await p.waitBoard(); await sleep(300)
+  const cur = (await p.exportState()).state
+  check('选关: active puzzle switches to Nx26 (tag/puzzleInfo)', /Nx26/.test(JSON.stringify(cur.puzzleInfo || {})) && cur.puzzle === 'Nx26', JSON.stringify({ puzzle: cur.puzzle, info: cur.puzzleInfo && cur.puzzleInfo.id }))
+  // edit Nx26 → progress marked; picker shows 做过 + filter
+  const cell = S.emptyCells(cur)[0]
+  const d = S.legalDigits(cur, cell)[0]
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(180)
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal 2')
+  const attempted = await p.eval(`(() => { const c = document.querySelector('[data-web-picker-card][data-puzzle-id="Nx26"]'); return c ? { attempted: c.getAttribute('data-attempted'), filled: c.getAttribute('data-progress-filled'), flag: /做过/.test(c.textContent) } : null })()`)
+  check('做过: Nx26 card marked 做过 with filled count', !!attempted && attempted.attempted === 'true' && attempted.flag === true && Number(attempted.filled) >= 1, JSON.stringify(attempted))
+  await p.click('[data-web-picker-filter="做过"]'); await sleep(200)
+  const filtered = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id'))`)
+  check('做过 筛选: only attempted puzzles listed (Nx26)', JSON.stringify(filtered) === JSON.stringify(['Nx26']), JSON.stringify(filtered))
+  // random from the filtered view (pool excludes active Nx26) → picker closes, another puzzle loads
+  await p.click('[data-web-picker-random]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed after random')
+  await p.waitBoard(); await sleep(320)
+  const rnd = (await p.exportState()).state
+  check('随机一题: loads a different puzzle from the pool', rnd.puzzle !== 'Nx26' && rnd.puzzle !== cur.puzzle, JSON.stringify({ before: cur.puzzle, after: rnd.puzzle }))
+  // refresh: active random puzzle + Nx26 progress persist
+  await p.reload()
+  const afterReload = (await p.exportState()).state
+  const dom = await p.dom()
+  check('refresh: active puzzle persists; Nx26 做过 progress kept', afterReload.puzzle === rnd.puzzle && afterReload.stateId === rnd.stateId && dom.progress['Nx26'] && dom.progress['Nx26'].edited === true, JSON.stringify({ puzzle: afterReload.puzzle, progress: dom.progress }))
+})
+
+/* ------------------------------------------------------------------ main */
+
+async function main() {
+  const only = ONLY ? loops.filter((l) => l.name.includes(ONLY) || l.name.split(' ')[0] === ONLY) : loops
+  if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }
+  let server = null
+  let chrome = null
+  let ws = null
+  const report = { startedAt: new Date().toISOString(), base: URL_ARG || '', loops: [], passed: 0, failed: 0, checks: 0, failedChecks: 0 }
+  try {
+    let base = URL_ARG
+    if (!base) { const s = await startStaticServer(); server = s.server; base = s.base }
+    report.base = base
+    chrome = await launchChrome()
+    ws = new WebSocket(chrome.target.webSocketDebuggerUrl)
+    await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }) })
+    const cdp = new CDP(ws)
+    await cdp.send('Runtime.enable')
+    await cdp.send('Page.enable')
+    await cdp.send('Network.enable')
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+    const page = new Page(cdp, base)
+    await page.navigate(base)
+    for (const l of only) {
+      const { check, checks, errors } = makeChecker()
+      const t0 = Date.now()
+      let fatal = ''
+      try { await l.fn(page, { check }) } catch (e) { fatal = e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : String(e) }
+      const exCount = cdp.exceptions.length
+      if (exCount) { check('no uncaught page exceptions', false, JSON.stringify(cdp.exceptions.slice(-3))); cdp.exceptions.length = 0 }
+      const errCount = cdp.consoleErrors.length
+      if (errCount) { check('no console errors', false, JSON.stringify(cdp.consoleErrors.slice(-3))); cdp.consoleErrors.length = 0 }
+      const ok = !fatal && errors.length === 0
+      const rec = { name: l.name, ok, ms: Date.now() - t0, checks: checks.length, failed: errors.length, errors, fatal: fatal || undefined }
+      report.loops.push(rec)
+      if (ok) report.passed += 1; else report.failed += 1
+      report.checks += checks.length
+      report.failedChecks += errors.length + (fatal ? 1 : 0)
+      const mark = ok ? 'PASS' : 'FAIL'
+      console.log(`[${mark}] ${l.name} — ${checks.length} checks, ${errors.length} failed${fatal ? ', FATAL: ' + fatal : ''} (${rec.ms}ms)`)
+      if (!ok) {
+        for (const e of errors) console.log('       ✗ ' + e)
+        if (fatal) console.log('       FATAL ' + fatal)
+      }
+      if (VERBOSE && ok) for (const c of checks) console.log('       ✓ ' + c.name + (c.detail ? ' — ' + c.detail : ''))
+    }
+    report.finishedAt = new Date().toISOString()
+    report.ok = report.failed === 0
+    console.log(`\n${report.ok ? 'PASS' : 'FAIL'}: ${report.passed}/${only.length} loops, ${report.checks} checks, ${report.failedChecks} failed → ${base}`)
+    if (OUT) writeFileSync(OUT, JSON.stringify(report, null, 2))
+    if (JSON_OUT) console.log(JSON.stringify(report, null, 2))
+    process.exitCode = report.ok ? 0 : 1
+  } catch (e) {
+    console.error('tool-loop-check harness error:', e && e.stack ? e.stack : e)
+    process.exitCode = 2
+  } finally {
+    try { if (ws) ws.close() } catch { /* ignore */ }
+    try { if (chrome && chrome.child) chrome.child.kill('SIGKILL') } catch { /* ignore */ }
+    try { if (chrome && chrome.profile) rmSync(chrome.profile, { recursive: true, force: true }) } catch { /* ignore */ }
+    try { if (server) server.close() } catch { /* ignore */ }
+  }
+}
+
+main()
