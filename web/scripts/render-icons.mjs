@@ -6,7 +6,7 @@
  *   CHROME_PATH=/path/to/chrome node web/scripts/render-icons.mjs
  *
  * Sources (edit these, then rerun):
- *   web/icons/icon.svg            full-bleed 1024 master (「米白墨绿 · 数独竖排」 v2) → apple-touch-icon-{180,167,152,120}-v3.png (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
+ *   web/icons/icon.svg            full-bleed 1024 master (「海蓝 · 数独竖排」 v3) → apple-touch-icon-{180,167,152,120}-v4.png (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
  *   web/icons/icon-maskable.svg   safe-zone variant (content scaled 0.80) → icon-maskable-512
  *   web/icons/favicon.svg         rounded transparent-corner tab icon → favicon-32, favicon-16
  *
@@ -80,13 +80,13 @@ render('favicon.svg', favicon, true)
 
 const targets = [
   // iOS picks the apple-touch-icon matching the device: iPhone 180, iPad Pro 167, iPad 152, small 120.
-  // New `-v3` filenames for the v2 「米白墨绿 · 数独竖排」 design (2026-12-26 late) bust iOS's
-  // home-screen icon cache again — the old apple-touch-icon-*.png URLs were already cached from
-  // the 朱砂九宫 icon; the legacy apple-touch-icon.png (and the site-root fallback) are updated too.
-  [master, 180, join(ICONS, 'apple-touch-icon-180-v3.png')],
-  [master, 167, join(ICONS, 'apple-touch-icon-167-v3.png')],
-  [master, 152, join(ICONS, 'apple-touch-icon-152-v3.png')],
-  [master, 120, join(ICONS, 'apple-touch-icon-120-v3.png')],
+  // New `-v4` filenames for the v3 「海蓝 · 数独竖排」 design (2026-12-26 late-night) bust iOS's
+  // home-screen icon cache again — the -v3 URLs were already cached from the v2 cream/green icon;
+  // the legacy apple-touch-icon.png (and the site-root fallback) are updated too.
+  [master, 180, join(ICONS, 'apple-touch-icon-180-v4.png')],
+  [master, 167, join(ICONS, 'apple-touch-icon-167-v4.png')],
+  [master, 152, join(ICONS, 'apple-touch-icon-152-v4.png')],
+  [master, 120, join(ICONS, 'apple-touch-icon-120-v4.png')],
   [master, 180, join(ICONS, 'apple-touch-icon.png')], // legacy filename, kept for old links/docs
   [master, 192, join(ICONS, 'icon-192.png')],
   [master, 512, join(ICONS, 'icon-512.png')],
