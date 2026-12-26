@@ -518,8 +518,8 @@
 - `web`：`npm run build` 通过；`web/test` 纯测试未改（import/puzzles）；CDP 布局/手势实测见 §12.3（脚本为一次性审计脚本，未入库；截图入库）。
 - **Before/After 截图**（`artifacts/touch-stylus/`）：
   - Before：`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`、`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`desktop-1024x768.png`。
-  - After：`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png`、`after-768x1024-firstscreen.png`、`after-768x1024-selection.png`、`after-768x1024-fullpage.png`、`after-390x844-firstscreen.png`、`after-390x844-fullpage.png`、`after-1024x768-firstscreen.png`、`after-1180x820-firstscreen.png`。
-- **线上验证**：__LIVE__
+  - After：`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png`、`after-768x1024-firstscreen.png`、`after-768x1024-selection.png`、`after-768x1024-fullpage.png`、`after-390x844-firstscreen.png`、`after-390x844-fullpage.png`、`after-1024x768-firstscreen.png`、`after-1180x820-firstscreen.png`、`live-after-768x1024.png`、`live-after-390x844.png`（线上部署后截图）。
+- **线上验证**：2026-12-26 15:09 合并 `3d9b688`（PR #13）→ `Deploy web to GitHub Pages` run `51913296900` success（gh-pages `89135bec`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/>（cache-busted）CDP 触摸/笔实测：长按已填 `r4c4` → `[r4c4]`/多选 OFF/高亮 0/outline 1/peers 20；长按拖 `r2c2→r2c3→r2c4→r3c4` → 4 格；多选 ON 拖 `r5c2→r5c3→r5c4→r6c4` → 4 格（非矩形）/多选 ON；笔按 `r3c3` 按下即 `[r3c3]`、抬起 click 后高亮 5；双指/手掌 80px → 空选区；390/768/820/1024/1180 布局与触控目标（44/46）与本地一致、无横向溢出；线上 `app.js` 542,022 B / `styles.css` 56,637 B 含 `paintSelectionAdd`/`gesturePointerDecision`/`selection-outline`/`100dvh - 350px`。线上 After 截图：`live-after-768x1024.png`、`live-after-390x844.png`（与本地 After 同字节）。
 
 ### 12.5 已知限制 / 真机待验证 / Phase 1–2
 

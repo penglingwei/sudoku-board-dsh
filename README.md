@@ -852,7 +852,7 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：触控 / 手写笔 Phase 0（pad + 笔：一次性逐格加选、按下即选、同区高亮/合并轮廓、触控布局与防误触）
 
-用户（2026-12-26 12:35/12:43）：「长按多选不触发多选状态、不是大矩形，选到哪个格子就加哪个格子」+「pad 触控笔交互不丝滑，先调研 notebook app、列问题与方案、提 issue，不要着急做」。先交付调研 + issue #12 + `docs/touch-stylus-interaction.md`（14:26 用户问「方案定了吗」→ 4 个取舍按默认定稿；14:29「开工」）。Phase 0 落地（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-p0`）：
+用户（2026-12-26 12:35/12:43）：「长按多选不触发多选状态、不是大矩形，选到哪个格子就加哪个格子」+「pad 触控笔交互不丝滑，先调研 notebook app、列问题与方案、提 issue，不要着急做」。先交付调研 + issue #12 + `docs/touch-stylus-interaction.md`（14:26 用户问「方案定了吗」→ 4 个取舍按默认定稿；14:29「开工」）。Phase 0 落地（PR #13，分支 `agent/sudoku-puzzles-af120ba06859-p0`，合并 `3d9b688`）：
 
 - **一次性逐格加选（T1/T2/T6）**：长按（鼠标/触摸 500ms，≤6px）＝一次性多选——不触发 `多选` 按钮（不写 `multi:true`/草稿）、不切高亮；继续拖动＝按指针经过格**逐格加选**（`paintSelectionAdd`，不插值、回头不取消；不再拉矩形），松手保留；下一次普通点/笔点＝重置单选；再长按＝新建一次性选区。**长按已填格不再被高亮切换清空**（旧 bug：fresh 高亮 0 长按 `r4c4=2` → `selection=[]`、`多选=true`、高亮 2；现在 `[r4c4]`、多选 OFF、高亮 0）。`多选` ON 拖动同样逐格加选（鼠标/触摸/笔一致）；`Shift+点击` 矩形仅桌面保留；`Ctrl/Cmd+点击` 纯选择。
 - **笔按下即选（T3/T4）**：`pointerType==='pen'` 按下当前格立即出选区/轮廓（无需长按/模式）；按住拖动逐格加选（一次性、不切高亮）；松手保留；笔点已填格仍经 click 切该数字高亮；笔拖/长按拖动尾随 click 被抑制（`suppressTrailingClick` 单计时器：长按 fire 的计时器不会清掉松手重新武装的抑制）。
@@ -864,5 +864,5 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 - **Before/After 视觉证据**（`artifacts/touch-stylus/`，同场景 1024×768 / 768×1024 / 390×844 / 1180×820，headless Chrome 触摸/笔模拟）：
   - Before（`a978a11`）：`longpress-filled-clears-selection-1024x768.png`（长按已填 → 未选格 + 多选亮 + 高亮 2）、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`（6 格矩形）、`tablet-768x1024-fullpage.png`（快捷行/时间轴在 1024 以下）、`mobile-390x844.png`、`desktop-1024x768.png`。
   - After（本 PR 构建）：`after-longpress-filled-1024x768.png`（选中 r4c4 + peer 淡底 + 多选 OFF + 高亮 0）、`after-longpress-drag-path-1024x768.png`（L 路径合并轮廓 + peer）、`after-multi-drag-paint-1024x768.png`（多选 ON 拖 4 格路径）、`after-pen-press-1024x768.png`（笔按下即选）、`after-768x1024-firstscreen.png`、`after-768x1024-selection.png`、`after-390x844-firstscreen.png`、`after-1024x768-firstscreen.png`、`after-1180x820-firstscreen.png`。
-- **线上验证**：__LIVE__
+- **线上验证**：2026-12-26 15:09 合并 `3d9b688`（PR #13）→ `Deploy web to GitHub Pages` run `51913296900` success（gh-pages `89135bec`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/>（cache-busted）CDP 触摸/笔实测：长按已填 `r4c4` → `[r4c4]`/多选 OFF/高亮 0/outline 1/peers 20；长按拖 `r2c2→r2c3→r2c4→r3c4` → 4 格；多选 ON 拖 `r5c2→r5c3→r5c4→r6c4` → 4 格（非矩形）/多选 ON；笔按 `r3c3` 按下即 `[r3c3]`、抬起 click 后高亮 5；双指/手掌 80px → 空选区；390/768/820/1024/1180 布局与触控目标（44/46）与本地一致、无横向溢出；线上 `app.js` 542,022 B / `styles.css` 56,637 B 含 `paintSelectionAdd`/`gesturePointerDecision`/`selection-outline`/`100dvh - 350px`。线上 After 截图：`live-after-768x1024.png`、`live-after-390x844.png`（与本地 After 同字节）。
 - **限制**：数据来自 headless Chrome 144 触摸/笔模拟（非真机）；iPad + Apple Pencil / Android 平板 / Windows 平板真机（Safari `touch-action:none` + pointer 行为、Pencil hover/双击/挤压、palm 叠加、56px 接触阈值标定、手动滚页手感、120Hz）未验证。未做（Phase 1/2）：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、coalesced/`pointerrawupdate`/rAF 性能、DSH 侧栏/卡细项、触觉/动效、设置项、手势速查、左右手/分屏、真机矩阵。完整调研/清单/验收见 `docs/touch-stylus-interaction.md` §12 与 issue #12。
