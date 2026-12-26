@@ -8,12 +8,19 @@
   <meta name="theme-color" content="#f2f5f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
   <!-- App icon (2026-12-26 "朱砂九宫 / Vermilion Seal"): favicon for tabs + apple-touch-icon
-       for Add to Home Screen (iOS) + web app manifest for Android/Chrome standalone. -->
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-  <link rel="manifest" href="./site.webmanifest">
+       for Add to Home Screen (iOS) + web app manifest for Android/Chrome standalone.
+       2026-12-26 late: user reported the home-screen icon "didn't take effect" — iOS caches
+       apple-touch-icons per URL and iPads prefer 152/167px. We now ship 180/167/152/120
+       apple-touch-icons under new filenames + ?v=2 on favicon/manifest URLs so the next
+       Add-to-Home-Screen fetches a fresh icon (also /apple-touch-icon.png at the site root). -->
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=2">
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120.png">
+  <link rel="manifest" href="./site.webmanifest?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">

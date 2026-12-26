@@ -6,7 +6,7 @@
  *   CHROME_PATH=/path/to/chrome node web/scripts/render-icons.mjs
  *
  * Sources (edit these, then rerun):
- *   web/icons/icon.svg            full-bleed 1024 master → apple-touch-icon 180, icon-192, icon-512, artifacts/icon/icon-1024.png
+ *   web/icons/icon.svg            full-bleed 1024 master → apple-touch-icon-180/167/152/120 (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
  *   web/icons/icon-maskable.svg   safe-zone variant (content scaled 0.80) → icon-maskable-512
  *   web/icons/favicon.svg         rounded transparent-corner tab icon → favicon-32, favicon-16
  *
@@ -79,7 +79,14 @@ render('icon-maskable.svg', maskable, false)
 render('favicon.svg', favicon, true)
 
 const targets = [
-  [master, 180, join(ICONS, 'apple-touch-icon.png')],
+  // iOS picks the apple-touch-icon matching the device: iPhone 180, iPad Pro 167, iPad 152, small 120.
+  // Separate filenames + ?v=2 links bust iOS/Safari's aggressive home-screen icon cache (2026-12-26:
+  // user reported the icon "didn't take effect" on an already-added shortcut).
+  [master, 180, join(ICONS, 'apple-touch-icon-180.png')],
+  [master, 167, join(ICONS, 'apple-touch-icon-167.png')],
+  [master, 152, join(ICONS, 'apple-touch-icon-152.png')],
+  [master, 120, join(ICONS, 'apple-touch-icon-120.png')],
+  [master, 180, join(ICONS, 'apple-touch-icon.png')], // legacy filename, kept for old links/docs
   [master, 192, join(ICONS, 'icon-192.png')],
   [master, 512, join(ICONS, 'icon-512.png')],
   [maskable, 512, join(ICONS, 'icon-maskable-512.png')],
