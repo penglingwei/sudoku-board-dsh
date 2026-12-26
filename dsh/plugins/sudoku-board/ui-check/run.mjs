@@ -2561,9 +2561,13 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, stLocked && stLocked.tag === baseTag, 'given cell unchanged after option/key attempts, tag ' + JSON.stringify(stLocked && stLocked.tag))
     classicAssert(errs, stLocked && stLocked.givens.find((g) => g[0] === 'r1c1' && g[1] === '5'), 'r1c1 still 5')
     classicAssert(errs, stLocked && stLocked.candidates.length === 0, 'no candidate written onto given')
-    add('classic given lock: clicking/keys cannot alter or clear a given', errs.length === 0, 'tag unchanged; r1c1=5; no candidate on given', errs)
+    add('classic given lock: clicking/keys cannot alter or clear a given', errs.length === 0, 'tag unchanged; r1c1=5; no candidate on given (candidate:3 on a locked given falls back to 高亮 3, no board edit)', errs)
   }
 
+  // Re-select the given r1c1=5: clicking candidate:3 above now falls back to 高亮 3
+  // (locked given selection → 1–9 = highlight, Phase 0.1), so re-click restores 高亮 5
+  // for the auto-highlight check below.
+  await clickCell('r1c1', 'figure'); await sleep2(140)
   // auto-highlight: selecting an already-filled digit (given 5 at r1c1) highlights
   // every 5 with no tool switch; selecting an EMPTY cell now KEEPS the highlight
   // (sticky: only another highlight / fill / filled-cell click / 清除/0 changes it).
@@ -5842,6 +5846,7 @@ async function runClassicChecks({ cdp, outDir }) {
       }
       // 1) touch long-press a FILLED given r4c4=2 with 高亮 0 → one-shot [r4c4], 多选 OFF, 高亮 stays 0
       down('r4c4', 501, 'touch'); await sleep(250); out.lpFilled250 = st(); await sleep(240); out.lpFilled490 = st(); await sleep(60); out.lpFilled550 = st(); await sleep(90); out.lpFilled = st(); out.activeAt640 = document.activeElement ? document.activeElement.tagName : null; out.errsAt640 = Array.isArray(window.__errors) ? window.__errors.slice() : []; up('r4c4', 501, 'touch'); await sleep(40); click('r4c4'); await sleep(120); out.lpFilledAfter = st();
+      key('0'); await sleep(130); // clear the slow-tap 高亮 2 + selection so the drag step starts from 高亮 0
       // 2) touch long-press r3c1 + drag r3c2 → r3c3 → r3c4 = 4-cell PATH (not rectangle); no highlight switch
       down('r3c1', 502, 'touch'); await sleep(640); move('r3c2', 502, 'touch'); await sleep(70); move('r3c3', 502, 'touch'); await sleep(70); move('r3c4', 502, 'touch'); await sleep(70); out.lpDrag = st(); up('r3c4', 502, 'touch'); await sleep(40); click('r3c4'); await sleep(120); out.lpDragAfter = st();
       // 3) plain click r1c2 → single (one-shot ended)

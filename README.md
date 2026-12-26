@@ -933,7 +933,7 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：触屏轻点切换高亮修复（Phase 0.1）
 
-用户 20:24：「触屏越改越差了呢，我要点好几下数字才能切换高亮」（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-tap`；接在 Phase 0 / PR #13 之后）。
+用户 20:24：「触屏越改越差了呢，我要点好几下数字才能切换高亮」（PR #20，分支 `agent/sudoku-puzzles-af120ba06859-tap`，合并 `03977368`；接在 Phase 0 / PR #13 之后）。
 
 **复现与根因**（Before = 当前线上 main `c61f9e9`，headless Chrome CDP 触摸/笔模拟，768×1024）：
 - Phase 0 把触摸 `>6px` 漂移当滚动、笔 `>5px` 漂移当拖选，并在松手时 `suppressTrailingClick` 抑制原生 click；500ms 长按只做一次性选中、不切高亮 → **轻点已填数字时只要手指/笔漂移一点（或稍慢 >500ms）就不切高亮**，要连点好几下直到某次刚好不漂移/够快（Pre-Phase-0 `d1a11c0` 同样手势 +9px / 560ms / 笔 +8px 都能切高亮，确认是 Phase 0 回归）。
@@ -954,8 +954,8 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 - `dsh/plugins/sudoku-board/test/run.mjs`：新增 `gestureTapSlop` / `gestureReleaseIsTap` / 给定格数字键回退单测（全过）；`web npm run build` 通过（app.js 547 KB）。
 - 本地 CDP（Before `c61f9e9` vs After）：上表 4 个场景 + 长按拖动/滚页/多选/候选/边界（touch +12 轻点、+17 滚页；笔 +10 轻点、+16 拖选；对角线 8+8 轻点；滚页后立刻轻点；连续 4 个 +8px 轻点；390×844 +9px 轻点与 540ms 慢点）全过；无 console errors。
 - `ui-check`：默认 MaEw 6 runs/60 checks + pin + sidebar 全过；`--classic` 全过（含新增 phase0.1 断言）。
-- 线上：__LIVE__
-- **Before/After 证据**（`artifacts/touch-stylus/`）：`phase01-before-after.png`（4 行 Before/After 对比：轻点 +9px 漂移 / 慢点 540ms / 笔 +8px 漂移 / 填数页给定格+数字 3）、`before-*-768x1024.png` / `after-*-768x1024.png`、`phase01-before-state.json` / `phase01-after-state.json`（`pressed/sel/disabled/hl/scrollY` 原始读数；Before 为 main `c61f9e9` 构建，After 为本 PR 构建）。
+- 线上：2026-12-26 21:0x 合并 `03977368`（PR #20）→ Deploy run `51951620629` **success**（gh-pages `576117a8`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/>（cache-busted；CDN 约 1 分钟生效）实测：轻点已填 `r1c4=4` +9px 手指漂移 → `highlight:4` + 选中 r1c4；慢点 `r2c3=8` 540ms → `highlight:8` + 选中 r2c3；笔点 `r7c1=1` +8px → `highlight:1` + 选中 r7c1；填数页点给定 `r1c4` 再点数字 3 → `digit:3`（高亮 3，r1c4 仍 4）；长按 600ms 后拖 `r4c4→r4c5→r4c6` → 3 格选区、无高亮；盘面快拖 40px → scrollY 24、无选区/高亮；无 console errors。线上 After 截图 `live-after-{tap-drift,slow-tap,pen-drift,given-then-digit3}-768x1024.png`、读数 `phase01-live-after-state.json`。
+- **Before/After 证据**（`artifacts/touch-stylus/`）：`phase01-before-after.png`（4 行 Before/After 对比：轻点 +9px 漂移 / 慢点 540ms / 笔 +8px 漂移 / 填数页给定格+数字 3）、`before-*-768x1024.png` / `after-*-768x1024.png`、`phase01-before-state.json` / `phase01-after-state.json`（`pressed/sel/disabled/hl/scrollY` 原始读数；Before 为 main `c61f9e9` 构建，After 为本 PR 构建）；线上 `live-after-*.png`、`phase01-live-after-state.json`。
 
 **限制 / 注意**
 - 仍是 headless Chrome 触摸/笔事件模拟；真机（iPad Safari + Apple Pencil）未实测——阈值 14px/12px 为基线，真机手感若需再调只改 `TAP_SLOP_TOUCH/PEN` 两个常量。

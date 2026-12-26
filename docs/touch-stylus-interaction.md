@@ -563,8 +563,8 @@
 - `test/run.mjs`：`gestureTapSlop`（14/12/6、未知按 mouse）、`gestureReleaseIsTap`（轻点/拖动/滚动/拖选/长按未拖动=慢轻点/长按拖动=非轻点）、给定格数字键回退（填数/候选：给定格 → onHighlight 且不 onAction；可填格仍 onAction；`aria-pressed` 跟随高亮；标题含「给定格」）全过；`npm test` 全过。
 - `ui-check`：默认 MaEw **6 runs / 60 checks / 6 图 + 3/3 pin + 3/3 sidebar** 全过（`longPressFilledHl=highlight:7`）；`ui-check --classic` **全过**（含 `phase0` 新增断言）。
 - `web npm run build` 通过（app.js 547 KB）。
-- **Before/After**（`artifacts/touch-stylus/`）：`phase01-before-after.png`（4 行对比：轻点 +9px / 慢点 540ms / 笔 +8px / 填数页给定格+数字 3）、`before-*-768x1024.png` / `after-*-768x1024.png`、`phase01-before-state.json` / `phase01-after-state.json`。Before = main `c61f9e9` 构建；After = 本 PR 构建。
-- **线上**：__LIVE__
+- **Before/After**（`artifacts/touch-stylus/`）：`phase01-before-after.png`（4 行对比：轻点 +9px / 慢点 540ms / 笔 +8px / 填数页给定格+数字 3）、`before-*-768x1024.png` / `after-*-768x1024.png`、`phase01-before-state.json` / `phase01-after-state.json`、线上 `live-after-*.png` / `phase01-live-after-state.json`。Before = main `c61f9e9` 构建；After = 本 PR 构建。
+- **线上**：2026-12-26 21:0x 合并 `03977368`（PR #20）→ Deploy run `51951620629` **success**（gh-pages `576117a8`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/>（cache-busted；CDN 约 1 分钟生效）实测：轻点已填 `r1c4=4` +9px 手指漂移 → `highlight:4` + 选中 r1c4；慢点 `r2c3=8` 540ms → `highlight:8` + 选中 r2c3；笔点 `r7c1=1` +8px → `highlight:1` + 选中 r7c1；填数页点给定 `r1c4` 再点数字 3 → `digit:3`（高亮 3，r1c4 仍 4）；长按 600ms 后拖 `r4c4→r4c5→r4c6` → 3 格选区、无高亮；盘面快拖 40px → scrollY 24、无选区/高亮；无 console errors。线上 After 截图 `live-after-{tap-drift,slow-tap,pen-drift,given-then-digit3}-768x1024.png`、读数 `phase01-live-after-state.json`。
 
 ### 13.4 限制 / 真机
 
