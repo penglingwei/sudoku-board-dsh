@@ -1,28 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独 · Sudoku Board">
   <!--
-    数独 · Sudoku Board app icon — "米白墨绿 · 数独竖排" (2026-12-26 late, v2).
-    User 21:04: 「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行」
-    → replaces the 朱砂九宫 / Vermilion Seal design (dark navy + 宋体「数」 + red seal).
-    Reference: the App Store 「数独」 apps with a warm cream + forest-green wordmark
-    (e.g. 数独 – 经典乐趣: cream #FBF7E6 + olive-green bold 数独 + SUDOKU). Here the two
-    characters 「数」「独」 are stacked VERTICALLY, the SAME size, centred, in the same
-    cream/forest-green palette — bold rounded sans (PingFang SC Semibold + stroke) so it
-    stays readable at 60px on the home screen. No seal, no grid clutter.
-    Canonical raster exports live next to this file: apple-touch-icon-*-v3.png (180/167/152/120),
+    数独 · Sudoku Board app icon — v3「海蓝 · 数独竖排」 (2026-12-26 late-night).
+    User 22:21: 「图标还是不是很好看」 after v2 (cream + forest-green vertical 数独).
+    → richer, more "real app icon" look: bright blue gradient (matches the app's ink-blue /
+    highlight-blue UI) + top-left sheen + faint 3×3 grid + soft drop shadow + white bold
+    「数」「独」 stacked VERTICALLY, same size, centred (PingFang SC Semibold + stroke).
+    No seal, no inner tile border; 60–76px home-screen size stays crisp.
+    Reference apps (App Store 数独: 数独 – 经典乐趣 cream/green wordmark, 数独! white grid,
+    Sudoku.com blue) were studied for tone only; the artwork is drawn here from scratch.
+    Canonical raster exports live next to this file: apple-touch-icon-*-v4.png (180/167/152/120),
     icon-192/512, icon-maskable-512. PNG exports are the source of truth for the home-screen icon.
   -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFDF4"/>
-      <stop offset="1" stop-color="#F6EFD9"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4C8DFF"/>
+      <stop offset="1" stop-color="#1B46B8"/>
     </linearGradient>
+    <radialGradient id="sheen" cx="22%" cy="8%" r="78%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".26"/>
+      <stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4E6B2E"/>
-      <stop offset="1" stop-color="#3A5322"/>
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EEF4FF"/>
     </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity=".22"/>
+    </filter>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <g text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif" font-weight="600" fill="url(#fg)" stroke="url(#fg)" stroke-width="12" stroke-linejoin="round" paint-order="stroke fill">
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <g opacity=".9">
+    <line x1="341" y1="64" x2="341" y2="960" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+    <line x1="683" y1="64" x2="683" y2="960" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+    <line x1="64" y1="341" x2="960" y2="341" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+    <line x1="64" y1="683" x2="960" y2="683" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+  </g>
+  <g text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif" font-weight="600" fill="url(#fg)" stroke="url(#fg)" stroke-width="12" stroke-linejoin="round" paint-order="stroke fill" filter="url(#sh)">
     <text x="512" y="292" dominant-baseline="central" font-size="404">数</text>
     <text x="512" y="736" dominant-baseline="central" font-size="404">独</text>
   </g>
