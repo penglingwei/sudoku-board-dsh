@@ -1009,12 +1009,12 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚 23:42：图标 v5「蓝白九宫 / Paper Grid」（回到 App 自己的蓝白纸墨风格；主屏 / 左上角 / favicon / DSH 统一）
 
-用户 23:42：「图标和整体风格太不搭了」（v4 绿色 Duolingo 风吉祥物被否）。（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-icon5`；替换 23:16 的 v4「数独小方块」）
+用户 23:42：「图标和整体风格太不搭了」（v4 绿色 Duolingo 风吉祥物被否）。（PR #25，分支 `agent/sudoku-puzzles-af120ba06859-icon5`，合并 `d11f8da9`；替换 23:16 的 v4「数独小方块」）
 
 - **回到 App 自己的视觉语言**：蓝色渐变瓦片（与主按钮同款蓝 `#3B7BF0→#1645B8`）+ 一块干净的 **3×3 数独棋盘**——九个白色圆角格、墨色数字 `4 9 2 / 7 · 1 / 8 3 6`、中心 `5` 用 App 蓝高亮（像被选中的格）；无卡通、无文字标、无印章；60–76px 主屏一眼是「数独 + 蓝白 App」，32px 左上角/16px favicon 认成迷你棋盘。
 - **统一**：主屏图标 `icon.svg`、favicon `favicon.svg`、网页左上角 `.brand-mark`（`<img src="./icons/favicon.svg?v=6">`，阴影改蓝色系）、DSH 插件 `icon.svg`（36×36）全是同一幅「蓝白九宫」图；maskable 同设计 0.82 安全区。
 - **备选方向**（同一九宫格思路，未上线，点名可秒切）：A 白纸蓝心（更素）、B 墨蓝奶油（深色系）、C 白纸浅格（无描边）；默认蓝白九宫；母版 `icon-v5-alt-{paper,ink}-1024.png` 等。
 - **缓存**：`apple-touch-icon-{180,167,152,120}-v6.png` 新文件名（v4 的 `-v5` 已删；legacy 与站点根更新）；`index.html` 四个 apple-touch-icon 指向 `-v6`、favicon/manifest `?v=6`；`build.mjs` 自检同步；`render-icons.mjs` 重生成 PNG + `artifacts/icon/*-1024.png`。
 - **用户侧**：删除旧主屏图标 → 重新「添加到主屏幕」（新 `-v6` URL 取新图；旧快捷方式不删不会刷新）。
-- **验证**：`web npm test`、`npm run build` 通过；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=6`）；`index.html` 四 apple-touch-icon 指向 `-v6` + `?v=6` favicon/manifest；左上角 `.brand-mark` 渲染同一迷你棋盘标（Before/After 截图）；线上：__LIVE__
+- **验证**：`web npm test`、`npm run build` 通过；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=6`）；`index.html` 四 apple-touch-icon 指向 `-v6` + `?v=6` favicon/manifest；左上角 `.brand-mark` 渲染同一迷你棋盘标（Before/After 截图）；线上：2026-12-26 23:48 合并 `d11f8da9`（PR #25）→ Deploy run `51970602366` **success**（gh-pages `fe22c686`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 实测：index 四个 `apple-touch-icon` 指向 `-v6` + `favicon.svg?v=6` / `favicon-32.png?v=6` / `favicon-16.png?v=6` / `site.webmanifest?v=6`；四尺寸 + 根 `apple-touch-icon.png` + favicon 16/32 均 200 且尺寸 180/167/152/120/180；Chrome `Page.getAppManifest` **0 errors**（`?v=6`、图标 `?v=6`）；左上角 `.brand-mark` = `<img src="./icons/favicon.svg?v=6">` 实际渲染 34×34（1024 原图），与主屏图标同一幅「蓝白九宫」（线上截图 `artifacts/icon/icon-v5-live-header.png`）；真机「删旧主屏图标→重加」需用户操作。
 - **Before/After 证据**（`artifacts/icon/`）：`icon-v5-before-after.png`（Before v4 绿色吉祥物（线上 `72169bdd`）↔ After v5 蓝白九宫：主屏图标、主屏 76px、网页左上角 Before/After、favicon 32/16、180/120/60、3 备选）；`icon-v5-1024.png`（新母版）、`icon-v5-header.png`、`icon-v5-alt-{paper,ink}-1024.png`；旧版存档 `icon-v4-1024.png`（吉祥物）/ `icon-v3/v2/v1-1024.png`。
