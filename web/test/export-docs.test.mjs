@@ -79,6 +79,10 @@ const history = { entries, current }
 const snap = makeSnapshot(baseModel, session.ed, display, 'analyze', history, { selection: [], multi: false })
 const sourceUrl = 'https://penglingwei.github.io/sudoku-board-dsh/'
 const now = new Date('2026-12-26T18:20:00+08:00')
+// Never hard-code a wall-clock string: CI runs in UTC (and users may be in any TZ), so
+// expected timestamps/dates come from the same formatTimestamp/formatDate helpers.
+const timeText = formatTimestamp(now)
+const dateText = formatDate(now)
 const view = { mode: 'fill', selectedCells: [], multiMode: false, highlightDigit: 0, edited: true }
 const baseInput = { puzzle, snapshot: snap, entries, current, view, sourceUrl, now }
 const recordOf = (extra) => buildRecordDoc({ ...baseInput, ...(extra || {}) })
@@ -120,12 +124,12 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
 // ============================================================================
 {
   const d = recordOf()
-  assert.equal(d.title, '做题记录：Nx25 宗师 ③ · 27/81 · 2026-12-26')
+  assert.equal(d.title, '做题记录：Nx25 宗师 ③ · 27/81 · ' + dateText)
   assert.equal(d.filename, 'sudoku-record-Nx25-' + snap.stateId + '.md')
   assert.ok(d.markdown.startsWith('## 做题记录 · Nx25 宗师 ③\n'))
   assert.ok(d.markdown.endsWith('\n'))
   assert.match(d.markdown, /\| 题目 \| Nx25 · 经典 9×9 · 宗师练习 ③（24 给定，内置题库） \|/)
-  assert.match(d.markdown, /\| 时间 \| 2026-12-26 18:20（UTC\+8） \|/)
+  assert.ok(d.markdown.includes('| 时间 | ' + timeText + ' |'), 'time row uses local wall clock: ' + timeText)
   assert.match(d.markdown, /\| 进度 \| 进行中 · 27\/81 格（新填 3） · 候选 1 格 \|/)
   assert.match(d.markdown, /\| 时间轴 \| 共 5 步 · 当前第 5 步 \|/)
   assert.ok(d.markdown.includes('`' + snap.stateId + '`'))
@@ -202,7 +206,7 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
 }
 {
   const d = recordOf({ puzzle: { id: 'DIY', title: '自定义题目', shortTitle: '自定义题目', givensCount: 24, source: 'custom' } })
-  assert.equal(d.title, '做题记录：自定义题目 · 27/81 · 2026-12-26')
+  assert.equal(d.title, '做题记录：自定义题目 · 27/81 · ' + dateText)
   assert.ok(d.markdown.startsWith('## 做题记录 · 自定义题目\n'))
   assert.ok(d.markdown.includes('| 题目 | 自定义题目（24 给定，自定义导入） |'))
   assert.equal(d.filename, 'sudoku-record-DIY-' + snap.stateId + '.md')
@@ -213,7 +217,7 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
 // ============================================================================
 {
   const d = stateOf()
-  assert.equal(d.title, '题目状态：Nx25 宗师 ③ · 27/81 · 2026-12-26')
+  assert.equal(d.title, '题目状态：Nx25 宗师 ③ · 27/81 · ' + dateText)
   assert.equal(d.filename, 'sudoku-state-Nx25-' + snap.stateId + '.md')
   assert.equal(d.jsonFilename, 'sudoku-state-Nx25-' + snap.stateId + '.json')
   assert.equal(d.stateId, snap.stateId)
@@ -222,7 +226,7 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
   assert.ok(d.message.startsWith(STATE_ASK + '\n\n## 题目状态 · Nx25 宗师 ③\n'))
   assert.equal(d.markdown, d.message)
   assert.match(d.message, /\| 题目 \| Nx25 · 经典 9×9 · 宗师练习 ③（24 给定，内置题库） \|/)
-  assert.match(d.message, /\| 时间 \| 2026-12-26 18:20（UTC\+8） \|/)
+  assert.ok(d.message.includes('| 时间 | ' + timeText + ' |'), 'time row uses local wall clock: ' + timeText)
   assert.match(d.message, /\| 进度 \| 进行中 · 27\/81 格（新填 3） · 候选 1 格 \|/)
   assert.ok(d.message.includes('`' + snap.stateId + '`'))
   assert.ok(d.message.includes(sourceUrl))
@@ -307,7 +311,7 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
 }
 {
   const d = stateOf({ puzzle: { id: 'DIY', title: '自定义题目', shortTitle: '自定义题目', givensCount: 24, source: 'custom' } })
-  assert.equal(d.title, '题目状态：自定义题目 · 27/81 · 2026-12-26')
+  assert.equal(d.title, '题目状态：自定义题目 · 27/81 · ' + dateText)
   assert.ok(d.message.includes('## 题目状态 · 自定义题目\n'))
   assert.ok(d.message.includes('| 题目 | 自定义题目（24 给定，自定义导入） |'))
   assert.equal(d.filename, 'sudoku-state-DIY-' + snap.stateId + '.md')
