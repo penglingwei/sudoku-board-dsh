@@ -1087,6 +1087,11 @@
      * `twoNets`, so clicking the pair again restores the same network. 清除 is intentionally
      * not offered in 双色: cancel one net by clicking its start candidate again, or hide it
      * with its colour pair.
+     *
+     * 2026-12-26 用户要求「先选中」优先于「隐藏」：每个颜色对同时有「选中（当前用于放起点）」
+     * 与「显示/隐藏」两态。点未选中的颜色对（即使它的网正在显示）→ 先选中它、不隐藏；
+     * 只有点已选中且显示中的颜色对才隐藏并清掉选中（起点保留）。决策抽成 twoPairClickState()
+     * 供 BoardCard 与单测共用。
      */
     const TWO_HIDDEN_KEY = 'sudoku-board:two-hidden:v1'
     function normalizeTwoHidden(raw) {
@@ -1119,6 +1124,30 @@
         if (nets[preset.id] && hiddenList.indexOf(preset.id) < 0) out[preset.id] = nets[preset.id]
       }
       return out
+    }
+
+    /**
+     * 双色颜色对点击决策（2026-12-26 用户要求「先选中」优先于「隐藏」）。
+     * 旧逻辑：点已显示但未被选中的颜色对 → 先隐藏它。新规则：
+     *   - 未选中的颜色对（不论显示中/已隐藏/未设起点）→ 先设为当前选中；
+     *     已隐藏的顺带取消隐藏（显示并选中），显示中的保持显示（只是选中它）；
+     *   - 已选中且显示中的颜色对 → 隐藏它并清除选中（起点保留；再点该颜色对 → 重新显示并选中）；
+     *   - 已选中但未设起点/未显示 → 保持选中（没有可隐藏的网）。
+     * 返回 { action: 'hide' | 'select', selected, hidden, wasShown, wasHidden, hasStart }。
+     */
+    function twoPairClickState(pairId, selectedPair, hiddenList, twoNets) {
+      const id = twoPresetById(pairId).id
+      const selectedId = typeof selectedPair === 'string' && selectedPair ? twoPresetById(selectedPair).id : ''
+      const nets = normalizeTwoNets(twoNets)
+      const hidden = normalizeTwoHidden(hiddenList)
+      const hasStart = Boolean(nets[id])
+      const hiddenNow = hidden.indexOf(id) >= 0
+      const shown = hasStart && !hiddenNow
+      if (selectedId === id && shown) {
+        return { action: 'hide', selected: '', hidden: hidden.concat([id]), wasShown: true, wasHidden: false, hasStart }
+      }
+      const nextHidden = hiddenNow ? hidden.filter((item) => item !== id) : hidden
+      return { action: 'select', selected: id, hidden: nextHidden, wasShown: shown, wasHidden: hiddenNow, hasStart }
     }
 
     /**
