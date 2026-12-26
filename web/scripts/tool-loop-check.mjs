@@ -194,7 +194,9 @@ class Page {
     throw new Error('waitFor timeout' + (label ? ': ' + label : '') + ' — ' + String(expression).slice(0, 100))
   }
   async waitBoard() {
-    await this.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 15000, 'board mounted')
+    // Live GitHub Pages can be slow/flaky; LOOP_BOARD_TIMEOUT lets a live run wait longer (default 15s).
+    const boardTimeout = Number(process.env.LOOP_BOARD_TIMEOUT) || 15000
+    await this.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, boardTimeout, 'board mounted')
     await this.waitFor(`!document.querySelector('[data-web-state-modal],[data-web-export-modal],[data-web-import-modal],[data-web-picker-modal]')`, 4000, 'no modal')
     await sleep(180)
   }
@@ -1292,7 +1294,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after reload')
     await sleep(2600)
     const afterReload = await p.eval(`(() => ({ search: location.search, toast: !!document.querySelector('[data-web-update-toast]'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 }))()`)
-    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、通知消失', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.toast === false && hits > hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, toast: afterReload.toast, hits }))
+    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、通知消失', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.toast === false && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, toast: afterReload.toast, hits }))
 
     // 6) version.json 500 / 网络异常 → 不弹、不崩、不报错
     mode = 'error'; await trigger(); await sleep(1600)

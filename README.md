@@ -1021,21 +1021,21 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚 23:40：版本检测 + 「新版本已就绪」刷新通知（旧页自动发现 GitHub Pages 更新）
 
-用户 23:40：「加上版本检测，如果 github pages 有更新，页面弹出刷新通知（设计好看点）」。（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-update`）
+用户 23:40：「加上版本检测，如果 github pages 有更新，页面弹出刷新通知（设计好看点）」。（PR #26，分支 `agent/sudoku-puzzles-af120ba06859-update`，合并 `9c47b009`）
 
 - **版本号**：`web/build.mjs` 生成 `BUILD_VERSION`（CI `SB_BUILD_VERSION=${{ github.sha }}` 前 12 位；本地 `git rev-parse --short=12 HEAD` + `-dirty`；兜底时间戳），同时写入 `dist/index.html` 的 `<meta name="sb-version">`、`app.js?v=` / `styles.css?v=`（换版本 → 新 URL）、`dist/version.json`（`{app, version, builtAt}`，随 gh-pages 发布）；构建自检三处一致。
 - **检测**：打开 2.5s 后检查一次、之后每 45s、切回前台 / 聚焦 / 联网即时检查；`fetch('./version.json?ts=…', {cache:'no-store'})` 6s 超时；远端版本 ≠ 本页版本 → 弹通知；失败（404/500/超时/坏 JSON/离线）静默忽略。
 - **通知设计**：右下角浮层（手机 ≤640px 底部通栏 + safe-area）；白→浅蓝渐变卡片 + 柔光 + 同款蓝白九宫标（圆角瓦片 + 蓝色 ✦ 角标轻脉冲）+ `NEW` 胶囊 + 「新版本已就绪」+「刷新即可用上最新版本；做题进度会自动保留。」+ 幽灵「稍后」+ 蓝色渐变「立即刷新 ↻」；深色主题自动换深色卡片；入场滑入；`prefers-reduced-motion` 关动画；`role="status" aria-live="polite"`。
 - **稍后**：只在本标签页 `sessionStorage` 记住该版本（不重复打扰）；出现更新版本仍会再弹。**立即刷新**：`?v=<新版本>` 重载（新 index 引 `app.js?v=<新版本>` / `styles.css?v=<新版本>` 不吃旧缓存），进度/草稿在 localStorage 自动保留。
 - **文件**：`web/src/update-notice.js`（纯函数：normalize / shouldNotifyUpdate / URL / dismissed / fetchRemoteVersion，可单测）、`web/test/update-notice.test.mjs`（`npm test` 第 4 组）、`web/src/app.js`（`UpdateNotice` + 检测 effect）、`web/styles.css`（`.sb-update*`）、`web/build.mjs`、`web/index.html`（`<meta sb-version>`）、`.github/workflows/deploy-web.yml`（`SB_BUILD_VERSION`）、`web/scripts/tool-loop-check.mjs`（CDP 事件监听 + 第 18 条闭环 `update`，CDP `Fetch` mock `version.json`）。
-- **验证**：`web npm test`（含 update-notice 单测）通过；`npm run build` 通过（version `f06c08659001-dirty`，meta/index/version.json 一致）；本地工具闭环 **18/18 loops / 193 checks / 0 failed**（`--only update` 13 checks：同版不弹 / 弹卡片（文案·无障碍·设计·图标·位置）/ 稍后隐藏+记住 / 同版不再弹 / 更新版本再现 / 真实点击立即刷新 → `?v=` 重载 + 棋盘恢复 + 通知消失 / 500 静默）；本地真实 Chrome 截图 Before/After（浅色/深色/手机）；线上：__LIVE__
+- **验证**：`web npm test`（含 update-notice 单测）通过；`npm run build` 通过（meta/index/version.json 一致）；本地工具闭环 **19/19 loops / 212 checks / 0 failed**（`--only update` 13 checks：同版不弹 / 弹卡片（文案·无障碍·设计·图标·位置）/ 稍后隐藏+记住 / 同版不再弹 / 更新版本再现 / 真实点击立即刷新 → `?v=` 重载 + 棋盘恢复 + 通知消失 / 500 静默；当时 18/18 → 后加 `qa` loop 共 19/212）；本地真实 Chrome 截图 Before/After（浅色/深色/手机）。**线上真实跨部署触发（2026-12-27 01:01）**：00:55:57 打开的旧页（`9c47b00` 构建，meta `9c47b009d29f`）一直不刷新 → 合并部署 QA PR `227dd751` 生效后，**旧页自动弹出「新版本已就绪」**，`data-web-update-version=227dd751b5e1`（= 新部署版本），截图 `artifacts/update-notice/live-real-trigger.png`；新部署线上 `index` meta / `app.js?v=` / `version.json` 均为 `227dd751b5e1`；线上 `--only update` **13/13 checks** 通过；合并 `9c47b009` → Deploy run `51974571269` success（gh-pages `4e8611fc`）
 - **Before/After 证据**（`artifacts/update-notice/`）：`before-after.png`（Before = 线上 `fe4051b` / `d11f8da9` 部署：无通知；After = 本 PR 构建 + mock `version.json=demo-next-0001`：桌面 1280×900 浅色/深色、手机 390×844、通知卡片特写；同盘面 Nx25 未编辑）；`before-desktop-light.png`、`after-desktop-light.png`、`after-desktop-dark.png`、`before-mobile-light.png`、`after-mobile-light.png`、`toast-desktop-light.png`、`toast-desktop-dark.png`。
 - **限制**：① GitHub Pages CDN 缓存：部署后 `version.json`/`index.html` 生效约 30–90s；旧页最多晚一次轮询（45s）弹通知，若点刷新时 CDN 仍为旧 index 会下次再提示。② 仅页面开着/切回时检测（无推送/Service Worker）。③ 同构建重复部署不弹；本地 `-dirty` 构建与线上版本不同，不误触发。
 - **用户侧**：页面开着即可——新版本部署后右下角自动出现「新版本已就绪」，点「立即刷新」；进度自动保留；点「稍后」只在本标签页本次不打扰。
 
 ### 2026-12-27 凌晨：产品实测 QA（真实用户探索测试）+ 11 项交互/布局修复
 
-用户 23:56：「另外安排一个产品测试，继续测各种产品 UI 交互的问题（是模拟真人测试，不要假测试）」。（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-qa`）
+用户 23:56：「另外安排一个产品测试，继续测各种产品 UI 交互的问题（是模拟真人测试，不要假测试）」。（PR #27，分支 `agent/sudoku-puzzles-af120ba06859-qa`，合并 `227dd751`）
 
 - **测试方式**：两个独立 QA 子代理（桌面 1280×900/1440×900 真实鼠标键盘；手机 320–844 宽 + 横屏 + 平板 + 真实 `Input.dispatchTouchEvent` + 深色）用真实 Chrome 像真人一样探索，不写 happy-path 脚本、不 mock 状态；发现即复现 ≥2 次并截图。报告全文 `artifacts/product-test/qa-report.md`（+ `report-desktop.md` / `report-mobile.md`）。
 - **发现**：桌面 **P0 0 · P1 4 · P2 5 · 待确认 1**；手机 **P0 1 · P1 1 · P2 5**（共 17 条 + 1 待产品确认）。Top：横屏棋盘 22×22；更新提示盖快捷行/按钮 31–36px；导出状态只读却提示可编辑；弹窗不锁焦点（Tab+Enter 在背后开导入、Esc 连清选区）；给定格键盘 1–9 无反应；导入 216 条错误墙；回看截断后旧提示残留；填数选空格高亮无按下态/备注不提；320 顶栏 48px 塞 4 字；帮助「知道了」/导出按钮在短视口被裁；弹层触控 30–36px。
@@ -1043,4 +1043,4 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 - **未改 / 待产品确认**：2+ 纯选区（Shift/Ctrl 且多选 OFF）在高亮切换后保留——代码注释称有意，`docs/touch-stylus-interaction.md:115` 与任务口径写应清空，三处口径冲突，待定夺；导入 `81 位+XYZ` 宽松忽略多余字符（低优先）；极端窄横屏（<640 宽）退化为单列滚动。
 - **回归**：工具闭环新增第 19 条 `qa`（19 checks；CDP 视口切换 + 真实鼠标/键盘/触摸 + `Fetch` mock 更新条）：横屏 844×390/667×375 棋盘与两栏、375×667 满宽、320 短标签、390×844 更新条不压快捷行+44px+可关、给定格键盘高亮、备注提示、导出状态编辑+复制、说明弹窗 inert/Tab/背后点击/Esc 保多选、导入错误封顶、回看截断反馈替换 → 本地 **19/19 loops / 212 checks / 0 failed**（`artifacts/tool-loop/local-report.json` / `local-run.log`）。
 - **Before/After 证据**：`artifacts/qa-fixes/qa-fixes-1.png`（布局与弹层 8 组：横屏 844×390、390×844 更新条、900×800 更新条、375×667、320 顶栏、320 导出弹层、说明弹窗、768×1024 更新条）；`qa-fixes-2.png`（交互与反馈 5 组：导出状态可编辑、给定格键盘高亮、高亮备注、导入错误封顶、回看截断反馈）；`before/` = QA 报告旧构建截图，`after/` = 本 PR 构建真实截图；`artifacts/product-test/qa-report.md` = 完整报告。
-- **线上**：__LIVE__
+- **线上验证**（2026-12-27 01:0x）：合并 `227dd751`（PR #27）→ Deploy run `51978851809` **success**（CI 内 `check:tools` 全量 19/19 loops / 212 checks 通过；gh-pages `ddb91a21`）→ 线上（cache-busted）实测：`index` meta `sb-version=227dd751b5e1`、`app.js?v=227dd751b5e1`、`version.json.version=227dd751b5e1` 一致；**线上 `--only qa` 19/19 checks 通过**（横屏 844×390/667×375 棋盘与两栏、375×667 满宽、320 短标签、390×844 更新条不压快捷行+44px+可关、给定格键盘 3 切高亮、备注、导出状态可编辑+复制、说明弹窗 inert/Tab/背后点击/Esc 保多选、导入错误封顶、回看截断反馈替换；`artifacts/tool-loop/live-qa-report.json`）；**线上 `--only update` 13/13 checks 通过**（`artifacts/tool-loop/live-update-report.json`）；旧页跨部署自动弹通知真实触发见上节 `live-real-trigger.png`；线上新布局 844×390 截图见 After 证据。完整线上 `--url` 全量 19 条本次因网络较慢未重跑（本地与部署 CI 全量通过；PR #23 时线上全量 17/17）。

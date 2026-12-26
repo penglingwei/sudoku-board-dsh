@@ -1,6 +1,6 @@
 # 数独网页版 · 产品实测 QA 报告（桌面 + 手机/触控/深色）
 
-> 注：本报告为真实浏览器探索测试原稿（本地运行目录 `/tmp/sudoku-work2/product-test/`）；完整截图在本地测试目录（桌面 90 张 / 手机 42 张），入库的精选 Before/After 对比见 `artifacts/qa-fixes/`（`qa-fixes-1.png` 布局与弹层、`qa-fixes-2.png` 交互与反馈），修复后闭环断言见 `web/scripts/tool-loop-check.mjs` 的 `qa` loop（19 checks）与 PR #__PR__。
+> 注：本报告为真实浏览器探索测试原稿（本地运行目录 `/tmp/sudoku-work2/product-test/`）；完整截图在本地测试目录（桌面 90 张 / 手机 42 张），入库的精选 Before/After 对比见 `artifacts/qa-fixes/`（`qa-fixes-1.png` 布局与弹层、`qa-fixes-2.png` 交互与反馈），修复后闭环断言见 `web/scripts/tool-loop-check.mjs` 的 `qa` loop（19 checks）与 PR #27。
 
 ## 一、桌面端（1280×900 / 1440×900，真实鼠标键盘）
 
