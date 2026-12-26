@@ -10,10 +10,10 @@
  * 用法：
  *   node puzzles/build-jiqi.mjs --finalize
  *       由内置 CURATED 列表（10 道，固定 givensKey）重算并写出 jiqi-bank.json，
- *       合并进 classic-bank.json（Nx36–Nx45 + served + restock）、写 reference/NxNN.json、
+ *       合并进 classic-bank.json（Nx36–Nx45 + served + restock；硬核 Nx46–Nx55 归 build-hard.mjs）、写 reference/NxNN.json、
  *       重新生成 web/src/puzzles.js（node web/scripts/gen-puzzles.mjs）。
  *   node puzzles/build-jiqi.mjs --verify
- *       复核 10 道奇趣 + 内置 web 20 题：独立唯一解/解一致、逐步 replay 规范路径（findAllTechniques）、
+ *       复核 10 道奇趣 + 内置 web 30 题（旧10+奇趣10+硬核10）：独立唯一解/解一致、逐步 replay 规范路径（findAllTechniques）、
  *       reference 同步、web/src/puzzles.js 无答案泄露、served 记录。
  *   node puzzles/build-jiqi.mjs --hunt [--clues 23|24] [--seed N] [--max-attempts N] [--max-seconds N] [--out file.jsonl]
  *       探索模式：随机 carve + 规范逻辑求解，输出候选池 JSONL（候选筛选口径与本次 943 条候选池一致：
@@ -308,6 +308,8 @@ const CHAINISH = new Set(['xy-chain', 'x-chain', 'simple-coloring', 'crane'])
 const CN_NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩']
 const QIQU_IDS = ['Nx36', 'Nx37', 'Nx38', 'Nx39', 'Nx40', 'Nx41', 'Nx42', 'Nx43', 'Nx44', 'Nx45']
 const OLD_WEB_IDS = ['Nx25', 'Nx26', 'Nx27', 'Nx28', 'Nx29', 'Nx30', 'Nx33', 'Nx34', 'Nx31', 'Nx32']
+// 2026-12-26：网页内置 30 题 = 旧 10 + 奇趣 10 + 硬核 10（Nx46–Nx55，由 build-hard.mjs 固化/复核）
+const HARD_WEB_IDS = ['Nx46', 'Nx47', 'Nx48', 'Nx49', 'Nx50', 'Nx51', 'Nx52', 'Nx53', 'Nx54', 'Nx55']
 const JIQI_LEVEL_DESC = '奇趣：每题一个主打看家技巧（鱼/翼/唯一矩形/四数组/双色链…），规范路径 6–14 步非单步、≥4 步硬技巧、≥4 种不同硬技巧、不靠强制链/试数；23–24 给定'
 
 // 精选 10 题（固定顺序 = Nx36–Nx45 / 奇趣练习 ①–⑩）。
@@ -430,10 +432,10 @@ function openingAuto1(givens) {
   return { naked, hidden }
 }
 
-// 完整评估：规范 simple-first 路径 + 奇趣指标
-function analyze(givens) {
+// 完整评估：规范 simple-first 路径 + 奇趣指标（maxSteps 默认 16；--all 复核硬核 17–25 硬步题时放宽）
+function analyze(givens, maxSteps = 16) {
   const opening = openingAuto1(givens)
-  const res = solveLogical(givens, 16)
+  const res = solveLogical(givens, maxSteps)
   if (!res.solved) return { ok: false, why: res.why || 'stuck', opening, path: res.path }
   const path = res.path
   const hard = path.filter((p) => !BASIC.has(p.id) && !SIMPLE.has(p.id) && !BRUTAL.has(p.id))
@@ -745,7 +747,7 @@ async function verify() {
   const byId = new Map(bank.puzzles.map((p) => [p.id, p]))
   const genSrc = fs.readFileSync(path.join(ROOT, 'web', 'scripts', 'gen-puzzles.mjs'), 'utf8')
   const genIds = [...genSrc.matchAll(/'Nx\d\d'/g)].map((m) => m[0].slice(1, -1))
-  const expectedWeb = [...OLD_WEB_IDS, ...QIQU_IDS]
+  const expectedWeb = [...OLD_WEB_IDS, ...QIQU_IDS, ...HARD_WEB_IDS]
 
   // 1) 题库结构
   check(bank.puzzles.length === bank.generated.puzzles, `bank.generated.puzzles ${bank.generated.puzzles} != puzzles.length ${bank.puzzles.length}`)
@@ -803,7 +805,7 @@ async function verify() {
     }
   })
 
-  // 2b) --all：复核全题库（Nx01–Nx45）的存储路径在当前检测器下逐步 replay 仍成立、唯一解与 solution 一致
+  // 2b) --all：复核全题库（Nx01–Nx55）的存储路径在当前检测器下逐步 replay 仍成立、唯一解与 solution 一致
   //     （UR1 检测器 2026-12-25 修正后，用这条确认老题规范路径没有漂移）。
   if (args.includes('--all')) {
     let allOk = 0
@@ -817,15 +819,16 @@ async function verify() {
         check(rp.solution === p.solution.join(''), `${p.id}: replay solution != bank solution`)
         allOk += 1
       }
-      const a2 = analyze(p.givens)
+      // 硬核题非单步 17–25 步（总步数可 >16）→ 放宽到 64 步再对规范路径
+      const a2 = analyze(p.givens, 64)
       check(a2.ok, `${p.id}: analyze not solved (${a2.why})`)
       if (a2.ok) check(JSON.stringify(a2.path) === JSON.stringify(p.path), `${p.id}: canonical path drifted: ${a2.path.map((x) => x.id).join('>')} vs stored ${p.path.map((x) => x.id).join('>')}`)
     }
     console.log(`  --all: ${allOk}/${bank.puzzles.length} bank puzzles replayed OK`)
   }
 
-  // 3) web/src/puzzles.js 与 gen-puzzles 同步 + 无答案泄露 + 20 题都可解（唯一解）
-  check(Array.isArray(builtin) && builtin.length === 20, `web BUILTIN_PUZZLES length ${builtin && builtin.length} != 20`)
+  // 3) web/src/puzzles.js 与 gen-puzzles 同步 + 无答案泄露 + 30 题（旧10+奇趣10+硬核10；奇趣在这里验唯一解，硬核由 build-hard.mjs 验）
+  check(Array.isArray(builtin) && builtin.length === 30, `web BUILTIN_PUZZLES length ${builtin && builtin.length} != 30`)
   if (Array.isArray(builtin)) {
     check(JSON.stringify(builtin.map((p) => p.id)) === JSON.stringify(expectedWeb), `web ids/order mismatch: ${builtin.map((p) => p.id).join(',')}`)
     check(JSON.stringify(genIds) === JSON.stringify(expectedWeb), `gen-puzzles IDS mismatch: ${genIds.join(',')}`)
@@ -851,7 +854,7 @@ async function verify() {
     for (const f of failures) console.error('  ✗ ' + f)
     process.exit(1)
   }
-  console.log(`PASS: build-jiqi verify — 10 奇趣 (unique/independent solution, canonical path replay via findAllTechniques, hook, stats, opening, reference) + web 20 built-ins (order/fields/no-leak/reference) + served/restock OK`)
+  console.log(`PASS: build-jiqi verify — 10 奇趣 (unique/independent solution, canonical path replay via findAllTechniques, hook, stats, opening, reference) + web 30 built-ins (order/fields/no-leak/reference) + served/restock OK`)
   const lines = QIQU_IDS.map((id) => {
     const p = byId.get(id)
     return `${p.id} ${p.title.replace('经典 9×9 · ', '')} | ${p.givensCount}给定 | nb${p.stats.nonBasicSteps} 硬${p.stats.hardSteps} | 开局自动1 ${p.stats.openingAuto1.naked + p.stats.openingAuto1.hidden} | hook=${p.hookZh} | ${p.signature.join(' / ')}`
