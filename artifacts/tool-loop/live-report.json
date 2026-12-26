@@ -1,0 +1,148 @@
+{
+  "startedAt": "2026-12-26T15:01:00.170Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
+      "ok": true,
+      "ms": 39266,
+      "checks": 28,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 30418,
+      "checks": 20,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
+      "ok": true,
+      "ms": 17840,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 22937,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
+      "ok": true,
+      "ms": 20074,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
+      "ok": true,
+      "ms": 34612,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
+      "ok": true,
+      "ms": 19637,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
+      "ok": true,
+      "ms": 24574,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
+      "ok": true,
+      "ms": 24671,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
+      "ok": true,
+      "ms": 27525,
+      "checks": 8,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
+      "ok": true,
+      "ms": 18133,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
+      "ok": true,
+      "ms": 21132,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双值/时间轴/草稿 + 刷新保持",
+      "ok": true,
+      "ms": 26420,
+      "checks": 6,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
+      "ok": true,
+      "ms": 12307,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
+      "ok": true,
+      "ms": 15632,
+      "checks": 5,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
+      "ok": true,
+      "ms": 20445,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
+      "ok": true,
+      "ms": 21649,
+      "checks": 6,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 17,
+  "failed": 0,
+  "checks": 180,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-26T15:07:50.287Z",
+  "ok": true
+}

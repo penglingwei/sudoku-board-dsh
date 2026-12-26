@@ -986,11 +986,11 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：工具操作「闭环检测」（tool-loop-check，17 条闭环 / 180 断言）
 
-用户 22:21：「就是操作呢，各种工具操作你尽量做一些闭环的检测。」（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-loops`）。
+用户 22:21：「就是操作呢，各种工具操作你尽量做一些闭环的检测。」（PR #23，分支 `agent/sudoku-puzzles-af120ba06859-loops`，合并 `610374b0`）。
 
 - **做法**：`web/scripts/tool-loop-check.mjs`（`cd web && npm run check:tools`；零 npm 依赖，Node ≥ 22 + Chrome/Chromium/Playwright headless shell）用**真实鼠标/键盘事件**驱动构建后的静态页，每条闭环从 `localStorage.clear()` + 刷新开始，按「操作 → 界面可见结果（DOM）→ 导出状态 JSON → 导出记录 JSON → 撤销 → 回看/前进 → 刷新 → 重做 → 导出/导入」整圈断言；不 mock 状态。也支持 `--url <线上页>`、`--only <loop>`、`--json`、`--out`。
 - **17 条闭环 / 180 断言**：填数(28) · 候选(20) · 自动1(11) · 着色(10) · 高亮(7) · 链(14) · 候选色(7) · 双值(11) · 双色(10) · ALS(8) · 多选(11) · 时间轴(10) · 重做(6) · 导出(7) · 导入(5) · 链分组(10) · 选关/随机/做过(6)。逐条验证内容见 [web/README.md](web/README.md)「工具操作闭环检测」节。
 - **CI**：`.github/workflows/deploy-web.yml` 在 build 之后、发布 gh-pages 之前跑 `npm run check:tools`；闭环失败则不发布。
-- **本地实测**：**17/17 loops，180 checks，0 failed**（约 2.5 分钟）→ `artifacts/tool-loop/local-report.json`、`local-run.log`；线上：__LIVE__
+- **本地实测**：**17/17 loops，180 checks，0 failed**（约 2.5 分钟）→ `artifacts/tool-loop/local-report.json`、`local-run.log`；线上：2026-12-26 23:07 合并 `610374b0`（PR #23）→ Deploy run `51964576291` **success**（含新增步骤 **Tool closed-loop checks (headless Chrome)** ✓；gh-pages `7df765e4`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 用 `node web/scripts/tool-loop-check.mjs --url https://penglingwei.github.io/sudoku-board-dsh/` 实测：**17/17 loops，180 checks，0 failed**（约 8.5 分钟，`artifacts/tool-loop/live-report.json` / `live-run.log`）。CI 的 `check:tools` 门禁在 ubuntu-latest 上同样全过（同一轮 deploy 内 build 后、发布前执行）。
 - **测试期间修掉的断言问题**（非产品 bug，记录以免再踩）：导出弹窗会清普通单选（选区相关步骤读导出后要重选）；候选「清空」按所选格生效（无选区时禁用）；「着色」改 fills → 属于 stateId（链/候选色/双色/ALS 才不进 stateId）；时间轴默认只显示最近 3 块（开始折叠进「更早」）；ALS legend 行是 HTML 不在 SVG 内；`data-sb-highlight-xy` 有辅助节点需按 cell 去重；分组链撤销后分组模式会重置。
 - **已知限制**：headless Chrome 真实事件 + DOM/导出断言，不是真机触屏（真机手势见 `docs/touch-stylus-interaction.md`）；覆盖 web 静态页；chaos 专属工具（边界/颜色区域）与 DSH 卡片/侧栏由 `dsh/plugins/sudoku-board/ui-check/` 覆盖。
