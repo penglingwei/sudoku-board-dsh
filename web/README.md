@@ -95,10 +95,30 @@
 - **通知卡片**（`UpdateNotice` + `styles.css` 的 `.sb-update*`）：固定**右下角**（手机 ≤640px 底部通栏 + `env(safe-area-inset-bottom)`），`z-index` 高于置顶棋盘浮层；白→浅蓝渐变卡片 + 柔光 + 同款蓝白九宫标（圆角瓦片 + 蓝色 ✦ 角标轻脉冲）+ `NEW` 胶囊 + 「新版本已就绪」+ 「刷新即可用上最新版本；做题进度会自动保留。」+ 幽灵「稍后」+ 蓝色渐变主按钮「立即刷新 ↻」；深色主题自动换深色卡片；入场滑入 + 角标轻脉冲；`prefers-reduced-motion` 关动画；`role="status" aria-live="polite"`。
 - **稍后**：只在本标签页 `sessionStorage['sudoku-board-web:update-dismissed:v1']` 记住该版本，不重复打扰；出现**更新**版本仍会再弹（`remote !== dismissed`）。
 - **立即刷新**：`reloadUrlForVersion(location.href, version)` → 保留当前参数、设 `?v=<新版本>` 后 `location.replace`；新 index 引 `app.js?v=<新版本>` / `styles.css?v=<新版本>` 必拿新资源；做题进度/草稿在 localStorage，自动保留。
-- **测试**：`web/test/update-notice.test.mjs`（`npm test` 第 4 组：normalize / shouldNotifyUpdate 同版·新版·已忽略·更新版本·dev/空 / URL 构造 / 忽略读写 / fetch 成功·非 2xx·网络异常·坏 JSON·缺字段·超时 abort·无 fetch）；工具闭环第 18 条 `update`（真实页面 + CDP `Fetch` 拦截 `version.json` 模拟远端更新：同版不弹 / 新版本弹卡片（文案·无障碍·设计·图标·位置）/ 稍后隐藏+记住 / 同版本不再弹 / 更新版本再现 / 真实点击立即刷新 → `?v=` 重载 + 棋盘恢复 + 通知消失 / 500 静默）；本地 18/18 loops / 193 checks。
+- **测试**：`web/test/update-notice.test.mjs`（`npm test` 第 4 组：normalize / shouldNotifyUpdate 同版·新版·已忽略·更新版本·dev/空 / URL 构造 / 忽略读写 / fetch 成功·非 2xx·网络异常·坏 JSON·缺字段·超时 abort·无 fetch）；工具闭环第 18 条 `update`（真实页面 + CDP `Fetch` 拦截 `version.json` 模拟远端更新：同版不弹 / 新版本弹卡片（文案·无障碍·设计·图标·位置）/ 稍后隐藏+记住 / 同版本不再弹 / 更新版本再现 / 真实点击立即刷新 → `?v=` 重载 + 棋盘恢复 + 通知消失 / 500 静默）；本地 19/19 loops / 212 checks（update 后新增 `qa` 产品实测回归 loop）。
 - **Before/After 证据**（`artifacts/update-notice/`）：`before-after.png`（Before = 线上 `fe4051b` / `d11f8da9` 部署：无通知；After = 本 PR 构建 + mock `version.json=demo-next-0001`：桌面 1280×900 浅色/深色、手机 390×844、通知卡片特写；同盘面 Nx25 未编辑，真实 Chrome 截图）；`before-desktop-light.png`、`after-desktop-light.png`、`after-desktop-dark.png`、`before-mobile-light.png`、`after-mobile-light.png`、`toast-desktop-light.png`、`toast-desktop-dark.png`。
 - **限制 / 注意**：① GitHub Pages CDN 有缓存，部署后 `version.json`/`index.html` 生效约需 30–90s；旧页最多晚一次轮询（约 45s）弹通知，期间点「立即刷新」若 CDN 还没切到新 index 仍可能加载旧版（下次轮询会再弹）。② 仅在标签页打开/切回时检测，不做推送/Service Worker。③ 同一构建重复部署不弹（版本相同）；本地 `npm run build` 的 `-dirty` 版本与线上不同，不会互相误触发（本地服务的 `version.json` 与 meta 同源）。
 - **用户侧**：无感——页面开着，等新版本部署后右下角会自动出现「新版本已就绪」，点「立即刷新」即可；进度自动保留。
+
+## 产品实测 QA 与修复（2026-12-27 凌晨；真实用户探索测试 + 11 项修复）
+
+用户 23:56：「另外安排一个产品测试，继续测各种产品 UI 交互的问题（是模拟真人测试，不要假测试）」。→ 两个独立 QA 子代理（桌面 / 手机·触控·深色）用 **真实 Chrome + 真实鼠标 / 键盘 / `Input.dispatchTouchEvent`** 像真人一样探索（不是跑脚本 happy path），产出 **桌面 P0 0 · P1 4 · P2 5 · 待确认 1；手机 P0 1 · P1 1 · P2 5**；报告全文归档 `artifacts/product-test/qa-report.md`（分端：`report-desktop.md` / `report-mobile.md`；精选截图 `artifacts/qa-fixes/`）。
+
+**修复（本 PR）**
+- **P0 手机横屏棋盘塌缩（844×390 → 22×22；667×375 → 7×7）**：`@media (max-width:959px) and (max-height:760px)` 短竖屏棋盘改用满宽（不再为放不下的工具条缩小棋盘）；`(max-width:959px) and (max-height:560px)` 极短视口按高度适配；`(max-width:959px) and (min-width:640px) and (orientation:landscape)` 改为**左棋盘 + 右工具卡（可滚动）两栏**（844×390 棋盘 284–294px、667×375 269px；900×800 平板横屏也走两栏）。
+- **P1 更新提示条盖住快捷行 + 按钮 31–36px**：≤959px 改为**底部单行紧凑条**（高 62px；top≥快捷行 bottom；390×844 top 774 vs 快捷行 bottom 773）；「稍后 / 立即刷新」`min-height:44px`；弹窗打开时 toast 隐藏（不再盖住说明弹窗的「知道了」）。
+- **P1 弹窗不锁焦点 / Tab-Enter 在背后开导入 / Esc 连带清选区**：所有弹窗打开时给 `.app-header` / `.main` / `.app-footer` / `.status` 加 `inert`、焦点移入弹窗、`Esc` 在**捕获阶段**消费且 `stopPropagation`；`client.js` 键盘处理检测 `[data-web-modal]` 直接忽略盘面快捷键（DSH 卡片无此标记不受影响）→ 弹窗内 Esc 只关弹窗、保留多选选区；Tab 焦点不出弹窗；点背后导入按钮位置不会开隐藏弹窗。
+- **P1 给定格 + 键盘 1–9 无反应**：`client.js` keyHandler 补 `lockedSelection` 回退（与数字按钮一致：切高亮，不填给定、不进时间轴）。
+- **P1 导出状态只读文本框 vs「可在文本框改首句」矛盾**：文本框改可编辑（`stateExportText` state），「复制给助手」/下载 .md 用改后的文本（正文仍是原状态），改首句后闭环断言剪贴板首句=改后内容。
+- **P2 导入错误墙（216 条 / 4377px 高把按钮顶飞）**：只列前 8 条 + 「…还有 N 条错误」摘要；错误框 `max-height:168px` 可滚；载入按钮留在视口内。
+- **P2 回看后新操作残留旧「后面 N 个保留为灰色」提示 3s**：`commitHistory` 截断未来分支时改为 `已从回看处继续：已丢弃后面的 N 个后续节点（新操作已记入时间轴，可撤销）`。
+- **P2 填数选空格时高亮仍在但数字按钮无按下态 / 备注不提**：备注行追加「盘面仍高亮数字 N（选中格时 1–9 用于填入/候选；点已填格或「清除」可改高亮）」。
+- **P2 弹层/提示条触控目标 30–36px**：`(pointer:coarse), (max-width:959px)` 下 `.modal-close`、`.picker-chip`、`.picker-random`、`.modal-actions .btn` 全部 ≥44px。
+- **P2 帮助「知道了」在 900 高被裁**：`.modal-help` 改 flex 列，正文内部滚动、底部操作区固定可见。
+- **P2 导出/状态弹层在短视口（320×568 / 844×390）首屏无操作按钮**：`@media (max-height:720px)` 下 `.modal-export` 改 flex 列：头/元信息/说明/操作区固定，文本域内部滚动（操作区固定可见）。
+- **P2 320 顶栏 48px 按钮塞 4 字**：导出记录/导出状态接入既有 `.btn-full/.btn-short` 机制 → ≤599px 显示「记录 / 状态」（随机/导入本来就短标签）→ 320 四键 48×44 文字不溢出。
+- **未改 / 待产品确认**：① 2+ 纯选区（Shift/Ctrl，多选 OFF）在高亮切换后**保留**——代码注释称有意，`docs/touch-stylus-interaction.md:115` 与任务口径写应清空，三处口径冲突，待产品定夺（本次未改行为）。② 导入 `81 位 + XYZ` 宽松忽略多余字符、80 位才报错（低优先，已在报告记录）。③ 手机横屏/900×800 两栏中右工具卡变窄，快捷按钮仍可点；极端窄横屏（<640 宽）退化为单列滚动。
+- **回归**：新增工具闭环第 19 条 `qa`（19 checks，真实鼠标/键盘/触摸 + CDP 视口/`Fetch` mock）→ 本地 **19/19 loops / 212 checks / 0 failed**；部署 CI 同跑；证据 `artifacts/qa-fixes/qa-fixes-1.png`（布局与弹层 Before/After 8 组）、`qa-fixes-2.png`（交互与反馈 Before/After 5 组）+ `after/` 原图；报告 `artifacts/product-test/qa-report.md`。
 
 ## App 图标（2026-12-26；**当前 = v5「蓝白九宫 / Paper Grid」**，晚 23:42 回到 App 自己的蓝白纸墨风格；主屏 / 网页左上角 / favicon / DSH 统一）
 
@@ -232,9 +252,10 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 15 | `import` 导入题目 | 5 | 粘贴 9 行网格 → 自定义题 30 给定、puzzle=DIY → 填数 → 刷新：自定义题+填数持久 → 重做回 30 给定 |
 | 16 | `linkgroup` 链分组（超X链） | 10 | 某单元某数字恰 3 候选格 → 分组 ON 点 2 格成草稿（非起点）→ 再点「分组」提交为分组起点 → 点第 3 格：组↔单强链（导出分组端点 `{cells:[a,b],digit}` ↔ `{cell:c,digit}`）、标签含「组」、stateId 不变 → 链撤销删除并记 `撤销：链 强 …组…` → 重建+刷新：分组链持久 |
 | 17 | `picker` 选关/随机/做过 | 6 | 打开 30 题卡片 → 选 Nx26 加载 → 填一格 → 卡片 `data-attempted`/做过/已填数 → 「做过」筛选只剩 Nx26 → 随机一题（排除当前）→ 刷新：当前题 + Nx26 做过进度持久 |
+| 19 | `qa` 产品实测回归（2026-12-27 QA 修复） | 19 | 视口切换 CDP `Emulation`：844×390 / 667×375 横屏棋盘 ≥250/240px 且左棋盘右工具两栏、无横向溢出；375×667 短竖屏满宽棋盘 ≥330；320×568 四键短标签（随机/记录/状态/导入）不溢出且 44px；390×844 更新条单行高 ≤72、top ≥ 快捷行 bottom、稍后/立即刷新 44px、可关闭；填数选给定格 + 键盘 3 → 高亮切 3（按钮按下 + 盘面 2 高亮格）且不改盘面/时间轴；选空格后备注「盘面仍高亮数字 3」；导出状态文本框可编辑 + 改首句后「复制给助手」剪贴板为改后文本且含原状态正文；说明弹窗：header/main inert + 焦点入弹窗 + 知道了在 1280×900 内 + 真实 Tab 焦点仍在弹窗 + 点背后导入按钮不会开隐藏导入弹窗 + Esc 只关弹窗并保留多选选区；500 个 `1` 导入错误只列前 8 条 + 还有 N 条 + 载入按钮在视口内；回看后新操作：旧「保留为灰色」提示被「已丢弃后面的 1 个后续节点」替换、future=0 |
 | 18 | `update` 版本检测/刷新通知 | 13 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
 
-**本地实测**（2026-12-26 晚，`web/dist` 构建后）：**18/18 loops，193 checks，0 failed**（约 2.8 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。线上（合并部署后）：__LIVE__
+**本地实测**（2026-12-27 凌晨，`web/dist` 构建后）：**19/19 loops，212 checks，0 failed**（约 3 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。线上（合并部署后）：__LIVE__
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。
