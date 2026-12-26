@@ -91,7 +91,7 @@ assert.equal(typeof effects[0], 'function', 'apply registers disposers with ctx.
 effects.forEach((dispose) => dispose())
 
 const T = mod.__test
-const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, selectionCellsForTag, tagRefWithCells, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoHidden, visibleTwoNetsFor, biLocalWhitePlan, syncBiLocalWhites, normalizeTwoPair } = T
+const { BoardFence, BoardCard, parseSpec, parseGrid, parseCell, SpecError, createEditorState, applyEditorAction, editorToModel, makeSnapshot, tagRefFor, selectionCellsForTag, tagRefWithCells, normalizeEditorState, renderBoardSvg, renderMetaRow, renderEditorToolbar, neighborFor, DEFAULT_TOOL, LIGHT_THEME, DARK_THEME, CAND_COLOR_INKS, addEditorLink, linkRelation, annotationsSignature, pruneEditorAnnotations, withCandColor, countCandColors, countCandColorName, normalizeCandColors, biLocalKeysForModel, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoHidden, visibleTwoNetsFor, twoPairClickState, biLocalWhitePlan, syncBiLocalWhites, normalizeTwoPair } = T
 const code = JSON.stringify(example)
 
 // --- example spec: normalized model ----------------------------------------
@@ -989,6 +989,32 @@ const legacyGreenEd = migrateLegacyTwoNets(createEditorState(legacyGreenModel), 
 assert.deepEqual(legacyGreenEd.twoNets, { 'pine-pink': 'r4c4:5' }, 'legacy green/magenta network migrates to pine-pink, got ' + JSON.stringify(legacyGreenEd.twoNets))
 const legacyNewCard = parseSpec(JSON.stringify({ ...strongSpecRaw, twoNets: {} }))
 assert.deepEqual(migrateLegacyTwoNets(createEditorState(legacyNewCard), legacyNewCard).twoNets, {}, 'explicit twoNets in the card disables legacy migration')
+// 2026-12-26 双色颜色对点击优先级「先选中」：点未选中的颜色对先选中它（不隐藏），
+// 只有点「已选中且显示中」的颜色对才隐藏并清除选中（起点保留）；已隐藏的再点 → 显示并选中。
+assert.deepEqual(
+  twoPairClickState('pine-pink', 'navy-yellow', [], { 'navy-yellow': 'r1c1:1', 'pine-pink': 'r4c4:5' }),
+  { action: 'select', selected: 'pine-pink', hidden: [], wasShown: true, wasHidden: false, hasStart: true },
+  'clicking a SHOWN but unselected pair selects it first and does NOT hide it (new priority: select before hide)')
+assert.deepEqual(
+  twoPairClickState('navy-yellow', 'navy-yellow', [], { 'navy-yellow': 'r1c1:1', 'pine-pink': 'r4c4:5' }),
+  { action: 'hide', selected: '', hidden: ['navy-yellow'], wasShown: true, wasHidden: false, hasStart: true },
+  'clicking the SELECTED shown pair hides its network and clears the selection (start kept)')
+assert.deepEqual(
+  twoPairClickState('pine-pink', 'navy-yellow', ['pine-pink'], { 'navy-yellow': 'r1c1:1', 'pine-pink': 'r4c4:5' }),
+  { action: 'select', selected: 'pine-pink', hidden: [], wasShown: false, wasHidden: true, hasStart: true },
+  'clicking a HIDDEN unselected pair re-shows it AND selects it')
+assert.deepEqual(
+  twoPairClickState('plum-green', 'navy-yellow', [], { 'navy-yellow': 'r1c1:1' }),
+  { action: 'select', selected: 'plum-green', hidden: [], wasShown: false, wasHidden: false, hasStart: false },
+  'clicking an unset unselected pair selects it for placing a start')
+assert.deepEqual(
+  twoPairClickState('plum-green', 'plum-green', [], { 'navy-yellow': 'r1c1:1' }),
+  { action: 'select', selected: 'plum-green', hidden: [], wasShown: false, wasHidden: false, hasStart: false },
+  'clicking the selected unset pair keeps it selected (nothing shown to hide)')
+assert.deepEqual(
+  twoPairClickState('navy-yellow', 'blue-orange', [], { 'navy-yellow': 'r1c1:1' }),
+  { action: 'hide', selected: '', hidden: ['navy-yellow'], wasShown: true, wasHidden: false, hasStart: true },
+  'legacy selected pair id (blue-orange) normalizes to navy-yellow: clicking the selected shown pair hides it')
 // 双色 toolbar: 4 preset pair buttons ONLY (no 清除); pair = show/hide toggle; start shown per pair; callbacks fire
 assert.deepEqual(normalizeTwoHidden(['green-purple', 'magenta-lime', 'nope', 'green-magenta', 'blue-orange', 'red-sky']), ['pine-pink', 'plum-green', 'navy-yellow', 'red-sky'], 'normalizeTwoHidden remaps legacy ids, dedupes, validates')
 assert.deepEqual(visibleTwoNetsFor({ 'navy-yellow': 'r1c1:1', 'pine-pink': 'r4c4:5', 'plum-green': 'r9c9:1', 'red-sky': 'r6c6:1' }, ['pine-pink']), { 'navy-yellow': 'r1c1:1', 'plum-green': 'r9c9:1', 'red-sky': 'r6c6:1' }, 'visibleTwoNetsFor drops hidden pairs but keeps their starts in twoNets')
@@ -1009,7 +1035,7 @@ assert.deepEqual(presetBtns.map((n) => [n.props['data-sb-two-preset'], n.props['
 ], 'pair buttons: pressed=shown (both started pairs on), active marks the pair selected for candidate taps, unset pairs off')
 assert.equal(twoBar.find((n) => n.props['data-sb-two-preset'] === 'navy-yellow').children[1].children[0], 'r1c1:1', 'shown preset start label shows the candidate start')
 assert.equal(twoBar.find((n) => n.props['data-sb-two-preset'] === 'plum-green').children[1].children[0], '未设起点', 'preset without start shows 未设起点')
-assert.ok(/双色 · 夜航蓝\/亮黄/.test(flattenText(twoBar)) && /起点 r1c1:1/.test(flattenText(twoBar)) && /夜航蓝 3 \/ 亮黄 3/.test(flattenText(twoBar)) && /点颜色对切换显示\/隐藏/.test(flattenText(twoBar)), '双色 note names the active pair, start candidate, A/B names+counts and the pair-toggle rule, got ' + JSON.stringify(flattenText(twoBar)))
+assert.ok(/双色 · 夜航蓝\/亮黄/.test(flattenText(twoBar)) && /起点 r1c1:1/.test(flattenText(twoBar)) && /夜航蓝 3 \/ 亮黄 3/.test(flattenText(twoBar)) && /再点该颜色对才隐藏/.test(flattenText(twoBar)) && /点其它颜色对先选中它/.test(flattenText(twoBar)), '双色 note names the active pair, start candidate, A/B names+counts and the select-first/hide-when-selected rule, got ' + JSON.stringify(flattenText(twoBar)))
 assert.ok(/数字键 1–4 选颜色对/.test(flattenText(twoBar)) && /1 夜航蓝\/亮黄 2 深松绿\/亮粉 3 梅紫\/嫩绿 4 中国红\/晴空蓝/.test(flattenText(twoBar)), '双色 note advertises 4 numeric shortcuts with the new pair labels, got ' + JSON.stringify(flattenText(twoBar)))
 twoBar.find((n) => n.props['data-sb-two-preset'] === 'pine-pink').props.onClick()
 assert.deepEqual(twoCalls, ['pair:pine-pink'], 'clicking a pair calls onTwoPair (toggle handler); no clear callback exists')
@@ -1021,13 +1047,13 @@ assert.equal(hiddenBtn.props['data-sb-two-hidden'], 'true', 'hidden pair tagged 
 assert.equal(hiddenBtn.props['data-sb-two-start'], 'r4c4:5', 'hidden pair keeps its start candidate')
 assert.equal(hiddenBtn.children[1].children[0], '已隐藏 · r4c4:5', 'hidden pair label says 已隐藏 + start')
 assert.equal(twoBarHidden.find((n) => n.props['data-sb-two-preset'] === 'navy-yellow').props['aria-pressed'], true, 'visible pair stays pressed=true')
-assert.ok(/已隐藏 1 个颜色对/.test(flattenText(twoBarHidden)) && /点颜色对重新显示/.test(flattenText(twoBarHidden)), 'note mentions the hidden pair can be shown again, got ' + JSON.stringify(flattenText(twoBarHidden)))
+assert.ok(/已隐藏 1 个颜色对/.test(flattenText(twoBarHidden)) && /点颜色对显示并选中/.test(flattenText(twoBarHidden)), 'note mentions the hidden pair can be shown and selected again, got ' + JSON.stringify(flattenText(twoBarHidden)))
 // selecting an unset pair → its own prompt; no active pair → generic toggle hint
 const twoBarEmpty = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'two', twoPair: 'plum-green', twoLayers: resolveTwoColorLayers(strongModel, {}, {}).layers, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
-assert.ok(/双色 · 梅紫\/嫩绿：未设起点/.test(flattenText(twoBarEmpty)) && /点盘面候选数/.test(flattenText(twoBarEmpty)) && /再点该颜色对可隐藏/.test(flattenText(twoBarEmpty)), 'selecting an unset pair prompts for a candidate start, got ' + JSON.stringify(flattenText(twoBarEmpty)))
+assert.ok(/双色 · 梅紫\/嫩绿：未设起点/.test(flattenText(twoBarEmpty)) && /点盘面候选数/.test(flattenText(twoBarEmpty)) && /设起点后再点该颜色对可隐藏/.test(flattenText(twoBarEmpty)), 'selecting an unset pair prompts for a candidate start, got ' + JSON.stringify(flattenText(twoBarEmpty)))
 assert.equal(twoBarEmpty.find((n) => n.props['data-sb-two-preset'] === 'plum-green').props['data-sb-two-active'], 'true', 'unset pair selected via data-sb-two-active')
 const twoBarNoActive = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'two', twoPair: '', twoLayers: strongResolved.layers, twoOverlapCount: 0, twoHidden: ['navy-yellow'], onTwoPair: () => {}, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
-assert.ok(/4 个预设颜色对/.test(flattenText(twoBarNoActive)) && /点颜色对切换显示\/隐藏/.test(flattenText(twoBarNoActive)) && /再点同候选取消该网/.test(flattenText(twoBarNoActive)), 'with no active pair the note explains the toggle + cancel workflow, got ' + JSON.stringify(flattenText(twoBarNoActive)))
+assert.ok(/4 个预设颜色对/.test(flattenText(twoBarNoActive)) && /点未选中的颜色对先选中它/.test(flattenText(twoBarNoActive)) && /再点已选中且显示中的颜色对才隐藏/.test(flattenText(twoBarNoActive)) && /再点同候选取消该网/.test(flattenText(twoBarNoActive)), 'with no active pair the note explains the select-first + hide-when-selected + cancel workflow, got ' + JSON.stringify(flattenText(twoBarNoActive)))
 assert.equal(twoBarNoActive.filter((n) => n.props['data-sb-two-preset']).every((n) => n.props['data-sb-two-active'] === 'false'), true, 'no pair is active when the active pair was hidden')
 const twoBarOverlap = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'two', twoPair: 'pine-pink', twoLayers: strongOverlap.layers, twoOverlapCount: strongOverlap.overlaps.length, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.ok(/网络重叠 6 个候选/.test(flattenText(twoBarOverlap)), 'note warns when networks overlap (later pair wins), got ' + JSON.stringify(flattenText(twoBarOverlap)))

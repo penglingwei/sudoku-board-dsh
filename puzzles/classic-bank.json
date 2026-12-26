@@ -12,7 +12,8 @@
     "宗师": "23–25 给定；至少 5 步进阶/XY链硬步骤（hard steps≥5），4 种以上不同进阶技巧，6–9 步非单步",
     "地狱": "22–24 给定；至少 5 步进阶/XY链硬步骤、7–9 步非单步、4 种以上硬技巧，且至少含链/染色/XY链类步骤",
     "炼狱": "21–23 给定；至少 6 步硬步骤（或 5 步含 XY链+≥2 链/染色）、7–9 步非单步、4 种以上硬技巧",
-    "奇趣": "奇趣：每题一个主打看家技巧（鱼/翼/唯一矩形/四数组/双色链…），规范路径 6–14 步非单步、≥4 步硬技巧、≥4 种不同硬技巧、不靠强制链/试数；23–24 给定"
+    "奇趣": "奇趣：每题一个主打看家技巧（鱼/翼/唯一矩形/四数组/双色链…），规范路径 6–14 步非单步、≥4 步硬技巧、≥4 种不同硬技巧、不靠强制链/试数；23–24 给定",
+    "硬核": "硬核：按默认「全标 + 双值 + 自动1」实际开局验收——自动落子后已知数 25–31（留 50–56 格），随后仍需 8–15 步硬技巧、6–9 类不同硬技巧、0 步基础染色、≤4 条 XY 链、无强制链/试数；24 给定为主（含 1 道 23 给定）"
   },
   "puzzles": [
     {
@@ -6109,11 +6110,2324 @@
       },
       "title": "经典 9×9 · 奇趣练习 ⑩",
       "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx46",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "swordfish",
+      "focusZh": "剑鱼（三阶鱼）",
+      "signature": [
+        "swordfish",
+        "xyz-wing",
+        "two-string-kite",
+        "w-wing",
+        "finned-x-wing",
+        "skyscraper",
+        "x-chain",
+        "y-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "剑鱼（三阶鱼）",
+        "XYZ翼（弱化Y翼）",
+        "双线风筝结构",
+        "W翼",
+        "带鳍/退化X翼（二阶鱼）",
+        "摩天楼结构",
+        "X链（同数链）",
+        "Y翼",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "swordfish",
+      "hookZh": "剑鱼（三阶鱼）",
+      "why": "九类硬招·十二步：开局自动1 只填 5 格（29 已知、留 52 格）；XYZ翼 → XY链 → 双线风筝 → W翼 → 带鳍X翼 → 摩天楼 → 双线风筝 → W翼 → X链 → Y翼 → 剑鱼 → XY链；18 步非单步、9 类硬技巧（每类 ≤2 次）、0 步基础染色、2 条 XY 链、3 步区块排除。",
+      "grid": [
+        "......1.2",
+        "4.....69.",
+        "13.2...8.",
+        "..5.3..68",
+        "....6....",
+        ".9.4.....",
+        "2....7.3.",
+        ".6..19.4.",
+        "..8......"
+      ],
+      "givens": {
+        "r1c7": 1,
+        "r1c9": 2,
+        "r2c1": 4,
+        "r2c7": 6,
+        "r2c8": 9,
+        "r3c1": 1,
+        "r3c2": 3,
+        "r3c4": 2,
+        "r3c8": 8,
+        "r4c3": 5,
+        "r4c5": 3,
+        "r4c8": 6,
+        "r4c9": 8,
+        "r5c5": 6,
+        "r6c2": 9,
+        "r6c4": 4,
+        "r7c1": 2,
+        "r7c6": 7,
+        "r7c8": 3,
+        "r8c2": 6,
+        "r8c5": 1,
+        "r8c6": 9,
+        "r8c8": 4,
+        "r9c3": 8
+      },
+      "solution": [
+        "689543172",
+        "452781693",
+        "137296485",
+        "745132968",
+        "321968754",
+        "896475321",
+        "214657839",
+        "563819247",
+        "978324516"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "swordfish",
+          "zh": "剑鱼（三阶鱼）",
+          "en": "Swordfish",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 7
+        }
+      ],
+      "stats": {
+        "nakedSingles": 45,
+        "hiddenSingles": 12,
+        "nonBasicSteps": 18,
+        "advancedSteps": 10,
+        "simpleSteps": 6,
+        "brutalSteps": 2,
+        "hardSteps": 12,
+        "openingAuto1": {
+          "naked": 1,
+          "hidden": 4
+        },
+        "openingKnown": 29,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-1",
+        "shard": "24-7005",
+        "note": "24 给定 + 自动1 5 = 29 已知；H12 / nb18 / 9 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ①",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx47",
+      "level": "硬核",
+      "givensCount": 23,
+      "focus": "x-chain",
+      "focusZh": "X链（同数链）",
+      "signature": [
+        "x-chain",
+        "y-wing",
+        "skyscraper",
+        "two-string-kite",
+        "xyz-wing",
+        "swordfish",
+        "w-wing"
+      ],
+      "tags": [
+        "X链（同数链）",
+        "Y翼",
+        "摩天楼结构",
+        "双线风筝结构",
+        "XYZ翼（弱化Y翼）",
+        "剑鱼（三阶鱼）",
+        "W翼"
+      ],
+      "hook": "x-chain",
+      "hookZh": "X链（同数链）",
+      "why": "23 给定·十步无 XY：自动1 填 6 格（29 已知、留 52 格）；Y翼 → 摩天楼 → 双线风筝 → XYZ翼 → X链 → 剑鱼 → W翼×2 → XYZ翼 → 摩天楼；14 步、10 硬、7 类、0 步基础染色、0 条 XY 链、3 步区块排除。2026-12-25 旧池按新口径复筛得到。",
+      "grid": [
+        "13.....5.",
+        "....7.6..",
+        ".6......2",
+        "..9.4....",
+        "...9...7.",
+        "...3..51.",
+        "..8..2..7",
+        ".1...6.2.",
+        "92.....3."
+      ],
+      "givens": {
+        "r1c1": 1,
+        "r1c2": 3,
+        "r1c8": 5,
+        "r2c5": 7,
+        "r2c7": 6,
+        "r3c2": 6,
+        "r3c9": 2,
+        "r4c3": 9,
+        "r4c5": 4,
+        "r5c4": 9,
+        "r5c8": 7,
+        "r6c4": 3,
+        "r6c7": 5,
+        "r6c8": 1,
+        "r7c3": 8,
+        "r7c6": 2,
+        "r7c9": 7,
+        "r8c2": 1,
+        "r8c6": 6,
+        "r8c8": 2,
+        "r9c1": 9,
+        "r9c2": 2,
+        "r9c8": 3
+      },
+      "solution": [
+        "134269758",
+        "295873641",
+        "867514392",
+        "579641283",
+        "381925476",
+        "642387519",
+        "458132967",
+        "713496825",
+        "926758134"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 8
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 13
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "swordfish",
+          "zh": "剑鱼（三阶鱼）",
+          "en": "Swordfish",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 4
+        }
+      ],
+      "stats": {
+        "nakedSingles": 38,
+        "hiddenSingles": 20,
+        "nonBasicSteps": 14,
+        "advancedSteps": 10,
+        "simpleSteps": 4,
+        "brutalSteps": 0,
+        "hardSteps": 10,
+        "openingAuto1": {
+          "naked": 0,
+          "hidden": 6
+        },
+        "openingKnown": 29,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "old-pool",
+        "shard": "2026-12-25 verified-pool",
+        "note": "23 给定 + 自动1 6 = 29 已知；H10 / nb14 / 7 类 / 0 XY；旧池复筛"
+      },
+      "title": "经典 9×9 · 硬核练习 ②",
+      "subtitle": "经典 9×9 · 3×3 宫 · 23 给定 · 唯一解"
+    },
+    {
+      "id": "Nx48",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "xyz-wing",
+      "focusZh": "XYZ翼（弱化Y翼）",
+      "signature": [
+        "xyz-wing",
+        "w-wing",
+        "y-wing",
+        "x-chain",
+        "finned-x-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "XYZ翼（弱化Y翼）",
+        "W翼",
+        "Y翼",
+        "X链（同数链）",
+        "带鳍/退化X翼（二阶鱼）",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "xyz-wing",
+      "hookZh": "XYZ翼（弱化Y翼）",
+      "why": "最冷开局：24 给定 + 自动1 只填 1 格 = 25 已知（留 56 格）；XYZ翼 → W翼 → Y翼 → X链 → XY链 → W翼 → 带鳍X翼 → Y翼（W翼×3、Y翼×2）；17 步、9 硬、6 类、0 步基础染色、1 条 XY 链、4 步区块排除。",
+      "grid": [
+        ".........",
+        ".2769.5..",
+        "..8.3..2.",
+        "...46...2",
+        ".....7.1.",
+        "4.5....7.",
+        ".8..1.34.",
+        "...5....6",
+        "..49....."
+      ],
+      "givens": {
+        "r2c2": 2,
+        "r2c3": 7,
+        "r2c4": 6,
+        "r2c5": 9,
+        "r2c7": 5,
+        "r3c3": 8,
+        "r3c5": 3,
+        "r3c8": 2,
+        "r4c4": 4,
+        "r4c5": 6,
+        "r4c9": 2,
+        "r5c6": 7,
+        "r5c8": 1,
+        "r6c1": 4,
+        "r6c3": 5,
+        "r6c8": 7,
+        "r7c2": 8,
+        "r7c5": 1,
+        "r7c7": 3,
+        "r7c8": 4,
+        "r8c4": 5,
+        "r8c9": 6,
+        "r9c3": 4,
+        "r9c4": 9
+      },
+      "solution": [
+        "359872461",
+        "127694538",
+        "648135729",
+        "873461952",
+        "296357814",
+        "415289673",
+        "982716345",
+        "731548296",
+        "564923187"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 10
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "hidden-triple",
+          "zh": "隐性三数组",
+          "en": "Hidden Triple",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        }
+      ],
+      "stats": {
+        "nakedSingles": 43,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 17,
+        "advancedSteps": 8,
+        "simpleSteps": 8,
+        "brutalSteps": 1,
+        "hardSteps": 9,
+        "openingAuto1": {
+          "naked": 0,
+          "hidden": 1
+        },
+        "openingKnown": 25,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-2",
+        "shard": "24-8003",
+        "note": "24 给定 + 自动1 1 = 25 已知（最冷）；H9 / nb17 / 6 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ③",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx49",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "finned-swordfish",
+      "focusZh": "带鳍/退化剑鱼（三阶鱼）",
+      "signature": [
+        "finned-swordfish",
+        "skyscraper",
+        "two-string-kite",
+        "finned-x-wing",
+        "unique-rectangle-1",
+        "w-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "带鳍/退化剑鱼（三阶鱼）",
+        "摩天楼结构",
+        "双线风筝结构",
+        "带鳍/退化X翼（二阶鱼）",
+        "第一类唯一矩形",
+        "W翼",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "finned-swordfish",
+      "hookZh": "带鳍/退化剑鱼（三阶鱼）",
+      "why": "自动1 只填 2 格（26 已知、留 55 格）；摩天楼 → 带鳍X翼 → 带鳍剑鱼 → 第一类唯一矩形（UR1）→ W翼 + 4 条 XY 链；16 步、10 硬、7 类、0 步基础染色、4 步区块排除。含 2026-12-25 修正后的 UR1 检测器在真实路径中的一步。",
+      "grid": [
+        "..62..5.1",
+        "1.......9",
+        ".3.5.....",
+        "5..72.8..",
+        ".8...1.7.",
+        "..3.....4",
+        "..2..3...",
+        "398......",
+        "...6..2.."
+      ],
+      "givens": {
+        "r1c3": 6,
+        "r1c4": 2,
+        "r1c7": 5,
+        "r1c9": 1,
+        "r2c1": 1,
+        "r2c9": 9,
+        "r3c2": 3,
+        "r3c4": 5,
+        "r4c1": 5,
+        "r4c4": 7,
+        "r4c5": 2,
+        "r4c7": 8,
+        "r5c2": 8,
+        "r5c6": 1,
+        "r5c8": 7,
+        "r6c3": 3,
+        "r6c9": 4,
+        "r7c3": 2,
+        "r7c6": 3,
+        "r8c1": 3,
+        "r8c2": 9,
+        "r8c3": 8,
+        "r9c4": 6,
+        "r9c7": 2
+      },
+      "solution": [
+        "976234581",
+        "125867349",
+        "834519762",
+        "541726893",
+        "289341675",
+        "763958124",
+        "652483917",
+        "398172456",
+        "417695238"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "finned-swordfish",
+          "zh": "带鳍/退化剑鱼（三阶鱼）",
+          "en": "Finned/Sashimi Swordfish",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "unique-rectangle-1",
+          "zh": "第一类唯一矩形",
+          "en": "Unique Rectangle Type 1",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        }
+      ],
+      "stats": {
+        "nakedSingles": 43,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 16,
+        "advancedSteps": 6,
+        "simpleSteps": 6,
+        "brutalSteps": 4,
+        "hardSteps": 10,
+        "openingAuto1": {
+          "naked": 0,
+          "hidden": 2
+        },
+        "openingKnown": 26,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-2",
+        "shard": "24-8007",
+        "note": "24 给定 + 自动1 2 = 26 已知；H10 / nb16 / 7 类（UR1 + 带鳍剑鱼）"
+      },
+      "title": "经典 9×9 · 硬核练习 ④",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx50",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "w-wing",
+      "focusZh": "W翼",
+      "signature": [
+        "w-wing",
+        "two-string-kite",
+        "finned-x-wing",
+        "x-wing",
+        "y-wing",
+        "xyz-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "W翼",
+        "双线风筝结构",
+        "带鳍/退化X翼（二阶鱼）",
+        "X翼（二阶鱼）",
+        "Y翼",
+        "XYZ翼（弱化Y翼）",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "w-wing",
+      "hookZh": "W翼",
+      "why": "29 已知（自动1 填 5 格、留 52 格）；双线风筝 → 带鳍X翼 → XY链 → X翼 → W翼 → X翼 → Y翼 → XYZ翼 → W翼×2；15 步、10 硬、7 类、0 步基础染色、1 条 XY 链、仅 2 步区块排除。",
+      "grid": [
+        ".1.9...3.",
+        "....3....",
+        "..81.6..7",
+        "3......5.",
+        "6.1.9.8..",
+        "..2.6...9",
+        "5.....3..",
+        ".7...1.4.",
+        "...8..2.."
+      ],
+      "givens": {
+        "r1c2": 1,
+        "r1c4": 9,
+        "r1c8": 3,
+        "r2c5": 3,
+        "r3c3": 8,
+        "r3c4": 1,
+        "r3c6": 6,
+        "r3c9": 7,
+        "r4c1": 3,
+        "r4c8": 5,
+        "r5c1": 6,
+        "r5c3": 1,
+        "r5c5": 9,
+        "r5c7": 8,
+        "r6c3": 2,
+        "r6c5": 6,
+        "r6c9": 9,
+        "r7c1": 5,
+        "r7c7": 3,
+        "r8c2": 7,
+        "r8c6": 1,
+        "r8c8": 4,
+        "r9c4": 8,
+        "r9c7": 2
+      },
+      "solution": [
+        "716984532",
+        "945732168",
+        "238156497",
+        "397218654",
+        "651497823",
+        "482365719",
+        "524679381",
+        "873521946",
+        "169843275"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        }
+      ],
+      "stats": {
+        "nakedSingles": 40,
+        "hiddenSingles": 17,
+        "nonBasicSteps": 15,
+        "advancedSteps": 9,
+        "simpleSteps": 5,
+        "brutalSteps": 1,
+        "hardSteps": 10,
+        "openingAuto1": {
+          "naked": 0,
+          "hidden": 5
+        },
+        "openingKnown": 29,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-3",
+        "shard": "24-9006",
+        "note": "24 给定 + 自动1 5 = 29 已知；H10 / nb15 / 7 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑤",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx51",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "skyscraper",
+      "focusZh": "摩天楼结构",
+      "signature": [
+        "skyscraper",
+        "two-string-kite",
+        "y-wing",
+        "xyz-wing",
+        "w-wing",
+        "finned-x-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "摩天楼结构",
+        "双线风筝结构",
+        "Y翼",
+        "XYZ翼（弱化Y翼）",
+        "W翼",
+        "带鳍/退化X翼（二阶鱼）",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "skyscraper",
+      "hookZh": "摩天楼结构",
+      "why": "31 已知（自动1 填 7 格、留 50 格）；摩天楼 → 双线风筝 → Y翼 → XYZ翼 → Y翼 → W翼 → 带鳍X翼 → XY链 → 双线风筝 → Y翼（Y翼×3）；13 步、10 硬、7 类、0 步基础染色、1 条 XY 链、仅 2 步区块排除。",
+      "grid": [
+        "..8..49..",
+        "5...6....",
+        ".47....8.",
+        ".2..7...5",
+        "8.65...2.",
+        "...4..3..",
+        "35.2..41.",
+        ".....9...",
+        "....3...."
+      ],
+      "givens": {
+        "r1c3": 8,
+        "r1c6": 4,
+        "r1c7": 9,
+        "r2c1": 5,
+        "r2c5": 6,
+        "r3c2": 4,
+        "r3c3": 7,
+        "r3c8": 8,
+        "r4c2": 2,
+        "r4c5": 7,
+        "r4c9": 5,
+        "r5c1": 8,
+        "r5c3": 6,
+        "r5c4": 5,
+        "r5c8": 2,
+        "r6c4": 4,
+        "r6c7": 3,
+        "r7c1": 3,
+        "r7c2": 5,
+        "r7c4": 2,
+        "r7c7": 4,
+        "r7c8": 1,
+        "r8c6": 9,
+        "r9c5": 3
+      },
+      "solution": [
+        "268714953",
+        "593862147",
+        "147953682",
+        "421376895",
+        "836591724",
+        "975428361",
+        "359287416",
+        "712649538",
+        "684135279"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 6
+        }
+      ],
+      "stats": {
+        "nakedSingles": 43,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 13,
+        "advancedSteps": 9,
+        "simpleSteps": 3,
+        "brutalSteps": 1,
+        "hardSteps": 10,
+        "openingAuto1": {
+          "naked": 2,
+          "hidden": 5
+        },
+        "openingKnown": 31,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-2",
+        "shard": "24-8008",
+        "note": "24 给定 + 自动1 7 = 31 已知；H10 / nb13 / 7 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑥",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx52",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "x-wing",
+      "focusZh": "X翼（二阶鱼）",
+      "signature": [
+        "x-wing",
+        "finned-x-wing",
+        "x-chain",
+        "two-string-kite",
+        "y-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "X翼（二阶鱼）",
+        "带鳍/退化X翼（二阶鱼）",
+        "X链（同数链）",
+        "双线风筝结构",
+        "Y翼",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "x-wing",
+      "hookZh": "X翼（二阶鱼）",
+      "why": "28 已知（自动1 填 4 格、留 53 格）；X翼 → 带鳍X翼×2 → X链 → 双线风筝×2 → XY链 → Y翼；15 步、8 硬、6 类、0 步基础染色、1 条 XY 链、5 步区块排除。",
+      "grid": [
+        "3....1..2",
+        ".8...5.4.",
+        "...6.....",
+        "......4..",
+        "..5..812.",
+        ".6..37...",
+        ".....93..",
+        "6.91..25.",
+        ".5.....7."
+      ],
+      "givens": {
+        "r1c1": 3,
+        "r1c6": 1,
+        "r1c9": 2,
+        "r2c2": 8,
+        "r2c6": 5,
+        "r2c8": 4,
+        "r3c4": 6,
+        "r4c7": 4,
+        "r5c3": 5,
+        "r5c6": 8,
+        "r5c7": 1,
+        "r5c8": 2,
+        "r6c2": 6,
+        "r6c5": 3,
+        "r6c6": 7,
+        "r7c6": 9,
+        "r7c7": 3,
+        "r8c1": 6,
+        "r8c3": 9,
+        "r8c4": 1,
+        "r8c7": 2,
+        "r8c8": 5,
+        "r9c2": 5,
+        "r9c8": 7
+      },
+      "solution": [
+        "346871592",
+        "987325641",
+        "512694738",
+        "798512463",
+        "435968127",
+        "261437985",
+        "824759316",
+        "679183254",
+        "153246879"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 14
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 9
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 5
+        }
+      ],
+      "stats": {
+        "nakedSingles": 43,
+        "hiddenSingles": 14,
+        "nonBasicSteps": 15,
+        "advancedSteps": 7,
+        "simpleSteps": 7,
+        "brutalSteps": 1,
+        "hardSteps": 8,
+        "openingAuto1": {
+          "naked": 0,
+          "hidden": 4
+        },
+        "openingKnown": 28,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-2",
+        "shard": "24-8001",
+        "note": "24 给定 + 自动1 4 = 28 已知；H8 / nb15 / 6 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑦",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx53",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "unique-rectangle-1",
+      "focusZh": "第一类唯一矩形",
+      "signature": [
+        "unique-rectangle-1",
+        "y-wing",
+        "xyz-wing",
+        "x-chain",
+        "two-string-kite",
+        "x-wing"
+      ],
+      "tags": [
+        "第一类唯一矩形",
+        "Y翼",
+        "XYZ翼（弱化Y翼）",
+        "X链（同数链）",
+        "双线风筝结构",
+        "X翼（二阶鱼）"
+      ],
+      "hook": "unique-rectangle-1",
+      "hookZh": "第一类唯一矩形",
+      "why": "零 XY 链·仅 1 步区块排除：31 已知（自动1 填 7 格、留 50 格，其中 4 格是裸单）；Y翼×3 + XYZ翼 + X链 + 第一类唯一矩形（UR1）+ 双线风筝 + X翼；12 步、8 硬、6 类、0 步基础染色、0 条 XY 链。",
+      "grid": [
+        "..7......",
+        "..23...6.",
+        "3...6.2.4",
+        "....85...",
+        "6..7...2.",
+        "..3....9.",
+        ".8..5....",
+        "1.9..6.4.",
+        "..6..8..9"
+      ],
+      "givens": {
+        "r1c3": 7,
+        "r2c3": 2,
+        "r2c4": 3,
+        "r2c8": 6,
+        "r3c1": 3,
+        "r3c5": 6,
+        "r3c7": 2,
+        "r3c9": 4,
+        "r4c5": 8,
+        "r4c6": 5,
+        "r5c1": 6,
+        "r5c4": 7,
+        "r5c8": 2,
+        "r6c3": 3,
+        "r6c8": 9,
+        "r7c2": 8,
+        "r7c5": 5,
+        "r8c1": 1,
+        "r8c3": 9,
+        "r8c6": 6,
+        "r8c8": 4,
+        "r9c3": 6,
+        "r9c6": 8,
+        "r9c9": 9
+      },
+      "solution": [
+        "467592183",
+        "812347965",
+        "395861274",
+        "921685437",
+        "648739521",
+        "573124896",
+        "784953612",
+        "159276348",
+        "236418759"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 9
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "hidden-triple",
+          "zh": "隐性三数组",
+          "en": "Hidden Triple",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "unique-rectangle-1",
+          "zh": "第一类唯一矩形",
+          "en": "Unique Rectangle Type 1",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        }
+      ],
+      "stats": {
+        "nakedSingles": 42,
+        "hiddenSingles": 15,
+        "nonBasicSteps": 12,
+        "advancedSteps": 8,
+        "simpleSteps": 4,
+        "brutalSteps": 0,
+        "hardSteps": 8,
+        "openingAuto1": {
+          "naked": 4,
+          "hidden": 3
+        },
+        "openingKnown": 31,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-2",
+        "shard": "24-8002",
+        "note": "24 给定 + 自动1 7 = 31 已知；H8 / nb12 / 6 类 / 0 XY / UR1"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑧",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx54",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "finned-x-wing",
+      "focusZh": "带鳍/退化X翼（二阶鱼）",
+      "signature": [
+        "finned-x-wing",
+        "two-string-kite",
+        "xyz-wing",
+        "x-chain",
+        "skyscraper",
+        "w-wing",
+        "x-wing",
+        "xy-chain"
+      ],
+      "tags": [
+        "带鳍/退化X翼（二阶鱼）",
+        "双线风筝结构",
+        "XYZ翼（弱化Y翼）",
+        "X链（同数链）",
+        "摩天楼结构",
+        "W翼",
+        "X翼（二阶鱼）",
+        "XY链（进阶Y翼）"
+      ],
+      "hook": "finned-x-wing",
+      "hookZh": "带鳍/退化X翼（二阶鱼）",
+      "why": "十二步八类·长线：30 已知（自动1 填 6 格、留 51 格）；双线风筝×3 + XYZ翼×2 + 带鳍X翼 + X链 + 摩天楼 + W翼 + X翼 + 2 条 XY 链；19 步、12 硬、8 类、0 步基础染色、仅 2 步区块排除。",
+      "grid": [
+        "76...4...",
+        ".81......",
+        "....3..5.",
+        "....52..4",
+        "..7....3.",
+        "49....7..",
+        "8.....56.",
+        "...27...9",
+        ".3..69..."
+      ],
+      "givens": {
+        "r1c1": 7,
+        "r1c2": 6,
+        "r1c6": 4,
+        "r2c2": 8,
+        "r2c3": 1,
+        "r3c5": 3,
+        "r3c8": 5,
+        "r4c5": 5,
+        "r4c6": 2,
+        "r4c9": 4,
+        "r5c3": 7,
+        "r5c8": 3,
+        "r6c1": 4,
+        "r6c2": 9,
+        "r6c7": 7,
+        "r7c1": 8,
+        "r7c7": 5,
+        "r7c8": 6,
+        "r8c4": 2,
+        "r8c5": 7,
+        "r8c9": 9,
+        "r9c2": 3,
+        "r9c5": 6,
+        "r9c6": 9
+      },
+      "solution": [
+        "765984213",
+        "381526947",
+        "924137658",
+        "613752894",
+        "257498136",
+        "498613725",
+        "879341562",
+        "146275389",
+        "532869471"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "skyscraper",
+          "zh": "摩天楼结构",
+          "en": "Skyscraper",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 3
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 7
+        }
+      ],
+      "stats": {
+        "nakedSingles": 51,
+        "hiddenSingles": 6,
+        "nonBasicSteps": 19,
+        "advancedSteps": 10,
+        "simpleSteps": 7,
+        "brutalSteps": 2,
+        "hardSteps": 12,
+        "openingAuto1": {
+          "naked": 1,
+          "hidden": 5
+        },
+        "openingKnown": 30,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-3",
+        "shard": "24-9007",
+        "note": "24 给定 + 自动1 6 = 30 已知；H12 / nb19 / 8 类"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑨",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
+    },
+    {
+      "id": "Nx55",
+      "level": "硬核",
+      "givensCount": 24,
+      "focus": "xy-chain",
+      "focusZh": "XY链（进阶Y翼）",
+      "signature": [
+        "xy-chain",
+        "two-string-kite",
+        "y-wing",
+        "xyz-wing",
+        "w-wing",
+        "finned-x-wing",
+        "x-chain",
+        "x-wing"
+      ],
+      "tags": [
+        "XY链（进阶Y翼）",
+        "双线风筝结构",
+        "Y翼",
+        "XYZ翼（弱化Y翼）",
+        "W翼",
+        "带鳍/退化X翼（二阶鱼）",
+        "X链（同数链）",
+        "X翼（二阶鱼）"
+      ],
+      "hook": "xy-chain",
+      "hookZh": "XY链（进阶Y翼）",
+      "why": "Boss：15 步硬招、25 步长跑：30 已知（自动1 填 6 格、留 51 格）；双线风筝×3 + Y翼×2 + XYZ翼 + W翼 + 带鳍X翼 + X链×2 + X翼 + 4 条 XY 链；8 类、0 步基础染色、5 步区块排除；适合压轴。",
+      "grid": [
+        "....3...6",
+        "28....71.",
+        ".......8.",
+        ".2...7...",
+        "8.52...6.",
+        "..9.6..3.",
+        "......8..",
+        ".14.....9",
+        "7...954.."
+      ],
+      "givens": {
+        "r1c5": 3,
+        "r1c9": 6,
+        "r2c1": 2,
+        "r2c2": 8,
+        "r2c7": 7,
+        "r2c8": 1,
+        "r3c8": 8,
+        "r4c2": 2,
+        "r4c6": 7,
+        "r5c1": 8,
+        "r5c3": 5,
+        "r5c4": 2,
+        "r5c8": 6,
+        "r6c3": 9,
+        "r6c5": 6,
+        "r6c8": 3,
+        "r7c7": 8,
+        "r8c2": 1,
+        "r8c3": 4,
+        "r8c9": 9,
+        "r9c1": 7,
+        "r9c5": 9,
+        "r9c6": 5,
+        "r9c7": 4
+      },
+      "solution": [
+        "451738296",
+        "283649715",
+        "697521384",
+        "326957148",
+        "845213967",
+        "179864532",
+        "932476851",
+        "514382679",
+        "768195423"
+      ],
+      "path": [
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 14
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 6
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xyz-wing",
+          "zh": "XYZ翼（弱化Y翼）",
+          "en": "XYZ-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "w-wing",
+          "zh": "W翼",
+          "en": "W-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "finned-x-wing",
+          "zh": "带鳍/退化X翼（二阶鱼）",
+          "en": "Finned/Sashimi X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-chain",
+          "zh": "X链（同数链）",
+          "en": "X-Chain",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 4
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "hidden-pair",
+          "zh": "隐性数对",
+          "en": "Hidden Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "x-wing",
+          "zh": "X翼（二阶鱼）",
+          "en": "X-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "two-string-kite",
+          "zh": "双线风筝结构",
+          "en": "Two-String-Kite",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "y-wing",
+          "zh": "Y翼",
+          "en": "Y-Wing",
+          "tier": "advanced",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 2
+        },
+        {
+          "id": "naked-pair",
+          "zh": "显性数对",
+          "en": "Naked Pair",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 5
+        },
+        {
+          "id": "locked-candidate",
+          "zh": "区块排除法",
+          "en": "Locked Candidate",
+          "tier": "simple",
+          "placements": 0,
+          "eliminations": 1
+        },
+        {
+          "id": "xy-chain",
+          "zh": "XY链（进阶Y翼）",
+          "en": "XY-Chain",
+          "tier": "brutal",
+          "placements": 0,
+          "eliminations": 5
+        }
+      ],
+      "stats": {
+        "nakedSingles": 50,
+        "hiddenSingles": 7,
+        "nonBasicSteps": 25,
+        "advancedSteps": 11,
+        "simpleSteps": 10,
+        "brutalSteps": 4,
+        "hardSteps": 15,
+        "openingAuto1": {
+          "naked": 1,
+          "hidden": 5
+        },
+        "openingKnown": 30,
+        "coloringSteps": 0
+      },
+      "scan": {
+        "round": "run-1",
+        "shard": "24-7005",
+        "note": "24 给定 + 自动1 6 = 30 已知；H15 / nb25 / 8 类（最长）"
+      },
+      "title": "经典 9×9 · 硬核练习 ⑩",
+      "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解"
     }
   ],
   "generated": {
     "attempts": 941,
-    "puzzles": 45,
+    "puzzles": 55,
     "levels": {
       "中等": 3,
       "进阶": 7,
@@ -6122,7 +8436,8 @@
       "宗师": 5,
       "地狱": 6,
       "炼狱": 2,
-      "奇趣": 10
+      "奇趣": 10,
+      "硬核": 10
     },
     "elapsedMs": 11643,
     "master": {
@@ -6170,6 +8485,13 @@
       "attempts": "~100000 (round 1: 40,000; round 2: ~53,000 hunter-rich incl. 22-clue probe + ~7,000 hunter-rare probes)",
       "candidates": "943 round-1 logged + round-2 pool; ~2,700 merged scored; 104 independently verified",
       "note": "curated picks: 7 from round-1 pool + 3 from round-2 pool (Nx39 swordfish 8-step all-star, Nx41 rich UR2, Nx44 22-given wings+fish); frozen as Nx36–Nx45 / 奇趣①–⑩ (2026-12-25)"
+    },
+    "hard": {
+      "source": "puzzles/build-hard.mjs",
+      "puzzles": 10,
+      "attempts": "232,000 (run-1 72,000 + run-2 80,000 + run-3 80,000; 24-clue main + 23/22-clue probes)",
+      "carved": "101,900 carved; 56 low-opening hard candidates (49 new + 7 old-pool re-screen), 54 unique",
+      "note": "low-opening hard picks: 9 new (run-1: Nx46/Nx55; run-2: Nx48/Nx49/Nx51/Nx52/Nx53; run-3: Nx50/Nx54) + 1 old-pool re-screen (Nx47); frozen as Nx46–Nx55 / 硬核①–⑩ (2026-12-26)"
     }
   },
   "served": [
@@ -6203,7 +8525,17 @@
     "Nx42",
     "Nx43",
     "Nx44",
-    "Nx45"
+    "Nx45",
+    "Nx46",
+    "Nx47",
+    "Nx48",
+    "Nx49",
+    "Nx50",
+    "Nx51",
+    "Nx52",
+    "Nx53",
+    "Nx54",
+    "Nx55"
   ],
   "servedAt": {
     "Nx12": "2026-12-22T15:28:28.328Z",
@@ -6236,7 +8568,17 @@
     "Nx42": "2026-12-25T08:58:34.572Z",
     "Nx43": "2026-12-25T08:58:34.572Z",
     "Nx44": "2026-12-25T08:58:34.572Z",
-    "Nx45": "2026-12-25T08:58:34.572Z"
+    "Nx45": "2026-12-25T08:58:34.572Z",
+    "Nx46": "2026-12-26T01:20:28.854Z",
+    "Nx47": "2026-12-26T01:20:28.854Z",
+    "Nx48": "2026-12-26T01:20:28.854Z",
+    "Nx49": "2026-12-26T01:20:28.854Z",
+    "Nx50": "2026-12-26T01:20:28.854Z",
+    "Nx51": "2026-12-26T01:20:28.854Z",
+    "Nx52": "2026-12-26T01:20:28.854Z",
+    "Nx53": "2026-12-26T01:20:28.854Z",
+    "Nx54": "2026-12-26T01:20:28.854Z",
+    "Nx55": "2026-12-26T01:20:28.854Z"
   },
   "restock": {
     "2026-12-24": {
@@ -6269,6 +8611,22 @@
         "Nx45"
       ],
       "note": "新增 10 道「奇趣」精选（Nx36–Nx45）上线 GitHub Pages 内置题库；每题一个看家技巧（鱼/翼/唯一矩形/四数组/BUG+1/双色链/带鳍水母），已发/已上网页 → 记入 served，避免 DSH 聊天重复发同一题"
+    },
+    "2026-12-26": {
+      "source": "puzzles/build-hard.mjs",
+      "added": [
+        "Nx46",
+        "Nx47",
+        "Nx48",
+        "Nx49",
+        "Nx50",
+        "Nx51",
+        "Nx52",
+        "Nx53",
+        "Nx54",
+        "Nx55"
+      ],
+      "note": "新增 10 道「硬核」题（Nx46–Nx55）上线 GitHub Pages 内置题库：按用户默认 全标+双值+自动1 实际开局验收——自动落子后已知数 25–31（留 50–56 格）、随后仍需 8–15 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；已上网页 → 记入 served，避免 DSH 聊天重复发同一题"
     }
   }
 }

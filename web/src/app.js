@@ -85,7 +85,7 @@ function resolvePuzzle(p) {
 function shortTitle(p) {
   if (p.id === CUSTOM_ID) return '自定义题目'
   const short = String(p.title || '').replace(/^经典 9×9 · /, '')
-    .replace(/^宗师练习 /, '宗师 ').replace(/^地狱练习 /, '地狱 ').replace(/^炼狱练习 /, '炼狱 ').replace(/^奇趣练习 /, '奇趣 ')
+    .replace(/^宗师练习 /, '宗师 ').replace(/^地狱练习 /, '地狱 ').replace(/^炼狱练习 /, '炼狱 ').replace(/^奇趣练习 /, '奇趣 ').replace(/^硬核练习 /, '硬核 ')
     .replace(/^大师练习 /, '大师 ').replace(/^挑战练习 /, '挑战 ').replace(/^进阶练习 /, '进阶 ').replace(/^中等练习 /, '中等 ')
   return short
 }
@@ -95,9 +95,9 @@ function puzzleLabel(p) {
   return shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定'
 }
 
-const LEVEL_ORDER = ['宗师', '地狱', '炼狱', '奇趣', '自定义']
-const LEVEL_TONE = { 宗师: 'zongshi', 地狱: 'diyu', 炼狱: 'lianyu', 奇趣: 'qiqi', 自定义: 'custom' }
-const LEVEL_DOTS = { 宗师: 3, 地狱: 4, 炼狱: 5, 奇趣: 5, 大师: 2, 挑战: 2, 进阶: 1, 中等: 1 }
+const LEVEL_ORDER = ['宗师', '地狱', '炼狱', '奇趣', '硬核', '自定义']
+const LEVEL_TONE = { 宗师: 'zongshi', 地狱: 'diyu', 炼狱: 'lianyu', 奇趣: 'qiqi', 硬核: 'yinghe', 自定义: 'custom' }
+const LEVEL_DOTS = { 宗师: 3, 地狱: 4, 炼狱: 5, 奇趣: 5, 硬核: 6, 大师: 2, 挑战: 2, 进阶: 1, 中等: 1 }
 
 function levelTone(level) {
   return LEVEL_TONE[level] || 'other'
@@ -123,8 +123,8 @@ function helpParagraphs() {
   return [
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
-    h('p', { key: 'p-builtin' }, '本页自带 20 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，以及 10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱；均来自同一个题库，不含答案显示）。'),
-    h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；重做回到题目最初后标注消失）。'),
+    h('p', { key: 'p-builtin' }, '本页自带 30 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 10 道「硬核」题（Nx46–Nx55：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格，仍需 8–15 步硬技巧、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；重做回到题目最初后标注消失）。'),
     h('p', { key: 'p-export' }, '导出盘面：点右上角「导出盘面」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给我分析」后直接粘贴到对话里说「分析校验」即可。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
@@ -539,7 +539,7 @@ function App() {
     ),
     h('footer', { className: 'app-footer' },
       h('span', null, 'Sudoku Board · 开源静态页'),
-      h('span', null, '内置 20 题 · 支持 sudoku.coach 题面导入'),
+      h('span', null, '内置 30 题 · 支持 sudoku.coach 题面导入'),
     ),
     pickerOpen ? h('div', {
       className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '',
@@ -550,7 +550,7 @@ function App() {
           h('div', { className: 'picker-head-text' },
             h('p', { className: 'picker-eyebrow' }, '题目库'),
             h('h2', { id: 'picker-title' }, '选择关卡'),
-            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
+            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : pickerFilter === '硬核' ? ' · 硬核 = 按默认 全标+双值+自动1 开局验收：自动落子后已知数 25–31、仍需 8–15 步硬技巧、0 步基础染色，点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
           ),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setPickerOpen(false) }, '×'),
         ),
@@ -623,7 +623,7 @@ function App() {
                 h('span', { className: 'level-card-main' },
                   h('span', { className: 'level-card-title' }, shortTitle(p)),
                   dots ? h('span', { className: 'level-card-dots', 'aria-hidden': 'true' },
-                    Array.from({ length: 5 }, (_, i) => h('span', { key: i, className: 'level-dot' + (i < dots ? ' is-on' : '') })),
+                    Array.from({ length: Math.max(5, dots) }, (_, i) => h('span', { key: i, className: 'level-dot' + (i < dots ? ' is-on' : '') })),
                   ) : null,
                 ),
                 h('span', { className: 'level-card-meta' }, attempted

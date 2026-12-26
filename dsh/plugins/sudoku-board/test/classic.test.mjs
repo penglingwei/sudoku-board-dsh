@@ -460,7 +460,7 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   assert.equal(twoTb.find((node) => node.props['data-sb-option'] === 'two:clear'), undefined, '双色 has no 清除 option')
   const presets = twoTb.filter((node) => hasAttr(node, 'data-sb-two-preset'))
   assert.deepEqual(presets.map((node) => [node.props['data-sb-two-preset'], node.props['data-sb-two-start'], node.props['aria-pressed'], node.props['data-sb-two-hidden'], node.props['data-sb-two-active']]), [['navy-yellow', 'r1c2:2', true, 'false', 'true'], ['pine-pink', 'r5c4:8', true, 'false', 'false'], ['plum-green', '', false, 'false', 'false'], ['red-sky', '', false, 'false', 'false']], 'presets show their own candidate start; pressed=shown, active=selected for candidate taps')
-  assert.ok(/双色 · 夜航蓝\/亮黄/.test(textOf(twoTb)) && /起点 r1c2:2/.test(textOf(twoTb)) && /夜航蓝 2 \/ 亮黄 3/.test(textOf(twoTb)) && /点颜色对切换显示\/隐藏/.test(textOf(twoTb)), 'note names selected pair, start candidate, A/B counts and toggle rule, got ' + JSON.stringify(textOf(twoTb)))
+  assert.ok(/双色 · 夜航蓝\/亮黄/.test(textOf(twoTb)) && /起点 r1c2:2/.test(textOf(twoTb)) && /夜航蓝 2 \/ 亮黄 3/.test(textOf(twoTb)) && /再点该颜色对才隐藏/.test(textOf(twoTb)), 'note names selected pair, start candidate, A/B counts and select-first/hide-when-selected rule, got ' + JSON.stringify(textOf(twoTb)))
   presets.find((node) => node.props['data-sb-two-preset'] === 'pine-pink').props.onClick()
   assert.deepEqual(kCalls, ['bilocal', 'pair:pine-pink'], '二色 preset click invokes onTwoPair (toggle handler); no clear callback')
   // hidden pair: start preserved, pressed=false, 已隐藏 · start label
@@ -472,11 +472,11 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   assert.ok(/已隐藏 · r5c4:8/.test(textOf(hiddenPair)) && /已隐藏 1 个颜色对/.test(textOf(twoTbHidden)), 'hidden pair label + note show hidden state/start, got ' + JSON.stringify(textOf(twoTbHidden)))
   const twoTbEmpty = renderToolbar('r2c1', 'two', biColEd, { twoPair: 'navy-yellow', twoLayers: T.resolveTwoColorLayers(biModel, {}, {}).layers, onTwoPair: () => {} })
   assert.equal(twoTbEmpty.find((node) => node.props['data-sb-option'] === 'two:clear'), undefined, 'no 清除 option in 双色')
-  assert.ok(/双色 · 夜航蓝\/亮黄：未设起点/.test(textOf(twoTbEmpty)) && /点盘面候选数/.test(textOf(twoTbEmpty)) && /再点该颜色对可隐藏/.test(textOf(twoTbEmpty)), 'unset selected pair note prompts for a candidate start')
+  assert.ok(/双色 · 夜航蓝\/亮黄：未设起点/.test(textOf(twoTbEmpty)) && /点盘面候选数/.test(textOf(twoTbEmpty)) && /设起点后再点该颜色对可隐藏/.test(textOf(twoTbEmpty)), 'unset selected pair note prompts for a candidate start')
   // no active pair (its pair was hidden) → generic toggle instructions
   const twoTbNoActive = renderToolbar('r2c1', 'two', strongEd, { twoPair: '', twoLayers: mefrResolved.layers, twoOverlapCount: 0, twoHidden: ['navy-yellow'], onTwoPair: () => {} })
   assert.ok(twoTbNoActive.filter((node) => hasAttr(node, 'data-sb-two-preset')).every((node) => node.props['data-sb-two-active'] === 'false'), 'no pair is active after the active pair was hidden')
-  assert.ok(/4 个预设颜色对/.test(textOf(twoTbNoActive)) && /点颜色对切换显示\/隐藏/.test(textOf(twoTbNoActive)) && /再点同候选取消该网/.test(textOf(twoTbNoActive)), 'no-active note explains toggle + cancel workflow')
+  assert.ok(/4 个预设颜色对/.test(textOf(twoTbNoActive)) && /点未选中的颜色对先选中它/.test(textOf(twoTbNoActive)) && /再点已选中且显示中的颜色对才隐藏/.test(textOf(twoTbNoActive)) && /再点同候选取消该网/.test(textOf(twoTbNoActive)), 'no-active note explains select-first + hide-when-selected + cancel workflow')
   // overlap: both presets starting in the same 2/6/7 component → later preset wins, note warns
   const overlapRes = T.resolveTwoColorLayers(biModel, { 'navy-yellow': 'r1c2:2', 'pine-pink': 'r2c1:2' }, {})
   assert.equal(overlapRes.overlaps.length, 5, 'same component → 5 overlapping nodes')

@@ -1937,6 +1937,11 @@ window.__ModuleLoader__.load({
      * `twoNets`, so clicking the pair again restores the same network. 清除 is intentionally
      * not offered in 双色: cancel one net by clicking its start candidate again, or hide it
      * with its colour pair.
+     *
+     * 2026-12-26 用户要求「先选中」优先于「隐藏」：每个颜色对同时有「选中（当前用于放起点）」
+     * 与「显示/隐藏」两态。点未选中的颜色对（即使它的网正在显示）→ 先选中它、不隐藏；
+     * 只有点已选中且显示中的颜色对才隐藏并清掉选中（起点保留）。决策抽成 twoPairClickState()
+     * 供 BoardCard 与单测共用。
      */
     const TWO_HIDDEN_KEY = 'sudoku-board:two-hidden:v1'
     function normalizeTwoHidden(raw) {
@@ -1969,6 +1974,30 @@ window.__ModuleLoader__.load({
         if (nets[preset.id] && hiddenList.indexOf(preset.id) < 0) out[preset.id] = nets[preset.id]
       }
       return out
+    }
+
+    /**
+     * 双色颜色对点击决策（2026-12-26 用户要求「先选中」优先于「隐藏」）。
+     * 旧逻辑：点已显示但未被选中的颜色对 → 先隐藏它。新规则：
+     *   - 未选中的颜色对（不论显示中/已隐藏/未设起点）→ 先设为当前选中；
+     *     已隐藏的顺带取消隐藏（显示并选中），显示中的保持显示（只是选中它）；
+     *   - 已选中且显示中的颜色对 → 隐藏它并清除选中（起点保留；再点该颜色对 → 重新显示并选中）；
+     *   - 已选中但未设起点/未显示 → 保持选中（没有可隐藏的网）。
+     * 返回 { action: 'hide' | 'select', selected, hidden, wasShown, wasHidden, hasStart }。
+     */
+    function twoPairClickState(pairId, selectedPair, hiddenList, twoNets) {
+      const id = twoPresetById(pairId).id
+      const selectedId = typeof selectedPair === 'string' && selectedPair ? twoPresetById(selectedPair).id : ''
+      const nets = normalizeTwoNets(twoNets)
+      const hidden = normalizeTwoHidden(hiddenList)
+      const hasStart = Boolean(nets[id])
+      const hiddenNow = hidden.indexOf(id) >= 0
+      const shown = hasStart && !hiddenNow
+      if (selectedId === id && shown) {
+        return { action: 'hide', selected: '', hidden: hidden.concat([id]), wasShown: true, wasHidden: false, hasStart }
+      }
+      const nextHidden = hiddenNow ? hidden.filter((item) => item !== id) : hidden
+      return { action: 'select', selected: id, hidden: nextHidden, wasShown: shown, wasHidden: hiddenNow, hasStart }
     }
 
     /**
@@ -5155,10 +5184,12 @@ window.__ModuleLoader__.load({
           : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
         note += '；数字键 1–9 选色、0 清除'
       } else if (mode === 'two') {
-        // Dedicated 双色 tool: 3 preset colour pairs, each pair button toggles THAT
-        // network's display (start kept while hidden); clicking a pair that is off
-        // selects it, then clicking a candidate sets its start. No 清除 button: hide a
-        // net via its pair, or click its start candidate again to cancel that net.
+        // Dedicated 双色 tool: 4 preset colour pairs; each pair has a SELECTED state
+        // (twoPair = pair used for candidate taps) and its own shown/hidden state.
+        // 2026-12-26 用户要求「先选中」优先于「隐藏」：clicking an UNSELECTED pair first
+        // selects it (keeping a shown net shown / re-showing a hidden one); only clicking the
+        // SELECTED shown pair hides it and clears the selection (start kept). No 清除 button:
+        // hide a net via its selected pair, or click its start candidate again to cancel it.
         const layerById = {}
         for (const layer of twoLayers) { if (layer && layer.preset) layerById[layer.preset.id] = layer }
         options = TWO_COLOR_PRESETS.map((preset, presetIndex) => {
@@ -5170,8 +5201,11 @@ window.__ModuleLoader__.load({
           const nodes = layer && Array.isArray(layer.nodes) ? layer.nodes.length : 0
           const valid = Boolean(layer && layer.active)
           const title = '预设颜色对 ' + preset.label + '（数字键 ' + String(presetIndex + 1) + '；A=' + preset.aName + '（深底白字）/ B=' + preset.bName + '（浅底深字））：'
-            + (on ? '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此隐藏（起点保留）'
-              : start ? '已隐藏，起点 ' + start + ' 保留；点此显示并选中，再点候选可换起点'
+            + (on
+              ? (selected
+                ? '已选中并显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；再点此隐藏（起点保留）'
+                : '显示中，起点 ' + start + (valid ? '（' + String(nodes) + ' 个候选）' : '（当前无强关系）') + '；点此先选中它（选中后再点才隐藏）')
+              : start ? '已隐藏，起点 ' + start + ' 保留；点此重新显示并选中，再点候选可换起点'
                 : '未设起点；点此选中，再点盘面候选数设为起点')
           const style = sidebar
             ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
@@ -5194,21 +5228,21 @@ window.__ModuleLoader__.load({
         const overlapNote = overlapCount > 0 ? '；注意：网络重叠 ' + String(overlapCount) + ' 个候选（颜色对顺序靠后的优先）' : ''
         const conflictNote = totalOverlaps > 0 ? '；奇环提示 ' + String(totalOverlaps) + ' 条' : ''
         const hiddenCount = twoHidden.filter((id) => layerById[id] && layerById[id].start).length
-        const hiddenNote = hiddenCount > 0 ? '；已隐藏 ' + String(hiddenCount) + ' 个颜色对（点颜色对重新显示，起点保留）' : ''
+        const hiddenNote = hiddenCount > 0 ? '；已隐藏 ' + String(hiddenCount) + ' 个颜色对（点颜色对显示并选中，起点保留）' : ''
         if (selLayer && selLayer.start && twoHidden.indexOf(selLayer.preset.id) < 0) {
           const preset = selLayer.preset
           if (selLayer.active) {
             let aCount = 0
             let bCount = 0
             for (const node of selLayer.nodes) { if (selLayer.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + preset.aName + ' ' + String(aCount) + ' / ' + preset.bName + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；点颜色对切换显示/隐藏（隐藏保留起点）' + hiddenNote + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + '（' + preset.aName + ' ' + String(aCount) + ' / ' + preset.bName + ' ' + String(bCount) + ' 个候选' + conflictNote + '）；点盘面候选数可换起点；再点同候选取消该网；再点该颜色对才隐藏（隐藏保留起点；点其它颜色对先选中它）' + hiddenNote + overlapNote
           } else {
-            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；点该颜色对可隐藏' + hiddenNote + overlapNote
+            note = '双色 · ' + preset.label + '：起点 ' + selLayer.start + ' 当前不在强关系网中（候选被填/删，或不再有同格 2 候选 / 同数字共轭对）；网络暂不显示，候选恢复后自动回来；点其它候选重设，或再点 ' + selLayer.start + ' 取消该网；再点该颜色对才隐藏' + hiddenNote + overlapNote
           }
         } else if (selLayer) {
-          note = '双色 · ' + selLayer.preset.label + '：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；再点该颜色对可隐藏；点其它颜色对切换；盘面变化自动重算' + hiddenNote + overlapNote
+          note = '双色 · ' + selLayer.preset.label + '：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；设起点后再点该颜色对可隐藏；点其它颜色对会先选中它；盘面变化自动重算' + hiddenNote + overlapNote
         } else {
-          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点颜色对切换显示/隐藏（已显示的再点会隐藏，起点保留；未设起点的点选后再点盘面候选数设起点）；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
+          note = '双色：' + String(TWO_COLOR_PRESETS.length) + ' 个预设颜色对，各配 1 个候选数起点；点未选中的颜色对先选中它（网已显示则保持显示、已隐藏则重新显示）；再点已选中且显示中的颜色对才隐藏（隐藏保留起点）；未设起点的选中后再点盘面候选数设起点；多个颜色对可同时显示多张网；盘面变化自动重算；再点同候选取消该网' + hiddenNote + overlapNote
         }
         note += '；数字键 1–' + String(TWO_COLOR_PRESETS.length) + ' 选颜色对（' + TWO_COLOR_PRESETS.map((preset, i) => String(i + 1) + ' ' + preset.label).join(' ') + '）'
       } else if (mode === 'als') {
@@ -7378,10 +7412,12 @@ window.__ModuleLoader__.load({
       }
       // 双色 tool (T): presets + candidate starts. Networks are NOT stored as painted
       // candColors; only {presetId: 'rNcM:D'} lives in editor.twoNets and the overlay is
-      // derived from the current candidates on every render (reactive). Each preset pair
-      // button toggles THAT network's display: shown → hidden (start kept), hidden/unset →
-      // shown + selected for candidate editing. There is no 清除 button: cancel a net by
-      // clicking its start candidate again, or hide it with its colour pair.
+      // derived from the current candidates on every render (reactive).
+      // 2026-12-26 用户要求「先选中」优先于「隐藏」：点未选中的颜色对先把它设为当前选中
+      // （网已显示则保持显示、已隐藏则重新显示），不再先隐藏；只有点已选中且显示中的
+      // 颜色对才隐藏并清除选中（起点保留；再点它重新显示并选中）。决策见 twoPairClickState()。
+      // There is no 清除 button: cancel a net by clicking its start candidate again, or hide
+      // it with its (selected) colour pair.
       const updateTwoHidden = (next) => {
         const list = normalizeTwoHidden(next)
         twoHiddenRef.current = list
@@ -7393,19 +7429,25 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         const nets = normalizeTwoNets(editor.twoNets)
         const start = nets[preset.id] || ''
-        const hiddenNow = twoHiddenRef.current.indexOf(preset.id) >= 0
-        const on = Boolean(start) && !hiddenNow
-        if (on) {
-          updateTwoHidden(twoHiddenRef.current.concat([preset.id]))
-          if (twoPairRef.current === preset.id) { twoPairRef.current = ''; setTwoPair('') }
-          showFeedback('已隐藏「' + preset.label + '」双色网（起点 ' + start + ' 保留；再点该颜色对重新显示）', true, Boolean(pin))
+        const decision = twoPairClickState(preset.id, twoPairRef.current, twoHiddenRef.current, nets)
+        updateTwoHidden(decision.hidden)
+        if (decision.action === 'hide') {
+          // 只有「已选中且显示中」的颜色对才隐藏并清除选中（起点保留）。
+          twoPairRef.current = ''
+          setTwoPair('')
+          showFeedback('已隐藏「' + preset.label + '」双色网（起点 ' + start + ' 保留；再点该颜色对重新显示并选中）', true, Boolean(pin))
           return
         }
-        if (hiddenNow) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
+        // 未选中的颜色对（显示中/已隐藏/未设起点）→ 先选中；已隐藏的顺带重新显示。
         twoPairRef.current = preset.id
         setTwoPair(preset.id)
-        if (start) showFeedback('已显示「' + preset.label + '」双色网（起点 ' + start + '；点其它候选可换起点，再点 ' + start + ' 取消该网；再点该颜色对可隐藏）', true, Boolean(pin))
-        else showFeedback('已选颜色对 ' + preset.label + '：点盘面候选数设为起点（再点该颜色对可隐藏）', true, Boolean(pin))
+        if (decision.wasShown && start) {
+          showFeedback('已选中「' + preset.label + '」双色网（起点 ' + start + ' 保留显示；点盘面候选可换起点，再点该颜色对才隐藏）', true, Boolean(pin))
+        } else if (decision.wasHidden && start) {
+          showFeedback('已显示并选中「' + preset.label + '」双色网（起点 ' + start + '；点盘面候选可换起点，再点该颜色对可隐藏）', true, Boolean(pin))
+        } else {
+          showFeedback('已选中颜色对 ' + preset.label + '：点盘面候选数设为起点（设起点后再点该颜色对可隐藏）', true, Boolean(pin))
+        }
       }
       const handleCandColorClear = () => {
         // 清除 in 候选色 K = clear ONLY candidate-number colours (non-white candColors).
@@ -7471,7 +7513,7 @@ window.__ModuleLoader__.load({
       const handleTwoCandidateTap = (cell, digit, pushPin) => {
         const note = (text, ok) => showFeedback(text, ok, pushPin !== undefined ? pushPin : Boolean(pin))
         if (!twoPairRef.current) {
-          note('请先点一个颜色对（显示它）再点盘面候选数设为起点；已显示的再点颜色对会隐藏', false)
+          note('请先点一个颜色对（选中它）再点盘面候选数设为起点；点未选中的颜色对会先选中，已选中的再点才隐藏', false)
           return
         }
         const preset = twoPresetById(twoPairRef.current)
@@ -8555,7 +8597,7 @@ window.__ModuleLoader__.load({
         autoSingleSummary, autoSingleMergedLabel,
         themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,
         historyEffectiveStack, historyCanUndo, historyUndoTarget, historyBlocks, historyFutureCount, historySummary, HISTORY_RECENT_BLOCKS,
-        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_COLOR_INFO, TWO_PRESET_ALIASES, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
+        strongRelationGraph, strongTwoColorPlan, resolveTwoColorLayers, migrateLegacyTwoNets, TWO_COLOR_PRESETS, TWO_COLOR_INFO, TWO_PRESET_ALIASES, twoColorInfo, normalizeTwoNets, cloneTwoNets, twoPresetById, normalizeTwoPair, normalizeTwoHidden, twoPairClickState, visibleTwoNetsFor, DEFAULT_TWO_COLORS, biLocalWhitePlan, syncBiLocalWhites,
       },
     }
   },
