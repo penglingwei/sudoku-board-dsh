@@ -158,6 +158,50 @@
 - 记录 `.md` 内嵌的是精简回放（`web-record@1`）；完整 snapshot + 时间轴 + 每步状态在「导出记录 → 下载 .json」或「复制给助手」的 `sudoku-board-export` 里。
 - 不再有 issue 相关功能（按钮/回退弹窗/标签均已撤）；若以后仍想做 issue，可参考历史 PR #15/#17 与 `artifacts/issue/`（但静态页仍需用户点一次 Submit）。
 
+## 工具操作「闭环检测」（tool-loop-check，2026-12-26 晚）
+
+用户 22:21：「就是操作呢，各种工具操作你尽量做一些闭环的检测。」→ 新增 `web/scripts/tool-loop-check.mjs`：**真实页面 + 真实鼠标/键盘事件**驱动每个工具，按「操作 → 界面可见结果 → 导出状态 JSON → 导出记录 JSON → 撤销 → 回看/前进 → 刷新 → 重做 → 导出/导入」整圈验证；每圈都从 `localStorage.clear()` + 重新加载开始，**不 mock 任何状态**。
+
+**运行**（零 npm 依赖；Node ≥ 22 自带 WebSocket/fetch；自动找 Chrome / Playwright `chrome-headless-shell`，或 `CHROME_PATH=` 指定）：
+
+```bash
+cd web && npm run build && npm run check:tools            # 本地：起临时静态服务 + headless Chrome
+node scripts/tool-loop-check.mjs --url https://penglingwei.github.io/sudoku-board-dsh/   # 对线上页跑同一套
+node scripts/tool-loop-check.mjs --only fill              # 只跑名字含 fill 的闭环
+node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报告（--out 落盘）
+```
+
+- **CI**：`.github/workflows/deploy-web.yml` 在 `npm run build` 之后、发布 gh-pages 之前执行 `npm run check:tools`（ubuntu-latest 自带 Chrome）；闭环失败 → 不发布。
+- **判据**：每条闭环至少覆盖「用户动作 → 可见结果（DOM）」+「导出/记录里的事实」+「撤销/刷新后仍一致」；没有只验链路通的断言。
+
+| # | 闭环（loop） | 断言数 | 验证内容（操作 → DOM → 导出 → 撤销/回看 → 刷新 → 重做） |
+| --- | --- | --- | --- |
+| 1 | `fill` 填数 | 28 | 候选建好 → 填数 → DOM 值/新填标记、同行候选自动清除 → 导出 values/candidates/stateId → 记录 timeline `填 rXcY=d` → 撤销：值消失、同候选恢复、`撤销：填 …` 记录、撤销仍可用 → 再填 → 刷新持久 + 做过进度 → 重做两步：回给定、stateId 回基、时间轴回开始、草稿/进度清空、再刷新不复活 |
+| 2 | `candidate` 候选 | 20 | 单点加/取消 → 全标（DOM==导出、不落在已填格）→ 只删：点不存在的数字不新增、点已有数字删除、关掉恢复普通 → 清空（所选格）→ 撤销清空/再撤销只删 → 刷新持久 |
+| 3 | `auto1` 自动1 | 11 | 导入简单题 → 全标 → N 触发裸单/区块唯一填入（DOM==导出、`自动1` 节点）→ 撤销整批回退 → 自动1 开着填一格：并入 `填 …（自动1 …）` 单节点、一次撤销整步回退 → 重做后自动1 关闭、回 30 给定、草稿清空 |
+| 4 | `color` 着色 | 10 | 选格上绿/第二格上红 → DOM fill 变化、导出 colors、stateId 变化（fills 属于 stateId）→ 无色只清所选格 → 撤销恢复 → 刷新持久、stateId 稳定 |
+| 5 | `highlight` 高亮 | 7 | 点已填格 = 高亮该数字（pressed 同步）→ 点空格 sticky → XY 恰好高亮 2 候选格 → 清除清高亮+选区 → 导出 stateId/values/candidates 不变（view-only）→ 刷新后不持久 |
+| 6 | `link` 链 | 14 | 双候选格同格对 → 自动强链；隐藏：DOM 无连线但导出 links 保留；显示恢复；3 候选格同格对 → 显式弱链；非共轭同数字对 → 显式强链被拒并解释、不加链；清除全部链 → 链撤销（选项 6）恢复并记 `撤销：清除全部链` → 刷新 links 持久、stateId 不变 |
+| 7 | `candcolor` 候选色 | 7 | 点候选 → 蓝底方框 + 导出 candColors → 换红色 → 清除（框消失、candColors 空）→ 撤销恢复 → 刷新 DOM/导出持久、stateId 不变 |
+| 8 | `bilocal` 双值 | 11 | 先给一个双值候选上蓝 → B 开：白框出现、导出 white 集合 == 当前双值集合、蓝色保留不覆盖、stateId 不变 → 填一格后自动跟随重算（无残留白框、DOM==导出）→ B 关：白框全清、蓝色保留 → 再开+刷新：白框/自动跟随持久 |
+| 9 | `two` 双色 | 10 | 4 对预设存在 → 选对+点起点：网络绘制、导出 `twoNets[preset]`、stateId 不变 → 对按钮隐藏（不画但起点保留）→ 显示恢复 → 上手工候选色后 K 清除：只清手工色、双色网/起点保留 → 第二对并存 → 再点起点取消该网（另一网保留）→ 刷新持久 |
+| 10 | `als` ALS | 8 | Nx34 全标后搜到 ALS XY-Wing → 构建器 A/B/C 选格（1–2 格组）→ 生成：notation/legend/目标标记渲染、导出 `als[0]`（类型/组/X-Y/Z/目标）、DOM 目标==导出目标、stateId 不变 → 撤销回构建器 → 重建+清除（ALS 页「清除」）→ 再建+刷新：notation/导出持久 |
+| 11 | `multi` 多选/选区 | 10 | Ctrl+点 3 格纯选择（多选按钮保持 OFF）、导出 view.selectedCells、stateId 不变 → Escape 清选区 → 多选 ON 点选、draft UI key 写入 → 刷新恢复选区+多选 → 高亮切换取消多选（多选按钮仍 ON）→ 多选下点一格 → Escape 清选区并删 UI key |
+| 12 | `timeline` 撤销/回看/前进/截断 | 10 | 3 步操作 → 默认只显示最近 3 块（开始折叠「更早」）→ 点 op1 回看：stateId==op1、后 2 块灰色 future、记录 futureCount=2 → 点灰块前进回 op3 → 回看后新操作截断未来分支 → Z 记 `撤销：…` 并回 op1 → 再 Z 回基、撤销禁用 → 记录 history.nodes 以 `撤销：…` 结尾且 current 指末 |
+| 13 | `redo` 重做 | 6 | 填数+着色+链+候选色+双值脏盘 → 第一次点只 arm、盘面不变 → 第二次：回给定、候选/着色/链/候选色/双值全清、stateId 回基、时间轴回开始、双值关、edited false、重做禁用、草稿/进度清空 → 刷新仍题目最初 |
+| 14 | `export` 导出记录/状态 | 7 | 填数+着色+链+候选色+双值后：导出状态 markdown 各节齐全、state JSON 与 DOM 一致、无 history/timeline → 导出记录 fence 可解析、snapshot==导出状态、timeline 条目==DOM 时间轴（含 填/链 标签）、可复制消息头正确 |
+| 15 | `import` 导入题目 | 5 | 粘贴 9 行网格 → 自定义题 30 给定、puzzle=DIY → 填数 → 刷新：自定义题+填数持久 → 重做回 30 给定 |
+| 16 | `linkgroup` 链分组（超X链） | 10 | 某单元某数字恰 3 候选格 → 分组 ON 点 2 格成草稿（非起点）→ 再点「分组」提交为分组起点 → 点第 3 格：组↔单强链（导出分组端点 `{cells:[a,b],digit}` ↔ `{cell:c,digit}`）、标签含「组」、stateId 不变 → 链撤销删除并记 `撤销：链 强 …组…` → 重建+刷新：分组链持久 |
+| 17 | `picker` 选关/随机/做过 | 6 | 打开 30 题卡片 → 选 Nx26 加载 → 填一格 → 卡片 `data-attempted`/做过/已填数 → 「做过」筛选只剩 Nx26 → 随机一题（排除当前）→ 刷新：当前题 + Nx26 做过进度持久 |
+
+**本地实测**（2026-12-26 晚，`web/dist` 构建后）：**17/17 loops，180 checks，0 failed**（约 2.5 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。线上（合并部署后）：__LIVE__
+
+**设计要点 / 已知限制**
+- 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。
+- 初始题默认 Nx25；`auto1` 用导入的简单题（保证有裸单/区块唯一）；`als` 用 Nx34（全标后含 1 格组 ALS XY-Wing）；其余用 Nx25。
+- 覆盖的是 web 静态页（用户主用入口）；DSH 卡片/侧栏另有 `dsh/plugins/sudoku-board/ui-check/`（默认 6 runs/60 checks + classic 98 checks）。chaos 专属工具（边界/颜色区域）不在 web 页（web 只有经典 9×9），由 ui-check 覆盖。
+- 这是 headless Chrome 真实事件 + DOM/导出断言，不是真机触屏；真机手势见「触控 / 手写笔」节与 `docs/touch-stylus-interaction.md`。
+
 ## 内置 30 题
 
 | # | 编号 | 级别 | 题名 | 给定 |

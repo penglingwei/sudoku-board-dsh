@@ -44,6 +44,11 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Tool closed-loop checks (headless Chrome)
+        working-directory: web
+        run: npm run check:tools
+        timeout-minutes: 12
+
       - name: Publish to gh-pages
         run: |
           set -euo pipefail
