@@ -908,7 +908,7 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：撤掉 issue 方式 → 「导出记录 / 导出状态」+ 修复添加到主屏图标不生效
 
-用户 18:12：「还是老老实实导出状态和记录吧，这个issue的方式不行」；18:19 追加：「图标也没生效」（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-export`）。
+用户 18:12：「还是老老实实导出状态和记录吧，这个issue的方式不行」；18:19 追加：「图标也没生效」（PR #19，分支 `agent/sudoku-puzzles-af120ba06859-export`，合并 `8cc5d48` + 测试修复 `4273ca5`）。
 
 **一、导出记录 / 导出状态（issue 方式整体撤掉）**
 - 撤掉：`发记录 Issue` / `发状态 Issue` 按钮、GitHub 预填 URL / 回退弹窗 / `issue.js` / `issue.test.mjs`、仓库标签「做题记录」「题目状态」；历史证据留在 `artifacts/issue/` 与 README 旧节。
@@ -926,7 +926,7 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 - `web npm test`：import / puzzles / **export-docs.test** 全过；`web npm run build` 通过（app.js 546 KB / index 3732 B / dist 含 `apple-touch-icon.png` 根回退 + 13 个 icons）。
 - 本地 CDP（Before main `f682695` vs After）：顶栏 44/44/94、页高 768/1238/1054 不变；1024 五按钮 / 768 四按钮 + 关卡触发 348 / 390 四按钮 66×44 一行；填 3 格 + 5 格候选 + 撤销 → 导出状态弹窗 820×440、文本 2124 字符（`STATE_ASK` 开头、盘面、5 行候选、完整状态 JSON 含 `values`/`fills`、无时间轴/history/timeline）；`复制给助手` 内容与文本框逐字一致、按钮变 `已复制 ✓`；下载 `.md` 2506B / `.json` 2307B（`web-state@1`）落盘校验；导出记录文本 6789 字符、`复制给助手` 一致、下载 `.md` 3123B（`web-record@1`，15 步）/`.json` 7454B（`web-export@1`，含 timeline/history）落盘校验；勾选附带每步状态 → `timelineStates`（56381 字符）；Esc 关闭；无 console errors。
 - 图标：本地/线上 `apple-touch-icon-180/167/152/120.png` 与根 `apple-touch-icon.png` 200 且尺寸正确；`index.html` 四个 apple-touch-icon + `?v=2` favicon/manifest；Chrome `Page.getAppManifest` 0 errors（manifest URL 带 `?v=2`、图标 `?v=2`）。
-- 线上：__LIVE__
-- **Before/After 证据**（`artifacts/export/`）：`header-before-after.png`（1024/768/390 顶栏 Before=发记录/发状态 Issue（main `f682695`） vs After=导出记录/导出状态）、`before-*.png` / `after-*.png`、`after-state-modal-1024x768.png`、`after-record-modal-1024x768.png`、落盘样例 `sudoku-state-*.md/.json`、`sudoku-record-*.md`、`sudoku-export-*.json`。
+- 线上：2026-12-26 18:28 合并 `8cc5d48`（PR #19）→ 首次 Deploy run `51934513432` 在 `npm test` 失败（`export-docs.test` 硬编码本地时间 `18:20（UTC+8）`，CI 为 UTC；与 PR #15 同类）→ 修复 `4273ca5`（期望时间/日期改用 `formatTimestamp`/`formatDate`；TZ=UTC / Asia/Shanghai / America/Los_Angeles / Pacific/Kiritimati / Pacific/Honolulu 全过）→ Deploy run `51934674907` **success**（gh-pages `2c060082`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 实测（cache-busted；CDN 传播约 1 分钟）：1024/768/390 顶栏 44/44/94、可见按钮 5/4/4 个（导出记录 76/72/66 + 导出状态 76/72/66；390 短标签 `随机 / 导出记录 / 导出状态 / 导入` 66×44 一行），页高 768/1238/1054、无横向溢出；填 3 格 + 5 格候选 + 撤销 → 点「导出状态」→ 弹窗 2174 字符（`STATE_ASK` 开头、盘面、5 行候选、完整状态 JSON `web-state@1` 含 `values`、无时间轴/`history`/`timeline`、页面行=线上 URL）；`复制给助手` 逐字一致（`已复制 ✓`）；`下载 .md`（2556B）/`下载 .json`（2332B，`web-state@1`，无 history/timeline）落盘校验；Esc 关闭；点「导出记录」→ 6814 字符含 `sudoku-board-export`；复制一致；`下载 .md`（3173B，`web-record@1`，15 步）/`下载 .json`（7479B，`web-export@1`，含 timeline/history）落盘校验；无 console errors。**图标**：线上 index 四个 `apple-touch-icon`（180/167/152/120）+ favicon/manifest `?v=2`；四尺寸 + 根 `apple-touch-icon.png` 均 200 且尺寸 180/167/152/120/180；Chrome `Page.getAppManifest` 0 errors（manifest `?v=2`、图标 `?v=2`）；真机「删旧快捷方式→重加」未自动化（需用户确认）。
+- **Before/After 证据**（`artifacts/export/`）：`header-before-after.png`（1024/768/390 顶栏 Before=发记录/发状态 Issue（main `f682695`） vs After=导出记录/导出状态）、`before-*.png` / `after-*.png`、`after-state-modal-1024x768.png`、`after-record-modal-1024x768.png`、落盘样例 `sudoku-state-*.md/.json`、`sudoku-record-*.md`、`sudoku-export-*.json`；线上 `live-export-*.png`、`live-sudoku-*.md/.json`。
 
 **限制**：导出纯本地（不上传/不自动同步）；状态 `.md` 内嵌 minified JSON、`.json` 为 pretty 完整状态 JSON；记录 `.md` 内嵌精简回放（`web-record@1`），完整 snapshot/每步状态用 `.json` 或 `sudoku-board-export`；「想请教」默认句可在文本框改；图标修复真机（iPad 删旧快捷方式重加）需用户确认，无法自动化。

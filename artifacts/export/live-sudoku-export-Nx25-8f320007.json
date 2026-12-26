@@ -1,0 +1,305 @@
+{
+  "format": "sudoku-board/web-export@1",
+  "exportedAt": "2026-12-26T10:31:39.480Z",
+  "source": {
+    "app": "sudoku-board-web",
+    "url": "https://penglingwei.github.io/sudoku-board-dsh/",
+    "includesTimelineStates": false
+  },
+  "note": "网页版导出的自包含盘面快照，字段与 DSH sudoku-board snapshot 一致。history 是当前有效路径（含撤销）；timeline 含全部节点（future=true 为回看后保留的灰色未来节点）；view 是导出时的选区/工具等查看态。请按 analyze 校验当前盘面与历史。",
+  "schema": "sudoku-board/snapshot@1",
+  "puzzle": "Nx25",
+  "stateId": "8f320007",
+  "tag": "@Nx25#8f320007",
+  "ref": "@Nx25#8f320007:analyze",
+  "purpose": "analyze",
+  "summary": "进行中 · 27/81 格 · 候选 5 格 · 边界 0 条",
+  "originalTag": "@Nx25#362c9e96",
+  "edited": true,
+  "newCells": [],
+  "values": {
+    "r1c1": 6,
+    "r1c2": 1,
+    "r1c3": 2,
+    "r1c4": 4,
+    "r2c3": 8,
+    "r2c9": 9,
+    "r3c3": 5,
+    "r3c6": 8,
+    "r3c8": 7,
+    "r3c9": 1,
+    "r4c3": 1,
+    "r4c4": 2,
+    "r4c6": 7,
+    "r4c9": 8,
+    "r5c2": 7,
+    "r5c4": 9,
+    "r6c1": 3,
+    "r6c7": 4,
+    "r6c8": 1,
+    "r7c1": 1,
+    "r7c4": 3,
+    "r7c8": 8,
+    "r8c1": 2,
+    "r8c5": 9,
+    "r8c9": 4,
+    "r9c2": 8,
+    "r9c6": 1
+  },
+  "valuesText": "612400000008000009005008071001207008070900000300000410100300080200090004080001000",
+  "candidates": {
+    "r1c5": [
+      1,
+      2
+    ],
+    "r2c1": [
+      3,
+      7
+    ],
+    "r3c2": [
+      4,
+      9
+    ],
+    "r5c5": [
+      2,
+      5,
+      8
+    ],
+    "r9c9": [
+      1
+    ]
+  },
+  "colors": {},
+  "colorGroups": {},
+  "fills": "........./........./........./........./........./........./........./........./.........",
+  "borders": [],
+  "frames": [],
+  "clues": null,
+  "borderColor": "#b23a30",
+  "title": "经典 9×9 · 宗师练习 ③",
+  "subtitle": "经典 9×9 · 3×3 宫 · 24 给定 · 唯一解",
+  "savedAt": "2026-12-26T10:31:39.476Z",
+  "variant": "classic",
+  "givens": {
+    "r1c4": 4,
+    "r2c3": 8,
+    "r2c9": 9,
+    "r3c3": 5,
+    "r3c6": 8,
+    "r3c8": 7,
+    "r3c9": 1,
+    "r4c3": 1,
+    "r4c4": 2,
+    "r4c6": 7,
+    "r4c9": 8,
+    "r5c2": 7,
+    "r5c4": 9,
+    "r6c1": 3,
+    "r6c7": 4,
+    "r6c8": 1,
+    "r7c1": 1,
+    "r7c4": 3,
+    "r7c8": 8,
+    "r8c1": 2,
+    "r8c5": 9,
+    "r8c9": 4,
+    "r9c2": 8,
+    "r9c6": 1
+  },
+  "history": {
+    "nodes": [
+      "开始",
+      "填 r1c1=6",
+      "填 r1c2=1",
+      "填 r1c3=2",
+      "候选 +1 r1c5",
+      "候选 +2 r1c5",
+      "候选 +3 r2c1",
+      "候选 +7 r2c1",
+      "候选 +4 r3c2",
+      "候选 +9 r3c2",
+      "候选 +2 r5c5",
+      "候选 +5 r5c5",
+      "候选 +8 r5c5",
+      "候选 +1 r9c9",
+      "候选 +6 r9c9",
+      "撤销：候选 +6 r9c9"
+    ],
+    "current": 15
+  },
+  "timeline": {
+    "total": 16,
+    "current": 15,
+    "futureCount": 0,
+    "entries": [
+      {
+        "i": 0,
+        "label": "开始",
+        "kind": "start",
+        "future": false,
+        "stateId": "362c9e96",
+        "filled": 24,
+        "candidateCells": 0,
+        "summary": "进行中 · 24/81 格 · 候选 0 格 · 边界 0 条"
+      },
+      {
+        "i": 1,
+        "label": "填 r1c1=6",
+        "kind": "edit",
+        "future": false,
+        "stateId": "14fe3678",
+        "filled": 25,
+        "candidateCells": 0,
+        "summary": "进行中 · 25/81 格 · 候选 0 格 · 边界 0 条"
+      },
+      {
+        "i": 2,
+        "label": "填 r1c2=1",
+        "kind": "edit",
+        "future": false,
+        "stateId": "fe399058",
+        "filled": 26,
+        "candidateCells": 0,
+        "summary": "进行中 · 26/81 格 · 候选 0 格 · 边界 0 条"
+      },
+      {
+        "i": 3,
+        "label": "填 r1c3=2",
+        "kind": "edit",
+        "future": false,
+        "stateId": "1ede9eac",
+        "filled": 27,
+        "candidateCells": 0,
+        "summary": "进行中 · 27/81 格 · 候选 0 格 · 边界 0 条"
+      },
+      {
+        "i": 4,
+        "label": "候选 +1 r1c5",
+        "kind": "edit",
+        "future": false,
+        "stateId": "b581e908",
+        "filled": 27,
+        "candidateCells": 1,
+        "summary": "进行中 · 27/81 格 · 候选 1 格 · 边界 0 条"
+      },
+      {
+        "i": 5,
+        "label": "候选 +2 r1c5",
+        "kind": "edit",
+        "future": false,
+        "stateId": "804163a6",
+        "filled": 27,
+        "candidateCells": 1,
+        "summary": "进行中 · 27/81 格 · 候选 1 格 · 边界 0 条"
+      },
+      {
+        "i": 6,
+        "label": "候选 +3 r2c1",
+        "kind": "edit",
+        "future": false,
+        "stateId": "4f70a9e7",
+        "filled": 27,
+        "candidateCells": 2,
+        "summary": "进行中 · 27/81 格 · 候选 2 格 · 边界 0 条"
+      },
+      {
+        "i": 7,
+        "label": "候选 +7 r2c1",
+        "kind": "edit",
+        "future": false,
+        "stateId": "036d9bb0",
+        "filled": 27,
+        "candidateCells": 2,
+        "summary": "进行中 · 27/81 格 · 候选 2 格 · 边界 0 条"
+      },
+      {
+        "i": 8,
+        "label": "候选 +4 r3c2",
+        "kind": "edit",
+        "future": false,
+        "stateId": "999afdb8",
+        "filled": 27,
+        "candidateCells": 3,
+        "summary": "进行中 · 27/81 格 · 候选 3 格 · 边界 0 条"
+      },
+      {
+        "i": 9,
+        "label": "候选 +9 r3c2",
+        "kind": "edit",
+        "future": false,
+        "stateId": "31500339",
+        "filled": 27,
+        "candidateCells": 3,
+        "summary": "进行中 · 27/81 格 · 候选 3 格 · 边界 0 条"
+      },
+      {
+        "i": 10,
+        "label": "候选 +2 r5c5",
+        "kind": "edit",
+        "future": false,
+        "stateId": "c8943380",
+        "filled": 27,
+        "candidateCells": 4,
+        "summary": "进行中 · 27/81 格 · 候选 4 格 · 边界 0 条"
+      },
+      {
+        "i": 11,
+        "label": "候选 +5 r5c5",
+        "kind": "edit",
+        "future": false,
+        "stateId": "52f5b455",
+        "filled": 27,
+        "candidateCells": 4,
+        "summary": "进行中 · 27/81 格 · 候选 4 格 · 边界 0 条"
+      },
+      {
+        "i": 12,
+        "label": "候选 +8 r5c5",
+        "kind": "edit",
+        "future": false,
+        "stateId": "e405cc29",
+        "filled": 27,
+        "candidateCells": 4,
+        "summary": "进行中 · 27/81 格 · 候选 4 格 · 边界 0 条"
+      },
+      {
+        "i": 13,
+        "label": "候选 +1 r9c9",
+        "kind": "edit",
+        "future": false,
+        "stateId": "8f320007",
+        "filled": 27,
+        "candidateCells": 5,
+        "summary": "进行中 · 27/81 格 · 候选 5 格 · 边界 0 条"
+      },
+      {
+        "i": 14,
+        "label": "候选 +6 r9c9",
+        "kind": "edit",
+        "future": false,
+        "stateId": "fb67140d",
+        "filled": 27,
+        "candidateCells": 5,
+        "summary": "进行中 · 27/81 格 · 候选 5 格 · 边界 0 条"
+      },
+      {
+        "i": 15,
+        "label": "撤销：候选 +6 r9c9",
+        "kind": "undo",
+        "future": false,
+        "of": "候选 +6 r9c9",
+        "stateId": "8f320007",
+        "filled": 27,
+        "candidateCells": 5,
+        "summary": "进行中 · 27/81 格 · 候选 5 格 · 边界 0 条"
+      }
+    ]
+  },
+  "view": {
+    "mode": "candidate",
+    "selectedCells": [],
+    "multiMode": false,
+    "highlightDigit": 2,
+    "edited": true
+  }
+}
