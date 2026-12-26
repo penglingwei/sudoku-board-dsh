@@ -224,6 +224,7 @@ body[data-ds-dark-theme] .level-tone-other { --lv: #7cb0ff; --lv-soft: #16263e; 
 .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--border); }
 .btn-ghost:hover { background: var(--surface-soft); border-color: var(--border-strong); }
 .controls .btn { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+.btn-short { display: none; }
 .help-open { display: none !important; }
 
 /* ---- transient feedback toast (not in page flow) -------------------------- */
@@ -738,6 +739,10 @@ kbd {
 
 /* export modal (self-contained snapshot + timeline for the assistant) */
 .modal-export { max-width: 820px; }
+/* 「发 Issue」 popup-blocked fallback dialog */
+.modal-issue { max-width: 560px; }
+.modal-issue .modal-actions { flex-wrap: wrap; }
+.modal-issue a.btn { text-decoration: none; }
 .export-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
 .export-chip {
   display: inline-flex; align-items: center;
@@ -1482,6 +1487,9 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .controls { flex-wrap: wrap; justify-content: stretch; }
   .level-trigger { flex: 1 1 100%; }
   .controls .btn { flex: 1 1 0; padding: 0 6px; }
+  /* five header buttons on one row: short labels on phones (full labels stay on tablet/desktop) */
+  .controls .btn .btn-full { display: none; }
+  .controls .btn .btn-short { display: inline; }
   /* keep the per-tool note to one ellipsis line on phones so the quick row stays above the fold */
   .board-host [data-sb-toolbar-note] { height: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 16px !important; }
 }
