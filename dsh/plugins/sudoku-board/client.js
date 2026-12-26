@@ -5542,6 +5542,12 @@ window.__ModuleLoader__.load({
         }),
       }, '自动1', keyBadge('N', 'data-sb-quick-key'))
       // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.
+      // QA 2026-12-27: the shared highlight stays on when an empty cell is selected in
+      // 填数/候选 mode, but the digit buttons then mean fill/candidate (no pressed state) —
+      // name the active highlight number in the note row so the board tint has a visible source.
+      const highlightCue = typeof highlightDigit === 'number' && highlightDigit > 0 && selCount > 0 && !highlightFallback && (mode === 'digit' || mode === 'candidate')
+        ? '；盘面仍高亮数字 ' + String(highlightDigit) + '（选中格时 1–9 用于' + (mode === 'digit' ? '填入' : '候选') + '；点已填格或「清除」可改高亮）'
+        : ''
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
@@ -5557,7 +5563,7 @@ window.__ModuleLoader__.load({
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
         const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
-        const noteText = fb ? '' : (options ? (note || hint) : hint)
+        const noteText = fb ? '' : (options ? ((note || hint) + highlightCue) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
           fb ? null : noteText)
@@ -5573,7 +5579,8 @@ window.__ModuleLoader__.load({
         autoSingleBtn,
         multiBtn,
         reset)
-      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
+      const noteRowText = highlightCue ? ((note || hint) + highlightCue) : note
+      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, (note !== '' || (highlightCue && options)) && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, noteRowText) : null)
     }
 
     /* ===== src/80-draft.js — draft persistence v3 (delta-chain history) + selection/多选 UI key + snapshot POST ===== */
@@ -6444,6 +6451,10 @@ window.__ModuleLoader__.load({
         if (!next) return false
         if (next === editorRef.current) return false
         const h = historyRef.current
+        // QA 2026-12-27: a new operation made while looking back truncates the future branch;
+        // replace the old "后面的 N 个历史节点保留为灰色" lookback message with what really happened
+        // (otherwise the stale look-back feedback stays on screen ~3s next to a truncated timeline).
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
         const kept = h.entries.slice(0, h.current + 1)
         kept.push({ label: String(label || '修改'), state: historyStateOf(next), kind: 'edit' })
         while (kept.length > HISTORY_MAX + 1) kept.shift()
@@ -6452,6 +6463,9 @@ window.__ModuleLoader__.load({
         editorRef.current = next
         setEditor(next)
         setHistoryVersion((v) => v + 1)
+        if (droppedFuture > 0) {
+          showFeedback('已从回看处继续：已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点（新操作已记入时间轴，可撤销）', true, Boolean(pin))
+        }
         return true
       }
       // Consequence-only changes (双值 auto white re-sync) amend the current node snapshot
@@ -8108,6 +8122,10 @@ window.__ModuleLoader__.load({
           const tag = String(target.tagName || '').toUpperCase()
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable || hasClass(target, '[contenteditable="true"], [contenteditable=""]')) return
         }
+        // Web shell modals (help / picker / import / export / state, marked [data-web-modal]):
+        // while one is open the shell owns the keyboard — board shortcuts (including Esc, which
+        // closes the modal) must not act on the board underneath. DSH cards never carry this mark.
+        if (typeof document !== 'undefined' && document.querySelector('[data-web-modal]')) return
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
         if (key === 'Escape' && mode === 'als' && alsBuildActive) {
@@ -8199,6 +8217,13 @@ window.__ModuleLoader__.load({
         }
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
+        // Keyboard parity with the option buttons (QA 2026-12-27): on a given-only selection in
+        // 填数/候选 mode the digit buttons fall back to 高亮, so keys 1–9 must do the same
+        // (previously the keys were silent while clicking 3/5 switched highlight).
+        if (isClassic && allCells.length > 0 && cells.length === 0 && (mode === 'digit' || mode === 'candidate')) {
+          if (digit) { handleHighlight(digit); kill(event) }
+          return
+        }
         const anyValue = cells.some((c) => editor.values[c] !== undefined)
         const anyCands = cells.some((c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
         let handled = false

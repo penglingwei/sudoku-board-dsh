@@ -231,10 +231,15 @@ function App() {
   const [exportError, setExportError] = React.useState('')
   const [stateExportOpen, setStateExportOpen] = React.useState(false)
   const [stateExportInfo, setStateExportInfo] = React.useState(null)
+  const [stateExportText, setStateExportText] = React.useState('')
   const [stateExportCopied, setStateExportCopied] = React.useState(false)
   const [stateExportError, setStateExportError] = React.useState('')
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
+  // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
+  // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
+  // toast hides behind modals instead of covering them.
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen
   const [progress, setProgress] = React.useState(loadProgress)
   const importTextareaRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
@@ -313,22 +318,47 @@ function App() {
   }, [status])
 
   React.useEffect(() => {
-    if (!importOpen && !helpOpen && !exportOpen && !pickerOpen && !stateExportOpen) return undefined
+    if (!anyModal) return undefined
+    // Capture phase so Esc is consumed by the modal before the board's own keydown
+    // handler (client.js, also capture on window) can clear the selection/multi under it.
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       e.preventDefault()
+      e.stopPropagation()
       if (pickerOpen) setPickerOpen(false)
       else if (exportOpen) setExportOpen(false)
       else if (stateExportOpen) setStateExportOpen(false)
       else if (importOpen) setImportOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    // Make the page behind the dialog inert (no Tab focus / no stray activation on header
+    // buttons). Set as a DOM attribute in an effect — React 18 does not map `inert` reliably.
+    const inertEls = Array.from(document.querySelectorAll('.app-header, .main, .app-footer, .status, .sb-update'))
+    for (const el of inertEls) { try { el.setAttribute('inert', '') } catch { /* ignore */ } }
     const t = importOpen
       ? setTimeout(() => { try { importTextareaRef.current && importTextareaRef.current.focus() } catch { /* ignore */ } }, 30)
       : null
-    return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen])
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      clearTimeout(t)
+      for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
+    }
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, anyModal])
+
+  // Move focus into the help / export dialogs when they open (picker & import focus their own
+  // controls below); combined with inert on the page behind, Tab stays inside the dialog.
+  React.useEffect(() => {
+    if (!helpOpen && !exportOpen && !stateExportOpen) return undefined
+    const sel = helpOpen ? '[data-web-help-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
+    const t = setTimeout(() => {
+      try {
+        const el = document.querySelector(sel)
+        if (el) { if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }) }
+      } catch { /* ignore */ }
+    }, 40)
+    return () => clearTimeout(t)
+  }, [helpOpen, exportOpen, stateExportOpen])
 
   // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
   React.useEffect(() => {
@@ -616,6 +646,7 @@ function App() {
     try {
       const info = buildStateExportNow()
       setStateExportInfo(info)
+      setStateExportText(info.message)
       setStateExportCopied(false)
       setStateExportError('')
       setStateExportOpen(true)
@@ -625,10 +656,11 @@ function App() {
   }
   const copyStateExport = async () => {
     if (!stateExportInfo) return
+    const message = stateExportText || stateExportInfo.message
     let ok = false
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(stateExportInfo.message)
+        await navigator.clipboard.writeText(message)
         ok = true
       }
     } catch { ok = false }
@@ -650,7 +682,7 @@ function App() {
   const downloadStateMd = () => {
     if (!stateExportInfo) return
     try {
-      if (!downloadBlob(stateExportInfo.filename, stateExportInfo.markdown, 'text/markdown;charset=utf-8')) throw new Error('下载失败')
+      if (!downloadBlob(stateExportInfo.filename, stateExportText || stateExportInfo.message, 'text/markdown;charset=utf-8')) throw new Error('下载失败')
       setStateExportError('')
       setStatus('已下载状态 Markdown：' + stateExportInfo.filename)
     } catch (err) {
@@ -749,7 +781,7 @@ function App() {
   }, [updateVersion])
 
   return h('div', { className: 'app' },
-    h('header', { className: 'app-header' },
+    h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
       h('div', { className: 'brand' },
         h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=6', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
         h('h1', null, '数独'),
@@ -773,13 +805,13 @@ function App() {
         ),
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
-        h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, '导出记录'),
-        h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, '导出状态'),
+        h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
+        h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, h('span', { className: 'btn-full' }, '导入题目'), h('span', { className: 'btn-short' }, '导入')),
       ),
     ),
-    status ? h('div', { className: 'status', role: 'status' }, status) : null,
-    h('main', { className: 'main' },
+    status ? h('div', { className: 'status', role: 'status', 'inert': anyModal ? '' : undefined }, status) : null,
+    h('main', { className: 'main', 'inert': anyModal ? '' : undefined },
       parsed.ok
         ? h('div', { className: 'board-host', 'data-web-board-host': '' }, board)
         : board,
@@ -789,12 +821,12 @@ function App() {
         h('div', { className: 'help-body' }, helpParagraphs()),
       ),
     ),
-    h('footer', { className: 'app-footer' },
+    h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
       h('span', null, 'Sudoku Board · 开源静态页'),
       h('span', null, '内置 30 题 · 支持 sudoku.coach 题面导入'),
     ),
     pickerOpen ? h('div', {
-      className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '',
+      className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setPickerOpen(false) },
     },
       h('div', { className: 'modal modal-picker', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'picker-title' },
@@ -898,7 +930,7 @@ function App() {
       ),
     ) : null,
     importOpen ? h('div', {
-      className: 'modal-backdrop', 'data-web-import-modal': '',
+      className: 'modal-backdrop', 'data-web-import-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setImportOpen(false) },
     },
       h('div', { className: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'import-title' },
@@ -919,7 +951,10 @@ function App() {
             placeholder: '例（sudoku.coach Ctrl+C 压缩文本）：\nSCv7_32_…（整段粘贴即可）\n\n或 81 位题面 / 9 行网格：\n...4.....\n........8\n..5......',
             onKeyDown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submitImport(e) },
           }),
-          importErrors.length ? h('div', { className: 'import-errors', role: 'alert' }, importErrors.map((msg, i) => h('div', { key: 'err:' + String(i) }, msg))) : null,
+          importErrors.length ? h('div', { className: 'import-errors', role: 'alert', 'data-web-import-errors': '' },
+            importErrors.slice(0, 8).map((msg, i) => h('div', { key: 'err:' + String(i) }, msg)),
+            importErrors.length > 8 ? h('div', { key: 'err:more' }, '…还有 ' + String(importErrors.length - 8) + ' 条错误未列出；请检查题面格式（81 位 1–9/0，或 9 行网格，或 sudoku.coach 压缩文本）。') : null,
+          ) : null,
           h('div', { className: 'modal-actions' },
             h('button', { type: 'button', className: 'btn btn-ghost', onClick: () => setImportOpen(false) }, '取消'),
             h('button', { type: 'submit', className: 'btn btn-primary', 'data-web-import-submit': '', disabled: !importText.trim() }, '载入题面'),
@@ -928,7 +963,7 @@ function App() {
       ),
     ) : null,
     helpOpen ? h('div', {
-      className: 'modal-backdrop', 'data-web-help-modal': '',
+      className: 'modal-backdrop', 'data-web-help-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setHelpOpen(false) },
     },
       h('div', { className: 'modal modal-help', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'help-title' },
@@ -943,7 +978,7 @@ function App() {
       ),
     ) : null,
     exportOpen && exportInfo ? h('div', {
-      className: 'modal-backdrop', 'data-web-export-modal': '',
+      className: 'modal-backdrop', 'data-web-export-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setExportOpen(false) },
     },
       h('div', { className: 'modal modal-export', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'export-title' },
@@ -983,7 +1018,7 @@ function App() {
       ),
     ) : null,
     stateExportOpen && stateExportInfo ? h('div', {
-      className: 'modal-backdrop', 'data-web-state-modal': '',
+      className: 'modal-backdrop', 'data-web-state-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setStateExportOpen(false) },
     },
       h('div', { className: 'modal modal-export', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'state-export-title' },
@@ -1003,11 +1038,15 @@ function App() {
           ref: stateTextareaRef,
           className: 'export-textarea',
           'data-web-state-text': '',
-          readOnly: true,
-          value: stateExportInfo.message,
+          value: stateExportText,
+          onChange: (e) => {
+            setStateExportText(e.target.value)
+            if (stateExportCopied) setStateExportCopied(false)
+            if (stateExportError) setStateExportError('')
+          },
           rows: 11,
           spellCheck: false,
-          'aria-label': '导出的题目状态文本',
+          'aria-label': '导出的题目状态文本（可直接编辑首句「想请教…」）',
         }),
         stateExportError ? h('div', { className: 'import-errors', role: 'alert' }, stateExportError) : null,
         h('div', { className: 'modal-actions export-actions' },
@@ -1018,7 +1057,7 @@ function App() {
         ),
       ),
     ) : null,
-    updateVersion ? h(UpdateNotice, { version: updateVersion, onDismiss: dismissUpdate, onRefresh: refreshForUpdate }) : null,
+    updateVersion && !anyModal ? h(UpdateNotice, { version: updateVersion, onDismiss: dismissUpdate, onRefresh: refreshForUpdate }) : null,
   )
 }
 

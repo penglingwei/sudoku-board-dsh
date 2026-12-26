@@ -379,6 +379,14 @@ class Page {
     const rec = this._extract(text, 'record')
     return { rec, text }
   }
+  /** Current toolbar feedback / note text (green/red feedback span, else the hint/note row). */
+  async feedbackText() {
+    return this.eval(`(() => { const a = document.querySelector('[data-sb-tag-feedback]'); const b = document.querySelector('[data-sb-toolbar-note]'); return String((a && a.textContent) || (b && b.textContent) || '').trim() })()`)
+  }
+  /** Set a controlled React textarea/input value through the native setter + input event. */
+  async setInputValue(sel, value) {
+    return this.eval(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; const setter = Object.getOwnPropertyDescriptor(proto, 'value').set; setter.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  }
   async choosePuzzle(id) {
     await this.click('[data-web-puzzle-picker]')
     await this.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
@@ -1248,6 +1256,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     // 2) remote newer → toast appears (DOM + design + copy + icon + buttons)
     mode = 'newer'; await trigger()
     await p.waitFor(`!!document.querySelector('[data-web-update-toast]')`, 7000, 'update toast shown')
+    await p.waitFor(`(() => { const i = document.querySelector('.sb-update-icon img'); return !!(i && i.complete && i.naturalWidth > 0) })()`, 8000, 'toast icon loaded')
     await sleep(420) // let the entrance animation settle before geometry checks
     const t1 = await toastState()
     check('新版本: 弹出刷新通知卡片', !!t1 && t1.version === newer, JSON.stringify({ version: t1 && t1.version, expected: newer }))
@@ -1279,7 +1288,8 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     await sleep(160)
     mode = 'same' // after the reload the page is "new" (mock latest == local again) → no notice loop
     await p.waitFor(`location.search.includes('v=${newer2}')`, 9000, 'reload with ?v=')
-    await p.waitBoard()
+    // live GitHub Pages can be slow → allow 30s for the reloaded board (local is ~1s).
+    await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after reload')
     await sleep(2600)
     const afterReload = await p.eval(`(() => ({ search: location.search, toast: !!document.querySelector('[data-web-update-toast]'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 }))()`)
     check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、通知消失', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.toast === false && hits > hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, toast: afterReload.toast, hits }))
@@ -1291,6 +1301,149 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     try { off() } catch { /* ignore */ }
     try { await p.cdp.send('Fetch.disable') } catch { /* ignore */ }
     try { await p.eval(`(() => { try { sessionStorage.removeItem('sudoku-board-web:update-dismissed:v1') } catch (e) {} return true })()`) } catch { /* ignore */ }
+  }
+})
+
+loop('qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限', async (p, { check }) => {
+  const metrics = (width, height, mobile = true) => p.cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile })
+  const desktop = () => p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  const boardRect = () => p.eval(`(() => { const b = document.querySelector('figure svg[data-sb-svg]'); const l = document.querySelector('[data-sb-web-left]'); const r = document.querySelector('[data-sb-web-right]'); if (!b || !l) return null; const br = b.getBoundingClientRect(); const lr = l.getBoundingClientRect(); const rr = r ? r.getBoundingClientRect() : null; return { bw: Math.round(br.width), bh: Math.round(br.height), left: { l: Math.round(lr.left), r: Math.round(lr.right), t: Math.round(lr.top), b: Math.round(lr.bottom) }, right: rr ? { l: Math.round(rr.left), r: Math.round(rr.right), t: Math.round(rr.top), b: Math.round(rr.bottom) } : null, sw: document.documentElement.scrollWidth, iw: window.innerWidth } })()`)
+  try {
+    // ---- P0: landscape phones no longer collapse the board ----
+    await metrics(844, 390); await p.fresh(); await sleep(500)
+    const land844 = await boardRect()
+    check('P0 横屏 844×390: 棋盘不再塌缩（≥250px）', !!land844 && land844.bw >= 250 && land844.bh >= 250, JSON.stringify(land844))
+    check('P0 横屏 844×390: 左棋盘 + 右工具两栏、无横向溢出', !!land844 && !!land844.right && land844.right.l >= land844.left.r - 2 && Math.abs(land844.right.t - land844.left.t) <= 24 && land844.sw <= land844.iw + 1, JSON.stringify(land844))
+    await metrics(667, 375); await p.fresh(); await sleep(500)
+    const land667 = await boardRect()
+    check('P0 横屏 667×375: 棋盘 ≥240px 且两栏', !!land667 && land667.bw >= 240 && !!land667.right && land667.right.l >= land667.left.r - 2 && land667.sw <= land667.iw + 1, JSON.stringify(land667))
+    // ---- short portrait: full-width board (no shrunken board that still scrolls) ----
+    await metrics(375, 667); await p.fresh(); await sleep(500)
+    const port375 = await boardRect()
+    check('短竖屏 375×667: 棋盘用满宽度（≥330px）并自然滚动', !!port375 && port375.bw >= 330 && !!port375.right && port375.right.t >= port375.left.b - 2, JSON.stringify(port375))
+    // ---- 320 header: short labels fit (no cramped 4-char labels in 48px buttons) ----
+    await metrics(320, 568); await p.fresh(); await sleep(500)
+    const hdr320 = await p.eval(`(() => { const bs = [...document.querySelectorAll('.controls .btn')].map((b) => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b); return { text: b.innerText.replace(/\\s+/g, ''), w: Math.round(r.width), h: Math.round(r.height), sw: b.scrollWidth, cw: b.clientWidth, fs: parseFloat(s.fontSize) } }).filter((b) => b.w > 0); return { bs, sw: document.documentElement.scrollWidth, iw: innerWidth } })()`)
+    check('320×568 顶栏: 4 个可见按钮用短标签（随机/记录/状态/导入）且每键文字不溢出', hdr320.bs.length === 4 && hdr320.bs.some((b) => /记录/.test(b.text)) && hdr320.bs.some((b) => /状态/.test(b.text)) && !hdr320.bs.some((b) => /导出记录|导出状态/.test(b.text)) && hdr320.bs.every((b) => b.sw <= b.cw + 1 && b.h >= 44) && hdr320.sw <= hdr320.iw + 1, JSON.stringify(hdr320))
+    // ---- P1: update toast on 390×844: compact bar, does not cover the quick-action row, buttons ≥44px ----
+    await metrics(390, 844); await p.fresh(); await sleep(400)
+    let toastMode = 'same'
+    const localVer = await p.eval(`(document.querySelector('meta[name="sb-version"]') || {}).content || ''`)
+    const onPaused = (params) => {
+      const url = params?.request?.url || ''
+      if (!/version\.json/.test(url)) { p.cdp.send('Fetch.continueRequest', { requestId: params.requestId }).catch(() => {}); return }
+      const body = JSON.stringify({ app: 'sudoku-board-web', version: toastMode === 'newer' ? localVer + '-qa-next' : localVer })
+      p.cdp.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(body).toString('base64') }).catch(() => {})
+    }
+    const off = p.cdp.on('Fetch.requestPaused', onPaused)
+    await p.cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*version.json*', requestStage: 'Request' }] })
+    try {
+      toastMode = 'newer'
+      await p.eval(`(window.dispatchEvent(new Event('online')), true)`)
+      await p.waitFor(`!!document.querySelector('[data-web-update-toast]')`, 7000, 'toast on mobile')
+      await sleep(500)
+      const tg = await p.eval(`(() => { const t = document.querySelector('[data-web-update-toast]'); const q = document.querySelector('[data-sb-toolbar-info]'); const tr = t.getBoundingClientRect(); const qr = q ? q.getBoundingClientRect() : null; const bs = [...t.querySelectorAll('.sb-update-btn')].map((b) => { const r = b.getBoundingClientRect(); return { text: b.innerText.trim(), w: Math.round(r.width), h: Math.round(r.height) } }); return { top: Math.round(tr.top), bottom: Math.round(tr.bottom), left: Math.round(tr.left), right: Math.round(tr.right), h: Math.round(tr.height), qTop: qr ? Math.round(qr.top) : null, qBottom: qr ? Math.round(qr.bottom) : null, bs, iw: innerWidth, ih: innerHeight } })()`)
+      check('P1 390×844 更新条: 单行紧凑（高 ≤72px）且不压快捷操作行', !!tg && tg.h <= 72 && tg.qBottom !== null && tg.top >= tg.qBottom - 2 && tg.left >= 0 && tg.right <= tg.iw && tg.bottom <= tg.ih, JSON.stringify(tg))
+      check('P1 390×844 更新条: 稍后/立即刷新触控高度均 ≥44px', !!tg && tg.bs.length === 2 && tg.bs.every((b) => b.h >= 44) && tg.bs.some((b) => /立即刷新/.test(b.text)), JSON.stringify(tg && tg.bs))
+      await p.click('[data-web-update-dismiss]'); await sleep(300)
+      check('P1 390×844 更新条: 点「稍后」可关闭', (await p.eval(`!!document.querySelector('[data-web-update-toast]')`)) === false, 'toast should be gone')
+    } finally {
+      try { off() } catch { /* ignore */ }
+      try { await p.cdp.send('Fetch.disable') } catch { /* ignore */ }
+      try { await p.eval(`(() => { try { sessionStorage.removeItem('sudoku-board-web:update-dismissed:v1') } catch (e) {} return true })()`) } catch { /* ignore */ }
+    }
+    // ---- back to desktop for interaction regressions ----
+    await desktop(); await p.fresh(); await sleep(350)
+
+    // ---- P1 Q4: keyboard 1–9 on a given-only selection falls back to highlight (same as clicking the digit) ----
+    const base = (await p.exportState()).state
+    await p.tab('digit') // default tool is 高亮; the keyboard fallback is about 填数/候选 with a given-only selection
+    await p.cell('r1c4') // given 4 → clicking a filled cell switches highlight to 4
+    await sleep(220)
+    const beforeKey = await p.exportState()
+    await p.key('3'); await sleep(260)
+    const afterKey = await p.eval(`(() => ({ p3: document.querySelector('[data-sb-option="digit:3"]')?.getAttribute('aria-pressed'), hcells: document.querySelectorAll('[data-sb-highlight-cell]').length }))()`)
+    const afterKeyState = await p.exportState()
+    check('Q4 给定格 + 键盘 3: 切高亮到 3（按钮按下态 + 盘面高亮格），不改盘面/时间轴', afterKey.p3 === 'true' && afterKey.hcells > 0 && afterKeyState.state.stateId === beforeKey.state.stateId && afterKeyState.state.stateId === base.stateId, JSON.stringify({ p3: afterKey.p3, hcells: afterKey.hcells, same: afterKeyState.state.stateId === base.stateId }))
+    // P2-4: selecting an empty cell keeps the highlight → note row names the active highlight number
+    await p.cell('r2c1'); await sleep(240)
+    const noteCue = await p.feedbackText()
+    check('P2-4 填数选空格: 备注说明「盘面仍高亮数字 3」', /仍高亮数字 3/.test(noteCue), JSON.stringify(noteCue.slice(0, 120)))
+
+    // ---- P1 Q1: 导出状态 textarea is editable & copy uses the edited text ----
+    await p.eval(`(() => { window.__qaCopied = ''; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__qaCopied = t } } }) } catch (e) {} return true })()`)
+    await p.click('[data-web-state-open]')
+    await p.waitFor(`!!document.querySelector('[data-web-state-text]')`, 4000, 'state modal')
+    await sleep(120)
+    const editable = await p.eval(`(() => { const t = document.querySelector('[data-web-state-text]'); return { ro: t.readOnly, len: t.value.length, head: t.value.slice(0, 12) } })()`)
+    check('Q1 导出状态: 文本框可编辑（不再 readOnly）', editable.ro === false && editable.len > 200, JSON.stringify(editable))
+    await p.click('[data-web-state-text]')
+    await p.eval(`(() => { const t = document.querySelector('[data-web-state-text]'); t.focus(); t.setSelectionRange(0, 0); return true })()`)
+    await p.cdp.send('Input.insertText', { text: '想请教：卡在哪一步？\n\n' })
+    await sleep(200)
+    const typed = await p.eval(`document.querySelector('[data-web-state-text]').value.slice(0, 30)`)
+    await p.click('[data-web-state-copy]'); await sleep(320)
+    const copied = await p.eval(`(() => ({ text: window.__qaCopied || '', btn: (document.querySelector('[data-web-state-copy]') || {}).innerText || '' }))()`)
+    check('Q1 导出状态: 改首句后「复制给助手」复制的是改后的文本（含原状态正文）', /^想请教：卡在哪一步？/.test(typed) && /^想请教：卡在哪一步？/.test(copied.text) && copied.text.includes('## 题目状态') && copied.text.includes('sudoku-board/web-state@1'), JSON.stringify({ typed, copiedHead: copied.text.slice(0, 24), btn: copied.btn }))
+    await p.escape(); await sleep(220)
+
+    // ---- P1 Q2/Q8/Q9: modal inert + focus + Esc keeps selection; Tab/Enter can't open a hidden modal; help 知道了 visible ----
+    await p.fresh(); await sleep(300)
+    await p.quick('multi'); await sleep(160) // multi-selection persists across outside clicks (plain single selection clears by design)
+    await p.cell('r2c1'); await p.cell('r2c2'); await sleep(220)
+    const selBeforeModal = (await p.dom()).selection
+    await p.click('[data-web-help-open]')
+    await p.waitFor(`!!document.querySelector('[data-web-help-modal]')`, 4000, 'help modal')
+    await sleep(220)
+    const helpState = await p.eval(`(() => { const m = document.querySelector('[data-web-help-modal]'); const kb = [...m.querySelectorAll('button')].find((b) => /知道了/.test(b.textContent)); const kr = kb ? kb.getBoundingClientRect() : null; return { headerInert: document.querySelector('.app-header').hasAttribute('inert'), mainInert: document.querySelector('main').hasAttribute('inert'), focusIn: !!document.activeElement && !!document.activeElement.closest('[data-web-help-modal]'), knowTop: kr ? Math.round(kr.top) : null, knowBottom: kr ? Math.round(kr.bottom) : null, vh: innerHeight } })()`)
+    check('Q2 说明弹窗: 背景 header/main inert，焦点进入弹窗', helpState.headerInert && helpState.mainInert && helpState.focusIn, JSON.stringify(helpState))
+    check('Q9 说明弹窗: 「知道了」在 1280×900 视口内可见', helpState.knowTop !== null && helpState.knowBottom <= helpState.vh && helpState.knowTop >= 0, JSON.stringify({ top: helpState.knowTop, bottom: helpState.knowBottom, vh: helpState.vh }))
+    // real Tab key: focus must stay inside the dialog (inert background cannot receive it)
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    await sleep(220)
+    const tabFocus = await p.eval(`(() => ({ inModal: !!(document.activeElement && document.activeElement.closest('[data-web-help-modal]')), tag: document.activeElement ? document.activeElement.tagName : null, label: document.activeElement ? (document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || '').slice(0, 12) : '' }))()`)
+    check('Q2 说明弹窗: 真实 Tab 后焦点仍在弹窗内（不会跑到背后顶栏）', tabFocus.inModal === true, JSON.stringify(tabFocus))
+    // real click where the header's 导入题目 button sits: the modal backdrop / inert page swallows it → no hidden import dialog
+    await p.click('[data-web-import-open]', { allowDisabled: true })
+    await sleep(320)
+    const afterBehindClick = await p.eval(`(() => ({ importOpen: !!document.querySelector('[data-web-import-modal]'), helpOpen: !!document.querySelector('[data-web-help-modal]') }))()`)
+    check('Q2 说明弹窗: 点背后「导入题目」位置不会在背后打开导入弹窗', afterBehindClick.importOpen === false, JSON.stringify(afterBehindClick))
+    if (afterBehindClick.helpOpen === false) { await p.click('[data-web-help-open]'); await p.waitFor(`!!document.querySelector('[data-web-help-modal]')`, 4000, 'help modal 2'); await sleep(180) }
+    await p.escape(); await sleep(280)
+    const afterEsc = await p.dom()
+    const helpClosed = await p.eval(`!document.querySelector('[data-web-help-modal]')`)
+    check('Q8 弹窗内 Esc: 只关弹窗、保留多选选区（不清选区/不改多选）', helpClosed === true && selBeforeModal.length === 2 && JSON.stringify(afterEsc.selection) === JSON.stringify(selBeforeModal) && afterEsc.multi === true, JSON.stringify({ closed: helpClosed, before: selBeforeModal, after: afterEsc.selection, multi: afterEsc.multi }))
+
+    // ---- P2 Q5: long import error lists are capped (first 8 + summary), buttons stay on screen ----
+    await p.fresh(); await sleep(280)
+    await p.click('[data-web-import-open]'); await p.waitFor(`!!document.querySelector('[data-web-import-textarea]')`, 4000, 'import modal'); await sleep(140)
+    await p.setInputValue('[data-web-import-textarea]', '1'.repeat(500))
+    await sleep(160)
+    await p.click('[data-web-import-submit]'); await sleep(420)
+    const impErr = await p.eval(`(() => { const box = document.querySelector('[data-web-import-errors]'); if (!box) return null; const rows = [...box.children].map((c) => c.textContent); const btn = document.querySelector('[data-web-import-submit]'); const br = btn ? btn.getBoundingClientRect() : null; return { rows: rows.length, more: rows.some((t) => /还有 \\d+ 条错误/.test(t)), textLen: box.textContent.length, btnBottom: br ? Math.round(br.bottom) : null, vh: innerHeight } })()`)
+    check('Q5 导入错误: 只列前 8 条 + 「还有 N 条」摘要（不再 216 条错误墙），载入按钮仍在视口内', !!impErr && impErr.rows <= 9 && impErr.more && impErr.textLen < 1600 && impErr.btnBottom !== null && impErr.btnBottom <= impErr.vh, JSON.stringify(impErr))
+    await p.escape(); await sleep(220)
+
+    // ---- P2 Q7: new op after look-back replaces the stale "future retained" feedback ----
+    await p.fresh(); await sleep(280)
+    const b2 = (await p.exportState()).state
+    const [c1, c2] = S.emptyCells(b2).slice(0, 2)
+    const d1 = S.legalDigits(b2, c1)[0]
+    await p.tab('digit'); await p.cell(c1); await p.opt('digit:' + d1); await sleep(200)
+    const mid = (await p.exportState()).state
+    const d2 = S.legalDigits(mid, c2)[0]
+    await p.cell(c2); await p.opt('digit:' + d2); await sleep(220)
+    await p.click(`[data-sb-history-block="1"]`); await sleep(300)
+    const backFb = await p.feedbackText()
+    await p.cell(c2); await p.opt('digit:' + d2); await sleep(320)
+    const trFb = await p.feedbackText()
+    const trDom = await p.dom()
+    check('Q7 回看后新操作: 旧「保留为灰色」提示被「已丢弃后面的 N 个后续节点」替换', /保留为灰色/.test(backFb) && /已丢弃后面的 1 个后续节点/.test(trFb) && !/保留为灰色/.test(trFb) && trDom.history.futureCount === 0, JSON.stringify({ back: backFb.slice(0, 40), after: trFb.slice(0, 60), future: trDom.history.futureCount }))
+  } finally {
+    try { await desktop() } catch { /* ignore */ }
+    try { await p.eval(`(() => { try { sessionStorage.removeItem('sudoku-board-web:update-dismissed:v1') } catch (e) {} return true })()`) } catch { /* ignore */ }
+    try { await p.fresh(); await sleep(200) } catch { /* ignore */ }
   }
 })
 
