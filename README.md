@@ -964,11 +964,11 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：图标重做 v2「米白墨绿 · 数独竖排」
 
-用户 21:04：「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行。」（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-icon2`；替换当天下午的 v1「朱砂九宫」）。
+用户 21:04：「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行。」（PR #21，分支 `agent/sudoku-puzzles-af120ba06859-icon2`，合并 `d94fecd9`；替换当天下午的 v1「朱砂九宫」）。
 
 - **参考**：App Store「数独」类应用图标（实测搜索 `数独`，如「数独 – 经典乐趣」：米白底 `#FBF7E6` + 墨绿粗体「数独」+ SUDOKU；其余多为九宫格数字）。按用户要求改成 **「数」「独」上下竖排、两个字一样大**：米白渐变底 `#FFFDF4 → #F6EFD9` + 墨绿渐变 `#4E6B2E → #3A5322`（PingFang SC Semibold + 描边加粗；60px 主屏仍清晰）；去掉朱砂印/九宫格/宋体单字。favicon = 同色系圆角米白瓦片 + 墨绿「数」（16/32px 可读）；maskable = 同设计 0.80 安全区。
 - **缓存**：图标换 `apple-touch-icon-{180,167,152,120}-v3.png` 新文件名（旧 `-180/167/152/120.png` 删除；legacy `apple-touch-icon.png` 与站点根 `apple-touch-icon.png` 更新为新图）；`index.html` 四个 apple-touch-icon 指向 `-v3`、favicon/manifest `?v=3`；`site.webmanifest` 图标 `?v=3`；`build.mjs` 自检同步；`render-icons.mjs` 重新生成全部 PNG + `artifacts/icon/*-1024.png`。
 - **用户侧**：删除旧主屏图标 → 重新「添加到主屏幕」（旧快捷方式不删不会刷新；新 `-v3` URL 会取新图）。
-- **验证**：`web npm test` 通过、`npm run build` 通过（dist 含 `apple-touch-icon-180-v3.png` 等 + 根 `apple-touch-icon.png`）；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=3`）；`index.html` 4 个 apple-touch-icon + `?v=3` favicon/manifest；线上：__LIVE__
+- **验证**：`web npm test` 通过、`npm run build` 通过（dist 含 `apple-touch-icon-180-v3.png` 等 + 根 `apple-touch-icon.png`）；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=3`）；`index.html` 4 个 apple-touch-icon + `?v=3` favicon/manifest；线上：2026-12-26 21:5x 合并 `d94fecd9`（PR #21）→ Deploy run `51953175642` **success**（gh-pages `23a705a5`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/>（cache-busted，CDN 约 1 分钟生效）实测：`index.html` 四个 `apple-touch-icon` 指向 `apple-touch-icon-{180,167,152,120}-v3.png` + `favicon.svg?v=3` / `favicon-32.png?v=3` / `favicon-16.png?v=3` / `site.webmanifest?v=3`；四尺寸 + 根 `apple-touch-icon.png` 均 200 且尺寸 180/167/152/120/180；Chrome `Page.getAppManifest` 0 errors（manifest `?v=3`、图标 `?v=3`）；真机「删旧主屏图标→重加」需用户操作（不可自动化）。
 - **Before/After 证据**（`artifacts/icon/`）：`icon-v2-before-after.png`（Before 旧朱砂九宫（main `cecd4ab`）vs After 米白墨绿竖排数独：230px 大图、主屏 76px 模拟、180/120/60、favicon 16/32）、`icon-v2-1024.png`（新母版）、`icon-v1-1024.png` / `icon-v1-apple-touch-180.png`（旧图标存档）、`apple-touch-icon-152.png` / `-167.png`（新 iPad 尺寸）。
 - **说明**：仍为真机不可自动化验证（删旧快捷方式→重加需用户操作）；参考 App 图标只作风格参照，未复制其素材（自绘 SVG：纯色渐变 + 系统字体「数」「独」）。
