@@ -869,7 +869,7 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚：App 图标重设计「朱砂九宫 / Vermilion Seal」
 
-用户 15:27：「我添加到桌面，图标一般般，能给我设计一款好一点的图标吗」「有点特色与设计感」。原站点只有一枚内联 data-URI favicon（通用蓝底九宫格），**没有 `apple-touch-icon` / manifest**——添加到主屏时 iOS 只能回退到截图或通用图标。本次新增/替换（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-icon`）：
+用户 15:27：「我添加到桌面，图标一般般，能给我设计一款好一点的图标吗」「有点特色与设计感」。原站点只有一枚内联 data-URI favicon（通用蓝底九宫格），**没有 `apple-touch-icon` / manifest**——添加到主屏时 iOS 只能回退到截图或通用图标。本次新增/替换（PR #14，分支 `agent/sudoku-puzzles-af120ba06859-icon`，合并 `f0ce2ae`）：
 
 - **设计**：深墨蓝渐变底（`#24477F → #12274D → #071224`）+ 宋体 Black「数」（`#FFF7EA`）压在极淡 3×3 九宫格与圆角细框上 + 右下角**倾斜 -7° 的朱砂印章**（`#FF855C → #F25432 → #D6351C`，印面 3×3 九点＝九宫）。60px 主屏尺寸下「数」与朱砂印仍清晰；浅/深壁纸都醒目；与 App 内墨蓝/朱砂强调色一致。备选两稿（A 朱砂红底、B 斜体 9 + 琥珀笔触）保留在 `artifacts/icon/icon-alternates.png`，可一句话切换。
 - **资产**（`web/icons/`，随构建进 `web/dist/icons/`）：`icon.svg`（1024 母版）、`icon-maskable.svg`（安全区 0.80）、`favicon.svg`（圆角透明边简化版）、`apple-touch-icon.png` 180×180（不透明）、`icon-192.png`、`icon-512.png`、`icon-maskable-512.png`、`favicon-32.png`、`favicon-16.png`；新增 `web/site.webmanifest`（`short_name=数独`、`display=standalone`、`theme_color=#12274D`、4 图标）；`web/index.html` 接入 favicon 三件 + `apple-touch-icon` + manifest + `apple-mobile-web-app-*` 元信息；`web/build.mjs` 复制 `icons/` + manifest 并自检；`web/scripts/render-icons.mjs` 可一键重生成（Chrome 渲染 + `sips` 缩放）；DSH 插件 `icon.svg` 同步为同款圆角瓦片。
@@ -877,5 +877,5 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
   - Before：`before-icon-180.png`（旧通用蓝底九宫格 favicon；当时无 apple-touch-icon/manifest，iOS 添加到主屏只能回退到截图/通用图标）。
   - After：`icon-1024.png`（母版）、`icon-contact-sheet.png`（180/120/60/40/29px + 深色底 + maskable 圆裁 + favicon 32/16 放大 + 192）、`homescreen-before-after.png`（模拟主屏浅/深壁纸 Before vs After）、`icon-alternates.png`（已采用 + 备选 A/B）、`icon-maskable-1024.png`、`favicon-1024.png`。
 - **验证**：`web npm test` 通过；`web npm run build` 通过（dist 含 `icons/` 7 文件 + `site.webmanifest`，构建自检通过）；本地/线上资源全部 200、尺寸/alpha 核对（180 不透明、192、512、maskable 512、favicon 32/16 透明）；Chrome `Page.getAppManifest` 解析 **0 errors**、`display=standalone`、4 icons；`index.html` 的 apple-touch-icon/favicon/manifest 链接齐全；`npm test`（插件 12 文件）未受影响（未改 client.js）。
-- **线上验证**：__LIVE__
+- **线上验证**：2026-12-26 15:40 合并 `f0ce2ae`（PR #14）→ `Deploy web to GitHub Pages` run `51916681411` success（gh-pages `56e10aa5`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 资源全部 200 且与本地构建**同字节**（`index.html` 3081B、`site.webmanifest` 854B、`apple-touch-icon.png` 180×180 32,416B、`icon-192`/`icon-512`/`icon-maskable-512`/`favicon-32`/`favicon-16`/`favicon.svg`/`icon.svg`）；线上 `index.html` 含 favicon 三件 + `apple-touch-icon` + manifest + `apple-mobile-web-app-*`；Chrome 线上 `Page.getAppManifest` **0 errors**（`short_name=数独`、`display=standalone`、`theme_color=#12274D`、4 icons，manifest URL 为线上地址）。
 - **限制/提醒**：真机 iPad / Android 的「添加到主屏幕」流程未实测（只验证 link/manifest/尺寸 + 模拟主屏）；**iOS 缓存主屏快捷方式图标——已添加的旧快捷方式要删除后重新「添加到主屏幕」**；`icon.svg` 的「数」用 Songti SC（macOS/iOS），其他系统看 PNG（已入库为准）；备选稿未入库为正式图标，可随时换。
