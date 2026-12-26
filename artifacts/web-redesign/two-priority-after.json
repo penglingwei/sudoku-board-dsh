@@ -1,0 +1,130 @@
+{
+  "mode": "after",
+  "url": "http://127.0.0.1:8801/",
+  "s0": {
+    "boxes": [
+      "r1c2:1:navy-yellow",
+      "r1c5:1:navy-yellow",
+      "r2c2:1:navy-yellow",
+      "r3c1:4:pine-pink",
+      "r3c2:4:pine-pink"
+    ],
+    "presets": [
+      {
+        "id": "navy-yellow",
+        "start": "r1c2:1",
+        "pressed": "true",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "pine-pink",
+        "start": "r3c1:4",
+        "pressed": "true",
+        "hidden": "false",
+        "active": "true"
+      },
+      {
+        "id": "plum-green",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "red-sky",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      }
+    ],
+    "note": "双色 · 深松绿/亮粉：起点 r3c1:4，深松绿 1 / 亮粉 1 个候选（盘面变化自动重算；再点同候选取消该网；点颜色对可隐藏）",
+    "feedback": "双色 · 深松绿/亮粉：起点 r3c1:4，深松绿 1 / 亮粉 1 个候选（盘面变化自动重算；再点同候选取消该网；点颜色对可隐藏）",
+    "modal": null,
+    "errors": 0
+  },
+  "s1": {
+    "boxes": [
+      "r1c2:1:navy-yellow",
+      "r1c5:1:navy-yellow",
+      "r2c2:1:navy-yellow",
+      "r3c1:4:pine-pink",
+      "r3c2:4:pine-pink"
+    ],
+    "presets": [
+      {
+        "id": "navy-yellow",
+        "start": "r1c2:1",
+        "pressed": "true",
+        "hidden": "false",
+        "active": "true"
+      },
+      {
+        "id": "pine-pink",
+        "start": "r3c1:4",
+        "pressed": "true",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "plum-green",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "red-sky",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      }
+    ],
+    "note": "已选中「夜航蓝/亮黄」双色网（起点 r1c2:1 保留显示；点盘面候选可换起点，再点该颜色对才隐藏）",
+    "feedback": "已选中「夜航蓝/亮黄」双色网（起点 r1c2:1 保留显示；点盘面候选可换起点，再点该颜色对才隐藏）",
+    "modal": null,
+    "errors": 0
+  },
+  "s2": {
+    "boxes": [
+      "r3c1:4:pine-pink",
+      "r3c2:4:pine-pink"
+    ],
+    "presets": [
+      {
+        "id": "navy-yellow",
+        "start": "r1c2:1",
+        "pressed": "false",
+        "hidden": "true",
+        "active": "false"
+      },
+      {
+        "id": "pine-pink",
+        "start": "r3c1:4",
+        "pressed": "true",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "plum-green",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      },
+      {
+        "id": "red-sky",
+        "start": "",
+        "pressed": "false",
+        "hidden": "false",
+        "active": "false"
+      }
+    ],
+    "note": "已隐藏「夜航蓝/亮黄」双色网（起点 r1c2:1 保留；再点该颜色对重新显示并选中）",
+    "feedback": "已隐藏「夜航蓝/亮黄」双色网（起点 r1c2:1 保留；再点该颜色对重新显示并选中）",
+    "modal": null,
+    "errors": 0
+  }
+}
