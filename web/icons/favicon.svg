@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独">
+  <defs>
+    <radialGradient id="fav-bg" cx="26%" cy="14%" r="112%"><stop offset="0" stop-color="#2A5190"/><stop offset=".55" stop-color="#12274D"/><stop offset="1" stop-color="#071224"/></radialGradient>
+    <linearGradient id="fav-seal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF855C"/><stop offset=".52" stop-color="#F25432"/><stop offset="1" stop-color="#D6351C"/></linearGradient>
+  </defs>
+  <rect x="20" y="20" width="984" height="984" rx="232" fill="url(#fav-bg)"/>
+  <text x="492" y="690" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif" font-weight="900" font-size="640" fill="#FFF7EA">数</text>
+  <g transform="rotate(-7 800 800)">
+    <rect x="716" y="716" width="168" height="168" rx="40" fill="url(#fav-seal)"/>
+    <g fill="#FFF7EA">
+      <circle cx="762" cy="762" r="13"/><circle cx="800" cy="762" r="13"/><circle cx="838" cy="762" r="13"/>
+      <circle cx="762" cy="800" r="13"/><circle cx="800" cy="800" r="13"/><circle cx="838" cy="800" r="13"/>
+      <circle cx="762" cy="838" r="13"/><circle cx="800" cy="838" r="13"/><circle cx="838" cy="838" r="13"/>
+    </g>
+  </g>
+</svg>
