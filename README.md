@@ -997,12 +997,12 @@ P0–P1（#6）之后把父 issue #1 的剩余两阶段做完：
 
 ### 2026-12-26 晚 23:16：图标推倒重做 v4「数独小方块 / Sudoku Buddy」（Duolingo 风吉祥物，与网页左上角/favicon/DSH 统一）
 
-用户 23:16：「图标不是颜色的问题，整个推倒重新设计，另外和网页左上角图标统一」；23:19：「图标重新推倒设计」「参考“多邻国”和网上其他数独app吧」。（PR #__PR__，分支 `agent/sudoku-puzzles-af120ba06859-icon4`；替换 22:21 的 v3「海蓝 · 数独竖排」）
+用户 23:16：「图标不是颜色的问题，整个推倒重新设计，另外和网页左上角图标统一」；23:19：「图标重新推倒设计」「参考“多邻国”和网上其他数独app吧」。（PR #24，分支 `agent/sudoku-puzzles-af120ba06859-icon4`，合并 `d57392fa`；替换 22:21 的 v3「海蓝 · 数独竖排」）
 
 - **推倒重做**：v1 朱砂九宫（太花）→ v2 米白墨绿竖排（像文字标签）→ v3 海蓝竖排（仍被否：「不是颜色的问题」）→ **v4 不再用文字标**：Duolingo 风吉祥物 **「数独小方块 / Sudoku Buddy」**——奶白圆角 3×3 数独格角色（中心格大眼+腮红+微笑的脸；周围彩色圆体数字 4 9 2 / 7 · 1 / 8 3 6；挥动的双手 + 橙色小脚），亮绿渐变底（多邻国绿 `#83E63A→#43B302`）+ 柔光 + 星点；手绘 SVG（数字 Arial Rounded MT Bold 粗圆体）；无「数/数独」文字；60–76px 主屏一眼是「数独 + 吉祥物」。
 - **统一**：**主屏图标、网页左上角品牌标 `.brand-mark`、favicon、DSH 插件 `icon.svg` 全是同一幅「数独小方块」图**——左上角原蓝底「数」瓦片改为 `<img class="brand-mark" src="./icons/favicon.svg?v=5">`（CSS 只留尺寸/圆角/阴影；深色主题同图）；favicon 即同一张圆角绿瓦片；DSH 插件 36×36 同步同图。
 - **缓存**：`apple-touch-icon-{180,167,152,120}-v5.png` 新文件名（v3 的 `-v4` 已删；legacy `apple-touch-icon.png` 与站点根 `apple-touch-icon.png` 更新）；`index.html` 四个 apple-touch-icon 指向 `-v5`、favicon/manifest `?v=5`；`site.webmanifest` 图标 `?v=5`；`build.mjs` 自检同步；`render-icons.mjs` 重生成全部 PNG + `artifacts/icon/*-1024.png`。
 - **备选底色**（同一吉祥物，未上线，用户点编号可秒切）：A 数独蓝、B 阳光黄、C 珊瑚橙（母版 `artifacts/icon/icon-v4-alt-{blue,yellow,coral}-1024.png`；默认多邻国绿）。
 - **用户侧**：删除旧主屏图标 → 重新「添加到主屏幕」（新 `-v5` URL 取新图；旧快捷方式不删不会刷新）。
-- **验证**：`web npm test`、`npm run build` 通过；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=5`）；`index.html` 4 个 apple-touch-icon + `?v=5` favicon/manifest；左上角 `.brand-mark` 实际渲染同一吉祥物标（Before/After 截图）；线上：__LIVE__
+- **验证**：`web npm test`、`npm run build` 通过；本地/线上图标 200 且尺寸 180/167/152/120/180；manifest 0 errors（`?v=5`）；`index.html` 4 个 apple-touch-icon + `?v=5` favicon/manifest；左上角 `.brand-mark` 实际渲染同一吉祥物标（Before/After 截图）；线上：2026-12-26 23:33 合并 `d57392fa`（PR #24）→ Deploy run `51968147209` **success**（含 Tool closed-loop checks ✓；gh-pages `4a57a4f7`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 实测：index 四个 `apple-touch-icon` 指向 `-v5` + `favicon.svg?v=5` / `favicon-32.png?v=5` / `favicon-16.png?v=5` / `site.webmanifest?v=5`；四尺寸 + 根 `apple-touch-icon.png` + favicon 16/32 均 200 且尺寸 180/167/152/120/180；Chrome `Page.getAppManifest` **0 errors**（`?v=5`、图标 `?v=5`）；左上角 `.brand-mark` = `<img src="./icons/favicon.svg?v=5">` 实际渲染 34×34（1024 原图），与主屏图标同一幅「数独小方块」（线上截图 `artifacts/icon/live-after-header.png`）；真机「删旧主屏图标→重加」需用户操作（不可自动化）。
 - **Before/After 证据**（`artifacts/icon/`）：`icon-v4-before-after.png`（Before v3 海蓝竖排（线上 `ac47c1b`）↔ After v4 数独小方块：主屏图标、主屏 76px、网页左上角 Before/After、favicon 32/16、180/120/60、3 个备选底色）；`icon-v4-1024.png`（新母版）、`icon-v4-alt-{blue,yellow,coral}-1024.png`；旧版存档 `icon-v3-1024.png` / `icon-v2-1024.png` / `icon-v1-1024.png`。
