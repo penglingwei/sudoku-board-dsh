@@ -528,6 +528,41 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
   assert.deepEqual(selActCalls, [{ type: 'fill', digit: 2 }, { type: 'candidate', digit: 3 }], 'with a selection: 填数/候选 digit buttons still fill/toggle candidates via onAction')
   assert.deepEqual(selHlCalls, [], 'with a selection: digit buttons do not trigger highlight directly')
 }
+// locked given selection (classic): nothing can be filled/toggled, so 1–9 fall back to the shared
+// 高亮 switch instead of being disabled no-ops (user 20:24: 「点好几下数字才能切换高亮」).
+{
+  const lockModel = parseSpec(JSON.stringify({ id: 'MfLock', variant: 'classic', title: 'locked given', givens: { r1c1: 5, r4c4: 2 } }))
+  const lockEd = createEditorState(lockModel)
+  const lockHl = []
+  const lockAct = []
+  const lockBase = { editor: lockEd, selected: 'r1c1', classic: true, edited: false, resetArmed: false, colorOptions: lockModel.colorOptions, onMode: () => {}, onAction: (a) => lockAct.push(a), onReset: () => {}, onHighlight: (d) => lockHl.push(d) }
+  const lockDigit = walk(renderEditorToolbar(Object.assign({}, lockBase, { mode: 'digit' })))
+  const lockD3 = lockDigit.find((n) => n.props['data-sb-option'] === 'digit:3')
+  assert.equal(lockD3.props.disabled, false, 'locked given selection: 填数 digits stay enabled as 高亮 fallback')
+  assert.equal(lockD3.props['aria-pressed'], false, 'locked given selection: unpressed digit is not highlighted')
+  lockD3.props.onClick()
+  assert.deepEqual(lockHl, [3], 'locked given selection: 填数 digit calls onHighlight')
+  assert.deepEqual(lockAct, [], 'locked given selection: 填数 digit does not call onAction (no fill on a given)')
+  const lockDigitHl = walk(renderEditorToolbar(Object.assign({}, lockBase, { mode: 'digit', highlightDigit: 3 })))
+  assert.equal(lockDigitHl.find((n) => n.props['data-sb-option'] === 'digit:3').props['aria-pressed'], true, 'locked given selection: pressed state follows highlight')
+  assert.ok(/给定格/.test(lockDigitHl.find((n) => n.props['data-sb-option'] === 'digit:3').props.title || ''), 'locked given selection: 填数 digit title explains the highlight fallback')
+  const lockCand = walk(renderEditorToolbar(Object.assign({}, lockBase, { mode: 'candidate' })))
+  const lockC4 = lockCand.find((n) => n.props['data-sb-option'] === 'candidate:4')
+  assert.equal(lockC4.props.disabled, false, 'locked given selection: 候选 digits stay enabled as 高亮 fallback')
+  lockC4.props.onClick()
+  assert.deepEqual(lockHl, [3, 4], 'locked given selection: 候选 digit calls onHighlight')
+  assert.deepEqual(lockAct, [], 'locked given selection: 候选 digit does not call onAction')
+  const lockCandHl = walk(renderEditorToolbar(Object.assign({}, lockBase, { mode: 'candidate', highlightDigit: 4 })))
+  assert.equal(lockCandHl.find((n) => n.props['data-sb-option'] === 'candidate:4').props['aria-pressed'], true, 'locked given selection: 候选 pressed state follows highlight')
+  // editable (non-given) selection in the same classic board still fills / toggles candidates
+  const lockFillAct = []
+  const lockFillHl = []
+  const lockEditBase = Object.assign({}, lockBase, { selected: 'r5c1', onAction: (a) => lockFillAct.push(a), onHighlight: (d) => lockFillHl.push(d) })
+  walk(renderEditorToolbar(Object.assign({}, lockEditBase, { mode: 'digit' }))).find((n) => n.props['data-sb-option'] === 'digit:2').props.onClick()
+  walk(renderEditorToolbar(Object.assign({}, lockEditBase, { mode: 'candidate' }))).find((n) => n.props['data-sb-option'] === 'candidate:3').props.onClick()
+  assert.deepEqual(lockFillAct, [{ type: 'fill', digit: 2 }, { type: 'candidate', digit: 3 }], 'editable selection still fills/toggles candidates')
+  assert.deepEqual(lockFillHl, [], 'editable selection digits do not switch highlight directly')
+}
 // candidate mode on a filled cell: buttons stay visible; 清空 is enabled to delete the 填数 digit
 const candFilledBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'candidate', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.equal(candFilledBar.filter((n) => n.props['data-sb-option']).length, 12, 'candidate keypad is shown on a filled cell (1–9 + 全标 + 清空 + 只删, no 该格已有数字 hint)')
@@ -1510,6 +1545,25 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.equal(g({ pointerType: 'pen', multiMode: false, palm: true }), 'ignore', 'palm flag wins even if a caller passes it')
   assert.equal(g({ pointerType: 'touch', multiMode: true, activeTouchCount: 1 }), 'ignore')
   assert.equal(g({ pointerType: '', multiMode: false }), 'long-press', 'missing pointerType is treated as mouse')
+  // Phase 0.1 tap slop + release classification (user 20:24: 「点好几下数字才能切换高亮」)
+  // A tap with finger/stylus drift inside the slop, and a slow tap (long-press WITHOUT drag),
+  // must still count as a tap (select + filled-cell 高亮 switch); drag/scroll/paint must not.
+  assert.equal(t.TAP_SLOP_TOUCH, 14)
+  assert.equal(t.TAP_SLOP_PEN, 12)
+  assert.equal(t.TAP_SLOP_MOUSE, 6)
+  assert.equal(t.gestureTapSlop('touch'), 14)
+  assert.equal(t.gestureTapSlop('pen'), 12)
+  assert.equal(t.gestureTapSlop('mouse'), 6)
+  assert.equal(t.gestureTapSlop(''), 6)
+  const releaseIsTap = t.gestureReleaseIsTap
+  assert.equal(releaseIsTap({}), true, 'quick tap (no drift, no drag)')
+  assert.equal(releaseIsTap({ moved: false, scrollMode: false, dragged: false }), true)
+  assert.equal(releaseIsTap({ moved: true }), false, 'touch drag past slop / mouse drag is not a tap')
+  assert.equal(releaseIsTap({ scrollMode: true }), false, 'touch scroll is not a tap')
+  assert.equal(releaseIsTap({ dragged: true }), false, 'long-press / pen drag that painted other cells is not a tap')
+  assert.equal(releaseIsTap({ longFired: true, moved: false, dragged: false }), true, 'long-press WITHOUT drag = slow tap → highlight switches on release')
+  assert.equal(releaseIsTap({ moved: true, dragged: true, scrollMode: false }), false)
+  assert.equal(releaseIsTap(null), true)
   // renderer: peer tint (row/col/box of the ACTIVE cell) + merged selection outline + per-cell selection rects
   const classicModel = parseSpec(JSON.stringify({ id: 'MfPeer', variant: 'classic', title: 'peer test', givens: { r1c1: 5, r4c4: 2 } }))
   // chaos: peers = row + column (+ same-colour group when fills exist); no 3×3 box

@@ -527,3 +527,47 @@
 - **手指在盘面上拖**：按默认取舍「手指=滚动/手势」——盘面 `touch-action:none`，快拖由脚本 `scrollBy`（无惯性）；长按后拖是涂抹。滚页在盘面外仍原生。Phase 1 可做双指平移/缩放/惯性。
 - **未做**：T8 双指轻点撤销/三指轻点重做；T9 盘面缩放/平移/双击缩放/放大镜；T11 数字优先/最近工具/工具栏重排；T12 更多边界（例如多选 ON 填数后是否也保留选区——目前沿用旧规则清框）；T13 coalesced/`pointerrawupdate`/rAF/性能预算；T14 DSH 侧栏/卡细项（tag 22px 等）；T15 触觉/动效；T16 设置；T17 帮助/手势速查（帮助文案仍是桌面视角）；T18 左右手/分屏/无障碍；T19 真机矩阵与 CDP 脚本沉淀。
 - **边界**：`palm` 阈值 56px 为基线；`width/height=0/1` 的浏览器不触发 palm 判断（依赖系统 palm rejection 或 `pointerType` 笔优先）。长按/笔拖后的 1 格一次性选区是瞬态（失焦/点外会清）；2+ 格按持久选区保留（`multi:false`）。`pointerType` 缺失按鼠标处理。
+
+
+---
+
+## 13. Phase 0.1（2026-12-26 晚）：轻点切换高亮修复
+
+**用户 20:24**：「触屏越改越差了呢，我要点好几下数字才能切换高亮」。Phase 0 上线（15:09）后约 5 小时反馈；定位为 Phase 0 的 tap 判定回归 + 填数/候选页给定格数字键禁用。
+
+### 13.1 复现与根因（Before = main `c61f9e9`；After = 本 PR）
+
+| 场景（768×1024，CDP 触摸/笔） | Before `c61f9e9` | After |
+|---|---|---|
+| 轻点已填 `r1c4=4`，手指漂移 **+9px** | `pressed=[] sel=[]`（>6px 被当滚动 → 抑制 click → 不切高亮） | `highlight:4` + `sel=[r1c4]`（14px 内仍算轻点） |
+| 慢点已填 `r2c3=8`，按住 **540ms** | `pressed=[] sel=[r2c3]`（长按只做一次性选中、不切高亮） | `highlight:8` + `sel=[r2c3]`（长按未拖动=慢轻点，松手切高亮） |
+| 触控笔轻点 `r7c1=1`，漂移 **+8px** | `pressed=[] sel=[r7c1]`（>5px 当拖选 → 抑制 click → 不切高亮） | `highlight:1` + `sel=[r7c1]`（笔 12px 内仍算轻点） |
+| 填数页：点给定 `r1c4=4`，再点数字 **3** | `pressed=[digit:4]`，`disabled=10`（1–9 全禁用，高亮仍 4） | `pressed=[digit:3]`（给定格不可改 → 数字键回退为高亮） |
+| 长按 600ms 后拖 `r4c4→r4c5→r4c6` | `sel=3 格`、无高亮 | 同左（长按拖动仍只加选、不切高亮） |
+| 盘面快速拖 40px | 滚页（scrollY 32）、无选区/高亮 | 同左（scrollY 24–32） |
+
+- **回归确认**：Pre-Phase-0 `d1a11c0` 同样手势（+9px 轻点 / 560ms 慢点 / 笔 +8px）都能切高亮；Phase 0 引入 `touch-action:none` + 手动滚页 + 长按 + `suppressTrailingClick` 后，漂移 >6px（手指）/ >5px（笔）即进入滚动/拖选并丢弃 click；500ms 长按只做一次性选中、不切高亮 → 用户必须连点好几下直到某次刚好不漂移/够快。另：填数/候选页选中给定格时 1–9 全被 `lockedSelection` 禁用（点了没反应）。
+- 其他边界实测（After）：touch +12px 轻点 ✓ / +17px 滚页 ✓；笔 +10px 轻点 ✓ / +16px 拖选 ✓；对角线 8+8px 轻点 ✓；滚页后立刻轻点 ✓；连续 4 个 +8px 轻点（r1c4→r2c3→r3c3→r3c6）最后高亮 8 ✓；390×844 +9px 轻点、540ms 慢点 ✓；候选色 +7px 漂移仍上色、链 +7px 仍设起点 ✓；多选 ON 漂移轻点仍能取消成员、拖动仍逐格加选 ✓。
+
+### 13.2 实现（`dsh/plugins/sudoku-board/client.js`）
+
+- 纯函数：`TAP_SLOP_TOUCH=14`、`TAP_SLOP_PEN=12`、`TAP_SLOP_MOUSE=6`；`gestureTapSlop(pointerType)`；`gestureReleaseIsTap({scrollMode, dragged, moved}) = !scrollMode && !dragged && !moved`（导出 `__test`）。
+- 触摸/鼠标 long-press 分支：移动阈值用 `gestureTapSlop`（touch 14 / mouse 6）；长按后拖到其它格记 `dragged=true`；松手时若 `gestureReleaseIsTap` → **合成 tap**：`selectCell(cell, {ctrlKey, metaKey, shiftKey})`（选中；已填格切高亮）+ `suppressTrailingClick(480)` 丢弃尾随原生 click；否则照旧 `suppressTrailingClick(520)` + `preventDefault`。效果：轻点（含 ≤14px 漂移）与**长按未拖动**（慢轻点）都切高亮；长按后拖动仍只加选、不切高亮。
+- 笔 `pen-paint`：阈值 5→12px；松手 `moved=false` → 合成 tap（选中 + 切高亮）；`moved=true` → 拖选并抑制 click；按下即选不变。
+- 多选 ON `multi-paint`：拖动阈值同样用 tap slop（≤14px 仍走 click 切换成员——paint 只加不删，漂移不应让「取消选中」失效）。
+- 工具栏：`highlightFallback = selCount === 0 || lockedSelection`；填数/候选页 1–9 在未选格**或只选给定格**时 `onHighlight(d)`、不再禁用，标题注明「所选为给定格，不可改；点数字切换高亮」；选可填格时仍 `onAction`（填/候选）；候选页 `只删` + filled-only 的禁用保持（单测断言）。
+- 帮助 `p-touch`（触屏/手写笔手势速查）；`ui-check` 更新：默认 MaEw `longPressFilledHl` 期望 `highlight:7`；classic `phase0` 新增 `driftTap`（+9px 轻点 → 高亮 2）、`givenDigit`（给定 r4c4 + 数字 6 → 高亮 6、r4c4 仍 2）、`lpFilledAfter.hl='highlight:2'`。
+
+### 13.3 测试与证据
+
+- `test/run.mjs`：`gestureTapSlop`（14/12/6、未知按 mouse）、`gestureReleaseIsTap`（轻点/拖动/滚动/拖选/长按未拖动=慢轻点/长按拖动=非轻点）、给定格数字键回退（填数/候选：给定格 → onHighlight 且不 onAction；可填格仍 onAction；`aria-pressed` 跟随高亮；标题含「给定格」）全过；`npm test` 全过。
+- `ui-check`：默认 MaEw **6 runs / 60 checks / 6 图 + 3/3 pin + 3/3 sidebar** 全过（`longPressFilledHl=highlight:7`）；`ui-check --classic` **全过**（含 `phase0` 新增断言）。
+- `web npm run build` 通过（app.js 547 KB）。
+- **Before/After**（`artifacts/touch-stylus/`）：`phase01-before-after.png`（4 行对比：轻点 +9px / 慢点 540ms / 笔 +8px / 填数页给定格+数字 3）、`before-*-768x1024.png` / `after-*-768x1024.png`、`phase01-before-state.json` / `phase01-after-state.json`。Before = main `c61f9e9` 构建；After = 本 PR 构建。
+- **线上**：__LIVE__
+
+### 13.4 限制 / 真机
+
+- 仍为 headless Chrome 触摸/笔模拟；真机 iPad Safari + Apple Pencil 未实测。阈值 14px/12px 为基线，真机若偏紧/偏松只改 `TAP_SLOP_TOUCH/PEN` 常量。
+- 语义修订（相对 Phase 0）：长按**未拖动**松手=慢轻点 → 会切高亮（选中仍保留）；长按后拖动仍不切高亮。Phase 0 的 §7.4「长按不切高亮」按此理解为「长按拖动期间/拖动加选不切高亮」。
+- 填数/候选页选中可填格时数字键仍填入/切候选（不是高亮）；`只删` + filled-only 仍禁用数字键（避免把填数转候选）；未改。

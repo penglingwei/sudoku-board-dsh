@@ -1,0 +1,111 @@
+{
+ "tapDrift": {
+  "pressed": [
+   "highlight:4"
+  ],
+  "disabled": [],
+  "sel": [
+   "r1c4"
+  ],
+  "hl": [
+   "value:r1c4",
+   "value:r6c7",
+   "value:r8c9"
+  ],
+  "scrollY": 0,
+  "mode": "highlight"
+ },
+ "slowTap": {
+  "pressed": [
+   "highlight:8"
+  ],
+  "disabled": [],
+  "sel": [
+   "r2c3"
+  ],
+  "hl": [
+   "value:r2c3",
+   "value:r3c6",
+   "value:r4c9",
+   "value:r7c8"
+  ],
+  "scrollY": 0,
+  "mode": "highlight"
+ },
+ "penDrift": {
+  "pressed": [
+   "highlight:1"
+  ],
+  "disabled": [],
+  "sel": [
+   "r7c1"
+  ],
+  "hl": [
+   "value:r3c9",
+   "value:r4c3",
+   "value:r6c8",
+   "value:r7c1"
+  ],
+  "scrollY": 0,
+  "mode": "highlight"
+ },
+ "givenTap": {
+  "pressed": [
+   "digit:4"
+  ],
+  "disabled": [
+   "digit:clear"
+  ],
+  "sel": [
+   "r1c4"
+  ],
+  "hl": [
+   "value:r1c4",
+   "value:r6c7",
+   "value:r8c9"
+  ],
+  "scrollY": 0,
+  "mode": "digit"
+ },
+ "givenThen3": {
+  "pressed": [
+   "digit:3"
+  ],
+  "disabled": [
+   "digit:clear"
+  ],
+  "sel": [
+   "r1c4"
+  ],
+  "hl": [
+   "value:r6c1",
+   "value:r7c4"
+  ],
+  "scrollY": 0,
+  "mode": "digit"
+ },
+ "longDrag": {
+  "pressed": [],
+  "disabled": [
+   "highlight:clear"
+  ],
+  "sel": [
+   "r4c4",
+   "r4c5",
+   "r4c6"
+  ],
+  "hl": [],
+  "scrollY": 0,
+  "mode": "highlight"
+ },
+ "scrollDrag": {
+  "pressed": [],
+  "disabled": [
+   "highlight:clear"
+  ],
+  "sel": [],
+  "hl": [],
+  "scrollY": 24,
+  "mode": "highlight"
+ }
+}

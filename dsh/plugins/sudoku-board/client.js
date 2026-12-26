@@ -3232,6 +3232,39 @@ window.__ModuleLoader__.load({
       return 'long-press'
     }
 
+    /**
+     * Tap slop (Phase 0.1, 2026-12-26 late): how far a pointer may drift and still count
+     * as a TAP (select + filled-cell highlight switch) instead of a drag / scroll / paint.
+     * User 20:24: 「触屏越改越差了呢，我要点好几下数字才能切换高亮」— Phase 0 used 6px
+     * (touch) / 5px (pen) and a 500ms long-press that never switched 高亮, so ordinary
+     * taps with a little finger/stylus drift and slow taps silently did nothing; before
+     * Phase 0 the native click handled them. Taps within the slop now select the cell and
+     * switch 高亮 on release (synthesized tap; the trailing native click is dropped).
+     *  - touch 14px: finger-pad roll on a tap; beyond that = manual page scroll.
+     *  - pen 12px: stylus tap drift; beyond that = paint-select drag.
+     *  - mouse 6px: desktop pointer is precise; keep the Phase 0 threshold.
+     */
+    const TAP_SLOP_TOUCH = 14
+    const TAP_SLOP_PEN = 12
+    const TAP_SLOP_MOUSE = 6
+    function gestureTapSlop(pointerType) {
+      if (pointerType === 'touch') return TAP_SLOP_TOUCH
+      if (pointerType === 'pen') return TAP_SLOP_PEN
+      return TAP_SLOP_MOUSE
+    }
+
+    /**
+     * A release is a TAP when the gesture never scrolled (touch), never painted a second
+     * cell (long-press / pen drag), and never moved past the tap slop. A long-press WITHOUT
+     * drag counts as a slow tap: the one-shot selection still happens, and on release the
+     * cell is selected + a filled cell switches 高亮 (same as a quick tap). A long-press
+     * that dragged to other cells stays a selection gesture and does NOT switch 高亮.
+     */
+    function gestureReleaseIsTap(input) {
+      const info = input || {}
+      return !info.scrollMode && !info.dragged && !info.moved
+    }
+
     function edgeKeyForCells(aIndex, bIndex) {
       const lo = Math.min(aIndex, bIndex)
       const hi = Math.max(aIndex, bIndex)
@@ -5144,6 +5177,10 @@ window.__ModuleLoader__.load({
       const editableCells = classic ? cells.filter((c) => !isGivenCell(c)) : cells
       const editableCount = editableCells.length
       const lockedSelection = classic && cells.length > 0 && editableCount === 0
+      // 2026-12-26 late (user: 「点好几下数字才能切换高亮」): when the selection contains ONLY
+      // locked givens there is nothing to fill or toggle, so 1–9 fall back to the shared
+      // 高亮 switch instead of sitting disabled — tapping a number always switches 高亮.
+      const highlightFallback = selCount === 0 || lockedSelection
       const anyValue = editableCells.some(hasVal)
       const anyCands = editableCells.some(hasCands)
       const givenValue = selected && isGivenCell(selected) ? givenMap[selected] : undefined
@@ -5217,9 +5254,13 @@ window.__ModuleLoader__.load({
         // (same shared highlight as the 高亮 tab; a filled cell selection keeps fill behaviour).
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
-          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
-          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
-          return option(String(d), 'digit:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
+          const on = highlightFallback ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
+          const title = selCount === 0
+            ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）'
+            : lockedSelection
+              ? '高亮数字 ' + d + '（所选为给定格，不可改；点数字切换高亮）'
+              : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
+          return option(String(d), 'digit:' + d, on, false, () => { if (highlightFallback) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
         })
         options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' }), '清除所选格的填数（数字键 0 / 退格；记入时间轴，可撤销）'))
       } else if (mode === 'candidate') {
@@ -5227,16 +5268,18 @@ window.__ModuleLoader__.load({
         // filled-only selection disables the digit buttons (no fill conversion), and
         // 清空 clears candidate marks only. No-selection digits remain highlight toggles.
         const emptyEditable = editableCells.some((c) => !hasVal(c))
-        const candidateLocked = lockedSelection || (candidateDeleteOnly && selCount > 0 && !emptyEditable)
+        const candidateLocked = !lockedSelection && candidateDeleteOnly && selCount > 0 && !emptyEditable
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
-          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
+          const on = highlightFallback ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
           const title = selCount === 0
             ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为' + (candidateDeleteOnly ? '只删候选' : '切换候选') + '）'
-            : candidateDeleteOnly
-              ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
-              : '切换候选 ' + d
-          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (selCount === 0) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
+            : lockedSelection
+              ? '高亮数字 ' + d + '（所选为给定格，不可改；点数字切换高亮）'
+              : candidateDeleteOnly
+                ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
+                : '切换候选 ' + d
+          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (highlightFallback) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
         })
         const fillAllDisabled = Object.keys(editor.values || {}).length >= 81
         options.push(option('全标', 'candidate:fillAll', undefined, fillAllDisabled, onFillAllCandidates, fillAllDisabled ? '全标候选：盘面已填满' : '全标候选：给每个空格填上全部合法候选（排除' + (classic ? '同行/列/宫' : '同行/列/同色组') + '已填数字；覆盖原有候选标记；不选格也可用）'))
@@ -7317,7 +7360,10 @@ window.__ModuleLoader__.load({
             if (!same(ev)) return
             const dx = (Number(ev.clientX) || 0) - sx
             const dy = (Number(ev.clientY) || 0) - sy
-            if (!moved && Math.hypot(dx, dy) <= 6) return
+            // Same tap slop as the other gestures: a multi-mode TAP with a little drift
+            // must still toggle the cell (paint only adds, never removes), so a drag
+            // starts only after the pointer really moves.
+            if (!moved && Math.hypot(dx, dy) <= gestureTapSlop(ptype)) return
             moved = true
             if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             const target = cellFromPoint(ev.clientX, ev.clientY)
@@ -7351,12 +7397,15 @@ window.__ModuleLoader__.load({
         if (decision === 'pen-paint') {
           let moved = false
           let lastCell = cell
+          const slop = gestureTapSlop('pen')
           selectOneShot(cell)
           const onMove = (ev) => {
             if (!same(ev)) return
             const dx = (Number(ev.clientX) || 0) - sx
             const dy = (Number(ev.clientY) || 0) - sy
-            if (!moved && Math.hypot(dx, dy) <= 5) return
+            // Pen tap slop (12px): a stylus tap with a little drift is still a tap →
+            // select + filled-cell 高亮 switch; only a real drag paints a one-shot selection.
+            if (!moved && Math.hypot(dx, dy) <= slop) return
             moved = true
             if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             const target = cellFromPoint(ev.clientX, ev.clientY)
@@ -7372,7 +7421,13 @@ window.__ModuleLoader__.load({
             if (gestureRef.current && gestureRef.current.pointerId === pid) gestureRef.current = null
             cleanupTouch()
             finishPen()
-            if (moved) {
+            if (ev && gestureReleaseIsTap({ moved })) {
+              // Pen tap / pen hold: same as a click — select the cell and, when it holds a
+              // digit, switch 高亮 to it (selectOneShot above deliberately did not switch).
+              suppressCellClickRef.current = false
+              selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+              suppressTrailingClick(480)
+            } else if (moved || !ev) {
               suppressTrailingClick(520)
               if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             }
@@ -7393,8 +7448,10 @@ window.__ModuleLoader__.load({
         let moved = false
         let scrollMode = false
         let longFired = false
+        let dragged = false
         let lastY = sy
         let lastCell = cell
+        const slop = gestureTapSlop(ptype)
         const scrollTarget = ptype === 'touch' ? scrollTargetFor(rootRef.current) : null
         const clearTimer = () => { if (press.timer) { clearTimeout(press.timer); press.timer = null } }
         const finish = (ev) => {
@@ -7405,7 +7462,14 @@ window.__ModuleLoader__.load({
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (longFired || moved || scrollMode) {
+          if (ev && gestureReleaseIsTap({ scrollMode, dragged, moved })) {
+            // TAP (quick tap with drift ≤ slop, or a slow tap / long-press WITHOUT drag):
+            // same as a click — select the cell; a filled cell switches 高亮 to its digit.
+            // The trailing native click is dropped so the tap can never be applied twice.
+            suppressCellClickRef.current = false
+            selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+            suppressTrailingClick(480)
+          } else if (longFired || moved || scrollMode || !ev) {
             suppressTrailingClick(520)
             if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
           }
@@ -7420,6 +7484,7 @@ window.__ModuleLoader__.load({
             const target = cellFromPoint(x, y)
             if (target && target !== lastCell) {
               lastCell = target
+              dragged = true
               paintSelectTo(cell, target, false)
             }
             return
@@ -7436,7 +7501,9 @@ window.__ModuleLoader__.load({
           }
           const dx = x - sx
           const dyy = y - sy
-          if (Math.hypot(dx, dyy) <= 6) return
+          // Tap slop (touch 14px / mouse 6px): drift within the slop stays a tap; beyond it
+          // a touch drag scrolls the page and a mouse drag cancels the gesture.
+          if (Math.hypot(dx, dyy) <= slop) return
           moved = true
           clearTimer()
           if (ptype === 'touch') {
@@ -8910,7 +8977,7 @@ window.__ModuleLoader__.load({
         draftKey, draftUiKey, buildDraftPayload, parseDraftPayload, encodeDraftHistory, decodeDraftHistory, pruneDraftStorage, loadDraft, saveDraft, saveDraftUi, clearDraft, clearDraftMain,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, gestureTapSlop, gestureReleaseIsTap, TAP_SLOP_TOUCH, TAP_SLOP_PEN, TAP_SLOP_MOUSE, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
         normalizeLinkEndpoint, isGroupLinkEndpoint, linkEndpointCells, linkEndpointCandidates, linkEndpointLabel, linkEndpointId, linkEndpointAlive, linkSameEndpoint,
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,
