@@ -101,7 +101,19 @@ assert.equal(issueRepoFor({ hostname: 'penglingwei.github.io', pathname: '/', se
 
 // ---- small pure helpers ----------------------------------------------------
 assert.match(formatTimestamp(now), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}（UTC[+-]\d{1,2}(:\d{2})?）$/)
-assert.equal(formatTimestamp(new Date('2026-12-26T15:55:00+08:00')).includes('15:55'), true, 'local wall clock')
+// Wall clock is the device's LOCAL time (CI runs in UTC, dev machines in UTC+8): assert against
+// the Date's own local getters instead of hard-coding 15:55.
+{
+  const d = new Date('2026-12-26T15:55:00+08:00')
+  const pad = (n) => String(n).padStart(2, '0')
+  const localHM = pad(d.getHours()) + ':' + pad(d.getMinutes())
+  assert.equal(formatTimestamp(d).includes(' ' + localHM + '（'), true, 'local wall clock ' + localHM)
+  assert.equal(formatTimestamp(d).slice(0, 10), d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()))
+  // Offset shown must match the device's real UTC offset (UTC+8 here, UTC+0 in CI).
+  const off = -d.getTimezoneOffset()
+  const wantTz = 'UTC' + (off >= 0 ? '+' : '-') + Math.floor(Math.abs(off) / 60) + (Math.abs(off) % 60 ? ':' + pad(Math.abs(off) % 60) : '')
+  assert.equal(formatTimestamp(d).includes('（' + wantTz + '）'), true, 'timezone label ' + wantTz)
+}
 assert.equal(formatDate(now), formatTimestamp(now).slice(0, 10))
 assert.deepEqual(boardLines(snap.valuesText), snap.valuesText.match(/.{9}/g))
 assert.equal(boardLines('').length, 9)
