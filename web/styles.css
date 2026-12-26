@@ -119,18 +119,18 @@ body {
   margin: 0 0 10px;
 }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 0 0 auto; }
-/* Brand mark = the same 「数独小方块」 mascot artwork as the app icon / favicon
-   (icons/favicon.svg?v=5): rounded green tile with transparent corners. */
+/* Brand mark = the same 「蓝白九宫 / Paper Grid」 artwork as the app icon / favicon
+   (icons/favicon.svg?v=6): rounded blue tile + 3×3 white sudoku board, transparent corners. */
 .brand-mark {
   flex: 0 0 auto;
   width: 32px; height: 32px;
   border-radius: 23%;
   display: block;
   object-fit: contain;
-  box-shadow: 0 4px 12px rgba(24, 96, 34, .26);
+  box-shadow: 0 4px 12px rgba(15, 50, 120, .26);
 }
 body[data-ds-dark-theme] .brand-mark {
-  box-shadow: 0 4px 16px rgba(24, 96, 34, .40);
+  box-shadow: 0 4px 16px rgba(15, 50, 120, .40);
 }
 .brand h1 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: .03em; font-weight: 750; }
 
