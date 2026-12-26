@@ -1,8 +1,8 @@
 # 触控 / 手写笔（pad + stylus）交互体检：问题清单与改进方案
 
-> 2026-12-26 · 调研 + 审计 + 方案文档（**暂未改代码**；跟踪 issue 见 GitHub）。
+> 2026-12-26 · 调研 + 审计 + 方案文档（初稿时暂未改代码；**Phase 0 已按默认取舍实现并部署，实施记录见 §12**；跟踪 issue #12）。
 > 起因：用户「我用 pad 触控笔感觉交互很不丝滑呢？请调研学习整个触控端的 UI 交互设计经验规范，尤其是一些 notebook app，学习一下它们怎么这么丝滑的，先找出一系列问题和改进方案，提一下 issue，不要着急做。这个细节很多，直接开始做肯定很多问题。」
-> 同一线程 8 分钟前用户还提了一个具体需求：**「长按多选」不触发「多选」状态（一次性多选），且不是大矩形，而是选到哪个格子就加上哪个格子**（见 §7 专项；本 issue 把它并入整体方案，先不动代码）。
+> 同一线程 8 分钟前用户还提了一个具体需求：**「长按多选」不触发「多选」状态（一次性多选），且不是大矩形，而是选到哪个格子就加上哪个格子**（见 §7 专项；已并入 Phase 0 落地，见 §12）。
 >
 > 审计对象：GitHub Pages 网页版（`web/`，内置 30 题，main `a978a11` 构建，与线上 `gh-pages@118c068d` 同字节）+ 共用同一 `client.js` 的 DSH 聊天卡 / 右侧栏 `BoardCard`（`dsh/plugins/sudoku-board/`）。实测环境为 headless Chrome 144 的触摸/笔事件模拟（见 §3 局限），**不是真机 iPad**。
 
@@ -458,3 +458,72 @@
   - 尺寸：`getBoundingClientRect()`；`getComputedStyle(svg).touchAction`。
 - 原始数据：`/tmp/sudoku-work2/audit/audit.json`、`/tmp/sudoku-work2/audit2/audit2.json`（一次性审计产物，未入库；关键数值已写入 §5.2）；截图见 `artifacts/touch-stylus/`。
 - 注：截图中的 `多选` 亮起/高亮数字/选区状态来自连续测试序列的残留（如 A4 截图高亮 2 来自前一步 A1），不影响结论；A1/A2 的 bug 在 fresh 页面单独复现（`probe-final.mjs`：fresh `hl:0` → 长按 `r4c4` → `sel:[], multi:true, hl:highlight:2`）。
+
+## 12. Phase 0 实施记录（2026-12-26 晚）
+
+> 用户 14:29「开工」确认按默认取舍实施 Phase 0；分支 `agent/sudoku-puzzles-af120ba06859-p0`，PR 见 issue #12。本节记录实际落地、实测 Before/After、测试与遗留；Phase 1/2 未做。
+
+### 12.1 范围（已实现）
+
+| 项 | 状态 | 落地 |
+|---|---|---|
+| T1 长按已填格丢选区 + 误开多选 | ✅ | 长按/笔拖改为**一次性选区**（不写 `multi`、不切高亮）；`highlightDigit` effect 只清 `多选` ON 的框；fresh 长按 `r4c4=2` → `[r4c4]`、多选 OFF、高亮 0 |
+| T2 长按后拖动不加格 / 多选拖动大矩形 | ✅ | 统一 `paintSelectionAdd` 逐格加选（长按拖、笔拖、多选 ON 拖；不插值、回头不取消）；Shift+点击矩形仅桌面保留 |
+| T3 笔/触直接拖盘面死拖 | ✅ | 笔：按下即选 + 拖动逐格加选（一次性、不切高亮）；触摸：长按 500ms 后拖动加选；快速手指拖动 = 手动滚页（`touch-action:none` + `scrollBy` 最近可滚动祖先/窗口）；鼠标快速拖动不选框 |
+| T4 按下即选 / peer / 合并轮廓 | ✅ 基础版 | 笔按下即出选区；选中即活动格同行/列/宫（混沌：行/列/同色组）peer 淡底 `[data-sb-peer]`；合并外轮廓 `[data-sb-selection-outline]`（相邻格 4 段、不连续各自轮廓）；活动格更深填充 `selectionActiveFill`；工具按钮 `:active` 态已有 |
+| T5 触控目标过小 + 768 竖屏首屏 | ✅ | 390/768/820 堆叠布局：顶栏压缩、盘面 `min(100%, 100dvh − 350px)`、数字键 46px、页签 44px、快捷行 44px、时间轴 44px、顶栏按钮 44px；页签手机 4×2 / 平板单行 8 个；信息行手机两行 / 平板一行；手机 note 单行省略。`(pointer: coarse)` 下 1024/1180 并排布局的页签/快捷行/顶栏/时间轴也 ≥44px |
+| T6 多选粘滞 / 平板无 Esc | ✅ | 长按/笔拖不写 `multi:true`；草稿 `ui.multi=false`；2+ 格一次性选区按 `selection` 持久化（刷新恢复、`多选` 不亮）；下一次普通点/笔点=单选；1 格一次性瞬态；`Escape`/清除/0 清 |
+| T7 双指/手掌误触、无笔优先 | ✅ 基础版 | `gesturePointerDecision`：笔按下期间及后 450ms 忽略 touch；手掌大接触（`width/height > 56px`）忽略；多指按住第二指取消挂起手势并丢弃两指 click；忽略 touch 抬起后 520ms 内 click 丢弃；`pointercancel` 收尾；`suppressTrailingClick` 单计时器避免「长按 fire 计时器」清掉「松手重新武装」的抑制 |
+| T10 双击缩放/误触/hover | ◐ 基础 | SVG `touch-action:none` + `user-select:none` + `-webkit-touch-callout:none` + `onContextMenu` preventDefault；按钮/链接 `touch-action:manipulation`；hover 门控留 Phase 1 |
+| T8/T9/T11–T19 | ⏳ | 双指撤销/三指重做、盘面缩放/平移/放大镜、输入流、coalesced/rAF、可配置、触觉、DSH 侧栏/卡细节、真机矩阵 → Phase 1/2 |
+
+### 12.2 关键实现
+
+- `src/60-editor-model.js`：纯函数 `paintSelectionAdd(current, targets)`、`isPalmTouch(pointerType, width, height)`、`gesturePointerDecision({pointerType, palm, multiMode, penActive, penRecent, activeTouchCount})`（`PALM_CONTACT_MIN_PX = 56`）；`99-exports.js` 导出；`test/run.mjs` 单测。
+- `src/87-board-card.js`：`handleCellPointerDown` 重写为 gesture 状态机（`multi-paint` / `pen-paint` / `long-press` / `ignore`）；`selectOneShot`、`paintSelectTo`、`suppressAutoHighlightFor`（长按/笔拖/多选拖不切高亮）、`suppressTrailingClick`、`ignoreClicksFor`、`scrollTargetFor`；`selectCell` 增加 `ignoreClickUntilRef` 守卫；`highlightDigit` effect 只清 `multiModeRef`；`handleMultiToggle` 文案更新；`touchAction:'none'`。
+- `src/70-render-board.js`：`peerInfo`/`peerTints`（`[data-sb-peer]`，在 highlight 前、baseLayer 前）；`selection` 改为填充 rect（`data-sb-selection`，主格 `selectionActiveFill`）+ `selectionOutlinePath()` 合并轮廓（`[data-sb-selection-outline]`）；SVG `touch-action:none`、`userSelect/WebkitUserSelect/WebkitTouchCallout:none`、`onContextMenu`。
+- `src/10-theme.js`：`selectionActiveFill`、`peerFill`（浅/深色）。
+- `src/75-render-ui.js`：多选 tooltip 改为「按住拖动逐格加选（不再拉矩形）」。
+- `web/styles.css`：`@media (pointer: coarse)` 桌面并排 ≥44；`max-width:959px` 触控堆叠布局（顶栏压缩、盘面高度上限、46/44px 控件、页签/信息行网格、手机单行 note）；`touch-action:manipulation` 控件。
+- 行为语义：`multi` 仍只由 `多选` 按钮（及 `Escape`）改变；长按/笔拖/多选 ON 拖动都不写 `multi:true`；一次性/修饰键 2+ 格按 `persistentSelectionState` 落 `selection`+`multi:false`；tag cells 仍 2+；`apply`/草稿/快照/侧栏 live 沿用既有通道。高亮切换只清 `多选` ON 的框；一次性/Ctrl/Shift 纯选择跨 H/XY/填数保留。
+
+### 12.3 实测 Before/After（headless Chrome 144 + CDP；`web/dist`，main `a978a11` → 本 PR 构建）
+
+| 场景 | Before（`a978a11`） | After（Phase 0） |
+|---|---|---|
+| fresh 长按已填 `r4c4=2` 700ms | `selection=[]`、`多选=true`、高亮 `2` | `selection=[r4c4]`、`多选=false`、高亮 `0`、outline 1、peers 20 |
+| 长按 `r2c2` 后划 `r2c3→r2c4→r3c4` | `[r2c2]`（不加格） | `[r2c2,r2c3,r2c4,r3c4]`（L 路径） |
+| 多选 ON 拖 `r5c2→r5c3→r5c4→r6c4` | 6 格矩形（含 r6c2/r6c3） | 4 格路径 `[r5c2,r5c3,r5c4,r6c4]` |
+| 笔按 `r3c3` 按下期间 | `selection=[]` | `selection=[r3c3]`（按下即选） |
+| 笔拖 `r3c3→r3c4→r3c5` | 无选区/死拖 | 3 格路径、不切高亮、松手保留、尾随 click 抑制 |
+| 笔点已填 `r4c4` | click 后 `[r4c4]` + 高亮 2 | 按下即 `[r4c4]`；click 后高亮 2（保持） |
+| 双指按住 720ms（r4c2 + r6c6） | 第二指触发长按 → `[r6c6]`、`多选=true` | `selection=[]`、`多选=false`（两指 click 均丢弃） |
+| 手掌 80px 接触 750ms | —（旧逻辑会当触摸选中/长按） | 忽略；抬起 click 丢弃，`selection=[]` |
+| 390 纵向快拖盘面 | scrollY 0→61、无选区 | scrollY 0→65、无选区（手动滚页） |
+| 390 长按后纵向拖盘面 | scrollY 0→61、选区不变 | 选区 `[r5c5,r4c5,r3c5]`、scrollY 0（涂抹） |
+| 多选 ON + 一次性 2 格 + 填 9 | 高亮切换清多选框 | 一次性选区保留；多选 ON 仍按旧规则清框 |
+| 390×844 首屏 | 页面 942 高；页签/快捷行 26px；数字键 40px | 盘面 112–478、工具栏 488–805（<844）；页签 44、快捷 44、数字键 46、顶栏 44 |
+| 768×1024 首屏 | 盘面 158–880；快捷行 1036–1062、时间轴 1102–1143 在 1024 以下；页签 26px | 盘面 62–736、工具栏 746–1007（快捷行 915–959、note 965–997）；时间轴 1015–1079 在下方滚动；页签 44、快捷 44、数字键 46 |
+| 820×1180 | 工具栏 913–1104；页签 26px | 盘面 62–818、工具栏 828–1089；时间轴 1097–1161（<1180）；页签 44 |
+| 1024×768（coarse） | 页签 38、快捷行 36、顶栏 34、时间轴 21 | 页签 44、快捷行 44、顶栏 44、时间轴 44；盘面 594；工具栏 155–609；时间轴 617–670（视口内） |
+| 1180×820（coarse） | 同上 | 盘面 720；工具栏 181–635；时间轴 643–696；全部视口内 |
+
+> 说明：Before 截图来自 `a978a11` 构建（`artifacts/touch-stylus/` 中无 `after-` 前缀的旧图）；After 截图来自本 PR 构建（`after-*.png`）。真实 iPad / Android 平板未实测，见 §12.5。
+
+### 12.4 测试与证据
+
+- `npm test`（12 文件）全过；`test/run.mjs` 新增 Phase 0 单测：`paintSelectionAdd`（并集/去重/回访）、`isPalmTouch`（阈值/笔/鼠标/未知几何）、`gesturePointerDecision`（笔/触/鼠 × 多选/笔优先/多指/手掌）、renderer（peer 20/19、混沌 16、合并轮廓 `M` 段数 4/8、无选区 0、SVG touch-action/callout/contextmenu）。
+- `ui-check` 默认 MaEw：**6 runs / 60 checks / 6 screenshots + 3/3 pin + 3/3 sidebar**（长按已填/空格一次性、长按拖动路径、候选批量、多选 ON 切换+着色、侧栏触摸一次性+拖动、Escape/点外持久化均重写断言并过）。
+- `ui-check --classic`：**83/83 classic checks + 31 screenshots（新增 `phase0 触控/笔手势` 后 83 项；`classic 多选` 拖动改逐格加选、`classic Ctrl 多选纯选择 + 高亮切换规则（Phase 0）`、`phase0 触控/笔手势` 全过）**（`classic 多选` 拖动改逐格加选；`classic Ctrl 多选纯选择 + 高亮切换规则（Phase 0）`：H+4 保留 Ctrl 选区；新增 `phase0 触控/笔手势` 覆盖 11 个场景）。
+- `web`：`npm run build` 通过；`web/test` 纯测试未改（import/puzzles）；CDP 布局/手势实测见 §12.3（脚本为一次性审计脚本，未入库；截图入库）。
+- **Before/After 截图**（`artifacts/touch-stylus/`）：
+  - Before：`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`、`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`desktop-1024x768.png`。
+  - After：`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png`、`after-768x1024-firstscreen.png`、`after-768x1024-selection.png`、`after-768x1024-fullpage.png`、`after-390x844-firstscreen.png`、`after-390x844-fullpage.png`、`after-1024x768-firstscreen.png`、`after-1180x820-firstscreen.png`。
+- **线上验证**：__LIVE__
+
+### 12.5 已知限制 / 真机待验证 / Phase 1–2
+
+- **未真机验证**：以上均为 headless Chrome 144 触摸/笔事件模拟（`Emulation.setTouchEmulationEnabled` 使 `(pointer:coarse)` 生效；笔用 CDP `pointerType:'pen'` / 合成 PointerEvent）。真机需复核：iPadOS Safari 对 `touch-action:none` + 合成 pointer 的行为、Apple Pencil 按下/拖动/悬停/双击（网页拿不到双击/挤压）、系统级 palm rejection 与我们的 touch 忽略叠加、Android/Windows 平板 `width/height` 接触面积阈值（56px 基线需标定）、Safari 地址栏/手势与手动滚页手感、120Hz 延迟。
+- **手指在盘面上拖**：按默认取舍「手指=滚动/手势」——盘面 `touch-action:none`，快拖由脚本 `scrollBy`（无惯性）；长按后拖是涂抹。滚页在盘面外仍原生。Phase 1 可做双指平移/缩放/惯性。
+- **未做**：T8 双指轻点撤销/三指轻点重做；T9 盘面缩放/平移/双击缩放/放大镜；T11 数字优先/最近工具/工具栏重排；T12 更多边界（例如多选 ON 填数后是否也保留选区——目前沿用旧规则清框）；T13 coalesced/`pointerrawupdate`/rAF/性能预算；T14 DSH 侧栏/卡细项（tag 22px 等）；T15 触觉/动效；T16 设置；T17 帮助/手势速查（帮助文案仍是桌面视角）；T18 左右手/分屏/无障碍；T19 真机矩阵与 CDP 脚本沉淀。
+- **边界**：`palm` 阈值 56px 为基线；`width/height=0/1` 的浏览器不触发 palm 判断（依赖系统 palm rejection 或 `pointerType` 笔优先）。长按/笔拖后的 1 格一次性选区是瞬态（失焦/点外会清）；2+ 格按持久选区保留（`multi:false`）。`pointerType` 缺失按鼠标处理。

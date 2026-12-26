@@ -74,6 +74,15 @@
 - **导出回归**：新盘导出（24 给定、history 开始、timeline 1）；候选 → 填数 → 填数 → 撤销 → 回看后导出（`history.nodes` 只含有效路径、`timeline` 5 条含 2 条 `future`、记录撤销 `kind:undo`、当前节点 stateId 与导出 stateId 一致）；勾选每步状态后 `timelineStates` 5 条且可重放；真实聚焦点击「复制给我分析」剪贴板内容与文本框一致且含 fence；下载 `.json` 解析正确；深色导出弹窗非白底；960/1024/1366/1440 桌面下 header 不溢出、导出弹窗打开时页面仍不滚；移动端 390px 三个 header 按钮等宽、导出弹窗在视口内；自定义题（DIY）+ 2 格多选导出携带 `selection`/`view.selectedCells`。
 - **插件侧**：`npm test` 全过；默认 `ui-check` `6/60/6 + 3/3 pin + 3/3 sidebar` 全过（客户端仅 webPanel 分支 DOM 变化，DSH 默认渲染路径不变）。
 
+## 触控 / 手写笔（Phase 0，2026-12-26）
+
+- **手势**：长按（鼠标/触摸 500ms，≤6px）＝一次性多选（不触发「多选」按钮、不切高亮）；继续拖动＝按指针经过格逐格加选（不插值、回头不取消；不再拉矩形）；松手保留；下一次普通点/笔点＝重置单选；再长按＝新建一次性选区。**笔**按下即选（`pointerType==='pen'`），按住拖动逐格加选（一次性、不切高亮），笔点已填格仍切该数字高亮。**「多选」ON** 拖动同样逐格加选（鼠标/触摸/笔一致）；`Shift+点击` 仍是桌面矩形纯选择，`Ctrl/Cmd+点击` 纯选择。快速手指拖动＝手动滚页（盘面 `touch-action:none`，滚页在盘面外或按增量滚动最近可滚动祖先/窗口）；鼠标快速拖动不选框。
+- **视觉**：选中格浅蓝底（活动格更深）+ 合并外轮廓（相邻格合成一个轮廓）+ 活动格同行/列/宫 peer 淡底；长按/笔拖/多选拖动不切高亮。
+- **防误触**：笔优先（笔按下期间及后 ~450ms 忽略 touch）；手掌大接触（`width/height > 56px`）忽略；多指按住第二指取消挂起手势并丢弃两指 click；`pointercancel` 收尾；忽略的 touch 抬起后 520ms 内 click 仍丢弃。
+- **布局/触控目标**：`max-width: 959px` 堆叠布局下，顶栏压缩（品牌 + 关卡 + 操作行），盘面 `width: min(100%, calc(100dvh - 350px))`，工具栏触控目标 ≥44px（数字键 46px、页签 44px、快捷行 44px、时间轴 44px、顶栏按钮 44px）；页签手机 4×2、平板（≥600px）单行 8 个；信息行手机两行（选中行 + 5 快捷按钮）、平板一行；手机 note 单行省略、平板完整。`(pointer: coarse)` 下桌面并排布局的页签/快捷行/顶栏/时间轴同样 ≥44px。
+- **实测（390×844 / 768×1024 / 820×1180 / 1024×768 / 1180×820）**：390：盘面 112–478、工具栏 488–805（首屏 844 内可完成选格→数字→撤销）；768：盘面 62–736、工具栏 746–1007（首屏 1024 内；时间轴 1015–1079 在下方滚动）；820：工具栏 828–1089（<1180）；1024/1180 并排布局工具栏/时间轴全部在视口内；全部无横向溢出。**Before/After 截图**：`artifacts/touch-stylus/`（Before：`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`；After：`after-768x1024-firstscreen.png`、`after-390x844-firstscreen.png`、`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png` 等）。
+- **未做（Phase 1/2）**：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、可配置项、触觉/动效、真机矩阵。真机（iPad + Apple Pencil / Android 平板）未实测——模拟仅用于定位；完整调研与真机清单见 `docs/touch-stylus-interaction.md` 与 issue #12。
+
 ## 内置 30 题
 
 | # | 编号 | 级别 | 题名 | 给定 |

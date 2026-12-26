@@ -1341,6 +1341,158 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .board-host [data-sb-toolbar-info] > button { padding: 0 6px !important; font-size: 10.5px !important; }
 }
 
+/* ============================================================================
+   Phase 0 touch / stylus ergonomics (2026-12-26)
+   - Touch targets >= 44px on coarse pointers (iPad / Android / Windows tablet).
+   - Stacked layout: header compacted (brand + picker + actions share rows) and the
+     board is capped so "board + touch toolbar (keypad, tabs, quick actions)" fits the
+     first screen at 390x844 / 768x1024 / 820x1180; timeline/help/footer scroll below.
+   - Board touch-action is none (SVG inline); quick finger drags scroll manually.
+   ============================================================================ */
+@media (pointer: coarse) and (min-width: 960px) and (min-height: 560px) {
+  .app { --header-h: 44px; }
+  .level-trigger { height: 44px; }
+  .controls .btn { height: 44px; }
+  .board-host [data-sb-tabs] > button { height: 44px !important; }
+  .board-host [data-sb-toolbar-info] > button { height: 44px !important; }
+  .board-host [data-sb-history] button { min-height: 44px !important; }
+}
+
+@media (max-width: 959px) {
+  .app { padding: 10px 12px 22px; }
+  .app-header { flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .brand { flex: 0 0 auto; gap: 7px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .brand h1 { font-size: 18px; }
+  .controls { flex: 1 1 auto; width: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .level-trigger { flex: 1 1 150px; width: auto; min-width: 0; height: 44px; padding: 0 8px 0 10px; border-radius: 12px; }
+  .level-trigger-title { font-size: 12.5px; }
+  .level-trigger-meta { font-size: 11px; }
+  .controls .btn { flex: 0 0 auto; height: 44px; padding: 0 10px; font-size: 12.5px; border-radius: 11px; }
+
+  /* board + touch toolbar fit the first screen; timeline/help/footer scroll below */
+  .board-host [data-sb-web-left] { width: min(100%, calc(100dvh - 350px)); margin: 0 auto; padding: 8px; border-radius: 16px; }
+  .board-host [data-sb-web-right] { gap: 8px; }
+  .board-host [data-sb-toolbar] { padding: 10px 10px 9px !important; border-radius: 16px !important; }
+
+  .board-host [data-sb-options] {
+    display: grid !important;
+    grid-auto-rows: 46px !important;
+    height: auto !important;
+    gap: 6px !important;
+    overflow: visible !important;
+    margin-top: 0 !important;
+  }
+  .board-host [data-sb-options][data-sb-options-mode] > button[data-sb-option] {
+    grid-column: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    padding: 0 2px !important;
+    border-radius: 11px !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+  }
+  .board-host [data-sb-options][data-sb-options-mode="two"] { grid-auto-rows: 44px !important; }
+  .board-host [data-sb-options][data-sb-options-mode="two"] > button[data-sb-option] { height: 44px !important; padding: 2px 4px !important; font-size: 11px !important; line-height: 1.15 !important; }
+  .board-host [data-sb-options][data-sb-options-mode="link"] { grid-auto-rows: 44px !important; }
+  .board-host [data-sb-options][data-sb-options-mode="link"] > button[data-sb-option] { height: 44px !important; font-size: 13px !important; font-weight: 650 !important; }
+  .board-host [data-sb-options][data-sb-options-mode="als"] { grid-auto-rows: 44px !important; }
+  .board-host [data-sb-options][data-sb-options-mode="als"] > button[data-sb-option] { height: 44px !important; font-size: 13px !important; font-weight: 650 !important; }
+  .board-host [data-sb-options][data-sb-options-mode="color"] > button[data-sb-option^="color:"],
+  .board-host [data-sb-options][data-sb-options-mode="candcolor"] > button[data-sb-option^="candcolor:"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+  }
+
+  /* tabs: 4 × 2 grid at phone width (44px rows); one row of 8 on tablets (>=600px) */
+  .board-host [data-sb-tabs] {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin-top: 8px !important;
+  }
+  .board-host [data-sb-tabs] > button {
+    width: 100% !important;
+    height: 44px !important;
+    padding: 0 4px !important;
+    border-radius: 11px !important;
+    font-size: 12.5px !important;
+    font-weight: 650 !important;
+  }
+
+  /* info row: selection line + 5 quick buttons (44px) */
+  .board-host [data-sb-toolbar-info] {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin-top: 8px !important;
+    align-items: stretch !important;
+  }
+  .board-host [data-sb-toolbar-info] > span[data-sb-selected] {
+    grid-column: 1 / -1 !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    font-size: 11.5px !important;
+    line-height: 1.35 !important;
+    min-height: 16px !important;
+    text-align: center;
+  }
+  .board-host [data-sb-toolbar-info] > button {
+    width: 100% !important;
+    height: 44px !important;
+    padding: 0 2px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+    font-weight: 650 !important;
+    gap: 2px !important;
+  }
+  .board-host [data-sb-toolbar-note] {
+    height: auto !important;
+    min-height: 0 !important;
+    margin-top: 6px !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    text-overflow: clip !important;
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+  }
+  .board-host [data-sb-history] button { min-height: 44px !important; }
+  .help summary { min-height: 44px; display: flex; align-items: center; }
+}
+@media (min-width: 600px) and (max-width: 959px) {
+  .board-host [data-sb-tabs] { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; }
+  .board-host [data-sb-toolbar-info] { grid-template-columns: minmax(0, 1fr) repeat(5, auto) !important; align-items: center !important; }
+  .board-host [data-sb-toolbar-info] > span[data-sb-selected] { grid-column: auto !important; text-align: left; }
+  .board-host [data-sb-toolbar-info] > button { width: auto !important; min-width: 58px !important; padding: 0 10px !important; }
+}
+@media (max-width: 599px) {
+  /* phones: picker on its own row, then the three action buttons in one equal row */
+  .controls { flex-wrap: wrap; justify-content: stretch; }
+  .level-trigger { flex: 1 1 100%; }
+  .controls .btn { flex: 1 1 0; padding: 0 6px; }
+  /* keep the per-tool note to one ellipsis line on phones so the quick row stays above the fold */
+  .board-host [data-sb-toolbar-note] { height: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 16px !important; }
+}
+
+/* Touch: no 300ms/double-tap zoom on controls; taps never flash a grey highlight. */
+.btn, .level-trigger, .modal-close, .picker-chip, .level-card, .help summary,
+.board-host [data-sb-toolbar] button, .board-host [data-sb-history] button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }

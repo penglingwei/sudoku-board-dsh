@@ -258,6 +258,49 @@
       return out
     }
 
+    /**
+     * Merged selection outline (Phase 0): the outer boundary of the union of selected
+     * cells, drawn as one SVG path (inset 1.5px like the old per-cell rings). Contiguous
+     * selections get a single merged contour; disjoint selections get one contour each.
+     */
+    function selectionOutlinePath(selectedList, x0, y0) {
+      const idxSet = new Set()
+      ;(Array.isArray(selectedList) ? selectedList : []).forEach((cell) => { const i = cellIndexOf(cell); if (i >= 0) idxSet.add(i) })
+      if (!idxSet.size) return ''
+      const inset = 1.5
+      const has = (r, c) => r >= 0 && r < 9 && c >= 0 && c < 9 && idxSet.has(r * 9 + c)
+      const segs = []
+      for (let r = 0; r < 9; r += 1) {
+        let run = -1
+        for (let c = 0; c <= 9; c += 1) {
+          const edge = c < 9 && has(r, c) && !has(r - 1, c)
+          if (edge && run < 0) run = c
+          if (!edge && run >= 0) { segs.push('M' + (x0 + run * CELL + inset) + ' ' + (y0 + r * CELL + inset) + 'H' + (x0 + c * CELL - inset)); run = -1 }
+        }
+        run = -1
+        for (let c = 0; c <= 9; c += 1) {
+          const edge = c < 9 && has(r, c) && !has(r + 1, c)
+          if (edge && run < 0) run = c
+          if (!edge && run >= 0) { segs.push('M' + (x0 + run * CELL + inset) + ' ' + (y0 + (r + 1) * CELL - inset) + 'H' + (x0 + c * CELL - inset)); run = -1 }
+        }
+      }
+      for (let c = 0; c < 9; c += 1) {
+        let run = -1
+        for (let r = 0; r <= 9; r += 1) {
+          const edge = r < 9 && has(r, c) && !has(r, c - 1)
+          if (edge && run < 0) run = r
+          if (!edge && run >= 0) { segs.push('M' + (x0 + c * CELL + inset) + ' ' + (y0 + run * CELL + inset) + 'V' + (y0 + r * CELL - inset)); run = -1 }
+        }
+        run = -1
+        for (let r = 0; r <= 9; r += 1) {
+          const edge = r < 9 && has(r, c) && !has(r, c + 1)
+          if (edge && run < 0) run = r
+          if (!edge && run >= 0) { segs.push('M' + (x0 + (c + 1) * CELL - inset) + ' ' + (y0 + run * CELL + inset) + 'V' + (y0 + r * CELL - inset)); run = -1 }
+        }
+      }
+      return segs.join('')
+    }
+
     function renderBoardSvg(model, options) {
       const opts = options || {}
       const theme = opts.theme || (opts.dark ? DARK_THEME : LIGHT_THEME)
@@ -1063,6 +1106,33 @@
         return out
       })
       const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      // Peer tint (Phase 0): the active cell's row / column / box (classic) or row /
+      // column / same-colour group (chaos) get a soft neutral fill under the grid, so a
+      // tap immediately answers "which cells does this cell see?" (notebook-app feel).
+      const peerInfo = cacheGet('peerInfo', [model, selectedList], () => {
+        if (!selectedList.length) return []
+        const active = selectedList[selectedList.length - 1]
+        const idx = cellIndexOf(active)
+        if (idx < 0) return []
+        const ar = Math.floor(idx / 9), ac = idx % 9
+        const set = new Set()
+        for (let c = 0; c < 9; c += 1) set.add(cellKey(ar, c))
+        for (let r = 0; r < 9; r += 1) set.add(cellKey(r, ac))
+        if (model.variant === 'classic') {
+          const br = Math.floor(ar / 3) * 3, bc = Math.floor(ac / 3) * 3
+          for (let r = br; r < br + 3; r += 1) for (let c = bc; c < bc + 3; c += 1) set.add(cellKey(r, c))
+        } else if (Array.isArray(model.fills)) {
+          const label = model.fills[idx]
+          if (label) model.fills.forEach((l, i) => { if (l === label) set.add(cellKey(Math.floor(i / 9), i % 9)) })
+        }
+        selectedList.forEach((cell) => set.delete(cell))
+        return Array.from(set).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      })
+      const peerTints = cacheGet('peerTints', [peerInfo, theme], () => peerInfo.map((cell) => {
+        const i = cellIndexOf(cell)
+        const r = Math.floor(i / 9), c = i % 9
+        return h('rect', { key: 'peer:' + cell, 'data-sb-peer': '', 'data-sb-peer-cell': cell, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: theme.peerFill, stroke: 'none', style: { pointerEvents: 'none' } })
+      }))
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {
@@ -1071,12 +1141,15 @@
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : theme.selectionFill, stroke: theme.accent, strokeWidth: 3.2 }))
+        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? theme.selectionActiveFill : theme.selectionFill, stroke: 'none' }))
       })
+        const outline = selectionOutlinePath(selectedList, x0, y0)
+        if (outline) out.push(h('path', { key: 'selOutline', 'data-sb-selection-outline': '', d: outline, fill: 'none', stroke: theme.accent, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { pointerEvents: 'none' } }))
         return out
       })
       const overlay = [
         ...assumeTints,
+        ...peerTints,
         ...highlightTints,
         ...baseLayer,
         ...alsBg,
@@ -1097,6 +1170,7 @@
       return h('svg', {
         viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
         preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
-        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: opts.touchAction || 'manipulation' },
+        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
+        onContextMenu: (event) => { try { event.preventDefault() } catch { /* ignore */ } },
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
