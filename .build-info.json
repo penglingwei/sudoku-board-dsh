@@ -1,0 +1,12 @@
+{
+  "builtAt": "2026-12-26T10:36:53.815Z",
+  "node": "v22.24.0",
+  "files": {
+    "index.html": 3732,
+    "app.js": 559596,
+    "styles.css": 56862,
+    "site.webmanifest": 874,
+    "apple-touch-icon-180.png": 32534,
+    "apple-touch-icon.png": 32534
+  }
+}
