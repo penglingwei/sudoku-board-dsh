@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独 · Sudoku Board">
+  <!--
+    数独 · Sudoku Board app icon — "朱砂九宫 / Vermilion Seal" (2026-12-26).
+    Deep ink-navy squircle + cream Songti "数" over a faint 3×3 grid + a tilted
+    vermilion seal carrying a 3×3 dot lattice (九宫). Canonical raster exports live
+    next to this file: apple-touch-icon.png (180), icon-192/512, icon-maskable-512.
+    The "数" glyph uses Songti SC (macOS/iOS) with serif fallbacks; the PNG exports
+    are the source of truth for the home-screen icon.
+  -->
+  <defs>
+    <radialGradient id="iconm-bg" cx="26%" cy="14%" r="112%">
+      <stop offset="0" stop-color="#24477F"/>
+      <stop offset=".52" stop-color="#12274D"/>
+      <stop offset="1" stop-color="#071224"/>
+    </radialGradient>
+    <linearGradient id="iconm-seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF855C"/>
+      <stop offset=".52" stop-color="#F25432"/>
+      <stop offset="1" stop-color="#D6351C"/>
+    </linearGradient>
+    <filter id="iconm-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="60"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#iconm-bg)"/>
+  <g transform="translate(512 512) scale(0.80) translate(-512 -512)">
+<ellipse cx="480" cy="470" rx="360" ry="330" fill="#4C8DFF" opacity=".16" filter="url(#iconm-glow)"/>
+  <g stroke="#F8F0E0" stroke-width="13" stroke-linecap="round" opacity=".22">
+    <path d="M176 400H848M176 624H848M400 176V848M624 176V848"/>
+  </g>
+  <rect x="148" y="148" width="728" height="728" rx="74" fill="none" stroke="#F8F0E0" stroke-width="13" opacity=".34"/>
+  <text x="500" y="664" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif" font-weight="900" font-size="510" fill="#FFF7EA">数</text>
+  <g transform="rotate(-7 790 790)">
+    <rect x="732" y="732" width="112" height="112" rx="27" fill="url(#iconm-seal)"/>
+    <g fill="#FFF7EA">
+      <circle cx="762" cy="762" r="9.2"/><circle cx="788" cy="762" r="9.2"/><circle cx="814" cy="762" r="9.2"/>
+      <circle cx="762" cy="788" r="9.2"/><circle cx="788" cy="788" r="9.2"/><circle cx="814" cy="788" r="9.2"/>
+      <circle cx="762" cy="814" r="9.2"/><circle cx="788" cy="814" r="9.2"/><circle cx="814" cy="814" r="9.2"/>
+    </g>
+  </g>
+</g>
+</svg>

@@ -83,6 +83,25 @@
 - **实测（390×844 / 768×1024 / 820×1180 / 1024×768 / 1180×820）**：390：盘面 112–478、工具栏 488–805（首屏 844 内可完成选格→数字→撤销）；768：盘面 62–736、工具栏 746–1007（首屏 1024 内；时间轴 1015–1079 在下方滚动）；820：工具栏 828–1089（<1180）；1024/1180 并排布局工具栏/时间轴全部在视口内；全部无横向溢出。**Before/After 截图**：`artifacts/touch-stylus/`（Before：`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`；After：`after-768x1024-firstscreen.png`、`after-390x844-firstscreen.png`、`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png` 等）。
 - **未做（Phase 1/2）**：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、可配置项、触觉/动效、真机矩阵。真机（iPad + Apple Pencil / Android 平板）未实测——模拟仅用于定位；完整调研与真机清单见 `docs/touch-stylus-interaction.md` 与 issue #12。
 
+## App 图标（2026-12-26「朱砂九宫 / Vermilion Seal」）
+
+用户 2026-12-26 15:27：「我添加到桌面，图标一般般，能给我设计一款好一点的图标吗」「有点特色与设计感」。原站点只有一枚内联 data-URI favicon（通用蓝底九宫格），**没有 `apple-touch-icon`、没有 manifest**——添加到主屏时 iOS 只能回退到截图/通用图标。现改为新设计的「朱砂九宫」图标：
+
+- **设计**：深墨蓝渐变底（`#24477F → #12274D → #071224`，与 App 内墨蓝/朱砂强调色一致）+ 宋体 Black「数」（`#FFF7EA`）压在极淡的 3×3 九宫格与圆角细框上 + 右下角一枚**倾斜 -7° 的朱砂印章**（`#FF855C → #F25432 → #D6351C`），印面是 3×3 九点（九宫）。60px 主屏尺寸下「数」与朱砂印仍清晰；浅/深壁纸都醒目。
+- **文件**（`web/icons/`，随 `web/build.mjs` 原样复制进 `web/dist/icons/`）：
+  - `icon.svg` — 1024 母版（全出血方形；`<text>` 用 Songti SC，PNG 为准）
+  - `icon-maskable.svg` — 安全区变体（内容缩 0.80，全出血底；Android maskable 裁圆/圆角不切内容）
+  - `favicon.svg` — 圆角透明边简化版（标签页 16–32px 更清楚；无细框/网格）
+  - `apple-touch-icon.png` **180×180**（不透明全出血；iOS 自己加圆角遮罩）→ `<link rel="apple-touch-icon" sizes="180x180">`
+  - `icon-192.png` / `icon-512.png`（PWA `any`）、`icon-maskable-512.png`（PWA `maskable`）
+  - `favicon-32.png` / `favicon-16.png`（PNG 回退；SVG favicon 优先）
+- **接入**：`web/index.html` 增加 favicon 三件、`apple-touch-icon`、`<link rel="manifest" href="./site.webmanifest">`、`apple-mobile-web-app-capable` / `mobile-web-app-capable` / `apple-mobile-web-app-status-bar-style` / `apple-mobile-web-app-title=数独`；新增 `web/site.webmanifest`（`name/short_name=数独`、`start_url:"./"`、`scope:"./"`、`display:"standalone"`、`theme_color:#12274D`、4 个图标）。相对路径 `./icons/...` 在 GitHub Pages 子路径 `/sudoku-board-dsh/` 下解析正确。
+- **重生成**：改 `web/icons/*.svg` 后跑 `node web/scripts/render-icons.mjs`（Chrome headless 渲染 1024 母版 + macOS `sips` 缩放；`CHROME_PATH` 可指定 Chrome；脚本自动找 Playwright 缓存里的 `chrome-headless-shell`）。PNG 已入库，构建不依赖 Chrome。
+- **同步**：DSH 插件 `dsh/plugins/sudoku-board/icon.svg` 为同款圆角瓦片版（36×36，透明圆角；与 `web/icons/icon.svg` 保持同步）。
+- **验证**：本地/线上 `apple-touch-icon.png` 180×180 不透明、`icon-192/512/maskable` 尺寸正确；Chrome `Page.getAppManifest` 解析 **0 errors**，`short_name=数独`、4 icons、`display=standalone`；`index.html` 的 `apple-touch-icon` / `favicon` / `manifest` 链接齐全且全部 200；`web npm test` 与 `npm run build` 通过（构建自检含图标/manifest 存在性）。
+- **Before/After 证据**（`artifacts/icon/`）：`before-icon-180.png`（旧通用蓝底九宫格 favicon）、`icon-1024.png`（新母版）、`icon-contact-sheet.png`（180/120/60/40/29px、深色底、maskable 圆裁、favicon 32/16 放大、192）、`homescreen-before-after.png`（模拟主屏浅/深壁纸 Before vs After）、`icon-alternates.png`（已采用 + 备选 A 朱砂红 / 备选 B 斜体 9，`alternate-*.png` 可切换）、`icon-maskable-1024.png`、`favicon-1024.png`。
+- **注意**：iOS 会缓存主屏快捷方式的图标——**已添加到主屏的旧快捷方式需删除后重新「添加到主屏幕」**才会显示新图标（Safari 里刷新网页不会更新主屏图标）。真机 iPad / Android 的「添加到主屏幕」流程未实测（仅验证 link/manifest/尺寸 + 模拟主屏）；Android Chrome 走 manifest（`standalone` + maskable）；iOS 走 `apple-touch-icon`。
+
 ## 内置 30 题
 
 | # | 编号 | 级别 | 题名 | 给定 |
@@ -131,13 +150,13 @@
 cd web
 npm install
 npm test                    # 导入解析器单测（81 位 / 9 行网格 / SCv7_32_ 压缩文本 / 错误路径）
-npm run build               # 生成 web/dist/{index.html,app.js,styles.css,.nojekyll}
+npm run build               # 生成 web/dist/{index.html,app.js,styles.css,site.webmanifest,icons/,.nojekyll}
 python3 -m http.server 8877 -d web/dist   # 本地预览 http://127.0.0.1:8877/
 ```
 
 - **改编辑器行为**：改 `dsh/plugins/sudoku-board/src/*.js` 后先在其目录 `npm run build:client`（`node scripts/build-client.mjs`）生成 `client.js`，再 `cd web && npm run build`；`web/build.mjs` 直接打包 `../../dsh/plugins/sudoku-board/client.js`。
 - 页面外壳在 `web/src/app.js`（选题、导入弹窗、全局粘贴、草稿 scope）；导入解析在 `web/src/import.js`；样式在 `web/styles.css`；`web/src/puzzles.js` 由 `web/scripts/gen-puzzles.mjs` 生成。
-- `web/build.mjs` 产出三件静态文件 + `.nojekyll`；产物不提交到 `main`（`.gitignore` 忽略 `web/dist/`、`web/node_modules/`）。
+- `web/build.mjs` 产出静态文件（`index.html` + `app.js` + `styles.css` + `site.webmanifest` + `icons/`）+ `.nojekyll`，并自检图标/manifest 随构建存在；产物不提交到 `main`（`.gitignore` 忽略 `web/dist/`、`web/node_modules/`）。图标源/导出在 `web/icons/`（重生成：`node web/scripts/render-icons.mjs`）。
 - 需要 `DecompressionStream` 解码 sudoku.coach 压缩文本：Chrome 80+ / Edge 80+ / Safari 16.4+ / Firefox 113+；旧浏览器仍可用 81 位题面或 9 行网格导入。`npm test` 在 Node 22/24 下也验证压缩文本路径。
 
 ## 发布（GitHub Pages）

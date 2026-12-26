@@ -1,10 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 1024 1024" role="img" aria-label="数独 · Sudoku Board">
+  <!-- DSH plugin tile — same "朱砂九宫 / Vermilion Seal" artwork as web/icons/icon.svg,
+       rounded tile with transparent corners (keep in sync with the web icon). -->
   <defs>
-    <linearGradient id="sudoku-tile" x1="5" y1="3" x2="31" y2="33" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#8AC4FF"/>
-      <stop offset="0.55" stop-color="#4E8DF5"/>
-      <stop offset="1" stop-color="#2C5FBE"/>
+    <clipPath id="icon-tile-clip"><rect x="0" y="0" width="1024" height="1024" rx="232"/></clipPath>
+    <radialGradient id="icon-bg" cx="26%" cy="14%" r="112%">
+      <stop offset="0" stop-color="#24477F"/>
+      <stop offset=".52" stop-color="#12274D"/>
+      <stop offset="1" stop-color="#071224"/>
+    </radialGradient>
+    <linearGradient id="icon-seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF855C"/>
+      <stop offset=".52" stop-color="#F25432"/>
+      <stop offset="1" stop-color="#D6351C"/>
     </linearGradient>
+    <filter id="icon-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="60"/>
+    </filter>
   </defs>
-  <path fill="url(#sudoku-tile)" fill-rule="evenodd" clip-rule="evenodd" d="M10.70 2.50H25.30Q33.50 2.50 33.50 10.70V25.30Q33.50 33.50 25.30 33.50H10.70Q2.50 33.50 2.50 25.30V10.70Q2.50 2.50 10.70 2.50ZM7.00 5.10H10.60Q12.50 5.10 12.50 7.00V10.60Q12.50 12.50 10.60 12.50H7.00Q5.10 12.50 5.10 10.60V7.00Q5.10 5.10 7.00 5.10ZM16.20 5.10H19.80Q21.70 5.10 21.70 7.00V10.60Q21.70 12.50 19.80 12.50H16.20Q14.30 12.50 14.30 10.60V7.00Q14.30 5.10 16.20 5.10ZM25.40 5.10H29.00Q30.90 5.10 30.90 7.00V10.60Q30.90 12.50 29.00 12.50H25.40Q23.50 12.50 23.50 10.60V7.00Q23.50 5.10 25.40 5.10ZM7.00 14.30H10.60Q12.50 14.30 12.50 16.20V19.80Q12.50 21.70 10.60 21.70H7.00Q5.10 21.70 5.10 19.80V16.20Q5.10 14.30 7.00 14.30ZM16.20 14.30H19.80Q21.70 14.30 21.70 16.20V19.80Q21.70 21.70 19.80 21.70H16.20Q14.30 21.70 14.30 19.80V16.20Q14.30 14.30 16.20 14.30ZM25.40 14.30H29.00Q30.90 14.30 30.90 16.20V19.80Q30.90 21.70 29.00 21.70H25.40Q23.50 21.70 23.50 19.80V16.20Q23.50 14.30 25.40 14.30ZM7.00 23.50H10.60Q12.50 23.50 12.50 25.40V29.00Q12.50 30.90 10.60 30.90H7.00Q5.10 30.90 5.10 29.00V25.40Q5.10 23.50 7.00 23.50ZM16.20 23.50H19.80Q21.70 23.50 21.70 25.40V29.00Q21.70 30.90 19.80 30.90H16.20Q14.30 30.90 14.30 29.00V25.40Q14.30 23.50 16.20 23.50ZM25.40 23.50H29.00Q30.90 23.50 30.90 25.40V29.00Q30.90 30.90 29.00 30.90H25.40Q23.50 30.90 23.50 29.00V25.40Q23.50 23.50 25.40 23.50Z"/>
+  <g clip-path="url(#icon-tile-clip)">
+  <rect width="1024" height="1024" fill="url(#icon-bg)"/>
+  <ellipse cx="480" cy="470" rx="360" ry="330" fill="#4C8DFF" opacity=".16" filter="url(#icon-glow)"/>
+  <g stroke="#F8F0E0" stroke-width="13" stroke-linecap="round" opacity=".22">
+    <path d="M176 400H848M176 624H848M400 176V848M624 176V848"/>
+  </g>
+  <rect x="148" y="148" width="728" height="728" rx="74" fill="none" stroke="#F8F0E0" stroke-width="13" opacity=".34"/>
+  <text x="500" y="664" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif" font-weight="900" font-size="510" fill="#FFF7EA">数</text>
+  <g transform="rotate(-7 790 790)">
+    <rect x="732" y="732" width="112" height="112" rx="27" fill="url(#icon-seal)"/>
+    <g fill="#FFF7EA">
+      <circle cx="762" cy="762" r="9.2"/><circle cx="788" cy="762" r="9.2"/><circle cx="814" cy="762" r="9.2"/>
+      <circle cx="762" cy="788" r="9.2"/><circle cx="788" cy="788" r="9.2"/><circle cx="814" cy="788" r="9.2"/>
+      <circle cx="762" cy="814" r="9.2"/><circle cx="788" cy="814" r="9.2"/><circle cx="814" cy="814" r="9.2"/>
+    </g>
+  </g>
+</g>
 </svg>
