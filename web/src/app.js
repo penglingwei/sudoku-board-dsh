@@ -151,7 +151,7 @@ function helpParagraphs() {
     h('p', { key: 'p-builtin' }, '本页自带 30 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 10 道「硬核」题（Nx46–Nx55：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格，仍需 8–15 步硬技巧、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；重做回到题目最初后标注消失）。'),
     h('p', { key: 'p-export' }, '导出盘面：点右上角「导出盘面」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给我分析」后直接粘贴到对话里说「分析校验」即可。需要逐步骤复核时可勾选「附带每步完整状态」。'),
-    h('p', { key: 'p-issue' }, '发 Issue：点右上角「发 Issue」会把当前题目、盘面、进度、标注与时间轴整理成一份 Markdown 做题记录，并打开 GitHub 新建 issue 页面（已预填标题、正文和「做题记录」标签）；用当前浏览器登录的 GitHub 账号点「Submit new issue」即可发布。GitHub Pages 是纯静态页，不能直接调用 GitHub API（浏览器里的登录态不能跨站使用），所以需要你在 GitHub 页面点一次提交；未登录会先跳到登录页。目标仓库默认是当前站点所在仓库（本地/自定义域名回退 penglingwei/sudoku-board-dsh，可用 ?issueRepo=owner/repo 覆盖），需要当前账号有写权限；若从主屏独立窗口打开时跳转 GitHub 显示未登录，可先在 Safari 登录 GitHub 或从 Safari 标签页打开本页再发。记录太长时会自动省略回放 JSON / 只列最近几步（完整数据可在「导出盘面」获取；省略回放 JSON 时会同时尝试把它复制到剪贴板，可直接粘贴到 issue 末尾）。'),
+    h('p', { key: 'p-issue' }, '发记录 / 发状态：右上角有两个按钮，都会打开已预填标题、正文和标签的 GitHub 新建 issue 页面（用当前浏览器登录的 GitHub 账号点「Submit new issue」发布）。「发记录 Issue」= 做题记录：题目、当前盘面、进度、标注、时间轴（撤销/回看/未来步）与回放 JSON，标签「做题记录」；「发状态 Issue」= 题目状态：当前盘面、候选、标注、状态 JSON，并附一句「想请教」——请分析当前盘面并给下一步提示（优先简单技巧/可能漏看的技巧，不要直接给完整答案），标签「题目状态」，适合卡住时发出来求分析/提示（不含时间轴）。GitHub Pages 是纯静态页，不能直接调用 GitHub API（浏览器里的登录态不能跨站使用），所以需要你在 GitHub 页面点一次提交；未登录会先跳到登录页。目标仓库默认是当前站点所在仓库（本地/自定义域名回退 penglingwei/sudoku-board-dsh，可用 ?issueRepo=owner/repo 覆盖），需要当前账号有写权限；若从主屏独立窗口打开时跳转 GitHub 显示未登录，可先在 Safari 登录 GitHub 或从 Safari 标签页打开本页再发。记录太长时会自动省略 JSON / 截断列表（完整数据可在「导出盘面」获取；省略 JSON 时会同时尝试把它复制到剪贴板，可直接粘贴到 issue 末尾）。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
@@ -510,7 +510,7 @@ function App() {
    * Assemble the current solving record for 「发 Issue」: same live snapshot/timeline the
    * export modal uses, turned into a Markdown issue body + prefilled GitHub new-issue URL.
    */
-  const buildIssueDraftNow = React.useCallback(() => {
+  const buildIssueDraftNow = React.useCallback((kind) => {
     const live = liveStateRef.current
     const baseModel = parsed.model
     const matches = Boolean(live && live.base && live.base.state && live.base.state.stateId === baseModel.state.stateId)
@@ -527,6 +527,7 @@ function App() {
     const snap = makeSnapshot(base, editor, display, 'analyze', rawHistory, { selection: selectedCells, multi: multiMode })
     const sourceUrl = typeof location !== 'undefined' ? location.origin + location.pathname : ''
     return buildIssueDraft({
+      kind: kind === 'state' ? 'state' : 'record',
       repo: issueRepoFor(typeof location !== 'undefined' ? location : {}),
       puzzle: {
         id: active.id,
@@ -556,28 +557,32 @@ function App() {
   }, [parsed, active])
 
   /**
-   * 「发 Issue」: build the record synchronously and open the prefilled GitHub new-issue page in a
-   * new tab (the click's user activation lets the browser open it; the browser's GitHub login is
-   * used on GitHub's side). If a popup blocker returns null, show a fallback dialog with the link.
+   * 「发记录 / 发状态」: build the issue draft synchronously (kind = 'record' | 'state') and open
+   * the prefilled GitHub new-issue page in a new tab (the click's user activation lets the browser
+   * open it; the browser's GitHub login is used on GitHub's side). If a popup blocker returns
+   * null, show a fallback dialog with the link.
    */
-  const openIssue = () => {
+  const openIssue = (kind) => {
     if (!parsed.ok) return
+    const k = kind === 'state' ? 'state' : 'record'
     let draft
-    try { draft = buildIssueDraftNow() } catch (err) {
-      setStatus('生成做题记录失败：' + String(err && err.message ? err.message : err))
+    try { draft = buildIssueDraftNow(k) } catch (err) {
+      setStatus('生成' + (k === 'state' ? '题目状态' : '做题记录') + '失败：' + String(err && err.message ? err.message : err))
       return
     }
     let win = null
     try { win = window.open(draft.url, '_blank') } catch { win = null }
     if (!win) { setIssueFallback(draft); return }
     try { win.opener = null } catch { /* ignore */ }
-    const baseMsg = '已打开 GitHub 新建 Issue：用当前浏览器登录的 GitHub 账号点 Submit 发布。'
+    const kindName = draft.kind === 'state' ? '题目状态' : '做题记录'
+    const jsonName = draft.kind === 'state' ? '状态 JSON' : '回放 JSON'
+    const baseMsg = '已打开 GitHub 新建 Issue（' + kindName + '）：用当前浏览器登录的 GitHub 账号点 Submit 发布。'
     if (draft.replayOmitted) {
       copyText(draft.replayPretty).then((ok) => {
         setStatus(ok
-          ? baseMsg + '记录较长：正文已省略回放 JSON，完整回放 JSON 已复制到剪贴板，可粘贴到 issue 末尾。'
-          : baseMsg + '记录较长：正文已省略回放 JSON，完整数据可在「导出盘面」获取。')
-      }).catch(() => setStatus(baseMsg + '记录较长：正文已省略回放 JSON，完整数据可在「导出盘面」获取。'))
+          ? baseMsg + '记录较长：正文已省略' + jsonName + '，完整' + jsonName + '已复制到剪贴板，可粘贴到 issue 末尾。'
+          : baseMsg + '记录较长：正文已省略' + jsonName + '，完整数据可在「导出盘面」获取。')
+      }).catch(() => setStatus(baseMsg + '记录较长：正文已省略' + jsonName + '，完整数据可在「导出盘面」获取。'))
     } else {
       setStatus(baseMsg)
     }
@@ -628,7 +633,8 @@ function App() {
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出当前盘面 + 历史记录（发给助手分析/校验）' }, h('span', { className: 'btn-full' }, '导出盘面'), h('span', { className: 'btn-short' }, '导出')),
-        h('button', { type: 'button', className: 'btn btn-ghost issue-open', 'data-web-issue-open': '', disabled: !parsed.ok, onClick: openIssue, title: '把做题记录发成 GitHub Issue（打开已预填的新建 issue 页面；用当前浏览器登录的 GitHub 账号提交）' }, '发 Issue'),
+        h('button', { type: 'button', className: 'btn btn-ghost issue-open', 'data-web-issue-open': '', 'data-web-issue-kind': 'record', disabled: !parsed.ok, onClick: () => openIssue('record'), title: '发记录 Issue：把做题记录（时间轴/回放 JSON）发成 GitHub Issue（打开已预填的新建 issue 页面；用当前浏览器登录的 GitHub 账号提交）' }, h('span', { className: 'btn-full' }, '发记录 Issue'), h('span', { className: 'btn-short' }, '发记录')),
+        h('button', { type: 'button', className: 'btn btn-ghost issue-open', 'data-web-issue-open': '', 'data-web-issue-kind': 'state', disabled: !parsed.ok, onClick: () => openIssue('state'), title: '发状态 Issue：把当前题目状态（盘面/候选/标注 + 求分析/提示）发成 GitHub Issue（打开已预填的新建 issue 页面；用当前浏览器登录的 GitHub 账号提交）' }, h('span', { className: 'btn-full' }, '发状态 Issue'), h('span', { className: 'btn-short' }, '发状态')),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, h('span', { className: 'btn-full' }, '导入题目'), h('span', { className: 'btn-short' }, '导入')),
       ),
     ),
@@ -812,7 +818,7 @@ function App() {
           h('span', { className: 'export-chip' }, '时间轴 ' + String(exportInfo.steps) + ' 步 · 当前第 ' + String(exportInfo.current) + ' 步' + (exportInfo.futureCount ? ' · 未来 ' + String(exportInfo.futureCount) + ' 步' : '')),
           h('span', { className: 'export-chip' }, '约 ' + String(Math.max(1, Math.round(exportInfo.size / 1024))) + ' KB'),
         ),
-        h('p', { className: 'modal-desc' }, '复制后直接粘贴到对话里（已包含「请分析校验…」和 sudoku-board-export 代码块）；也可下载 .json。网页无法写入 DSH Host 的快照库，所以这是一份自包含文本；字段与 DSH snapshot 一致（givens/values/candidates/标注/history），另带完整时间轴索引与查看态。想把当前做题记录直接发成 GitHub Issue 可关掉本窗，点右上角「发 Issue」（打开已预填正文的新建 issue 页面，用当前浏览器登录的账号提交）。'),
+        h('p', { className: 'modal-desc' }, '复制后直接粘贴到对话里（已包含「请分析校验…」和 sudoku-board-export 代码块）；也可下载 .json。网页无法写入 DSH Host 的快照库，所以这是一份自包含文本；字段与 DSH snapshot 一致（givens/values/candidates/标注/history），另带完整时间轴索引与查看态。想把做题记录 / 当前题目状态直接发成 GitHub Issue 可关掉本窗，点右上角「发记录 Issue」/「发状态 Issue」（打开已预填正文的新建 issue 页面，用当前浏览器登录的账号提交）。'),
         h('label', { className: 'export-option' },
           h('input', { type: 'checkbox', 'data-web-export-states': '', checked: exportIncludeStates, onChange: (e) => toggleExportStates(e.target.checked) }),
           h('span', null, '附带每步完整状态（逐步骤校验/重放用；体积较大，默认只带时间轴索引）'),
@@ -844,12 +850,15 @@ function App() {
           h('h2', { id: 'issue-title' }, '发 Issue · 弹窗被拦截'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setIssueFallback(null) }, '×'),
         ),
-        h('p', { className: 'modal-desc' }, '浏览器拦截了新窗口。点下面按钮打开 GitHub 新建 Issue（已预填做题记录）；用当前浏览器登录的 GitHub 账号点「Submit new issue」发布。'),
+        h('p', { className: 'modal-desc' }, '浏览器拦截了新窗口。点下面按钮打开 GitHub 新建 Issue（已预填' + (issueFallback.kind === 'state' ? '题目状态 + 求分析/提示' : '做题记录') + '）；用当前浏览器登录的 GitHub 账号点「Submit new issue」发布。'),
         h('div', { className: 'export-meta', 'data-web-issue-meta': '' },
+          h('span', { className: 'export-chip' }, '类型 ' + (issueFallback.kind === 'state' ? '题目状态' : '做题记录')),
           h('span', { className: 'export-chip' }, '题号 ' + active.id),
           h('span', { className: 'export-chip' }, issueFallback.stats.status + ' · ' + String(issueFallback.stats.filled) + '/81'),
-          h('span', { className: 'export-chip' }, '时间轴 ' + String(issueFallback.timelineTotal) + ' 步' + (issueFallback.timelineShown < issueFallback.timelineTotal ? '（正文列 ' + String(issueFallback.timelineShown) + ' 步）' : '')),
-          h('span', { className: 'export-chip' }, issueFallback.replayIncluded ? '含回放 JSON' : '回放 JSON 已省略'),
+          issueFallback.kind === 'state'
+            ? h('span', { className: 'export-chip' }, '候选 ' + String(issueFallback.candidateCells) + ' 格' + (issueFallback.candidatesShown < issueFallback.candidateCells ? '（正文列 ' + String(issueFallback.candidatesShown) + ' 格）' : ''))
+            : h('span', { className: 'export-chip' }, '时间轴 ' + String(issueFallback.timelineTotal) + ' 步' + (issueFallback.timelineShown < issueFallback.timelineTotal ? '（正文列 ' + String(issueFallback.timelineShown) + ' 步）' : '')),
+          h('span', { className: 'export-chip' }, issueFallback.replayIncluded ? (issueFallback.kind === 'state' ? '含状态 JSON' : '含回放 JSON') : (issueFallback.kind === 'state' ? '状态 JSON 已省略' : '回放 JSON 已省略')),
           h('span', { className: 'export-chip' }, '链接 ' + String(issueFallback.urlLength) + ' 字符'),
         ),
         h('p', { className: 'modal-desc' }, '目标仓库：' + issueFallback.repo + ' · 标签：' + issueFallback.label + '。若当前账号对该仓库没有写权限，GitHub 会显示 404；可 fork 后用 ?issueRepo=你的用户名/仓库 打开本页。'),

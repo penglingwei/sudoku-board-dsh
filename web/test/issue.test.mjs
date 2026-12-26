@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
 import {
-  ISSUE_LABEL, ISSUE_REPO_FALLBACK, MAX_ISSUE_URL,
-  issueRepoFor, formatTimestamp, formatDate, boardLines, annotationText,
+  ISSUE_LABEL, ISSUE_LABEL_RECORD, ISSUE_LABEL_STATE, ISSUE_REPO_FALLBACK, MAX_ISSUE_URL, STATE_ASK,
+  issueRepoFor, formatTimestamp, formatDate, boardLines, annotationText, candidateList,
   newIssueUrl, buildIssueDraft,
 } from '../src/issue.js'
 
@@ -309,4 +309,215 @@ assert.equal(annotationText({}), '')
   assert.equal(qOf(d).get('body'), d.body)
 }
 
-console.log('PASS: issue.test — repo/url/length/fitting/replay/timeline/custom/annotations')
+
+// ============================================================================
+// 题目状态（kind: 'state'）— 当前盘面 + 候选 + 标注 + 状态 JSON + 求分析/提示
+// ============================================================================
+assert.equal(ISSUE_LABEL_RECORD, '做题记录')
+assert.equal(ISSUE_LABEL_STATE, '题目状态')
+assert.equal(ISSUE_LABEL, '做题记录')
+assert.equal(candidateList({ candidates: { r9c9: [3, 1], r1c2: [2], r1c5: [9, 1, 5], r2c1: [] } }).map((c) => c.cell + ':' + c.digits.join('')).join(','), 'r1c2:2,r1c5:159,r9c9:13')
+assert.deepEqual(candidateList({}), [])
+
+const stateInput = { ...baseInput, kind: 'state' }
+const stateDraftOf = (extra) => buildIssueDraft({ ...stateInput, ...(extra || {}) })
+
+// ---- state: small session → full state + state JSON fits --------------------
+{
+  const d = stateDraftOf()
+  assert.equal(d.kind, 'state')
+  assert.equal(d.label, '题目状态')
+  assert.equal(d.stage, 'full')
+  assert.equal(d.replayIncluded, true)
+  assert.equal(d.replayOmitted, false)
+  assert.equal(d.truncated, false)
+  assert.equal(d.timelineTotal, 0)
+  assert.equal(d.candidateCells, 1)
+  assert.equal(d.candidatesShown, 1)
+  assert.ok(d.urlLength <= MAX_ISSUE_URL, 'state url ' + d.urlLength + ' should be ≤ ' + MAX_ISSUE_URL)
+  assert.match(d.title, /^题目状态（求分析\/提示）：Nx25 宗师 ③ · \d+\/81 · \d{4}-\d{2}-\d{2}$/)
+  assert.ok(d.title.length <= 256)
+  const q = qOf(d)
+  assert.equal(q.get('title'), d.title)
+  assert.equal(q.get('body'), d.body)
+  assert.equal(q.get('labels'), '题目状态')
+  assert.equal(q.get('labels') === ISSUE_LABEL_RECORD, false, 'state issue uses the 题目状态 label, not 做题记录')
+  // body: state only — no timeline/history sections
+  assert.match(d.body, /^## 题目状态 · Nx25 宗师 ③\n/)
+  assert.match(d.body, /\| 题目 \| Nx25 · 经典 9×9 · 宗师练习 ③（24 给定，内置题库） \|/)
+  assert.match(d.body, /\| 进度 \| 进行中 · 27\/81 格（新填 3） · 候选 1 格 \|/)
+  assert.ok(d.body.includes('`' + snap.stateId + '`'))
+  assert.ok(d.body.includes(sourceUrl))
+  assert.ok(d.body.includes('**想请教**：' + STATE_ASK))
+  assert.ok(STATE_ASK.includes('简单技巧') && STATE_ASK.includes('提示') && STATE_ASK.includes('不用直接给完整答案'))
+  assert.ok(d.body.includes('```text\n' + snap.valuesText.match(/.{9}/g).join('\n') + '\n```'), 'board fence')
+  assert.ok(d.body.includes('**候选**（1 格；`格: 数字…`）'))
+  assert.ok(d.body.includes('```text\n' + session.candCell + ': 1 2\n```'), 'candidate list line')
+  assert.ok(!d.body.includes('**时间轴**'), 'state issue must not carry a timeline section')
+  assert.ok(!d.body.includes('| 时间轴 |'), 'state issue table has no timeline row')
+  assert.ok(!d.body.includes('回放 JSON'), 'state issue does not talk about record replay JSON')
+  // state JSON: compact state, no history/timeline
+  const m = /```json\n([\s\S]*?)\n```/.exec(d.body)
+  assert.ok(m, 'state JSON fence present')
+  const replay = JSON.parse(m[1])
+  assert.equal(replay.format, 'sudoku-board/web-issue-state@1')
+  assert.equal(replay.stateId, snap.stateId)
+  assert.equal(replay.valuesText, snap.valuesText)
+  // snap comes from the vm realm (client.js), replay from JSON.parse in this realm: compare structurally
+  assert.equal(JSON.stringify(replay.givens), JSON.stringify(snap.givens))
+  assert.equal(JSON.stringify(replay.candidates), JSON.stringify(snap.candidates))
+  assert.equal(replay.puzzleInfo.id, 'Nx25')
+  assert.equal(replay.puzzleInfo.source, 'builtin')
+  assert.equal(replay.history, undefined, 'state JSON has no history')
+  assert.equal(replay.timeline, undefined, 'state JSON has no timeline')
+  assert.equal(replay.view.mode, 'fill')
+  assert.equal(replay.view.edited, true)
+  assert.equal(JSON.parse(d.replayMin).stateId, snap.stateId)
+  assert.equal(JSON.parse(d.replayPretty).stateId, snap.stateId)
+  assert.equal(d.replayBytes, d.replayMin.length)
+}
+
+// ---- state: no candidates → hint to 全标候选 first --------------------------
+{
+  const d = stateDraftOf({ snapshot: { ...snap, candidates: {} } })
+  assert.equal(d.stage, 'full')
+  assert.equal(d.candidateCells, 0)
+  assert.equal(d.candidatesShown, 0)
+  assert.match(d.body, /\| 进度 \| 进行中 · 27\/81 格（新填 3） · 候选 0 格 \|/)
+  assert.ok(d.body.includes('**候选**：未标候选（建议先在页面点「全标候选」后再发，分析更准）。'))
+  assert.ok(!d.body.includes('r1c5: 1 2'))
+}
+
+// ---- state: candidate order is row-major + digits ascending ----------------
+{
+  const d = stateDraftOf({ snapshot: { ...snap, candidates: { r9c9: [3, 1], r1c2: [2], r1c5: [9, 1, 5] } } })
+  assert.ok(d.body.includes('```text\nr1c2: 2\nr1c5: 1 5 9\nr9c9: 1 3\n```'))
+  assert.match(d.body, /\| 进度 \| 进行中 · 27\/81 格（新填 3） · 候选 3 格 \|/)
+  assert.equal(d.candidateCells, 3)
+}
+
+// ---- state: annotations summary + custom puzzle + ask line ----------------
+{
+  const d = stateDraftOf({ snapshot: { ...snap, ...fakeAnnot } })
+  assert.ok(d.body.includes('**标注**：着色 2 格 · 候选色 2 个 · 双值白框 1 个 · 链 2 条 · 双色网 1 组 · ALS 1 层'))
+  const replay = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(d.body)[1])
+  assert.equal(replay.links.length, 2)
+  assert.equal(replay.twoNets['navy-yellow'], 'r1c2:4')
+  assert.equal(replay.als.length, 1)
+}
+{
+  const d = stateDraftOf({ puzzle: { id: 'DIY', title: '自定义题目', shortTitle: '自定义题目', givensCount: 24, source: 'custom' } })
+  assert.match(d.title, /^题目状态（求分析\/提示）：自定义题目 · \d+\/81 · /)
+  assert.ok(d.body.startsWith('## 题目状态 · 自定义题目\n'))
+  assert.ok(d.body.includes('| 题目 | 自定义题目（24 给定，自定义导入） |'))
+}
+
+// ---- state: heavy annotations → full JSON no longer fits → no-json stage, still fits
+{
+  const links = []
+  for (let i = 0; i < 40; i += 1) {
+    links.push({ from: { cell: 'r' + ((i % 9) + 1) + 'c' + ((i % 8) + 1), digit: (i % 9) + 1 }, to: { cell: 'r' + ((i % 9) + 1) + 'c' + (((i + 1) % 8) + 1), digit: (i % 9) + 1 }, kind: i % 2 ? 'strong' : 'weak' })
+  }
+  const candColors = {}
+  for (let i = 0; i < 40; i += 1) candColors['r' + (Math.floor(i / 9) + 1) + 'c' + ((i % 9) + 1)] = { 1: 'red', 2: 'blue', 3: 'green' }
+  const heavy = { ...snap, links, candColors }
+  const d = stateDraftOf({ snapshot: heavy })
+  assert.equal(d.stage, 'no-json', 'heavy state JSON should be dropped; got ' + d.stage + ' url ' + d.urlLength)
+  assert.equal(d.replayIncluded, false)
+  assert.equal(d.replayOmitted, true)
+  assert.equal(d.truncated, false)
+  assert.equal(d.candidatesShown, 1)
+  assert.ok(d.urlLength <= MAX_ISSUE_URL, 'url ' + d.urlLength)
+  assert.ok(d.body.includes('状态 JSON 较长已省略'))
+  assert.ok(!d.body.includes('<details>'))
+  assert.ok(d.body.includes('**想请教**：' + STATE_ASK))
+  assert.ok(d.body.includes('r1c5: 1 2'), 'candidate list stays complete in no-json stage')
+  const replay = JSON.parse(d.replayPretty)
+  assert.equal(replay.links.length, 40)
+  assert.equal(replay.format, 'sudoku-board/web-issue-state@1')
+  assert.equal(Object.keys(replay.candColors).length, 40)
+}
+
+// ---- state: very many candidates → trim-candidates / minimal via maxUrl scan
+{
+  const cands = {}
+  for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) {
+    if ((r + c) % 3 === 0) continue // 54 cells with 7 candidates each
+    cands['r' + r + 'c' + c] = [1, 2, 3, 4, 5, 6, 7]
+  }
+  const many = { ...snap, candidates: cands }
+  const total = Object.keys(cands).length
+  const seen = new Set()
+  let trim = null
+  let minimal = null
+  for (let max = 1600; max <= 5200; max += 100) {
+    const d = stateDraftOf({ snapshot: many, maxUrl: max })
+    seen.add(d.stage)
+    assert.equal(qOf(d).get('body'), d.body, 'body round-trips at maxUrl ' + max)
+    if (d.stage === 'trim-candidates') {
+      if (!trim) trim = { d, max }
+      assert.ok(d.urlLength <= max, 'trim url ' + d.urlLength + ' ≤ ' + max)
+      assert.equal(d.truncated, true)
+      assert.equal(d.replayIncluded, false)
+      assert.ok(d.candidatesShown >= 1 && d.candidatesShown < total)
+      assert.ok(d.body.includes('**候选**（' + total + ' 格 · 仅列前 ' + d.candidatesShown + ' 格；`格: 数字…`）'))
+      assert.ok(d.body.includes('…（还有 ' + (total - d.candidatesShown) + ' 格候选已省略）'))
+      assert.ok(d.body.includes('候选仅列前 ' + d.candidatesShown + ' 格（共 ' + total + ' 格）'))
+      const replay = JSON.parse(d.replayPretty)
+      assert.equal(Object.keys(replay.candidates).length, total, 'clipboard state JSON keeps every candidate cell')
+    }
+    if (d.stage === 'minimal') {
+      if (!minimal) minimal = { d, max }
+      assert.equal(d.candidatesShown, 0)
+      assert.equal(d.replayIncluded, false)
+      assert.ok(d.body.includes('候选列表与状态 JSON 已省略（共 ' + total + ' 格候选）'))
+      assert.ok(!d.body.includes('**候选**（'))
+      assert.ok(d.body.includes('**当前盘面**'))
+      assert.ok(d.body.includes('**想请教**：' + STATE_ASK))
+    }
+  }
+  assert.ok(seen.has('full') || seen.has('no-json'), 'full/no-json should appear for large maxUrl; stages=' + [...seen].join(','))
+  assert.ok(trim, 'trim-candidates stage should be reachable; stages=' + [...seen].join(','))
+  assert.ok(minimal, 'minimal stage should be reachable; stages=' + [...seen].join(','))
+  if (trim) {
+    // candidate lines listed are the first N row-major cells, in order
+    const listed = candidateList(many).slice(0, trim.d.candidatesShown).map((it) => it.cell + ': ' + it.digits.join(' '))
+    assert.ok(trim.d.body.includes('```text\n' + listed.join('\n') + '\n…（还有 ' + (total - trim.d.candidatesShown) + ' 格候选已省略）\n```'))
+  }
+}
+
+// ---- state: tiny maxUrl → minimal state ------------------------------------
+{
+  const d = stateDraftOf({ maxUrl: 700 })
+  assert.equal(d.stage, 'minimal')
+  assert.equal(d.candidatesShown, 0)
+  assert.equal(d.truncated, true)
+  assert.equal(d.replayIncluded, false)
+  assert.ok(d.body.includes('**想请教**：' + STATE_ASK))
+  assert.ok(d.body.includes('**当前盘面**'))
+  assert.ok(d.body.includes('题目状态较长：候选列表与状态 JSON 已省略'))
+  assert.ok(!d.body.includes('<details>'))
+  assert.equal(qOf(d).get('body'), d.body)
+}
+
+// ---- record vs state: same session, different issue kind/label/body --------
+{
+  const r = draftOf()
+  const st = stateDraftOf()
+  assert.equal(r.kind, 'record')
+  assert.equal(st.kind, 'state')
+  assert.equal(r.label, '做题记录')
+  assert.equal(st.label, '题目状态')
+  assert.notEqual(r.title, st.title)
+  assert.ok(r.title.startsWith('做题记录：'))
+  assert.ok(st.title.startsWith('题目状态（求分析/提示）：'))
+  assert.ok(r.body.includes('**时间轴**') && !st.body.includes('**时间轴**'))
+  assert.ok(st.body.includes('**想请教**') && !r.body.includes('**想请教**'))
+  assert.equal(r.replayIncluded, true)
+  assert.equal(st.replayIncluded, true)
+  assert.equal(JSON.parse(r.replayMin).format, 'sudoku-board/web-issue@1')
+  assert.equal(JSON.parse(st.replayMin).format, 'sudoku-board/web-issue-state@1')
+}
+
+console.log('PASS: issue.test — repo/url/length/fitting/replay/timeline/custom/annotations/state')
+

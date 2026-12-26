@@ -23,7 +23,7 @@
   - **不支持**：sudoku.coach 的 `/s/<short>` 分享短链（需要访问其服务器解析；静态页无后端）。请改用盘面上的 `Ctrl+C` / `Ctrl+X` 复制题面；错误提示里也会说明。
   - sudoku.coach 文本的 `16_`（hex）编码可解；`64_` / `62_` 等旧编码暂不支持（当前默认 `32_`）。`SCv2–SCv7` 壳都按 `SCv<ver>_<encoding>_<payload>` 解析。
 - **导出带历史记录的盘面**：右上角「导出盘面」→ 生成可发给助手分析/校验的自包含文本：当前盘面（与 DSH `sudoku-board/snapshot@1` 同结构：`puzzle/stateId/tag/ref/summary/givens/values/candidates/colors/fills/borders/links/candColors/twoNets/als/selection/multi/...`）+ `history`（当前有效路径，含撤销节点）+ `timeline`（全部节点索引、当前指针、`future` 灰色未来分支、每步 `stateId`/`filled`/`candidateCells`/`summary`）+ `view`（导出时的工具、选区、多选、高亮、已改）。`复制给我分析` 会连同「请分析校验…」和 ```` ```sudoku-board-export ```` 代码块一起复制；`下载 .json` 存原始 JSON。可选勾选「附带每步完整状态」把每步 editor state 也放进 `timelineStates`，用于逐步骤复核/重放；默认只带时间轴索引（约 3–6KB）。
-- **发 Issue（2026-12-26）**：右上角「发 Issue」把当前题目/盘面/进度/标注/时间轴整理成 Markdown 做题记录，并打开已预填标题/正文/「做题记录」标签的 GitHub 新建 issue 页面（用当前浏览器登录的 GitHub 账号点一次 Submit 发布）；详见下文「发 Issue」节。
+- **发记录 / 发状态（2026-12-26）**：右上角两个按钮——「发记录 Issue」把做题记录（题目/盘面/进度/标注/时间轴/回放 JSON）整理成 Markdown；「发状态 Issue」把当前题目状态（盘面/候选/标注 + 状态 JSON + 一句「求分析/提示」请求）整理成 Markdown；各自打开已预填标题/正文/标签（「做题记录」/「题目状态」）的 GitHub 新建 issue 页面（用当前浏览器登录的 GitHub 账号点一次 Submit 发布）；详见下文「发记录 / 发状态」节。
 - **本地持久化**：当前内置/自定义题面、编辑进度与时间轴、选区/多选、编辑器偏好都存在浏览器 `localStorage`；刷新/关页再开可继续（换题不丢草稿）；关卡面板的「做过」标注与已填/候选进度另存 `sudoku-board-web:progress:v1`（本地缓存，不上传）；无后端、不上传盘面。
 - **桌面单屏工作台（居中构图，2026-12-24 v3）**：≥960px 宽且 ≥560px 高时页面本身不滚动（`100dvh` app shell）；顶栏一行（品牌 + 关卡触发按钮 + 随机/说明/导出/导入）；下方是**居中的两件套**：左侧正方形棋盘舞台（只放棋盘，无标题/副标题/编号块，棋盘在舞台内四边等距 10px 居中）+ 右侧紧凑工具卡片（内容高度、与棋盘同一水平中线居中）；棋盘 SVG 同时适配可用宽高（`fit` + `preserveAspectRatio`）。
 - **桌面：3×3 数字九宫格 + 页签优先**：工具卡片内顺序为 **工具页签（4×2）→ 当前工具选项（1–9 九宫格 + 功能行）→ 状态行 + 5 个快捷动作 → 提示行 → 时间轴 footer**；功能键在下方按宽行排布（高亮：XY/清除；候选：全标/清空/只删；着色/候选色：9 色 3×3 + 全色清除；链：3×2 + 分组；双色：4 个预设色对 2×2；ALS：3×2）。
@@ -103,33 +103,50 @@
 - **Before/After 证据**（`artifacts/icon/`）：`before-icon-180.png`（旧通用蓝底九宫格 favicon）、`icon-1024.png`（新母版）、`icon-contact-sheet.png`（180/120/60/40/29px、深色底、maskable 圆裁、favicon 32/16 放大、192）、`homescreen-before-after.png`（模拟主屏浅/深壁纸 Before vs After）、`icon-alternates.png`（已采用 + 备选 A 朱砂红 / 备选 B 斜体 9，`alternate-*.png` 可切换）、`icon-maskable-1024.png`、`favicon-1024.png`。
 - **注意**：iOS 会缓存主屏快捷方式的图标——**已添加到主屏的旧快捷方式需删除后重新「添加到主屏幕」**才会显示新图标（Safari 里刷新网页不会更新主屏图标）。真机 iPad / Android 的「添加到主屏幕」流程未实测（仅验证 link/manifest/尺寸 + 模拟主屏）；Android Chrome 走 manifest（`standalone` + maskable）；iOS 走 `apple-touch-icon`。
 
-## 发 Issue（做题记录 → GitHub Issue，2026-12-26）
+## 发记录 / 发状态（做题记录 / 题目状态 → GitHub Issue，2026-12-26）
 
-用户 2026-12-26 15:41：「github pages 是否支持一个按钮发issue，把我的做题记录发成一个issue，账号就是当前浏览器登录的github账号？」
+用户 2026-12-26 15:41：「github pages 是否支持一个按钮发issue，把我的做题记录发成一个issue，账号就是当前浏览器登录的github账号？」→ 首版「发 Issue」= 做题记录（PR #15）。
+2026-12-26 17:24 追加：「那能做成“发题目状态的issue”的按钮吗？一般是分析加提示。比如一些简单技巧没看到等等」→ 顶栏拆成两个按钮：**「发记录 Issue」**（做题记录，标签「做题记录」）与 **「发状态 Issue」**（题目状态 + 求分析/提示，标签「题目状态」）。
 
 **结论**：纯静态 GitHub Pages **不能「点一下静默创建」**——GitHub API 要 token，而浏览器里登录 github.com 的会话 cookie 不能跨站用于 API（没有带 cookie 的 CORS 会话认证）；真正零点击需要 OAuth 代理后端（Cloudflare Worker 等，要保管 client secret）或用户自备 fine-grained PAT。本页不引入后端/token，采用 GitHub 官方的**预填新建 issue URL**：点「发 Issue」→ 新标签打开 `https://github.com/<owner>/<repo>/issues/new?title=…&labels=做题记录&body=…`（用当前浏览器登录的 GitHub 账号）→ 用户点一次 **Submit new issue** 发布。除了最后那次提交点击，全程不需要额外登录/配置；未登录时 GitHub 会先跳登录页再回来。
 
 ### 交互与内容
 
-- **按钮**：顶栏「发 Issue」（`[data-web-issue-open]`，在「导出盘面」与「导入题目」之间）。桌面 1024 一行 5 个按钮；768 一行 4 个；≤599 手机改为短标签 `随机 / 导出 / 发 Issue / 导入`（`btn-full`/`btn-short` 两套文案），仍是一行 44px，**不改变顶栏高度与首屏布局**（390 页高仍 1054、768 仍 1238）。
-- **Issue 标题**：`做题记录：Nx25 宗师 ③ · 27/81 · 2026-12-26`（自定义题为 `做题记录：自定义题目 · N/81 · 日期`）。
-- **Issue 正文**（Markdown）：
+- **按钮**：顶栏「发记录 Issue」+「发状态 Issue」（都在「导出盘面」与「导入题目」之间，`[data-web-issue-open][data-web-issue-kind="record"|"state"]`）。桌面 1024 一行 6 个按钮（随机一题/说明/导出盘面/发记录 Issue/发状态 Issue/导入题目）；768 一行 5 个（说明隐藏）；≤599 手机短标签 `随机 / 导出 / 发记录 / 发状态 / 导入`（`btn-full`/`btn-short` 两套文案，5 个按钮各 52×44 一行），**顶栏高度与首屏布局不变**（44/44/94；390 页高 1054、768 页高 1238，与 Before 一致；无横向溢出）。
+- **两类 Issue**：
+  - **发记录 Issue（做题记录，标签「做题记录」`#F25432`）**：标题 `做题记录：Nx25 宗师 ③ · 27/81 · 2026-12-26`（自定义题为 `做题记录：自定义题目 · N/81 · 日期`）。
+  - **发状态 Issue（题目状态，标签「题目状态」`#1D76DB`）**：标题 `题目状态（求分析/提示）：Nx25 宗师 ③ · 27/81 · 2026-12-26`；正文给当前盘面/候选/标注 + 状态 JSON，并带一句 `**想请教**：请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。`（提交前可在 GitHub 页面自行改这句）；**不含时间轴/历史**——卡住时发出来求分析/提示（例如漏看的简单技巧）。
+- **做题记录正文**（Markdown）：
   - 表头：题目（编号/名称/给定数/内置题库或自定义导入）、时间（本地时间 + UTC 偏移）、进度（进行中/已完成 · 已填 N/81（新填 K）· 候选 M 格）、时间轴（共 T 步 · 当前第 C 步 · 未来 F 步）、状态 ID、页面 URL；
   - `**当前盘面**`：9×9 文本（1–9 已填/给定，0 为空）；
   - `**标注**`（有才出现）：着色 N 格 · 候选色 N 个 · 双值白框 N 个 · 链 N 条 · 双色网 N 组 · ALS N 层；
   - `**时间轴**`：`1. 填 r1c1=6`、`4. 候选 +1 r1c5`、`6. 撤销：候选 +2 r1c5`…；回看后的未来步标 `（未来）`；`开始` 不占步号；
   - `<details>` 折叠的**回放 JSON**（`format: "sudoku-board/web-issue@1"`）：`puzzleInfo / stateId / valuesText / givens / candidates / colors / candColors / links / twoNets / als / history / timeline / view`——精简版（约 1.2–1.9 KB），足够重放/分析；完整 DSH snapshot（`values` map、`fills` 等）仍在「导出盘面」。
-- **长度上限与自动降级**：GitHub `/issues/new` 对 URL 长度有硬上限（2026-12-26 实测：URL **6075 → 302 正常**、**6475 → 500**、**9075 → 414**；含 title/labels/body；取 **6000** 为上限）。按 URL 编码后的真实长度依次尝试：① 全量正文 + 回放 JSON；② 全量正文、省略回放 JSON（完整回放 JSON 会自动尝试复制到剪贴板，可直接粘贴到 issue 末尾；也可用「导出盘面」）；③ 只列最近 N 步时间轴（二分找最大 N，保留最新步与原始步号，并注明「仅列最近 N 步（共 T 步）」）；④ 最小正文（题目 + 盘面 + 统计 + 说明）。实测 6 步记录 = 4810 字符（含回放）；110 步左右省略回放；400 步长标签降为最近 N 步。
-- **弹窗被拦截**：`window.open` 返回 `null` 时弹出「发 Issue · 弹窗被拦截」回退弹窗（`[data-web-issue-modal]`）：显示题号/进度/时间轴/是否含回放/链接长度 chips、目标仓库与标签、`复制链接` 与 `打开 GitHub 新建 Issue` 链接按钮；`Esc`/×/点遮罩关闭。正常点击时直接开新标签并 toast「已打开 GitHub 新建 Issue：用当前浏览器登录的 GitHub 账号点 Submit 发布。」
+- **题目状态正文**（Markdown）：
+  - 表头：题目/时间/进度（进行中/已完成 · 已填 N/81（新填 K）· 候选 M 格）/状态 ID/页面 URL（无时间轴行）；
+  - `**想请教**`：默认求分析/提示句（见上，`STATE_ASK`）；
+  - `**当前盘面**`：9×9 文本（1–9 已填/给定，0 为空）；
+  - `**候选**`（按行优先排序；`格: 数字…`，如 `r1c5: 1 2` / `r5c5: 2 5 8`；未标候选时提示「建议先在页面点「全标候选」后再发，分析更准」）；
+  - `**标注**`（有才出现）：着色/候选色/双值白框/链/双色网/ALS 摘要；
+  - `<details>` 折叠的**题目状态 JSON**（`format: "sudoku-board/web-issue-state@1"`）：`puzzleInfo / stateId / valuesText / givens / candidates / colors / candColors / links / twoNets / als / view`（无 `history`/`timeline`；约 1.3–1.9 KB）；完整 DSH snapshot 仍在「导出盘面」。
+- **长度上限与自动降级**：GitHub `/issues/new` 对 URL 长度有硬上限（2026-12-26 实测：URL **6075 → 302 正常**、**6475 → 500**、**9075 → 414**；含 title/labels/body；取 **6000** 为上限）。按 URL 编码后的真实长度依次尝试：
+  - 做题记录：① 全量正文 + 回放 JSON；② 全量正文、省略回放 JSON（完整回放 JSON 会自动尝试复制到剪贴板，可直接粘贴到 issue 末尾；也可用「导出盘面」）；③ 只列最近 N 步时间轴（二分找最大 N，保留最新步与原始步号，并注明「仅列最近 N 步（共 T 步）」）；④ 最小正文（题目 + 盘面 + 统计 + 说明）。实测 6 步记录 = 4810–4860 字符（含回放）；110 步左右省略回放；400 步长标签降为最近 N 步。
+  - 题目状态：① 全量正文（盘面 + 全部候选 + 标注 + 想请教）+ 状态 JSON；② 省略状态 JSON（完整状态 JSON 自动复制到剪贴板）；③ 候选只列前 N 格（二分最大 N，注明「仅列前 N 格（共 M 格）」）；④ 最小正文（题目 + 盘面 + 想请教 + 说明）。实测 5 格候选 + 3 填 + 撤销 = 4007 字符（含状态 JSON）；重标注/多候选时按上述顺序降级。
+- **弹窗被拦截**：`window.open` 返回 `null` 时弹出「发 Issue · 弹窗被拦截」回退弹窗（`[data-web-issue-modal]`）：显示 类型（做题记录/题目状态）/题号/进度/时间轴步数或候选格数/是否含 JSON/链接长度 chips、目标仓库与标签、`复制链接` 与 `打开 GitHub 新建 Issue` 链接按钮；`Esc`/×/点遮罩关闭。正常点击时直接开新标签并 toast「已打开 GitHub 新建 Issue（做题记录/题目状态）：用当前浏览器登录的 GitHub 账号点 Submit 发布。」
 - **目标仓库**：`issueRepoFor(location)`——GitHub Pages 项目页 `<owner>.github.io/<repo>/` → `owner/repo`（fork 部署后自动指向 fork）；本地预览/自定义域名回退 `penglingwei/sudoku-board-dsh`；`?issueRepo=owner/repo` 可覆盖（如 `?issueRepo=alice/my-fork`）。**当前浏览器账号需对目标仓库有写权限**，否则 GitHub 显示 404（可在 fork 上部署或改 `?issueRepo=`）。
-- **标签**：仓库已建 `做题记录`（`#F25432`，描述「网页版「发 Issue」提交的做题记录」）；URL 带 `labels=做题记录`，提交后自动打标。
+- **标签**：仓库已建 `做题记录`（`#F25432`）与 `题目状态`（`#1D76DB`）；发记录带 `labels=做题记录`、发状态带 `labels=题目状态`，提交后自动打标。
 
 ### 验证与证据
 
-- **单测**：`web/test/issue.test.mjs`（已加入 `web npm test`）——repo 解析（github.io/fork/本地/自定义域名/`?issueRepo`/非法值）、`newIssueUrl` 参数 round-trip、小记录 → 全量+回放（URL ≤ 6000、title/body/labels 回读一致、回放 JSON 可解析且字段齐全）、未来步 `（未来）` 与计数、撤销 `kind/of`、空时间轴、标注摘要、自定义题标题/来源、110 步 → 省略回放但保留全部时间轴、400 步长标签 → 只列最近 N 步且保留最新步/原始步号、`maxUrl` 极小 → 最小正文；所有阶段 `body` 与 URL 参数逐字一致。
-- **本地 CDP 实测**（`web/dist`，1024×768/768×1024/390×844，触摸模拟）：顶栏高度 Before=After（44/44/94），390 五个→四个可见按钮一行 66×44、768 四个按钮 + 关卡触发一行、1024 五个按钮一行，无横向溢出、首屏页高不变；填 `r1c1=6,r1c2=1,r1c3=2` + 候选 `r1c5:1,2` + 撤销 → 点「发 Issue」→ 打开 URL **4810 字符**（`/penglingwei/sudoku-board-dsh/issues/new`，title/labels/body 正确，6 步、含回放 1322B）；`window.open=()=>null` → 回退弹窗出现、chips 正确、`打开 GitHub 新建 Issue` 链接与 URL 一致、`Esc` 关闭；`?issueRepo=alice/my-fork` → 打开 `/alice/my-fork/issues/new`。
-- **线上**：2026-12-26 16:00 合并 `445b0e9`（PR #15）→ 首次 Deploy run `51918596393` 在 `npm test` 失败（`issue.test` 硬编码本地 15:55，CI 为 UTC；修复 `3c11c76` 改为对比本地 getter/真实偏移，TZ=UTC/Asia/Shanghai/America/Los_Angeles 均过）→ 重跑 run `51918698411` **success**（gh-pages `c12e973c`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 实测（cache-busted）：1024/768/390 顶栏 44/44/94、可见按钮 5/4/4 个（390 短标签 `随机/导出/发 Issue/导入` 66×44 一行），无横向溢出、页高 768/1238/1054 与 Before 一致；填 `r1c1=6,r1c2=1,r1c3=2` + 候选 `r1c5:1,2` + 撤销 → 点「发 Issue」→ 打开 `https://github.com/penglingwei/sudoku-board-dsh/issues/new?...` **4860 字符**（title `做题记录：Nx25 宗师 ③ · 27/81 · 2026-12-26`、labels `做题记录`、6 步、含回放 JSON、页面行=线上 URL）；`window.open=()=>null` → 回退弹窗（chips 正确、链接存在）、Esc 关闭；无 console errors。线上生成 URL 无登录 GET → **302 到登录页**（URL 被 GitHub 接受，非 500/414）。用**同一份线上正文**经 `gh` 以 `penglingwei` 建真实 issue **#16** → 截图 `artifacts/issue/issue-rendered-on-github.png`（表格/盘面代码块/时间轴/回放 `<details>`/标签「做题记录」渲染正常，`issue-body-live.md` 为原文）→ 验证后已删除（`gh issue view 16` → 不存在）。真实登录态下点 Submit 未自动化（需用户 GitHub 会话）。
-- **Before/After 证据**（`artifacts/issue/`）：`header-before-after.png`（1024/768/390 顶栏 Before=无「发 Issue」 vs After=有；Before 为 main `6ed909a` 构建）、`before-*.png` / `after-*.png`（整页）、`after-issue-fallback-1024x768.png`（弹窗被拦截回退弹窗 + 已填盘面/时间轴背景）、`issue-rendered-on-github.png`（线上生成的真实记录 → 真实 GitHub issue 页面渲染，验证后已删除）、`issue-body-live.md`（线上生成的正文）、`live-after-1024x768.png` / `live-after-390x844.png` / `live-fallback-1024x768.png`（线上部署后截图）。
+- **单测**：`web/test/issue.test.mjs`（已加入 `web npm test`）——repo 解析（github.io/fork/本地/自定义域名/`?issueRepo`/非法值）、`newIssueUrl` 参数 round-trip；**做题记录**：小记录 → 全量+回放（URL ≤ 6000、title/body/labels 回读一致、回放 JSON 可解析且字段齐全）、未来步 `（未来）` 与计数、撤销 `kind/of`、空时间轴、标注摘要、自定义题标题/来源、110 步 → 省略回放但保留全部时间轴、400 步长标签 → 只列最近 N 步且保留最新步/原始步号、`maxUrl` 极小 → 最小正文；**题目状态**：标题 `题目状态（求分析/提示）：…`、标签 `题目状态`、`**想请教**` 默认句、无时间轴/无 `history`/无 `timeline`、候选按行优先+数字升序（`r1c2: 2` / `r1c5: 1 5 9` / `r9c9: 1 3`）、无候选提示「全标候选」、标注摘要+状态 JSON 字段、自定义题、重标注 → 省略状态 JSON（完整 JSON 仍在剪贴板）、54 格候选 → `trim-candidates`（`仅列前 N 格` + 省略计数 + 剪贴板保留全部候选）与 `minimal`、`maxUrl` 极小 → 最小正文；所有阶段 `body` 与 URL 参数逐字一致。
+- **本地 CDP 实测**（`web/dist`，1024×768/768×1024/390×844，触摸模拟）：
+  - 首版（PR #15）：顶栏高度 Before=After（44/44/94），390 四个可见按钮 66×44 一行、768 四个按钮 + 关卡触发一行、1024 五个按钮一行；填 `r1c1=6,r1c2=1,r1c3=2` + 候选 `r1c5:1,2` + 撤销 → 点「发 Issue」→ URL **4810 字符**；`window.open=()=>null` → 回退弹窗 + Esc；`?issueRepo=alice/my-fork` 生效。
+  - 本版（发记录/发状态）：Before（main `31e3cb7`，单「发 Issue」）vs After——顶栏高度 44/44/94 不变、页高 768/1238/1054 不变；1024 六个按钮（发记录 Issue 99 + 发状态 Issue 99，一行）、768 五个按钮 + 关卡触发 223（一行）、390 五个可见按钮 52×44 一行（随机/导出/发记录/发状态/导入），无横向溢出；填 3 格 + 5 格候选（`r1c5:1,2`、`r2c1:3,7`、`r3c2:4,9`、`r5c5:2,5,8`、`r9c9:1`，撤销掉 `r9c9:6`）→ 点「发状态 Issue」→ URL **4007 字符**（title `题目状态（求分析/提示）：Nx25 宗师 ③ · 27/81 · 2026-12-26`、labels `题目状态`、含 `**想请教**`、5 行候选、无时间轴、状态 JSON 格式 `web-issue-state@1`）；点「发记录 Issue」→ title `做题记录：…`、labels `做题记录`、含时间轴；`window.open=()=>null` 点发状态 → 回退弹窗 chips `类型 题目状态 / 题号 Nx25 / 进行中 · 27/81 / 候选 5 格 / 含状态 JSON / 链接 4007 字符`、链接存在、Esc 关闭；无 console errors。
+- **首版线上（发记录）**：2026-12-26 16:00 合并 `445b0e9`（PR #15）→ 首次 Deploy run `51918596393` 在 `npm test` 失败（`issue.test` 硬编码本地 15:55，CI 为 UTC；修复 `3c11c76` 改为对比本地 getter/真实偏移，TZ=UTC/Asia/Shanghai/America/Los_Angeles 均过）→ 重跑 run `51918698411` **success**（gh-pages `c12e973c`）→ 线上 <https://penglingwei.github.io/sudoku-board-dsh/> 实测（cache-busted）：1024/768/390 顶栏 44/44/94、可见按钮 5/4/4 个（390 短标签 `随机/导出/发 Issue/导入` 66×44 一行），无横向溢出、页高 768/1238/1054 与 Before 一致；填 `r1c1=6,r1c2=1,r1c3=2` + 候选 `r1c5:1,2` + 撤销 → 点「发 Issue」→ 打开 `https://github.com/penglingwei/sudoku-board-dsh/issues/new?...` **4860 字符**（title `做题记录：Nx25 宗师 ③ · 27/81 · 2026-12-26`、labels `做题记录`、6 步、含回放 JSON、页面行=线上 URL）；`window.open=()=>null` → 回退弹窗（chips 正确、链接存在）、Esc 关闭；无 console errors。线上生成 URL 无登录 GET → **302 到登录页**（URL 被 GitHub 接受，非 500/414）。用**同一份线上正文**经 `gh` 以 `penglingwei` 建真实 issue **#16** → 截图 `artifacts/issue/issue-rendered-on-github.png`（表格/盘面代码块/时间轴/回放 `<details>`/标签「做题记录」渲染正常，`issue-body-live.md` 为原文）→ 验证后已删除（`gh issue view 16` → 不存在）。真实登录态下点 Submit 未自动化（需用户 GitHub 会话）。
+- **线上（发状态）**：__LIVE__
+- **Before/After 证据**（`artifacts/issue/`）：
+  - 首版：`header-before-after.png`（无「发 Issue」→ 单「发 Issue」）、`before-*.png`/`after-*.png`、`after-issue-fallback-1024x768.png`、`issue-rendered-on-github.png`（真实 issue 渲染，验证后已删除）、`issue-body-live.md`、`live-after-*.png`、`live-fallback-1024x768.png`。
+  - 本版（发记录/发状态）：`state-header-before-after.png`（1024/768/390 顶栏 Before=单「发 Issue」（main `31e3cb7`） vs After=「发记录 Issue」+「发状态 Issue」）、`state-before-*.png` / `state-after-*.png`（整页）、`state-after-fallback-1024x768.png`（发状态被拦截回退弹窗 + 已填 3 格/5 格候选背景）、`state-issue-rendered-on-github.png`（线上生成的状态 issue 在真实 GitHub 渲染，验证后已删除）、`state-issue-body-live.md`、`live-state-after-*.png`、`live-state-fallback-1024x768.png`。
 
 ### 已知限制 / 注意
 
@@ -137,7 +154,8 @@
 - **登录态**：需要浏览器已登录 GitHub 且对目标仓库有写权限；从主屏独立窗口（standalone）打开时跳转 GitHub 可能未带 Safari 登录态——建议在 Safari 标签页打开本页再发（或先在 Safari 登录 GitHub）。未在真实登录态下自动化点 Submit（需用户会话）；已验证 URL 参数/长度、未登录重定向、同正文真实 issue 的渲染。
 - **内容在 URL 里**：点击时才跳 GitHub，内容只随 URL 发给 GitHub（无后端、无统计）；记录长时正文会精简（见降级），完整数据用剪贴板回放 JSON 或「导出盘面」。
 - **无后端 → 无法编辑/更新已有 issue**：每次发都是新 issue；重复点击会产生多条记录。
-- 回放 JSON 是精简格式（`web-issue@1`），不是完整 DSH snapshot；DSH 侧要完整 snapshot 请用「导出盘面」。
+- 回放 JSON / 状态 JSON 是精简格式（`web-issue@1` / `web-issue-state@1`），不是完整 DSH snapshot；DSH 侧要完整 snapshot 请用「导出盘面」。
+- 题目状态 issue 的「想请教」是默认一句（优先简单技巧/漏看的技巧、不要直接给完整答案）；可在 GitHub 提交前改成具体问题（如「卡在哪一步」「想练什么技巧」）。
 
 ## 内置 30 题
 
