@@ -915,21 +915,62 @@ async function runEditFlow(cdp, { expected, editCell }) {
       multi.shift = selInfo();
       await press('Escape');
       multi.afterEscape = selInfo();
-      // Mouse long press on r4c6 → multi mode; the trailing click must be suppressed.
-      const lpCell = f.querySelector('[data-cell="r4c6"]');
-      if (lpCell) {
-        const b = lpCell.getBoundingClientRect();
-        const x = b.left + b.width / 2, y = b.top + b.height / 2;
-        lpCell.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 61, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
-        await sleep(640);
-        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 61, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
+      // Pointer gesture helper (Phase 0): pointerdown on a cell, optional hold, pointermove
+      // over cells, pointerup, then the trailing click the browser emits on the release cell.
+      const pressPointer = async (startCell, pid, pointerType, holdMs, moves, releaseCell) => {
+        const el = f.querySelector('[data-cell="' + startCell + '"]');
+        if (!el) return false;
+        const b = el.getBoundingClientRect();
+        const pt = (name) => {
+          const e2 = f.querySelector('[data-cell="' + name + '"]');
+          if (!e2) return null;
+          const r2 = e2.getBoundingClientRect();
+          return { x: r2.left + r2.width / 2, y: r2.top + r2.height / 2 };
+        };
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: pid, pointerType, isPrimary: true, button: 0, buttons: 1, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }));
+        if (holdMs) await sleep(holdMs);
+        for (const name of (moves || [])) {
+          const p2 = pt(name);
+          if (!p2) continue;
+          window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: pid, pointerType, isPrimary: true, buttons: 1, clientX: p2.x, clientY: p2.y }));
+          await sleep(70);
+        }
+        const p3 = pt(releaseCell || startCell) || { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: pid, pointerType, isPrimary: true, button: 0, buttons: 0, clientX: p3.x, clientY: p3.y }));
         await sleep(40);
-        lpCell.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-        await sleep(85);
-      }
-      multi.longPress = selInfo();
+        const re = f.querySelector('[data-cell="' + (releaseCell || startCell) + '"]');
+        if (re) { re.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); await sleep(75); }
+        return true;
+      };
+      // Phase 0: mouse long press (500ms) on a FILLED given r6c3=7 → one-shot selection only:
+      // 多选 button stays OFF, 高亮 stays 0, the trailing click is suppressed.
+      await pressPointer('r6c3', 61, 'mouse', 640);
+      multi.longPressFilled = selInfo();
+      multi.longPressFilledHl = (() => { const p = f.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]'); return p ? p.getAttribute('data-sb-option') : null })();
+      // A plain click afterwards ends the one-shot selection (back to a single cell).
       await clickCell('r4c7');
-      multi.afterAdd = selInfo();
+      multi.afterLongPressClick = selInfo();
+      await press('Escape');
+      // Phase 0: mouse long-press r4c6 then drag r4c7 → r4c8 = one-shot 3-cell PATH (not a
+      // rectangle); 多选 stays OFF, 高亮 stays 0; candidate 4 batches on all 3 and the
+      // selection survives candidate toggles (highlight-switch rule only clears 多选 ON).
+      await pressPointer('r4c6', 62, 'mouse', 640, ['r4c7', 'r4c8'], 'r4c8');
+      multi.longPressDrag = selInfo();
+      multi.longPressDragHl = (() => { const p = f.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]'); return p ? p.getAttribute('data-sb-option') : null })();
+      await press('4');
+      f = fig();
+      multi.dragCandidates = ['r4c6', 'r4c7', 'r4c8'].map((name) => Boolean(f.querySelector('[data-sb-candidate="' + name + ':4"]')));
+      await press('4');
+      f = fig();
+      multi.dragCandidatesOff = ['r4c6', 'r4c7', 'r4c8'].map((name) => !f.querySelector('[data-sb-candidate="' + name + ':4"]'));
+      multi.afterDragCandidates = selInfo();
+      await press('Escape');
+      // 多选 ON explicitly: plain clicks toggle membership; batch colour paints both; Escape exits.
+      const multiBtnM = f.querySelector('[data-sb-multi-toggle]');
+      if (multiBtnM) { multiBtnM.click(); await sleep(120); }
+      await clickCell('r4c6');
+      await clickCell('r4c7');
+      multi.toggleOn = selInfo();
       await clickCell('r4c7');
       multi.afterToggleOff = selInfo();
       await clickCell('r4c7');
@@ -2044,16 +2085,19 @@ async function runSidebarTest(cdp, { card, width }) {
       metaHasTag: (() => { const m = fig.querySelector('[data-sb-meta]'); return Boolean(m && /@MaEw#/.test(m.textContent)) })(),
       fit: fitInfo(),
     };
-    // Mobile/touch multi-select: long-press (touch hold 500ms) r4c6 enters multi
-    // mode (trailing click suppressed); tapping r4c7 adds it; candidate 4 toggles
-    // on both; Backspace clears both; outside touch KEEPS multi+selection (persistent state).
+    // Mobile/touch (Phase 0, 2026-12-26): long-press (touch hold 500ms) r4c6 = ONE-SHOT
+    // selection (多选 stays OFF, trailing tap suppressed); long-press + drag r4c6→r4c7
+    // paints a 2-cell path; candidate 4 toggles on both; Backspace clears both; touching
+    // outside KEEPS the 2-cell one-shot selection (persistent selection, 多选 still OFF).
     const selSnap = () => {
       const el = fig.querySelector('[data-sb-selected]');
+      const mb = fig.querySelector('[data-sb-multi-toggle]');
       return {
         cells: Array.from(fig.querySelectorAll('[data-sb-selection]')).map((e) => e.getAttribute('data-sb-selection-cell')).filter(Boolean),
         count: fig.querySelectorAll('[data-sb-selection]').length,
         text: el ? el.textContent : null,
         multi: el ? el.getAttribute('data-sb-multi-selection') : null,
+        multiPressed: mb ? mb.getAttribute('aria-pressed') : null,
         figureMulti: fig.getAttribute('data-sb-multi-selection'),
       };
     };
@@ -2064,27 +2108,27 @@ async function runSidebarTest(cdp, { card, width }) {
       await sleep(95);
       return true;
     };
+    const ptOf = (name) => { const c = fig.querySelector('[data-cell="' + name + '"]'); const b = c.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
+    const touchDown = (name, pid) => { const p = ptOf(name); fig.querySelector('[data-cell="' + name + '"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: p.x, clientY: p.y })); };
+    const touchMove = (name, pid) => { const p = ptOf(name); window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, buttons: 1, clientX: p.x, clientY: p.y })); };
+    const touchUp = (name, pid) => { const p = ptOf(name); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: pid, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0, clientX: p.x, clientY: p.y })); };
     await pressKey('w');
     const touchSelection = { long: null, added: null, candidates: null, cleared: null, afterOutside: null };
-    const touchLp = fig.querySelector('[data-cell="r4c6"]');
-    if (touchLp) {
-      const b = touchLp.getBoundingClientRect();
-      const x = b.left + b.width / 2, y = b.top + b.height / 2;
-      touchLp.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
-      await sleep(640);
-      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
-      await sleep(40);
-      touchLp.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-      await sleep(95);
-      touchSelection.long = selSnap();
-    }
-    await tapCell('r4c7');
+    // 1) long-press only (no move) on r4c6 → one-shot single, 多选 OFF, trailing tap suppressed
+    touchDown('r4c6', 77); await sleep(640); touchUp('r4c6', 77); await sleep(40);
+    { const c = fig.querySelector('[data-cell="r4c6"]'); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+    await sleep(95);
+    touchSelection.long = selSnap();
+    // 2) long-press r4c6 + drag to r4c7 → 2-cell painted path, 多选 still OFF
+    touchDown('r4c6', 78); await sleep(640); touchMove('r4c7', 78); await sleep(80); touchUp('r4c7', 78); await sleep(40);
+    { const c = fig.querySelector('[data-cell="r4c7"]'); c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+    await sleep(95);
     touchSelection.added = selSnap();
     await pressKey('4');
     touchSelection.candidates = ['r4c6', 'r4c7'].map((name) => Boolean(fig.querySelector('[data-sb-candidate="' + name + ':4"]')));
     await pressKey('Backspace');
     touchSelection.cleared = ['r4c6', 'r4c7'].map((name) => !fig.querySelector('[data-sb-candidate="' + name + ':4"]'));
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 78, pointerType: 'touch', button: 0 }));
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 79, pointerType: 'touch', button: 0 }));
     await sleep(110);
     touchSelection.afterOutside = selSnap();
     // pin disabled even when the sidebar pane scrolls past the board
@@ -3365,7 +3409,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, twoFinal.activeTab === 'two' && twoFinal.boxes.length === 0 && twoFinal.glyphs.length === 0 && twoFinal.biPressed === 'false' && twoFinal.clearPresent === false && JSON.stringify(twoFinal.presets.map((p) => [p.id, p.start, p.pressed, p.hidden])) === JSON.stringify([['navy-yellow', '', 'false', 'false'], ['pine-pink', '', 'false', 'false'], ['plum-green', '', 'false', 'false'], ['red-sky', '', 'false', 'false']]) && twoFinal.options.length === 4 && /双色 · 夜航蓝\/亮黄：未设起点/.test(twoFinal.note || ''), 'cleanup: 双值 auto off (whites removed) + both nets cancelled via their start candidates; no boxes, no starts, no 清除 button in 双色, got ' + JSON.stringify({ presets: presetsOf(twoFinal), bi: twoFinal.biPressed, boxes: twoFinal.boxes.length, note: twoFinal.note }))
     add('classic 双色: 独立页签（T）— 4 个高对比预设颜色对（夜航蓝/亮黄、深松绿/亮粉、梅紫/嫩绿、中国红/晴空蓝），各配 1 个候选数起点；点颜色对「先选中」：点未选中的先选中它（已显示的保持显示、已隐藏的重新显示，不先隐藏），再点已选中且显示中的才隐藏并清掉选中（隐藏保留起点，再点恢复并选中；无清除按钮）；再点同候选取消该网；多网并存、网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；与高亮独立；候选色 K 的「清除」只清候选色，保留双色网与双值白框（并保持双值自动开启）', errs.length === 0, '4 preset pairs, no 清除; one net 2 boxes; two nets 4 boxes (navy/yellow + pine/pink); pair click selects first (clicking a shown but unselected pair selects it, keeps its net shown — then a second click on the selected shown pair hides it and clears selection, start kept; clicking a hidden pair re-shows + selects); cancel via same start; reactive stale start hides/returns; invalid start rejected; independent from 高亮 4; K 清除 disabled with only whites+nets, enabled with manual blue, removes only the manual colour, keeps both nets + 2 whites + auto-follow; hidden net reveals preserved whites', errs)
   }
-  // 多选: toggle on, tap two cells, batch paint both, then drag a rectangle and exit multi
+  // 多选: toggle on, tap two cells, batch paint both, then drag r1c1→r1c3 (paints r1c1+r1c3; no rectangle) and exit multi
   await pressKey('Escape'); await sleep2(100)
   await clickSel('[data-sb-multi-toggle]', 'figure'); await sleep2(120)
   const multiOn = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-multi-toggle]'); return { pressed: b ? b.getAttribute('aria-pressed') : null, label: b ? b.textContent : null } })()`)
@@ -3395,9 +3439,9 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, multiOn.pressed === 'true' && multiOn.label === '多选', '多选 toggle on, got ' + JSON.stringify(multiOn))
     classicAssert(errs, JSON.stringify(multiSel.cells) === JSON.stringify(['r2c1', 'r2c2']) && String(multiSel.count || '').includes('2 格'), 'tapping two cells in 多选 selects both, got ' + JSON.stringify(multiSel))
     classicAssert(errs, multiPaint.r2c1 === '#89d4ac' && multiPaint.r2c2 === '#89d4ac', '着色 swatch paints BOTH selected cells, got ' + JSON.stringify(multiPaint))
-    classicAssert(errs, JSON.stringify(dragSel.cells) === JSON.stringify(['r1c1', 'r1c2', 'r1c3']), 'drag r1c1→r1c3 selects the 3-cell rectangle, got ' + JSON.stringify(dragSel))
+    classicAssert(errs, JSON.stringify(dragSel.cells) === JSON.stringify(['r1c1', 'r1c3', 'r2c1', 'r2c2']), 'drag r1c1→r1c3 in 多选 paints r1c1 + r1c3 into the existing selection (path, no rectangle; r1c2 NOT selected), got ' + JSON.stringify(dragSel))
     classicAssert(errs, multiOff.pressed === 'false', 'clicking 多选 again turns multi off, got ' + JSON.stringify(multiOff))
-    add('classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 selects 3-cell rectangle → toggle off', errs.length === 0, 'selected 2; both #89d4ac; drag 3 cells; pressed false', errs)
+    add('classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 paints r1c1+r1c3 (path, not a rectangle; r1c2 skipped) → toggle off', errs.length === 0, 'selected 2; both #89d4ac; drag adds r1c1+r1c3 → 4 cells; pressed false', errs)
   }
   await pressKey('Escape'); await sleep2(120)
 
@@ -5715,14 +5759,16 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, JSON.stringify(ctrlFilled.cells) === JSON.stringify(['r1c1', 'r1c2']) && ctrlFilled.multiPressed === 'false' && ctrlFilled.figureMulti === 'false' && ctrlFilled.hlPressed === null && ctrlFilled.hlValues.length === 0 && ctrlFilled.hlRings === 0 && /已选 2 格/.test(ctrlFilled.selectedText || ''), 'Ctrl+click filled r1c1: adds it to selection but 多选 button stays OFF and 高亮 stays 0 (no switch); got ' + JSON.stringify(ctrlFilled))
     classicAssert(errs, JSON.stringify(ctrlTwo.cells) === JSON.stringify(['r1c1', 'r1c2', 'r5c5']) && ctrlTwo.multiPressed === 'false' && ctrlTwo.hlValues.length === 0, 'Ctrl+click another filled r5c5: still 多选 off / no highlight; got ' + JSON.stringify(ctrlTwo))
     classicAssert(errs, ctrlFour.cells.length === 4 && ctrlFour.multiPressed === 'false' && ctrlFour.hlValues.length === 0 && ctrlFour.selectedMulti === 'true' && ctrlFour.selectedText.includes('已选 4 格'), 'Ctrl+click 4 cells: boxes 4, selected span multi=true, but the 多选 button state is still OFF and no highlight; got ' + JSON.stringify(ctrlFour))
-    // Highlight switch via H + 4 (0 → 4) cancels the multi-select boxes even with 多选 off
+    // Highlight switch via H + 4 (0 → 4): Phase 0 keeps Ctrl pure-selection boxes (多选 off); only 多选 ON boxes cancel on a highlight switch
     await pressKey('h')
     await clickSel('[data-sb-option="highlight:4"]', 'figure')
     await sleep2(220)
     const hlClearedCtrl = await probe()
-    classicAssert(errs, hlClearedCtrl.cells.length === 0 && hlClearedCtrl.hlPressed === 'highlight:4' && hlClearedCtrl.multiPressed === 'false' && hlClearedCtrl.toolbar === 1, 'H+4 switches highlight 0→4 → Ctrl multi-select boxes cancel (0 cells); 多选 stays off; highlight 4 active; got ' + JSON.stringify(hlClearedCtrl))
-    // Turn 多选 ON explicitly, select 3 empty cells, then click a filled given normally:
-    // highlight 4→5 switch cancels the multi boxes; the 多选 button itself stays ON.
+    classicAssert(errs, JSON.stringify(hlClearedCtrl.cells) === JSON.stringify(['r1c1', 'r1c2', 'r1c3', 'r5c5']) && hlClearedCtrl.hlPressed === 'highlight:4' && hlClearedCtrl.multiPressed === 'false' && hlClearedCtrl.toolbar === 1, 'H+4 switches highlight 0→4 → Ctrl pure selection (多选 OFF) is PRESERVED (4 cells, Phase 0 rule: only 多选 ON boxes cancel on highlight switch); 多选 stays off; highlight 4 active; got ' + JSON.stringify(hlClearedCtrl))
+    // Clear the preserved Ctrl selection, then turn 多选 ON explicitly, select 3 empty
+    // cells, and click a filled given normally: highlight 4→5 switch cancels the multi
+    // boxes; the 多选 button itself stays ON.
+    await pressKey('Escape'); await sleep2(120)
     await clickSel('[data-sb-multi-toggle]', 'figure')
     await clickCell('r1c2'); await clickCell('r1c3'); await clickCell('r1c4')
     const multi3 = await probe()
@@ -5750,7 +5796,92 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(240)
     const filledSwitch = await probe()
     classicAssert(errs, filledSwitch.r2c1 === '9' && filledSwitch.cells.length === 0 && filledSwitch.multiPressed === 'true' && JSON.stringify(filledSwitch.hlValues) === JSON.stringify(['r2c1']), 'fill r2c1=9 switches highlight 4→9 → multi boxes cancel (0 cells); 多选 stays on; highlight 9 on r2c1; got ' + JSON.stringify(filledSwitch))
-    add('classic Ctrl 多选纯选择 + 高亮切换取消多选框: 电脑端 Ctrl+click 只切换选中成员——多选按钮 off 保持 off / on 保持 on，且点已填格不切换高亮数字；任何方式切换高亮数（H 按钮、点已填格、填数）→ 多选/≥2 格选区立即取消（多选按钮持久状态本身不变）；普通单格/空选不受影响', errs.length === 0, 'Ctrl on filled givens while 多选 off: 4 boxes, multiPressed false, highlight 0; H+4 → 0 boxes, highlight 4; 多选 on + 3 boxes + click filled 5 → 0 boxes, mode on, highlight 5; 2 boxes + H+4 → 0 boxes, mode on, highlight 4; Ctrl fills r2c2 with 多选 on → 2 boxes, highlight 4; fill r2c1=9 switches 4→9 → 0 boxes, mode on, highlight r2c1', errs)
+    add('classic Ctrl 多选纯选择 + 高亮切换规则（Phase 0）: 电脑端 Ctrl+click 只切换选中成员——多选按钮 off 保持 off / on 保持 on，且点已填格不切换高亮数字；高亮切换只取消「多选 ON」的框（H 按钮、点已填格、填数），多选按钮持久状态本身不变；Ctrl/Shift 纯选择（多选 off）的选区跨 H/XY/填数保留', errs.length === 0, 'Ctrl on filled givens while 多选 off: 4 boxes, multiPressed false, highlight 0; H+4 → 4 boxes KEPT, highlight 4; 多选 on + 3 boxes + click filled 5 → 0 boxes, mode on, highlight 5; 2 boxes + H+4 → 0 boxes, mode on, highlight 4; Ctrl fills r2c2 with 多选 on → 2 boxes, highlight 4; fill r2c1=9 switches 4→9 → 0 boxes, mode on, highlight r2c1', errs)
+  }
+
+  // ---- Phase 0 touch / stylus (2026-12-26): one-shot long-press/paint selection, pen
+  // press-select, multi-touch/palm guard, 多选 ON drag paints, one-shot selection survives
+  // fill while 多选 ON boxes still clear on highlight switch, Shift rectangle stays desktop.
+  {
+    const errs = []
+    const spec = { id: 'MfTouch', variant: 'classic', title: '触控/笔 Phase 0', givens: { r1c1: 5, r2c2: 3, r4c4: 2, r5c5: 7 } }
+    const text = JSON.stringify(spec)
+    const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
+    await sleep2(260)
+    const res = await evalAsync(cdp, `(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const fig = () => document.querySelector('.chat figure');
+      const st = () => { const f = fig(); const svg = f.querySelector('svg[data-sb-svg]'); const hp = f.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]'); const mb = f.querySelector('[data-sb-multi-toggle]'); const selEl = f.querySelector('[data-sb-selected]'); const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null }; return { cells: [...f.querySelectorAll('[data-sb-selection]')].map((e) => e.getAttribute('data-sb-selection-cell')).sort(), outline: svg.querySelectorAll('[data-sb-selection-outline]').length, peers: svg.querySelectorAll('[data-sb-peer]').length, multiPressed: mb ? mb.getAttribute('aria-pressed') : null, multiAttr: f.getAttribute('data-sb-multi-selection'), selMulti: selEl ? selEl.getAttribute('data-sb-multi-selection') : null, hl: hp ? hp.getAttribute('data-sb-option') : null, hlVals: [...svg.querySelectorAll('[data-sb-highlight="value"]')].map((e) => e.getAttribute('data-sb-highlight-cell')).sort(), text: selEl ? selEl.textContent : '', r3c1: val('r3c1'), r3c2: val('r3c2'), toolbar: f.querySelectorAll('[data-sb-toolbar]').length }; };
+      const pt = (cell) => { const el = fig().querySelector('[data-cell="' + cell + '"]'); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
+      const down = (cell, id, type, extra) => { const p = pt(cell); fig().querySelector('[data-cell="' + cell + '"]').dispatchEvent(new PointerEvent('pointerdown', Object.assign({ bubbles: true, cancelable: true, pointerId: id, pointerType: type, isPrimary: true, button: 0, buttons: 1, clientX: p.x, clientY: p.y }, extra || {}))); };
+      const move = (cell, id, type) => { const p = pt(cell); window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: id, pointerType: type, isPrimary: true, buttons: 1, clientX: p.x, clientY: p.y })); };
+      const up = (cell, id, type, extra) => { const p = pt(cell); window.dispatchEvent(new PointerEvent('pointerup', Object.assign({ bubbles: true, cancelable: true, pointerId: id, pointerType: type, isPrimary: true, button: 0, buttons: 0, clientX: p.x, clientY: p.y }, extra || {}))); };
+      const click = (cell) => { const el = fig().querySelector('[data-cell="' + cell + '"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); };
+      const key = (k) => { const code = /^[0-9]$/.test(k) ? 'Digit' + k : (k.length === 1 && /[a-z]/i.test(k) ? 'Key' + k.toUpperCase() : k); window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code, bubbles: true, cancelable: true })); };
+      const out = {};
+      out.events = [];
+      for (const evName of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'blur', 'focusout', 'focusin']) {
+        document.addEventListener(evName, (ev) => { try { out.events.push(evName + ':' + (ev.target && ev.target.getAttribute ? (ev.target.getAttribute('data-cell') || ev.target.tagName) : '?')) } catch (e) { /* ignore */ } }, true);
+      }
+      // 1) touch long-press a FILLED given r4c4=2 with 高亮 0 → one-shot [r4c4], 多选 OFF, 高亮 stays 0
+      down('r4c4', 501, 'touch'); await sleep(250); out.lpFilled250 = st(); await sleep(240); out.lpFilled490 = st(); await sleep(60); out.lpFilled550 = st(); await sleep(90); out.lpFilled = st(); out.activeAt640 = document.activeElement ? document.activeElement.tagName : null; out.errsAt640 = Array.isArray(window.__errors) ? window.__errors.slice() : []; up('r4c4', 501, 'touch'); await sleep(40); click('r4c4'); await sleep(120); out.lpFilledAfter = st();
+      // 2) touch long-press r3c1 + drag r3c2 → r3c3 → r3c4 = 4-cell PATH (not rectangle); no highlight switch
+      down('r3c1', 502, 'touch'); await sleep(640); move('r3c2', 502, 'touch'); await sleep(70); move('r3c3', 502, 'touch'); await sleep(70); move('r3c4', 502, 'touch'); await sleep(70); out.lpDrag = st(); up('r3c4', 502, 'touch'); await sleep(40); click('r3c4'); await sleep(120); out.lpDragAfter = st();
+      // 3) plain click r1c2 → single (one-shot ended)
+      click('r1c2'); await sleep(120); out.afterPlainClick = st();
+      // 4) pen: press on empty r3c3 selects IMMEDIATELY (while down); drag r3c4 → r3c5 paints; no highlight switch; trailing click suppressed
+      down('r3c3', 503, 'pen'); await sleep(90); out.penDown = st();
+      move('r3c4', 503, 'pen'); await sleep(70); move('r3c5', 503, 'pen'); await sleep(70); out.penDrag = st();
+      up('r3c5', 503, 'pen'); await sleep(40); click('r3c5'); await sleep(120); out.penDragAfter = st();
+      // 5) pen tap filled r4c4: press selects immediately; the tap's click still switches 高亮 to 2
+      down('r4c4', 504, 'pen'); await sleep(70); out.penTapDown = st();
+      up('r4c4', 504, 'pen'); await sleep(30); click('r4c4'); await sleep(140); out.penTapFilled = st();
+      // 6) two-finger hold: second finger cancels the pending long-press; no selection, 多选 OFF
+      key('Escape'); await sleep(120);
+      down('r3c1', 510, 'touch'); await sleep(80); down('r3c2', 511, 'touch'); await sleep(680); out.twoFinger = st();
+      up('r3c2', 511, 'touch'); await sleep(30); up('r3c1', 510, 'touch'); await sleep(40); click('r3c2'); await sleep(120); out.twoFingerAfter = st();
+      // 7) palm-sized touch (width/height 80) is ignored — no selection, release click dropped
+      down('r3c3', 520, 'touch', { width: 80, height: 80 }); await sleep(680); out.palm = st(); up('r3c3', 520, 'touch', { width: 80, height: 80 }); await sleep(40); click('r3c3'); await sleep(140); out.palmAfter = st();
+      // 8) 多选 ON + touch drag r3c1 → r3c2 → r3c4: paints 3 cells (r3c3 skipped), not a rectangle; 多选 stays ON
+      const mb = fig().querySelector('[data-sb-multi-toggle]'); if (mb) mb.click(); await sleep(130);
+      down('r3c1', 530, 'touch'); await sleep(40); move('r3c2', 530, 'touch'); await sleep(70); move('r3c4', 530, 'touch'); await sleep(70); out.multiDrag = st(); up('r3c4', 530, 'touch'); await sleep(40); click('r3c4'); await sleep(120); out.multiDragAfter = st();
+      key('Escape'); await sleep(120);
+      // 9) one-shot 2-cell selection + fill 9: highlight switches 0→9 but the selection SURVIVES (only 多选 ON boxes clear)
+      down('r3c1', 540, 'touch'); await sleep(640); move('r3c2', 540, 'touch'); await sleep(70); up('r3c2', 540, 'touch'); await sleep(40); click('r3c2'); await sleep(120);
+      key('q'); await sleep(110); key('9'); await sleep(220); out.oneShotFill = st();
+      // 10) Ctrl+click 4 cells (pure selection, 多选 OFF) + H+4 → selection is PRESERVED (Phase 0 rule)
+      key('Escape'); await sleep(100);
+      click('r1c2'); await sleep(80);
+      for (const c of ['r1c1', 'r5c5', 'r1c3']) { const el = fig().querySelector('[data-cell="' + c + '"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true })); await sleep(90); }
+      out.ctrl4 = st();
+      key('h'); await sleep(90); { const el = fig().querySelector('[data-sb-option="highlight:4"]'); if (el) el.click(); } await sleep(200); out.ctrlHl = st();
+      // 11) Shift+click rectangle stays a desktop shortcut (pure selection, 多选 OFF)
+      key('Escape'); await sleep(100);
+      click('r3c1'); await sleep(80);
+      { const el = fig().querySelector('[data-cell="r3c3"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, shiftKey: true })); } await sleep(120);
+      out.shiftRect = st();
+      return out;
+    })()`)
+    const r = res || {}
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+    classicAssert(errs, rendered && rendered.ok === true, 'phase0 touch: card rendered')
+    classicAssert(errs, r.lpFilled && eq(r.lpFilled.cells, ['r4c4']) && r.lpFilled.multiPressed === 'false' && r.lpFilled.selMulti === 'false' && r.lpFilled.hl === null && r.lpFilled.outline === 1 && r.lpFilled.peers === 20, 'phase0 touch: long-press filled r4c4 (高亮 0) → one-shot [r4c4], 多选 OFF, 高亮 stays 0 (old bug cleared the selection and lit 多选), outline+peer tint present; got ' + JSON.stringify(r.lpFilled) + ' timeline=' + JSON.stringify({ at250: r.lpFilled250, at490: r.lpFilled490, at550: r.lpFilled550, active: r.activeAt640, errs: r.errsAt640, events: (r.events || []).slice(0, 14) }))
+    classicAssert(errs, r.lpFilledAfter && eq(r.lpFilledAfter.cells, ['r4c4']) && r.lpFilledAfter.hl === null, 'phase0 touch: the trailing click after a long-press must be suppressed (highlight stays 0, selection kept); got ' + JSON.stringify(r.lpFilledAfter))
+    classicAssert(errs, r.lpDrag && eq(r.lpDrag.cells, ['r3c1', 'r3c2', 'r3c3', 'r3c4']) && r.lpDrag.multiPressed === 'false' && r.lpDrag.selMulti === 'true' && r.lpDrag.hl === null && /已选 4 格/.test(r.lpDrag.text || ''), 'phase0 touch: long-press r3c1 + drag r3c2→r3c3→r3c4 paints the 4-cell PATH (not a rectangle), 多选 OFF, 高亮 stays 0; got ' + JSON.stringify(r.lpDrag))
+    classicAssert(errs, r.lpDragAfter && eq(r.lpDragAfter.cells, ['r3c1', 'r3c2', 'r3c3', 'r3c4']) && r.lpDragAfter.multiPressed === 'false', 'phase0 touch: drag release keeps the one-shot selection and suppresses the trailing click; got ' + JSON.stringify(r.lpDragAfter))
+    classicAssert(errs, r.afterPlainClick && eq(r.afterPlainClick.cells, ['r1c2']) && r.afterPlainClick.multiPressed === 'false' && r.afterPlainClick.selMulti === 'false', 'phase0 touch: a plain click ends the one-shot selection (single r1c2); got ' + JSON.stringify(r.afterPlainClick))
+    classicAssert(errs, r.penDown && eq(r.penDown.cells, ['r3c3']) && r.penDown.multiPressed === 'false' && r.penDown.hl === null && r.penDown.outline === 1, 'phase0 pen: pressing r3c3 selects IMMEDIATELY on pointerdown (before lift), one-shot, 高亮 unchanged; got ' + JSON.stringify(r.penDown))
+    classicAssert(errs, r.penDrag && eq(r.penDrag.cells, ['r3c3', 'r3c4', 'r3c5']) && r.penDrag.multiPressed === 'false' && r.penDrag.selMulti === 'true' && r.penDrag.hl === null && /已选 3 格/.test(r.penDrag.text || ''), 'phase0 pen: dragging r3c3→r3c4→r3c5 paints a 3-cell one-shot path, 高亮 unchanged; got ' + JSON.stringify(r.penDrag))
+    classicAssert(errs, r.penDragAfter && eq(r.penDragAfter.cells, ['r3c3', 'r3c4', 'r3c5']) && r.penDragAfter.hl === null && r.penDragAfter.multiPressed === 'false', 'phase0 pen: pen drag release keeps the selection, suppresses the click (no highlight switch); got ' + JSON.stringify(r.penDragAfter))
+    classicAssert(errs, r.penTapDown && eq(r.penTapDown.cells, ['r4c4']) && r.penTapDown.hl === null && r.penTapFilled && eq(r.penTapFilled.cells, ['r4c4']) && r.penTapFilled.hl === 'highlight:2' && r.penTapFilled.multiPressed === 'false', 'phase0 pen: pen tap on filled r4c4 selects on press, then the tap click switches 高亮 to 2 (single selection kept); got down=' + JSON.stringify(r.penTapDown) + ' up=' + JSON.stringify(r.penTapFilled))
+    classicAssert(errs, r.twoFinger && r.twoFinger.cells.length === 0 && r.twoFinger.multiPressed === 'false' && r.twoFingerAfter && r.twoFingerAfter.cells.length === 0 && r.twoFingerAfter.multiPressed === 'false', 'phase0 touch: two-finger hold must NOT trigger a long-press/selection/多选 (second finger cancels; trailing clicks dropped); got ' + JSON.stringify(r.twoFinger) + ' / ' + JSON.stringify(r.twoFingerAfter))
+    classicAssert(errs, r.palm && r.palm.cells.length === 0 && r.palm.multiPressed === 'false' && r.palmAfter && r.palmAfter.cells.length === 0 && r.palmAfter.multiPressed === 'false', 'phase0 touch: a palm-sized contact (80px) is ignored and its release click dropped; got ' + JSON.stringify(r.palm) + ' / ' + JSON.stringify(r.palmAfter))
+    classicAssert(errs, r.multiDrag && eq(r.multiDrag.cells, ['r3c1', 'r3c2', 'r3c4']) && r.multiDrag.multiPressed === 'true' && r.multiDrag.multiAttr === 'true' && /已选 3 格/.test(r.multiDrag.text || ''), 'phase0 touch: 多选 ON + drag r3c1→r3c2→r3c4 paints 3 cells (r3c3 skipped; not a rectangle), 多选 stays ON; got ' + JSON.stringify(r.multiDrag))
+    classicAssert(errs, r.multiDragAfter && eq(r.multiDragAfter.cells, ['r3c1', 'r3c2', 'r3c4']) && r.multiDragAfter.multiPressed === 'true', 'phase0 touch: 多选 ON drag suppresses the trailing click (selection stays 3, 多选 stays ON); got ' + JSON.stringify(r.multiDragAfter))
+    classicAssert(errs, r.oneShotFill && r.oneShotFill.r3c1 === '9' && r.oneShotFill.r3c2 === '9' && eq(r.oneShotFill.cells, ['r3c1', 'r3c2']) && r.oneShotFill.multiPressed === 'false' && JSON.stringify(r.oneShotFill.hlVals) === JSON.stringify(['r3c1', 'r3c2']), 'phase0 touch: filling 9 on a 2-cell one-shot selection switches 高亮 0→9 (both 9s highlighted) and KEEPS the selection (only 多选 ON boxes clear on highlight switch); got ' + JSON.stringify(r.oneShotFill))
+    classicAssert(errs, r.ctrl4 && eq(r.ctrl4.cells, ['r1c1', 'r1c2', 'r1c3', 'r5c5']) && r.ctrl4.multiPressed === 'false' && r.ctrlHl && eq(r.ctrlHl.cells, ['r1c1', 'r1c2', 'r1c3', 'r5c5']) && r.ctrlHl.hl === 'highlight:4' && r.ctrlHl.multiPressed === 'false', 'phase0 touch: Ctrl pure selection (4 cells, 多选 OFF) is PRESERVED across H+4 highlight switch; got ' + JSON.stringify(r.ctrl4) + ' / ' + JSON.stringify(r.ctrlHl))
+    classicAssert(errs, r.shiftRect && eq(r.shiftRect.cells, ['r3c1', 'r3c2', 'r3c3']) && r.shiftRect.multiPressed === 'false' && r.shiftRect.selMulti === 'true' && /已选 3 格/.test(r.shiftRect.text || ''), 'phase0 touch: Shift+click rectangle r3c1→r3c3 remains a desktop pure-selection shortcut (多选 stays OFF); got ' + JSON.stringify(r.shiftRect))
+    add('phase0 触控/笔手势: 长按已填格=一次性选中（多选 OFF/高亮不变/尾随 click 抑制，旧 bug 已修）；长按拖动/笔按下拖动=逐格加选路径（非矩形）；笔按下即选；笔点已填格 click 仍切高亮；双指按住不触发长按；手掌大接触忽略且释放 click 被丢弃；多选 ON 拖动逐格加选；一次性选区填数后保留（高亮切换只清多选 ON 框）；Ctrl 纯选择跨 H+4 保留；Shift+点击矩形保留', errs.length === 0, 'lp filled [r4c4] 多选 OFF 高亮 0; lp drag 4-cell path; click→single; pen down immediate + drag 3-cell path; pen tap filled→highlight 2; two-finger hold→none; palm 80px→none; 多选 ON drag 3 cells; one-shot 2-cell fill 9 keeps selection; Ctrl 4 cells + H+4 keeps 4; Shift+click rect 3 cells', errs)
   }
 
   // ---- 重做 = 题目最初 on a snapshot-base classic card: base carries user values/

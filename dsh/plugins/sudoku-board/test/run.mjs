@@ -1479,4 +1479,69 @@ assert.deepEqual(parseCell('r7c2'), { r: 6, c: 1 })
 assert.deepEqual(parseCell('b7'), { r: 6, c: 1 })
 assert.equal(parseGrid('........./........./........./........./........./........./........./........./.........', 'x', '.').length, 81)
 
+
+// ---- Phase 0 touch/stylus helpers (2026-12-26) ---------------------------------
+{
+  const t = mod.__test
+  // paintSelectionAdd: union preserving order, append only new cells, drop invalid/dupes
+  assert.deepEqual(t.paintSelectionAdd(['r2c2'], ['r2c2', 'r2c3', 'r2c4', 'r3c4']), ['r2c2', 'r2c3', 'r2c4', 'r3c4'])
+  assert.deepEqual(t.paintSelectionAdd([], ['r1c1', 'r1c1', 'bad', 'r1c2']), ['r1c1', 'r1c2'])
+  assert.deepEqual(t.paintSelectionAdd(['r1c1', 'r1c2'], ['r1c2', 'r1c3', 'r1c1']), ['r1c1', 'r1c2', 'r1c3'], 'revisit / already-selected cells never duplicate or toggle off')
+  // isPalmTouch: only touch, only large contact ellipses (>56 CSS px); pen / unknown geometry never match
+  assert.equal(t.isPalmTouch('touch', 80, 60), true)
+  assert.equal(t.isPalmTouch('touch', 30, 30), false)
+  assert.equal(t.isPalmTouch('touch', 0, 0), false)
+  assert.equal(t.isPalmTouch('pen', 80, 80), false)
+  assert.equal(t.isPalmTouch('mouse', 80, 80), false)
+  assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX, t.PALM_CONTACT_MIN_PX), false)
+  assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX + 1, 10), true)
+  // gesturePointerDecision: pen direct paint; touch long-press + palm/pen/multi-touch ignore; 多选 ON paints for all
+  const g = t.gesturePointerDecision
+  assert.equal(g({ pointerType: 'pen', multiMode: false }), 'pen-paint')
+  assert.equal(g({ pointerType: 'pen', multiMode: true }), 'multi-paint')
+  assert.equal(g({ pointerType: 'touch', multiMode: false }), 'long-press')
+  assert.equal(g({ pointerType: 'touch', multiMode: true }), 'multi-paint')
+  assert.equal(g({ pointerType: 'mouse', multiMode: false }), 'long-press')
+  assert.equal(g({ pointerType: 'mouse', multiMode: true }), 'multi-paint')
+  assert.equal(g({ pointerType: 'touch', multiMode: false, palm: true }), 'ignore')
+  assert.equal(g({ pointerType: 'touch', multiMode: false, penActive: true }), 'ignore')
+  assert.equal(g({ pointerType: 'touch', multiMode: false, penRecent: true }), 'ignore')
+  assert.equal(g({ pointerType: 'touch', multiMode: false, activeTouchCount: 1 }), 'ignore', 'a second finger is ignored (multi-touch cancels the gesture)')
+  assert.equal(g({ pointerType: 'pen', multiMode: false, palm: true }), 'ignore', 'palm flag wins even if a caller passes it')
+  assert.equal(g({ pointerType: 'touch', multiMode: true, activeTouchCount: 1 }), 'ignore')
+  assert.equal(g({ pointerType: '', multiMode: false }), 'long-press', 'missing pointerType is treated as mouse')
+  // renderer: peer tint (row/col/box of the ACTIVE cell) + merged selection outline + per-cell selection rects
+  const classicModel = parseSpec(JSON.stringify({ id: 'MfPeer', variant: 'classic', title: 'peer test', givens: { r1c1: 5, r4c4: 2 } }))
+  // chaos: peers = row + column (+ same-colour group when fills exist); no 3×3 box
+  const chaosPeer = walk(renderBoardSvg(model, { selectedCells: ['r4c4'], onSelectCell: () => {} })).filter((n) => 'data-sb-peer' in n.props)
+  assert.equal(chaosPeer.length, 16, 'chaos r4c4 peers = row 8 + col 8 = 16 (no fixed 3×3 box)')
+  const peerSvg = renderBoardSvg(classicModel, { selectedCells: ['r4c4'], onSelectCell: () => {} })
+  const peerNodes = walk(peerSvg)
+  assert.equal(byKey(peerNodes, 'selection').length, 1, 'one per-cell selection rect')
+  assert.equal(peerNodes.filter((n) => 'data-sb-selection-outline' in n.props).length, 1, 'one merged outline path')
+  assert.equal(peerNodes.filter((n) => 'data-sb-peer' in n.props).length, 20, 'r4c4 peers = row 8 + col 8 + box 8 − overlaps 4 = 20')
+  assert.ok(!peerNodes.some((n) => n.props['data-sb-peer-cell'] === 'r4c4'), 'the active cell itself is never peer-tinted')
+  const out1 = peerNodes.find((n) => 'data-sb-selection-outline' in n.props)
+  assert.equal((out1.props.d.match(/M/g) || []).length, 4, 'single cell outline = 4 boundary runs')
+  const adjSvg = renderBoardSvg(classicModel, { selectedCells: ['r1c1', 'r1c2'], onSelectCell: () => {} })
+  const adjNodes = walk(adjSvg)
+  assert.equal(byKey(adjNodes, 'selection').length, 2)
+  assert.equal(adjNodes.filter((n) => 'data-sb-peer' in n.props).length, 19, 'r1c2 peers = row 7 + col 8 + box 7 − overlaps 3 = 19')
+  const adjOut = adjNodes.find((n) => 'data-sb-selection-outline' in n.props)
+  assert.equal((adjOut.props.d.match(/M/g) || []).length, 4, 'adjacent cells merge into ONE contour (4 runs, not 8)')
+  assert.ok(adjOut.props.d.includes('H') && adjOut.props.d.includes('V'))
+  const disSvg = renderBoardSvg(classicModel, { selectedCells: ['r1c1', 'r3c3'], onSelectCell: () => {} })
+  const disOut = walk(disSvg).find((n) => 'data-sb-selection-outline' in n.props)
+  assert.equal((disOut.props.d.match(/M/g) || []).length, 8, 'two disjoint cells = two contours (8 runs)')
+  const peerOut = walk(disSvg).filter((n) => 'data-sb-peer' in n.props)
+  assert.equal(peerOut.length, 19, 'active r3c3 peers = 19')
+  // no selection → no peer tint / outline
+  const emptySvg = renderBoardSvg(classicModel, { selectedCells: [], onSelectCell: () => {} })
+  assert.equal(walk(emptySvg).filter((n) => 'data-sb-peer' in n.props || 'data-sb-selection-outline' in n.props).length, 0)
+  // SVG is touch-action:none + callout/user-select off, with contextmenu prevented
+  assert.equal(peerSvg.props.style.touchAction, 'none')
+  assert.equal(peerSvg.props.style.WebkitTouchCallout, 'none')
+  assert.equal(typeof peerSvg.props.onContextMenu, 'function')
+}
+
 console.log('sudoku-board client: parse, editor (fill/candidate/color/border), snapshots (+live), 3 tag refs, toolbar/meta trees, sidebar tab registration, border geometry, error fallbacks OK')

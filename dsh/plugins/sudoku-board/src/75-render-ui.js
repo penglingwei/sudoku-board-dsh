@@ -553,7 +553,7 @@
       }
 
       const multiBtn = h('button', {
-        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动可框选一片；Escape 退出',
+        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动逐格加选（不再拉矩形）；Escape 退出',
         onClick: onMultiToggle,
         style: Object.assign({}, PILL, {
           height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',

@@ -336,6 +336,60 @@
       return null
     }
 
+    /**
+     * Paint-select union (Phase 0 touch/stylus): keep the current selection order and
+     * append cells the pointer passes over that are not selected yet. No rectangle, no
+     * toggling off on revisit — matches sudoku.coach long-press / multi drag painting.
+     */
+    function paintSelectionAdd(current, targets) {
+      const out = []
+      const seen = new Set()
+      const push = (cell) => {
+        if (typeof cell !== 'string' || cellIndexOf(cell) < 0 || seen.has(cell)) return
+        seen.add(cell)
+        out.push(cell)
+      }
+      ;(Array.isArray(current) ? current : []).forEach(push)
+      ;(Array.isArray(targets) ? targets : []).forEach(push)
+      return out
+    }
+
+    /**
+     * Palm-contact heuristic for touch pointers: a contact ellipse far larger than a
+     * finger tip (CSS px) is treated as a palm/cheek and ignored. Browsers that do not
+     * report geometry (width/height 0) never match; the threshold is a Phase 0 baseline
+     * and needs real-device calibration (see docs/touch-stylus-interaction.md).
+     */
+    const PALM_CONTACT_MIN_PX = 56
+    function isPalmTouch(pointerType, width, height) {
+      if (pointerType !== 'touch') return false
+      return Number(width) > PALM_CONTACT_MIN_PX || Number(height) > PALM_CONTACT_MIN_PX
+    }
+
+    /**
+     * Pure gesture decision for a cell pointerdown (Phase 0):
+     *  - 多选 ON (any pointer) → 'multi-paint': drag adds cells to the current selection;
+     *  - pen with 多选 OFF → 'pen-paint': select on press, drag paints a one-shot selection;
+     *  - touch with 多选 OFF → 'long-press': hold 500ms to start a one-shot selection and
+     *    paint on drag; a quick finger drag scrolls instead (manual scroll, board
+     *    touch-action:none so the browser never hijacks the gesture);
+     *  - mouse with 多选 OFF → 'long-press' (hold 500ms then paint; plain click selects).
+     * Touch is ignored while a pen is active/recent, when another touch is already down
+     * (multi-touch cancels the pending gesture) or for palm-sized contacts.
+     */
+    function gesturePointerDecision(input) {
+      const info = input || {}
+      const pointerType = info.pointerType === 'pen' || info.pointerType === 'touch' ? info.pointerType : 'mouse'
+      if (info.palm) return 'ignore'
+      if (pointerType === 'touch') {
+        if (info.penActive || info.penRecent) return 'ignore'
+        if (Number(info.activeTouchCount) > 0) return 'ignore'
+      }
+      if (info.multiMode) return 'multi-paint'
+      if (pointerType === 'pen') return 'pen-paint'
+      return 'long-press'
+    }
+
     function edgeKeyForCells(aIndex, bIndex) {
       const lo = Math.min(aIndex, bIndex)
       const hi = Math.max(aIndex, bIndex)

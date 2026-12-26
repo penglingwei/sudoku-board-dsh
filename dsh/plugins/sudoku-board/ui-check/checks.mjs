@@ -1772,9 +1772,10 @@ function checkInteraction(expected, snapshot, interaction) {
   if (reset.selectionCount !== 0) errors.push('reset: selection should clear after reset')
   if (reset.draftCleared !== true) errors.push('reset: localStorage draft should be cleared after reset')
 
-  // 7. multi-select: Ctrl/Cmd+click toggles; Shift+click selects a rectangle;
-  // mouse long press enters multi-select (trailing click suppressed); plain
-  // clicks then toggle; batch candidate/color actions apply to all selected;
+  // 7. multi-select (Phase 0, 2026-12-26): Ctrl/Cmd+click toggles; Shift+click selects a
+  // rectangle; mouse long press = ONE-SHOT selection (多选 stays OFF, 高亮 unchanged,
+  // trailing click suppressed); long-press drag paints cells (path, no rectangle);
+  // candidate toggles keep the selection; 多选 ON toggles membership + batch colour;
   // Escape clears.
   const multi = interaction.multi || {}
   const cellsOf = (snap) => (snap && Array.isArray(snap.cells) ? snap.cells.slice().sort() : [])
@@ -1785,18 +1786,28 @@ function checkInteraction(expected, snapshot, interaction) {
   if (multi.ctrl && (!String(multi.ctrl.text || '').includes('已选 3 格') || multi.ctrl.multi !== 'true' || multi.ctrl.countAttr !== '3')) errors.push('multi: Ctrl selection should show 已选 3 格 and data-sb-multi-selection=true, got ' + JSON.stringify({ text: multi.ctrl && multi.ctrl.text, multi: multi.ctrl && multi.ctrl.multi, count: multi.ctrl && multi.ctrl.countAttr }))
   if (multi.ctrlOptions !== 12) errors.push('multi: toolbar should keep the 12 candidate buttons during multi-select, got ' + String(multi.ctrlOptions))
   if (!Array.isArray(multi.candidates) || multi.candidates.some((v) => v !== true) || multi.candidateTagChanged !== true) errors.push('multi: pressing candidate 4 should toggle candidate 4 on ALL 3 selected cells and update the tag, got ' + JSON.stringify({ candidates: multi.candidates, tagChanged: multi.candidateTagChanged }))
-  if (!Array.isArray(multi.candidatesOff) || multi.candidatesOff.some((v) => v !== false) || multi.candidateTagRestored !== true) errors.push('multi: pressing 4 again should remove candidate 4 from all selected cells and restore the tag, got ' + JSON.stringify({ off: multi.candidatesOff, restored: multi.candidateTagRestored }))
+  if (!Array.isArray(multi.candidatesOff) || multi.candidatesOff.some((v) => v !== false) || multi.candidateTagRestored !== true) errors.push('multi: pressing 4 again should remove candidate 4 from all 3 selected cells and restore the tag, got ' + JSON.stringify({ off: multi.candidatesOff, restored: multi.candidateTagRestored }))
   if (!multi.shift || multi.shift.count !== 3 || !sameCells(multi.shift, ['r4c6', 'r4c7', 'r4c8']) || multi.shift.multi !== 'true') errors.push('multi: Shift+click from anchor r4c8 to r4c6 should select rectangle r4c6/r4c7/r4c8, got ' + JSON.stringify(multi.shift))
   if (multi.shift && multi.shift.multiPressed !== 'false') errors.push('multi: Shift+click rectangle is pure selection and must keep the 多选 button off (aria-pressed=false), got ' + JSON.stringify({ multiPressed: multi.shift.multiPressed }))
   if (!multi.afterEscape || multi.afterEscape.count !== 0 || multi.afterEscape.multi !== 'false') errors.push('multi: Escape should clear the selection and leave multi-select mode, got ' + JSON.stringify(multi.afterEscape))
-  if (!multi.longPress || multi.longPress.count !== 1 || !sameCells(multi.longPress, ['r4c6']) || multi.longPress.multi !== 'true') errors.push('multi: mouse long press (hold 500ms) on r4c6 should select it in multi mode and suppress the trailing click, got ' + JSON.stringify(multi.longPress))
-  if (!multi.afterAdd || multi.afterAdd.count !== 2 || !sameCells(multi.afterAdd, ['r4c6', 'r4c7']) || !String(multi.afterAdd.text || '').includes('已选 2 格')) errors.push('multi: plain click on r4c7 while multi-select is active should add it (2 cells, 已选 2 格), got ' + JSON.stringify(multi.afterAdd))
-  if (!multi.afterToggleOff || multi.afterToggleOff.count !== 1 || !sameCells(multi.afterToggleOff, ['r4c6'])) errors.push('multi: clicking selected r4c7 again should toggle it off, got ' + JSON.stringify(multi.afterToggleOff))
-  if (!multi.afterAddBack || multi.afterAddBack.count !== 2 || !sameCells(multi.afterAddBack, ['r4c6', 'r4c7'])) errors.push('multi: clicking r4c7 again should add it back, got ' + JSON.stringify(multi.afterAddBack))
+  // Phase 0: long press on a FILLED given is a one-shot selection (old bug: cleared the selection and turned 多选 on)
+  if (!multi.longPressFilled || multi.longPressFilled.count !== 1 || !sameCells(multi.longPressFilled, ['r6c3']) || multi.longPressFilled.multiPressed !== 'false' || multi.longPressFilled.multi !== 'false') errors.push('multi: mouse long press (500ms) on filled r6c3=7 must be a one-shot selection (1 cell, 多选 OFF, data-sb-multi-selection=false), got ' + JSON.stringify(multi.longPressFilled))
+  if (multi.longPressFilledHl !== null) errors.push('multi: long press on a filled cell must NOT switch 高亮 (it stays 0), got ' + JSON.stringify(multi.longPressFilledHl))
+  if (!multi.afterLongPressClick || multi.afterLongPressClick.count !== 1 || !sameCells(multi.afterLongPressClick, ['r4c7']) || multi.afterLongPressClick.multiPressed !== 'false') errors.push('multi: a plain click after a one-shot long-press selection resets to a single selection (r4c7, 多选 OFF), got ' + JSON.stringify(multi.afterLongPressClick))
+  // Phase 0: long-press drag paints a path (not a rectangle); 多选 stays OFF; 高亮 stays 0
+  if (!multi.longPressDrag || multi.longPressDrag.count !== 3 || !sameCells(multi.longPressDrag, ['r4c6', 'r4c7', 'r4c8']) || multi.longPressDrag.multiPressed !== 'false' || multi.longPressDrag.multi !== 'true' || !String(multi.longPressDrag.text || '').includes('已选 3 格')) errors.push('multi: mouse long-press drag r4c6→r4c7→r4c8 should paint a 3-cell one-shot selection (多选 OFF, 已选 3 格), got ' + JSON.stringify(multi.longPressDrag))
+  if (multi.longPressDragHl !== null) errors.push('multi: long-press drag must NOT switch 高亮 (it stays 0), got ' + JSON.stringify(multi.longPressDragHl))
+  if (!Array.isArray(multi.dragCandidates) || multi.dragCandidates.some((v) => v !== true)) errors.push('multi: pressing 4 should add candidate 4 to all 3 painted cells, got ' + JSON.stringify(multi.dragCandidates))
+  if (!Array.isArray(multi.dragCandidatesOff) || multi.dragCandidatesOff.some((v) => v !== true)) errors.push('multi: pressing 4 again should remove candidate 4 from all 3 painted cells, got ' + JSON.stringify(multi.dragCandidatesOff))
+  if (!multi.afterDragCandidates || multi.afterDragCandidates.count !== 3 || !sameCells(multi.afterDragCandidates, ['r4c6', 'r4c7', 'r4c8']) || multi.afterDragCandidates.multiPressed !== 'false') errors.push('multi: candidate toggles keep the one-shot selection (3 cells, 多选 still OFF), got ' + JSON.stringify(multi.afterDragCandidates))
+  // 多选 ON explicit: click toggles membership; batch colour; Escape exits
+  if (!multi.toggleOn || multi.toggleOn.count !== 2 || !sameCells(multi.toggleOn, ['r4c6', 'r4c7']) || multi.toggleOn.multiPressed !== 'true' || !String(multi.toggleOn.text || '').includes('已选 2 格')) errors.push('multi: 多选 ON + clicking r4c6/r4c7 adds both (2 cells, 已选 2 格, 多选 ON), got ' + JSON.stringify(multi.toggleOn))
+  if (!multi.afterToggleOff || multi.afterToggleOff.count !== 1 || !sameCells(multi.afterToggleOff, ['r4c6'])) errors.push('multi: clicking selected r4c7 again while 多选 ON toggles it off, got ' + JSON.stringify(multi.afterToggleOff))
+  if (!multi.afterAddBack || multi.afterAddBack.count !== 2 || !sameCells(multi.afterAddBack, ['r4c6', 'r4c7'])) errors.push('multi: clicking r4c7 again adds it back, got ' + JSON.stringify(multi.afterAddBack))
   if (!Array.isArray(multi.batchColors) || multi.batchColors.some((c) => !c) || multi.batchColors[0] !== multi.batchColors[1]) errors.push('multi: batch colour should paint the same colour on both selected cells, got ' + JSON.stringify(multi.batchColors))
   if (!multi.afterEscape2 || multi.afterEscape2.count !== 0 || multi.afterEscape2.multi !== 'false') errors.push('multi: Escape should clear the second multi-selection, got ' + JSON.stringify(multi.afterEscape2))
 
-  notes.push('focus/tap cell → toolbar below board; option buttons always shown (no 点盘面选一格/该格已有数字 hints); Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); 候选清空 deletes a 填数 digit and candidate digits convert fills; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag + '; multi-select: Ctrl+click toggle, Shift+click rectangle, mouse long-press multi mode with suppressed click, batch candidate/color on all selected, Escape clears')
+  notes.push('focus/tap cell → toolbar below board; option buttons always shown (no 点盘面选一格/该格已有数字 hints); Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); 候选清空 deletes a 填数 digit and candidate digits convert fills; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag + '; multi-select (Phase 0): Ctrl+click toggle, Shift+click rectangle, mouse long-press = one-shot selection (多选 stays OFF, 高亮 unchanged, trailing click suppressed), long-press drag paints a path, candidate toggles keep the selection, 多选 ON toggles + batch colour, Escape clears')
   return makeResult('edit', 'focus toolbar + edits + snapshot + reset', errors, notes.join('; '))
 }
 
@@ -2056,15 +2067,16 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
   checkFit('after outside click', ao.fit, width)
   if (sel.fit && ao.fit && sel.fit.drawn && ao.fit.drawn && (Math.abs(sel.fit.drawn.width - ao.fit.drawn.width) > 0.75 || Math.abs(sel.fit.drawn.height - ao.fit.drawn.height) > 0.75)) errors.push('after outside click: board size should stay unchanged')
   if (r.fit && ao.fit && r.fit.metaRect && ao.fit.metaRect && Math.abs(r.fit.metaRect.height - ao.fit.metaRect.height) > 0.75) errors.push('after outside click: topbar height should stay fixed with the feedback row')
-  // Touch long-press multi-select (mobile): hold 500ms on r4c6, tap r4c7, toggle
-  // candidate 4 on both, Backspace clears both, touching outside clears selection.
+  // Touch long-press (Phase 0): one-shot selection (多选 stays OFF), long-press drag paints
+  // a 2-cell path, candidate 4 toggles on both, Backspace clears both, touching outside
+  // KEEPS the 2-cell selection while 多选 stays OFF.
   const ts = sidebar.touchSelection || {}
   const tsCells = (snap) => (snap && Array.isArray(snap.cells) ? snap.cells.slice().sort() : [])
-  if (!ts.long || ts.long.count !== 1 || JSON.stringify(tsCells(ts.long)) !== JSON.stringify(['r4c6']) || ts.long.multi !== 'true') errors.push('touch multi: long touch on r4c6 should select it in multi mode and suppress the trailing tap, got ' + JSON.stringify(ts.long))
-  if (!ts.added || ts.added.count !== 2 || JSON.stringify(tsCells(ts.added)) !== JSON.stringify(['r4c6', 'r4c7']) || !String(ts.added.text || '').includes('已选 2 格')) errors.push('touch multi: tapping r4c7 after long touch should add it (已选 2 格), got ' + JSON.stringify(ts.added))
+  if (!ts.long || ts.long.count !== 1 || JSON.stringify(tsCells(ts.long)) !== JSON.stringify(['r4c6']) || ts.long.multi !== 'false' || ts.long.multiPressed !== 'false') errors.push('touch multi: long touch on r4c6 should be a one-shot selection (1 cell, 多选 OFF, trailing tap suppressed), got ' + JSON.stringify(ts.long))
+  if (!ts.added || ts.added.count !== 2 || JSON.stringify(tsCells(ts.added)) !== JSON.stringify(['r4c6', 'r4c7']) || !String(ts.added.text || '').includes('已选 2 格') || ts.added.multiPressed !== 'false' || ts.added.multi !== 'true') errors.push('touch multi: long-press r4c6 then drag to r4c7 should paint a 2-cell path (已选 2 格, 多选 OFF), got ' + JSON.stringify(ts.added))
   if (!Array.isArray(ts.candidates) || ts.candidates.some((v) => v !== true)) errors.push('touch multi: pressing 4 should add candidate 4 to both selected cells, got ' + JSON.stringify(ts.candidates))
   if (!Array.isArray(ts.cleared) || ts.cleared.some((v) => v !== true)) errors.push('touch multi: Backspace should clear candidate 4 from both selected cells, got ' + JSON.stringify(ts.cleared))
-  if (!ts.afterOutside || ts.afterOutside.count !== 2 || ts.afterOutside.multi !== 'true' || JSON.stringify(tsCells(ts.afterOutside)) !== JSON.stringify(['r4c6', 'r4c7'])) errors.push('touch multi: 多选/selection are persistent state — touching outside must KEEP the 2-cell multi-selection and multi mode, got ' + JSON.stringify(ts.afterOutside))
+  if (!ts.afterOutside || ts.afterOutside.count !== 2 || ts.afterOutside.multi !== 'true' || ts.afterOutside.multiPressed !== 'false' || JSON.stringify(tsCells(ts.afterOutside)) !== JSON.stringify(['r4c6', 'r4c7'])) errors.push('touch multi: a 2-cell one-shot selection is persistent selection state — touching outside must KEEP the 2 cells with 多选 still OFF, got ' + JSON.stringify(ts.afterOutside))
   if (sidebar.pinAfterScroll !== 0) errors.push('pin: sidebar board must never pin; found ' + String(sidebar.pinAfterScroll) + ' overlay(s) after scrolling')
   const err = sidebar.errorFlow || {}
   if (err.errorShown !== true) errors.push('error state: failed current-card fetch should show [data-sb-sidebar="error"]')

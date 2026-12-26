@@ -291,6 +291,7 @@ window.__ModuleLoader__.load({
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
+      selectionActiveFill: 'rgba(11,79,189,.24)', peerFill: 'rgba(120,132,150,.11)',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#c7771b',
     }
     const DARK_THEME = {
@@ -298,6 +299,7 @@ window.__ModuleLoader__.load({
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
       accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
+      selectionActiveFill: 'rgba(134,193,255,.32)', peerFill: 'rgba(170,185,205,.12)',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
     const SOFT_DARK_BY_LIGHT = {}
@@ -3176,6 +3178,60 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    /**
+     * Paint-select union (Phase 0 touch/stylus): keep the current selection order and
+     * append cells the pointer passes over that are not selected yet. No rectangle, no
+     * toggling off on revisit — matches sudoku.coach long-press / multi drag painting.
+     */
+    function paintSelectionAdd(current, targets) {
+      const out = []
+      const seen = new Set()
+      const push = (cell) => {
+        if (typeof cell !== 'string' || cellIndexOf(cell) < 0 || seen.has(cell)) return
+        seen.add(cell)
+        out.push(cell)
+      }
+      ;(Array.isArray(current) ? current : []).forEach(push)
+      ;(Array.isArray(targets) ? targets : []).forEach(push)
+      return out
+    }
+
+    /**
+     * Palm-contact heuristic for touch pointers: a contact ellipse far larger than a
+     * finger tip (CSS px) is treated as a palm/cheek and ignored. Browsers that do not
+     * report geometry (width/height 0) never match; the threshold is a Phase 0 baseline
+     * and needs real-device calibration (see docs/touch-stylus-interaction.md).
+     */
+    const PALM_CONTACT_MIN_PX = 56
+    function isPalmTouch(pointerType, width, height) {
+      if (pointerType !== 'touch') return false
+      return Number(width) > PALM_CONTACT_MIN_PX || Number(height) > PALM_CONTACT_MIN_PX
+    }
+
+    /**
+     * Pure gesture decision for a cell pointerdown (Phase 0):
+     *  - 多选 ON (any pointer) → 'multi-paint': drag adds cells to the current selection;
+     *  - pen with 多选 OFF → 'pen-paint': select on press, drag paints a one-shot selection;
+     *  - touch with 多选 OFF → 'long-press': hold 500ms to start a one-shot selection and
+     *    paint on drag; a quick finger drag scrolls instead (manual scroll, board
+     *    touch-action:none so the browser never hijacks the gesture);
+     *  - mouse with 多选 OFF → 'long-press' (hold 500ms then paint; plain click selects).
+     * Touch is ignored while a pen is active/recent, when another touch is already down
+     * (multi-touch cancels the pending gesture) or for palm-sized contacts.
+     */
+    function gesturePointerDecision(input) {
+      const info = input || {}
+      const pointerType = info.pointerType === 'pen' || info.pointerType === 'touch' ? info.pointerType : 'mouse'
+      if (info.palm) return 'ignore'
+      if (pointerType === 'touch') {
+        if (info.penActive || info.penRecent) return 'ignore'
+        if (Number(info.activeTouchCount) > 0) return 'ignore'
+      }
+      if (info.multiMode) return 'multi-paint'
+      if (pointerType === 'pen') return 'pen-paint'
+      return 'long-press'
+    }
+
     function edgeKeyForCells(aIndex, bIndex) {
       const lo = Math.min(aIndex, bIndex)
       const hi = Math.max(aIndex, bIndex)
@@ -3923,6 +3979,49 @@ window.__ModuleLoader__.load({
         }))
       }
       return out
+    }
+
+    /**
+     * Merged selection outline (Phase 0): the outer boundary of the union of selected
+     * cells, drawn as one SVG path (inset 1.5px like the old per-cell rings). Contiguous
+     * selections get a single merged contour; disjoint selections get one contour each.
+     */
+    function selectionOutlinePath(selectedList, x0, y0) {
+      const idxSet = new Set()
+      ;(Array.isArray(selectedList) ? selectedList : []).forEach((cell) => { const i = cellIndexOf(cell); if (i >= 0) idxSet.add(i) })
+      if (!idxSet.size) return ''
+      const inset = 1.5
+      const has = (r, c) => r >= 0 && r < 9 && c >= 0 && c < 9 && idxSet.has(r * 9 + c)
+      const segs = []
+      for (let r = 0; r < 9; r += 1) {
+        let run = -1
+        for (let c = 0; c <= 9; c += 1) {
+          const edge = c < 9 && has(r, c) && !has(r - 1, c)
+          if (edge && run < 0) run = c
+          if (!edge && run >= 0) { segs.push('M' + (x0 + run * CELL + inset) + ' ' + (y0 + r * CELL + inset) + 'H' + (x0 + c * CELL - inset)); run = -1 }
+        }
+        run = -1
+        for (let c = 0; c <= 9; c += 1) {
+          const edge = c < 9 && has(r, c) && !has(r + 1, c)
+          if (edge && run < 0) run = c
+          if (!edge && run >= 0) { segs.push('M' + (x0 + run * CELL + inset) + ' ' + (y0 + (r + 1) * CELL - inset) + 'H' + (x0 + c * CELL - inset)); run = -1 }
+        }
+      }
+      for (let c = 0; c < 9; c += 1) {
+        let run = -1
+        for (let r = 0; r <= 9; r += 1) {
+          const edge = r < 9 && has(r, c) && !has(r, c - 1)
+          if (edge && run < 0) run = r
+          if (!edge && run >= 0) { segs.push('M' + (x0 + c * CELL + inset) + ' ' + (y0 + run * CELL + inset) + 'V' + (y0 + r * CELL - inset)); run = -1 }
+        }
+        run = -1
+        for (let r = 0; r <= 9; r += 1) {
+          const edge = r < 9 && has(r, c) && !has(r, c + 1)
+          if (edge && run < 0) run = r
+          if (!edge && run >= 0) { segs.push('M' + (x0 + (c + 1) * CELL - inset) + ' ' + (y0 + run * CELL + inset) + 'V' + (y0 + r * CELL - inset)); run = -1 }
+        }
+      }
+      return segs.join('')
     }
 
     function renderBoardSvg(model, options) {
@@ -4730,6 +4829,33 @@ window.__ModuleLoader__.load({
         return out
       })
       const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      // Peer tint (Phase 0): the active cell's row / column / box (classic) or row /
+      // column / same-colour group (chaos) get a soft neutral fill under the grid, so a
+      // tap immediately answers "which cells does this cell see?" (notebook-app feel).
+      const peerInfo = cacheGet('peerInfo', [model, selectedList], () => {
+        if (!selectedList.length) return []
+        const active = selectedList[selectedList.length - 1]
+        const idx = cellIndexOf(active)
+        if (idx < 0) return []
+        const ar = Math.floor(idx / 9), ac = idx % 9
+        const set = new Set()
+        for (let c = 0; c < 9; c += 1) set.add(cellKey(ar, c))
+        for (let r = 0; r < 9; r += 1) set.add(cellKey(r, ac))
+        if (model.variant === 'classic') {
+          const br = Math.floor(ar / 3) * 3, bc = Math.floor(ac / 3) * 3
+          for (let r = br; r < br + 3; r += 1) for (let c = bc; c < bc + 3; c += 1) set.add(cellKey(r, c))
+        } else if (Array.isArray(model.fills)) {
+          const label = model.fills[idx]
+          if (label) model.fills.forEach((l, i) => { if (l === label) set.add(cellKey(Math.floor(i / 9), i % 9)) })
+        }
+        selectedList.forEach((cell) => set.delete(cell))
+        return Array.from(set).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+      })
+      const peerTints = cacheGet('peerTints', [peerInfo, theme], () => peerInfo.map((cell) => {
+        const i = cellIndexOf(cell)
+        const r = Math.floor(i / 9), c = i % 9
+        return h('rect', { key: 'peer:' + cell, 'data-sb-peer': '', 'data-sb-peer-cell': cell, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: theme.peerFill, stroke: 'none', style: { pointerEvents: 'none' } })
+      }))
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {
@@ -4738,12 +4864,15 @@ window.__ModuleLoader__.load({
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? 'none' : theme.selectionFill, stroke: theme.accent, strokeWidth: 3.2 }))
+        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? theme.selectionActiveFill : theme.selectionFill, stroke: 'none' }))
       })
+        const outline = selectionOutlinePath(selectedList, x0, y0)
+        if (outline) out.push(h('path', { key: 'selOutline', 'data-sb-selection-outline': '', d: outline, fill: 'none', stroke: theme.accent, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { pointerEvents: 'none' } }))
         return out
       })
       const overlay = [
         ...assumeTints,
+        ...peerTints,
         ...highlightTints,
         ...baseLayer,
         ...alsBg,
@@ -4764,7 +4893,8 @@ window.__ModuleLoader__.load({
       return h('svg', {
         viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
         preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
-        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: opts.touchAction || 'manipulation' },
+        style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
+        onContextMenu: (event) => { try { event.preventDefault() } catch { /* ignore */ } },
       }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
 
@@ -5323,7 +5453,7 @@ window.__ModuleLoader__.load({
       }
 
       const multiBtn = h('button', {
-        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动可框选一片；Escape 退出',
+        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动逐格加选（不再拉矩形）；Escape 退出',
         onClick: onMultiToggle,
         style: Object.assign({}, PILL, {
           height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
@@ -6200,6 +6330,11 @@ window.__ModuleLoader__.load({
       const rootPointerRef = React.useRef(0)
       const longPressRef = React.useRef(null)
       const suppressCellClickRef = React.useRef(false)
+      const suppressClickTimerRef = React.useRef(null)
+      const ignoreClickUntilRef = React.useRef(0)
+      const gestureRef = React.useRef(null)
+      const activeTouchesRef = React.useRef(new Set())
+      const penStateRef = React.useRef({ active: false, lastUp: 0 })
       const pinPointerRef = React.useRef(0)
       if (!anchorInitRef.current && typeof window !== 'undefined') {
         anchorInitRef.current = true
@@ -6594,18 +6729,18 @@ window.__ModuleLoader__.load({
         setMultiMode(multi)
         return next
       }
-      // 高亮数切换 → 多选取消: whenever the highlighted digit actually changes — no
-      // matter how (H/XY buttons, no-selection digit key, clicking a filled cell
-      // normally, filling a digit, auto-highlight, 清除/0) — cancel the multi-select
-      // boxes: if 多选 mode is on or 2+ cells are selected, clear the selection. The
-      // persistent 多选 BUTTON state itself is not changed here (only its boxes cancel);
-      // a plain single-cell selection (多选 off, 1 cell) stays selected as before.
+      // 高亮数切换 → 多选取消 (Phase 0, 2026-12-26): the old rule cleared ANY 2+ box on a
+      // highlight switch. Now only the explicit 多选 mode's boxes are cancelled (多选 ON:
+      // H/XY, clicking a filled cell, filling a digit… clear the boxes while the 多选
+      // button itself stays ON, exactly as before). One-shot / Ctrl / Shift pure
+      // selections are NOT cleared by a highlight switch, so batch fills and H/XY keep
+      // the selected cells (the user asked for selection to survive actions).
       const lastHighlightValueRef = React.useRef(highlightDigit)
       React.useEffect(() => {
         const prev = lastHighlightValueRef.current
         lastHighlightValueRef.current = highlightDigit
         if (prev === highlightDigit) return
-        if (multiModeRef.current || selectedCellsRef.current.length > 1) clearSelection({ keepMulti: true })
+        if (multiModeRef.current) clearSelection({ keepMulti: true })
       }, [highlightDigit])
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
@@ -6691,12 +6826,10 @@ window.__ModuleLoader__.load({
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
         if (resetTimer.current) clearTimeout(resetTimer.current)
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
-        if (dragSelectRef.current) {
-          window.removeEventListener('pointermove', dragSelectRef.current.onMove, true)
-          window.removeEventListener('pointerup', dragSelectRef.current.onUp, true)
-          window.removeEventListener('pointercancel', dragSelectRef.current.onCancel, true)
-          dragSelectRef.current = null
-        }
+        if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
+        if (gestureRef.current && typeof gestureRef.current.cancel === 'function') { try { gestureRef.current.cancel() } catch { /* ignore */ } }
+        gestureRef.current = null
+        activeTouchesRef.current.clear()
         if (endDragRef.current) endDragRef.current()
       }, [])
 
@@ -6984,7 +7117,13 @@ window.__ModuleLoader__.load({
       // Shift+click selects the anchor→clicked rectangle; while multi-select is
       // active (long press / Ctrl / Shift) plain clicks toggle membership.
       const selectCell = (cell, event) => {
-        if (suppressCellClickRef.current) { suppressCellClickRef.current = false; return }
+        if (suppressCellClickRef.current) {
+          suppressCellClickRef.current = false
+          if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
+          return
+        }
+        // Ignored palm / extra-finger touches never select: their trailing click is dropped.
+        if (Date.now() < ignoreClickUntilRef.current) return
         if (pin && Date.now() - suppressClickRef.current < 320) return
         if (cellIndexOf(cell) < 0) return
         if (alsBuildActive) { handleAlsBuildCell(cell); return }
@@ -7046,27 +7185,134 @@ window.__ModuleLoader__.load({
         if (mode === 'link' && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
       }
 
-      // Drag-rectangle multi-select while 多选 is on (mouse or touch; the SVG
-      // switches to touch-action:none in that mode so a drag selects cells
-      // instead of scrolling the page). A plain tap still toggles one cell via
-      // the trailing click; a drag suppresses that click.
-      const dragSelectRef = React.useRef(null)
+      // ---- Phase 0 touch/stylus selection gestures (2026-12-26) -------------------
+      // One-shot multi-select: a pen press/drag or a 500ms long-press (touch/mouse)
+      // starts a FRESH selection without touching 多选 mode and without switching 高亮;
+      // dragging paints every cell under the pointer (paintSelectionAdd — no rectangle).
+      // 多选 ON drags paint-add into the existing selection (multi stays ON). Desktop
+      // Shift+click remains the rectangle shortcut. Touch: hold 500ms then paint; a
+      // quick finger drag scrolls the page via manual scroll (the board is
+      // touch-action:none so the browser cannot hijack the long-press gesture). Palm /
+      // extra fingers are ignored; a pen always wins over touch.
+      const suppressAutoHighlightFor = (cells) => {
+        const last = cells && cells.length ? cells[cells.length - 1] : ''
+        const entry = last ? displayModel.values.get(last) : null
+        autoHlSigRef.current = (last || '') + ':' + String(entry ? Number(entry.digit) : 0)
+      }
+      const selectOneShot = (cell, opts) => {
+        const keepExisting = Boolean(opts && opts.keepExisting)
+        const cur = keepExisting ? selectedCellsRef.current.slice() : []
+        const next = cur.indexOf(cell) >= 0 ? cur : cur.concat([cell])
+        suppressAutoHighlightFor(next)
+        setSelectionState(next, { anchor: (opts && opts.anchor) || cell, multi: false })
+        setFocused(true)
+        setResetArmed(false)
+        focusRoot()
+        if (pin) { setPinEditing(true); clearPinFeedback() }
+      }
+      const paintSelectTo = (startCell, target, multiOn) => {
+        if (!target) return
+        const cur = selectedCellsRef.current.slice()
+        const next = paintSelectionAdd(cur, [startCell, target])
+        if (next.length === cur.length && next.every((c, i) => c === cur[i])) return
+        suppressAutoHighlightFor(next)
+        setSelectionState(next, { anchor: startCell || next[0] || null, multi: Boolean(multiOn) })
+        setFocused(true)
+        setResetArmed(false)
+        focusRoot()
+        if (pin) { setPinEditing(true); clearPinFeedback() }
+      }
+      // One shared suppression window: a newer call replaces the old timer so a timer
+      // armed at long-press fire can never clear a flag re-armed at pointerup (the
+      // trailing click always lands right after pointerup, however long the drag was).
+      const suppressTrailingClick = (ms) => {
+        suppressCellClickRef.current = true
+        if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
+        try {
+          suppressClickTimerRef.current = setTimeout(() => { suppressCellClickRef.current = false; suppressClickTimerRef.current = null }, ms || 420)
+        } catch { /* ignore */ }
+      }
+      const ignoreClicksFor = (ms) => { ignoreClickUntilRef.current = Date.now() + (ms || 520) }
+      const cancelActiveGesture = () => {
+        const g = gestureRef.current
+        if (g && typeof g.cancel === 'function') { try { g.cancel() } catch { /* ignore */ } }
+      }
+      // Manual scroll for a quick finger drag on the board: scroll the nearest scrollable
+      // ancestor (DSH chat/sidebar) or the page. Board touch-action:none keeps the browser
+      // from scrolling natively (which would cancel a long-press paint mid-gesture).
+      const scrollTargetFor = (node) => {
+        try {
+          let el = node
+          while (el && el !== document.body && el !== document.documentElement) {
+            const style = window.getComputedStyle(el)
+            const oy = style.overflowY
+            if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 4) return el
+            el = el.parentElement
+          }
+        } catch { /* ignore */ }
+        return null
+      }
 
-      // Long press (mouse hold or touch, 500ms, ≤6px) enters multi-select and
-      // adds this cell; only the click trailing this press is suppressed.
       const handleCellPointerDown = (cell, event) => {
         if (!event || (typeof event.button === 'number' && event.button !== 0)) return
+        if (alsBuildActive) { suppressCellClickRef.current = false; return }
+        const ptype = event.pointerType === 'pen' ? 'pen' : (event.pointerType === 'touch' ? 'touch' : 'mouse')
+        const pid = event.pointerId
+        const sx = Number(event.clientX) || 0
+        const sy = Number(event.clientY) || 0
+        const same = (ev) => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid
+        const palm = ptype === 'touch' && isPalmTouch('touch', event.width, event.height)
+        const pen = penStateRef.current
+        const activeTouches = activeTouchesRef.current
+        const multiOn = multiModeRef.current
+        const decision = gesturePointerDecision({
+          pointerType: ptype,
+          palm,
+          multiMode: multiOn,
+          penActive: Boolean(pen.active),
+          penRecent: Date.now() - (pen.lastUp || 0) < 450,
+          activeTouchCount: ptype === 'touch' ? activeTouches.size : 0,
+        })
+        if (decision === 'ignore') {
+          // Palm / second finger / touch right after a pen: cancel any pending gesture and
+          // drop the clicks these ignored pointers will emit.
+          if (ptype === 'touch') {
+            cancelActiveGesture()
+            // Hold the click barrier until the ignored pointer lifts (+ a grace window):
+            // a palm resting on the board for >1s must not select on release.
+            ignoreClicksFor(1600)
+            suppressTrailingClick(1600)
+            activeTouches.add(pid)
+            const drop = (ev) => {
+              if (!same(ev)) return
+              activeTouches.delete(pid)
+              ignoreClicksFor(520)
+              suppressTrailingClick(520)
+              window.removeEventListener('pointerup', drop, true)
+              window.removeEventListener('pointercancel', drop, true)
+            }
+            window.addEventListener('pointerup', drop, true)
+            window.addEventListener('pointercancel', drop, true)
+            try { setTimeout(() => activeTouches.delete(pid), 1600) } catch { /* ignore */ }
+          } else {
+            ignoreClicksFor(1600)
+          }
+          suppressCellClickRef.current = false
+          return
+        }
+        // A newly accepted pointer cancels whatever gesture is still active (pen wins).
+        cancelActiveGesture()
         suppressCellClickRef.current = false
-        // ALS builder uses plain cell clicks to add/remove cells in the active group; skip
-        // multi-select drag / long-press machinery (the trailing click reaches selectCell).
-        if (alsBuildActive) return
-        if (multiModeRef.current && !pin) {
-          const pid = event.pointerId
-          const sx = Number(event.clientX) || 0
-          const sy = Number(event.clientY) || 0
+        ignoreClickUntilRef.current = 0
+        if (ptype === 'touch') activeTouches.add(pid)
+        if (ptype === 'pen') penStateRef.current = { active: true, lastUp: pen.lastUp || 0 }
+        const cleanupTouch = () => { if (ptype === 'touch') activeTouches.delete(pid) }
+        const finishPen = () => { if (ptype === 'pen') penStateRef.current = { active: false, lastUp: Date.now() } }
+
+        // --- 多选 ON (any pointer): drag paints cells into the current selection ------
+        if (decision === 'multi-paint') {
           let moved = false
-          let lastCell = cell
-          const same = (ev) => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid
+          let lastCell = null
           const onMove = (ev) => {
             if (!same(ev)) return
             const dx = (Number(ev.clientX) || 0) - sx
@@ -7077,65 +7323,142 @@ window.__ModuleLoader__.load({
             const target = cellFromPoint(ev.clientX, ev.clientY)
             if (target && target !== lastCell) {
               lastCell = target
-              const range = rangeCells(cell, target)
-              setSelectionState(range, { anchor: cell, multi: true })
-              setFocused(true)
-              setResetArmed(false)
-              focusRoot()
+              paintSelectTo(cell, target, true)
             }
           }
           const finish = (ev) => {
             window.removeEventListener('pointermove', onMove, true)
             window.removeEventListener('pointerup', onUp, true)
             window.removeEventListener('pointercancel', onCancel, true)
-            dragSelectRef.current = null
+            if (gestureRef.current && gestureRef.current.pointerId === pid) gestureRef.current = null
+            cleanupTouch()
+            finishPen()
             if (moved) {
-              suppressCellClickRef.current = true
-              setTimeout(() => { suppressCellClickRef.current = false }, 380)
+              suppressTrailingClick(520)
               if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             }
           }
           const onUp = (ev) => { if (same(ev)) finish(ev) }
-          const onCancel = (ev) => { if (same(ev)) finish(ev) }
-          dragSelectRef.current = { onMove, onUp, onCancel }
+          const onCancel = (ev) => { if (same(ev)) finish(null) }
+          gestureRef.current = { pointerId: pid, cancel: () => finish(null) }
           window.addEventListener('pointermove', onMove, true)
           window.addEventListener('pointerup', onUp, true)
           window.addEventListener('pointercancel', onCancel, true)
           return
         }
-        if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
-        const pid = event.pointerId
-        const sx = Number(event.clientX) || 0
-        const sy = Number(event.clientY) || 0
-        const press = { cell, timer: null, done: false }
-        const same = (ev) => pid === undefined || ev.pointerId === undefined || ev.pointerId === pid
-        const finish = () => {
-          if (press.timer) { clearTimeout(press.timer); press.timer = null }
+
+        // --- Pen with 多选 OFF: select on press, drag paints a one-shot selection ----
+        if (decision === 'pen-paint') {
+          let moved = false
+          let lastCell = cell
+          selectOneShot(cell)
+          const onMove = (ev) => {
+            if (!same(ev)) return
+            const dx = (Number(ev.clientX) || 0) - sx
+            const dy = (Number(ev.clientY) || 0) - sy
+            if (!moved && Math.hypot(dx, dy) <= 5) return
+            moved = true
+            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            const target = cellFromPoint(ev.clientX, ev.clientY)
+            if (target && target !== lastCell) {
+              lastCell = target
+              paintSelectTo(cell, target, false)
+            }
+          }
+          const finish = (ev) => {
+            window.removeEventListener('pointermove', onMove, true)
+            window.removeEventListener('pointerup', onUp, true)
+            window.removeEventListener('pointercancel', onCancel, true)
+            if (gestureRef.current && gestureRef.current.pointerId === pid) gestureRef.current = null
+            cleanupTouch()
+            finishPen()
+            if (moved) {
+              suppressTrailingClick(520)
+              if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            }
+          }
+          const onUp = (ev) => { if (same(ev)) finish(ev) }
+          const onCancel = (ev) => { if (same(ev)) finish(null) }
+          gestureRef.current = { pointerId: pid, cancel: () => finish(null) }
+          window.addEventListener('pointermove', onMove, true)
+          window.addEventListener('pointerup', onUp, true)
+          window.addEventListener('pointercancel', onCancel, true)
+          return
+        }
+
+        // --- Mouse / touch with 多选 OFF: 500ms long-press starts a one-shot selection,
+        // then dragging paints. Touch quick drag = manual page scroll; mouse quick drag =
+        // nothing (no rectangle on the board). Plain click/tap still goes through selectCell.
+        const press = { pointerId: pid, pointerType: ptype, timer: null, done: false, cancel: null }
+        let moved = false
+        let scrollMode = false
+        let longFired = false
+        let lastY = sy
+        let lastCell = cell
+        const scrollTarget = ptype === 'touch' ? scrollTargetFor(rootRef.current) : null
+        const clearTimer = () => { if (press.timer) { clearTimeout(press.timer); press.timer = null } }
+        const finish = (ev) => {
+          clearTimer()
           window.removeEventListener('pointermove', onMove, true)
           window.removeEventListener('pointerup', onUp, true)
           window.removeEventListener('pointercancel', onCancel, true)
-          if (longPressRef.current === press) longPressRef.current = null
+          if (gestureRef.current === press) gestureRef.current = null
+          cleanupTouch()
+          finishPen()
+          if (longFired || moved || scrollMode) {
+            suppressTrailingClick(520)
+            if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+          }
           press.done = true
         }
-        const onMove = (ev) => { if (same(ev) && Math.hypot((Number(ev.clientX) || 0) - sx, (Number(ev.clientY) || 0) - sy) > 6) finish() }
-        const onUp = (ev) => { if (same(ev)) finish() }
-        const onCancel = (ev) => { if (same(ev)) finish() }
+        const onMove = (ev) => {
+          if (!same(ev) || press.done) return
+          const x = Number(ev.clientX) || 0
+          const y = Number(ev.clientY) || 0
+          if (longFired) {
+            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            const target = cellFromPoint(x, y)
+            if (target && target !== lastCell) {
+              lastCell = target
+              paintSelectTo(cell, target, false)
+            }
+            return
+          }
+          if (scrollMode) {
+            const dy = lastY - y
+            lastY = y
+            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            if (Math.abs(dy) > 0) {
+              if (scrollTarget) scrollTarget.scrollTop += dy
+              else { try { window.scrollBy(0, dy) } catch { /* ignore */ } }
+            }
+            return
+          }
+          const dx = x - sx
+          const dyy = y - sy
+          if (Math.hypot(dx, dyy) <= 6) return
+          moved = true
+          clearTimer()
+          if (ptype === 'touch') {
+            scrollMode = true
+            lastY = y
+            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
+            return
+          }
+          finish(null)
+        }
+        const onUp = (ev) => { if (same(ev)) finish(ev) }
+        const onCancel = (ev) => { if (same(ev)) finish(null) }
+        press.cancel = () => finish(null)
         press.timer = setTimeout(() => {
           press.timer = null
           if (press.done) return
-          suppressCellClickRef.current = true
-          const cur = selectedCellsRef.current.slice()
-          const next = cur.length === 0 ? [cell] : cur.indexOf(cell) >= 0 ? cur : cur.concat([cell])
-          setSelectionState(next, { anchor: cell, multi: true })
-          const pressEntry = displayModel.values.get(cell)
-          if (pressEntry) setHighlightDigit(Number(pressEntry.digit))
-          setFocused(true)
-          setResetArmed(false)
-          focusRoot()
-          if (pin) { setPinEditing(true); clearPinFeedback() }
-          press.done = true
+          longFired = true
+          suppressTrailingClick(520)
+          selectOneShot(cell)
         }, 500)
         longPressRef.current = press
+        gestureRef.current = press
         window.addEventListener('pointermove', onMove, true)
         window.addEventListener('pointerup', onUp, true)
         window.addEventListener('pointercancel', onCancel, true)
@@ -7581,7 +7904,7 @@ window.__ModuleLoader__.load({
         setResetArmed(false)
         const pinMode = Boolean(pin)
         showFeedback(next
-          ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动可框选一片；Escape 退出')
+          ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动逐格加选；Escape 退出')
           : '已退出多选（保留当前选区）', true, pinMode)
       }
       // Timeline semantics (2026-12-23, user request): clicking an earlier timeline block
@@ -8071,7 +8394,7 @@ window.__ModuleLoader__.load({
         linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
         alsLayers, assumeView, alsDraft: alsDraftRender,
         onSelectCandidate: cardHitEnabled ? cardCandHit : null,
-        touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation', fit: sidebarMode, theme, dark,
+        touchAction: 'none', fit: sidebarMode, theme, dark,
         onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
         cache: boardSvgCacheRef.current,
       }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive])
@@ -8188,7 +8511,7 @@ window.__ModuleLoader__.load({
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
             candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,
-            onMultiToggle: handleMultiToggle, touchAction: multiMode && !alsBuildActive ? 'none' : 'manipulation',
+            onMultiToggle: handleMultiToggle, touchAction: 'none',
             undoDisabled: !historyDerived.canUndo, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
@@ -8587,7 +8910,7 @@ window.__ModuleLoader__.load({
         draftKey, draftUiKey, buildDraftPayload, parseDraftPayload, encodeDraftHistory, decodeDraftHistory, pruneDraftStorage, loadDraft, saveDraft, saveDraftUi, clearDraft, clearDraftMain,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
         normalizeLinkEndpoint, isGroupLinkEndpoint, linkEndpointCells, linkEndpointCandidates, linkEndpointLabel, linkEndpointId, linkEndpointAlive, linkSameEndpoint,
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,
