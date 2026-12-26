@@ -43,6 +43,9 @@ jobs:
       - name: Build static site
         working-directory: web
         run: npm run build
+        env:
+          # Version baked into index.html <meta sb-version> + app.js?v= + version.json for update detection.
+          SB_BUILD_VERSION: ${{ github.sha }}
 
       - name: Tool closed-loop checks (headless Chrome)
         working-directory: web

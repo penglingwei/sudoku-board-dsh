@@ -1,11 +1,11 @@
 {
-  "startedAt": "2026-12-26T14:50:43.284Z",
-  "base": "http://127.0.0.1:60487/",
+  "startedAt": "2026-12-26T16:16:07.788Z",
+  "base": "http://127.0.0.1:53449/",
   "loops": [
     {
       "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
       "ok": true,
-      "ms": 10262,
+      "ms": 9788,
       "checks": 28,
       "failed": 0,
       "errors": []
@@ -13,7 +13,7 @@
     {
       "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
       "ok": true,
-      "ms": 13144,
+      "ms": 12099,
       "checks": 20,
       "failed": 0,
       "errors": []
@@ -21,7 +21,7 @@
     {
       "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
       "ok": true,
-      "ms": 10494,
+      "ms": 9818,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -29,7 +29,7 @@
     {
       "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
       "ok": true,
-      "ms": 6126,
+      "ms": 5914,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -37,7 +37,7 @@
     {
       "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
       "ok": true,
-      "ms": 5081,
+      "ms": 4594,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -45,7 +45,7 @@
     {
       "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
       "ok": true,
-      "ms": 10655,
+      "ms": 10016,
       "checks": 14,
       "failed": 0,
       "errors": []
@@ -53,7 +53,7 @@
     {
       "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
       "ok": true,
-      "ms": 6424,
+      "ms": 5832,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -61,7 +61,7 @@
     {
       "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
       "ok": true,
-      "ms": 8076,
+      "ms": 7534,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -69,7 +69,7 @@
     {
       "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
       "ok": true,
-      "ms": 10152,
+      "ms": 9695,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -77,7 +77,7 @@
     {
       "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
       "ok": true,
-      "ms": 15581,
+      "ms": 14182,
       "checks": 8,
       "failed": 0,
       "errors": []
@@ -85,7 +85,7 @@
     {
       "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
       "ok": true,
-      "ms": 5326,
+      "ms": 5057,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -93,7 +93,7 @@
     {
       "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
       "ok": true,
-      "ms": 11166,
+      "ms": 10401,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -101,7 +101,7 @@
     {
       "name": "redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双值/时间轴/草稿 + 刷新保持",
       "ok": true,
-      "ms": 9445,
+      "ms": 9262,
       "checks": 6,
       "failed": 0,
       "errors": []
@@ -109,7 +109,7 @@
     {
       "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
       "ok": true,
-      "ms": 7282,
+      "ms": 6872,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -117,7 +117,7 @@
     {
       "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
       "ok": true,
-      "ms": 6904,
+      "ms": 6133,
       "checks": 5,
       "failed": 0,
       "errors": []
@@ -125,24 +125,32 @@
     {
       "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
       "ok": true,
-      "ms": 8807,
+      "ms": 8368,
       "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩",
+      "ok": true,
+      "ms": 11322,
+      "checks": 13,
       "failed": 0,
       "errors": []
     },
     {
       "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
       "ok": true,
-      "ms": 5552,
+      "ms": 5609,
       "checks": 6,
       "failed": 0,
       "errors": []
     }
   ],
-  "passed": 17,
+  "passed": 18,
   "failed": 0,
-  "checks": 180,
+  "checks": 193,
   "failedChecks": 0,
-  "finishedAt": "2026-12-26T14:53:16.352Z",
+  "finishedAt": "2026-12-26T16:18:42.553Z",
   "ok": true
 }

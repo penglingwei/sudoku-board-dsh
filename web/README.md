@@ -85,6 +85,21 @@
 - **实测（390×844 / 768×1024 / 820×1180 / 1024×768 / 1180×820）**：390：盘面 112–478、工具栏 488–805（首屏 844 内可完成选格→数字→撤销）；768：盘面 62–736、工具栏 746–1007（首屏 1024 内；时间轴 1015–1079 在下方滚动）；820：工具栏 828–1089（<1180）；1024/1180 并排布局工具栏/时间轴全部在视口内；全部无横向溢出。**Before/After 截图**：`artifacts/touch-stylus/`（Before：`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`；After：`after-768x1024-firstscreen.png`、`after-390x844-firstscreen.png`、`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png` 等）。
 - **未做（Phase 1/2）**：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、可配置项、触觉/动效、真机矩阵。真机（iPad + Apple Pencil / Android 平板）未实测——模拟仅用于定位；完整调研与真机清单见 `docs/touch-stylus-interaction.md` 与 issue #12。
 
+## 版本检测与刷新通知（2026-12-26 晚；`version.json` + 底部「新版本已就绪」卡片）
+
+用户 23:40：「加上版本检测，如果 github pages 有更新，页面弹出刷新通知（设计好看点）」。
+
+**机制**
+- **版本号 = 构建版本**：`web/build.mjs` 计算 `BUILD_VERSION`：CI 用 `SB_BUILD_VERSION=${{ github.sha }}`（`.github/workflows/deploy-web.yml` 的 Build 步骤）取前 12 位；本地用 `git rev-parse --short=12 HEAD`（有未提交改动加 `-dirty`）；兜底时间戳。同一版本号写进三处：`dist/index.html` 的 `<meta name="sb-version" content="…">`（本页版本）、`app.js?v=<版本>` / `styles.css?v=<版本>`（换版本 → 新 URL → 不吃旧缓存）、`dist/version.json`（`{app, version, builtAt}`，发布到 GitHub Pages 的「最新版本」）。构建自检会校验三处一致。
+- **检测**（`web/src/update-notice.js` 纯函数 + `app.js` 的 `UpdateNotice` 组件/effect）：页面打开 2.5s 后检查一次，之后每 **45s**、以及 `visibilitychange`（切回前台）/`focus`/`online` 时即时检查；`fetch('./version.json?ts=<now>', {cache:'no-store'})`，6s 超时；`shouldNotifyUpdate({remote, local, dismissed})`：远端非空、≠ 本页版本、且不是用户点过「稍后」的版本才弹。失败（404/500/超时/坏 JSON/离线）一律静默忽略，不弹不报错。
+- **通知卡片**（`UpdateNotice` + `styles.css` 的 `.sb-update*`）：固定**右下角**（手机 ≤640px 底部通栏 + `env(safe-area-inset-bottom)`），`z-index` 高于置顶棋盘浮层；白→浅蓝渐变卡片 + 柔光 + 同款蓝白九宫标（圆角瓦片 + 蓝色 ✦ 角标轻脉冲）+ `NEW` 胶囊 + 「新版本已就绪」+ 「刷新即可用上最新版本；做题进度会自动保留。」+ 幽灵「稍后」+ 蓝色渐变主按钮「立即刷新 ↻」；深色主题自动换深色卡片；入场滑入 + 角标轻脉冲；`prefers-reduced-motion` 关动画；`role="status" aria-live="polite"`。
+- **稍后**：只在本标签页 `sessionStorage['sudoku-board-web:update-dismissed:v1']` 记住该版本，不重复打扰；出现**更新**版本仍会再弹（`remote !== dismissed`）。
+- **立即刷新**：`reloadUrlForVersion(location.href, version)` → 保留当前参数、设 `?v=<新版本>` 后 `location.replace`；新 index 引 `app.js?v=<新版本>` / `styles.css?v=<新版本>` 必拿新资源；做题进度/草稿在 localStorage，自动保留。
+- **测试**：`web/test/update-notice.test.mjs`（`npm test` 第 4 组：normalize / shouldNotifyUpdate 同版·新版·已忽略·更新版本·dev/空 / URL 构造 / 忽略读写 / fetch 成功·非 2xx·网络异常·坏 JSON·缺字段·超时 abort·无 fetch）；工具闭环第 18 条 `update`（真实页面 + CDP `Fetch` 拦截 `version.json` 模拟远端更新：同版不弹 / 新版本弹卡片（文案·无障碍·设计·图标·位置）/ 稍后隐藏+记住 / 同版本不再弹 / 更新版本再现 / 真实点击立即刷新 → `?v=` 重载 + 棋盘恢复 + 通知消失 / 500 静默）；本地 18/18 loops / 193 checks。
+- **Before/After 证据**（`artifacts/update-notice/`）：`before-after.png`（Before = 线上 `fe4051b` / `d11f8da9` 部署：无通知；After = 本 PR 构建 + mock `version.json=demo-next-0001`：桌面 1280×900 浅色/深色、手机 390×844、通知卡片特写；同盘面 Nx25 未编辑，真实 Chrome 截图）；`before-desktop-light.png`、`after-desktop-light.png`、`after-desktop-dark.png`、`before-mobile-light.png`、`after-mobile-light.png`、`toast-desktop-light.png`、`toast-desktop-dark.png`。
+- **限制 / 注意**：① GitHub Pages CDN 有缓存，部署后 `version.json`/`index.html` 生效约需 30–90s；旧页最多晚一次轮询（约 45s）弹通知，期间点「立即刷新」若 CDN 还没切到新 index 仍可能加载旧版（下次轮询会再弹）。② 仅在标签页打开/切回时检测，不做推送/Service Worker。③ 同一构建重复部署不弹（版本相同）；本地 `npm run build` 的 `-dirty` 版本与线上不同，不会互相误触发（本地服务的 `version.json` 与 meta 同源）。
+- **用户侧**：无感——页面开着，等新版本部署后右下角会自动出现「新版本已就绪」，点「立即刷新」即可；进度自动保留。
+
 ## App 图标（2026-12-26；**当前 = v5「蓝白九宫 / Paper Grid」**，晚 23:42 回到 App 自己的蓝白纸墨风格；主屏 / 网页左上角 / favicon / DSH 统一）
 
 > **当前生效 = v5**（2026-12-26 晚 23:42 之后）。用户 23:42：「图标和整体风格太不搭了」（v4 绿色 Duolingo 风吉祥物虽可爱，但和 App 的蓝白纸墨界面不搭）→ **回到 App 自己的视觉语言**：蓝色渐变瓦片（与主按钮同款蓝 `#3B7BF0 → #1645B8`）+ 一块干净的 **3×3 数独棋盘**——九个白色圆角格、墨色数字 `4 9 2 / 7 · 1 / 8 3 6`、中心 `5` 用 App 蓝高亮（像被选中的格）；无卡通、无文字标、无印章。60–76px 主屏一眼是「数独 + 蓝白 App」；32px 左上角/16px favicon 也能认成迷你棋盘。
@@ -217,8 +232,9 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 15 | `import` 导入题目 | 5 | 粘贴 9 行网格 → 自定义题 30 给定、puzzle=DIY → 填数 → 刷新：自定义题+填数持久 → 重做回 30 给定 |
 | 16 | `linkgroup` 链分组（超X链） | 10 | 某单元某数字恰 3 候选格 → 分组 ON 点 2 格成草稿（非起点）→ 再点「分组」提交为分组起点 → 点第 3 格：组↔单强链（导出分组端点 `{cells:[a,b],digit}` ↔ `{cell:c,digit}`）、标签含「组」、stateId 不变 → 链撤销删除并记 `撤销：链 强 …组…` → 重建+刷新：分组链持久 |
 | 17 | `picker` 选关/随机/做过 | 6 | 打开 30 题卡片 → 选 Nx26 加载 → 填一格 → 卡片 `data-attempted`/做过/已填数 → 「做过」筛选只剩 Nx26 → 随机一题（排除当前）→ 刷新：当前题 + Nx26 做过进度持久 |
+| 18 | `update` 版本检测/刷新通知 | 13 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
 
-**本地实测**（2026-12-26 晚，`web/dist` 构建后）：**17/17 loops，180 checks，0 failed**（约 2.5 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。线上（合并部署后）：__LIVE__
+**本地实测**（2026-12-26 晚，`web/dist` 构建后）：**18/18 loops，193 checks，0 failed**（约 2.8 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。线上（合并部署后）：__LIVE__
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。
