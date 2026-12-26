@@ -1,22 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独 · Sudoku Board">
-  <!-- Tab favicon v3 (2026-12-26 late-night): rounded blue gradient tile + white 「数」,
-       matching the new 「海蓝 · 数独竖排」 home-screen icon. A single glyph stays readable at
-       16/32px; the rounded tile keeps transparent corners (unlike the full-bleed app icon). -->
+  <!-- Unified brand mark / favicon (v4「数独小方块 / Sudoku Buddy」, 2026-12-26 late-night):
+       the SAME mascot as the app icon on a rounded green tile with transparent corners.
+       Used as the browser favicon AND the webpage's top-left brand mark (.brand-mark <img>)
+       AND the DSH plugin icon → app icon / tab icon / header mark are one identity. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4C8DFF"/>
-      <stop offset="1" stop-color="#1B46B8"/>
-    </linearGradient>
-    <radialGradient id="sheen" cx="22%" cy="8%" r="78%">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".28"/>
-      <stop offset=".6" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="fg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#EEF4FF"/>
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#83E63A"/><stop offset="1" stop-color="#43B302"/></linearGradient>
+    <radialGradient id="glow" cx="26%" cy="10%" r="82%"><stop offset="0" stop-color="#C8FF8A" stop-opacity=".55"/><stop offset=".62" stop-color="#C8FF8A" stop-opacity="0"/></radialGradient>
+    <clipPath id="tile"><rect x="0" y="0" width="1024" height="1024" rx="232"/></clipPath>
   </defs>
-  <rect x="32" y="32" width="960" height="960" rx="232" fill="url(#bg)"/>
-  <rect x="32" y="32" width="960" height="960" rx="232" fill="url(#sheen)"/>
-  <text x="512" y="548" text-anchor="middle" dominant-baseline="central" font-family="'PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif" font-weight="600" font-size="640" fill="url(#fg)" stroke="url(#fg)" stroke-width="20" stroke-linejoin="round" paint-order="stroke fill">数</text>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#glow)"/>
+<g fill="#FFFFFF" opacity=".85">
+  <path d="M120 170 l10 26 26 10 -26 10 -10 26 -10-26 -26-10 26-10z"/>
+  <path d="M900 250 l8 20 20 8 -20 8 -8 20 -8-20 -20-8 20-8z"/>
+  <path d="M150 790 l7 18 18 7 -18 7 -7 18 -7-18 -18-7 18-7z"/>
+  <circle cx="880" cy="770" r="11"/>
+  <circle cx="300" cy="130" r="8"/>
+  <circle cx="820" cy="120" r="6"/>
+</g>
+
+<ellipse cx="512" cy="872" rx="250" ry="30" fill="#000" opacity=".20"/>
+<g transform="rotate(-5 512 512)">
+  <ellipse cx="368" cy="812" rx="66" ry="36" fill="#FF9600" stroke="#1E2A44" stroke-width="22"/><ellipse cx="656" cy="812" rx="66" ry="36" fill="#FF9600" stroke="#1E2A44" stroke-width="22"/>
+  <path d="M 252 560 Q 150 590 148 670" fill="none" stroke="#1E2A44" stroke-width="64" stroke-linecap="round"/><path d="M 252 560 Q 150 590 148 670" fill="none" stroke="#FFFDF5" stroke-width="40" stroke-linecap="round"/><path d="M 778 470 Q 880 440 896 360" fill="none" stroke="#1E2A44" stroke-width="64" stroke-linecap="round"/><path d="M 778 470 Q 880 440 896 360" fill="none" stroke="#FFFDF5" stroke-width="40" stroke-linecap="round"/>
+  <circle cx="148" cy="672" r="34" fill="#FFFDF5" stroke="#1E2A44" stroke-width="20"/><circle cx="898" cy="358" r="34" fill="#FFFDF5" stroke="#1E2A44" stroke-width="20"/>
+  <rect x="238" y="226" width="548" height="548" rx="118" fill="#FFFDF5" stroke="#1E2A44" stroke-width="26"/>
+  <g stroke="#1E2A44" stroke-width="18" stroke-linecap="round">
+    <line x1="421" y1="260" x2="421" y2="740"/>
+    <line x1="603" y1="260" x2="603" y2="740"/>
+    <line x1="272" y1="409" x2="752" y2="409"/>
+    <line x1="272" y1="591" x2="752" y2="591"/>
+  </g>
+  <text x="329" y="321" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#2563EB">4</text><text x="512" y="321" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#F97316">9</text><text x="695" y="321" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#16A34A">2</text><text x="329" y="504" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#7C3AED">7</text><text x="695" y="504" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#0891B2">1</text><text x="329" y="687" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#DB2777">8</text><text x="512" y="687" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#D97706">3</text><text x="695" y="687" text-anchor="middle" dominant-baseline="central" font-family="'Arial Rounded MT Bold','PingFang SC',sans-serif" font-weight="700" font-size="124" fill="#2563EB">6</text>
+  <g>
+    <ellipse cx="466" cy="492" rx="34" ry="40" fill="#FFFFFF" stroke="#1E2A44" stroke-width="12"/>
+    <ellipse cx="558" cy="492" rx="34" ry="40" fill="#FFFFFF" stroke="#1E2A44" stroke-width="12"/>
+    <circle cx="472" cy="498" r="17" fill="#1E2A44"/>
+    <circle cx="564" cy="498" r="17" fill="#1E2A44"/>
+    <circle cx="466" cy="490" r="6" fill="#FFFFFF"/>
+    <circle cx="558" cy="490" r="6" fill="#FFFFFF"/>
+    <ellipse cx="430" cy="534" rx="20" ry="11" fill="#FF9DB4" opacity=".9"/>
+    <ellipse cx="594" cy="534" rx="20" ry="11" fill="#FF9DB4" opacity=".9"/>
+    <path d="M 486 530 Q 512 562 538 530" fill="none" stroke="#1E2A44" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</g>
+  </g>
 </svg>

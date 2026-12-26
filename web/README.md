@@ -85,16 +85,28 @@
 - **实测（390×844 / 768×1024 / 820×1180 / 1024×768 / 1180×820）**：390：盘面 112–478、工具栏 488–805（首屏 844 内可完成选格→数字→撤销）；768：盘面 62–736、工具栏 746–1007（首屏 1024 内；时间轴 1015–1079 在下方滚动）；820：工具栏 828–1089（<1180）；1024/1180 并排布局工具栏/时间轴全部在视口内；全部无横向溢出。**Before/After 截图**：`artifacts/touch-stylus/`（Before：`tablet-768x1024-fullpage.png`、`mobile-390x844.png`、`longpress-filled-clears-selection-1024x768.png`、`longpress-drag-adds-nothing-1024x768.png`、`multi-drag-rectangle-1024x768.png`；After：`after-768x1024-firstscreen.png`、`after-390x844-firstscreen.png`、`after-longpress-filled-1024x768.png`、`after-longpress-drag-path-1024x768.png`、`after-multi-drag-paint-1024x768.png`、`after-pen-press-1024x768.png` 等）。
 - **未做（Phase 1/2）**：双指轻点撤销/三指轻点重做、盘面双指缩放/平移/双击缩放/放大镜、数字优先/最近工具、可配置项、触觉/动效、真机矩阵。真机（iPad + Apple Pencil / Android 平板）未实测——模拟仅用于定位；完整调研与真机清单见 `docs/touch-stylus-interaction.md` 与 issue #12。
 
-## App 图标（2026-12-26；**当前 = v3「海蓝 · 数独竖排」**，晚 22:21 替换 v2「米白墨绿」）
+## App 图标（2026-12-26；**当前 = v4「数独小方块 / Sudoku Buddy」**，晚 23:16 推倒重做，主屏 / 网页左上角 / favicon / DSH 统一）
 
-> **当前生效 = v3**（2026-12-26 晚 22:21 之后）。用户 22:21：「图标还是不是很好看。」→ v2 米白墨绿虽按「数/独 上下竖排、一样大」做了，但 60px 主屏上偏像文字标签、不够「App 图标」。v3 换更有质感的「海蓝 · 数独竖排」：亮蓝渐变底（`#4C8DFF → #1B46B8`，与 App 内墨蓝/高亮蓝一致）+ 左上柔光 + 极淡 3×3 九宫格线 + 白色粗体「数」「独」上下竖排、同字号（PingFang SC Semibold + 描边 + 柔和投影；60–76px 主屏清晰）；去掉 v2 的内框/纸感。favicon = 同色系圆角蓝瓦片 + 白「数」；maskable = 同设计 0.80 安全区。备选方向（米白墨绿+细九宫格 / 墨绿底米白字 / 深蓝金）见 `artifacts/icon/icon-v3-before-after.png` 底部；用户点名可秒切。
+> **当前生效 = v4**（2026-12-26 晚 23:16 之后）。用户 23:16：「图标不是颜色的问题，整个推倒重新设计，另外和网页左上角图标统一」、23:19：「图标重新推倒设计」「参考“多邻国”和网上其他数独app吧」→ **不再做「数独」两字竖排/换色**，整枚图标推倒重做：Duolingo 风可爱吉祥物 **「数独小方块 / Sudoku Buddy」**——奶白圆角 **3×3 数独格角色**：中心格一张大眼 + 腮红 + 微笑的脸，周围彩色圆体数字（4 9 2 / 7 · 1 / 8 3 6），挥动的双手 + 橙色小脚；亮绿渐变底（多邻国绿 `#83E63A → #43B302`）+ 柔光 + 星点。手绘 SVG（数字用 Arial Rounded MT Bold，粗圆体），**无任何「数/数独」文字标**，60–76px 主屏一眼是「数独 + 吉祥物」。
+> - **统一**：**主屏图标、网页左上角品牌标（`.brand-mark`）、favicon（16/32/SVG）、DSH 插件 `icon.svg` 全是同一幅「数独小方块」图**——左上角原蓝底「数」瓦片改为 `<img class="brand-mark" src="./icons/favicon.svg?v=5">`（CSS 只留尺寸/圆角/阴影；深色主题同图）；favicon 即同一张圆角绿瓦片。
+> - **文件**：`web/icons/icon.svg`（v4 母版、全出血）、`icon-maskable.svg`（同设计 0.80 安全区）、`favicon.svg`（圆角绿瓦片；= favicon + 左上角标 + DSH 图标同源）、`apple-touch-icon-{180,167,152,120}-v5.png`（**新 `-v5` 文件名再破 iOS 主屏图标缓存**；v3 的 `-v4` 已删）、legacy `apple-touch-icon.png`（= 新 180）、`icon-192/512.png`、`icon-maskable-512.png`、`favicon-16/32.png`；站点根 `dist/apple-touch-icon.png` = 新 180；`dsh/plugins/sudoku-board/icon.svg` 同步同一幅图（36×36）。
+> - **接入**：`index.html` 四个 apple-touch-icon 指向 `-v5`、favicon/manifest `?v=5`；`site.webmanifest` 图标 `?v=5`；`build.mjs` 自检同步；`web/src/app.js` 左上角 `.brand-mark` 改同图 `<img>`；帮助文案说明图标是「数独小方块」吉祥物，与左上角同一标。
+> - **重生成**：`node web/scripts/render-icons.mjs`（Chrome + sips；`artifacts/icon/icon-1024.png`、`icon-maskable-1024.png`、`favicon-1024.png` 更新）。
+> - **验证**：`web npm test`、`npm run build` 通过；本地/线上 `apple-touch-icon-{180,167,152,120}-v5.png` 200 且尺寸 180/167/152/120；根 `apple-touch-icon.png` 180；manifest 0 errors（`?v=5`）；`index.html` 4 个 apple-touch-icon + `?v=5` favicon/manifest；左上角 `.brand-mark` 加载 `favicon.svg?v=5` 且渲染 32×32（Before/After 实测见证据）。
+> - **Before/After 证据**：`artifacts/icon/icon-v4-before-after.png`（Before v3 海蓝竖排 ↔ After v4 数独小方块：主屏图标 200px、主屏 76px、网页左上角 Before（蓝底「数」）↔ After（同一小方块标 + 数独）、favicon 32/16、180/120/60；底部 3 个备选底色）；`icon-v4-1024.png`（新母版）、`icon-v4-alt-{blue,yellow,coral}-1024.png`（备选底色母版）；旧版存档 `icon-v3-1024.png` / `icon-v2-1024.png` / `icon-v1-1024.png`。
+> - **备选底色**（同一吉祥物，未上线，用户点名可秒切）：A 数独蓝 `#5AA9FF→#1E5FE0`、B 阳光黄 `#FFE066→#F5A623`、C 珊瑚橙 `#FF9F6B→#F2542D`；默认 = 多邻国绿。
+> - **用户侧**：删除旧主屏图标 → 重新「添加到主屏幕」（新 `-v5` URL 会取新图；旧快捷方式不删不会刷新）。
+
+### v3（2026-12-26 晚 22:21）「海蓝 · 数独竖排」— 已被 v4 替换
+
+> **v3 说明**（历史）。用户 22:21：「图标还是不是很好看。」→ v2 米白墨绿虽按「数/独 上下竖排、一样大」做了，但 60px 主屏上偏像文字标签、不够「App 图标」。v3 换更有质感的「海蓝 · 数独竖排」：亮蓝渐变底（`#4C8DFF → #1B46B8`，与 App 内墨蓝/高亮蓝一致）+ 左上柔光 + 极淡 3×3 九宫格线 + 白色粗体「数」「独」上下竖排、同字号（PingFang SC Semibold + 描边 + 柔和投影；60–76px 主屏清晰）；去掉 v2 的内框/纸感。favicon = 同色系圆角蓝瓦片 + 白「数」；maskable = 同设计 0.80 安全区。备选方向（米白墨绿+细九宫格 / 墨绿底米白字 / 深蓝金）见 `artifacts/icon/icon-v3-before-after.png` 底部；用户点名可秒切。
 > - **文件**：`web/icons/icon.svg`（v3 母版）、`icon-maskable.svg`、`favicon.svg`、`apple-touch-icon-{180,167,152,120}-v4.png`（**新 `-v4` 文件名再破 iOS 主屏图标缓存**；v3 的 `-v3` 已删）、legacy `apple-touch-icon.png`（= 新 180）、`icon-192/512.png`、`icon-maskable-512.png`、`favicon-16/32.png`；站点根 `dist/apple-touch-icon.png`（= 新 180）。`index.html` 四个 apple-touch-icon 指向 `-v4`、favicon/manifest `?v=4`；`site.webmanifest` 图标 `?v=4`；`build.mjs` 自检同步。
 > - **重生成**：`node web/scripts/render-icons.mjs`（Chrome + sips；`artifacts/icon/icon-1024.png`、`icon-maskable-1024.png`、`favicon-1024.png` 一并更新）。
 > - **验证**：本地/线上 `apple-touch-icon-{180,167,152,120}-v4.png` 200 且尺寸 180/167/152/120；根 `apple-touch-icon.png` 180；manifest 0 errors（`?v=4`）；`index.html` 4 个 apple-touch-icon + `?v=4` favicon/manifest。
 > - **Before/After 证据**：`artifacts/icon/icon-v3-before-after.png`（Before v2 米白墨绿（线上 `f7d5bee`）vs After v3 海蓝：220px 大图、主屏 76px、180/120/60；底部附 3 个备选方向）；`icon-v3-1024.png`（新母版）、`icon-v2-1024.png` / `icon-v1-1024.png`（旧版存档）。
 > - **用户侧**：删旧主屏图标 → 重新「添加到主屏幕」（新 `-v4` URL 会取新图；旧快捷方式不删不会刷新）。
 
-### v2（2026-12-26 晚 21:04）「米白墨绿 · 数独竖排」— 已被 v3 替换
+### v2（2026-12-26 晚 21:04）「米白墨绿 · 数独竖排」— 已被 v3/v4 替换
 
 > **v2 说明**（历史）。用户 21:04：「图标也不太好，你去找一下那个应用APP吧，比如说数独，上下竖着排，两个字一样大都行。」→ 参考 App Store「数独」类应用（如「数独 – 经典乐趣」的米白底 + 墨绿粗体字），把 **「数」「独」两个字上下竖排、同字号** 放在米白底（`#FFFDF4 → #F6EFD9`）上、墨绿渐变（`#4E6B2E → #3A5322`，PingFang SC Semibold + 描边加粗），去掉朱砂印/九宫格/宋体单字；60px 主屏仍清晰。favicon 改为同色系圆角米白瓦片 + 墨绿「数」（单字 16px 可读）；maskable 为同设计 0.80 安全区；DSH 插件 `icon.svg` 保持原 36px 蓝色数独块（插件内用，非主屏图标）。
 > - **文件**：`web/icons/icon.svg`（v2 母版）、`icon-maskable.svg`、`favicon.svg`、`apple-touch-icon-{180,167,152,120}-v3.png`（**新 `-v3` 文件名再破 iOS 主屏图标缓存**；旧 `-180/167/152/120.png` 已删）、legacy `apple-touch-icon.png`（= 新 180）、`icon-192/512.png`、`icon-maskable-512.png`、`favicon-16/32.png`；站点根 `dist/apple-touch-icon.png`（= 新 180）。`index.html` 四个 apple-touch-icon 指向 `-v3`、favicon/manifest `?v=3`；`site.webmanifest` 图标 `?v=3`；`build.mjs` 自检同步。
@@ -103,7 +115,7 @@
 > - **Before/After 证据**：`artifacts/icon/icon-v2-before-after.png`（旧朱砂九宫 vs 新竖排数独：230px 大图、主屏 76px、180/120/60、favicon 16/32）；`icon-v1-1024.png`（旧母版存档）、`icon-v2-1024.png`（= `icon-1024.png` 新母版）。
 > - **用户侧**：删旧主屏图标 → 重新「添加到主屏幕」（新 `-v3` URL 会取新图；旧快捷方式不删不会刷新）。
 
-### v1（2026-12-26 下午）「朱砂九宫 / Vermilion Seal」— 已被 v2 替换
+### v1（2026-12-26 下午）「朱砂九宫 / Vermilion Seal」— 已被 v2/v3/v4 替换
 
 用户 2026-12-26 15:27：「我添加到桌面，图标一般般，能给我设计一款好一点的图标吗」「有点特色与设计感」。原站点只有一枚内联 data-URI favicon（通用蓝底九宫格），**没有 `apple-touch-icon`、没有 manifest**——添加到主屏时 iOS 只能回退到截图/通用图标。现改为新设计的「朱砂九宫」图标：
 

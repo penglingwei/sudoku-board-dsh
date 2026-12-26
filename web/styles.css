@@ -119,20 +119,18 @@ body {
   margin: 0 0 10px;
 }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 0 0 auto; }
+/* Brand mark = the same 「数独小方块」 mascot artwork as the app icon / favicon
+   (icons/favicon.svg?v=5): rounded green tile with transparent corners. */
 .brand-mark {
   flex: 0 0 auto;
   width: 32px; height: 32px;
-  border-radius: 9px;
-  background: linear-gradient(145deg, #1761d6, #0a43a2);
-  color: #fff;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-size: 16px; font-weight: 800; line-height: 1;
-  box-shadow: 0 4px 12px rgba(11, 79, 189, .24);
+  border-radius: 23%;
+  display: block;
+  object-fit: contain;
+  box-shadow: 0 4px 12px rgba(24, 96, 34, .26);
 }
 body[data-ds-dark-theme] .brand-mark {
-  background: linear-gradient(145deg, #6ea8ff, #3b74d6);
-  color: #07101d;
-  box-shadow: 0 4px 16px rgba(59, 116, 214, .28);
+  box-shadow: 0 4px 16px rgba(24, 96, 34, .40);
 }
 .brand h1 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: .03em; font-weight: 750; }
 
@@ -1020,7 +1018,7 @@ body[data-ds-dark-theme] .level-card.is-selected {
     gap: 12px;
   }
   .brand { gap: 9px; }
-  .brand-mark { width: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 23%; }
   .brand h1 { font-size: 19px; }
   .controls {
     width: auto;
@@ -1363,7 +1361,7 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .app { padding: 10px 12px 22px; }
   .app-header { flex-wrap: nowrap; align-items: center; gap: 8px; margin-bottom: 8px; }
   .brand { flex: 0 0 auto; gap: 7px; }
-  .brand-mark { width: 32px; height: 32px; border-radius: 9px; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 23%; }
   .brand h1 { font-size: 18px; }
   .controls { flex: 1 1 auto; width: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .level-trigger { flex: 1 1 150px; width: auto; min-width: 0; height: 44px; padding: 0 8px 0 10px; border-radius: 12px; }
