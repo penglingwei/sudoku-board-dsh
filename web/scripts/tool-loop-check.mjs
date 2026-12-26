@@ -136,6 +136,7 @@ class CDP {
     this.ws = ws
     this.nextId = 1
     this.pending = new Map()
+    this.listeners = new Map()
     this.exceptions = []
     this.consoleErrors = []
     ws.addEventListener('message', (ev) => {
@@ -151,7 +152,16 @@ class CDP {
       }
       if (msg.method === 'Runtime.exceptionThrown') this.exceptions.push(msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'exception')
       if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') this.consoleErrors.push((msg.params.args || []).map((a) => a.value || a.description || '').join(' '))
+      if (msg.method && this.listeners.has(msg.method)) {
+        for (const fn of this.listeners.get(msg.method)) { try { fn(msg.params || {}) } catch { /* listener errors must not break the CDP pump */ } }
+      }
     })
+  }
+  /** Subscribe to a CDP event (e.g. Fetch.requestPaused); returns an unsubscribe function. */
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, new Set())
+    this.listeners.get(method).add(fn)
+    return () => { const set = this.listeners.get(method); if (set) { set.delete(fn); if (!set.size) this.listeners.delete(method) } }
   }
   send(method, params = {}) {
     const id = this.nextId++
@@ -1201,6 +1211,87 @@ loop('linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单
   const reloadEx = (await p.exportState()).state; const reloadDom = await p.dom()
   const rl = S.linksOf(reloadEx)
   check('refresh: grouped link persists (DOM & export, grouped endpoint intact)', reloadDom.links.length === 1 && rl.length === 1 && rl[0].kind === 'strong' && [rl[0].from, rl[0].to].some((e) => e && Array.isArray(e.cells) && e.cells.length === 2) && reloadEx.stateId === rebuilt.stateId && reloadEx.stateId === baseId, JSON.stringify({ dom: reloadDom.links.length, exp: rl }))
+})
+
+loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩', async (p, { check }) => {
+  await p.eval(`(() => { try { sessionStorage.clear() } catch (e) {} return true })()`)
+  await p.fresh()
+  const local = await p.eval(`(document.querySelector('meta[name="sb-version"]') || {}).content || ''`)
+  check('build: meta sb-version is a real build id (not dev)', !!local && local !== 'dev', JSON.stringify({ local }))
+
+  // Mock ./version.json with CDP Fetch so the same test works locally and against the live URL.
+  let mode = 'same'
+  let hits = 0
+  const newer = local + '-next'
+  const newer2 = local + '-next2'
+  const bodyFor = () => JSON.stringify({ app: 'sudoku-board-web', version: mode === 'same' ? local : mode === 'newer' ? newer : newer2, builtAt: new Date().toISOString() })
+  const onPaused = (params) => {
+    const url = params?.request?.url || ''
+    if (!/version\.json/.test(url)) { p.cdp.send('Fetch.continueRequest', { requestId: params.requestId }).catch(() => {}); return }
+    hits += 1
+    if (mode === 'error') {
+      p.cdp.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 500, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: Buffer.from('boom').toString('base64') }).catch(() => {})
+      return
+    }
+    p.cdp.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(bodyFor()).toString('base64') }).catch(() => {})
+  }
+  const off = p.cdp.on('Fetch.requestPaused', onPaused)
+  await p.cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*version.json*', requestStage: 'Request' }] })
+  const trigger = () => p.eval(`(window.dispatchEvent(new Event('online')), true)`)
+  const toastState = () => p.eval(`(() => { const t = document.querySelector('[data-web-update-toast]'); if (!t) return null; const cs = getComputedStyle(t); const img = t.querySelector('.sb-update-icon img'); const primary = t.querySelector('[data-web-update-refresh]'); const ghost = t.querySelector('[data-web-update-dismiss]'); const pill = t.querySelector('[data-web-update-pill]'); const r = t.getBoundingClientRect(); return { version: t.getAttribute('data-web-update-version'), text: t.innerText.replace(/\\s+/g, ' ').trim(), role: t.getAttribute('role'), position: cs.position, zIndex: Number(cs.zIndex), radius: parseInt(cs.borderRadius, 10), shadow: cs.boxShadow !== 'none', img: img ? { src: img.getAttribute('src'), complete: img.complete, natural: img.naturalWidth } : null, primary: primary ? { text: primary.innerText.trim(), bg: getComputedStyle(primary).backgroundImage } : null, ghost: ghost ? ghost.innerText.trim() : null, pill: pill ? pill.innerText.trim() : null, rect: { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }, vw: window.innerWidth, vh: window.innerHeight } })()`)
+  try {
+    // 1) same version → version.json is fetched, but no toast
+    await trigger()
+    await sleep(1800)
+    check('同版本: 已拉取 version.json 且不弹通知', hits > 0 && (await toastState()) === null, JSON.stringify({ hits }))
+
+    // 2) remote newer → toast appears (DOM + design + copy + icon + buttons)
+    mode = 'newer'; await trigger()
+    await p.waitFor(`!!document.querySelector('[data-web-update-toast]')`, 7000, 'update toast shown')
+    await sleep(420) // let the entrance animation settle before geometry checks
+    const t1 = await toastState()
+    check('新版本: 弹出刷新通知卡片', !!t1 && t1.version === newer, JSON.stringify({ version: t1 && t1.version, expected: newer }))
+    check('通知文案: NEW 胶囊 + 新版本已就绪 + 进度自动保留 + 立即刷新/稍后', !!t1 && t1.pill === 'NEW' && /新版本已就绪/.test(t1.text) && /做题进度会自动保留/.test(t1.text) && /立即刷新/.test(t1.text) && /稍后/.test(t1.text), JSON.stringify({ pill: t1 && t1.pill, text: t1 && t1.text }))
+    check('通知无障碍: role=status + aria-live=polite', !!t1 && t1.role === 'status' && (await p.eval(`document.querySelector('[data-web-update-toast]').getAttribute('aria-live')`)) === 'polite', JSON.stringify({ role: t1 && t1.role }))
+    check('通知设计: 固定右下浮层 + 高 z-index + 圆角/阴影 + 渐变主按钮', !!t1 && t1.position === 'fixed' && t1.zIndex >= 2147483000 && t1.radius >= 16 && t1.shadow && !!t1.primary && /gradient/.test(t1.primary.bg), JSON.stringify({ position: t1 && t1.position, z: t1 && t1.zIndex, radius: t1 && t1.radius, shadow: t1 && t1.shadow, bg: t1 && t1.primary && t1.primary.bg.slice(0, 40) }))
+    check('通知图标: 同一蓝白九宫 favicon 已加载', !!t1 && !!t1.img && /favicon\.svg\?v=\d+/.test(t1.img.src) && t1.img.complete && t1.img.natural > 0, JSON.stringify(t1 && t1.img))
+    check('通知位置: 桌面在视口右下角内（不溢出）', !!t1 && t1.rect.right <= t1.vw && t1.rect.bottom <= t1.vh && t1.rect.left >= t1.vw * 0.45 && t1.rect.bottom > t1.vh * 0.6, JSON.stringify(t1 && t1.rect))
+
+    // 3) 稍后 → hidden + remembered for this tab; same remote version does not nag again
+    await p.click('[data-web-update-dismiss]')
+    await sleep(360)
+    const dismissed = await p.eval(`(() => ({ toast: !!document.querySelector('[data-web-update-toast]'), stored: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-dismissed:v1') } catch (e) { return 'ERR' } })() }))()`)
+    check('稍后: 本次隐藏并记住已忽略版本 (sessionStorage)', dismissed.toast === false && dismissed.stored === newer, JSON.stringify(dismissed))
+    const hitsBefore = hits
+    await trigger(); await sleep(1700)
+    check('同版本再检查: 已点稍后 → 不再重复弹', (await toastState()) === null && hits > hitsBefore, JSON.stringify({ hitsBefore, hits }))
+
+    // 4) an even newer deploy → notice reappears for the new version
+    mode = 'newer2'; await trigger()
+    await p.waitFor(`!!document.querySelector('[data-web-update-toast]')`, 7000, 'update toast shown again')
+    await sleep(520) // let the entrance transition settle so the real mouse click lands on the button
+    const t2 = await toastState()
+    check('更新版本: 比已忽略版本更新 → 再次弹出', !!t2 && t2.version === newer2, JSON.stringify({ version: t2 && t2.version, expected: newer2 }))
+
+    // 5) 立即刷新 → navigates with ?v=<new version> (new index → app.js?v=<version>), toast clears, board mounts
+    const hitsBeforeReload = hits
+    await p.click('[data-web-update-refresh]')
+    await sleep(160)
+    mode = 'same' // after the reload the page is "new" (mock latest == local again) → no notice loop
+    await p.waitFor(`location.search.includes('v=${newer2}')`, 9000, 'reload with ?v=')
+    await p.waitBoard()
+    await sleep(2600)
+    const afterReload = await p.eval(`(() => ({ search: location.search, toast: !!document.querySelector('[data-web-update-toast]'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 }))()`)
+    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、通知消失', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.toast === false && hits > hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, toast: afterReload.toast, hits }))
+
+    // 6) version.json 500 / 网络异常 → 不弹、不崩、不报错
+    mode = 'error'; await trigger(); await sleep(1600)
+    check('版本文件异常 (500): 静默忽略、不弹通知', (await toastState()) === null, 'toast should stay hidden')
+  } finally {
+    try { off() } catch { /* ignore */ }
+    try { await p.cdp.send('Fetch.disable') } catch { /* ignore */ }
+    try { await p.eval(`(() => { try { sessionStorage.removeItem('sudoku-board-web:update-dismissed:v1') } catch (e) {} return true })()`) } catch { /* ignore */ }
+  }
 })
 
 loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持', async (p, { check }) => {

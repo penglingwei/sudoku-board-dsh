@@ -10,11 +10,38 @@
  * 产物为静态文件：index.html + app.js + styles.css + site.webmanifest + icons/（app 图标）；无运行时网络依赖。
  */
 import { build } from 'esbuild'
+import { spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
+
+/**
+ * Build version — used for update detection (2026-12-26):
+ *   - CI: SB_BUILD_VERSION=${{ github.sha }} (see .github/workflows/deploy-web.yml) → first 12 chars;
+ *   - local: `git rev-parse --short=12 HEAD` (+ `-dirty` when web/ or client.js has uncommitted edits);
+ *   - fallback: timestamp.
+ * The same version goes into index.html <meta name="sb-version">, app.js?v= / styles.css?v= query
+ * strings and version.json (published to GitHub Pages) → old pages poll version.json and show the
+ * 「新版本已就绪」 refresh notice; clicking refresh loads `?v=<new version>` + new assets.
+ */
+function computeBuildVersion() {
+  const env = String(process.env.SB_BUILD_VERSION || '').trim()
+  if (env) return env.slice(0, 12).replace(/[^A-Za-z0-9._-]/g, '') || 'dev'
+  try {
+    const sha = spawnSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: HERE, encoding: 'utf8' })
+    const base = (sha.status === 0 ? String(sha.stdout || '').trim() : '')
+    if (base) {
+      const st = spawnSync('git', ['status', '--porcelain', '--', 'web', 'dsh/plugins/sudoku-board/client.js'], { cwd: resolve(HERE, '..'), encoding: 'utf8' })
+      const dirty = st.status === 0 && String(st.stdout || '').trim() !== ''
+      return (base + (dirty ? '-dirty' : '')).slice(0, 32).replace(/[^A-Za-z0-9._-]/g, '')
+    }
+  } catch { /* fall through */ }
+  return 'dev-' + Date.now().toString(36)
+}
+const BUILD_VERSION = computeBuildVersion()
+
 const args = process.argv.slice(2)
 const getArg = (name, dflt) => {
   const i = args.indexOf(name)
@@ -30,8 +57,19 @@ for (const f of [entry, clientPath, join(HERE, 'index.html'), join(HERE, 'styles
 }
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
-copyFileSync(join(HERE, 'index.html'), join(outDir, 'index.html'))
+// index.html: inject the build version into <meta sb-version> and cache-bust app.js / styles.css
+// (new deploy → new ?v= URL → 「立即刷新」 always gets the new assets, not a cached app.js).
+let indexHtml = readFileSync(join(HERE, 'index.html'), 'utf8')
+indexHtml = indexHtml.replace('<meta name="sb-version" content="dev">', '<meta name="sb-version" content="' + BUILD_VERSION + '">')
+indexHtml = indexHtml.replace('href="./styles.css"', 'href="./styles.css?v=' + BUILD_VERSION + '"')
+indexHtml = indexHtml.replace('src="./app.js"', 'src="./app.js?v=' + BUILD_VERSION + '"')
+if (!indexHtml.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !indexHtml.includes('./app.js?v=' + BUILD_VERSION) || !indexHtml.includes('./styles.css?v=' + BUILD_VERSION)) {
+  throw new Error('build self-check failed: could not inject version ' + BUILD_VERSION + ' into index.html')
+}
+writeFileSync(join(outDir, 'index.html'), indexHtml)
 copyFileSync(join(HERE, 'styles.css'), join(outDir, 'styles.css'))
+// version.json = the version currently published on GitHub Pages (polled by open pages).
+writeFileSync(join(outDir, 'version.json'), JSON.stringify({ app: 'sudoku-board-web', version: BUILD_VERSION, builtAt: new Date().toISOString() }, null, 2) + '\n')
 copyFileSync(join(HERE, 'site.webmanifest'), join(outDir, 'site.webmanifest'))
 cpSync(join(HERE, 'icons'), join(outDir, 'icons'), { recursive: true })
 // root-level fallback: iOS also probes /apple-touch-icon.png when the <link> is missed/cached
@@ -67,9 +105,14 @@ for (const need of ['apple-touch-icon-180-v6.png', 'apple-touch-icon-167-v6.png'
   readFileSync(join(outDir, 'icons', need))
 }
 JSON.parse(readFileSync(join(outDir, 'site.webmanifest'), 'utf8'))
+// version self-check: meta + version.json + cache-busted app.js/styles.css must all agree
+const distVersion = JSON.parse(readFileSync(join(outDir, 'version.json'), 'utf8'))
+if (!distVersion || distVersion.version !== BUILD_VERSION) throw new Error('build self-check failed: version.json mismatch')
+if (!distIndex.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !distIndex.includes('./app.js?v=' + BUILD_VERSION) || !distIndex.includes('./styles.css?v=' + BUILD_VERSION)) throw new Error('build self-check failed: dist index version mismatch')
 writeFileSync(join(outDir, '.build-info.json'), JSON.stringify({
+  version: BUILD_VERSION,
   builtAt: new Date().toISOString(),
   node: process.version,
   files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v6.png': bytes('icons/apple-touch-icon-180-v6.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
 }, null, 2) + '\n')
-console.log('web build:', outDir, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B')
+console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B')

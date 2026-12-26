@@ -11,6 +11,10 @@ import '../../dsh/plugins/sudoku-board/client.js'
 import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
+import {
+  UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, fetchRemoteVersion, normalizeVersion,
+  readDismissed, reloadUrlForVersion, shouldNotifyUpdate, writeDismissed,
+} from './update-notice.js'
 
 const h = React.createElement
 const def = window.__sudokuDef
@@ -173,6 +177,36 @@ function helpParagraphs() {
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（图标是蓝色「蓝白九宫」标——白格墨数字 + 蓝格 5，与网页左上角同一个标；若之前加过旧图标，先删掉旧快捷方式再重加）。如果之前添加过旧快捷方式，图标可能被系统缓存——删除旧快捷方式后重新添加；仍不更新时，先清一下 Safari 网站数据再添加。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
+}
+
+/** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款蓝白九宫标 + NEW 胶囊 + 立即刷新/稍后）。 */
+function UpdateNotice({ version, onDismiss, onRefresh }) {
+  return h('div', {
+    className: 'sb-update', 'data-web-update-toast': '', 'data-web-update-version': version || '',
+    role: 'status', 'aria-live': 'polite', 'aria-label': '新版本已就绪，可以刷新页面',
+  },
+    h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
+      h('img', { src: './icons/favicon.svg?v=6', alt: '', width: 40, height: 40, draggable: false }),
+      h('span', { className: 'sb-update-spark' }, '✦'),
+    ),
+    h('div', { className: 'sb-update-copy' },
+      h('div', { className: 'sb-update-title' },
+        h('span', { className: 'sb-update-pill', 'data-web-update-pill': '' }, 'NEW'),
+        h('span', { className: 'sb-update-heading' }, '新版本已就绪'),
+      ),
+      h('div', { className: 'sb-update-sub' }, '刷新即可用上最新版本；做题进度会自动保留。'),
+    ),
+    h('div', { className: 'sb-update-actions' },
+      h('button', { type: 'button', className: 'sb-update-btn sb-update-ghost', 'data-web-update-dismiss': '', onClick: onDismiss }, '稍后'),
+      h('button', { type: 'button', className: 'sb-update-btn sb-update-primary', 'data-web-update-refresh': '', onClick: onRefresh },
+        h('span', null, '立即刷新'),
+        h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+          h('path', { d: 'M20 11a8 8 0 1 0-2.3 6.3' }),
+          h('path', { d: 'M20 4v7h-7' }),
+        ),
+      ),
+    ),
+  )
 }
 
 function App() {
@@ -653,6 +687,67 @@ function App() {
     })
     : h('div', { className: 'board-error' }, '题目载入失败：' + String(parsed.error || '未知错误'))
 
+  // ---- 版本检测 / 刷新通知（2026-12-26 晚）-------------------------------------
+  // 本页版本 = index.html <meta name="sb-version">（构建注入）；定时/切回前台/联网时拉
+  // ./version.json（GitHub Pages 最新版本）。不同 → 弹「新版本已就绪」；「稍后」只在
+  // 本标签页记住该版本（sessionStorage），出现更新版本仍会再提醒；「立即刷新」带
+  // ?v=<新版本> 重新加载（新 index 引 app.js?v=<版本>，拿到新资源；草稿/进度自动保留）。
+  const [updateVersion, setUpdateVersion] = React.useState('')
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+    const meta = document.querySelector('meta[name="sb-version"]')
+    const local = normalizeVersion(meta ? meta.getAttribute('content') : '')
+    if (!local || local === 'dev') return undefined
+    let stopped = false
+    let timer = null
+    let inflight = false
+    const run = async () => {
+      if (stopped || inflight) return
+      if (document.visibilityState === 'hidden') return
+      inflight = true
+      try {
+        const remote = await fetchRemoteVersion({ url: window.location.href })
+        if (stopped || !remote) return
+        const dismissed = readDismissed(window.sessionStorage)
+        if (shouldNotifyUpdate({ remote, local, dismissed })) setUpdateVersion(remote)
+        else if (remote === local) setUpdateVersion('')
+      } finally {
+        inflight = false
+      }
+    }
+    const kick = (delay) => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => { timer = null; run() }, delay === undefined ? 700 : delay)
+    }
+    const t0 = setTimeout(() => { run() }, UPDATE_INITIAL_DELAY_MS)
+    const iv = setInterval(() => { run() }, UPDATE_POLL_MS)
+    const onVisible = () => { if (document.visibilityState === 'visible') kick(500) }
+    const onFocus = () => kick(900)
+    const onOnline = () => kick(500)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('online', onOnline)
+    return () => {
+      stopped = true
+      clearTimeout(t0)
+      if (timer) clearTimeout(timer)
+      clearInterval(iv)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [])
+  const dismissUpdate = React.useCallback(() => {
+    const v = updateVersion
+    if (!v) return
+    try { writeDismissed(window.sessionStorage, v) } catch { /* ignore */ }
+    setUpdateVersion('')
+  }, [updateVersion])
+  const refreshForUpdate = React.useCallback(() => {
+    const target = reloadUrlForVersion(window.location.href, updateVersion || '')
+    try { window.location.replace(target) } catch { try { window.location.reload() } catch { /* ignore */ } }
+  }, [updateVersion])
+
   return h('div', { className: 'app' },
     h('header', { className: 'app-header' },
       h('div', { className: 'brand' },
@@ -923,6 +1018,7 @@ function App() {
         ),
       ),
     ) : null,
+    updateVersion ? h(UpdateNotice, { version: updateVersion, onDismiss: dismissUpdate, onRefresh: refreshForUpdate }) : null,
   )
 }
 

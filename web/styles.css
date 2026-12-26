@@ -1498,3 +1498,160 @@ body[data-ds-dark-theme] .level-card.is-selected {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* ============================================================================
+   版本更新通知（2026-12-26 晚）— 「新版本已就绪」浮层卡片
+   - 固定右下（手机底部通栏）；z-index 高于置顶棋盘浮层（2147483000）。
+   - 蓝白纸墨风格：白→浅蓝渐变卡片 + 同款蓝白九宫标 + NEW 胶囊 + 立即刷新（主按钮蓝）
+     / 稍后（幽灵）；深色主题自动换深色卡片；入场滑入 + 角标轻脉冲；减少动效偏好时关闭动画。
+   ============================================================================ */
+.sb-update {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 2147483600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(488px, calc(100vw - 28px));
+  padding: 12px 14px 12px 12px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #ffffff 0%, #f8fbff 58%, #eef5ff 100%);
+  border: 1px solid rgba(20, 60, 130, .13);
+  box-shadow: 0 26px 64px rgba(9, 34, 82, .24), 0 5px 16px rgba(9, 34, 82, .12), inset 0 1px 0 rgba(255, 255, 255, .9);
+  color: var(--ink, #15202e);
+  font-family: inherit;
+  text-align: left;
+  isolation: isolate;
+  animation: sbUpdateIn .34s cubic-bezier(.2, .9, .25, 1) both;
+}
+.sb-update::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(230px 130px at 6% 0%, rgba(59, 123, 240, .16), transparent 70%),
+    radial-gradient(220px 130px at 100% 100%, rgba(59, 123, 240, .10), transparent 72%);
+}
+.sb-update-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, #eef4ff, #ffffff);
+  box-shadow: 0 8px 18px rgba(17, 60, 140, .24), inset 0 0 0 1px rgba(20, 60, 130, .08);
+}
+.sb-update-icon img { width: 42px; height: 42px; border-radius: 23%; display: block; }
+.sb-update-spark {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #4c8dff, #1b46b8);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(22, 69, 184, .38), 0 0 0 2px #fff;
+  animation: sbUpdatePulse 1.9s ease-in-out infinite;
+}
+.sb-update-copy { min-width: 0; flex: 1 1 auto; }
+.sb-update-title { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 780; line-height: 1.25; letter-spacing: .01em; }
+.sb-update-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #3b7bf0, #1645b8);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  line-height: 1.4;
+  box-shadow: 0 3px 8px rgba(22, 69, 184, .32);
+}
+.sb-update-heading { white-space: nowrap; }
+.sb-update-sub { margin-top: 3px; font-size: 11.5px; line-height: 1.45; color: var(--muted, #5c6879); }
+.sb-update-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.sb-update-btn {
+  font-family: inherit;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease, color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sb-update-ghost { padding: 7px 10px; font-size: 12px; color: var(--muted, #5c6879); background: transparent; }
+.sb-update-ghost:hover { background: rgba(20, 32, 52, .06); color: var(--ink, #15202e); }
+.sb-update-primary {
+  padding: 8px 12px 8px 13px;
+  font-size: 12.5px;
+  color: #fff;
+  background: linear-gradient(160deg, #3b7bf0, #1645b8);
+  box-shadow: 0 8px 18px rgba(22, 69, 184, .32), inset 0 1px 0 rgba(255, 255, 255, .26);
+}
+.sb-update-primary:hover { transform: translateY(-1px); box-shadow: 0 11px 22px rgba(22, 69, 184, .38), inset 0 1px 0 rgba(255, 255, 255, .26); }
+.sb-update-primary:active { transform: translateY(0) scale(.98); }
+.sb-update-btn:focus-visible { outline: 2px solid #3b7bf0; outline-offset: 2px; }
+body[data-ds-dark-theme] .sb-update {
+  background: linear-gradient(160deg, #1b2432 0%, #151d2a 58%, #121a27 100%);
+  border-color: rgba(148, 180, 230, .18);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, .56), 0 5px 16px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .07);
+  color: #e8eef6;
+}
+body[data-ds-dark-theme] .sb-update::before {
+  background:
+    radial-gradient(230px 130px at 6% 0%, rgba(76, 141, 255, .20), transparent 70%),
+    radial-gradient(220px 130px at 100% 100%, rgba(76, 141, 255, .10), transparent 72%);
+}
+body[data-ds-dark-theme] .sb-update-icon { background: linear-gradient(160deg, #233047, #1a2436); box-shadow: 0 8px 18px rgba(0, 0, 0, .42), inset 0 0 0 1px rgba(148, 180, 230, .16); }
+body[data-ds-dark-theme] .sb-update-spark { box-shadow: 0 4px 10px rgba(0, 0, 0, .45), 0 0 0 2px #1b2432; }
+body[data-ds-dark-theme] .sb-update-sub { color: #9fb0c7; }
+body[data-ds-dark-theme] .sb-update-ghost { color: #c3d0e2; }
+body[data-ds-dark-theme] .sb-update-ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+@keyframes sbUpdateIn { from { opacity: 0; transform: translateY(18px) scale(.965); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sbUpdatePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@media (max-width: 640px) {
+  .sb-update {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+    padding: 11px 11px 11px 10px;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-radius: 18px;
+  }
+  .sb-update-icon { width: 42px; height: 42px; border-radius: 12px; }
+  .sb-update-icon img { width: 35px; height: 35px; }
+  .sb-update-spark { width: 18px; height: 18px; top: -6px; right: -6px; }
+  .sb-update-copy { flex: 1 1 160px; }
+  .sb-update-title { font-size: 13.5px; }
+  .sb-update-sub { font-size: 11px; }
+  .sb-update-actions { flex: 1 1 100%; justify-content: flex-end; padding-top: 2px; }
+  .sb-update-primary { padding: 9px 14px; font-size: 13px; flex: 1 1 auto; }
+  .sb-update-ghost { padding: 9px 12px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-update { animation: none; }
+  .sb-update-spark { animation: none; }
+  .sb-update-btn { transition: none; }
+}
