@@ -10,3 +10,8 @@
 - 证据：`github-link-before-after.png`（桌面顶栏右端局部 x820–1280 + 手机顶栏 0–112，红框标出 After 新增图标）；原图 `before/main-desktop-before.png`、`before/main-mobile-before.png`、`after/main-desktop-after.png`、`after/main-mobile-after.png`；`before/results.json`、`after/results.json`（真实 Chrome CDP 截图 + DOM 几何）。
 - 数据：Before `gh=null`（桌面/手机）；After 桌面 `{href, right:1260, top:11, w:38, h:38, vw:1280}`、手机 `{right:378, top:60, w:44, h:44, vw:390}`。
 - 验证：闭环 `testdev` 断言首页图标存在/右上角（右缘 60px 内、`top<40`、≥36×36）/href/target=_blank/rel=noopener/aria-label 含仓库名；`ui-check` classic 83/83 重跑通过（顶栏布局不回归）。
+
+## 线上验证（2026-12-27 晚，PR #34）
+
+- 合并 PR #34 → deploy run `52093710786` 成功 → gh-pages `d72d537e`；线上 `0af7b2d01aad`。
+- 线上实测：桌面 GitHub 图标 `right=1260, top=11, 38×38, vw=1280`；手机 `right=378, top=60, 44×44, vw=390`；`href=https://github.com/penglingwei/sudoku-board-dsh`；截图 `live-after/main-desktop-live-after.png`、`live-after/main-mobile-live-after.png`、`live-after/results.json`。

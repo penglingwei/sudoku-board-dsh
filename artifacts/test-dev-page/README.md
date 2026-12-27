@@ -53,3 +53,11 @@
 - 未选候选框＝整盘查找并按整盘应用；所选候选框只按**格**参与 selection（同一格内选哪个候选不影响该格是否在所选），与 fast-think `match --selection` 同语义；多选候选框的格恰好覆盖模式时命中，只覆盖部分时 `preferMatches` 取覆盖最多者（可能在模式外选到 1 格也被算入覆盖）。
 - 手机 390 宽时盘面候选位约 12–13px，适合测试用；Pad/电脑更舒适。
 - 本页不写主站 localStorage / 进度 / 快照；主站不受影响。
+
+## 线上验证（2026-12-27 晚，PR #34）
+
+- 合并：PR #34（`0af7b2d01aad7097568cf8f12be7483c644be05a`）→ deploy run `52093710786` 成功 → gh-pages `d72d537e`；线上 `meta sb-version` / `version.json` = `0af7b2d01aad`（旧 `33d9bf3dd095`）。
+- 深链 404 兜底：`GET https://penglingwei.github.io/sudoku-board-dsh/test/Nx36/Nx34/Nx25` → 最终 `https://penglingwei.github.io/sudoku-board-dsh/test/?addresses=Nx36%2FNx34%2FNx25`，`[data-dev-board]` 挂载、`boardAddr=Nx36`、标题「数独 · 测试开发页（技巧工具模块 + 地址链路）」→ `live-after/deeplink.json`、`live-after/dev-deeplink-test-Nx36-Nx34-Nx25.png`。
+- 线上 `--only testdev`：**18/18 checks 通过**（53.0 秒）→ `artifacts/tool-loop/live-v34-testdev-report.json`、`live-v34-testdev-run.log`。
+- 线上 `live-after`（`evidence-dev.mjs --tag live-after`，真实鼠标+手机触摸）：7 选→三剑鱼 删 r9c4:4（223→222）、Nx34→XY-Wing 删 r3c2:8,r3c3:8（232→230）、手机 390×844 触摸 XY-Wing 命中且 `scrollWidth=390`；截图/数据 `live-after/`。
+- 首页 GitHub 图标线上实测与 After 一致（桌面 `right=1260/top=11/38×38`；手机 `right=378/top=60/44×44`）→ `live-after/main-*.png`、`results.json`。

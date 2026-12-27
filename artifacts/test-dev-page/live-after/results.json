@@ -1,0 +1,245 @@
+{
+  "tag": "live-after",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "desktop": {
+    "main": {
+      "info": {
+        "version": "0af7b2d01aad",
+        "title": "数独 · Sudoku Board",
+        "path": "/sudoku-board-dsh/?x=1798367008581"
+      },
+      "gh": {
+        "href": "https://github.com/penglingwei/sudoku-board-dsh",
+        "right": 1260,
+        "top": 11,
+        "w": 38,
+        "h": 38,
+        "vw": 1280
+      },
+      "shot": "main-desktop-live-after.png"
+    },
+    "test404": null,
+    "dev": {
+      "initial": {
+        "info": {
+          "version": "0af7b2d01aad",
+          "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+          "addrs": [
+            "Nx36:当前",
+            "Nx34:待测",
+            "Nx25:待测"
+          ],
+          "boardAddr": "Nx36",
+          "given": "24",
+          "cands": "223",
+          "sel": "0",
+          "selected": [],
+          "selChips": [],
+          "resultHidden": true,
+          "resultStatus": null,
+          "resultTech": null,
+          "resultText": "",
+          "ghosts": [],
+          "pattern": 0,
+          "log": [],
+          "gh": true,
+          "scrollW": 1280,
+          "vw": 1280
+        },
+        "shot": "dev-desktop-live-after-1-initial.png"
+      },
+      "selected": {
+        "info": {
+          "version": "0af7b2d01aad",
+          "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+          "addrs": [
+            "Nx36:当前",
+            "Nx34:待测",
+            "Nx25:待测"
+          ],
+          "boardAddr": "Nx36",
+          "given": "24",
+          "cands": "223",
+          "sel": "7",
+          "selected": [
+            "r1c1:4",
+            "r1c2:4",
+            "r1c5:4",
+            "r2c2:4",
+            "r2c5:4",
+            "r9c1:4",
+            "r9c2:4"
+          ],
+          "selChips": [
+            "r1c1:4",
+            "r1c2:4",
+            "r1c5:4",
+            "r2c2:4",
+            "r2c5:4",
+            "r9c1:4",
+            "r9c2:4"
+          ],
+          "resultHidden": true,
+          "resultStatus": null,
+          "resultTech": null,
+          "resultText": "",
+          "ghosts": [],
+          "pattern": 0,
+          "log": [],
+          "gh": true,
+          "scrollW": 1280,
+          "vw": 1280
+        },
+        "shot": "dev-desktop-live-after-2-selected.png"
+      },
+      "swordfish": {
+        "info": {
+          "version": "0af7b2d01aad",
+          "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+          "addrs": [
+            "Nx36:已测 1 · 删 1",
+            "Nx34:待测",
+            "Nx25:待测"
+          ],
+          "boardAddr": "Nx36",
+          "given": "24",
+          "cands": "222",
+          "sel": "0",
+          "selected": [],
+          "selChips": [],
+          "resultHidden": false,
+          "resultStatus": "hit",
+          "resultTech": "swordfish",
+          "resultText": "命中三剑鱼Swordfish命中：三剑鱼，删 r9c4:4（已应用）。剑鱼（三阶鱼）：数字 4 在第 1、2、5 列都只落在第 1、2、9 行（共 3 个行）；从这些行的其它格排除 4：r9c4:4。删 r9c4:4",
+          "ghosts": [
+            "r9c4:4"
+          ],
+          "pattern": 7,
+          "log": [
+            "#1Nx36三剑鱼命中删 r9c4:4选 7 个候选框"
+          ],
+          "gh": true,
+          "scrollW": 1280,
+          "vw": 1280
+        },
+        "shot": "dev-desktop-live-after-3-swordfish-hit.png"
+      },
+      "xywing": {
+        "info": {
+          "version": "0af7b2d01aad",
+          "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+          "addrs": [
+            "Nx36:已测 1 · 删 1",
+            "Nx34:已测 1 · 删 2",
+            "Nx25:待测"
+          ],
+          "boardAddr": "Nx34",
+          "given": "23",
+          "cands": "230",
+          "sel": "0",
+          "selected": [],
+          "selChips": [],
+          "resultHidden": false,
+          "resultStatus": "hit",
+          "resultTech": "y-wing",
+          "resultText": "命中XY-WingY-Wing命中：XY-Wing，删 r3c2:8、r3c3:8（已应用）。Y翼（XY-Wing）：枢轴 r2c5 [1,9]；两翼 r2c2 [8,9] 与 r3c4 [1,8] 都看见枢轴，公共候选 8；两翼至少一个为 8，排除同时看见两翼的 8：r3c2:8、r3c3:8。删 r3c2:8删 r3c3:8",
+          "ghosts": [
+            "r3c2:8",
+            "r3c3:8"
+          ],
+          "pattern": 3,
+          "log": [
+            "#1Nx36三剑鱼命中删 r9c4:4选 7 个候选框",
+            "#2Nx34XY-Wing命中删 r3c2:8、r3c3:8选 3 个候选框"
+          ],
+          "gh": true,
+          "scrollW": 1280,
+          "vw": 1280
+        },
+        "shot": "dev-desktop-live-after-4-xywing-hit.png"
+      }
+    }
+  },
+  "phone": {
+    "main": {
+      "info": {
+        "version": "0af7b2d01aad",
+        "title": "数独 · Sudoku Board",
+        "path": "/sudoku-board-dsh/?x=1798367020201"
+      },
+      "gh": {
+        "href": "https://github.com/penglingwei/sudoku-board-dsh",
+        "right": 378,
+        "top": 60,
+        "w": 44,
+        "h": 44,
+        "vw": 390
+      },
+      "shot": "main-mobile-live-after.png"
+    },
+    "dev": {
+      "beforeHit": {
+        "version": "0af7b2d01aad",
+        "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+        "addrs": [
+          "Nx34:当前"
+        ],
+        "boardAddr": "Nx34",
+        "given": "23",
+        "cands": "232",
+        "sel": "3",
+        "selected": [
+          "r2c2:8",
+          "r2c5:9",
+          "r3c4:8"
+        ],
+        "selChips": [
+          "r2c2:8",
+          "r2c5:9",
+          "r3c4:8"
+        ],
+        "resultHidden": true,
+        "resultStatus": null,
+        "resultTech": null,
+        "resultText": "",
+        "ghosts": [],
+        "pattern": 0,
+        "log": [],
+        "gh": true,
+        "scrollW": 390,
+        "vw": 390
+      },
+      "afterHit": {
+        "version": "0af7b2d01aad",
+        "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+        "addrs": [
+          "Nx34:已测 1 · 删 2"
+        ],
+        "boardAddr": "Nx34",
+        "given": "23",
+        "cands": "230",
+        "sel": "0",
+        "selected": [],
+        "selChips": [],
+        "resultHidden": false,
+        "resultStatus": "hit",
+        "resultTech": "y-wing",
+        "resultText": "命中XY-WingY-Wing命中：XY-Wing，删 r3c2:8、r3c3:8（已应用）。Y翼（XY-Wing）：枢轴 r2c5 [1,9]；两翼 r2c2 [8,9] 与 r3c4 [1,8] 都看见枢轴，公共候选 8；两翼至少一个为 8，排除同时看见两翼的 8：r3c2:8、r3c3:8。删 r3c2:8删 r3c3:8",
+        "ghosts": [
+          "r3c2:8",
+          "r3c3:8"
+        ],
+        "pattern": 3,
+        "log": [
+          "#1Nx34XY-Wing命中删 r3c2:8、r3c3:8选 3 个候选框"
+        ],
+        "gh": true,
+        "scrollW": 390,
+        "vw": 390
+      },
+      "pageHeight": 2367,
+      "fullShot": "dev-phone-live-after-xywing.png",
+      "topShot": "dev-phone-live-after-top.png"
+    }
+  }
+}
