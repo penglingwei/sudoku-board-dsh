@@ -52,3 +52,16 @@
 - 双色点空只保持高亮/选区、不改起点/网络；要取消高亮用 高亮页签「清除」/ 数字键 0 / 退格，或点已填格切换/取消。
 - 链（link）/候选色（candcolor）仍按上一轮规则「点空取消高亮 + 清选区」；若也要改成保持，需用户确认（本轮只改双色，按 18:21 反馈）。
 - 全量 23/23·423 与 ui-check 83/83 见 `artifacts/tool-loop/` 与文末 live 节。
+
+
+## 线上验证（2026-12-27 晚（续六），PR #35）
+
+- 合并：PR #35（`12265181e7720554433bb4a8bf3d39801c8e73db`）→ deploy run `52097266237` **success** → gh-pages `8ca01a78`；线上 `meta sb-version` / `version.json` = `12265181e772`（旧 `0ed7437910e4`）。
+- 线上 `evidence-selection.mjs --tag live-after`（真实鼠标 + 手机 390×844 真触摸；脚本同 Before/After）：
+  - `twoEmpty`：`selFills = [rgba(11,79,189,.24), rgba(11,79,189,.24)]`（Before 旧线上 `[.13,.24]`）；`已选 2 格 · r1c5`。
+  - `firstFilled`：`selection=[r3c4 .24]`（Before `[]`/`未选格`）+ 高亮 `[r3c4,r6c6]`；`sameDigit`：`[r3c4,r6c6]` 都 `.24`；`diffDigit`：`[r1c7] .24`（旧框清空）。
+  - `twoBlank`：`selection=[r1c4 .24]`、`hlVals=[r1c4,r2c8,r6c7,r8c9]`（Before `hl=[]`）、反馈 `双色：请点候选数字（点空不取消高亮，高亮保持 4；点已填格可切高亮）`；`twoMargin`：`hlVals` 同样保持 4；`deviceAfter` 无横向溢出。
+  - 手机真触摸：`[r1c1:.24, r1c5:.24*]`、`scrollWidth=390`。
+  - 截图 + `results.json`：`live-after/`（`sel-desktop-live-after-0..6.png`、`sel-phone-live-after-1-two-empty.png`）。
+- 线上 `--only hlsw`：**114/114 checks 通过** → `artifacts/tool-loop/live-v35-hlsw-report.json`、`live-v35-hlsw-run.log`。
+- 部署 workflows 的 headless `check:tools` 全量通过（`Tool closed-loop checks (headless Chrome): completed success`）。
