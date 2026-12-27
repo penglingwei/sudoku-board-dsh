@@ -47,3 +47,13 @@
 
 - 本地 `--only update`：**18/18 checks**（`artifacts/tool-loop/update-loop-report.json`）；含加载态/加标记/启动页/确认条/自动消失+手动刷新不重弹；`test/update-notice.test.mjs` 通过。
 - 匹配场景 Before/After 如上；线上自然耗时 Before 探针如上；线上 After 实测见 live 节。
+
+
+## 线上验证（2026-12-27 晚（续七），PR #36）
+
+- 合并：PR #36（`879ba4598c3c0b5f32f0ff1aa807170149668996`）→ deploy run `52106838537` **success** → gh-pages `05b4f13c`；线上 `meta sb-version` / `version.json` = `879ba4598c3c`（旧 `d5c22326748a`）。
+- 线上自然耗时探针（`probe-live-update.mjs`，真实鼠标/真触摸，无 slow-server 人为延迟；`live-after/` 桌面 8 张 + 手机 8 张 + `results.json` + `probe-natural.log`）：
+  - 桌面：170ms toast loading（正在加载新版本…/禁用）；600ms 空白（新 index 未到）；1.2s 启动页（正在加载新版本…）；2.2s 启动页（正在加载新版本…）；3.6s 启动页（正在加载新版本…）；棋盘挂载 6.1s；挂载后 已更新确认条；+3.4s 棋盘。
+  - 手机：170ms toast loading（正在加载新版本…/禁用）；600ms 空白（新 index 未到）；1.2s 启动页（正在加载新版本…）；2.2s 启动页（正在加载新版本…）；3.6s 启动页（正在加载新版本…）；棋盘挂载 5.3s；挂载后 已更新确认条；+3.4s 棋盘。
+  - 对照 Before（`live-before/`）：点击后 0.12–5.0s 纯白屏，棋盘桌面 5.2s / 手机 7.0s，无确认条。
+- 线上 `--only update`：**1/1 loop / 18 checks / 0 failed（29.0s）**（`artifacts/tool-loop/live-v36-update-report.json`）。

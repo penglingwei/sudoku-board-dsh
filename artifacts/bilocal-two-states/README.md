@@ -46,3 +46,12 @@
 
 - 真机探针 fills 如上；`hlC` 4→0。
 - `test/run.mjs`、plugin `npm test` 12 套件；`hlsw` 114、`hlclick` 65、`two` 10、`peer` 6、`update` 18、`qa` 19；`ui-check --classic` 83/83；全量 `check:tools` 23/23 loops / 428 checks（`artifacts/tool-loop/local-report.json`）。
+
+
+## 线上验证（2026-12-27 晚（续八），PR #36）
+
+- 合并 PR #36 → deploy run `52106838537` 成功 → gh-pages `05b4f13c`；线上 `879ba4598c3c`。
+- 线上 `probe-3state.mjs`（同一脚本跑线上新构建；`live-after/` 原图 + `results.json` + `probe.log`）：
+  - r1c1 底色：未选 `255,255,255`；高亮 7 未选 **`255,255,255`**（Before 线上 `221,230,246`）；选中 `197,213,239`；选中 fill 只有 `.24` 一种。
+  - `hlC`（`[data-sb-highlight="candidate"]` 节点数）：高亮 7 / 6 / 选中 r1c1 均 **0**（Before 线上 4）；高亮 6 候选格白底、已填 6 仍浅蓝+环。
+  - 线上 `test/run.mjs` 已含候选格无 tint 断言；`--only hlsw` 等见 PR 评论/本地 114。
