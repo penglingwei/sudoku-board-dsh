@@ -3973,15 +3973,22 @@ window.__ModuleLoader__.load({
     }
 
     /** Fake background masks for one candidate cell (above chains, below digits). */
-    function buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell, theme, dark) {
+    function buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell, selected, theme, dark) {
       const out = []
       const key = entry.key
       const x0 = baseInfo.x0
       const y0 = baseInfo.y0
-      // 续八: candidate cells no longer receive the digit-highlight pale cell fill, so the fake
-      // candidate plates must NOT add a highlight shade for a digit highlight either (only XY
-      // cells are tinted, and a selected XY cell drops its tint too → pass hlXYCell=false then).
-      const cellTinted = hlXYCell
+      // 续九 (2026-12-27 晚, correcting 续八): cells containing the highlighted digit as a
+      // candidate get the pale highlight background again (user: 「有相同高亮的话，还是那个格子，
+      // 包括候选数是包含对应高亮数字的那个格子也要…背景蓝色/浅灰色现在没了」), so an unselected
+      // highlighted candidate cell's unboxed fake plates add the SAME highlightFill shade as the
+      // cell behind them (plate + shade == cell tint → no extra square).
+      // A SELECTED cell gets neither: the selection rect (.24) is painted on top of the whole
+      // cell, so a pale shade under it would blend into a darker plate (old rgb(178,199,234) vs
+      // cell rgb(197,213,239)) — the extra "third state" on a selected 双值格. Without the shade
+      // the white plate under the same .24 wash equals the cell background → the selected
+      // 双值格 is ONE uniform blue; only two states remain: unselected 浅灰 / selected 蓝.
+      const cellTinted = (hlXYCell || hlMask !== 0) && !selected
       const cellFill = baseInfo.cellFills[entry.pos.r * 9 + entry.pos.c]
       for (let k = 0; k < entry.digits.length; k += 1) {
         const digit = entry.digits[k]
@@ -4195,20 +4202,27 @@ window.__ModuleLoader__.load({
         const hlXYCellsOrder = []
         const hlValueCells = []
         const hlTintList = []
-        // Highlight digit: tint PLACED value cells that contain it (pale fill + accent ring).
-        // 2026-12-27 晚（续八）user: 「双值这个格的那个三种状态应该就两种啊，现在还是三种状态」:
-        // candidate cells (incl. 双值 white-box cells) no longer get a pale highlight FILL — they
-        // keep only the accent candidate glyph (+ accent box border for boxed/white candidates),
-        // so an empty cell has exactly TWO background states: unselected white / selected blue
-        // (.24). Filled same-digit cells still get the pale tint + ring (高亮「同数字区块」).
+        // Highlight digit: tint EVERY cell that contains it — placed values (pale fill + accent
+        // ring) AND candidate cells whose candidates include the digit (pale fill + accent
+        // candidate glyph / accent box border).
+        // 2026-12-27 晚（续九, correcting 续八）user: 「不对不对，就是有相同高亮的话，还是那个
+        // 格子，包括候选数是包含对应高亮数字的那个格子也要。背景蓝色…现在没了」「是那种浅灰色，
+        // 不要你这个」→ 续八 had dropped the candidate-cell pale background to chase "两种状态";
+        // the real extra state was the darker candidate plate inside a SELECTED highlighted 双值格
+        // (see buildBoardCandidateMaskCell's `selected` guard). Candidate cells keep the pale
+        // background again; a selected cell stays ONE uniform selection blue (.24) because
+        // highlightTints paints fill:none for selected cells and the candidate plates add no
+        // shade when selected. Unselected highlighted = 浅灰, selected = 蓝 → two states.
         // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
         if (hlDigit) {
           for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
             const cell = cellKey(r, c)
             const valueEntry = model.values.get(cell)
-            if (!valueEntry || Number(valueEntry.digit) !== hlDigit) continue
-            hlValueCells.push(cell)
-            hlTintList.push({ cell, r, c, asValue: true })
+            const asValue = Boolean(valueEntry && Number(valueEntry.digit) === hlDigit)
+            const asCand = !valueEntry && model.candidates.has(cell) && model.candidates.get(cell).indexOf(hlDigit) >= 0
+            if (!asValue && !asCand) continue
+            if (asValue) hlValueCells.push(cell)
+            hlTintList.push({ cell, r, c, asValue })
           }
         }
         // XY highlight: tint every unfilled cell whose current candidate count is exactly 2
@@ -4245,6 +4259,9 @@ window.__ModuleLoader__.load({
       // selected cells must read as ONE blue state — the same-digit/XY highlight tint is
       // NOT painted under a selected cell (its ring + accent glyphs still mark the highlight),
       // so a selected cell is always exactly selectionFill (no .13 vs .14 vs .24 vs .35 mixing).
+      // 续九: candidate cells containing the highlighted digit are back in hlTintList (pale
+      // fill when unselected); when selected their tint node stays but with fill:'none', matching
+      // the selected value cells — so selected = one blue, unselected highlighted = pale grey.
       const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
@@ -4709,9 +4726,9 @@ window.__ModuleLoader__.load({
         const entry = entries[e]
         const hlXYCell = hlXYCells.has(entry.key)
         const hlMask = hlDigit && entry.digits.indexOf(hlDigit) >= 0 ? (1 << hlDigit) : 0
-        const selXY = selectedSet.has(entry.key)
-        const cellDeps = [entry, baseInfo, hlMask, hlXYCell, theme, dark, selXY]
-        maskOut.push(...cacheGet('candMask:' + entry.key, cellDeps, () => buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell && !selXY, theme, dark)))
+        const sel = selectedSet.has(entry.key)
+        const cellDeps = [entry, baseInfo, hlMask, hlXYCell, theme, dark, sel]
+        maskOut.push(...cacheGet('candMask:' + entry.key, cellDeps, () => buildBoardCandidateMaskCell(entry, baseInfo, hlMask, hlXYCell, sel, theme, dark)))
         glyphCells.push(cacheGet('candGlyph:' + entry.key, cellDeps, () => buildBoardCandidateGlyphCell(entry, baseInfo, hlMask, hlXYCell, theme, dark)))
         if (hitOff) hitCells.push(cacheGet('candHit:' + entry.key, [entry, x0, y0, hitOff], () => buildBoardCandidateHitCell(entry, hitOff, x0, y0)))
       }
