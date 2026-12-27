@@ -382,6 +382,8 @@
         return { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke: strongForTheme(model.borderColor, dark) }
       })
       const { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke } = baseInfo
+      const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      const selectedSet = new Set(selectedList)
       const hlInfo = cacheGet('hl', [model, opts.highlightDigit], () => {
         const hlRaw = Number(opts.highlightDigit)
         const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
@@ -433,14 +435,18 @@
         }
         return out
       })
-      const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme], () => {
+      // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」:
+      // selected cells must read as ONE blue state — the same-digit/XY highlight tint is
+      // NOT painted under a selected cell (its ring + accent glyphs still mark the highlight),
+      // so a selected cell is always exactly selectionFill (no .13 vs .14 vs .24 vs .35 mixing).
+      const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
           const item = hlTintList[i]
           out.push(h('path', {
             key: 'hl:' + item.cell, 'data-sb-highlight': item.asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': item.cell, 'data-sb-highlight-digit': String(hlDigit),
             d: 'M' + (x0 + item.c * CELL) + ' ' + (y0 + item.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: theme.highlightFill, stroke: 'none',
+            fill: selectedSet.has(item.cell) ? 'none' : theme.highlightFill, stroke: 'none',
           }))
         }
         for (let i = 0; i < hlXYCellsOrder.length; i += 1) {
@@ -450,7 +456,7 @@
           out.push(h('path', {
             key: 'hlxy:' + key, 'data-sb-highlight': 'xy', 'data-sb-highlight-cell': key, 'data-sb-highlight-xy': 'true',
             d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: theme.highlightFill, stroke: 'none',
+            fill: selectedSet.has(key) ? 'none' : theme.highlightFill, stroke: 'none',
           }))
         }
         return out
@@ -1109,7 +1115,6 @@
       out.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
         return out
       })
-      const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
       // Peer tint removed (2026-12-27 晚（续四）): user feedback — the soft grey fill on
       // the selected cell's row / column / box (chaos: row / column / same-colour group)
       // made the whole board feel cluttered; they focus on the SAME-DIGIT highlight

@@ -443,11 +443,19 @@
       // selections are NOT cleared by a highlight switch, so batch fills and H/XY keep
       // the selected cells (the user asked for selection to survive actions).
       const lastHighlightValueRef = React.useRef(highlightDigit)
+      // 2026-12-27 晚（续六）: in 多选 ON, clicking a filled cell whose digit differs from the
+      // current 高亮 switches the highlight AND makes that clicked cell the fresh selection
+      // (blue) — the highlight-switch rule cancels the OLD boxes, not the cell just clicked.
+      // The guard lets that one explicit selection survive the effect below.
+      const skipMultiCancelOnHighlightRef = React.useRef(false)
       React.useEffect(() => {
         const prev = lastHighlightValueRef.current
         lastHighlightValueRef.current = highlightDigit
         if (prev === highlightDigit) return
-        if (multiModeRef.current) clearSelection({ keepMulti: true })
+        if (multiModeRef.current) {
+          if (skipMultiCancelOnHighlightRef.current) { skipMultiCancelOnHighlightRef.current = false; return }
+          clearSelection({ keepMulti: true })
+        }
       }, [highlightDigit])
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
@@ -892,6 +900,18 @@
         // hunt for 高亮 清除). Multi-select, Ctrl/Cmd/Shift and multi-drag stay pure
         // selection gestures and never clear the highlight here.
         if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
+          // 双色 (2026-12-27 晚（续六）user: 「在双色区域如果点到了一个空的无法填色的区域的话，
+          // 那个高亮会被取消掉，这个不在我的预期内」): clicking blank/empty in 双色 keeps the
+          // 高亮 (sticky) and leaves the selection as-is; only 链/候选色 keep the "点空取消高亮"
+          // rule from the earlier highlight-switch fix. Use 清除/0 or a filled-cell toggle to
+          // change the highlight in 双色.
+          if (mode === 'two') {
+            setFocused(true)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            showFeedback('双色：请点候选数字（点空不取消高亮，高亮保持 ' + String(highlightDigitRef.current) + '；点已填格可切高亮）', true, Boolean(pin))
+            return
+          }
           setHighlightDigit(0)
           highlightCellRef.current = null
           clearSelection({ keepMulti: true })
@@ -922,22 +942,44 @@
           // Record the post-click signature so the selection-driven auto-highlight effect
           // does not undo the toggle-off / re-set the digit.
           autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
-          // 多选 ON: a plain tap on cells is membership toggling; keep the old behaviour
-          // for the already-highlighted digit (no highlight change → selection stays), and
-          // only switch when the digit differs (a real highlight switch cancels boxes).
-          // Same-digit clicks: only re-clicking the SAME anchor cell cancels the highlight;
-          // clicking a DIFFERENT filled cell of the same digit keeps it highlighted and
-          // moves the anchor there (2026-12-27 late: clicking preset cells of one digit
-          // used to turn the highlight OFF on every second click — "有时能切有时不能切"
-          // on desktop, Pad and phone alike).
+          // 多选 ON (2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「刚点它的时候
+          // 它不是蓝色」): a plain click on a filled cell ALWAYS selects it (blue) / toggles
+          // membership — never "highlight only, not selected":
+          //  - same digit as the current 高亮: pure checkbox toggle (add/remove; highlight stays);
+          //  - a different digit (or 高亮 0): switch 高亮 to it, old multi boxes are cancelled
+          //    by the highlight-switch rule, and THIS clicked cell becomes the fresh selection
+          //    (deep selected blue) — the highlight switch does not unselect the cell you clicked.
+          if (wasMulti) {
+            if (highlightDigitRef.current !== d) {
+              highlightCellRef.current = cell
+              skipMultiCancelOnHighlightRef.current = true
+              setHighlightDigit(d)
+              selectedCellsRef.current = [cell]
+              selectAnchorRef.current = cell
+              multiModeRef.current = true
+              setSelectedCells([cell])
+              setMultiMode(true)
+            } else {
+              // next already holds the toggled membership; highlight stays, anchor moves here.
+              highlightCellRef.current = cell
+            }
+            setFocused(true)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            return
+          }
+          // 多选 OFF: same-digit only cancels on re-clicking the SAME anchor cell; a DIFFERENT
+          // filled cell of the same digit keeps the highlight and moves the anchor there
+          // (2026-12-27 late: clicking preset cells of one digit used to flip the highlight
+          // OFF on every second click — "有时能切有时不能切" on desktop, Pad and phone alike).
           const sameHlCell = highlightCellRef.current === cell
-          const turningOff = !wasMulti && highlightDigitRef.current === d && sameHlCell
+          const turningOff = highlightDigitRef.current === d && sameHlCell
           setHighlightDigit(turningOff ? 0 : d)
           highlightCellRef.current = turningOff ? null : cell
           if (turningOff) {
             if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
-          } else if (!wasMulti && mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
-            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）'), true, Boolean(pin))
+          } else if (mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
+            showFeedback('已高亮数字 ' + d + (mode === 'two' ? '（可点候选数字；点空不取消高亮）' : (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）')), true, Boolean(pin))
           }
         }
         setFocused(true)
@@ -953,6 +995,8 @@
       // back" works even outside cells. Multi-select / cell clicks are ignored here.
       const handleBoardBlankClick = (event) => {
         if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
+        // 双色: blank board margin keeps the 高亮 too (see selectCell blank branch).
+        if (mode === 'two') return
         const t = event && event.target
         if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
         if (highlightDigitRef.current === 0) return
@@ -1300,6 +1344,7 @@
         if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(DEFAULT_TOOL)
       }, [mode, alsNotationCount, isClassic])
       const handleHighlight = (digit) => {
+        skipMultiCancelOnHighlightRef.current = false
         const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
         // Any highlight picked via a digit/XY button (or 清除) has no anchor cell: the
         // next click on a filled cell keeps the highlight and becomes the anchor.

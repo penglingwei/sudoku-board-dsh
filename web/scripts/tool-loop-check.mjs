@@ -1568,7 +1568,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
 })
 
 
-loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
+loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消（链/候选色）或保持（双色）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
   const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
   const GLYPH = new Set(['link', 'two', 'candcolor'])
   const hlIs = (dom, d) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':' + d)) && dom.hl.values.some((x) => x.startsWith('r1c4:'))
@@ -1601,12 +1601,21 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
     await p.cell('r2c1'); await sleep(160)
     d = await p.dom(); t = await fb()
     if (glyph) {
-      check(`[${tool}] 点空无候选格 r2c1 → 取消高亮并清空选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
-      check(`[${tool}] 空区取消高亮有反馈（取消高亮）`, /取消高亮/.test(t), JSON.stringify(t.slice(0, 56)))
-      await p.cell('r1c4'); await sleep(140)
-      await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
-      d = await p.dom()
-      check(`[${tool}] 点棋盘空白边距 → 取消高亮并清选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+      if (tool === 'two') {
+        // 2026-12-27 晚（续六）user: 双色里点到空的/无法填色的区域不取消高亮（保持 4，选区不动）
+        check('[two] 点空无候选格 r2c1 → 保持高亮 4、选区保持（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+        check('[two] 点空保持高亮有反馈（双色…点空不取消高亮）', /双色/.test(t) && /不取消高亮/.test(t), JSON.stringify(t.slice(0, 64)))
+        await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
+        d = await p.dom()
+        check('[two] 点棋盘空白边距 → 仍保持高亮 4 与选区（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+      } else {
+        check(`[${tool}] 点空无候选格 r2c1 → 取消高亮并清空选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+        check(`[${tool}] 空区取消高亮有反馈（取消高亮）`, /取消高亮/.test(t), JSON.stringify(t.slice(0, 56)))
+        await p.cell('r1c4'); await sleep(140)
+        await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
+        d = await p.dom()
+        check(`[${tool}] 点棋盘空白边距 → 取消高亮并清选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+      }
     } else if (tool === 'als') {
       check('[als] 点空格 r2c1 → 加入 A 组（工具动作），高亮保持 4（sticky）', hlIs(d, 4) && /加入 A 组 r2c1/.test(t), JSON.stringify({ hl: d.hl.values.slice(0, 2), fb: t.slice(0, 40) }))
     } else {
@@ -1630,8 +1639,15 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
     check(`[${tool}+候选] 点已填格 → 高亮 4`, hlIs(d, 4), '')
     await p.cell(gapCell); await sleep(170)
     d = await p.dom()
-    check(`[${tool}+候选] 点有候选格的非数字空白处（非候选命中）→ 取消高亮、清选区`, d.hl.values.length === 0 && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
-    await p.cell('r1c4'); await sleep(140)
+    if (tool === 'two') {
+      // 双色：点有候选格的非数字空白处（非候选命中）也不取消高亮、不动选区
+      check('[two+候选] 点有候选格的非数字空白处（非候选命中）→ 保持高亮 4 与选区（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+      // 重新点亮高亮 4（清除再点，清锚点；否则再点同一格会被当成取消高亮），再从候选框点双色起点
+      await p.tab('highlight'); await p.opt('highlight:clear'); await sleep(140); await p.opt('highlight:4'); await sleep(150); await p.tab('two'); await sleep(140)
+    } else {
+      check(`[${tool}+候选] 点有候选格的非数字空白处（非候选命中）→ 取消高亮、清选区`, d.hl.values.length === 0 && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+      await p.cell('r1c4'); await sleep(140)
+    }
     if (tool === 'two') { await p.opt('two:pair:navy-yellow'); await sleep(120) }
     await p.cand(bivCell, startDigit); await sleep(240)
     d = await p.dom(); const ex = (await p.exportState()).state
@@ -1646,12 +1662,25 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   await p.quick('multi'); await sleep(150)
   let d = await p.dom()
   check('多选 ON 基线：多选按下、选区空、高亮仍 4', d.multi === true && d.selection.length === 0 && hlIs(d, 4), JSON.stringify({ multi: d.multi, sel: d.selection, hl: d.hl.values.slice(0, 2) }))
+  // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」
+  // — all selected cells share ONE blue fill (no primary/non-primary shade, no highlight tint
+  // stacking under selection); empty multi-adds keep the same colour.
+  await p.cell('r1c1'); await sleep(160)
+  await p.cell('r1c2', { at: 'corner' }); await sleep(170)
+  d = await p.dom()
+  let selFills = await p.eval(`[...document.querySelectorAll('[data-sb-selection]')].map(e=>({cell:e.getAttribute('data-sb-selection-cell'),fill:e.getAttribute('fill')}))`)
+  check('多选 ON 选两空格 r1c1+r1c2：选中 fill 完全一致 rgba(11,79,189,.24)（不再有主/非主深浅）；高亮保持 4', d.selection.includes('r1c1') && d.selection.includes('r1c2') && selFills.length === 2 && selFills.every((x) => x.fill === 'rgba(11,79,189,.24)') && hlIs(d, 4) && d.multi === true, JSON.stringify({ sel: d.selection, fills: selFills, hl: d.hl.values.slice(0, 2) }))
   await p.cell('r1c4'); await sleep(170)
   d = await p.dom()
   check('多选 ON + 点同高亮数字的已填格：仍算勾选（选区含 r1c4），高亮保持 4', hlIs(d, 4) && d.selection.includes('r1c4') && d.multi === true, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
   await p.cell('r3c3'); await sleep(170)
   d = await p.dom()
-  check('多选 ON + 点另一已填格(5)：高亮切到 5，多选框按「切高亮取消多选」清空（多选按钮仍 ON）', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.selection.length === 0 && d.multi === true, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, multi: d.multi }))
+  selFills = await p.eval(`[...document.querySelectorAll('[data-sb-selection]')].map(e=>({cell:e.getAttribute('data-sb-selection-cell'),fill:e.getAttribute('fill')}))`)
+  check('多选 ON + 点另一已填格 r3c3(5)：高亮切到 5，旧多选框按「切高亮取消多选」清空；**点中的 r3c3 直接选中（蓝 .24，不再只是浅高亮/未选格）**；高亮值格不叠色（fill 仍 .24）；多选按钮仍 ON', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && JSON.stringify(d.selection) === JSON.stringify(['r3c3']) && selFills.length === 1 && selFills[0].cell === 'r3c3' && selFills[0].fill === 'rgba(11,79,189,.24)' && d.multi === true, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, fills: selFills, multi: d.multi }))
+  await p.cell('r1c1', { at: 'corner' }); await sleep(170)
+  d = await p.dom()
+  selFills = await p.eval(`[...document.querySelectorAll('[data-sb-selection]')].map(e=>({cell:e.getAttribute('data-sb-selection-cell'),fill:e.getAttribute('fill')}))`)
+  check('多选 ON 再点空格 r1c1：加到选区且两格选中 fill 完全一致（r3c3 高亮值格 + r1c1 空格都是 .24，点别处颜色不变）', d.selection.includes('r3c3') && d.selection.includes('r1c1') && selFills.length === 2 && selFills.every((x) => x.fill === 'rgba(11,79,189,.24)') && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.multi === true, JSON.stringify({ sel: d.selection, fills: selFills }))
 
   await p.fresh()
   await p.tab('link')
@@ -1816,7 +1845,10 @@ loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工�
     // selection (it only groups EMPTY cells), so selection assertions are ALS-aware.
     const selOn = (tol) => tool === 'als' ? d.selection.length === 0 : (d.selection.length === 1 && d.selection[0] === tol)
     check(`[${tool}] 点另一同数字格 r3c6(8) → 高亮仍保持 8（不再取消）${tool === 'als' ? '' : '且选区移到 r3c6'}`, hlDigit(d, 8) && selOn('r3c6'), JSON.stringify({ hl: d.hl.values, sel: d.selection, fb: t.slice(0, 40) }))
-    if (tool !== 'highlight' && tool !== 'digit' && tool !== 'candidate') check(`[${tool}] 同数字另格保持高亮给文字反馈（已高亮数字 8 / 再点该格取消）`, /已高亮数字 8/.test(t) && /再点该格取消/.test(t), JSON.stringify(t.slice(0, 56)))
+    if (tool !== 'highlight' && tool !== 'digit' && tool !== 'candidate') {
+      if (tool === 'two') check('[two] 同数字另格保持高亮给文字反馈（已高亮数字 8；可点候选数字，点空不取消高亮）', /已高亮数字 8/.test(t) && /点空不取消高亮/.test(t), JSON.stringify(t.slice(0, 56)))
+      else check(`[${tool}] 同数字另格保持高亮给文字反馈（已高亮数字 8 / 再点该格取消）`, /已高亮数字 8/.test(t) && /再点该格取消/.test(t), JSON.stringify(t.slice(0, 56)))
+    }
     await p.cell('r3c6'); await sleep(170)
     d = await p.dom(); t = await fb()
     check(`[${tool}] 再点同一格 r3c6 → 取消高亮（同格 toggle 仍生效）`, noHl(d) && selOn('r3c6'), JSON.stringify({ hl: d.hl.values, sel: d.selection }))

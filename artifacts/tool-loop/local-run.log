@@ -1,36 +1,36 @@
-[PASS] fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做 — 28 checks, 0 failed (8789ms)
-[PASS] candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新 — 20 checks, 0 failed (11020ms)
-[PASS] auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭 — 11 checks, 0 failed (9280ms)
-[PASS] color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新 — 10 checks, 0 failed (5749ms)
-[PASS] highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久 — 7 checks, 0 failed (4307ms)
-[PASS] link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新 — 14 checks, 0 failed (9046ms)
-[PASS] candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变 — 7 checks, 0 failed (5688ms)
-[PASS] bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新 — 11 checks, 0 failed (7091ms)
-[PASS] two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新 — 10 checks, 0 failed (9212ms)
-[PASS] als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新 — 8 checks, 0 failed (12824ms)
-[PASS] multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view — 10 checks, 0 failed (4706ms)
-[PASS] timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用 — 10 checks, 0 failed (9991ms)
-[PASS] redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前） — 14 checks, 0 failed (14948ms)
-[PASS] export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致 — 7 checks, 0 failed (6327ms)
-[PASS] import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做 — 5 checks, 0 failed (5448ms)
-[PASS] linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新 — 10 checks, 0 failed (8065ms)
-[PASS] update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩 — 13 checks, 0 failed (11113ms)
-[PASS] qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限 — 19 checks, 0 failed (20626ms)
-[PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 6 checks, 0 failed (4899ms)
-[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴 — 112 checks, 0 failed (58818ms)
-[PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 65 checks, 0 failed (31198ms)
-[PASS] peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留 — 6 checks, 0 failed (3795ms)
-[PASS] testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接 — 18 checks, 0 failed (21748ms)
+[PASS] fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做 — 28 checks, 0 failed (8701ms)
+[PASS] candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新 — 20 checks, 0 failed (11246ms)
+[PASS] auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭 — 11 checks, 0 failed (9668ms)
+[PASS] color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新 — 10 checks, 0 failed (5990ms)
+[PASS] highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久 — 7 checks, 0 failed (4562ms)
+[PASS] link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新 — 14 checks, 0 failed (9445ms)
+[PASS] candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变 — 7 checks, 0 failed (5875ms)
+[PASS] bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新 — 11 checks, 0 failed (7596ms)
+[PASS] two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新 — 10 checks, 0 failed (9347ms)
+[PASS] als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新 — 8 checks, 0 failed (13295ms)
+[PASS] multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view — 10 checks, 0 failed (4890ms)
+[PASS] timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用 — 10 checks, 0 failed (10521ms)
+[PASS] redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前） — 14 checks, 0 failed (16053ms)
+[PASS] export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致 — 7 checks, 0 failed (6866ms)
+[PASS] import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做 — 5 checks, 0 failed (5793ms)
+[PASS] linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新 — 10 checks, 0 failed (8342ms)
+[PASS] update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩 — 13 checks, 0 failed (11082ms)
+[PASS] qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限 — 19 checks, 0 failed (21540ms)
+[PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 6 checks, 0 failed (5101ms)
+[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消（链/候选色）或保持（双色）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴 — 114 checks, 0 failed (63919ms)
+[PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 65 checks, 0 failed (31673ms)
+[PASS] peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留 — 6 checks, 0 failed (3856ms)
+[PASS] testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接 — 18 checks, 0 failed (22914ms)
 
-PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
+PASS: 23/23 loops, 423 checks, 0 failed → http://127.0.0.1:52465/
 {
-  "startedAt": "2026-12-27T10:08:10.025Z",
-  "base": "http://127.0.0.1:57813/",
+  "startedAt": "2026-12-27T10:42:10.366Z",
+  "base": "http://127.0.0.1:52465/",
   "loops": [
     {
       "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
       "ok": true,
-      "ms": 8789,
+      "ms": 8701,
       "checks": 28,
       "failed": 0,
       "errors": []
@@ -38,7 +38,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
       "ok": true,
-      "ms": 11020,
+      "ms": 11246,
       "checks": 20,
       "failed": 0,
       "errors": []
@@ -46,7 +46,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
       "ok": true,
-      "ms": 9280,
+      "ms": 9668,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -54,7 +54,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
       "ok": true,
-      "ms": 5749,
+      "ms": 5990,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -62,7 +62,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
       "ok": true,
-      "ms": 4307,
+      "ms": 4562,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -70,7 +70,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
       "ok": true,
-      "ms": 9046,
+      "ms": 9445,
       "checks": 14,
       "failed": 0,
       "errors": []
@@ -78,7 +78,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
       "ok": true,
-      "ms": 5688,
+      "ms": 5875,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -86,7 +86,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
       "ok": true,
-      "ms": 7091,
+      "ms": 7596,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -94,7 +94,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
       "ok": true,
-      "ms": 9212,
+      "ms": 9347,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -102,7 +102,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
       "ok": true,
-      "ms": 12824,
+      "ms": 13295,
       "checks": 8,
       "failed": 0,
       "errors": []
@@ -110,7 +110,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
       "ok": true,
-      "ms": 4706,
+      "ms": 4890,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -118,7 +118,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
       "ok": true,
-      "ms": 9991,
+      "ms": 10521,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -126,7 +126,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）",
       "ok": true,
-      "ms": 14948,
+      "ms": 16053,
       "checks": 14,
       "failed": 0,
       "errors": []
@@ -134,7 +134,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
       "ok": true,
-      "ms": 6327,
+      "ms": 6866,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -142,7 +142,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
       "ok": true,
-      "ms": 5448,
+      "ms": 5793,
       "checks": 5,
       "failed": 0,
       "errors": []
@@ -150,7 +150,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
       "ok": true,
-      "ms": 8065,
+      "ms": 8342,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -158,7 +158,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩",
       "ok": true,
-      "ms": 11113,
+      "ms": 11082,
       "checks": 13,
       "failed": 0,
       "errors": []
@@ -166,7 +166,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
       "ok": true,
-      "ms": 20626,
+      "ms": 21540,
       "checks": 19,
       "failed": 0,
       "errors": []
@@ -174,23 +174,23 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
       "ok": true,
-      "ms": 4899,
+      "ms": 5101,
       "checks": 6,
       "failed": 0,
       "errors": []
     },
     {
-      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消（链/候选色）或保持（双色）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴",
       "ok": true,
-      "ms": 58818,
-      "checks": 112,
+      "ms": 63919,
+      "checks": 114,
       "failed": 0,
       "errors": []
     },
     {
       "name": "hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点",
       "ok": true,
-      "ms": 31198,
+      "ms": 31673,
       "checks": 65,
       "failed": 0,
       "errors": []
@@ -198,7 +198,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留",
       "ok": true,
-      "ms": 3795,
+      "ms": 3856,
       "checks": 6,
       "failed": 0,
       "errors": []
@@ -206,7 +206,7 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
     {
       "name": "testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接",
       "ok": true,
-      "ms": 21748,
+      "ms": 22914,
       "checks": 18,
       "failed": 0,
       "errors": []
@@ -214,9 +214,9 @@ PASS: 23/23 loops, 421 checks, 0 failed → http://127.0.0.1:57813/
   ],
   "passed": 23,
   "failed": 0,
-  "checks": 421,
+  "checks": 423,
   "failedChecks": 0,
-  "finishedAt": "2026-12-27T10:12:56.685Z",
+  "finishedAt": "2026-12-27T10:47:09.687Z",
   "ok": true
 }
 EXIT:0

@@ -753,3 +753,10 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 
 - 首页顶栏新增 GitHub octocat 图标（`[data-web-github-link]`）：`ui-check --classic` 重跑 **83/83 classic checks, 31 screenshots**，顶栏布局/棋盘/工具条无回归 → `artifacts/tool-loop/uicheck-classic-2026-12-27d.log`。
 - 新增页面 `/test/`（测试开发页）不在 ui-check 范围：由工具闭环第 23 条 `testdev`（18 checks，真实鼠标+手机触摸）与 `web/test/test-chain.test.mjs` 覆盖；`ui-check` 的 `phase0` 仍断言 `peers===0`。
+
+
+## 2026-12-27 晚（续六）：选中统一蓝 + 多选点已填格直接选中 + 双色点空保持高亮
+
+- `stickyProbe`（高亮保持）：多选 ON 点已填 r1c1=5 → 高亮 4→5、旧框取消、**r1c1 直接选中**（`selectedCells=['r1c1']`、`selFills=['rgba(11,79,189,.24)']`、多选 ON）；再点空 r2c1 → `['r1c1','r2c1']` 两格都 `.24`。
+- `classic Ctrl 多选纯选择 + 高亮切换规则`：`clickedFilled.cells=['r1c1']`（旧框取消、r1c1 选中）；`multi2.cells=['r1c1','r2c1','r2c3']`；H+4 仍取消多选旧框、多选 ON 保持。
+- 结果：**83/83 classic checks, 31 screenshots** → `artifacts/tool-loop/uicheck-classic-2026-12-27f.log`；`hlsw` 114 / `hlclick` 65 / `two` 10 / `peer` 6。
