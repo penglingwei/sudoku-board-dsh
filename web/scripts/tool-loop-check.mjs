@@ -339,6 +339,7 @@ class Page {
       return {
         values, givens, candidates, fills, hl,
         selection: sel, multi: pressedOf('[data-sb-multi-toggle]'), bilocal: pressedOf('[data-sb-bilocal-toggle]'), auto1: pressedOf('[data-sb-autosingle-toggle]'),
+        peerTints: q('[data-sb-peer]').length, selectionOutlines: q('[data-sb-selection-outline]').length,
         undoDisabled: attr(f.querySelector('[data-sb-undo]'), 'data-sb-undo-disabled') === 'true',
         resetDisabled: !!f.querySelector('[data-sb-reset]') && f.querySelector('[data-sb-reset]').disabled,
         activeTab, pressed, disabled,
@@ -1861,6 +1862,44 @@ loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工�
     check(`触摸 ${label}: 胖手指点 r2c3(8) → 点另一同数字格 r3c6(8) 仍高亮 8（旧版会灭）；再点 r3c6 同一格 → 取消`, on8 && noHl(d) && d.selection[0] === 'r3c6', JSON.stringify({ on8, hl: d.hl.values, sel: d.selection }))
     await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   }
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh()
+})
+
+
+loop('peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留', async (p, { check }) => {
+  const hlDigit = (dom, d) => dom.hl.values.length >= 2 && dom.hl.values.every((x) => x.endsWith(':' + d))
+  await p.fresh()
+  // 1) empty cell: outline only — no grey peer tint, no highlight
+  await p.cell('r1c1'); await sleep(160)
+  let d = await p.dom()
+  check('选空格 r1c1：无 peer 灰底（[data-sb-peer]=0）、无高亮；选中格 rect + 合并外轮廓保留', d.peerTints === 0 && d.selectionOutlines === 1 && d.selection.length === 1 && d.selection[0] === 'r1c1' && d.hl.values.length === 0, JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.length }))
+  // 2) filled given r4c4(2): old build painted 20 row/col/box peers grey; now none, same-digit highlight 2 stays
+  await p.cell('r4c4'); await sleep(170)
+  d = await p.dom()
+  check('选已填 r4c4(2)：无 peer 灰底（旧版同宫/同行/同列 20 格灰）；同数字高亮 2（5 个 2）+ 选中框/外轮廓保留', d.peerTints === 0 && hlDigit(d, 2) && d.selectionOutlines === 1 && d.selection.length === 1 && d.selection[0] === 'r4c4', JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.slice(0, 3) }))
+  // 3) another filled digit r3c6(8): still no peer grey; highlight switches to 8
+  await p.cell('r3c6'); await sleep(170)
+  d = await p.dom()
+  check('选已填 r3c6(8)：无 peer 灰底；同数字高亮切到 8（5 个 8）', d.peerTints === 0 && hlDigit(d, 8) && d.selectionOutlines === 1 && d.selection[0] === 'r3c6', JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.slice(0, 3) }))
+  // 4) multi-select (Ctrl+click): 3 cells, still no peer grey; rects + merged outline + highlight stay
+  await p.cell('r1c4', { modifiers: 2 }); await sleep(130)
+  await p.cell('r5c5', { modifiers: 2 }); await sleep(150)
+  d = await p.dom()
+  check('Ctrl 多选 3 格：无 peer 灰底；3 个选区 rect + 合并外轮廓保留；高亮保持 8', d.peerTints === 0 && d.selection.length === 3 && d.selectionOutlines === 1 && hlDigit(d, 8), JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.slice(0, 3) }))
+  // 5) phone 390×844 real touch: tap empty → outline only; tap filled → no peer grey + same-digit highlight
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await p.fresh(); await sleep(340)
+  const touchCell = async (cell) => p.eval(`(() => { const el = document.querySelector('figure [data-cell="${cell}"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+  const tap = async (cell, radius = 30) => { const r = await touchCell(cell); if (!r) throw new Error('tap: missing ' + cell); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x, y: r.y, radiusX: radius, radiusY: radius, force: 1, id: 1 }] }); await sleep(60); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(330) }
+  await tap('r1c1', 28)
+  d = await p.dom()
+  check('触摸 390×844 点空格 r1c1：无 peer 灰底；选中框+外轮廓保留；无高亮', d.peerTints === 0 && d.selectionOutlines === 1 && d.selection.length === 1 && d.selection[0] === 'r1c1' && d.hl.values.length === 0, JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.length }))
+  await tap('r4c4', 32)
+  d = await p.dom()
+  check('触摸 390×844 点已填 r4c4(2)：无 peer 灰底；同数字高亮 2（5 个 2）+ 选中框/外轮廓保留', d.peerTints === 0 && hlDigit(d, 2) && d.selectionOutlines === 1 && d.selection.length === 1 && d.selection[0] === 'r4c4', JSON.stringify({ peer: d.peerTints, outline: d.selectionOutlines, sel: d.selection, hl: d.hl.values.slice(0, 3) }))
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh()
 })

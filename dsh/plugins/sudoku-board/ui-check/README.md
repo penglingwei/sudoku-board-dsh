@@ -740,3 +740,10 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - 行为变化：点已填格 = 高亮按钮 toggle，但**同数字仅「再点同一锚点格」取消**；点同数字的**另一格**保持高亮并把锚点移到新格；不同数字切换；点空 sticky；填数锚点=所填格；数字/XY/清除/重做/字符工具空白清锚点；多选 ON / Ctrl·Shift 不变；ALS 构建器已填格同规则（不加组、不改选区）。
 - `ui-check --classic` 既有用例未改（本套件没有「点另一同数字格应取消」的旧断言；点击已填格用例均为同格 toggle 或异数字切换）：**83/83 classic checks, 31 screenshots**（约 4 分钟）→ `artifacts/tool-loop/uicheck-classic-2026-12-27b.log`。
 - 新规则的主要闭环由工具闭环第 21 条 `hlclick`（65 checks：真实鼠标 × 8 工具 + 填数锚点 + Pad/手机真触摸）覆盖；`hlsw`（112）同格取消/异数字切换/多选/空白取消全部继续通过。
+
+
+## 2026-12-27 晚（续四）：选中格不再画同宫/同行/同列 peer 灰底
+
+- 行为变化：选中格不再渲染 `[data-sb-peer]`（`theme.peerFill` 删除）；选中 rect、合并外轮廓、同数字高亮/XY/着色/候选色/链/双色/ALS/矛盾红保留。
+- `ui-check --classic`：`phase0` 的 `lpFilledAfter`（选中 r4c4+高亮 2）/ `driftTap` / `penDown` 断言加 `peers === 0`；其余用例未改（本套件没有断言 peer 数量 > 0 的用例）；**83/83 classic checks, 31 screenshots** → `artifacts/tool-loop/uicheck-classic-2026-12-27c.log`。
+- 新规则闭环：`test/run.mjs` peer 段（classic/chaos/相邻/不连续/带高亮全部 `[data-sb-peer]=0`，保留 outline/选区/同数字高亮断言）+ 工具闭环第 22 条 `peer`（6 checks：桌面鼠标 + 手机真触摸）。

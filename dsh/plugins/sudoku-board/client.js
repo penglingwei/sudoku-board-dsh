@@ -291,7 +291,7 @@ window.__ModuleLoader__.load({
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
-      selectionActiveFill: 'rgba(11,79,189,.24)', peerFill: 'rgba(120,132,150,.11)',
+      selectionActiveFill: 'rgba(11,79,189,.24)',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
     const DARK_THEME = {
@@ -299,7 +299,7 @@ window.__ModuleLoader__.load({
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
       accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
-      selectionActiveFill: 'rgba(134,193,255,.32)', peerFill: 'rgba(170,185,205,.12)',
+      selectionActiveFill: 'rgba(134,193,255,.32)',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
     const SOFT_DARK_BY_LIGHT = {}
@@ -4910,33 +4910,11 @@ window.__ModuleLoader__.load({
         return out
       })
       const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
-      // Peer tint (Phase 0): the active cell's row / column / box (classic) or row /
-      // column / same-colour group (chaos) get a soft neutral fill under the grid, so a
-      // tap immediately answers "which cells does this cell see?" (notebook-app feel).
-      const peerInfo = cacheGet('peerInfo', [model, selectedList], () => {
-        if (!selectedList.length) return []
-        const active = selectedList[selectedList.length - 1]
-        const idx = cellIndexOf(active)
-        if (idx < 0) return []
-        const ar = Math.floor(idx / 9), ac = idx % 9
-        const set = new Set()
-        for (let c = 0; c < 9; c += 1) set.add(cellKey(ar, c))
-        for (let r = 0; r < 9; r += 1) set.add(cellKey(r, ac))
-        if (model.variant === 'classic') {
-          const br = Math.floor(ar / 3) * 3, bc = Math.floor(ac / 3) * 3
-          for (let r = br; r < br + 3; r += 1) for (let c = bc; c < bc + 3; c += 1) set.add(cellKey(r, c))
-        } else if (Array.isArray(model.fills)) {
-          const label = model.fills[idx]
-          if (label) model.fills.forEach((l, i) => { if (l === label) set.add(cellKey(Math.floor(i / 9), i % 9)) })
-        }
-        selectedList.forEach((cell) => set.delete(cell))
-        return Array.from(set).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
-      })
-      const peerTints = cacheGet('peerTints', [peerInfo, theme], () => peerInfo.map((cell) => {
-        const i = cellIndexOf(cell)
-        const r = Math.floor(i / 9), c = i % 9
-        return h('rect', { key: 'peer:' + cell, 'data-sb-peer': '', 'data-sb-peer-cell': cell, x: x0 + c * CELL, y: y0 + r * CELL, width: CELL, height: CELL, fill: theme.peerFill, stroke: 'none', style: { pointerEvents: 'none' } })
-      }))
+      // Peer tint removed (2026-12-27 晚（续四）): user feedback — the soft grey fill on
+      // the selected cell's row / column / box (chaos: row / column / same-colour group)
+      // made the whole board feel cluttered; they focus on the SAME-DIGIT highlight
+      // instead. No [data-sb-peer] rects are drawn any more; the selection rects, merged
+      // outline and highlight tints (same-digit / XY) are unchanged. `theme.peerFill` is gone.
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {
@@ -4953,7 +4931,6 @@ window.__ModuleLoader__.load({
       })
       const overlay = [
         ...assumeTints,
-        ...peerTints,
         ...highlightTints,
         ...baseLayer,
         ...alsBg,
