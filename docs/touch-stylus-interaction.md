@@ -4,6 +4,8 @@
 > 起因：用户「我用 pad 触控笔感觉交互很不丝滑呢？请调研学习整个触控端的 UI 交互设计经验规范，尤其是一些 notebook app，学习一下它们怎么这么丝滑的，先找出一系列问题和改进方案，提一下 issue，不要着急做。这个细节很多，直接开始做肯定很多问题。」
 > 同一线程 8 分钟前用户还提了一个具体需求：**「长按多选」不触发「多选」状态（一次性多选），且不是大矩形，而是选到哪个格子就加上哪个格子**（见 §7 专项；已并入 Phase 0 落地，见 §12）。
 >
+> **2026-12-27 晚（续四）更新**：用户反馈「选中区块的同工、同行、同列有点灰色…整个画面会很乱，我更关注同数字的区块」→ **peer 淡底（同行/同列/同宫；混沌行/列/同色组）已移除**：不再渲染 `[data-sb-peer]`，`theme.peerFill` 删除（`src/70-render-board.js` 的 `peerInfo`/`peerTints`、`src/10-theme.js`）；选中格 rect、合并外轮廓、同数字高亮与其余标注保留。`test/run.mjs` peer 断言改为 `[data-sb-peer]` 恒 0；新增工具闭环 `peer` 6 checks；`ui-check` 加 `peers===0`。下文涉及 peer 淡底/T4 的描述为当时设计史与调研记录。
+
 > 审计对象：GitHub Pages 网页版（`web/`，内置 30 题，main `a978a11` 构建，与线上 `gh-pages@118c068d` 同字节）+ 共用同一 `client.js` 的 DSH 聊天卡 / 右侧栏 `BoardCard`（`dsh/plugins/sudoku-board/`）。实测环境为 headless Chrome 144 的触摸/笔事件模拟（见 §3 局限），**不是真机 iPad**。
 
 ## 0. TL;DR
@@ -470,7 +472,7 @@
 | T1 长按已填格丢选区 + 误开多选 | ✅ | 长按/笔拖改为**一次性选区**（不写 `multi`、不切高亮）；`highlightDigit` effect 只清 `多选` ON 的框；fresh 长按 `r4c4=2` → `[r4c4]`、多选 OFF、高亮 0 |
 | T2 长按后拖动不加格 / 多选拖动大矩形 | ✅ | 统一 `paintSelectionAdd` 逐格加选（长按拖、笔拖、多选 ON 拖；不插值、回头不取消）；Shift+点击矩形仅桌面保留 |
 | T3 笔/触直接拖盘面死拖 | ✅ | 笔：按下即选 + 拖动逐格加选（一次性、不切高亮）；触摸：长按 500ms 后拖动加选；快速手指拖动 = 手动滚页（`touch-action:none` + `scrollBy` 最近可滚动祖先/窗口）；鼠标快速拖动不选框 |
-| T4 按下即选 / peer / 合并轮廓 | ✅ 基础版 | 笔按下即出选区；选中即活动格同行/列/宫（混沌：行/列/同色组）peer 淡底 `[data-sb-peer]`；合并外轮廓 `[data-sb-selection-outline]`（相邻格 4 段、不连续各自轮廓）；活动格更深填充 `selectionActiveFill`；工具按钮 `:active` 态已有 |
+| T4 按下即选 / peer / 合并轮廓 | ✅ 基础版（**peer 淡底 2026-12-27 晚（续四）已按用户反馈移除**） | 笔按下即出选区；选中即活动格同行/列/宫（混沌：行/列/同色组）peer 淡底 `[data-sb-peer]`（**已移除**：`[data-sb-peer]` 不再渲染，`peerFill` 删除；保留选区 rect/合并外轮廓/同数字高亮）；合并外轮廓 `[data-sb-selection-outline]`（相邻格 4 段、不连续各自轮廓）；活动格更深填充 `selectionActiveFill`；工具按钮 `:active` 态已有 |
 | T5 触控目标过小 + 768 竖屏首屏 | ✅ | 390/768/820 堆叠布局：顶栏压缩、盘面 `min(100%, 100dvh − 350px)`、数字键 46px、页签 44px、快捷行 44px、时间轴 44px、顶栏按钮 44px；页签手机 4×2 / 平板单行 8 个；信息行手机两行 / 平板一行；手机 note 单行省略。`(pointer: coarse)` 下 1024/1180 并排布局的页签/快捷行/顶栏/时间轴也 ≥44px |
 | T6 多选粘滞 / 平板无 Esc | ✅ | 长按/笔拖不写 `multi:true`；草稿 `ui.multi=false`；2+ 格一次性选区按 `selection` 持久化（刷新恢复、`多选` 不亮）；下一次普通点/笔点=单选；1 格一次性瞬态；`Escape`/清除/0 清 |
 | T7 双指/手掌误触、无笔优先 | ✅ 基础版 | `gesturePointerDecision`：笔按下期间及后 450ms 忽略 touch；手掌大接触（`width/height > 56px`）忽略；多指按住第二指取消挂起手势并丢弃两指 click；忽略 touch 抬起后 520ms 内 click 丢弃；`pointercancel` 收尾；`suppressTrailingClick` 单计时器避免「长按 fire 计时器」清掉「松手重新武装」的抑制 |
@@ -481,8 +483,8 @@
 
 - `src/60-editor-model.js`：纯函数 `paintSelectionAdd(current, targets)`、`isPalmTouch(pointerType, width, height)`、`gesturePointerDecision({pointerType, palm, multiMode, penActive, penRecent, activeTouchCount})`（`PALM_CONTACT_MIN_PX = 56`）；`99-exports.js` 导出；`test/run.mjs` 单测。
 - `src/87-board-card.js`：`handleCellPointerDown` 重写为 gesture 状态机（`multi-paint` / `pen-paint` / `long-press` / `ignore`）；`selectOneShot`、`paintSelectTo`、`suppressAutoHighlightFor`（长按/笔拖/多选拖不切高亮）、`suppressTrailingClick`、`ignoreClicksFor`、`scrollTargetFor`；`selectCell` 增加 `ignoreClickUntilRef` 守卫；`highlightDigit` effect 只清 `multiModeRef`；`handleMultiToggle` 文案更新；`touchAction:'none'`。
-- `src/70-render-board.js`：`peerInfo`/`peerTints`（`[data-sb-peer]`，在 highlight 前、baseLayer 前）；`selection` 改为填充 rect（`data-sb-selection`，主格 `selectionActiveFill`）+ `selectionOutlinePath()` 合并轮廓（`[data-sb-selection-outline]`）；SVG `touch-action:none`、`userSelect/WebkitUserSelect/WebkitTouchCallout:none`、`onContextMenu`。
-- `src/10-theme.js`：`selectionActiveFill`、`peerFill`（浅/深色）。
+- `src/70-render-board.js`：`peerInfo`/`peerTints`（`[data-sb-peer]`，在 highlight 前、baseLayer 前；**2026-12-27 晚（续四）已删除**）；`selection` 改为填充 rect（`data-sb-selection`，主格 `selectionActiveFill`）+ `selectionOutlinePath()` 合并轮廓（`[data-sb-selection-outline]`）；SVG `touch-action:none`、`userSelect/WebkitUserSelect/WebkitTouchCallout:none`、`onContextMenu`。
+- `src/10-theme.js`：`selectionActiveFill`、`peerFill`（浅/深色；**续四已删 `peerFill`**）。
 - `src/75-render-ui.js`：多选 tooltip 改为「按住拖动逐格加选（不再拉矩形）」。
 - `web/styles.css`：`@media (pointer: coarse)` 桌面并排 ≥44；`max-width:959px` 触控堆叠布局（顶栏压缩、盘面高度上限、46/44px 控件、页签/信息行网格、手机单行 note）；`touch-action:manipulation` 控件。
 - 行为语义：`multi` 仍只由 `多选` 按钮（及 `Escape`）改变；长按/笔拖/多选 ON 拖动都不写 `multi:true`；一次性/修饰键 2+ 格按 `persistentSelectionState` 落 `selection`+`multi:false`；tag cells 仍 2+；`apply`/草稿/快照/侧栏 live 沿用既有通道。高亮切换只清 `多选` ON 的框；一次性/Ctrl/Shift 纯选择跨 H/XY/填数保留。

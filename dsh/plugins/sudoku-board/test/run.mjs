@@ -1619,34 +1619,38 @@ assert.equal(parseGrid('........./........./........./........./........./......
   // and mouse 多选 OFF returns before pointer capture (native click path).
   assert.ok(!/press\.timer = setTimeout/.test(source), 'no 500ms long-press timer remains')
   assert.ok(/if \(decision === 'tap' && ptype === 'mouse'\) \{/.test(source), 'mouse 多选 OFF goes to the native click path (modifier clicks handled on pointerup)')
-  // renderer: peer tint (row/col/box of the ACTIVE cell) + merged selection outline + per-cell selection rects
+  // renderer (2026-12-27 晚（续四）): peer tint REMOVED — selecting a cell no longer paints
+  // the row / column / box (chaos: row / column / same-colour group) soft grey fill
+  // (user: “同工、同行、同列的灰色让整个画面很乱，我更关注同数字的区块”); the merged
+  // selection outline + per-cell selection rects and the same-digit highlight remain.
   const classicModel = parseSpec(JSON.stringify({ id: 'MfPeer', variant: 'classic', title: 'peer test', givens: { r1c1: 5, r4c4: 2 } }))
-  // chaos: peers = row + column (+ same-colour group when fills exist); no 3×3 box
-  const chaosPeer = walk(renderBoardSvg(model, { selectedCells: ['r4c4'], onSelectCell: () => {} })).filter((n) => 'data-sb-peer' in n.props)
-  assert.equal(chaosPeer.length, 16, 'chaos r4c4 peers = row 8 + col 8 = 16 (no fixed 3×3 box)')
+  // chaos: row + column (+ same-colour group when fills exist), no 3×3 box — still NO peer tint.
+  const chaosNodes = walk(renderBoardSvg(model, { selectedCells: ['r4c4'], onSelectCell: () => {} }))
+  assert.equal(chaosNodes.filter((n) => 'data-sb-peer' in n.props).length, 0, 'chaos: no peer tint (row/col/same-colour group grey removed)')
   const peerSvg = renderBoardSvg(classicModel, { selectedCells: ['r4c4'], onSelectCell: () => {} })
   const peerNodes = walk(peerSvg)
   assert.equal(byKey(peerNodes, 'selection').length, 1, 'one per-cell selection rect')
   assert.equal(peerNodes.filter((n) => 'data-sb-selection-outline' in n.props).length, 1, 'one merged outline path')
-  assert.equal(peerNodes.filter((n) => 'data-sb-peer' in n.props).length, 20, 'r4c4 peers = row 8 + col 8 + box 8 − overlaps 4 = 20')
-  assert.ok(!peerNodes.some((n) => n.props['data-sb-peer-cell'] === 'r4c4'), 'the active cell itself is never peer-tinted')
+  assert.equal(peerNodes.filter((n) => 'data-sb-peer' in n.props).length, 0, 'classic r4c4: no peer tint (row 8 + col 8 + box 8 − overlaps grey removed)')
   const out1 = peerNodes.find((n) => 'data-sb-selection-outline' in n.props)
   assert.equal((out1.props.d.match(/M/g) || []).length, 4, 'single cell outline = 4 boundary runs')
   const adjSvg = renderBoardSvg(classicModel, { selectedCells: ['r1c1', 'r1c2'], onSelectCell: () => {} })
   const adjNodes = walk(adjSvg)
   assert.equal(byKey(adjNodes, 'selection').length, 2)
-  assert.equal(adjNodes.filter((n) => 'data-sb-peer' in n.props).length, 19, 'r1c2 peers = row 7 + col 8 + box 7 − overlaps 3 = 19')
+  assert.equal(adjNodes.filter((n) => 'data-sb-peer' in n.props).length, 0, 'adjacent selection: no peer tint')
   const adjOut = adjNodes.find((n) => 'data-sb-selection-outline' in n.props)
   assert.equal((adjOut.props.d.match(/M/g) || []).length, 4, 'adjacent cells merge into ONE contour (4 runs, not 8)')
   assert.ok(adjOut.props.d.includes('H') && adjOut.props.d.includes('V'))
   const disSvg = renderBoardSvg(classicModel, { selectedCells: ['r1c1', 'r3c3'], onSelectCell: () => {} })
   const disOut = walk(disSvg).find((n) => 'data-sb-selection-outline' in n.props)
   assert.equal((disOut.props.d.match(/M/g) || []).length, 8, 'two disjoint cells = two contours (8 runs)')
-  const peerOut = walk(disSvg).filter((n) => 'data-sb-peer' in n.props)
-  assert.equal(peerOut.length, 19, 'active r3c3 peers = 19')
-  // no selection → no peer tint / outline
+  assert.equal(walk(disSvg).filter((n) => 'data-sb-peer' in n.props).length, 0, 'disjoint selection: no peer tint')
+  // no selection → no outline; selecting a filled cell still gets the same-digit highlight tint
   const emptySvg = renderBoardSvg(classicModel, { selectedCells: [], onSelectCell: () => {} })
   assert.equal(walk(emptySvg).filter((n) => 'data-sb-peer' in n.props || 'data-sb-selection-outline' in n.props).length, 0)
+  const hlSvg = renderBoardSvg(classicModel, { selectedCells: ['r4c4'], highlightDigit: 2, onSelectCell: () => {} })
+  assert.equal(walk(hlSvg).filter((n) => 'data-sb-peer' in n.props).length, 0, 'filled selection + 高亮: still no peer grey')
+  assert.ok(walk(hlSvg).some((n) => n.props['data-sb-highlight'] === 'value'), 'same-digit highlight tint still rendered alongside selection')
   // SVG is touch-action:none + callout/user-select off, with contextmenu prevented
   assert.equal(peerSvg.props.style.touchAction, 'none')
   assert.equal(peerSvg.props.style.WebkitTouchCallout, 'none')

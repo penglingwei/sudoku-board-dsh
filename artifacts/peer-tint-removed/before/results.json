@@ -1,0 +1,73 @@
+{
+  "tag": "before",
+  "url": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "desktop": {
+    "empty": {
+      "state": {
+        "version": "e5f23dd26a50",
+        "peer": 20,
+        "peerCells": "r1c2,r1c3,r1c4,r1c5,r1c6,r1c7,r1c8,r1c9,r2c1,r2c2,r2c3,r3c1,r3c2,r3c3,r4c1,r5c1,r6c1,r7c1,r8c1,r9c1",
+        "sel": "r1c1",
+        "outline": 1,
+        "hl": null,
+        "hlVals": "",
+        "text": "r1c1 · 空"
+      },
+      "shot": "peer-desktop-before-1-empty-r1c1.png"
+    },
+    "filled2": {
+      "state": {
+        "version": "e5f23dd26a50",
+        "peer": 20,
+        "peerCells": "r1c4,r2c4,r3c4,r4c1,r4c2,r4c3,r4c5,r4c6,r4c7,r4c8,r4c9,r5c4,r5c5,r5c6,r6c4,r6c5,r6c6,r7c4,r8c4,r9c4",
+        "sel": "r4c4",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r4c4 · 给定 2"
+      },
+      "shot": "peer-desktop-before-2-filled-r4c4-2.png"
+    },
+    "filled8": {
+      "state": {
+        "version": "e5f23dd26a50",
+        "peer": 20,
+        "peerCells": "r1c4,r1c5,r1c6,r2c4,r2c5,r2c6,r3c1,r3c2,r3c3,r3c4,r3c5,r3c7,r3c8,r3c9,r4c6,r5c6,r6c6,r7c6,r8c6,r9c6",
+        "sel": "r3c6",
+        "outline": 1,
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "text": "r3c6 · 给定 8"
+      },
+      "shot": "peer-desktop-before-3-filled-r3c6-8.png"
+    }
+  },
+  "phone": {
+    "filled2": {
+      "state": {
+        "version": "e5f23dd26a50",
+        "peer": 20,
+        "peerCells": "r1c4,r2c4,r3c4,r4c1,r4c2,r4c3,r4c5,r4c6,r4c7,r4c8,r4c9,r5c4,r5c5,r5c6,r6c4,r6c5,r6c6,r7c4,r8c4,r9c4",
+        "sel": "r4c4",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r4c4 · 给定 2"
+      },
+      "shot": "peer-phone-before-1-filled-r4c4-2.png"
+    },
+    "empty": {
+      "state": {
+        "version": "e5f23dd26a50",
+        "peer": 20,
+        "peerCells": "r1c2,r1c3,r1c4,r1c5,r1c6,r1c7,r1c8,r1c9,r2c1,r2c2,r2c3,r3c1,r3c2,r3c3,r4c1,r5c1,r6c1,r7c1,r8c1,r9c1",
+        "sel": "r1c1",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r1c1 · 空"
+      },
+      "shot": "peer-phone-before-2-empty-r1c1.png"
+    }
+  }
+}
