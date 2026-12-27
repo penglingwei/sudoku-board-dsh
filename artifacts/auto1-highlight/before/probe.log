@@ -1,0 +1,7 @@
+A cell {"cell":"r2c6","delD":2,"fillD":3}
+ A1(auto1 on): {"hlDigits":["7"],"hlV":["r3c8","r4c6","r5c2","r6c9","r7c7","r8c3","r9c4"]}
+ A3(after del): {"hlDigits":["3"],"hlV":["r1c3","r2c6","r3c7","r4c5","r5c9","r6c1","r7c4","r8c2","r9c8"],"sel":["r2c6"],"r2c6":"3","r3c4":"6"} | fb: 自动1：填入 r2c6=3、r3c5=2、r3c7=3、r5c6=4 等共 39 格（含 6 个区块唯一位置：同一宫/行/列只剩 1 格可填
+B cell {"cell":"r3c4","fill1":6}
+ B1(sel): {"hlDigits":["7"],"sel":["r3c4"]}
+ B2(after auto1): {"hlDigits":["6"],"hlV":["r3c4","r6c6"],"sel":["r3c4"],"r3c4":"6"} | fb: 自动1 已开启：填入 r3c4=6、r1c7=8、r5c5=1、r1c2=1 等共 18 格（含 12 个区块唯一位置：同一宫/行/列只剩 
+DONE

@@ -2026,37 +2026,70 @@ body[data-ds-dark-theme] .board-host [data-sb-options]:not([data-sb-options-mode
   color: #b9d2ff !important;
 }
 
-/* info row: selection line + quiet quick actions */
+/* info row: selection line + quiet quick actions. */
 .board-host [data-sb-toolbar-info] > span[data-sb-selected] {
   color: var(--muted) !important;
   font-size: 11px !important;
   letter-spacing: .02em;
 }
+/* 2026-12-27 late night (user): TWO states only — unselected = neutral fill + ink text;
+   selected = the SAME neutral fill + cobalt text (NO light-blue background). Hover must
+   not swap the fill either: before, :hover (0,4,1) beat the [aria-pressed=true] rule and a
+   pressed button hovered (or just tapped on touch) fell back to the neutral fill, so the
+   row read as three states: selected (blue text, neutral fill) / light-blue background /
+   unselected. Now all five quick buttons share one neutral fill (reset included) and the
+   pressed state only recolours the text. */
 .board-host [data-sb-toolbar-info] > button {
-  background: transparent !important;
+  background: var(--surface-soft) !important;
   border-color: var(--border) !important;
   border-radius: 9px !important;
   color: var(--ink) !important;
   font-weight: 600 !important;
-}
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:not([aria-pressed="true"]):not([data-sb-reset]) {
-  background: transparent !important;
 }
 .board-host [data-sb-toolbar-info] > button:hover:not(:disabled) {
   background: var(--surface-soft) !important;
   border-color: var(--border-strong) !important;
   filter: none;
 }
-.board-host [data-sb-toolbar-info] > button[aria-pressed="true"] {
-  background: var(--accent-soft) !important;
-  border-color: rgba(27, 70, 181, .30) !important;
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--surface-soft) !important;
+  border-color: var(--border) !important;
   color: var(--accent) !important;
   box-shadow: none;
 }
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"] {
-  background: #1a2a45 !important;
-  border-color: rgba(127, 169, 255, .34) !important;
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--border-strong) !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button,
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:hover:not(:disabled),
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--surface-soft) !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--border) !important;
   color: #b9d2ff !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--border-strong) !important;
+}
+/* narrow/compact layout: quick buttons sit on the panel fill (as before); the pressed
+   state is still only the cobalt text — never a different fill. */
+@media (max-width: 959px) {
+  .board-host [data-sb-toolbar-info] > button[data-sb-reset],
+  .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled),
+  .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
+  .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
+  .board-host [data-sb-toolbar-info] > button:hover:not(:disabled),
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[data-sb-reset],
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled),
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:hover:not(:disabled) {
+    background: var(--sb-control-bg) !important;
+  }
 }
 .board-host [data-sb-toolbar-note] { color: var(--muted) !important; opacity: .92; }
 
