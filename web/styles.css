@@ -1800,3 +1800,249 @@ body[data-ds-dark-theme] .sb-update-ghost:hover { background: rgba(255, 255, 255
 
 /* QA Q5: long import error lists are capped in app.js (first 8 + summary); keep the box scrollable */
 .import-errors { max-height: 168px; overflow-y: auto; }
+
+/* ============================================================================
+   UI refresh v4 「纸墨清朗」 (2026-12-27 daytime) — clean, restrained, puzzle-first
+   ----------------------------------------------------------------------------
+   Pairs with the v6 「卡通棋盘 / Playful Board」 icon: warm paper + ink + ONE
+   cobalt accent; the board is the hero (crisp ink frame echoing the icon), the
+   controls go quiet (hairline borders, soft-tinted active states instead of a
+   wall of solid blue pills). Skin-only: widths / heights / touch targets stay
+   owned by the layout & responsive rules above so every closed-loop assertion
+   (44px targets, landscape two-column, 320 short labels, update toast…) holds.
+   ============================================================================ */
+:root {
+  --dsw-alias-bg-base: #f4f3ef;
+  --dsw-alias-card-fill: #ffffff;
+  --dsw-alias-border-l3: rgba(27, 35, 48, .12);
+  --dsw-alias-label-primary: #1b2330;
+  --dsw-alias-label-secondary: #667080;
+  --dsw-alias-bg-module-platform: #ffffff;
+  --dsw-alias-border-l2: rgba(27, 35, 48, .10);
+  --dsw-alias-bg-primary: #1b46b5;
+  --bg: #f4f3ef;
+  --bg-glow: radial-gradient(1200px 520px at 55% -220px, rgba(27, 70, 181, .07), transparent 72%);
+  --ink: #1b2330;
+  --muted: #667080;
+  --surface: #ffffff;
+  --surface-soft: #f7f6f2;
+  --border: rgba(27, 35, 48, .11);
+  --border-strong: rgba(27, 35, 48, .20);
+  --accent: #1b46b5;
+  --accent-strong: #143a9c;
+  --accent-ink: #ffffff;
+  --accent-soft: #edf2ff;
+  --code-bg: #f2f1ec;
+  --shadow-card: 0 1px 2px rgba(27, 35, 48, .04), 0 18px 44px -22px rgba(27, 35, 48, .22);
+  --shadow-soft: 0 1px 2px rgba(27, 35, 48, .04);
+  --shadow-pop: 0 20px 54px rgba(27, 35, 48, .22);
+  --overlay: rgba(16, 22, 32, .42);
+}
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: #0b0e13;
+  --dsw-alias-card-fill: #141920;
+  --dsw-alias-border-l3: rgba(226, 232, 240, .12);
+  --dsw-alias-label-primary: #e9edf4;
+  --dsw-alias-label-secondary: #93a0b4;
+  --dsw-alias-bg-module-platform: #141920;
+  --dsw-alias-border-l2: rgba(226, 232, 240, .10);
+  --dsw-alias-bg-primary: #7fa9ff;
+  --bg: #0b0e13;
+  --bg-glow: radial-gradient(1200px 520px at 55% -220px, rgba(96, 140, 255, .10), transparent 72%);
+  --ink: #e9edf4;
+  --muted: #93a0b4;
+  --surface: #141920;
+  --surface-soft: #1a212a;
+  --border: rgba(226, 232, 240, .10);
+  --border-strong: rgba(226, 232, 240, .22);
+  --accent: #7fa9ff;
+  --accent-strong: #9cc4ff;
+  --accent-ink: #08101c;
+  --accent-soft: #16233b;
+  --code-bg: #1b232e;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .40), 0 20px 48px -20px rgba(0, 0, 0, .58);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, .62);
+  --overlay: rgba(2, 6, 12, .70);
+}
+
+/* ---- header: editorial, quiet chrome; one solid cobalt CTA --------------- */
+.app-header { gap: 10px; margin: 0 0 12px; }
+.brand { gap: 9px; }
+.brand-mark { width: 32px; height: 32px; border-radius: 24%; box-shadow: 0 3px 10px rgba(22, 69, 184, .22); }
+.brand h1 { font-size: 18px; font-weight: 700; letter-spacing: .09em; }
+.level-trigger {
+  background: rgba(255, 255, 255, .72);
+  border-color: var(--border);
+  box-shadow: none;
+  border-radius: 11px;
+}
+.level-trigger:hover { background: var(--surface); border-color: var(--border-strong); }
+body[data-ds-dark-theme] .level-trigger { background: rgba(20, 25, 32, .80); }
+body[data-ds-dark-theme] .level-trigger:hover { background: var(--surface); }
+.level-trigger-title { font-weight: 650; letter-spacing: .01em; }
+.controls .btn { border-radius: 10px; font-weight: 600; letter-spacing: .01em; }
+.btn-ghost {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 1px rgba(27, 35, 48, .03);
+}
+.btn-ghost:hover { background: var(--surface-soft); border-color: var(--border-strong); }
+.btn-primary {
+  background: linear-gradient(180deg, #2452c8, #1b46b5);
+  box-shadow: 0 6px 16px -6px rgba(27, 70, 181, .48);
+}
+body[data-ds-dark-theme] .btn-primary { background: linear-gradient(180deg, #8ab4ff, #6f9ef5); }
+
+/* ---- board stage: white paper card + crisp ink frame (echoes the v6 icon) -- */
+.board-host [data-sb-web-left] {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+}
+.board-host [data-sb-web-left] [data-sb-board] {
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 2px var(--ink), 0 16px 30px -20px rgba(27, 35, 48, .38) !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-web-left] [data-sb-board] {
+  box-shadow: 0 0 0 2px rgba(233, 237, 244, .30), 0 16px 30px -20px rgba(0, 0, 0, .55) !important;
+}
+
+/* ---- inspector card: hairline, soft depth, quiet hierarchy ---------------- */
+.board-host [data-sb-card][data-sb-web-panel] {
+  --sb-control-bg: #ffffff;
+  --sb-control-text: #1b2330;
+  --sb-control-border: rgba(27, 35, 48, .14);
+  --sb-active-bg: #1b46b5;
+  --sb-active-text: #ffffff;
+  --sb-toolbar-border: rgba(27, 35, 48, .11);
+  --sb-chip-bg: #edf2ff;
+  --sb-chip-border: rgba(27, 70, 181, .22);
+  --sb-chip-text: #1b46b5;
+}
+body[data-ds-dark-theme] .board-host [data-sb-card][data-sb-web-panel] {
+  --sb-control-bg: #1a2029;
+  --sb-control-text: #e9edf4;
+  --sb-control-border: rgba(226, 232, 240, .14);
+  --sb-active-bg: #3b74d6;
+  --sb-active-text: #ffffff;
+  --sb-toolbar-border: rgba(226, 232, 240, .10);
+  --sb-chip-bg: #1a2a45;
+  --sb-chip-border: rgba(127, 169, 255, .30);
+  --sb-chip-text: #b9d2ff;
+}
+.board-host [data-sb-toolbar] {
+  border-radius: 20px !important;
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* tabs: quiet text tabs, soft-cobalt active (not a solid blue wall) */
+.board-host [data-sb-tabs] { gap: 4px !important; }
+.board-host [data-sb-tabs] > button {
+  border-radius: 9px !important;
+  font-weight: 600 !important;
+  letter-spacing: .02em;
+}
+.board-host [data-sb-tabs] > button[aria-pressed="false"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--muted) !important;
+}
+.board-host [data-sb-tabs] > button[aria-pressed="false"]:hover {
+  background: var(--surface-soft) !important;
+  color: var(--ink) !important;
+}
+.board-host [data-sb-tabs] > button[aria-pressed="true"] {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .26) !important;
+  color: var(--accent) !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1px rgba(27, 70, 181, .08);
+}
+body[data-ds-dark-theme] .board-host [data-sb-tabs] > button[aria-pressed="true"] {
+  background: #1a2a45 !important;
+  border-color: rgba(127, 169, 255, .34) !important;
+  color: #b9d2ff !important;
+}
+
+/* keypad / options: white tiles with hairline borders; pressed = soft cobalt
+   (colour-swatch buttons keep their own fill from the client) */
+.board-host [data-sb-options]:not([data-sb-options-mode="color"]):not([data-sb-options-mode="candcolor"]) > button {
+  background: var(--surface) !important;
+  border-color: rgba(27, 35, 48, .13) !important;
+  border-radius: 10px !important;
+  color: var(--ink) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 1px rgba(27, 35, 48, .03);
+}
+body[data-ds-dark-theme] .board-host [data-sb-options]:not([data-sb-options-mode="color"]):not([data-sb-options-mode="candcolor"]) > button {
+  border-color: rgba(226, 232, 240, .13) !important;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .25);
+}
+.board-host [data-sb-options]:not([data-sb-options-mode="color"]):not([data-sb-options-mode="candcolor"]) > button:hover:not(:disabled) {
+  background: var(--surface-soft) !important;
+  border-color: var(--border-strong) !important;
+  filter: none;
+}
+.board-host [data-sb-options]:not([data-sb-options-mode="color"]):not([data-sb-options-mode="candcolor"]) > button[aria-pressed="true"]:not(:disabled) {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .42) !important;
+  color: var(--accent) !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 0 0 1px rgba(27, 70, 181, .14);
+}
+body[data-ds-dark-theme] .board-host [data-sb-options]:not([data-sb-options-mode="color"]):not([data-sb-options-mode="candcolor"]) > button[aria-pressed="true"]:not(:disabled) {
+  background: #1a2a45 !important;
+  border-color: rgba(127, 169, 255, .42) !important;
+  color: #b9d2ff !important;
+}
+
+/* info row: selection line + quiet quick actions */
+.board-host [data-sb-toolbar-info] > span[data-sb-selected] {
+  color: var(--muted) !important;
+  font-size: 11px !important;
+  letter-spacing: .02em;
+}
+.board-host [data-sb-toolbar-info] > button {
+  background: transparent !important;
+  border-color: var(--border) !important;
+  border-radius: 9px !important;
+  color: var(--ink) !important;
+  font-weight: 600 !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:not([aria-pressed="true"]):not([data-sb-reset]) {
+  background: transparent !important;
+}
+.board-host [data-sb-toolbar-info] > button:hover:not(:disabled) {
+  background: var(--surface-soft) !important;
+  border-color: var(--border-strong) !important;
+  filter: none;
+}
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"] {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .30) !important;
+  color: var(--accent) !important;
+  box-shadow: none;
+}
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"] {
+  background: #1a2a45 !important;
+  border-color: rgba(127, 169, 255, .34) !important;
+  color: #b9d2ff !important;
+}
+.board-host [data-sb-toolbar-note] { color: var(--muted) !important; opacity: .92; }
+
+/* timeline footer: hairline top, calm controls */
+.board-host [data-sb-web-right] > [data-sb-history] {
+  border-radius: 16px !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-soft) !important;
+  background: var(--surface) !important;
+}
+.board-host [data-sb-history-title] { letter-spacing: .03em; }
+
+/* modal chrome: lighter cards that follow the warm paper palette */
+.modal-card, .picker-card { border-radius: 18px !important; }

@@ -1,11 +1,11 @@
 {
-  "startedAt": "2026-12-27T02:07:45.757Z",
-  "base": "http://127.0.0.1:51421/",
+  "startedAt": "2026-12-27T02:25:35.842Z",
+  "base": "http://127.0.0.1:57677/",
   "loops": [
     {
       "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
       "ok": true,
-      "ms": 10075,
+      "ms": 9640,
       "checks": 28,
       "failed": 0,
       "errors": []
@@ -13,7 +13,7 @@
     {
       "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
       "ok": true,
-      "ms": 11973,
+      "ms": 11773,
       "checks": 20,
       "failed": 0,
       "errors": []
@@ -21,7 +21,7 @@
     {
       "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
       "ok": true,
-      "ms": 9778,
+      "ms": 10072,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -29,7 +29,7 @@
     {
       "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
       "ok": true,
-      "ms": 5991,
+      "ms": 6135,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -37,7 +37,7 @@
     {
       "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
       "ok": true,
-      "ms": 4717,
+      "ms": 4502,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -45,7 +45,7 @@
     {
       "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
       "ok": true,
-      "ms": 10018,
+      "ms": 9573,
       "checks": 14,
       "failed": 0,
       "errors": []
@@ -53,7 +53,7 @@
     {
       "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
       "ok": true,
-      "ms": 5890,
+      "ms": 6338,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -61,7 +61,7 @@
     {
       "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
       "ok": true,
-      "ms": 7308,
+      "ms": 7329,
       "checks": 11,
       "failed": 0,
       "errors": []
@@ -69,7 +69,7 @@
     {
       "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
       "ok": true,
-      "ms": 9702,
+      "ms": 9774,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -77,7 +77,7 @@
     {
       "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
       "ok": true,
-      "ms": 13972,
+      "ms": 13378,
       "checks": 8,
       "failed": 0,
       "errors": []
@@ -85,7 +85,7 @@
     {
       "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
       "ok": true,
-      "ms": 5191,
+      "ms": 5100,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -93,7 +93,7 @@
     {
       "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
       "ok": true,
-      "ms": 10711,
+      "ms": 10532,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -101,7 +101,7 @@
     {
       "name": "redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双值/时间轴/草稿 + 刷新保持",
       "ok": true,
-      "ms": 8972,
+      "ms": 9095,
       "checks": 6,
       "failed": 0,
       "errors": []
@@ -109,7 +109,7 @@
     {
       "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
       "ok": true,
-      "ms": 6608,
+      "ms": 6655,
       "checks": 7,
       "failed": 0,
       "errors": []
@@ -117,7 +117,7 @@
     {
       "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
       "ok": true,
-      "ms": 5886,
+      "ms": 5980,
       "checks": 5,
       "failed": 0,
       "errors": []
@@ -125,7 +125,7 @@
     {
       "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
       "ok": true,
-      "ms": 8322,
+      "ms": 8473,
       "checks": 10,
       "failed": 0,
       "errors": []
@@ -133,7 +133,7 @@
     {
       "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩",
       "ok": true,
-      "ms": 11071,
+      "ms": 11250,
       "checks": 13,
       "failed": 0,
       "errors": []
@@ -141,7 +141,7 @@
     {
       "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
       "ok": true,
-      "ms": 20862,
+      "ms": 21462,
       "checks": 19,
       "failed": 0,
       "errors": []
@@ -149,7 +149,7 @@
     {
       "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
       "ok": true,
-      "ms": 5267,
+      "ms": 5201,
       "checks": 6,
       "failed": 0,
       "errors": []
@@ -157,7 +157,7 @@
     {
       "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
       "ok": true,
-      "ms": 46073,
+      "ms": 46704,
       "checks": 95,
       "failed": 0,
       "errors": []
@@ -167,6 +167,6 @@
   "failed": 0,
   "checks": 307,
   "failedChecks": 0,
-  "finishedAt": "2026-12-27T02:11:25.478Z",
+  "finishedAt": "2026-12-27T02:29:16.435Z",
   "ok": true
 }
