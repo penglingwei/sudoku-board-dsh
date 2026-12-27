@@ -809,6 +809,11 @@ function App() {
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
         h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, h('span', { className: 'btn-full' }, '导入题目'), h('span', { className: 'btn-short' }, '导入')),
+        // Standard GitHub repo link at the top-right corner (2026-12-27 晚（续五）user: “加一个 GitHub 的仓库链接…右上角有一个 GitHub 的 icon”).
+        h('a', {
+          className: 'gh-link', href: 'https://github.com/penglingwei/sudoku-board-dsh', target: '_blank', rel: 'noopener noreferrer',
+          'data-web-github-link': '', 'aria-label': 'GitHub 仓库：penglingwei/sudoku-board-dsh', title: 'GitHub 仓库 · penglingwei/sudoku-board-dsh（源码 / Issue）',
+        }, h('svg', { viewBox: '0 0 16 16', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' }, h('path', { fill: 'currentColor', d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }))),
       ),
     ),
     status ? h('div', { className: 'status', role: 'status', 'inert': anyModal ? '' : undefined }, status) : null,

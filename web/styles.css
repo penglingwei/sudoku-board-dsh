@@ -2046,3 +2046,21 @@ body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-presse
 
 /* modal chrome: lighter cards that follow the warm paper palette */
 .modal-card, .picker-card { border-radius: 18px !important; }
+
+/* GitHub repo link — standard top-right icon (2026-12-27 晚（续五）) */
+.controls .gh-link {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 38px; height: 38px; border-radius: 11px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border-strong); text-decoration: none;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04); transition: border-color .15s, color .15s, background .15s;
+}
+.controls .gh-link:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.controls .gh-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-ds-dark-theme] .controls .gh-link { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 959px) {
+  .controls .gh-link { width: 44px; height: 44px; border-radius: 11px; }
+}
+@media (max-width: 520px) {
+  .controls .gh-link { width: 44px; height: 44px; }
+}

@@ -112,10 +112,43 @@ JSON.parse(readFileSync(join(outDir, 'site.webmanifest'), 'utf8'))
 const distVersion = JSON.parse(readFileSync(join(outDir, 'version.json'), 'utf8'))
 if (!distVersion || distVersion.version !== BUILD_VERSION) throw new Error('build self-check failed: version.json mismatch')
 if (!distIndex.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !distIndex.includes('./app.js?v=' + BUILD_VERSION) || !distIndex.includes('./styles.css?v=' + BUILD_VERSION)) throw new Error('build self-check failed: dist index version mismatch')
+
+// ---- 测试开发页 /test/（2026-12-27 晚（续五））---------------------------------
+// Subpage of the same static site: 地址链路 + 技巧工具模块（候选多选 → 三剑鱼 / XY-Wing / X链… → 删数/填数）。
+// Bundles the pure technique engine (dsh/plugins/sudoku-board/lib/techniques.mjs) + built-in puzzle bank.
+const devDir = join(HERE, 'dev')
+const testOut = join(outDir, 'test')
+mkdirSync(testOut, { recursive: true })
+let devHtml = readFileSync(join(devDir, 'index.html'), 'utf8')
+devHtml = devHtml.replace('<meta name="sb-version" content="dev">', '<meta name="sb-version" content="' + BUILD_VERSION + '">')
+devHtml = devHtml.replace('href="./dev.css"', 'href="./dev.css?v=' + BUILD_VERSION + '"')
+devHtml = devHtml.replace('src="./dev.js?v=dev"', 'src="./dev.js?v=' + BUILD_VERSION + '"')
+if (!devHtml.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !devHtml.includes('./dev.js?v=' + BUILD_VERSION) || !devHtml.includes('./dev.css?v=' + BUILD_VERSION)) {
+  throw new Error('build self-check failed: could not inject version ' + BUILD_VERSION + ' into dev/index.html')
+}
+writeFileSync(join(testOut, 'index.html'), devHtml)
+copyFileSync(join(devDir, 'dev.css'), join(testOut, 'dev.css'))
+await build({
+  entryPoints: [join(devDir, 'dev.js')],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2020'],
+  minify: true,
+  legalComments: 'none',
+  outfile: join(testOut, 'dev.js'),
+  logLevel: 'silent',
+})
+const devBundle = readFileSync(join(testOut, 'dev.js'), 'utf8')
+for (const need of ['data-dev-board', 'data-dev-tech', 'swordfish', 'y-wing', 'x-chain']) {
+  if (!devBundle.includes(need)) throw new Error('build self-check failed: test/dev.js missing ' + need)
+}
+// GitHub Pages 404 fallback: /test/<地址...> deep links → /test/?addresses=<地址...>
+copyFileSync(join(HERE, '404.html'), join(outDir, '404.html'))
 writeFileSync(join(outDir, '.build-info.json'), JSON.stringify({
   version: BUILD_VERSION,
   builtAt: new Date().toISOString(),
   node: process.version,
-  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v8.png': bytes('icons/apple-touch-icon-180-v8.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
+  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'test/index.html': bytes('test/index.html'), 'test/dev.js': bytes('test/dev.js'), 'test/dev.css': bytes('test/dev.css'), '404.html': bytes('404.html'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v8.png': bytes('icons/apple-touch-icon-180-v8.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
 }, null, 2) + '\n')
-console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B')
+console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B | test/dev.js', Math.round(bytes('test/dev.js') / 1024), 'KB | 404.html', bytes('404.html'), 'B')

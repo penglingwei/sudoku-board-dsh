@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 import { applyOpsToState } from './lib/vibe-ops.mjs'
 import { cleanupStateStore, STORE_LIMITS } from './lib/store.mjs'
 import { planFastTurn, classifyFastText, findCurrentUserText, FAST_AGENT, FAST_THINK_VERSION } from './lib/fast-think.mjs'
+import { buildTestPageReply } from './lib/test-chain.mjs'
 
 export const inject = ['tools', 'webServer', 'commands', 'llm']
 
@@ -2485,6 +2486,19 @@ export function apply(ctx) {
       }
     },
   }), 'sudoku-board: /sudoku-fast-think command')
+
+  // /sudoku-test — 测试开发页（/test/）入口：地址链路 + 技巧工具模块（2026-12-27 晚（续五））。
+  // 只拼公开链接并返回说明；真正的链路/技巧在测试子页里跑，不写主站状态、不触网。
+  ctx.effect(() => ctx.commands.register({
+    name: 'sudoku-test',
+    description: '打开「测试开发页」（/test/）：技巧工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 等按钮 → 删数/填数）+ 地址链路（/test/Nx36/Nx34/Nx25）',
+    input: { hint: '<地址...>（Nx36/Nx34/Nx25…，用 / 空格 逗号分隔；空=默认链路）' },
+    handler(invocation) {
+      const raw = invocation !== null && typeof invocation === 'object' && invocation.rawInput !== undefined ? String(invocation.rawInput) : ''
+      const reply = buildTestPageReply(raw)
+      return { kind: 'success', text: reply.text }
+    },
+  }), 'sudoku-board: /sudoku-test command')
 
   ctx.tools.register({
     name: 'sudoku_fast_think',

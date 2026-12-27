@@ -24,6 +24,8 @@ agent 用 `sudoku_board` 工具（或直接读 `~/.dsh/state/sudoku-board/snapsh
 
 **DSH 右侧栏「数独」也已改成同款交互编辑器**（不再加载官网镜像/iframe）：右侧栏与聊天卡片共用同一个 `BoardCard` 组件（默认高亮、选项在上、9 色、三类 tag），只是以 `pinEnabled:false` 渲染、没有置顶，初始盘面从 Host 的当前卡片（`GET /sudoku-board/current-card`）读取；编辑自动实时 POST 到 `/sudoku-board/sidebar`（`~/.dsh/state/sudoku-board/sidebar.json` / `sidebar-<sessionId>.json`），agent 在没有卡片 tag 时用 `sudoku_board({"action":"sidebar"})` 读取当前盘面。旧的 `sudoku-live` 官网镜像插件已停用（`include:sudoku-live: false`），`sudoku_live` 工具不再加载。
 
+- **`/sudoku-test <地址...>`**（2026-12-27 晚（续五））：打开**测试开发页 `/test/`**（地址链路 `/test/Nx36/Nx34/Nx25` + 技巧工具模块：候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing 等 32 个按钮 → 删数/填数）。空输入=默认链路 `Nx36/Nx34/Nx25`；回复公开测试页 URL（`https://penglingwei.github.io/sudoku-board-dsh/test/?addresses=...`）。解析见 `lib/test-chain.mjs`（`parseTestAddressTokens` / `buildTestPageReply`）；与 `/sudoku-fast-think` 一样只读、不写盘面。
+
 ## 双色配色（2026-12-25：4 组色弱友好预设，A 深底白字 / B 浅底深字）
 
 用户反馈旧三组（蓝/橙、绿/品红、紫/黄）颜色太相近（尤其黄/橙），且自己是色弱；四轮预览定稿后替换旧三组为四组新预设：
