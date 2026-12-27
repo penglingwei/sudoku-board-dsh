@@ -1185,16 +1185,21 @@
           return
         }
 
-        // --- Touch with 多选 OFF: plain tap = select + filled-cell 高亮 switch; drag past the
-        // 28px slop = manual page scroll. NO 500ms timer / one-shot paint: holding still and
-        // releasing is always a tap (so 高亮 switches however long you press), and a hold
-        // never starts a half-on multi-select. 多选 only via the 多选 button / pen drag /
-        // Ctrl·Cmd / Shift. (2026-12-27 late — user: slight jitter was treated as multi
-        // while neither 多选 nor 高亮 happened; selecting a cell for candidates took ages.)
+        // --- Touch with 多选 OFF (2026-12-27 late; second pass after user: 「点已经填的，
+        // 或者填之前预设的那些数字，还是高亮切换不了呢。就是有时候能切换，有时候不能切换。
+        // 就我手机手指头粗啊」): plain tap = select + filled-cell 高亮 switch/toggle on the
+        // cell where the finger went DOWN. A thick finger may roll 20–40px and its contact
+        // patch can cross cell borders: ≤40px roll and sideways/diagonal rolls stay a TAP
+        // (old 28px any-direction rule dropped 30–40px rolls as a dead gesture: no tap and
+        // no scroll), and only a clear VERTICAL drag becomes manual page scroll. The first
+        // move applies the whole displacement since pointerdown so scrolling tracks the
+        // finger 1:1 (old code swallowed the first 28px → short drags scrolled 0px).
+        // NO 500ms timer / one-shot paint: holding still and releasing is always a tap.
+        // 多选 only via the 多选 button / pen drag / Ctrl·Cmd / Shift.
         const press = { pointerId: pid, pointerType: ptype, done: false, cancel: null }
         let scrollMode = false
+        let abandoned = false
         let lastY = sy
-        const slop = gestureTapSlop(ptype)
         const scrollTarget = scrollTargetFor(rootRef.current)
         const finish = (ev) => {
           window.removeEventListener('pointermove', onMove, true)
@@ -1203,9 +1208,10 @@
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (ev && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
-            // TAP: select the cell; a filled cell switches/toggles 高亮 (same as a click).
-            // The trailing native click is dropped so the tap can never be applied twice.
+          if (ev && !abandoned && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
+            // TAP: select the pointerdown cell; a filled cell switches/toggles 高亮 (same as
+            // a click). The trailing native click is dropped so the tap can never be
+            // applied twice.
             suppressCellClickRef.current = false
             selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
             suppressTrailingClick(480)
@@ -1229,9 +1235,19 @@
             }
             return
           }
-          if (Math.hypot(x - sx, y - sy) <= slop) return
+          if (abandoned) return
+          const intent = gestureTouchDragIntent(x - sx, y - sy)
+          if (intent === 'pending') return
+          if (intent === 'abandon') { abandoned = true; return }
+          // Clear vertical drag → manual scroll; include the movement since pointerdown so
+          // the page tracks the finger from the start (catch-up) instead of losing it.
           scrollMode = true
           lastY = y
+          const first = sy - y
+          if (Math.abs(first) > 0) {
+            if (scrollTarget) scrollTarget.scrollTop += first
+            else { try { window.scrollBy(0, first) } catch { /* ignore */ } }
+          }
           if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
         }
         const onUp = (ev) => { if (same(ev)) finish(ev) }

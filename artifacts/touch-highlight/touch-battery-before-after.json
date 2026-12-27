@@ -1,0 +1,220 @@
+{
+  "meta": {
+    "before": "live cd5d78ae (two-step 重做 / old palm 56px & slop 28px)",
+    "after": "PR build 7260121-dirty (single-click 重做 / palm 140px & slop 40px)",
+    "viewport": "390x844 mobile, DPR2, real CDP Input.dispatchTouchEvent with radiusX/radiusY",
+    "scenario": "Nx25: user-filled r1c1=6; given r4c4=2, r3c3=5, r1c4=4"
+  },
+  "before": {
+    "pass": 0,
+    "steps": [
+      {
+        "id": "S1",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          0
+        ],
+        "prevHl": null,
+        "realExpect": "2",
+        "got": null,
+        "sel": [],
+        "ok": false
+      },
+      {
+        "id": "S2",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          8
+        ],
+        "prevHl": null,
+        "realExpect": null,
+        "got": null,
+        "sel": [],
+        "ok": false
+      },
+      {
+        "id": "S3",
+        "cell": "r3c3",
+        "radius": 30,
+        "move": [
+          0,
+          36
+        ],
+        "prevHl": null,
+        "realExpect": "5",
+        "got": null,
+        "sel": [],
+        "ok": false
+      },
+      {
+        "id": "S4",
+        "cell": "r1c4",
+        "radius": 34,
+        "move": [
+          34,
+          0
+        ],
+        "prevHl": null,
+        "realExpect": "4",
+        "got": null,
+        "sel": [],
+        "ok": false
+      },
+      {
+        "id": "S5",
+        "cell": "r1c1",
+        "radius": 32,
+        "move": [
+          0,
+          12
+        ],
+        "prevHl": null,
+        "realExpect": "6",
+        "got": null,
+        "sel": [],
+        "ok": false
+      },
+      {
+        "id": "S6",
+        "cell": "r4c4",
+        "radius": 33,
+        "move": [
+          -12,
+          34
+        ],
+        "prevHl": null,
+        "realExpect": "2",
+        "got": null,
+        "sel": [],
+        "ok": false
+      }
+    ],
+    "palm": {
+      "sel": [],
+      "hl": null,
+      "unchanged": true
+    },
+    "scroll": {
+      "beforeY": 0,
+      "afterY": 50,
+      "hlUnchanged": true
+    }
+  },
+  "after": {
+    "pass": 6,
+    "steps": [
+      {
+        "id": "S1",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          0
+        ],
+        "prevHl": null,
+        "realExpect": "2",
+        "got": "2",
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true
+      },
+      {
+        "id": "S2",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          8
+        ],
+        "prevHl": "2",
+        "realExpect": null,
+        "got": null,
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true
+      },
+      {
+        "id": "S3",
+        "cell": "r3c3",
+        "radius": 30,
+        "move": [
+          0,
+          36
+        ],
+        "prevHl": null,
+        "realExpect": "5",
+        "got": "5",
+        "sel": [
+          "r3c3"
+        ],
+        "ok": true
+      },
+      {
+        "id": "S4",
+        "cell": "r1c4",
+        "radius": 34,
+        "move": [
+          34,
+          0
+        ],
+        "prevHl": "5",
+        "realExpect": "4",
+        "got": "4",
+        "sel": [
+          "r1c4"
+        ],
+        "ok": true
+      },
+      {
+        "id": "S5",
+        "cell": "r1c1",
+        "radius": 32,
+        "move": [
+          0,
+          12
+        ],
+        "prevHl": "4",
+        "realExpect": "6",
+        "got": "6",
+        "sel": [
+          "r1c1"
+        ],
+        "ok": true
+      },
+      {
+        "id": "S6",
+        "cell": "r4c4",
+        "radius": 33,
+        "move": [
+          -12,
+          34
+        ],
+        "prevHl": "6",
+        "realExpect": "2",
+        "got": "2",
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true
+      }
+    ],
+    "palm": {
+      "sel": [
+        "r4c4"
+      ],
+      "hl": "2",
+      "unchanged": true
+    },
+    "scroll": {
+      "beforeY": 0,
+      "afterY": 100,
+      "hlUnchanged": true
+    }
+  }
+}

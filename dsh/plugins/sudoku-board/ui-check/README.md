@@ -260,7 +260,7 @@ detector expects). `examples/hint-H.json` is read only, never edited.
 - chat card 760: viewBox `0 0 578 578`, 23 `data-sb-given`, 4 `data-sb-box` with exact geometry/stroke (`#7f93a8`, 2.2px), 0 clue glyphs, `编号 Mefr`, `@Mefr#…` tag;
 - given selected: 8 tabs (incl ALS), 11 options, selected text `r1c1 · 给定 5`, selection-dependent options disabled (全标 still enabled — it needs no selection); option/key attempts cannot change/clear a given;
 - empty cell: candidate 2 toggles, Q switches to 填数, digit 4 fills r1c2 (rendered with `data-sb-user`, no `data-sb-new`), candidate cleared; E switches to 着色 (9 swatches + 无色), R ignored; given still 5;
-- record: snapshot carries `variant:"classic"`, 23 `givens`, `values.r1c2=4`, `newCells:[]`, `clues:null`; inserts `@Mefr#<stateId>:record`; two-step reset returns to `@Mefr#f66219f4`;
+- record: snapshot carries `variant:"classic"`, 23 `givens`, `values.r1c2=4`, `newCells:[]`, `clues:null`; inserts `@Mefr#<stateId>:record`; single-click reset (2026-12-27 late: appends a `重启` node at the timeline end; no 再点一次 confirm) returns to `@Mefr#f66219f4` with timeline `开始 → … → 重启` and the draft kept;
 - sidebar 760/420 (reduced padding: pane 5/4/7, figure 7/5/7, radius 12): givens/boxes/6 tabs, fixed 4 toolbar rows, hidden `@Mefr#`, no overflow, options enabled without selection (clear disabled), note `快捷键 Q/W/E/H/L/K 切工具`; candidate/fill edits live-POST with `variant`/`givens`; record feedback in the note row; compact 420 board grows to 394×390.8 (was 360×342.8), 760 board to 734×476.8 (was 700×428.8);
 - sidebar 420 dark: with `body[data-ds-dark-theme]` and real DSH token `--dsw-alias-bg-base: #151517`, outer edge is `rgb(21,21,23)`, figure `rgb(25,33,44)`, board `rgb(15,21,29)`, no white/light frame, no overflow;
 - pinned 420: classic latest card pins, shows 23 givens + 4 boxes + 3 tag buttons + header strip; clicking a cell opens the 6-tab toolbar (and clicking filled r1c1=5 auto-highlights 5).
@@ -306,7 +306,7 @@ Expected (2026-12-22 late night 4, after **候选「全标」** (`classic 候选
 ### 2026-12-22 late night 5 — `重做` = 题目最初（快照底卡也清空）+ 快照不覆盖 current-card（auto-follow 修复）
 
 - 新增 `classic 重做 = 题目最初（快照底卡）`（760，no screenshot）：卡 `MfRestart` = givens `{r1c1:5,r2c2:3,r5c5:7}` + values `{r1c2:2,r3c1:4}` + candidates `{r4c1:[1,6],r8c8:[7]}` + candColors `{r4c1:{'6':'green'}}`；底座 `@MfRestart#1e89f7dc`（5 值/3 候选/1 绿框，edited=false，重做仍可用，因为底座 ≠ 题目最初）；第一次点击只 arm（`再点一次重做` + 提示，盘面/tag 不变）；第二次 → 3 个给定、0 候选、0 候选色/绿框、`@MfRestart#3e69ce72`、edited=false、重做禁用、时间轴隐藏、反馈 `已重做：已恢复到题目最初盘面…`；`keepStorage` 刷新仍为题目最初（草稿保留清空态而非快照底座）；之后填 r1c2=2 → edited/重做可用/时间轴出现；`Z` → 回到 3 给定 `@MfRestart#3e69ce72`、edited=false、重做禁用。
-- `classic 重做`（Mefr 空底座）强化：首击 arm 提示（`再点一次重做`）→ 二击只剩 23 给定、清掉链接/候选色/选区/时间轴、重做禁用；`classic 自动1` 与 `classic ALS tool tab` 的 reset 断言改为题目最初（自动1 off、23 给定/0 候选 `@Mefr#f66219f4`；ALS tab 保持构建器、无 ALS/候选色/链/候选、edited=false）。
+- `classic 重做`（Mefr 空底座）强化（**2026-12-27 晚（续）已改为单次点击 + 时间轴 `重启` 节点**，见文末）：原「首击 arm 提示（`再点一次重做`）→ 二击只剩 23 给定、清掉…时间轴」已被取代；`classic 自动1` 与 `classic ALS tool tab` 的 reset 断言改为题目最初（自动1 off、23 给定/0 候选 `@Mefr#f66219f4`；ALS tab 保持构建器、无 ALS/候选色/链/候选、edited=false）。
 - `test/host.test.mjs` 回归：保存更新的 tag 快照后 GET `/current-card` 仍返回 `state` 卡且 `updatedAt` 不变（不再被 latest 快照顶替、不触发侧栏重载）。`test/run.mjs` / `ui-check/checks.mjs` 断言 `重做`、`再点一次重做` 与 `已重做` 反馈。
 - **计数（当时）**：classic **74/74 + 26 screenshots**；默认 MaEw **6 runs/60 checks/6 screenshots + 3/3 pin + 3/3 sidebar**；npm test 10 文件；lint 0/0；self-test 18/18。
 
@@ -720,3 +720,16 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - **cleanup 空闲化**：`scheduleCleanup` 合并 tag/apply/backtrack/sidebar/live/reference 写入触发的清理为**一个 unref 的 idle timer**（`HOST_IDLE_CLEANUP_MS = 1500`，不在请求路径同步执行；force/keepStateIds/session 合并；保留 60s 非 force 节流）；`flushScheduledCleanup()` 立即执行（`cleanup` tool action 非 dryRun 会先 flush；插件加载仍立即执行；`scripts/cleanup.mjs` 不变）；`hostRuntimeStats()/resetHostRuntimeStats()` 暴露 `{writes, skippedWrites, atomicWrites, conditionalHits, unchangedHits, conditionalMisses, cleanupRuns, cleanupScheduled, cleanupFlushed, cleanupSkipped}`。
 - **perf p3 after**：current-card 完整 200 1,619B；`If-None-Match` → **304 / 0B**；`?since` → **67B**（≤256）；旧校验/旧 since → 200 新卡 1,625B；fresh-instance 相同 `/sidebar` POST → **0 重写**（基线 2）；cleanup：POST 后仍 51 快照/151 历史（未在请求路径清理），`flushScheduledCleanup()` 后 40/118；原子写 0 tmp 残留、0 非法 JSON。完整表见 `docs/perf-p2-p3.md`。
 - **Host 单测**：`test/host-sync.test.mjs`（ETag/304/tiny/旧校验、POST /current-card 字段、相同 POST 跳过（同进程 + fresh 子进程 0 写）、原子写无残留、JSON 全可解析、idle cleanup 延迟/合并/flush/动作 flush/节流、`GET /sidebar` 与 `/live` 条件 GET/回退）。
+
+
+## 2026-12-27 晚（续）：`重做` = 时间轴末尾「重启」节点 + 手机胖手指触摸修复（ui-check 更新）
+
+- **`重做` 单次点击 + `重启` 节点**：`classic 重做`（空底座）、`classic 重做 = 题目最初（快照底卡）`、`classic ALS tool tab (760)`、`classic 自动1` 四处 reset 流程由「两次点击 arm → 二击」改为**单次点击**：断言盘面回题目最初 + 时间轴末尾 `重启` 块（`data-sb-history-kind="restart"`、current、暗红实线；旧步骤保留、草稿保留时间轴；快照底卡为 `开始→重启`，刷新后仍在；之后填 `开始→重启→填`，Z 记 `撤销：填 …` 回到 `重启`）；反馈断言 `/已重做/` + `/重启/`；不再有 `再点一次重做` armed 文案。
+- **真实触摸 / 胖手指**（`phase0 触控/笔手势` 重写为当前触屏模型）：
+  - 按住已填格 250/490/550/640ms：不选中、不多选、不高亮（无 500ms 长按/一次性涂抹）；松手 = 慢轻点 → 选中 + 高亮 2。
+  - 手指拖动（多选 OFF）：不再画一次性路径，滚动/放弃（不选中）；笔拖逐格加选 2 格（不切高亮）；笔点已填格切高亮；+9px 漂移仍算轻点。
+  - **胖手指 80×80 接触（旧 56px palm 阈值会忽略）**：点给定 r4c4 → 选中 + 高亮 2；**真手掌 170×170** 仍忽略；双指按住不选中/不多选。
+  - 多选 ON 拖动 r3c1→r3c2→r3c4：3 格（跳过 r3c3），多选保持 ON；笔拖 2 格选区填 9：高亮 0→9 且选区保留；Ctrl 纯选择跨 H+4 保留；Shift 点击矩形保留；填数页只选给定格时数字键回退高亮。
+- **历史漂移断言**：弱链颜色 `#c7771b` → `#a85a0f`（annotation P0 5.08:1）；暗色双值白框/边框等已由 `classic.test` 更新。
+- **顺带修真 bug**：`renderEditorToolbar` 聊天卡/置顶浮层（非 sidebar）布局 `highlightCue` 行引用未声明的 `hint` → 填数/候选选已填格+高亮激活时卡片 `ReferenceError` 卸载（`figure` 消失）；`hint` 提到两布局共用后恢复（此前 `--classic` 在 `autoHlCleared` 处直接 setup 崩）。
+- **运行**：`node ui-check/run.mjs --classic` → **83/83 classic checks, 31 screenshots**（约 4–5 分钟）；`--classic` 之外的模式与 perf 未在本轮重跑。

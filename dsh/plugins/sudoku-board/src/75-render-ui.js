@@ -621,6 +621,13 @@
         ? '；盘面仍高亮数字 ' + String(highlightDigit) + '（选中格时 1–9 用于' + (mode === 'digit' ? '填入' : '候选') + '；点已填格或「清除」可改高亮）'
         : ''
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      // 2026-12-27 late: the shortcut hint was declared only inside the sidebar branch while
+      // the chat-card / pinned toolbar's note row also reads it (`noteRowText` with
+      // highlightCue) → ReferenceError `hint is not defined` unmounted the card in
+      // 填数/候选 mode when a filled editable cell was selected while a 高亮 was active
+      // (ui-check classic caught it: figure vanished after clicking r1c2 in 候选). Declare
+      // it once for BOTH layouts.
+      const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -634,7 +641,6 @@
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? ((note || hint) + highlightCue) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),

@@ -1717,6 +1717,82 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   d = await p.dom()
   check('多选 ON：鼠标抖动点两空格 → 两次都算点击（各加入选区，多选仍 ON、高亮不变）', d.multi === true && d.selection.includes('r1c2') && d.selection.includes('r1c3') && d.hl.values.length === 0, JSON.stringify({ sel: d.selection, multi: d.multi }))
   await p.quick('multi'); await sleep(120)
+
+  // ---- 2026-12-27 late: fat-finger touch taps on filled / given digits (user: 「点已经填的，
+  // 或者填之前预设的那些数字，还是高亮切换不了呢。就是有时候能切换，有时候不能切换。就我
+  // 手机手指头粗啊」) — real CDP touch events at 390×844 mobile: a fat contact (radius 30–34
+  // → contact width 60–68, above the old 56px palm cutoff) and a 30–40px finger roll must
+  // still switch/toggle 高亮 on the cell where the finger went DOWN; clear vertical drags
+  // scroll the page 1:1 (no dead zone); a real palm contact (170×170) stays ignored.
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await p.fresh()
+  await sleep(240)
+  const touchCell = async (cell) => p.eval(`(() => { const el = document.querySelector('[data-cell="${cell}"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width } })()`)
+  const touchTap = async (cell, { radius = 26, dx = 0, dy = 0, move = [0, 0], steps = 2, hold = 55 } = {}) => {
+    const r = await touchCell(cell); if (!r) throw new Error('touchTap: missing cell ' + cell)
+    const x = r.x + dx, y = r.y + dy
+    const pt = (xx, yy) => ({ x: xx, y: yy, radiusX: radius, radiusY: radius, force: 1, id: 1 })
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt(x, y)] })
+    await sleep(hold)
+    if (Math.abs(move[0]) + Math.abs(move[1]) > 0) {
+      for (let s = 1; s <= steps; s += 1) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pt(x + (move[0] * s) / steps, y + (move[1] * s) / steps)] }); await sleep(24) }
+    }
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await sleep(300)
+  }
+  const scrollY = () => p.eval('Math.round(window.scrollY)')
+  const hlDigit = (dom, d) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':' + d))
+  const cellW = (await touchCell('r4c4')).w
+  // 1) fat-thumb contact: radius 32 → contact width 64 (old 56px "palm" cutoff ignored it)
+  await touchTap('r4c4', { radius: 32 })
+  d = await p.dom()
+  check('触摸 胖手指: 接触宽 64px（旧 56px「手掌」阈值会整下忽略）点给定 r4c4=2 → 仍选中并高亮 2', hlDigit(d, 2) && d.selection.length === 1 && d.selection[0] === 'r4c4', JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, cellW }))
+  await touchTap('r4c4', { radius: 33, move: [0, 8] })
+  d = await p.dom()
+  check('触摸 胖手指: 再点同一给定格（半径 33 + 8px 滚动）→ 取消高亮（toggle，不卡住）', noHl(d) && d.selection[0] === 'r4c4', JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+  // 2) 30–40px finger roll: old 28px any-direction rule produced a dead gesture (no tap, no scroll)
+  await touchTap('r4c4', { radius: 32, move: [0, 38], steps: 3 })
+  d = await p.dom()
+  const sy38 = await scrollY()
+  check('触摸 粗手指下滚 38px（> 旧 28px 死区）点给定 r4c4=2 → 仍算轻点：高亮 2、选区 r4c4、页面未滚动', hlDigit(d, 2) && d.selection.length === 1 && d.selection[0] === 'r4c4' && sy38 === 0, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, scrollY: sy38 }))
+  await touchTap('r4c4', { radius: 34, move: [34, 0], steps: 2 })
+  d = await p.dom()
+  check('触摸 粗手指横滚 34px 越过格界（滚入 r4c5）→ 仍按按下格 r4c4 切换：高亮熄灭、选区仍是 r4c4（不是 r4c5）', noHl(d) && d.selection.length === 1 && d.selection[0] === 'r4c4', JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+  // 3) switching between given cells and a user-filled cell with fat contact
+  await touchTap('r3c3', { radius: 30, move: [0, 34], steps: 2 })
+  d = await p.dom()
+  check('触摸 粗手指: 给定 r3c3=5（半径 30 + 下滚 34px）→ 高亮切到 5', hlDigit(d, 5) && d.selection[0] === 'r3c3', JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await touchTap('r1c4', { radius: 32, move: [-12, 30], steps: 2 })
+  d = await p.dom()
+  check('触摸 粗手指: 给定 r1c4=4（半径 32 + 斜滚 30px）→ 高亮切到 4', hlDigit(d, 4) && d.selection[0] === 'r1c4', JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  // user-filled cell r1c1=1: tap-select it, fill via keyboard, back to highlight, clear
+  await touchTap('r1c1', { radius: 26 })
+  await p.key('q'); await sleep(110); await p.key('1'); await sleep(260)
+  await p.key('h'); await sleep(140); await p.key('0'); await sleep(200)
+  await touchTap('r1c1', { radius: 32, move: [0, 10] })
+  d = await p.dom()
+  check('触摸 粗手指: 点自己填的 r1c1=1（半径 32）→ 高亮切到 1', hlDigit(d, 1) && d.selection[0] === 'r1c1' && Number(d.values.r1c1) === 1, JSON.stringify({ hl: d.hl.values.slice(0, 3), sel: d.selection, v: d.values.r1c1 }))
+  await touchTap('r4c4', { radius: 30, move: [0, 12] })
+  d = await p.dom()
+  check('触摸 粗手指: 自己填的格 → 给定格 r4c4=2 切换正常', hlDigit(d, 2) && d.selection[0] === 'r4c4', JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  // 4) real palm contact (170×170) still ignored; clear vertical drag scrolls 1:1 (catch-up)
+  await p.eval('window.scrollTo(0, 0)'); await sleep(120)
+  const beforePalm = await p.dom()
+  await touchTap('r3c3', { radius: 85 })
+  d = await p.dom()
+  check('触摸 手掌: 170×170 接触仍被忽略（不改选区/高亮/盘面）', d.selection.join() === beforePalm.selection.join() && d.hl.values.join() === beforePalm.hl.values.join() && JSON.stringify(d.values) === JSON.stringify(beforePalm.values), JSON.stringify({ sel: d.selection, hl: d.hl.values.slice(0, 2) }))
+  await p.eval('window.scrollTo(0, 0)'); await sleep(120)
+  const beforeScroll = await p.dom()
+  await touchTap('r4c4', { radius: 24, move: [0, -100], steps: 4 })
+  d = await p.dom()
+  const syScroll = await scrollY()
+  check('触摸 竖向拖动 100px → 页面跟手 1:1 滚动（scrollY>40），不改高亮/选区、不触发放松点击', syScroll > 40 && d.hl.values.join() === beforeScroll.hl.values.join() && d.selection.join() === beforeScroll.selection.join(), JSON.stringify({ scrollY: syScroll, hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await p.eval('window.scrollTo(0, 0)'); await sleep(100)
+  // restore desktop + mouse emulation for any later loop
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh()
 })
 
 /* ------------------------------------------------------------------ main */

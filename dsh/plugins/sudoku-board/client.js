@@ -3205,10 +3205,19 @@ window.__ModuleLoader__.load({
     /**
      * Palm-contact heuristic for touch pointers: a contact ellipse far larger than a
      * finger tip (CSS px) is treated as a palm/cheek and ignored. Browsers that do not
-     * report geometry (width/height 0) never match; the threshold is a Phase 0 baseline
-     * and needs real-device calibration (see docs/touch-stylus-interaction.md).
+     * report geometry (width/height 0) never match.
+     *
+     * 2026-12-27 late (user: 「点已经填的/预设的数字还是高亮切换不了…有时候能切换，有时候
+     * 不能切换。就我手机手指头粗啊」): the Phase 0 baseline of 56 CSS px (≈15 mm) was about
+     * the size of a fat THUMB contact patch (15–25 mm → 56–95 px), so thick-finger taps were
+     * silently dropped as "palm" (no selection, no 高亮 switch, no feedback) — which is
+     * exactly the intermittent "sometimes it switches, sometimes it doesn't" report.
+     * Real palm/cheek contacts are 40–80 mm (150–300 px); a generous 140 px (≈37 mm) keeps
+     * palm rejection for tablets/resting hands without ever eating a finger tap. When a
+     * pen is active/recent or another touch is down, fingers are still ignored by
+     * gesturePointerDecision (pen wins / multi-touch cancels the pending gesture).
      */
-    const PALM_CONTACT_MIN_PX = 56
+    const PALM_CONTACT_MIN_PX = 140
     function isPalmTouch(pointerType, width, height) {
       if (pointerType !== 'touch') return false
       return Number(width) > PALM_CONTACT_MIN_PX || Number(height) > PALM_CONTACT_MIN_PX
@@ -3249,19 +3258,45 @@ window.__ModuleLoader__.load({
      *  - mouse: NOT used for clicks at all (native click handles select/高亮 — zero dead
      *    zone; a hand that jitters 8px still selects/switches). Kept only as the multi-mode
      *    drag-paint threshold.
-     *  - touch 28px: finger-pad roll on a tap; beyond that = manual page scroll. A tap that
-     *    drifts 10–20px is still a tap (select + filled-cell 高亮), never a scroll/no-op.
+     *  - touch 40px (2026-12-27 late, second pass — user: 「手指头粗」「有时候能切换，有时候
+     *    不能切换」): a thick finger rolling 20–40 px while pressing/aiming at a filled cell
+     *    is still a TAP on the pointerdown cell, even when the roll crosses into a
+     *    neighbouring cell (the old 28px any-direction rule turned 30–40px rolls into a
+     *    dead gesture: no tap AND (single move event) no scroll). Only a clear vertical
+     *    drag becomes manual page scroll (gestureTouchDragIntent), and non-scroll drags
+     *    beyond 72px are abandoned instead of selecting.
      *  - pen 18px: stylus tap drift; beyond that = one-shot paint drag.
      * 多选 is never started by a long-press/hold: only the 多选 button, pen drag, or
      * Ctrl/Cmd·Shift rectangle. Holding still and releasing = a tap.
      */
-    const TAP_SLOP_TOUCH = 28
+    const TAP_SLOP_TOUCH = 40
     const TAP_SLOP_PEN = 18
     const TAP_SLOP_MOUSE = 24
+    const TAP_MAX_DRIFT_TOUCH = 72
+    const TAP_SCROLL_DOMINANCE = 1.2
     function gestureTapSlop(pointerType) {
       if (pointerType === 'touch') return TAP_SLOP_TOUCH
       if (pointerType === 'pen') return TAP_SLOP_PEN
       return TAP_SLOP_MOUSE
+    }
+
+    /**
+     * Touch drag intent for a finger that went down on a cell (多选 OFF). Pure helper so
+     * the tap/scroll boundary is unit-testable:
+     *  - 'scroll'  : clear vertical drag — |dy| > 40 px and |dy| ≥ 1.2·|dx| → manual page
+     *                scroll (the page tracks the finger 1:1 from pointerdown, catch-up in
+     *                the handler);
+     *  - 'abandon' : long sideways/diagonal drag (> 72 px) — never a tap, no scroll;
+     *  - 'pending' : anything else — still a candidate tap (a thick finger may roll 20–40 px
+     *                across a cell border; release still taps the pointerdown cell so the
+     *                高亮 switch/toggle lands on the filled cell the user aimed at).
+     */
+    function gestureTouchDragIntent(dx, dy) {
+      const ax = Math.abs(Number(dx) || 0)
+      const ay = Math.abs(Number(dy) || 0)
+      if (ay > TAP_SLOP_TOUCH && ay >= ax * TAP_SCROLL_DOMINANCE) return 'scroll'
+      if (Math.hypot(ax, ay) > TAP_MAX_DRIFT_TOUCH) return 'abandon'
+      return 'pending'
     }
 
     /**
@@ -5567,6 +5602,13 @@ window.__ModuleLoader__.load({
         ? '；盘面仍高亮数字 ' + String(highlightDigit) + '（选中格时 1–9 用于' + (mode === 'digit' ? '填入' : '候选') + '；点已填格或「清除」可改高亮）'
         : ''
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      // 2026-12-27 late: the shortcut hint was declared only inside the sidebar branch while
+      // the chat-card / pinned toolbar's note row also reads it (`noteRowText` with
+      // highlightCue) → ReferenceError `hint is not defined` unmounted the card in
+      // 填数/候选 mode when a filled editable cell was selected while a 高亮 was active
+      // (ui-check classic caught it: figure vanished after clicking r1c2 in 候选). Declare
+      // it once for BOTH layouts.
+      const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -5580,7 +5622,6 @@ window.__ModuleLoader__.load({
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? ((note || hint) + highlightCue) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -7556,16 +7597,21 @@ window.__ModuleLoader__.load({
           return
         }
 
-        // --- Touch with 多选 OFF: plain tap = select + filled-cell 高亮 switch; drag past the
-        // 28px slop = manual page scroll. NO 500ms timer / one-shot paint: holding still and
-        // releasing is always a tap (so 高亮 switches however long you press), and a hold
-        // never starts a half-on multi-select. 多选 only via the 多选 button / pen drag /
-        // Ctrl·Cmd / Shift. (2026-12-27 late — user: slight jitter was treated as multi
-        // while neither 多选 nor 高亮 happened; selecting a cell for candidates took ages.)
+        // --- Touch with 多选 OFF (2026-12-27 late; second pass after user: 「点已经填的，
+        // 或者填之前预设的那些数字，还是高亮切换不了呢。就是有时候能切换，有时候不能切换。
+        // 就我手机手指头粗啊」): plain tap = select + filled-cell 高亮 switch/toggle on the
+        // cell where the finger went DOWN. A thick finger may roll 20–40px and its contact
+        // patch can cross cell borders: ≤40px roll and sideways/diagonal rolls stay a TAP
+        // (old 28px any-direction rule dropped 30–40px rolls as a dead gesture: no tap and
+        // no scroll), and only a clear VERTICAL drag becomes manual page scroll. The first
+        // move applies the whole displacement since pointerdown so scrolling tracks the
+        // finger 1:1 (old code swallowed the first 28px → short drags scrolled 0px).
+        // NO 500ms timer / one-shot paint: holding still and releasing is always a tap.
+        // 多选 only via the 多选 button / pen drag / Ctrl·Cmd / Shift.
         const press = { pointerId: pid, pointerType: ptype, done: false, cancel: null }
         let scrollMode = false
+        let abandoned = false
         let lastY = sy
-        const slop = gestureTapSlop(ptype)
         const scrollTarget = scrollTargetFor(rootRef.current)
         const finish = (ev) => {
           window.removeEventListener('pointermove', onMove, true)
@@ -7574,9 +7620,10 @@ window.__ModuleLoader__.load({
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (ev && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
-            // TAP: select the cell; a filled cell switches/toggles 高亮 (same as a click).
-            // The trailing native click is dropped so the tap can never be applied twice.
+          if (ev && !abandoned && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
+            // TAP: select the pointerdown cell; a filled cell switches/toggles 高亮 (same as
+            // a click). The trailing native click is dropped so the tap can never be
+            // applied twice.
             suppressCellClickRef.current = false
             selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
             suppressTrailingClick(480)
@@ -7600,9 +7647,19 @@ window.__ModuleLoader__.load({
             }
             return
           }
-          if (Math.hypot(x - sx, y - sy) <= slop) return
+          if (abandoned) return
+          const intent = gestureTouchDragIntent(x - sx, y - sy)
+          if (intent === 'pending') return
+          if (intent === 'abandon') { abandoned = true; return }
+          // Clear vertical drag → manual scroll; include the movement since pointerdown so
+          // the page tracks the finger from the start (catch-up) instead of losing it.
           scrollMode = true
           lastY = y
+          const first = sy - y
+          if (Math.abs(first) > 0) {
+            if (scrollTarget) scrollTarget.scrollTop += first
+            else { try { window.scrollBy(0, first) } catch { /* ignore */ } }
+          }
           if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
         }
         const onUp = (ev) => { if (same(ev)) finish(ev) }
@@ -9052,7 +9109,7 @@ window.__ModuleLoader__.load({
         draftKey, draftUiKey, buildDraftPayload, parseDraftPayload, encodeDraftHistory, decodeDraftHistory, pruneDraftStorage, loadDraft, saveDraft, saveDraftUi, clearDraft, clearDraftMain,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, gestureTapSlop, gestureReleaseIsTap, TAP_SLOP_TOUCH, TAP_SLOP_PEN, TAP_SLOP_MOUSE, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, gestureTapSlop, gestureReleaseIsTap, gestureTouchDragIntent, TAP_SLOP_TOUCH, TAP_SLOP_PEN, TAP_SLOP_MOUSE, TAP_MAX_DRIFT_TOUCH, TAP_SCROLL_DOMINANCE, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
         normalizeLinkEndpoint, isGroupLinkEndpoint, linkEndpointCells, linkEndpointCandidates, linkEndpointLabel, linkEndpointId, linkEndpointAlive, linkSameEndpoint,
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,

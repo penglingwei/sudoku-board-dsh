@@ -1,0 +1,797 @@
+{
+  "tag": "after",
+  "url": "http://127.0.0.1:8801/",
+  "old": false,
+  "redo": {
+    "mobile": {
+      "digit": 6,
+      "pre": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 1,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": true,
+            "future": false,
+            "first": 1
+          }
+        ],
+        "older": false,
+        "fb": "",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 0
+      },
+      "shotPre": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-0-before-click.png",
+      "click1": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 229
+      },
+      "shotClick1": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-1-click1.png",
+      "afterReset": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 228
+      },
+      "lookback": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": true,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": false,
+            "future": true,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已回到：填 r1c1=6（后面 1 个历史节点保留为灰色，可点灰色节点前进；新操作会丢弃后面的节点）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 229
+      },
+      "shotLookback": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-2-lookback.png",
+      "forward": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已前进到：重启（恢复保留的后续步骤）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 229
+      },
+      "shotForward": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-3-forward.png",
+      "reload": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 228
+      },
+      "shotReload": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-4-reload.png",
+      "undo": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 3,
+        "blocks": [
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": false,
+            "future": false,
+            "first": 2
+          },
+          {
+            "label": "撤销：重启",
+            "kind": "undo",
+            "current": true,
+            "future": false,
+            "first": 3
+          }
+        ],
+        "older": true,
+        "fb": "已撤销：重启（已记入时间轴）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 229
+      },
+      "shotUndo": "/tmp/sudoku-work2/evidence/after/redo-mobile-after-5-undo.png"
+    },
+    "desktop": {
+      "digit": 6,
+      "pre": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 1,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": true,
+            "future": false,
+            "first": 1
+          }
+        ],
+        "older": false,
+        "fb": "",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 0
+      },
+      "shotPre": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-0-before-click.png",
+      "click1": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 0
+      },
+      "shotClick1": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-1-click1.png",
+      "afterReset": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 0
+      },
+      "lookback": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": true,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": false,
+            "future": true,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已回到：填 r1c1=6（后面 1 个历史节点保留为灰色，可点灰色节点前进；新操作会丢弃后面的节点）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 0
+      },
+      "shotLookback": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-2-lookback.png",
+      "forward": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "已前进到：重启（恢复保留的后续步骤）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 0
+      },
+      "shotForward": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-3-forward.png",
+      "reload": {
+        "label": "重做",
+        "dis": true,
+        "title": "当前已在题目最初盘面，无需重做",
+        "vals": 24,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 2,
+        "blocks": [
+          {
+            "label": "开始",
+            "kind": "start",
+            "current": false,
+            "future": false,
+            "first": 0
+          },
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": true,
+            "future": false,
+            "first": 2
+          }
+        ],
+        "older": false,
+        "fb": "",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [],
+        "scrollY": 0
+      },
+      "shotReload": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-4-reload.png",
+      "undo": {
+        "label": "重做",
+        "dis": false,
+        "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+        "vals": 25,
+        "given": 24,
+        "hl": null,
+        "hlNodes": 0,
+        "sel": [],
+        "steps": 3,
+        "blocks": [
+          {
+            "label": "填 r1c1=6",
+            "kind": "edit",
+            "current": false,
+            "future": false,
+            "first": 1
+          },
+          {
+            "label": "重启",
+            "kind": "restart",
+            "current": false,
+            "future": false,
+            "first": 2
+          },
+          {
+            "label": "撤销：重启",
+            "kind": "undo",
+            "current": true,
+            "future": false,
+            "first": 3
+          }
+        ],
+        "older": true,
+        "fb": "已撤销：重启（已记入时间轴）",
+        "draftKeys": [
+          "sudoku-board:edit:v1"
+        ],
+        "progress": [
+          "Nx25"
+        ],
+        "scrollY": 0
+      },
+      "shotUndo": "/tmp/sudoku-work2/evidence/after/redo-desktop-after-5-undo.png"
+    }
+  },
+  "touch": {
+    "userDigit": 6,
+    "cells": {
+      "r1c4": 4,
+      "r2c3": 8,
+      "r2c9": 9,
+      "r3c3": 5,
+      "r3c6": 8,
+      "r3c8": 7,
+      "r3c9": 1,
+      "r4c3": 1,
+      "r4c4": 2,
+      "r4c6": 7,
+      "r4c9": 8,
+      "r5c2": 7,
+      "r5c4": 9,
+      "r6c1": 3,
+      "r6c7": 4,
+      "r6c8": 1,
+      "r7c1": 1,
+      "r7c4": 3,
+      "r7c8": 8,
+      "r8c1": 2,
+      "r8c5": 9,
+      "r8c9": 4,
+      "r9c2": 8,
+      "r9c6": 1,
+      "r1c1": 6
+    },
+    "before": {
+      "label": "重做",
+      "dis": false,
+      "title": "重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）",
+      "vals": 25,
+      "given": 24,
+      "hl": null,
+      "hlNodes": 0,
+      "sel": [],
+      "steps": 1,
+      "blocks": [
+        {
+          "label": "开始",
+          "kind": "start",
+          "current": false,
+          "future": false,
+          "first": 0
+        },
+        {
+          "label": "填 r1c1=6",
+          "kind": "edit",
+          "current": true,
+          "future": false,
+          "first": 1
+        }
+      ],
+      "older": false,
+      "fb": "",
+      "draftKeys": [
+        "sudoku-board:edit:v1"
+      ],
+      "progress": [
+        "Nx25"
+      ],
+      "scrollY": 0
+    },
+    "steps": [
+      {
+        "id": "S1",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          0
+        ],
+        "expect": "hl",
+        "desc": "给定 r4c4=2：粗手指接触宽 64px（旧 56px 手掌阈值）",
+        "prevHl": null,
+        "realExpect": "2",
+        "got": "2",
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true,
+        "fb": ""
+      },
+      {
+        "id": "S2",
+        "cell": "r4c4",
+        "radius": 32,
+        "move": [
+          0,
+          8
+        ],
+        "expect": "off",
+        "desc": "再点 r4c4：toggle 取消高亮（半径 32 + 8px 滚动）",
+        "prevHl": "2",
+        "realExpect": null,
+        "got": null,
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true,
+        "fb": ""
+      },
+      {
+        "id": "S3",
+        "cell": "r3c3",
+        "radius": 30,
+        "move": [
+          0,
+          36
+        ],
+        "expect": "hl",
+        "desc": "给定 r3c3=5：半径 30 + 下滚 36px（旧 28px 死区）",
+        "prevHl": null,
+        "realExpect": "5",
+        "got": "5",
+        "sel": [
+          "r3c3"
+        ],
+        "ok": true,
+        "fb": ""
+      },
+      {
+        "id": "S4",
+        "cell": "r1c4",
+        "radius": 34,
+        "move": [
+          34,
+          0
+        ],
+        "expect": "hl",
+        "desc": "给定 r1c4=4：半径 34 + 横滚 34px 越过格界",
+        "prevHl": "5",
+        "realExpect": "4",
+        "got": "4",
+        "sel": [
+          "r1c4"
+        ],
+        "ok": true,
+        "fb": ""
+      },
+      {
+        "id": "S5",
+        "cell": "r1c1",
+        "radius": 32,
+        "move": [
+          0,
+          12
+        ],
+        "expect": "hl",
+        "desc": "自己填的 r1c1=6：半径 32",
+        "prevHl": "4",
+        "realExpect": "6",
+        "got": "6",
+        "sel": [
+          "r1c1"
+        ],
+        "ok": true,
+        "fb": ""
+      },
+      {
+        "id": "S6",
+        "cell": "r4c4",
+        "radius": 33,
+        "move": [
+          -12,
+          34
+        ],
+        "expect": "hl",
+        "desc": "给定 r4c4=2：半径 33 + 斜滚 34px",
+        "prevHl": "6",
+        "realExpect": "2",
+        "got": "2",
+        "sel": [
+          "r4c4"
+        ],
+        "ok": true,
+        "fb": ""
+      }
+    ],
+    "scroll": {
+      "beforeY": 0,
+      "afterY": 100,
+      "hlUnchanged": true,
+      "screenshot": "/tmp/sudoku-work2/evidence/after/touch-after-scroll.png"
+    },
+    "palm": {
+      "sel": [
+        "r4c4"
+      ],
+      "hl": "2",
+      "unchanged": true,
+      "screenshot": "/tmp/sudoku-work2/evidence/after/touch-after-palm.png"
+    },
+    "shotS1": "/tmp/sudoku-work2/evidence/after/touch-after-S1.png",
+    "shotS3": "/tmp/sudoku-work2/evidence/after/touch-after-S3.png",
+    "shotS5": "/tmp/sudoku-work2/evidence/after/touch-after-S5.png",
+    "pass": 6
+  }
+}

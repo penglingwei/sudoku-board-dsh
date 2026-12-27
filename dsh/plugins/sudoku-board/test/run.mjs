@@ -1539,14 +1539,22 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.deepEqual(t.paintSelectionAdd(['r2c2'], ['r2c2', 'r2c3', 'r2c4', 'r3c4']), ['r2c2', 'r2c3', 'r2c4', 'r3c4'])
   assert.deepEqual(t.paintSelectionAdd([], ['r1c1', 'r1c1', 'bad', 'r1c2']), ['r1c1', 'r1c2'])
   assert.deepEqual(t.paintSelectionAdd(['r1c1', 'r1c2'], ['r1c2', 'r1c3', 'r1c1']), ['r1c1', 'r1c2', 'r1c3'], 'revisit / already-selected cells never duplicate or toggle off')
-  // isPalmTouch: only touch, only large contact ellipses (>56 CSS px); pen / unknown geometry never match
-  assert.equal(t.isPalmTouch('touch', 80, 60), true)
+  // isPalmTouch (2026-12-27 late: threshold 56 → 140 CSS px ≈ 37 mm): a fat-thumb contact
+  // patch is 15–25 mm (56–95 px) — the old 56px "palm" cutoff silently dropped thick-finger
+  // taps on filled/given cells (no selection, no 高亮 switch, no feedback: "有时候能切换，
+  // 有时候不能切换"). Real palm/cheek contacts are 40–80 mm (150–300 px); pen / unknown
+  // geometry never match.
+  assert.equal(t.PALM_CONTACT_MIN_PX, 140, 'palm threshold raised to 140 CSS px (~37 mm)')
+  assert.equal(t.isPalmTouch('touch', 80, 60), false, 'fat thumb 80×60 contact is NOT a palm any more')
+  assert.equal(t.isPalmTouch('touch', 100, 80), false, 'thick-finger contact up to ~100px still taps')
   assert.equal(t.isPalmTouch('touch', 30, 30), false)
   assert.equal(t.isPalmTouch('touch', 0, 0), false)
-  assert.equal(t.isPalmTouch('pen', 80, 80), false)
-  assert.equal(t.isPalmTouch('mouse', 80, 80), false)
+  assert.equal(t.isPalmTouch('pen', 160, 160), false)
+  assert.equal(t.isPalmTouch('mouse', 160, 160), false)
+  assert.equal(t.isPalmTouch('touch', 140, 80), false, '140 is the inclusive boundary')
   assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX, t.PALM_CONTACT_MIN_PX), false)
-  assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX + 1, 10), true)
+  assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX + 1, 10), true, 'palm-sized contact (>140px in one axis) ignored')
+  assert.equal(t.isPalmTouch('touch', 160, 160), true, 'real palm/cheek contact ignored')
   // gesturePointerDecision (2026-12-27 late, simplified — user: hand/mouse jitter must not
   // be read as multi-select while neither 多选 nor 高亮 happens; selecting a cell for
   // candidates must be easy; no long-press / one-shot paint on touch or mouse):
@@ -1567,15 +1575,37 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.equal(g({ pointerType: 'touch', multiMode: true, activeTouchCount: 1 }), 'ignore')
   assert.equal(g({ pointerType: '', multiMode: false }), 'tap', 'missing pointerType is treated as mouse')
   // Generous tap slop (user 2026-12-27: 「手啊、鼠标啊总会抖一下」「按的时候稍微有一点
-  // 偏移就会认为是多选…又没有多选，又没有切换高亮」): touch 28px / pen 18px / mouse 24px
-  // (mouse clicks don't use it at all — native click; only multi-drag paint does).
-  assert.equal(t.TAP_SLOP_TOUCH, 28)
+  // 偏移就会认为是多选…又没有多选，又没有切换高亮」): touch 40px (second pass 2026-12-27
+  // late: 「手指头粗」「有时候能切换，有时候不能切换」— 28px dropped 30–40px finger rolls
+  // with neither tap nor scroll) / pen 18px / mouse 24px (mouse clicks don't use it at all
+  // — native click; only multi-drag paint does).
+  assert.equal(t.TAP_SLOP_TOUCH, 40)
   assert.equal(t.TAP_SLOP_PEN, 18)
   assert.equal(t.TAP_SLOP_MOUSE, 24)
-  assert.equal(t.gestureTapSlop('touch'), 28)
+  assert.equal(t.TAP_MAX_DRIFT_TOUCH, 72)
+  assert.equal(t.TAP_SCROLL_DOMINANCE, 1.2)
+  assert.equal(t.gestureTapSlop('touch'), 40)
   assert.equal(t.gestureTapSlop('pen'), 18)
   assert.equal(t.gestureTapSlop('mouse'), 24)
   assert.equal(t.gestureTapSlop(''), 24)
+  // gestureTouchDragIntent (2026-12-27 late): thick-finger rolls stay taps; only a clear
+  // vertical drag becomes page scroll; long sideways/diagonal drags are abandoned.
+  const intent = t.gestureTouchDragIntent
+  assert.equal(intent(0, 0), 'pending')
+  assert.equal(intent(0, 20), 'pending', 'small roll = tap')
+  assert.equal(intent(10, 38), 'pending', '38px thick-finger roll = still a tap')
+  assert.equal(intent(36, 0), 'pending', '36px sideways roll across a cell border = still a tap')
+  assert.equal(intent(0, 40), 'pending', 'exactly 40px = still a tap')
+  assert.equal(intent(30, 38), 'pending', 'diagonal-ish 38/30 roll = still a tap')
+  assert.equal(intent(0, 41), 'scroll', 'clear vertical drag (>40px) = manual page scroll')
+  assert.equal(intent(10, 45), 'scroll', 'vertical-dominant 45/10 = scroll')
+  assert.equal(intent(30, 45), 'scroll', 'vertical-dominant 45/30 = scroll (45 ≥ 36)')
+  assert.equal(intent(40, 45), 'pending', '45/40 diagonal is not vertical-dominant (45 < 48) = still a tap')
+  assert.equal(intent(70, 0), 'pending', '70px sideways roll (≤72) = still a tap')
+  assert.equal(intent(73, 0), 'abandon', 'long sideways drag >72px is abandoned (not a tap, no scroll)')
+  assert.equal(intent(80, 20), 'abandon', 'long diagonal drag >72px abandoned')
+  assert.equal(intent(0, -60), 'scroll', 'upward vertical drag scrolls the page down')
+  assert.equal(intent(0, -30), 'pending', 'upward 30px roll = tap')
   const releaseIsTap = t.gestureReleaseIsTap
   assert.equal(releaseIsTap({}), true, 'quick tap (no drift, no drag)')
   assert.equal(releaseIsTap({ moved: false, scrollMode: false, dragged: false }), true)
