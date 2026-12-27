@@ -1795,6 +1795,76 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   await p.fresh()
 })
 
+
+loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点', async (p, { check }) => {
+  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
+  const hlDigit = (dom, d) => dom.hl.values.length >= 2 && dom.hl.values.every((x) => x.endsWith(':' + d))
+  const noHl = (dom) => dom.hl.values.length === 0 && dom.hl.rings === 0
+  const fb = async () => p.feedbackText()
+  await p.fresh()
+  for (const tool of HL_TOOLS) {
+    await p.fresh(); await p.tab(tool)
+    await p.cell('r2c3'); await sleep(150)
+    let d = await p.dom()
+    check(`[${tool}] 点给定 r2c3(8) → 高亮 8（5 个 8 全亮）`, hlDigit(d, 8), JSON.stringify(d.hl.values))
+    // Same digit, DIFFERENT filled cell: must keep the highlight (used to toggle OFF on
+    // every second preset click → “有时能切有时不能切” on desktop/Pad/phone alike).
+    await p.cell('r3c6'); await sleep(160)
+    d = await p.dom(); let t = await fb()
+    // ALS builder's filled-cell branch switches the shared highlight without changing the
+    // selection (it only groups EMPTY cells), so selection assertions are ALS-aware.
+    const selOn = (tol) => tool === 'als' ? d.selection.length === 0 : (d.selection.length === 1 && d.selection[0] === tol)
+    check(`[${tool}] 点另一同数字格 r3c6(8) → 高亮仍保持 8（不再取消）${tool === 'als' ? '' : '且选区移到 r3c6'}`, hlDigit(d, 8) && selOn('r3c6'), JSON.stringify({ hl: d.hl.values, sel: d.selection, fb: t.slice(0, 40) }))
+    if (tool !== 'highlight' && tool !== 'digit' && tool !== 'candidate') check(`[${tool}] 同数字另格保持高亮给文字反馈（已高亮数字 8 / 再点该格取消）`, /已高亮数字 8/.test(t) && /再点该格取消/.test(t), JSON.stringify(t.slice(0, 56)))
+    await p.cell('r3c6'); await sleep(170)
+    d = await p.dom(); t = await fb()
+    check(`[${tool}] 再点同一格 r3c6 → 取消高亮（同格 toggle 仍生效）`, noHl(d) && selOn('r3c6'), JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+    if (tool !== 'highlight') check(`[${tool}] 同格取消有反馈（已取消高亮）`, /已取消高亮/.test(t), JSON.stringify(t.slice(0, 52)))
+    // Anchor moves: 4 → 8 (another 8 cell) → back to the OLD 8 cell (still 8) → same cell again → off.
+    await p.cell('r1c4'); await sleep(140)
+    await p.cell('r4c9'); await sleep(160)
+    d = await p.dom()
+    const keep8 = hlDigit(d, 8) && selOn('r4c9')
+    await p.cell('r2c3'); await sleep(160)
+    d = await p.dom()
+    check(`[${tool}] 锚点移动：r1c4(4)→r4c9(8) 切到 8；再点旧格 r2c3(8) 仍保持 8`, keep8 && hlDigit(d, 8) && selOn('r2c3'), JSON.stringify({ keep8, hl: d.hl.values, sel: d.selection }))
+    await p.cell('r2c3'); await sleep(160)
+    d = await p.dom()
+    check(`[${tool}] 再点 r2c3 同一格 → 取消高亮`, noHl(d) && selOn('r2c3'), JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+    check(`[${tool}] 全程不改盘面/时间轴（24 给定、steps=0）`, Object.keys(d.values).length === 24 && d.history.steps === 0, JSON.stringify({ values: Object.keys(d.values).length, steps: d.history.steps }))
+  }
+  // Fill anchor: 填 r1c1=6 auto-highlights 6; clicking the filled cell again cancels; an empty cell keeps it sticky.
+  await p.fresh()
+  await p.cell('r1c1'); await sleep(140); await p.key('q'); await sleep(100); await p.key('6'); await sleep(240)
+  let d = await p.dom()
+  const hl6 = (dom) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':6'))
+  check('填数锚点: 填 r1c1=6 后高亮自动切到 6（锚点=r1c1）', hl6(d) && d.selection[0] === 'r1c1' && Number(d.values.r1c1) === 6, JSON.stringify({ hl: d.hl.values.slice(0, 3), sel: d.selection, v: d.values.r1c1 }))
+  await p.cell('r1c2'); await sleep(150)
+  d = await p.dom()
+  check('填数锚点: 点空 r1c2 → 高亮保持 6（sticky），锚点仍是 r1c1', hl6(d) && d.selection[0] === 'r1c2', JSON.stringify({ hl: d.hl.values.slice(0, 3), sel: d.selection }))
+  await p.cell('r1c1'); await sleep(160)
+  d = await p.dom()
+  check('填数锚点: 再点已填 r1c1 同一格 → 取消高亮（锚点仍是该格）', noHl(d) && d.selection[0] === 'r1c1', JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+  // Pad 768×1024 + phone 390×844 real touch (radius 32 = 64px contact; the old 56px palm cutoff
+  // would ignore it; same-digit different-cell clicks used to cancel the highlight).
+  const touchCell = async (cell) => p.eval(`(() => { const el = document.querySelector('figure [data-cell="${cell}"]'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+  const tap = async (cell, radius = 32) => { const r = await touchCell(cell); if (!r) throw new Error('tap: missing ' + cell); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x, y: r.y, radiusX: radius, radiusY: radius, force: 1, id: 1 }] }); await sleep(60); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(320) }
+  for (const [label, w, h] of [['Pad 768×1024', 768, 1024], ['手机 390×844', 390, 844]]) {
+    await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true })
+    await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    await p.fresh(); await sleep(320)
+    await tap('r2c3'); await tap('r3c6')
+    d = await p.dom()
+    const on8 = hlDigit(d, 8) && d.selection.length === 1 && d.selection[0] === 'r3c6'
+    await tap('r3c6')
+    d = await p.dom()
+    check(`触摸 ${label}: 胖手指点 r2c3(8) → 点另一同数字格 r3c6(8) 仍高亮 8（旧版会灭）；再点 r3c6 同一格 → 取消`, on8 && noHl(d) && d.selection[0] === 'r3c6', JSON.stringify({ on8, hl: d.hl.values, sel: d.selection }))
+    await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  }
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh()
+})
+
 /* ------------------------------------------------------------------ main */
 
 async function main() {

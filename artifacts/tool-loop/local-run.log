@@ -1,0 +1,204 @@
+[PASS] fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做 — 28 checks, 0 failed (8853ms)
+[PASS] candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新 — 20 checks, 0 failed (11621ms)
+[PASS] auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭 — 11 checks, 0 failed (9458ms)
+[PASS] color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新 — 10 checks, 0 failed (5879ms)
+[PASS] highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久 — 7 checks, 0 failed (4559ms)
+[PASS] link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新 — 14 checks, 0 failed (9500ms)
+[PASS] candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变 — 7 checks, 0 failed (6060ms)
+[PASS] bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新 — 11 checks, 0 failed (7150ms)
+[PASS] two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新 — 10 checks, 0 failed (9158ms)
+[PASS] als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新 — 8 checks, 0 failed (13151ms)
+[PASS] multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view — 10 checks, 0 failed (5002ms)
+[PASS] timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用 — 10 checks, 0 failed (10579ms)
+[PASS] redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前） — 14 checks, 0 failed (16764ms)
+[PASS] export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致 — 7 checks, 0 failed (6546ms)
+[PASS] import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做 — 5 checks, 0 failed (5709ms)
+[PASS] linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新 — 10 checks, 0 failed (8236ms)
+[PASS] update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩 — 13 checks, 0 failed (11207ms)
+[PASS] qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限 — 19 checks, 0 failed (20726ms)
+[PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 6 checks, 0 failed (5227ms)
+[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴 — 112 checks, 0 failed (64628ms)
+[PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 65 checks, 0 failed (31841ms)
+
+PASS: 21/21 loops, 397 checks, 0 failed → http://127.0.0.1:57664/
+{
+  "startedAt": "2026-12-27T04:59:30.601Z",
+  "base": "http://127.0.0.1:57664/",
+  "loops": [
+    {
+      "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
+      "ok": true,
+      "ms": 8853,
+      "checks": 28,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 11621,
+      "checks": 20,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
+      "ok": true,
+      "ms": 9458,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 5879,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
+      "ok": true,
+      "ms": 4559,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
+      "ok": true,
+      "ms": 9500,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
+      "ok": true,
+      "ms": 6060,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
+      "ok": true,
+      "ms": 7150,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
+      "ok": true,
+      "ms": 9158,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
+      "ok": true,
+      "ms": 13151,
+      "checks": 8,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
+      "ok": true,
+      "ms": 5002,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
+      "ok": true,
+      "ms": 10579,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）",
+      "ok": true,
+      "ms": 16764,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
+      "ok": true,
+      "ms": 6546,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
+      "ok": true,
+      "ms": 5709,
+      "checks": 5,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
+      "ok": true,
+      "ms": 8236,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩",
+      "ok": true,
+      "ms": 11207,
+      "checks": 13,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
+      "ok": true,
+      "ms": 20726,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
+      "ok": true,
+      "ms": 5227,
+      "checks": 6,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 64628,
+      "checks": 112,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点",
+      "ok": true,
+      "ms": 31841,
+      "checks": 65,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 21,
+  "failed": 0,
+  "checks": 397,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T05:04:03.658Z",
+  "ok": true
+}
+EXIT:0

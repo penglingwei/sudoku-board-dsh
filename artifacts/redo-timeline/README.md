@@ -26,6 +26,12 @@
 
 数据见 `before/results.json`、`after/results.json`；原图在 `before/`、`after/`。
 
+## 线上验证（2026-12-27 晚）
+
+- 合并后的部署：PR #31 merge `7644cd53` → deploy run `52057946726` 成功 → gh-pages `152ad0da`；线上 `meta sb-version` / `version.json` / `.build-info.json` 均为 `7644cd53dcd3`；线上 `app.js` 含 `gestureTouchDragIntent`。
+- `live31`（`evidence-capture.mjs --tag live31 --url https://penglingwei.github.io/sudoku-board-dsh/`，2026-12-27 12:44–12:47 CST）在线上重复同一重做场景：手机 390×844 点一次「重做」→ 24 给定、`steps=2`、blocks `开始 → 填 r1c1=6 → 重启(current)`、draft 保留、progress 清空；回看 → 25 值 + `重启` future；前进 → 24 值 + `重启` current；刷新 → 仍 `开始→填→重启`（重启 current）；撤销 → `撤销：重启`、25 值、3 步（blocks 末 3 块 `重启 / 填 r1c1=6 / 撤销：重启`）。桌面 1280×900 同结果。
+- 线上截图与数据：`live-after/redo-mobile-after-{1-click1,2-lookback,4-reload}.png`、`live-after/redo-desktop-after-{1-click1,2-lookback}.png`、`live-after/results.json`（与本地 `after/` 完全一致）。
+
 ## 限制
 
 - Before 是线上旧构建、After 是本地同源码构建；两次采集使用同一脚本/视口/场景，但采集时间不同（线上为发布版，本地为 PR 构建）。

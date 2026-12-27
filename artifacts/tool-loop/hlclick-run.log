@@ -1,0 +1,24 @@
+[PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 65 checks, 0 failed (31860ms)
+
+PASS: 1/1 loops, 65 checks, 0 failed → http://127.0.0.1:57240/
+{
+  "startedAt": "2026-12-27T04:58:48.482Z",
+  "base": "http://127.0.0.1:57240/",
+  "loops": [
+    {
+      "name": "hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点",
+      "ok": true,
+      "ms": 31860,
+      "checks": 65,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 65,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T04:59:21.536Z",
+  "ok": true
+}
+EXIT:0

@@ -1,0 +1,60 @@
+{
+  "startedAt": "2026-12-27T04:47:01.941Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
+      "ok": true,
+      "ms": 34804,
+      "checks": 28,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
+      "ok": true,
+      "ms": 19614,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）",
+      "ok": true,
+      "ms": 42037,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
+      "ok": true,
+      "ms": 28910,
+      "checks": 5,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
+      "ok": true,
+      "ms": 118847,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 283421,
+      "checks": 112,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "checks": 189,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T04:55:54.719Z",
+  "ok": true
+}
