@@ -290,7 +290,7 @@ window.__ModuleLoader__.load({
       dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
-      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
+      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.24)',
       selectionActiveFill: 'rgba(11,79,189,.24)',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
@@ -298,7 +298,7 @@ window.__ModuleLoader__.load({
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
-      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
+      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.32)',
       selectionActiveFill: 'rgba(134,193,255,.32)',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
@@ -4182,6 +4182,8 @@ window.__ModuleLoader__.load({
         return { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke: strongForTheme(model.borderColor, dark) }
       })
       const { geo, x0, y0, cellFills, cellInks, framed, alsList, contradictionList, candColorMap, twoOwnerMap, entries, label, borderStroke } = baseInfo
+      const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
+      const selectedSet = new Set(selectedList)
       const hlInfo = cacheGet('hl', [model, opts.highlightDigit], () => {
         const hlRaw = Number(opts.highlightDigit)
         const hlDigit = Number.isInteger(hlRaw) && hlRaw >= 1 && hlRaw <= 9 ? hlRaw : 0
@@ -4233,14 +4235,18 @@ window.__ModuleLoader__.load({
         }
         return out
       })
-      const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme], () => {
+      // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」:
+      // selected cells must read as ONE blue state — the same-digit/XY highlight tint is
+      // NOT painted under a selected cell (its ring + accent glyphs still mark the highlight),
+      // so a selected cell is always exactly selectionFill (no .13 vs .14 vs .24 vs .35 mixing).
+      const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
           const item = hlTintList[i]
           out.push(h('path', {
             key: 'hl:' + item.cell, 'data-sb-highlight': item.asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': item.cell, 'data-sb-highlight-digit': String(hlDigit),
             d: 'M' + (x0 + item.c * CELL) + ' ' + (y0 + item.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: theme.highlightFill, stroke: 'none',
+            fill: selectedSet.has(item.cell) ? 'none' : theme.highlightFill, stroke: 'none',
           }))
         }
         for (let i = 0; i < hlXYCellsOrder.length; i += 1) {
@@ -4250,7 +4256,7 @@ window.__ModuleLoader__.load({
           out.push(h('path', {
             key: 'hlxy:' + key, 'data-sb-highlight': 'xy', 'data-sb-highlight-cell': key, 'data-sb-highlight-xy': 'true',
             d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: theme.highlightFill, stroke: 'none',
+            fill: selectedSet.has(key) ? 'none' : theme.highlightFill, stroke: 'none',
           }))
         }
         return out
@@ -4909,7 +4915,6 @@ window.__ModuleLoader__.load({
       out.push(h('rect', { key: 'outline', x: x0, y: y0, width: GRID, height: GRID, fill: 'none', stroke: theme.outline, strokeWidth: 3 }))
         return out
       })
-      const selectedList = Array.isArray(opts.selectedCells) ? opts.selectedCells : (opts.selectedCell ? [opts.selectedCell] : [])
       // Peer tint removed (2026-12-27 晚（续四）): user feedback — the soft grey fill on
       // the selected cell's row / column / box (chaos: row / column / same-colour group)
       // made the whole board feel cluttered; they focus on the SAME-DIGIT highlight
@@ -6832,11 +6837,19 @@ window.__ModuleLoader__.load({
       // selections are NOT cleared by a highlight switch, so batch fills and H/XY keep
       // the selected cells (the user asked for selection to survive actions).
       const lastHighlightValueRef = React.useRef(highlightDigit)
+      // 2026-12-27 晚（续六）: in 多选 ON, clicking a filled cell whose digit differs from the
+      // current 高亮 switches the highlight AND makes that clicked cell the fresh selection
+      // (blue) — the highlight-switch rule cancels the OLD boxes, not the cell just clicked.
+      // The guard lets that one explicit selection survive the effect below.
+      const skipMultiCancelOnHighlightRef = React.useRef(false)
       React.useEffect(() => {
         const prev = lastHighlightValueRef.current
         lastHighlightValueRef.current = highlightDigit
         if (prev === highlightDigit) return
-        if (multiModeRef.current) clearSelection({ keepMulti: true })
+        if (multiModeRef.current) {
+          if (skipMultiCancelOnHighlightRef.current) { skipMultiCancelOnHighlightRef.current = false; return }
+          clearSelection({ keepMulti: true })
+        }
       }, [highlightDigit])
       const applyPinZoom = React.useCallback((next) => {
         const value = clampPinZoom(next)
@@ -7281,6 +7294,18 @@ window.__ModuleLoader__.load({
         // hunt for 高亮 清除). Multi-select, Ctrl/Cmd/Shift and multi-drag stay pure
         // selection gestures and never clear the highlight here.
         if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
+          // 双色 (2026-12-27 晚（续六）user: 「在双色区域如果点到了一个空的无法填色的区域的话，
+          // 那个高亮会被取消掉，这个不在我的预期内」): clicking blank/empty in 双色 keeps the
+          // 高亮 (sticky) and leaves the selection as-is; only 链/候选色 keep the "点空取消高亮"
+          // rule from the earlier highlight-switch fix. Use 清除/0 or a filled-cell toggle to
+          // change the highlight in 双色.
+          if (mode === 'two') {
+            setFocused(true)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            showFeedback('双色：请点候选数字（点空不取消高亮，高亮保持 ' + String(highlightDigitRef.current) + '；点已填格可切高亮）', true, Boolean(pin))
+            return
+          }
           setHighlightDigit(0)
           highlightCellRef.current = null
           clearSelection({ keepMulti: true })
@@ -7311,22 +7336,44 @@ window.__ModuleLoader__.load({
           // Record the post-click signature so the selection-driven auto-highlight effect
           // does not undo the toggle-off / re-set the digit.
           autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
-          // 多选 ON: a plain tap on cells is membership toggling; keep the old behaviour
-          // for the already-highlighted digit (no highlight change → selection stays), and
-          // only switch when the digit differs (a real highlight switch cancels boxes).
-          // Same-digit clicks: only re-clicking the SAME anchor cell cancels the highlight;
-          // clicking a DIFFERENT filled cell of the same digit keeps it highlighted and
-          // moves the anchor there (2026-12-27 late: clicking preset cells of one digit
-          // used to turn the highlight OFF on every second click — "有时能切有时不能切"
-          // on desktop, Pad and phone alike).
+          // 多选 ON (2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「刚点它的时候
+          // 它不是蓝色」): a plain click on a filled cell ALWAYS selects it (blue) / toggles
+          // membership — never "highlight only, not selected":
+          //  - same digit as the current 高亮: pure checkbox toggle (add/remove; highlight stays);
+          //  - a different digit (or 高亮 0): switch 高亮 to it, old multi boxes are cancelled
+          //    by the highlight-switch rule, and THIS clicked cell becomes the fresh selection
+          //    (deep selected blue) — the highlight switch does not unselect the cell you clicked.
+          if (wasMulti) {
+            if (highlightDigitRef.current !== d) {
+              highlightCellRef.current = cell
+              skipMultiCancelOnHighlightRef.current = true
+              setHighlightDigit(d)
+              selectedCellsRef.current = [cell]
+              selectAnchorRef.current = cell
+              multiModeRef.current = true
+              setSelectedCells([cell])
+              setMultiMode(true)
+            } else {
+              // next already holds the toggled membership; highlight stays, anchor moves here.
+              highlightCellRef.current = cell
+            }
+            setFocused(true)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            return
+          }
+          // 多选 OFF: same-digit only cancels on re-clicking the SAME anchor cell; a DIFFERENT
+          // filled cell of the same digit keeps the highlight and moves the anchor there
+          // (2026-12-27 late: clicking preset cells of one digit used to flip the highlight
+          // OFF on every second click — "有时能切有时不能切" on desktop, Pad and phone alike).
           const sameHlCell = highlightCellRef.current === cell
-          const turningOff = !wasMulti && highlightDigitRef.current === d && sameHlCell
+          const turningOff = highlightDigitRef.current === d && sameHlCell
           setHighlightDigit(turningOff ? 0 : d)
           highlightCellRef.current = turningOff ? null : cell
           if (turningOff) {
             if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
-          } else if (!wasMulti && mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
-            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）'), true, Boolean(pin))
+          } else if (mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
+            showFeedback('已高亮数字 ' + d + (mode === 'two' ? '（可点候选数字；点空不取消高亮）' : (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）')), true, Boolean(pin))
           }
         }
         setFocused(true)
@@ -7342,6 +7389,8 @@ window.__ModuleLoader__.load({
       // back" works even outside cells. Multi-select / cell clicks are ignored here.
       const handleBoardBlankClick = (event) => {
         if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
+        // 双色: blank board margin keeps the 高亮 too (see selectCell blank branch).
+        if (mode === 'two') return
         const t = event && event.target
         if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
         if (highlightDigitRef.current === 0) return
@@ -7689,6 +7738,7 @@ window.__ModuleLoader__.load({
         if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(DEFAULT_TOOL)
       }, [mode, alsNotationCount, isClassic])
       const handleHighlight = (digit) => {
+        skipMultiCancelOnHighlightRef.current = false
         const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
         // Any highlight picked via a digit/XY button (or 清除) has no anchor cell: the
         // next click on a filled cell keeps the highlight and becomes the anchor.

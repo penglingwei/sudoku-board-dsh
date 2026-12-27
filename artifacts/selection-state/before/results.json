@@ -1,0 +1,373 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "desktop": {
+    "setup": {
+      "version": "0ed7437910e4",
+      "sel": [],
+      "selFills": [],
+      "hlVals": [],
+      "hlCands": [],
+      "rings": 0,
+      "pressed": [],
+      "multi": "true",
+      "bilocal": "true",
+      "auto1": "true",
+      "stale": "未选格",
+      "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+      "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+      "activeTab": "candidate",
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "twoEmpty": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [
+          {
+            "cell": "r1c1",
+            "fill": "rgba(11,79,189,.13)",
+            "primary": false
+          },
+          {
+            "cell": "r1c5",
+            "fill": "rgba(11,79,189,.24)",
+            "primary": true
+          }
+        ],
+        "selFills": [
+          "rgba(11,79,189,.13)",
+          "rgba(11,79,189,.24)"
+        ],
+        "hlVals": [],
+        "hlCands": [],
+        "rings": 0,
+        "pressed": [
+          "candidate:7"
+        ],
+        "multi": "true",
+        "bilocal": "true",
+        "auto1": "true",
+        "stale": "已选 2 格 · r1c5",
+        "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "activeTab": "candidate",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-1-two-empty.png"
+    },
+    "firstFilled": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [],
+        "selFills": [],
+        "hlVals": [
+          "r3c4",
+          "r6c6"
+        ],
+        "hlCands": [
+          "r1c1",
+          "r1c3",
+          "r1c8",
+          "r1c9",
+          "r2c1",
+          "r2c2",
+          "r2c7",
+          "r4c1",
+          "r4c2",
+          "r4c7",
+          "r4c8",
+          "r5c3",
+          "r5c7",
+          "r5c8",
+          "r5c9",
+          "r7c2",
+          "r7c3",
+          "r7c5",
+          "r7c9",
+          "r8c2",
+          "r8c8",
+          "r9c1",
+          "r9c3",
+          "r9c5",
+          "r9c7",
+          "r9c8",
+          "r9c9"
+        ],
+        "rings": 2,
+        "pressed": [
+          "candidate:6"
+        ],
+        "multi": "true",
+        "bilocal": "false",
+        "auto1": "true",
+        "stale": "未选格",
+        "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "activeTab": "candidate",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-2-first-filled.png"
+    },
+    "sameDigitFilled": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [
+          {
+            "cell": "r6c6",
+            "fill": "rgba(11,79,189,.24)",
+            "primary": true
+          }
+        ],
+        "selFills": [
+          "rgba(11,79,189,.24)"
+        ],
+        "hlVals": [
+          "r3c4",
+          "r6c6"
+        ],
+        "hlCands": [
+          "r1c1",
+          "r1c3",
+          "r1c8",
+          "r1c9",
+          "r2c1",
+          "r2c2",
+          "r2c7",
+          "r4c1",
+          "r4c2",
+          "r4c7",
+          "r4c8",
+          "r5c3",
+          "r5c7",
+          "r5c8",
+          "r5c9",
+          "r7c2",
+          "r7c3",
+          "r7c5",
+          "r7c9",
+          "r8c2",
+          "r8c8",
+          "r9c1",
+          "r9c3",
+          "r9c5",
+          "r9c7",
+          "r9c8",
+          "r9c9"
+        ],
+        "rings": 2,
+        "pressed": [],
+        "multi": "true",
+        "bilocal": "false",
+        "auto1": "true",
+        "stale": "r6c6 · = 6",
+        "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "activeTab": "candidate",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-3-same-digit.png"
+    },
+    "diffDigitFilled": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [],
+        "selFills": [],
+        "hlVals": [
+          "r1c7",
+          "r2c3",
+          "r3c6",
+          "r4c9",
+          "r5c1",
+          "r6c5",
+          "r7c8",
+          "r8c4",
+          "r9c2"
+        ],
+        "hlCands": [],
+        "rings": 9,
+        "pressed": [
+          "candidate:8"
+        ],
+        "multi": "true",
+        "bilocal": "false",
+        "auto1": "true",
+        "stale": "未选格",
+        "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "activeTab": "candidate",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-4-diff-digit.png"
+    },
+    "twoBefore": {
+      "version": "0ed7437910e4",
+      "sel": [
+        {
+          "cell": "r1c4",
+          "fill": "rgba(11,79,189,.24)",
+          "primary": true
+        }
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hlVals": [
+        "r1c4",
+        "r2c8",
+        "r6c7",
+        "r8c9"
+      ],
+      "hlCands": [
+        "r3c1",
+        "r3c2",
+        "r4c1",
+        "r4c2",
+        "r4c5",
+        "r5c3",
+        "r5c6",
+        "r7c2",
+        "r7c3",
+        "r7c5",
+        "r7c6",
+        "r9c1",
+        "r9c3",
+        "r9c5"
+      ],
+      "rings": 4,
+      "pressed": [],
+      "multi": "false",
+      "bilocal": "false",
+      "auto1": "false",
+      "stale": "r1c4 · 给定 4",
+      "note": "已退出多选（保留当前选区）",
+      "fb": "已退出多选（保留当前选区）",
+      "activeTab": "two",
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "twoBlank": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [],
+        "selFills": [],
+        "hlVals": [],
+        "hlCands": [],
+        "rings": 0,
+        "pressed": [],
+        "multi": "false",
+        "bilocal": "false",
+        "auto1": "false",
+        "stale": "未选格",
+        "note": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+        "fb": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+        "activeTab": "two",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-5-two-blank.png"
+    },
+    "twoMarginBefore": {
+      "version": "0ed7437910e4",
+      "sel": [],
+      "selFills": [],
+      "hlVals": [
+        "r1c4",
+        "r2c8",
+        "r6c7",
+        "r8c9"
+      ],
+      "hlCands": [
+        "r3c1",
+        "r3c2",
+        "r4c1",
+        "r4c2",
+        "r4c5",
+        "r5c3",
+        "r5c6",
+        "r7c2",
+        "r7c3",
+        "r7c5",
+        "r7c6",
+        "r9c1",
+        "r9c3",
+        "r9c5"
+      ],
+      "rings": 4,
+      "pressed": [],
+      "multi": "false",
+      "bilocal": "false",
+      "auto1": "false",
+      "stale": "未选格",
+      "note": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+      "fb": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+      "activeTab": "two",
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "twoMargin": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [],
+        "selFills": [],
+        "hlVals": [],
+        "hlCands": [],
+        "rings": 0,
+        "pressed": [],
+        "multi": "false",
+        "bilocal": "false",
+        "auto1": "false",
+        "stale": "未选格",
+        "note": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+        "fb": "已取消高亮（点已填格可再切回；点候选数字继续本工具）",
+        "activeTab": "two",
+        "scrollW": 1280,
+        "vw": 1280
+      },
+      "shot": "sel-desktop-before-6-two-margin.png"
+    }
+  },
+  "phone": {
+    "twoEmpty": {
+      "info": {
+        "version": "0ed7437910e4",
+        "sel": [
+          {
+            "cell": "r1c1",
+            "fill": "rgba(11,79,189,.13)",
+            "primary": false
+          },
+          {
+            "cell": "r1c5",
+            "fill": "rgba(11,79,189,.24)",
+            "primary": true
+          }
+        ],
+        "selFills": [
+          "rgba(11,79,189,.13)",
+          "rgba(11,79,189,.24)"
+        ],
+        "hlVals": [],
+        "hlCands": [],
+        "rings": 0,
+        "pressed": [
+          "candidate:7"
+        ],
+        "multi": "true",
+        "bilocal": "true",
+        "auto1": "true",
+        "stale": "已选 2 格 · r1c5",
+        "note": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "fb": "多选：点格勾选/取消；按住拖动逐格加选；Escape 退出",
+        "activeTab": "candidate",
+        "scrollW": 390,
+        "vw": 390
+      },
+      "shot": "sel-phone-before-1-two-empty.png"
+    }
+  }
+}

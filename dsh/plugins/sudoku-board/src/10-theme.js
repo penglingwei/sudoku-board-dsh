@@ -271,7 +271,7 @@
       dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
-      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
+      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.24)',
       selectionActiveFill: 'rgba(11,79,189,.24)',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
@@ -279,7 +279,7 @@
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
-      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.18)',
+      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.32)',
       selectionActiveFill: 'rgba(134,193,255,.32)',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
