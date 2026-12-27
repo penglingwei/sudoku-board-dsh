@@ -174,19 +174,19 @@ function helpParagraphs() {
     h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
     h('p', { key: 'p-keys' }, '工具栏：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'H'), ' 高亮 · ', h('kbd', null, 'L'), ' 链 · ', h('kbd', null, 'K'), ' 候选色 · ', h('kbd', null, 'T'), ' 双色 · ', h('kbd', null, 'A'), ' ALS；', h('kbd', null, 'N'), ' 自动1 · ', h('kbd', null, 'B'), ' 双值 · ', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'Esc'), ' 取消选区/多选。'),
     h('p', { key: 'p-touch' }, '触屏 / 手写笔：轻点已填数字=高亮该数字（手指 14px / 笔 12px 内的轻微滑动仍算轻点；慢点也切高亮）；长按 500ms 不松手=一次性多选（不切多选按钮），按住拖过格子=逐格加选（不切高亮）；快速拖动盘面=滚页；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
-    h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（图标是蓝色「蓝白九宫」标——白格墨数字 + 蓝格 5，与网页左上角同一个标；若之前加过旧图标，先删掉旧快捷方式再重加）。如果之前添加过旧快捷方式，图标可能被系统缓存——删除旧快捷方式后重新添加；仍不更新时，先清一下 Safari 网站数据再添加。'),
+    h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（图标是「卡通棋盘」标——蓝底上一块微倾的厚墨线圆角九宫格、白格粗体数字、中心蓝 5，与网页左上角同一个标；若之前加过旧图标，先删掉旧快捷方式再重加）。如果之前添加过旧快捷方式，图标可能被系统缓存——删除旧快捷方式后重新添加；仍不更新时，先清一下 Safari 网站数据再添加。'),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」回到题目最初。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
 }
 
-/** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款蓝白九宫标 + NEW 胶囊 + 立即刷新/稍后）。 */
+/** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款卡通棋盘标 + NEW 胶囊 + 立即刷新/稍后）。 */
 function UpdateNotice({ version, onDismiss, onRefresh }) {
   return h('div', {
     className: 'sb-update', 'data-web-update-toast': '', 'data-web-update-version': version || '',
     role: 'status', 'aria-live': 'polite', 'aria-label': '新版本已就绪，可以刷新页面',
   },
     h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
-      h('img', { src: './icons/favicon.svg?v=6', alt: '', width: 40, height: 40, draggable: false }),
+      h('img', { src: './icons/favicon.svg?v=7', alt: '', width: 40, height: 40, draggable: false }),
       h('span', { className: 'sb-update-spark' }, '✦'),
     ),
     h('div', { className: 'sb-update-copy' },
@@ -783,7 +783,7 @@ function App() {
   return h('div', { className: 'app' },
     h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
       h('div', { className: 'brand' },
-        h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=6', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
+        h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=7', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
         h('h1', null, '数独'),
       ),
       h('div', { className: 'controls' },

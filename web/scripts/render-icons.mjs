@@ -6,7 +6,7 @@
  *   CHROME_PATH=/path/to/chrome node web/scripts/render-icons.mjs
  *
  * Sources (edit these, then rerun):
- *   web/icons/icon.svg            full-bleed 1024 master (「蓝白九宫 / Paper Grid」 v5) → apple-touch-icon-{180,167,152,120}-v6.png (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
+ *   web/icons/icon.svg            full-bleed 1024 master (「卡通棋盘 / Playful Board」 v6) → apple-touch-icon-{180,167,152,120}-v7.png (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
  *   web/icons/icon-maskable.svg   safe-zone variant (content scaled 0.80) → icon-maskable-512
  *   web/icons/favicon.svg         rounded transparent-corner tab icon → favicon-32, favicon-16
  *
@@ -80,13 +80,13 @@ render('favicon.svg', favicon, true)
 
 const targets = [
   // iOS picks the apple-touch-icon matching the device: iPhone 180, iPad Pro 167, iPad 152, small 120.
-  // New `-v6` filenames for the v5 「蓝白九宫 / Paper Grid」 design (2026-12-26 late-night) bust
+  // New `-v7` filenames for the v6 「卡通棋盘 / Playful Board」 design (2026-12-27 daytime) bust
   // iOS's home-screen icon cache again — the -v5 URLs were already cached from the v4 mascot
   // icon; the legacy apple-touch-icon.png (and the site-root fallback) are updated too.
-  [master, 180, join(ICONS, 'apple-touch-icon-180-v6.png')],
-  [master, 167, join(ICONS, 'apple-touch-icon-167-v6.png')],
-  [master, 152, join(ICONS, 'apple-touch-icon-152-v6.png')],
-  [master, 120, join(ICONS, 'apple-touch-icon-120-v6.png')],
+  [master, 180, join(ICONS, 'apple-touch-icon-180-v7.png')],
+  [master, 167, join(ICONS, 'apple-touch-icon-167-v7.png')],
+  [master, 152, join(ICONS, 'apple-touch-icon-152-v7.png')],
+  [master, 120, join(ICONS, 'apple-touch-icon-120-v7.png')],
   [master, 180, join(ICONS, 'apple-touch-icon.png')], // legacy filename, kept for old links/docs
   [master, 192, join(ICONS, 'icon-192.png')],
   [master, 512, join(ICONS, 'icon-512.png')],

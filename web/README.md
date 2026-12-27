@@ -141,7 +141,30 @@
 - **回归**：本地 `npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 307 checks / 0 failed**（约 3.6 分钟）；`--only hlsw` → 95/95；线上：__LIVE_HL__。
 - **Before/After 证据**（`artifacts/highlight-switch/`）：`highlight-switch-before-after.png`（5 组：A 链·双击已填格；B 链·高亮后点空无候选格；C ALS 构建器·点已填格；D 双色·双击已填格；E 双色·高亮后点空；Before = 修复前构建 `9c47b00-dirty` 与线上旧版同逻辑，After = 本 PR 构建 `605697c72ee5-dirty`；真实 CDP 鼠标 1280×900）+ `before/` `after/` 5+5 原图。PR #__PR_HL__。
 
-## App 图标（2026-12-26；**当前 = v5「蓝白九宫 / Paper Grid」**，晚 23:42 回到 App 自己的蓝白纸墨风格；主屏 / 网页左上角 / favicon / DSH 统一）
+## UI 刷新 v4「纸墨清朗」+ 图标 v6「卡通棋盘」（2026-12-27 白天）
+
+用户 01:39 UTC：「另外6个图标呢，第五个的那个棋盘格子挺卡通的，不错。不需要卡通人了，你画的卡通人都有点怪怪的，恐怖谷效应」；01:40：「UI 也是要改一下哈。这个方向是可以，但是还是以那个题目为服务，就是说用户做数独都是干干净净的，带点那种很克制的设计，当然也得有设计哈」；01:40:38：「图标这个方向也改进一下」。（PR #__PR_UI__，分支 `agent/sudoku-puzzles-af120ba06859-uiv6`）
+
+### 图标 v6「卡通棋盘 / Playful Board」（当前生效）
+
+- **方向**：只留用户点名的「第 5 个（E 探探）的棋盘格子」——**去掉卡通人/探头/手**（恐怖谷），把棋盘做成主角并精修：白格粗体数字 `4 9 2 / 7 · 5 · 1 / 8 3 6`、中心柔蓝格 + 蓝 5、外框厚墨线 34px 圆角 96、格子圆角 38 + 浅蓝灰描边、**微倾 -5°**、深蓝渐变底（`#4C8DFF → #1645B8`）+ 左上柔光 + 大圆角投影 + 少量星点（奶黄/白）。v5 是「正正的冷蓝九宫」，v6 是「带手绘感的卡通棋盘」——和「干净克制、为题目服务」的 UI 一套：蓝底/白格/墨线/唯一钴蓝 5。
+- **统一**：主屏 `icon.svg`（全出血 1024）、`icon-maskable.svg`（同设计 0.82 安全区）、favicon/左上角 `.brand-mark`/DSH 插件 `icon.svg`（36×36）同一幅；favicon 版棋盘更大更粗（812px 棋盘 / 墨线 46 / 数字 114）、圆角透明角，20–34px 也认得出。
+- **文件/接入**：`web/icons/icon.svg`、`icon-maskable.svg`、`favicon.svg`；新 **`-v7` 文件名 + `?v=7`** 破 iOS/浏览器缓存（`apple-touch-icon-{180,167,152,120}-v7.png`、`apple-touch-icon.png`、`icon-192/512`、`icon-maskable-512`、`favicon-32/16`；旧 `-v6` 已删并归档 `artifacts/icon/v5/`）；`index.html`、`site.webmanifest`、`build.mjs` 自检同步；`web/src/app.js` 左上角品牌标/更新通知图标 `?v=7` + 帮助文案改成「卡通棋盘」标；`web/scripts/render-icons.mjs` 目标改 `-v7`；`dsh/plugins/sudoku-board/icon.svg` 同源 36×36。
+- **重生成**：`node web/scripts/render-icons.mjs`（Chrome + sips；产出 `artifacts/icon/icon-1024.png` 等；已另存 `icon-v6-1024.png` / `favicon-v6-1024.png` / `icon-maskable-v6-1024.png`；v5 母版归档 `artifacts/icon/v5/`）。
+- **Before/After 证据**：`artifacts/icon/icon-v6-before-after.png`（Before = v5 蓝白九宫（线上 `227dd751`）↔ After = v6 卡通棋盘：180 主屏 + 34px 页头「数独」真实组合；原图 `artifacts/icon/v6/*.svg`、`icon-v6-1024.png`）。
+- **用户侧**：删旧主屏图标 → 重新「添加到主屏幕」（`-v7` 新 URL 取新图；旧快捷方式不删不会刷新）。
+
+### UI v4「纸墨清朗」— 干净、克制、为题目服务，但有设计
+
+- **方向**：不是加卡通/加装饰，而是**做减法 + 提质感**：把冷灰蓝底换成**暖纸**（`#F4F3EF`），墨色文字（`#1B2330`），只保留**一个钴蓝主色**（`#1B46B5`，与图标的深蓝 5 同族）；棋盘是绝对主角——白纸卡片 + **2px 墨线框**（直接呼应 v6 图标的厚墨线棋盘，桌面/深色/横屏都保留）；控件全部「降噪」：页签从实心蓝块改成**安静的文字页签**（激活 = 柔钴蓝底 + 细边 + 钴蓝字）；数字键盘/工具选项 = 白底细边圆角块（激活 = 柔蓝底 + 钴蓝字，不再一片实心蓝）；快捷行透明底细边；主操作只剩「导入题目」一个实心钴蓝（+ 更新通知的立即刷新）。
+- **保留不变**：所有布局尺寸/断点（桌面单屏两栏、640–959 横屏两栏、短竖屏满宽、≤599 紧凑工具条、320 短标签、44px 触控目标、toast 62px、弹窗操作区固定）全部沿用；**只做皮肤层覆盖**（`web/styles.css` 末尾「UI refresh v4」块，约 250 行，token + 组件配色/边框/圆角/阴影/字重；不动宽高/栅格/触摸尺寸），因此 20 条工具闭环（含视口/44px/横屏/toast 几何断言）原样通过。
+- **深色**：暖墨黑底 `#0B0E13` + `#141920` 卡片 + 柔白墨框（`rgba(233,237,244,.30)`）+ 低饱和面板 + 柔蓝激活态（`#1A2A45` / `#B9D2FF`）。
+- **证据**：`artifacts/ui-refresh/ui-refresh-before-after.png`（Before = 线上旧版 `227dd751 / 9c47b00-dirty`（v5 图标 + UI v3 蓝药丸风）↔ After = 本 PR（v6 图标 + UI v4）：桌面 1280×900 浅/深色、手机 390×844、手机横屏 844×390 同题同视口真实截图）+ `before/` `after/` 原图（含候选/链高亮/深色状态）。
+- **回归**：`npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 307 checks / 0 failed**（本地；线上 __LIVE_UI__）；`index` 图标 `-v7`/`?v=7`、manifest 0 errors、favicon/brand-mark 同一幅；详见 PR #__PR_UI__。
+
+## App 图标（2026-12-27；**当前 = v6「卡通棋盘 / Playful Board」**；v5「蓝白九宫」及更早历史见下）
+
+> **当前生效 = v6**（2026-12-27 白天；见上节「UI 刷新 v4 + 图标 v6」）。下面的 v5/v4 等段落保留为历史。
 
 > **当前生效 = v5**（2026-12-26 晚 23:42 之后）。用户 23:42：「图标和整体风格太不搭了」（v4 绿色 Duolingo 风吉祥物虽可爱，但和 App 的蓝白纸墨界面不搭）→ **回到 App 自己的视觉语言**：蓝色渐变瓦片（与主按钮同款蓝 `#3B7BF0 → #1645B8`）+ 一块干净的 **3×3 数独棋盘**——九个白色圆角格、墨色数字 `4 9 2 / 7 · 1 / 8 3 6`、中心 `5` 用 App 蓝高亮（像被选中的格）；无卡通、无文字标、无印章。60–76px 主屏一眼是「数独 + 蓝白 App」；32px 左上角/16px favicon 也能认成迷你棋盘。
 > - **统一**：**主屏图标 `icon.svg`、favicon `favicon.svg`、网页左上角 `.brand-mark`（`<img src="./icons/favicon.svg?v=6">`）、DSH 插件 `icon.svg`（36×36）全是同一幅「蓝白九宫」图**；`.brand-mark` 阴影改蓝色系；maskable 同设计 0.82 安全区。
