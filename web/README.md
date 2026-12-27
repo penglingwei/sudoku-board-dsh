@@ -192,15 +192,26 @@
 - **Before/After 证据**（`artifacts/update-feedback/`）：`update-feedback-before-after.png` — **Before** = 旧构建（HEAD `d5c2232` / 线上 `d5c22326748a`）/ **After** = 本 PR 本地构建；slow-server 给 `?v=` 文档 +0.6s、`app.js?v=` +3.5s；Before 0.18s 白屏→白屏到 app.js 到达（线上 5.2s/7.0s）→ 无确认；After 0.18s「更新中·正在加载新版本…」+禁用+进度条 → 0.7s 短暂空白（index 未到）→ 1.5/2.6s 启动页 → 重载后绿色「已更新到最新版本」→ 2.8s 消失；手机真触摸同流程；`live-before/` = 线上自然耗时探针（16 张 + `results.json` + `probe-natural.log`）。
 - **线上验证**：（2026-12-27 晚（续七/续八），PR #36 合并 `879ba459` → deploy run `52106838537` 成功 → gh-pages `05b4f13c`；线上 `meta sb-version` / `version.json` = `879ba4598c3c`）：① 线上自然耗时探针 `probe-live-update.mjs`（桌面 1280×900 真实鼠标 + 手机 390×844 真触摸，无 slow-server 人为延迟）：桌面 `170ms toast loading（正在加载新版本…/禁用）；600ms 空白（新 index 未到）；1.2s 启动页（正在加载新版本…）；2.2s 启动页（正在加载新版本…）；3.6s 启动页（正在加载新版本…）；棋盘挂载 6.1s；挂载后 已更新确认条；+3.4s 棋盘`；手机 `170ms toast loading（正在加载新版本…/禁用）；600ms 空白（新 index 未到）；1.2s 启动页（正在加载新版本…）；2.2s 启动页（正在加载新版本…）；3.6s 启动页（正在加载新版本…）；棋盘挂载 5.3s；挂载后 已更新确认条；+3.4s 棋盘`；对照 Before 线上自然耗时（`artifacts/update-feedback/live-before/`）：点击→棋盘桌面 5.2s / 手机 7.0s，期间整页白屏无任何提示、无确认条；② 线上双值格探针 `probe-3state.mjs`：r1c1 底色 未选 `255,255,255` / 高亮 7 未选 `255,255,255`（Before 线上 221,230,246 浅蓝）/ 选中 `197,213,239`；`hlC` 0（Before 4）；高亮 6 候选格 255、已填 6 仍浅蓝+环；③ 线上 `--only update`：**1/1 loop / 18 checks / 0 failed（29.0s）**（`artifacts/tool-loop/live-v36-update-report.json`）。。
 
-## 双值格「三种状态 → 两种状态」：候选格不再铺高亮浅蓝底（2026-12-27 晚（续八））
+## 高亮背景恢复 + 选中的双值格只留一种蓝（2026-12-27 晚（续九），修正续八）
 
-用户 19:44 UTC：「你确定都修了吗？比如说双值这个格的那个三种状态应该就两种啊，现在还是三种状态」。
+用户 21:16 UTC：「不对不对，就是有相同高亮的话，还是那个格子，包括候选数是包含对应高亮数字的那个格子也要。背景蓝色你知道吗？现在没了」；21:18 UTC：「你是不是哪里理解错了呀？是那种浅灰色，不要你这个，下回好好理解一下需求啊」。
 
-- **根因**：双值格 r1c1（候选 6 + 白框 7）底色 3 种：未选白 `255` / 未选+高亮 7 浅蓝 `221,230,246`（`hlTintList` 给含高亮数字的候选格也铺 `highlightFill .14`；`buildBoardCandidateMaskCell` 的候选 fake 小方片也同步加浅蓝）/ 选中蓝 `197,213,239`。
-- **改**（`src/70-render-board.js`）：`hlTintList` 只收「已填同数字值格」→ 不再生成 `[data-sb-highlight="candidate"]` 节点；候选 fake 小方片 `cellTinted` 只随 XY（选中的 XY 格也不叠色）；高亮候选仍 accent 蓝 + 粗体 + 白框描边 accent；已填同数字格仍浅蓝底 + 蓝环；选中统一蓝 `.24`、XY 高亮不变 → 双值格/普通空候选格只有 **未选白底 / 选中蓝底** 两态。
-- **测试**：`test/run.mjs` 断言候选格不再有浅蓝 tint 节点、高亮候选仍 accent+粗体、candidate-only 高亮不产生 cell tint/ring；`hlsw` 114、`hlclick` 65、`peer` 6、`ui-check` 83/83、plugin 12 套件；全量 **23/23 loops / 428 checks**。
-- **证据**（`artifacts/bilocal-two-states/`）：`bilocal-two-states-before-after.png` — Before = 线上 `d5c22326748a` 探针 / After = 本 PR 本地构建；r1c1 底色：未选 `255` → 未选 `255`；高亮 7 未选 `221,230,246` → **`255`**（7 变蓝加粗、白框描边蓝）；选中 `197,213,239` 两版一致；高亮 6 候选格 `221` → `255`（候选 6 蓝+粗；已填 6 仍浅蓝+环）；`hlC` 4→0；`before/`、`after/`、`crops/` 原图 + `results.json` + `probe.log`。
-- **说明**：XY 高亮仍给双候选格铺浅蓝底（独立开关，未改）；链/候选色点空仍取消高亮（上一轮规则，未改）。
+- **续八理解偏了**：把 19:44「双值格三种状态应该就两种」误读成「候选格不要高亮底色」，删掉了候选格/双值格的浅灰高亮背景（线上 `879ba459`）；用户明确否定——相同高亮时**已填同数字格 + 候选含该数字的格**都要保留浅灰背景（用户说的「背景蓝色/浅灰色」= `highlightFill`，白底上 `221,230,246`）。
+- **真正的第三态**（旧线上 `12265181` 就有）：**选中的双值格 + 高亮**时，未选中候选的 fake 小方片先铺 `.14` 浅灰、再被 `.24` 选中蓝盖住 → 6 周围出现更深的蓝 `178,199,234`（同格：底 197 / 6 小块 178 / 7 框 197）；未选中高亮时整格浅灰 `221,230,246`（6 小方片 222,230,247 ≈ 同底），7 白框留白。所以「两态」= 高亮时**未选浅灰 / 选中蓝**，不是删掉浅灰。
+- **改**（`src/70-render-board.js`）：
+  - `hlInfo`：`hlTintList` 恢复收「已填同数字值格 + 候选含高亮数字的格」（`asValue` 区分；值格另进 `hlValueCells` 画蓝环）。
+  - `highlightTints`（续六保留）：未选格 fill=`theme.highlightFill`；选中的格 fill=`none`（不叠浅灰，保持 `.24` 选中蓝）。
+  - `buildBoardCandidateMaskCell(…, selected, …)`：`cellTinted = (hlXYCell || hlMask !== 0) && !selected`；未选高亮时 unboxed 候选 fake 小方片加 `highlightFill` shade（与格底浅灰同色）；**选中时任何小方片都不加 shade**（白底小方片 + 顶层 `.24` 选中蓝 = 与格底同色 197 → 深块消失）；boxed 候选（双值白框/候选色/双色）保持自身 box fill，不加 fake shade。
+  - 不变：已填同数字格浅灰+蓝环、候选数字 accent 粗体、白框描边 accent、XY 高亮、选中统一 `.24`；纯 view，stateId/历史不变。
+- **结果**：高亮时双值格只有两态——未选浅灰 `221,230,246`（7 白框留白+蓝描边；6 小方片同灰）/ 选中蓝 `197,213,239`（整格一种蓝，无深块）；无高亮时未选白 / 选中蓝；已填同数字格始终浅灰+蓝环。
+- **测试**：`test/run.mjs` 恢复候选格浅灰 tint 断言（tint 格 = 所有候选含该数字的格；`hlC` 4 / 27；候选数值仍 accent+800）；新增选中态断言（选中格 highlight 节点 fill=none；选中格 unboxed 小方片无 shade 且 mask fill=blank；未选高亮格 shade=highlightFill；选中值格 tint=none 仍带环）；`ui-check` 高亮断言恢复（r2c1 候选格 tint 回来）；`hlsw` 114、`hlclick` 65、`peer` 6、`qa` 19、`update` 18、`two` 10；全量 **23/23 loops / 428 checks**；plugin 12 套件。
+- **证据**（`artifacts/hl-restore/`）：`hl-restore-before-after.png` 三列（**旧续六** = 线上 `12265181` 探针 / **续八** = 当前线上 `879ba459` 探针 / **续九** = 本次修复本地构建）+ 像素取样表 + 2× 放大；`old/`、`before/`、`after/` 各 7 张 + `results.json` + `probe.log`；`crops/`；采集脚本 `probe-3state9.mjs`（真实鼠标，同一点击流程）；README。
+- **线上验证**：__LIVE_HL__。
+
+## （历史，已由续九修正）双值格「三种状态 → 两种状态」：候选格不再铺高亮浅蓝底（2026-12-27 晚（续八））
+
+用户 19:44 UTC：「你确定都修了吗？比如说双值这个格的那个三种状态应该就两种啊，现在还是三种状态」。续八当时把候选格/双值格的浅灰高亮背景去掉（`hlTintList` 只收值格、`cellTinted` 不再随数字高亮）；21:16 用户明确否定（「背景…现在没了」）→ 候选格浅灰背景在续九恢复。续八保留的有效部分：选中的格不叠高亮底色（`highlightTints` fill=none）与候选小方片按选中态处理（续九扩展为 `selected` 时不加 shade）。历史证据见 `artifacts/bilocal-two-states/`（README 已标注被续九修正）。
+
 
 ## `重做` = 时间轴末尾追加「重启」环节（单次点击、取消二次确认）（2026-12-27 晚（续））
 

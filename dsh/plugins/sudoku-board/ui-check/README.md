@@ -762,6 +762,7 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - 结果：**83/83 classic checks, 31 screenshots** → `artifacts/tool-loop/uicheck-classic-2026-12-27f.log`；`hlsw` 114 / `hlclick` 65 / `two` 10 / `peer` 6。
 
 
-## 2026-12-27 晚（续七/续八）：update 加载反馈 & 候选格高亮去浅蓝底
+## 2026-12-27 晚（续七/续八/续九）：update 加载反馈 & 高亮背景
 
-- 续七（`web/src/app.js` update toast 加载态/启动页/确认条）与续八（`70-render-board.js` 候选格不再有 `[data-sb-highlight="candidate"]` 浅蓝底色节点；已填同数字格仍有 value tint / ring）均不改变 `ui-check` 断言（`hlValues`/`hlRings` 全部为已填值格）；`ui-check --classic` 重跑 **83/83**（`artifacts/tool-loop/uicheck-classic-2026-12-27g.log`）。
+- 续七（`web/src/app.js` update toast 加载态/启动页/确认条）不改变 `ui-check` 断言；`ui-check --classic` **83/83**（`artifacts/tool-loop/uicheck-classic-2026-12-27g.log`）。
+- 续八曾把候选格浅灰高亮底色去掉（候选格不再有 `[data-sb-highlight="candidate"]` 节点）；**续九修正**：候选格/双值格的浅灰高亮背景恢复（`hlTintList` 收值格 + 候选含高亮数字的格；选中格不叠浅灰，选中时候选小方片不加 shade → 整格一种蓝）。`ui-check` 高亮断言恢复为「r2c1 候选格有 `[data-sb-highlight="candidate"]` 浅灰底 + 候选数字 accent」，并重跑 **83/83**（`artifacts/tool-loop/uicheck-classic-2026-12-27h.log`）。

@@ -1,0 +1,15 @@
+== setup | sel:  | hlV:  | hlC:  | shades: 
+    cell r1c1=255,255,255 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=255,255,255 | cell r3c4=255,255,255 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s1_clickR1c1 | sel: r1c1:.24* | hlV:  | hlC:  | shades: 
+    cell r1c1=197,213,239 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=255,255,255 | cell r3c4=255,255,255 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s2_clickR2c1 | sel: r1c1:.24 r2c1:.24* | hlV:  | hlC:  | shades: 
+    cell r1c1=197,213,239 | cell r2c1=197,213,239 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=255,255,255 | cell r3c4=255,255,255 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s3_clickFilled7 | sel: r3c8:.24* | hlV: r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4 | hlC:  | shades: 
+    cell r1c1=255,255,255 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=197,213,239 | cell r3c4=255,255,255 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s4_clickR1c1_hl7 | sel: r3c8:.24 r1c1:.24* | hlV: r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4 | hlC:  | shades: 
+    cell r1c1=197,213,239 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=197,213,239 | cell r3c4=255,255,255 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s5_clickFilled6 | sel: r3c4:.24* | hlV: r3c4,r6c6 | hlC:  | shades: 
+    cell r1c1=255,255,255 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=255,255,255 | cell r3c4=197,213,239 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+== s6_clickR1c1_hl6 | sel: r3c4:.24 r1c1:.24* | hlV: r3c4,r6c6 | hlC:  | shades: 
+    cell r1c1=197,213,239 | cell r2c1=255,255,255 | cell r1c5=255,255,255 | cell r2c5=255,255,255 | cell r3c8=255,255,255 | cell r3c4=197,213,239 | plate r1c1:6 TL=null | plate r1c1:6 BR=null | box r1c1:7 TL=null | box r1c1:7 BR=null | box r1c5:7 TL=null
+LIVE_EXIT:0
