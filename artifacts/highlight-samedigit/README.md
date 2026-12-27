@@ -53,6 +53,12 @@ PR #30（2026-12-27 白天）把「点已填格 = 高亮数字按钮」做成 to
 - `hlsw`（112 checks，真实鼠标 × 8 工具 + 真实触摸）在新规则下继续全过（其「再点同一格取消」用例本就是同格）；`ui-check --classic` 83/83。
 - 本地全量：**21/21 loops / 397 checks / 0 failed**（`hlclick` 65 + `hlsw` 112 + 其余 19 条 220；`artifacts/tool-loop/local-report.json`）。
 
+## 线上验证（2026-12-27 晚，PR #32）
+
+- 合并：PR #32（`5aaf1915678ec67345aab5d0f7d46598f16e68ff`，2026-12-27T05:05:20Z）→ deploy run `52060508440` 成功 → gh-pages `96079d4f9320f2cdffe8e2c077d39b6ff6b68187`；线上 `meta sb-version` = `5aaf1915678e`（旧 `7644cd53d3` → `7644cd53dcd3`）。
+- `live-after`（`evidence-samedigit.mjs --tag live-after --url https://penglingwei.github.io/sudoku-board-dsh/`，13:10:50–13:11:49 CST）：在线上新构建重复同一测试——电脑 1280×900 鼠标（高亮 / 候选）、Pad 768×1024 触摸、手机 390×844 触摸：`r2c3(8)` → 高亮 8；`r3c6(8)`（另一同数字格）→ **仍高亮 8**（5 个 8 全亮、选区 r3c6）；再点 `r3c6` → 取消（hl=null）；候选工具 `hlVals` 保持 5 个 8；与本地 `after/` 一致，与 `before/`（线上旧 `7644cd53` 同场景 → 灭）形成对照。截图/数据：`live-after/`（含 `results.json`，meta.version=`5aaf1915678e`）。
+- 线上 `--only hlclick`：**65/65 checks / 0 failed**（约 3 分 18 秒；`artifacts/tool-loop/live-v32-hlclick-report.json`、`live-v32-hlclick-run.log`）。
+
 ## 限制
 
 - 「再点同一格取消」保留：若用户对**同一格**快速点两下（双击/双轻点），仍是 亮→灭（按钮式 toggle）；但换格/换数字不再忽亮忽灭（本次修复重点）。如需「同格双击也不灭」需另加时间窗/双击抑制，会与「再点该格取消」冲突，未做。

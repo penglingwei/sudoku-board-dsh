@@ -487,4 +487,4 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **测试**：`hlclick`（65 checks，约 33s）：真实鼠标 × 8 工具同数字另格保持/同格取消/锚点移动/不改盘面+时间轴/反馈；填 `r1c1=6` 锚点/点空 sticky/再点取消；Pad 768×1024 + 手机 390×844 真触摸（半径 30–32）同数字另格保持、同格取消。`hlsw` 112 全过（同格取消用例本就同格）；`ui-check --classic` 83/83；全量 **21/21 loops / 397 checks / 0 failed**（本地约 4.5 分钟；`artifacts/tool-loop/local-report.json`）。
 - **证据**：`artifacts/highlight-samedigit/`（Before=线上 `7644cd53dcd3`；After=修复构建 `7644cd53dcd3-dirty`；电脑 1280×900 鼠标高亮/候选、Pad 768×1024 触摸、手机 390×844 触摸；`highlight-samedigit-before-after.png` + 原始截图 + results.json）。
 - **限制**：同格再点仍 toggle 取消（双击/双轻点同一格仍亮→灭）；本次修的是「同数字换格/预置多个相同数字忽亮忽灭」。真机接触面积上报同续二限制。
-- **线上**：__LIVE_SAME__（PR #32 合并/部署后回填）。
+- **线上**：（2026-12-27 晚，PR #32 合并 `5aaf1915` → deploy run `52060508440` 成功 → gh-pages `96079d4f`；线上 `meta sb-version` = `5aaf1915678e`）：`live-after` 在线上重复同一测试——电脑 1280×900 鼠标（高亮/候选）、Pad 768×1024 触摸、手机 390×844 触摸：第二次点另一同数字 8 格**仍高亮 8**（Before 线上 `7644cd53` 为灭）、再点同一格取消；线上 `--only hlclick` **65/65 checks 通过**（约 3 分 18 秒）；证据 `artifacts/highlight-samedigit/live-after/`、`artifacts/tool-loop/live-v32-hlclick-report.json`。（PR #32 合并/部署后回填）。

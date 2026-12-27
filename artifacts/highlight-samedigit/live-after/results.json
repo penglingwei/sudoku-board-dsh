@@ -1,0 +1,125 @@
+{
+  "tag": "live-after",
+  "url": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "meta": {
+    "version": "5aaf1915678e",
+    "puzzle": null,
+    "title": null
+  },
+  "desktop": {
+    "first8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r2c3",
+        "text": "r2c3 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-desktop-live-after-1-first8.png"
+    },
+    "second8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-desktop-live-after-2-second8-samedigit.png"
+    },
+    "sameCellAgain": {
+      "state": {
+        "hl": null,
+        "hlVals": "",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-desktop-live-after-3-samecell-again.png"
+    },
+    "oldCell8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r2c3",
+        "text": "r2c3 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-desktop-live-after-4-oldcell8.png"
+    }
+  },
+  "candidate": {
+    "state": {
+      "hl": null,
+      "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+      "sel": "r3c6",
+      "text": "r3c6 · 给定 8",
+      "fb": ""
+    },
+    "shot": "samedigit-desktop-live-after-5-candidate-second8.png"
+  },
+  "pad": {
+    "first8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r2c3",
+        "text": "r2c3 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-pad-live-after-1-first8.png"
+    },
+    "second8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-pad-live-after-2-second8-samedigit.png"
+    },
+    "sameCellAgain": {
+      "state": {
+        "hl": null,
+        "hlVals": "",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-pad-live-after-3-samecell-again.png"
+    }
+  },
+  "phone": {
+    "first8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r2c3",
+        "text": "r2c3 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-phone-live-after-1-first8.png"
+    },
+    "second8": {
+      "state": {
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-phone-live-after-2-second8-samedigit.png"
+    },
+    "sameCellAgain": {
+      "state": {
+        "hl": null,
+        "hlVals": "",
+        "sel": "r3c6",
+        "text": "r3c6 · 给定 8",
+        "fb": ""
+      },
+      "shot": "samedigit-phone-live-after-3-samecell-again.png"
+    }
+  }
+}
