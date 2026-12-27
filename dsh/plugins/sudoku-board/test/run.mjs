@@ -697,7 +697,13 @@ const hlSvg = renderBoardSvg(hlModel, { highlightDigit: 4, theme: LIGHT_THEME })
 const hlNodes = walk(hlSvg)
 const hlPaths = hlNodes.filter((n) => has(n, 'data-sb-highlight'))
 assert.equal(hlPaths.filter((n) => n.props['data-sb-highlight'] === 'value').map((n) => n.props['data-sb-highlight-cell']).sort().join(','), hlValueCells.slice().sort().join(','), 'value highlight tints exactly the cells containing the digit')
-assert.ok(hlPaths.some((n) => n.props['data-sb-highlight'] === 'candidate' && n.props['data-sb-highlight-cell'] === 'r5c2'), 'candidate highlight tints the cell whose candidate is the digit')
+// 续八 (2026-12-27 晚): candidate cells (incl. 双值 white-box cells) no longer get a pale highlight
+// cell fill — an empty cell has exactly two background states (unselected white / selected blue);
+// highlighted candidates keep the accent glyph (+ accent box border for boxed candidates).
+assert.equal(hlPaths.filter((n) => n.props['data-sb-highlight'] === 'candidate').length, 0, 'candidate cells get no pale highlight tint node (续八: 双值格 2 states)')
+const hlCandGlyph = hlNodes.find((n) => n.props['data-sb-candidate'] === 'r5c2:4')
+assert.equal(hlCandGlyph && hlCandGlyph.props.fill, LIGHT_THEME.accent, 'highlighted candidate still uses the accent glyph')
+assert.equal(hlCandGlyph && hlCandGlyph.props.fontWeight, 800, 'highlighted candidate glyph stays bold')
 assert.equal(hlNodes.filter((n) => has(n, 'data-sb-highlight-ring')).length, hlValueCells.length, 'each highlighted value gets an accent ring')
 assert.equal(hlNodes.filter((n) => n.props['data-sb-highlight-digit'] === '4').length, hlPaths.length + hlValueCells.length, 'all highlight nodes carry the digit')
 // 双值格 = bi-local helper (same digit in exactly two candidate cells of a row/column;
@@ -739,7 +745,10 @@ assert.equal(biSvg.filter((n) => has(n, 'data-sb-highlight')).length, 0, '双值
 const biHlSvg = walk(renderBoardSvg(biModel, { candColors: biCols, highlightDigit: 2, theme: LIGHT_THEME }))
 assert.equal(biHlSvg.filter((n) => has(n, 'data-sb-bilocal-box')).length, biKeys.length, 'highlighting digit 2 does not remove white background boxes')
 assert.equal(biHlSvg.find((n) => n.props['data-sb-bilocal'] === 'r1c1:2').props.fill, LIGHT_THEME.accent, 'highlighted white candidate uses the dark accent on its white box')
-assert.equal(biHlSvg.filter((n) => has(n, 'data-sb-highlight')).length > 0, true, 'digit highlight still paints its own tint/ring nodes')
+// 续八: candidate-only highlight (no placed 2 on this board) paints NO cell tint nodes —
+// candidates keep only the accent glyph / accent box border; empty cells stay white/blue only.
+assert.equal(biHlSvg.filter((n) => has(n, 'data-sb-highlight')).length, 0, 'candidate-only digit highlight paints no cell tint nodes (续八)')
+assert.equal(biHlSvg.find((n) => n.props['data-sb-candidate'] === 'r1c1:2').props.fill, LIGHT_THEME.accent, 'highlighted candidate glyph still uses the accent colour')
 // dark theme: white box + dark ink; highlighted white candidate uses the dark accent (#0b4fbd)
 const biSvgDark = walk(renderBoardSvg(biModel, { candColors: biCols, theme: DARK_THEME }))
 const biBoxDark = biSvgDark.find((n) => n.props['data-sb-bilocal-box'] === 'r2c1:5')
@@ -762,7 +771,9 @@ assert.equal(biBlueDark.find((n) => n.props['data-sb-candidate'] === 'r1c2:4').p
 const biBlueHl = walk(renderBoardSvg(biModel, { candColors: biCols, highlightDigit: 4, theme: LIGHT_THEME }))
 assert.equal(biBlueHl.find((n) => n.props['data-sb-candidate'] === 'r1c2:4').props.fill, '#16202c', 'highlighted blue-box candidate keeps dark ink for readability')
 assert.equal(biBlueHl.find((n) => n.props['data-sb-cand-box'] === 'r1c2:4').props.stroke, '#0b4fbd', 'highlighted coloured box gets an accent border')
-assert.ok(biBlueHl.filter((n) => has(n, 'data-sb-highlight')).length > 0, 'highlight layer still paints its tint/ring')
+// 续八: candidate-only highlight (no placed 4 here) paints no cell tint/ring — the highlighted
+// blue-box candidate keeps its ink and gets the accent box border (asserted above).
+assert.equal(biBlueHl.filter((n) => has(n, 'data-sb-highlight')).length, 0, 'candidate-only highlight paints no cell tint/ring (续八)')
 // candidate colour round-trip: white is accepted by normalization even when not a cell palette colour;
 // snapshot carries it; candidate colour clear clears it.
 assert.deepEqual(normalizeCandColors({ r1c1: { '2': 'white' }, r2c1: { '1': 'red' } }, new Set(['blue'])), { r1c1: { '2': 'white' } }, 'normalizeCandColors always allows white; other names follow palette')

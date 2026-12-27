@@ -760,3 +760,8 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - `stickyProbe`（高亮保持）：多选 ON 点已填 r1c1=5 → 高亮 4→5、旧框取消、**r1c1 直接选中**（`selectedCells=['r1c1']`、`selFills=['rgba(11,79,189,.24)']`、多选 ON）；再点空 r2c1 → `['r1c1','r2c1']` 两格都 `.24`。
 - `classic Ctrl 多选纯选择 + 高亮切换规则`：`clickedFilled.cells=['r1c1']`（旧框取消、r1c1 选中）；`multi2.cells=['r1c1','r2c1','r2c3']`；H+4 仍取消多选旧框、多选 ON 保持。
 - 结果：**83/83 classic checks, 31 screenshots** → `artifacts/tool-loop/uicheck-classic-2026-12-27f.log`；`hlsw` 114 / `hlclick` 65 / `two` 10 / `peer` 6。
+
+
+## 2026-12-27 晚（续七/续八）：update 加载反馈 & 候选格高亮去浅蓝底
+
+- 续七（`web/src/app.js` update toast 加载态/启动页/确认条）与续八（`70-render-board.js` 候选格不再有 `[data-sb-highlight="candidate"]` 浅蓝底色节点；已填同数字格仍有 value tint / ring）均不改变 `ui-check` 断言（`hlValues`/`hlRings` 全部为已填值格）；`ui-check --classic` 重跑 **83/83**（`artifacts/tool-loop/uicheck-classic-2026-12-27g.log`）。

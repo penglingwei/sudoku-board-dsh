@@ -178,6 +178,30 @@
 - **Before/After 证据**（`artifacts/selection-state/`）：`selection-state-before-after.png` — **Before** = 线上旧构建 `0ed7437910e4`（旧选中逻辑）/ **After** = 本 PR `0ed7437910e4-dirty`；Nx25 全标+双值+自动1+多选 ON，真实鼠标/手机真触摸：两空格选中 fill `[.13,.24]`→`[.24,.24]`；多选第一次点已填 r3c4 未选格→选中 r3c4 `.24`；再点同数字 r6c6 仅 r6c6→r3c4+r6c6 都 `.24`；点不同数字 r1c7 未选格→r1c7 选中 `.24`；双色点空/边距 hl=[]→保持 4（+选区保持）；手机两空格 `.13/.24`→`.24/.24`；`before/results.json` vs `after/results.json`；排查阶段描述图与旧构建探针 `bug-report/`。
 - **线上验证**：（2026-12-27 晚（续六），PR #35 合并 `12265181` → deploy run `52097266237` 成功 → gh-pages `8ca01a78`；线上 `meta sb-version` / `version.json` = `12265181e772`）：① 线上 `evidence-selection.mjs --tag live-after`（真实鼠标 1280×900 + 手机 390×844 真触摸）：多选选两空格 r1c1/r1c5 选中 fill 都是 `rgba(11,79,189,.24)`（Before 旧线上 `[.13,.24]`）；多选 ON 第一次点已填 r3c4 → 直接选中 `r3c4 .24`（Before `未选格`）；再点同数字 r6c6 → `[r3c4,r6c6]` 都 `.24`；点不同数字 r1c7 → 旧框清空、`[r1c7] .24`；双色点空 r2c1 → 高亮 4 保持（`hl=[r1c4,r2c8,r6c7,r8c9]`，Before `hl=[]`）+ 选区 r1c4 保持 + 反馈 `双色：…点空不取消高亮…`；双色点棋盘空白边距同样保持 4；手机真触摸两空格都 `.24`、`scrollWidth=390`；证据 `artifacts/selection-state/live-after/`；② 线上 `--only hlsw`：**114/114 checks 通过**（`artifacts/tool-loop/live-v35-hlsw-report.json`）；③ 部署 run 的 headless `check:tools` 全量通过。。
 
+## 「立即刷新」加载反馈：加载态 + 内联启动页 + 已更新确认（2026-12-27 晚（续七））
+
+用户 19:37 UTC：「我点了立即更新按钮呢，应该有个UI说“正在加载中”什么的，反正我点了半天才反应过来。我感觉应该是，其实已经生效了，但是要缓一缓。还是说我理解错了，是本来就是没点到」。
+
+- **排查**（`probe-update.mjs` 线上自然耗时，`artifacts/update-feedback/live-before/`）：点到了且第一次点击就触发 `location.replace(href + '&v=<新版本>')`；旧页在导航开始时立刻被新文档替换，GitHub Pages 现取 `app.js?v=<新版本>` 很慢（实测桌面 5.2s / 手机 7.0s 才挂载棋盘，app.js 响应 4.5–6.9s）→ 期间整页白屏、无任何提示；新版本页面与旧版看起来一样 → 用户以为没点到。
+- **改**：
+  - `src/update-notice.js`：`UPDATE_RELOADING_KEY='sudoku-board-web:update-reloading:v1'`、`UPDATE_SLOW_MS=6000`、`UPDATE_DONE_MS=2800`、`updateNoticeText(phase)`（idle/loading/slow 文案）、`readReloading/writeReloading`。
+  - `src/app.js`：`UpdateNotice` 加载态（`更新中` 胶囊、标题「正在加载新版本…」、副文案「马上就好，做题进度会自动保留，页面会自动刷新。」、主按钮禁用+旋转+「正在加载新版本…」、进度条、稍后隐藏、`aria-busy`）；`refreshForUpdate` 写标记 → 加载态上屏并停留约 0.32–0.4s（rAF×2 + 320ms；80ms 兜底）再导航；6s 未导航 → slow 文案「网络有点慢…」；挂载时移除 `#boot-splash`、清标记、弹 `UpdateDone`（「已更新 · 已更新到最新版本 · 新版本已生效；做题进度已自动保留。」，2.8s 自动消失/点击关闭）；`pageshow persisted` 复位加载态。
+  - `index.html`：内联关键 CSS + `#boot-splash`（logo + 「正在加载新版本…」+ 「马上就好，做题进度会自动保留」+ 进度条；浅/深色；减少动效）+ 内联脚本读标记显示 → 新文档一解析就显示（不依赖 app.js）；App 挂载后移除。
+  - `styles.css`：`.sb-update-loading` / `.sb-update-spinner` / `.sb-update-btn-spin` / `.sb-update-progress`（indeterminate）/ 禁用主按钮 / `.sb-update-pill-ok` + `.sb-update-check` 绿色确认条 / 深色与 ≤959、≤640 适配。
+- **测试**：`update` 闭环 13→**18**（加载态、reloading 标记、启动页、重载后确认条、2.8s 自动消失+手动刷新不重弹）；`test/update-notice.test.mjs` 新增 `updateNoticeText`/`readReloading`/`writeReloading`/常量单测；`qa` 19、`hlsw` 114、`hlclick` 65、`peer` 6、`testdev` 18；全量 **23/23 loops / 428 checks**（约 5 分钟）；ui-check classic 83/83；插件 `npm test` 12 套件。
+- **Before/After 证据**（`artifacts/update-feedback/`）：`update-feedback-before-after.png` — **Before** = 旧构建（HEAD `d5c2232` / 线上 `d5c22326748a`）/ **After** = 本 PR 本地构建；slow-server 给 `?v=` 文档 +0.6s、`app.js?v=` +3.5s；Before 0.18s 白屏→白屏到 app.js 到达（线上 5.2s/7.0s）→ 无确认；After 0.18s「更新中·正在加载新版本…」+禁用+进度条 → 0.7s 短暂空白（index 未到）→ 1.5/2.6s 启动页 → 重载后绿色「已更新到最新版本」→ 2.8s 消失；手机真触摸同流程；`live-before/` = 线上自然耗时探针（16 张 + `results.json` + `probe-natural.log`）。
+- **线上验证**：__LIVE_UPD__。
+
+## 双值格「三种状态 → 两种状态」：候选格不再铺高亮浅蓝底（2026-12-27 晚（续八））
+
+用户 19:44 UTC：「你确定都修了吗？比如说双值这个格的那个三种状态应该就两种啊，现在还是三种状态」。
+
+- **根因**：双值格 r1c1（候选 6 + 白框 7）底色 3 种：未选白 `255` / 未选+高亮 7 浅蓝 `221,230,246`（`hlTintList` 给含高亮数字的候选格也铺 `highlightFill .14`；`buildBoardCandidateMaskCell` 的候选 fake 小方片也同步加浅蓝）/ 选中蓝 `197,213,239`。
+- **改**（`src/70-render-board.js`）：`hlTintList` 只收「已填同数字值格」→ 不再生成 `[data-sb-highlight="candidate"]` 节点；候选 fake 小方片 `cellTinted` 只随 XY（选中的 XY 格也不叠色）；高亮候选仍 accent 蓝 + 粗体 + 白框描边 accent；已填同数字格仍浅蓝底 + 蓝环；选中统一蓝 `.24`、XY 高亮不变 → 双值格/普通空候选格只有 **未选白底 / 选中蓝底** 两态。
+- **测试**：`test/run.mjs` 断言候选格不再有浅蓝 tint 节点、高亮候选仍 accent+粗体、candidate-only 高亮不产生 cell tint/ring；`hlsw` 114、`hlclick` 65、`peer` 6、`ui-check` 83/83、plugin 12 套件；全量 **23/23 loops / 428 checks**。
+- **证据**（`artifacts/bilocal-two-states/`）：`bilocal-two-states-before-after.png` — Before = 线上 `d5c22326748a` 探针 / After = 本 PR 本地构建；r1c1 底色：未选 `255` → 未选 `255`；高亮 7 未选 `221,230,246` → **`255`**（7 变蓝加粗、白框描边蓝）；选中 `197,213,239` 两版一致；高亮 6 候选格 `221` → `255`（候选 6 蓝+粗；已填 6 仍浅蓝+环）；`hlC` 4→0；`before/`、`after/`、`crops/` 原图 + `results.json` + `probe.log`。
+- **说明**：XY 高亮仍给双候选格铺浅蓝底（独立开关，未改）；链/候选色点空仍取消高亮（上一轮规则，未改）。
+
 ## `重做` = 时间轴末尾追加「重启」环节（单次点击、取消二次确认）（2026-12-27 晚（续））
 
 用户：「重做应该是在当前的步骤线后面，最后加一个重启的环节。这下重做本身呢，就不需要说再点一次确认。再点一次确认，这个本身呢，也超出了按钮」→ 旧版两步确认（`重做` → `再点一次重做`，文字变长溢出）全部取消，**点一次 `重做` 立即生效**，同时在**当前时间轴末尾追加一个 `重启` 环节**。
@@ -415,9 +439,9 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 21 | `hlclick` 高亮重复点同数字已填/预置格（2026-12-27 晚（续三），真实鼠标 × 8 工具 + Pad/手机真触摸） | 65 | **同数字另一格不再取消高亮**：8 工具逐一 `r2c3(8)→高亮 8 → r3c6(8) 仍 8（旧版灭）→ 再点 r3c6 取消 → r1c4(4)→r4c9(8) 切 8 → 旧格 r2c3(8) 仍 8 → 再点 r2c3 取消`；全程 24 给定/steps=0；非高亮工具反馈「已高亮数字 8（再点该格取消）」/「已取消高亮」，ALS 构建器提示不能加入组且组数 0/不改选区；填 `r1c1=6` 锚点：点空 r1c2 保持 6 → 再点 r1c1 取消；**Pad 768×1024 + 手机 390×844 真实触摸**（半径 30–32）：`r2c3(8)→r3c6(8)` 仍 8、再点 r3c6 取消 |
 | 22 | `peer` 选区不再画同宫/同行/同列灰底（2026-12-27 晚（续四），真实鼠标 + 手机真触摸） | 6 | 选空格 r1c1 / 已填 r4c4(2) / 已填 r3c6(8) / Ctrl 多选 3 格 / 手机 390×844 触摸选空格+已填：`[data-sb-peer]` 恒 0（Before 旧版 20 格灰），选中 rect + 合并外轮廓（1）+ 同数字高亮（5 个 2 / 5 个 8）保留；Ctrl 多选 3 格无灰底 |
 | 23 | `testdev` 测试开发页 `/test/` + 首页 GitHub 仓库图标（2026-12-27 晚（续五），真实鼠标 + 手机真触摸） | 18 | 首页右上角 GitHub octocat 图标（href/target/rel/aria-label/right≤60px/top<40/≥36×36）；`/test/?addresses=Nx36/Nx34/Nx25` 3 节点/81 格/给定 24/候选 223/32 技巧按钮/候选多选 · 开；选 7 候选框→三剑鱼 删 r9c4:4（ghost/候选 222/记录/选择清空）；撤销恢复；未选→整盘查找；Nx34 选 3→XY-Wing 删 r3c2:8,r3c3:8；Nx25 选 4→X链 删 r1c3:9,r4c1:9；只选 r5c5:1→三剑鱼 未在所选（不改盘面）；清空选择；复制记录文本；地址输入 `/Nx49/Nx53`→W-Wing 删 4→重载清记录回 223；`Nx99/foo` 提示；上一题/下一题；手机 390×844 触摸 XY-Wing（无横向溢出） |
-| 18 | `update` 版本检测/刷新通知 | 13 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
+| 18 | `update` 版本检测/刷新通知（续七：点击加载态+reloading 标记+内联启动页+已更新确认条+自动消失/手动刷新不重弹 +5 checks） | 18 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
 
-**本地实测**（2026-12-27 晚（续六），`web/dist` 构建后；选中统一蓝 + 双色点空保持高亮 + `testdev` + GitHub 图标 + 续四去灰底 + 续三同数字锚点 + 续二触摸/重做后）：**23/23 loops，423 checks，0 failed**（约 5 分钟，`hlsw` 114 checks、`hlclick` 65 checks、`testdev` 18 checks、`peer` 6 checks；`redo` 14 checks）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`（`hlsw` 单跑 `artifacts/tool-loop/hlsw-report.json` / `hlsw-run.log`）。**线上**：合并 `acada30f`（PR #28）→ Deploy run `52043115612` success（CI 全量 20/20 / 307 checks）；线上（cache-busted）`--only hlsw,qa,update` → **127 checks 全过**（hlsw 95 / qa 19 / update 13；`artifacts/tool-loop/live-hlsw-report.json` / `live-hlsw-run.log`）；当时线上 meta/version=`acada30f4fc7`；UI 版 `ae25ed7d36ac` 上再跑 `--only hlsw` **95/95** 通过（`artifacts/tool-loop/live-hlsw-ui-report.json` / `live-hlsw-ui-run.log`）（此前 2026-12-27 01:0x 合并 `227dd751`，线上 `--only qa` 19/19、`--only update` 13/13 通过，记录见 `live-qa-report.json` / `live-update-report.json`；线上全量 `--url` 因网络慢未重跑——PR #23 时线上全量 17/17，本地/CI 全量通过）。
+**本地实测**（2026-12-27 晚（续八），`web/dist` 构建后；续八候选格高亮去浅蓝底 + 续七「立即刷新」加载反馈 + 续六选中统一蓝/双色点空 + `testdev` + GitHub 图标 + 续四去灰底 + 续三同数字锚点 + 续二触摸/重做后）：**23/23 loops，428 checks，0 failed**（约 5 分钟，`update` 18 checks、`hlsw` 114 checks、`hlclick` 65 checks、`testdev` 18 checks、`peer` 6 checks；`redo` 14 checks）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`（`hlsw` 单跑 `artifacts/tool-loop/hlsw-report.json` / `hlsw-run.log`）。
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。

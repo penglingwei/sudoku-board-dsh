@@ -1610,7 +1610,22 @@ body[data-ds-dark-theme] .level-card.is-selected {
 }
 .sb-update-primary:hover { transform: translateY(-1px); box-shadow: 0 11px 22px rgba(22, 69, 184, .38), inset 0 1px 0 rgba(255, 255, 255, .26); }
 .sb-update-primary:active { transform: translateY(0) scale(.98); }
-.sb-update-btn:focus-visible { outline: 2px solid #3b7bf0; outline-offset: 2px; }
+ .sb-update-btn:focus-visible { outline: 2px solid #3b7bf0; outline-offset: 2px; }
+/* 续七 (2026-12-27 晚): 「立即刷新」加载态 + 「已更新到最新版本」确认条.
+   click → 更新中 pill + 正在加载新版本… heading/sub + disabled primary with spinner + progress bar;
+   6s 未导航 → slow 文案；重载完成后 UpdateDone（绿色 ✓）短暂出现后自动消失。 */
+.sb-update-loading { border-color: rgba(22, 69, 184, .22); }
+.sb-update-spark.sb-update-spinner { background: transparent; box-shadow: none; border: 2.5px solid rgba(22, 69, 184, .18); border-top-color: #1645b8; color: transparent; animation: sbUpdateSpin .8s linear infinite; }
+.sb-update-btn-spin { flex: 0 0 auto; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .42); border-top-color: #fff; animation: sbUpdateSpin .8s linear infinite; }
+@keyframes sbUpdateSpin { to { transform: rotate(360deg); } }
+.sb-update-primary:disabled, .sb-update-primary:disabled:hover { cursor: progress; transform: none; opacity: .97; box-shadow: 0 8px 18px rgba(22, 69, 184, .32), inset 0 1px 0 rgba(255, 255, 255, .26); }
+.sb-update-pill-loading { background: linear-gradient(160deg, #5a8df5, #2a5cc9); }
+.sb-update-progress { position: absolute; left: 16px; right: 16px; bottom: 6px; height: 3px; border-radius: 999px; background: rgba(22, 69, 184, .12); overflow: hidden; pointer-events: none; }
+.sb-update-progress span { position: absolute; top: 0; bottom: 0; left: 30%; width: 38%; border-radius: inherit; background: linear-gradient(90deg, #3b7bf0, #7db1ff, #1645b8); animation: sbUpdateBar 1.15s ease-in-out infinite; }
+@keyframes sbUpdateBar { 0% { left: -42%; } 100% { left: 102%; } }
+.sb-update-pill-ok { background: linear-gradient(160deg, #2bb673, #157a4c); box-shadow: 0 3px 8px rgba(21, 122, 76, .3); }
+.sb-update-check { background: linear-gradient(160deg, #2bb673, #157a4c); box-shadow: 0 4px 10px rgba(21, 122, 76, .34), 0 0 0 2px #fff; animation: none; font-size: 11px; }
+.sb-update-done { cursor: pointer; max-width: min(420px, calc(100vw - 28px)); }
 body[data-ds-dark-theme] .sb-update {
   background: linear-gradient(160deg, #1b2432 0%, #151d2a 58%, #121a27 100%);
   border-color: rgba(148, 180, 230, .18);
@@ -1627,6 +1642,10 @@ body[data-ds-dark-theme] .sb-update-spark { box-shadow: 0 4px 10px rgba(0, 0, 0,
 body[data-ds-dark-theme] .sb-update-sub { color: #9fb0c7; }
 body[data-ds-dark-theme] .sb-update-ghost { color: #c3d0e2; }
 body[data-ds-dark-theme] .sb-update-ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+body[data-ds-dark-theme] .sb-update-loading { border-color: rgba(148, 180, 230, .26); }
+body[data-ds-dark-theme] .sb-update-spark.sb-update-spinner { border-color: rgba(148, 180, 230, .28); border-top-color: #8cc2ff; }
+body[data-ds-dark-theme] .sb-update-progress { background: rgba(148, 180, 230, .16); }
+body[data-ds-dark-theme] .sb-update-check { box-shadow: 0 4px 10px rgba(0, 0, 0, .45), 0 0 0 2px #1b2432; }
 @keyframes sbUpdateIn { from { opacity: 0; transform: translateY(18px) scale(.965); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes sbUpdatePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 @media (max-width: 640px) {
@@ -1649,11 +1668,15 @@ body[data-ds-dark-theme] .sb-update-ghost:hover { background: rgba(255, 255, 255
   .sb-update-actions { flex: 1 1 100%; justify-content: flex-end; padding-top: 2px; }
   .sb-update-primary { padding: 9px 14px; font-size: 13px; flex: 1 1 auto; }
   .sb-update-ghost { padding: 9px 12px; font-size: 13px; }
+  .sb-update-progress { left: 10px; right: 10px; bottom: 5px; }
+  .sb-update-loading { padding-bottom: 15px; }
+  .sb-update-done { flex-wrap: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sb-update { animation: none; }
   .sb-update-spark { animation: none; }
   .sb-update-btn { transition: none; }
+  .sb-update-progress span, .sb-update-spinner, .sb-update-btn-spin { animation: none; }
 }
 
 /* ============================================================================
@@ -1761,6 +1784,8 @@ body[data-ds-dark-theme] .sb-update-ghost:hover { background: rgba(255, 255, 255
   .sb-update-btn { min-height: 44px; }
   .sb-update-ghost { padding: 0 6px; font-size: 12px; }
   .sb-update-primary { flex: 0 0 auto; padding: 0 11px; font-size: 12.5px; }
+  .sb-update-progress { left: 10px; right: 10px; bottom: 4px; }
+  .sb-update-primary:disabled { padding: 0 12px; }
 }
 
 /* P2: modal touch targets ≥44px on touch / narrow screens */

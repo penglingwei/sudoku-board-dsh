@@ -1306,7 +1306,7 @@ loop('linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单
   check('refresh: grouped link persists (DOM & export, grouped endpoint intact)', reloadDom.links.length === 1 && rl.length === 1 && rl[0].kind === 'strong' && [rl[0].from, rl[0].to].some((e) => e && Array.isArray(e.cells) && e.cells.length === 2) && reloadEx.stateId === rebuilt.stateId && reloadEx.stateId === baseId, JSON.stringify({ dom: reloadDom.links.length, exp: rl }))
 })
 
-loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新带 ?v= 重新加载/版本文件异常不崩', async (p, { check }) => {
+loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新加载态+内联启动页+已更新确认条+?v= 重新加载/版本文件异常不崩', async (p, { check }) => {
   await p.eval(`(() => { try { sessionStorage.clear() } catch (e) {} return true })()`)
   await p.fresh()
   const local = await p.eval(`(document.querySelector('meta[name="sb-version"]') || {}).content || ''`)
@@ -1317,10 +1317,17 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
   let hits = 0
   const newer = local + '-next'
   const newer2 = local + '-next2'
+  // 续七: hold the reloaded app.js?v=<new> so the new document's inline 「正在加载新版本…」boot
+  // splash can be observed deterministically (like the 5–7s GitHub Pages cold app.js wait).
+  let holdApp = false
+  let pausedApp = null
   const bodyFor = () => JSON.stringify({ app: 'sudoku-board-web', version: mode === 'same' ? local : mode === 'newer' ? newer : newer2, builtAt: new Date().toISOString() })
   const onPaused = (params) => {
     const url = params?.request?.url || ''
-    if (!/version\.json/.test(url)) { p.cdp.send('Fetch.continueRequest', { requestId: params.requestId }).catch(() => {}); return }
+    if (!/version\.json/.test(url)) {
+      if (holdApp && /app\.js/.test(url) && /[?&]v=/.test(url)) { pausedApp = params.requestId; return }
+      p.cdp.send('Fetch.continueRequest', { requestId: params.requestId }).catch(() => {}); return
+    }
     hits += 1
     if (mode === 'error') {
       p.cdp.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 500, responseHeaders: [{ name: 'Content-Type', value: 'text/plain' }], body: Buffer.from('boom').toString('base64') }).catch(() => {})
@@ -1329,7 +1336,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     p.cdp.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }, { name: 'Cache-Control', value: 'no-store' }], body: Buffer.from(bodyFor()).toString('base64') }).catch(() => {})
   }
   const off = p.cdp.on('Fetch.requestPaused', onPaused)
-  await p.cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*version.json*', requestStage: 'Request' }] })
+  await p.cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*version.json*', requestStage: 'Request' }, { urlPattern: '*app.js*', requestStage: 'Request' }] })
   const trigger = () => p.eval(`(window.dispatchEvent(new Event('online')), true)`)
   const toastState = () => p.eval(`(() => { const t = document.querySelector('[data-web-update-toast]'); if (!t) return null; const cs = getComputedStyle(t); const img = t.querySelector('.sb-update-icon img'); const primary = t.querySelector('[data-web-update-refresh]'); const ghost = t.querySelector('[data-web-update-dismiss]'); const pill = t.querySelector('[data-web-update-pill]'); const r = t.getBoundingClientRect(); return { version: t.getAttribute('data-web-update-version'), text: t.innerText.replace(/\\s+/g, ' ').trim(), role: t.getAttribute('role'), position: cs.position, zIndex: Number(cs.zIndex), radius: parseInt(cs.borderRadius, 10), shadow: cs.boxShadow !== 'none', img: img ? { src: img.getAttribute('src'), complete: img.complete, natural: img.naturalWidth } : null, primary: primary ? { text: primary.innerText.trim(), bg: getComputedStyle(primary).backgroundImage } : null, ghost: ghost ? ghost.innerText.trim() : null, pill: pill ? pill.innerText.trim() : null, rect: { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }, vw: window.innerWidth, vh: window.innerHeight } })()`)
   try {
@@ -1367,17 +1374,61 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     const t2 = await toastState()
     check('更新版本: 比已忽略版本更新 → 再次弹出', !!t2 && t2.version === newer2, JSON.stringify({ version: t2 && t2.version, expected: newer2 }))
 
-    // 5) 立即刷新 → navigates with ?v=<new version> (new index → app.js?v=<version>), toast clears, board mounts
+    // 5) 立即刷新 (续七) → 旧页面立刻进入加载态（按钮禁用 + 正在加载新版本… + 旋转/进度条；
+    //    稍后隐藏；reloading 标记写入）→ 带 ?v=<新版本> 重载 → 新文档在 app.js?v=<新版本> 到达前
+    //    显示内联「正在加载新版本…」启动页 → App 挂载后移除启动页、清除标记，并弹「已更新到最新
+    //    版本」确认条（约 2.8s 自动消失；手动刷新同一 URL 不再弹）。
     const hitsBeforeReload = hits
-    await p.click('[data-web-update-refresh]')
-    await sleep(160)
+    holdApp = true
+    pausedApp = null
+    // Delay the rAF navigation start (rAF stub → 1.5s) so the old-page loading state can be
+    // sampled 60ms after the click; the 120ms setTimeout fallback still starts the reload.
+    const loadingState = await p.eval(`(async () => {
+      window.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 1500)
+      const b = document.querySelector('[data-web-update-refresh]')
+      b.click()
+      await new Promise((r) => setTimeout(r, 60))
+      const t = document.querySelector('[data-web-update-toast]')
+      const btn = t ? t.querySelector('[data-web-update-refresh]') : null
+      return {
+        toast: !!t, phase: t ? t.getAttribute('data-web-update-phase') : null,
+        heading: t && t.querySelector('[data-web-update-heading]') ? t.querySelector('[data-web-update-heading]').textContent : '',
+        sub: t && t.querySelector('[data-web-update-sub]') ? t.querySelector('[data-web-update-sub]').textContent : '',
+        pill: t && t.querySelector('[data-web-update-pill]') ? t.querySelector('[data-web-update-pill]').textContent : '',
+        btn: btn ? btn.textContent.trim() : null, disabled: btn ? btn.disabled : null, btnBusy: btn ? btn.getAttribute('aria-busy') : null,
+        toastBusy: t ? t.getAttribute('aria-busy') : null, ghost: t ? !!t.querySelector('[data-web-update-dismiss]') : null,
+        progress: !!(t && t.querySelector('[data-web-update-progress]')), spinner: !!(t && t.querySelector('[data-web-update-spinner]')), btnSpinner: !!(t && t.querySelector('[data-web-update-btn-spinner]')),
+        flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(),
+        board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'),
+        search: location.search,
+      }
+    })()`)
     mode = 'same' // after the reload the page is "new" (mock latest == local again) → no notice loop
-    await p.waitFor(`location.search.includes('v=${newer2}')`, 9000, 'reload with ?v=')
-    // live GitHub Pages can be slow → allow 30s for the reloaded board (local is ~1s).
+    check('点击立即刷新 → 立刻进入加载态：按钮禁用 + 「正在加载新版本…」+ 旋转/进度条 + aria-busy；NEW→更新中；副文案「马上就好…」；稍后隐藏；旧页仍在（尚未导航）', !!loadingState.toast && loadingState.phase === 'loading' && loadingState.heading === '正在加载新版本…' && /马上就好/.test(loadingState.sub) && loadingState.pill === '更新中' && loadingState.btn === '正在加载新版本…' && loadingState.disabled === true && loadingState.btnBusy === 'true' && loadingState.toastBusy === 'true' && loadingState.ghost === false && loadingState.progress === true && loadingState.spinner === true && loadingState.btnSpinner === true && loadingState.board === true && !/v=/.test(loadingState.search), JSON.stringify(loadingState))
+    check('加载态写入 reloading 标记（新文档据此显示内联启动页）', loadingState.flag === newer2, JSON.stringify({ flag: loadingState.flag, expected: newer2 }))
+    await p.waitFor(`location.search.includes('v=${newer2}')`, 12000, 'reload with ?v=')
+    // The new document is parsed but app.js?v=<newer2> is held → inline splash must be visible.
+    await p.waitFor(`(() => { const s = document.getElementById('boot-splash'); return !!(s && !s.hidden) })()`, 12000, 'boot splash shown while app.js loads')
+    await p.waitFor(`(() => { const i = document.querySelector('#boot-splash .boot-logo'); return !!(i && i.complete && i.naturalWidth > 0) })()`, 8000, 'boot splash logo loaded')
+    const splashState = await p.eval(`(() => { const s = document.getElementById('boot-splash'); const q = (x) => s.querySelector(x); const cs = s ? getComputedStyle(s) : null; return { splash: !!s && !s.hidden, title: q('.boot-title') ? q('.boot-title').textContent : '', sub: q('.boot-sub') ? q('.boot-sub').textContent : '', logo: !!(q('.boot-logo') && q('.boot-logo').complete && q('.boot-logo').naturalWidth > 0), bar: !!q('.boot-bar'), fixed: cs ? cs.position : null, z: cs ? Number(cs.zIndex) : 0, board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), toast: !!document.querySelector('[data-web-update-toast]'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })() } })()`)
+    check('新文档等待 app.js 期间显示内联启动页：正在加载新版本… + 马上就好，做题进度会自动保留 + logo/进度条 + 全屏浮层；旧通知不在；reloading 标记仍在', splashState.splash === true && splashState.title === '正在加载新版本…' && /做题进度会自动保留/.test(splashState.sub) && splashState.logo === true && splashState.bar === true && splashState.fixed === 'fixed' && splashState.z >= 2147483000 && splashState.board === false && splashState.toast === false && splashState.flag === newer2, JSON.stringify(splashState))
+    // release app.js → app mounts; splash removed; done confirmation toast appears
+    holdApp = false
+    if (pausedApp) { const id = pausedApp; pausedApp = null; await p.cdp.send('Fetch.continueRequest', { requestId: id }).catch(() => {}) }
     await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after reload')
-    await sleep(2600)
-    const afterReload = await p.eval(`(() => ({ search: location.search, toast: !!document.querySelector('[data-web-update-toast]'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 }))()`)
-    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、通知消失', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.toast === false && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, toast: afterReload.toast, hits }))
+    await p.waitFor(`!!document.querySelector('[data-web-update-done]')`, 6000, 'update done toast shown')
+    const afterReload = await p.eval(`(() => { const d = document.querySelector('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; return { search: location.search, updateToast: !!document.querySelector('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!document.querySelector('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 } })()`)
+    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify(afterReload))
+    check('重载完成 → 弹「已更新到最新版本」确认条（已更新 + 已更新到最新版本 + 新版本已生效/进度已保留；带当前版本号）', afterReload.done === true && /已更新/.test(afterReload.doneText) && /已更新到最新版本/.test(afterReload.doneText) && /新版本已生效/.test(afterReload.doneText) && /做题进度已自动保留/.test(afterReload.doneText) && afterReload.doneVersion === local, JSON.stringify({ done: afterReload.done, text: afterReload.doneText, v: afterReload.doneVersion, local }))
+    await sleep(3300)
+    const doneGone = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]') }))()`)
+    // manual refresh of the same ?v= URL → no done toast, no splash (reloading flag was cleared)
+    await p.cdp.send('Page.reload')
+    await sleep(500)
+    await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after manual reload')
+    await sleep(900)
+    const manualReload = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]'), splash: !!document.querySelector('#boot-splash'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), search: location.search }))()`)
+    check('确认条约 2.8s 自动消失；手动刷新同一 ?v= URL 不再弹确认/不显示启动页（reloading 标记已清）', doneGone.done === false && doneGone.updateToast === false && manualReload.done === false && manualReload.updateToast === false && manualReload.splash === false && manualReload.board === true && manualReload.search.includes('v=' + newer2), JSON.stringify({ doneGone, manualReload }))
 
     // 6) version.json 500 / 网络异常 → 不弹、不崩、不报错
     mode = 'error'; await trigger(); await sleep(1600)

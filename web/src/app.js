@@ -12,8 +12,8 @@ import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import {
-  UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, fetchRemoteVersion, normalizeVersion,
-  readDismissed, reloadUrlForVersion, shouldNotifyUpdate, writeDismissed,
+  UPDATE_DONE_MS, UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, UPDATE_SLOW_MS, fetchRemoteVersion, normalizeVersion,
+  readDismissed, readReloading, reloadUrlForVersion, shouldNotifyUpdate, updateNoticeText, writeDismissed, writeReloading,
 } from './update-notice.js'
 
 const h = React.createElement
@@ -180,32 +180,70 @@ function helpParagraphs() {
   ]
 }
 
-/** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款卡通棋盘标 + NEW 胶囊 + 立即刷新/稍后）。 */
-function UpdateNotice({ version, onDismiss, onRefresh }) {
+/** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款卡通棋盘标 + NEW 胶囊 + 立即刷新/稍后）。
+ *  续七 (2026-12-27 晚): 点击「立即刷新」后立刻切到加载态（NEW→更新中、标题/副文案换成
+ *  「正在加载新版本…」、按钮禁用 + 旋转、底部进度条、稍后隐藏；6 秒仍未导航 → slow 文案）；
+ *  新文档由 index.html 内联启动页接力；加载完成后 UpdateDone 确认「已更新到最新版本」。 */
+function UpdateNotice({ version, phase, onDismiss, onRefresh }) {
+  const t = updateNoticeText(phase)
+  const loading = t.busy
   return h('div', {
-    className: 'sb-update', 'data-web-update-toast': '', 'data-web-update-version': version || '',
-    role: 'status', 'aria-live': 'polite', 'aria-label': '新版本已就绪，可以刷新页面',
+    className: 'sb-update' + (loading ? ' sb-update-loading' : ''),
+    'data-web-update-toast': '', 'data-web-update-version': version || '', 'data-web-update-phase': t.phase,
+    role: 'status', 'aria-live': 'polite', 'aria-busy': loading ? 'true' : undefined,
+    'aria-label': loading ? '正在加载新版本，请稍候' : '新版本已就绪，可以刷新页面',
   },
     h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
       h('img', { src: './icons/favicon.svg?v=8', alt: '', width: 40, height: 40, draggable: false }),
-      h('span', { className: 'sb-update-spark' }, '✦'),
+      loading
+        ? h('span', { className: 'sb-update-spark sb-update-spinner', 'data-web-update-spinner': '' })
+        : h('span', { className: 'sb-update-spark' }, '✦'),
     ),
     h('div', { className: 'sb-update-copy' },
       h('div', { className: 'sb-update-title' },
-        h('span', { className: 'sb-update-pill', 'data-web-update-pill': '' }, 'NEW'),
-        h('span', { className: 'sb-update-heading' }, '新版本已就绪'),
+        h('span', { className: 'sb-update-pill' + (loading ? ' sb-update-pill-loading' : ''), 'data-web-update-pill': '' }, t.pill),
+        h('span', { className: 'sb-update-heading', 'data-web-update-heading': '' }, t.heading),
       ),
-      h('div', { className: 'sb-update-sub' }, '刷新即可用上最新版本；做题进度会自动保留。'),
+      h('div', { className: 'sb-update-sub', 'data-web-update-sub': '' }, t.sub),
     ),
     h('div', { className: 'sb-update-actions' },
-      h('button', { type: 'button', className: 'sb-update-btn sb-update-ghost', 'data-web-update-dismiss': '', onClick: onDismiss }, '稍后'),
-      h('button', { type: 'button', className: 'sb-update-btn sb-update-primary', 'data-web-update-refresh': '', onClick: onRefresh },
-        h('span', null, '立即刷新'),
-        h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+      t.showDismiss ? h('button', { type: 'button', className: 'sb-update-btn sb-update-ghost', 'data-web-update-dismiss': '', onClick: onDismiss }, '稍后') : null,
+      h('button', {
+        type: 'button', className: 'sb-update-btn sb-update-primary' + (loading ? ' sb-update-primary-loading' : ''),
+        'data-web-update-refresh': '', 'data-web-update-refresh-state': t.phase,
+        disabled: loading || undefined, 'aria-busy': loading ? 'true' : undefined,
+        onClick: onRefresh,
+      },
+        loading ? h('span', { className: 'sb-update-btn-spin', 'data-web-update-btn-spinner': '', 'aria-hidden': 'true' }) : null,
+        h('span', null, t.button),
+        loading ? null : h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
           h('path', { d: 'M20 11a8 8 0 1 0-2.3 6.3' }),
           h('path', { d: 'M20 4v7h-7' }),
         ),
       ),
+    ),
+    t.progress ? h('div', { className: 'sb-update-progress', 'data-web-update-progress': '', 'aria-hidden': 'true' }, h('span')) : null,
+  )
+}
+
+/** 「已更新到最新版本」确认条（续七）：重载完成后短暂显示（自动消失，约 2.8s），让用户确认
+ *  刚才的「立即刷新」已经生效（新版本页面看起来可能与旧版一模一样）；点一下可提前关闭。 */
+function UpdateDone({ version, onClose }) {
+  return h('div', {
+    className: 'sb-update sb-update-done', 'data-web-update-done': '', 'data-web-update-done-version': version || '',
+    role: 'status', 'aria-live': 'polite', 'aria-label': '已更新到最新版本',
+    onClick: onClose,
+  },
+    h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
+      h('img', { src: './icons/favicon.svg?v=8', alt: '', width: 40, height: 40, draggable: false }),
+      h('span', { className: 'sb-update-spark sb-update-check' }, '✓'),
+    ),
+    h('div', { className: 'sb-update-copy' },
+      h('div', { className: 'sb-update-title' },
+        h('span', { className: 'sb-update-pill sb-update-pill-ok', 'data-web-update-done-pill': '' }, '已更新'),
+        h('span', { className: 'sb-update-heading', 'data-web-update-done-heading': '' }, '已更新到最新版本'),
+      ),
+      h('div', { className: 'sb-update-sub', 'data-web-update-done-sub': '' }, '新版本已生效；做题进度已自动保留。'),
     ),
   )
 }
@@ -726,6 +764,45 @@ function App() {
   // 本标签页记住该版本（sessionStorage），出现更新版本仍会再提醒；「立即刷新」带
   // ?v=<新版本> 重新加载（新 index 引 app.js?v=<版本>，拿到新资源；草稿/进度自动保留）。
   const [updateVersion, setUpdateVersion] = React.useState('')
+  // 续七: '' | 'loading' | 'slow'（点击「立即刷新」后的旧页面反馈）+ updateDoneVersion（重载完成确认条）。
+  const [updatePhase, setUpdatePhase] = React.useState('')
+  const [updateDoneVersion, setUpdateDoneVersion] = React.useState('')
+  const refreshingRef = React.useRef(false)
+  // 续七: 挂载时的一次性收尾 ——
+  //  1) 移除 index.html 内联的「正在加载新版本…」启动页（它在 app.js 到达前就画出来了）；
+  //  2) 读到并清除 update-reloading 标记 → 弹「已更新到最新版本」确认条（2.8s 自动消失）；
+  //  3) bfcache 返回旧页面时复位加载态（不能卡在「正在加载新版本…」）。
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+    try { const sp = document.getElementById('boot-splash'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp) } catch { /* ignore */ }
+    let wasReloading = ''
+    try { wasReloading = readReloading(window.sessionStorage); if (wasReloading) writeReloading(window.sessionStorage, '') } catch { /* ignore */ }
+    if (wasReloading) {
+      let lv = ''
+      try { const m = document.querySelector('meta[name="sb-version"]'); lv = normalizeVersion(m ? m.getAttribute('content') : '') } catch { /* ignore */ }
+      setUpdateDoneVersion(lv || wasReloading)
+    }
+    const onPageShow = (e) => {
+      if (!e || !e.persisted) return
+      refreshingRef.current = false
+      setUpdatePhase('')
+      try { writeReloading(window.sessionStorage, '') } catch { /* ignore */ }
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => { window.removeEventListener('pageshow', onPageShow) }
+  }, [])
+  // 续七: 旧页面加载态超过 6 秒 → slow 文案（网络慢时别让用户以为卡死）。
+  React.useEffect(() => {
+    if (updatePhase !== 'loading') return undefined
+    const t = setTimeout(() => { if (refreshingRef.current) setUpdatePhase('slow') }, UPDATE_SLOW_MS)
+    return () => clearTimeout(t)
+  }, [updatePhase])
+  // 续七: 「已更新到最新版本」确认条自动消失。
+  React.useEffect(() => {
+    if (!updateDoneVersion) return undefined
+    const t = setTimeout(() => setUpdateDoneVersion(''), UPDATE_DONE_MS)
+    return () => clearTimeout(t)
+  }, [updateDoneVersion])
   React.useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
     const meta = document.querySelector('meta[name="sb-version"]')
@@ -771,14 +848,38 @@ function App() {
     }
   }, [])
   const dismissUpdate = React.useCallback(() => {
+    if (refreshingRef.current) return
     const v = updateVersion
     if (!v) return
     try { writeDismissed(window.sessionStorage, v) } catch { /* ignore */ }
     setUpdateVersion('')
   }, [updateVersion])
   const refreshForUpdate = React.useCallback(() => {
-    const target = reloadUrlForVersion(window.location.href, updateVersion || '')
-    try { window.location.replace(target) } catch { try { window.location.reload() } catch { /* ignore */ } }
+    if (refreshingRef.current) return
+    refreshingRef.current = true
+    const v = updateVersion || ''
+    const target = reloadUrlForVersion(window.location.href, v)
+    // 新文档的 index.html 内联脚本会读这个标记 → 在 app.js?v=<新版本> 到达前就画出
+    // 「正在加载新版本…」启动页（App 挂载后清除标记并弹「已更新到最新版本」确认）。
+    try { writeReloading(window.sessionStorage, v || '1') } catch { /* ignore */ }
+    setUpdatePhase('loading')
+    let started = false
+    const go = () => {
+      if (started) return
+      started = true
+      try { window.location.replace(target) } catch { try { window.location.reload() } catch { /* ignore */ } }
+    }
+    // 先让加载态画出来并停留约 0.35–0.4s（足够让用户看到按钮变「正在加载新版本…」+ 进度条），
+    // 再开始导航 —— 浏览器一旦开始换文档，旧页面会立刻被新文档替换（新文档 index.html 到达前
+    // 是空白，随后由内联启动页接力）。rAF×2 保证加载态已上屏；80ms 定时器是 rAF 被节流时的兜底。
+    let navTimer = null
+    const arm = () => { if (navTimer) return; navTimer = setTimeout(go, 320) }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(arm))
+      setTimeout(arm, 80)
+    } else {
+      arm()
+    }
   }, [updateVersion])
 
   return h('div', { className: 'app' },
@@ -1063,7 +1164,11 @@ function App() {
         ),
       ),
     ) : null,
-    updateVersion && !anyModal ? h(UpdateNotice, { version: updateVersion, onDismiss: dismissUpdate, onRefresh: refreshForUpdate }) : null,
+    updateVersion && !anyModal
+      ? h(UpdateNotice, { version: updateVersion, phase: updatePhase, onDismiss: dismissUpdate, onRefresh: refreshForUpdate })
+      : updateDoneVersion && !anyModal
+        ? h(UpdateDone, { version: updateDoneVersion, onClose: () => setUpdateDoneVersion('') })
+        : null,
   )
 }
 

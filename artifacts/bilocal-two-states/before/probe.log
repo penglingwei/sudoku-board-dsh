@@ -1,0 +1,8 @@
+setup | sel:  | hlV:  | hlC:  | fb: 多选：点格勾选/取消；按住拖动逐格加选；Escape 退出
+s1_clickEmptyBilocal | sel: r1c1:.24* | hlV:  | hlC:  | fb: 多选：点格勾选/取消；按住拖动逐格加选；Escape 退出
+s2_clickEmptyBilocal2 | sel: r1c1:.24 r2c1:.24* | hlV:  | hlC:  | fb: 多选：点格勾选/取消；按住拖动逐格加选；Escape 退出
+s3_clickFilled7 | sel: r3c8:.24* | hlV: r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4 | hlC: r1c1,r1c5,r2c1,r2c5 | fb: 多选：点格勾选/取消；按住拖动逐格加选；Escape 退出
+s4_clickR1c1Again | sel: r3c8:.24 r1c1:.24* | hlV: r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4 | hlC: r1c1,r1c5,r2c1,r2c5 | fb: 
+s5_clickFilled6 | sel: r3c4:.24* | hlV: r3c4,r6c6 | hlC: r1c1,r1c3,r1c8,r1c9,r2c1,r2c2,r2c7,r4c1 | fb: 
+s6_clickR1c1_hl6 | sel: r3c4:.24 r1c1:.24* | hlV: r3c4,r6c6 | hlC: r1c1,r1c3,r1c8,r1c9,r2c1,r2c2,r2c7,r4c1 | fb: 
+EXIT:0

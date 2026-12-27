@@ -1,0 +1,348 @@
+DONE live {
+ "local": "d5c22326748a",
+ "desktop": {
+  "toastBefore": {
+   "text": "✦NEW新版本已就绪刷新即可用上最新版本；做题进度会自动保留。稍后立即刷新",
+   "btn": "立即刷新"
+  },
+  "timeline": [
+   {
+    "at": 120,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 350,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 700,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 1200,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 2000,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 3200,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "at": 5000,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371577748&v=d5c22326748a-probe"
+   }
+  ],
+  "reloadedAtMs": 5433,
+  "tAfterMs": 5433,
+  "events": [
+   {
+    "t": 146,
+    "k": "startLoading"
+   },
+   {
+    "t": 159,
+    "k": "req",
+    "url": "version.json?ts=1798371584147"
+   },
+   {
+    "t": 159,
+    "k": "version.json"
+   },
+   {
+    "t": 160,
+    "k": "resp",
+    "url": "version.json?ts=1798371584147",
+    "status": 200
+   },
+   {
+    "t": 160,
+    "k": "finish",
+    "id": "75174.10"
+   },
+   {
+    "t": 225,
+    "k": "nav",
+    "url": "https://penglingwei.github.io/sudoku-board-dsh/?probe=1798371577748&v=d5c22326748a-probe"
+   },
+   {
+    "t": 724,
+    "k": "req",
+    "url": "styles.css?v=d5c22326748a"
+   },
+   {
+    "t": 724,
+    "k": "req",
+    "url": "app.js?v=d5c22326748a"
+   },
+   {
+    "t": 725,
+    "k": "finish",
+    "id": "FFB1164303904B8C152C894F68144493"
+   },
+   {
+    "t": 947,
+    "k": "resp",
+    "url": "styles.css?v=d5c22326748a",
+    "status": 200
+   },
+   {
+    "t": 1576,
+    "k": "finish",
+    "id": "75174.12"
+   },
+   {
+    "t": 5468,
+    "k": "resp",
+    "url": "app.js?v=d5c22326748a",
+    "status": 200
+   },
+   {
+    "t": 5476,
+    "k": "finish",
+    "id": "75174.14"
+   },
+   {
+    "t": 5478,
+    "k": "req",
+    "url": "icons/favicon.svg?v=8"
+   },
+   {
+    "t": 5480,
+    "k": "domContent"
+   },
+   {
+    "t": 5646,
+    "k": "resp",
+    "url": "icons/favicon.svg?v=8",
+    "status": 200
+   },
+   {
+    "t": 5646,
+    "k": "finish",
+    "id": "75174.16"
+   },
+   {
+    "t": 5648,
+    "k": "load"
+   }
+  ]
+ },
+ "phone": {
+  "toastBefore": {
+   "text": "✦NEW新版本已就绪刷新即可用上最新版本；做题进度会自动保留。稍后立即刷新",
+   "btn": "立即刷新"
+  },
+  "timeline": [
+   {
+    "at": 150,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 400,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 800,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 1400,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 2200,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 3500,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "at": 5000,
+    "toast": false,
+    "btn": null,
+    "loading": null,
+    "overlay": false,
+    "board": false,
+    "ready": "loading",
+    "search": "?probe=1798371590358&v=d5c22326748a-probe"
+   }
+  ],
+  "reloadedAtMs": 7256,
+  "tAfterMs": 7959,
+  "events": [
+   {
+    "t": 39,
+    "k": "req",
+    "url": "version.json?ts=1798371597413"
+   },
+   {
+    "t": 39,
+    "k": "version.json"
+   },
+   {
+    "t": 44,
+    "k": "resp",
+    "url": "version.json?ts=1798371597413",
+    "status": 200
+   },
+   {
+    "t": 45,
+    "k": "finish",
+    "id": "75174.26"
+   },
+   {
+    "t": 132,
+    "k": "startLoading"
+   },
+   {
+    "t": 207,
+    "k": "nav",
+    "url": "https://penglingwei.github.io/sudoku-board-dsh/?probe=1798371590358&v=d5c22326748a-probe"
+   },
+   {
+    "t": 277,
+    "k": "req",
+    "url": "styles.css?v=d5c22326748a"
+   },
+   {
+    "t": 277,
+    "k": "req",
+    "url": "app.js?v=d5c22326748a"
+   },
+   {
+    "t": 277,
+    "k": "finish",
+    "id": "0FE07D2C41C28BD1515524C0744961DD"
+   },
+   {
+    "t": 354,
+    "k": "resp",
+    "url": "styles.css?v=d5c22326748a",
+    "status": 200
+   },
+   {
+    "t": 835,
+    "k": "finish",
+    "id": "75174.28"
+   },
+   {
+    "t": 7279,
+    "k": "resp",
+    "url": "app.js?v=d5c22326748a",
+    "status": 200
+   },
+   {
+    "t": 7287,
+    "k": "finish",
+    "id": "75174.30"
+   },
+   {
+    "t": 7293,
+    "k": "req",
+    "url": "icons/favicon.svg?v=8"
+   },
+   {
+    "t": 7296,
+    "k": "domContent"
+   },
+   {
+    "t": 7371,
+    "k": "resp",
+    "url": "icons/favicon.svg?v=8",
+    "status": 200
+   },
+   {
+    "t": 7372,
+    "k": "finish",
+    "id": "75174.32"
+   },
+   {
+    "t": 7372,
+    "k": "load"
+   }
+  ]
+ }
+}
+EXIT:0
