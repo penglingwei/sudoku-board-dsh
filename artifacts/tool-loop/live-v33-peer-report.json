@@ -1,0 +1,20 @@
+{
+  "startedAt": "2026-12-27T09:49:09.831Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留",
+      "ok": true,
+      "ms": 35073,
+      "checks": 6,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 6,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T09:49:51.168Z",
+  "ok": true
+}

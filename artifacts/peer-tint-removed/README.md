@@ -30,6 +30,12 @@
 
 `evidence-peer.mjs`（本地 /tmp，未入库）：真实 CDP `Input.dispatchMouseEvent`（桌面）/ `Input.dispatchTouchEvent`（手机，`radiusX/radiusY`），截图 1280×900 / 390×844（DPR2）；桌面面板裁到棋盘区域（x40–880, y50–900）以便看清灰底差异。
 
+## 线上验证（2026-12-27 晚，PR #33）
+
+- 合并：PR #33（`33d9bf3dd095c036df9c85d86e2e401880d4bcce`）→ deploy run `52089859129` 成功 → gh-pages `49ae848b`；线上 `meta sb-version` / `version.json` = `33d9bf3dd095`（旧 `e5f23dd26a50`）。
+- `live-after`（`evidence-peer.mjs --tag live-after --url https://penglingwei.github.io/sudoku-board-dsh/`，17:48:37–17:49:09 CST）：线上新构建同一测试——桌面选空格 r1c1 / 已填 r4c4(2) / 已填 r3c6(8) 与手机触摸：全部 `peer=0`（Before 线上旧 `e5f23dd26a50` 为 `peer=20`）；`outline=1`、选区、`hlVals`（filled2 = r4c4,r8c1；filled8 = 5 个 8）与 Before 完全一致；截图/数据 `live-after/`。
+- 线上 `--only peer`：**6/6 checks / 0 failed**（约 42 秒；`artifacts/tool-loop/live-v33-peer-report.json`、`live-v33-peer-run.log`）。
+
 ## 限制
 
 - 只移除了选中格的同行/同列/同宫（混沌：行/列/同色组）灰底；同数字高亮仍需用户开启高亮（或点已填格自动高亮该数字）——这是用户说的「更关注同数字」的保留项；若以后想恢复可选 peer 淡底（设置项）需另做。

@@ -1,0 +1,73 @@
+{
+  "tag": "live-after",
+  "url": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "desktop": {
+    "empty": {
+      "state": {
+        "version": "33d9bf3dd095",
+        "peer": 0,
+        "peerCells": "",
+        "sel": "r1c1",
+        "outline": 1,
+        "hl": null,
+        "hlVals": "",
+        "text": "r1c1 · 空"
+      },
+      "shot": "peer-desktop-live-after-1-empty-r1c1.png"
+    },
+    "filled2": {
+      "state": {
+        "version": "33d9bf3dd095",
+        "peer": 0,
+        "peerCells": "",
+        "sel": "r4c4",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r4c4 · 给定 2"
+      },
+      "shot": "peer-desktop-live-after-2-filled-r4c4-2.png"
+    },
+    "filled8": {
+      "state": {
+        "version": "33d9bf3dd095",
+        "peer": 0,
+        "peerCells": "",
+        "sel": "r3c6",
+        "outline": 1,
+        "hl": "highlight:8",
+        "hlVals": "r2c3,r3c6,r4c9,r7c8,r9c2",
+        "text": "r3c6 · 给定 8"
+      },
+      "shot": "peer-desktop-live-after-3-filled-r3c6-8.png"
+    }
+  },
+  "phone": {
+    "filled2": {
+      "state": {
+        "version": "33d9bf3dd095",
+        "peer": 0,
+        "peerCells": "",
+        "sel": "r4c4",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r4c4 · 给定 2"
+      },
+      "shot": "peer-phone-live-after-1-filled-r4c4-2.png"
+    },
+    "empty": {
+      "state": {
+        "version": "33d9bf3dd095",
+        "peer": 0,
+        "peerCells": "",
+        "sel": "r1c1",
+        "outline": 1,
+        "hl": "highlight:2",
+        "hlVals": "r4c4,r8c1",
+        "text": "r1c1 · 空"
+      },
+      "shot": "peer-phone-live-after-2-empty-r1c1.png"
+    }
+  }
+}

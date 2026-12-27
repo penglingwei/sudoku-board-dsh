@@ -149,7 +149,7 @@
 - **After**：移除 peer 灰底（`src/70-render-board.js` 删 `peerInfo`/`peerTints`；`src/10-theme.js` 删 `peerFill`）；不再渲染 `[data-sb-peer]`。**保留**：选中格浅蓝 rect + 合并外轮廓（`[data-sb-selection-outline]`）+ 同数字高亮（`[data-sb-highlight]`）/XY/着色/候选色/链/双色/ALS/矛盾红；多选/Ctrl/Shift 同前。
 - **测试**：`test/run.mjs` peer 段改为断言 classic/chaos/相邻/不连续/带高亮时 `[data-sb-peer]` 恒 0（保留 outline 4/4/8、选区 rect、同数字高亮断言）；`ui-check phase0` 加 `peers===0`；新增闭环第 22 条 **`peer`（6 checks，约 15s）**：真实鼠标选空格 r1c1 / 已填 r4c4(2) / 已填 r3c6(8) / Ctrl 多选 3 格 + 手机 390×844 真触摸选空格/已填——`[data-sb-peer]=0`、选中框/外轮廓/同数字高亮保留；`hlclick` 65 / `hlsw` 112 / 其余 19 条 220 不变。
 - **Before / After 证据**（`artifacts/peer-tint-removed/`）：`peer-tint-before-after.png` — **Before** = 线上 `e5f23dd26a50`（有灰底），**After** = 修复构建 `e5f23dd26a50-dirty`（无灰底）；电脑 1280×900 鼠标（选空格 / 选已填 2 / 选已填 8）+ 手机 390×844 触摸；`before/results.json`、`after/results.json`：Before 全选中态 `peer=20` / After `peer=0`，outline=1、选区、`hlVals` 完全一致。
-- **回归**：`npm test` + `npm run build` + `npm run check:tools` → **22/22 loops / 403 checks / 0 failed**（`peer` 6、`hlclick` 65、`hlsw` 112；约 4.5 分钟）；线上验证 __LIVE_PEER__。
+- **回归**：`npm test` + `npm run build` + `npm run check:tools` → **22/22 loops / 403 checks / 0 failed**（`peer` 6、`hlclick` 65、`hlsw` 112；约 4.5 分钟）；线上验证 （2026-12-27 晚，PR #33 合并 `33d9bf3d` → deploy run `52089859129` 成功 → gh-pages `49ae848b`；线上 `meta sb-version` = `33d9bf3dd095`）：`live-after` 在线上重复同一测试——电脑 1280×900 鼠标（选空格 / 已填 2 / 已填 8）与手机 390×844 触摸全部 `peer=0`（Before 线上旧 `e5f23dd26a50` 为 `peer=20`）；`outline=1`、选区、`hlVals` 与 Before 一致；线上 `--only peer` **6/6 checks 通过**（约 42 秒）；证据 `artifacts/peer-tint-removed/live-after/`、`artifacts/tool-loop/live-v33-peer-report.json`。。
 
 ## `重做` = 时间轴末尾追加「重启」环节（单次点击、取消二次确认）（2026-12-27 晚（续））
 
