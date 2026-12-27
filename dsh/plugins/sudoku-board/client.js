@@ -6441,6 +6441,11 @@ window.__ModuleLoader__.load({
       const endDragRef = React.useRef(null)
       const selectedCellsRef = React.useRef([])
       const highlightDigitRef = React.useRef(0)
+      // Which filled CELL last set/kept the highlight. Clicking a DIFFERENT cell of the
+      // SAME digit keeps the highlight (and moves this anchor); clicking the SAME cell
+      // again cancels it ("再点该格取消"). Reset to null when the highlight comes from a
+      // digit button / fill / clear / auto-highlight on an empty selection.
+      const highlightCellRef = React.useRef(null)
       const selectAnchorRef = React.useRef(null)
       const multiModeRef = React.useRef(false)
       const rootPointerRef = React.useRef(0)
@@ -6796,11 +6801,11 @@ window.__ModuleLoader__.load({
         //  - clearing a filled selected cell / undo drops the digit focus (pattern views stay).
         // Selecting an EMPTY cell (single or multi) and Escape/deselect never clear the
         // highlight: it is sticky until another explicit highlight/fill/filled-cell/清除/0.
-        if (selectedValueDigit) { setHighlightDigit(selectedValueDigit); return }
+        if (selectedValueDigit) { highlightCellRef.current = selected || null; setHighlightDigit(selectedValueDigit); return }
         if (selected) {
           const prevCell = prevSig.split(':')[0]
           const prevDigit = Number(prevSig.split(':')[1]) || 0
-          if (prevCell === selected && prevDigit !== 0) setHighlightDigit((prev) => patternHighlight(prev))
+          if (prevCell === selected && prevDigit !== 0) { highlightCellRef.current = null; setHighlightDigit((prev) => patternHighlight(prev)) }
         }
       }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
@@ -7244,8 +7249,9 @@ window.__ModuleLoader__.load({
           const alsEntry = displayModel.values.get(cell)
           if (alsEntry) {
             const alsDigit = Number(alsEntry.digit)
-            const alsOff = highlightDigitRef.current === alsDigit
+            const alsOff = highlightDigitRef.current === alsDigit && highlightCellRef.current === cell
             setHighlightDigit(alsOff ? 0 : alsDigit)
+            highlightCellRef.current = alsOff ? null : cell
             setFocused(true)
             focusRoot()
             if (pin) { setPinEditing(true); clearPinFeedback() }
@@ -7299,6 +7305,7 @@ window.__ModuleLoader__.load({
         // selection gestures and never clear the highlight here.
         if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
           setHighlightDigit(0)
+          highlightCellRef.current = null
           clearSelection({ keepMulti: true })
           setFocused(true)
           focusRoot()
@@ -7330,8 +7337,15 @@ window.__ModuleLoader__.load({
           // 多选 ON: a plain tap on cells is membership toggling; keep the old behaviour
           // for the already-highlighted digit (no highlight change → selection stays), and
           // only switch when the digit differs (a real highlight switch cancels boxes).
-          const turningOff = !wasMulti && highlightDigitRef.current === d
+          // Same-digit clicks: only re-clicking the SAME anchor cell cancels the highlight;
+          // clicking a DIFFERENT filled cell of the same digit keeps it highlighted and
+          // moves the anchor there (2026-12-27 late: clicking preset cells of one digit
+          // used to turn the highlight OFF on every second click — "有时能切有时不能切"
+          // on desktop, Pad and phone alike).
+          const sameHlCell = highlightCellRef.current === cell
+          const turningOff = !wasMulti && highlightDigitRef.current === d && sameHlCell
           setHighlightDigit(turningOff ? 0 : d)
+          highlightCellRef.current = turningOff ? null : cell
           if (turningOff) {
             if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
           } else if (!wasMulti && mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
@@ -7355,6 +7369,7 @@ window.__ModuleLoader__.load({
         if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
         if (highlightDigitRef.current === 0) return
         setHighlightDigit(0)
+        highlightCellRef.current = null
         clearSelection({ keepMulti: true })
         showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
       }
@@ -7698,6 +7713,9 @@ window.__ModuleLoader__.load({
       }, [mode, alsNotationCount, isClassic])
       const handleHighlight = (digit) => {
         const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)
+        // Any highlight picked via a digit/XY button (or 清除) has no anchor cell: the
+        // next click on a filled cell keeps the highlight and becomes the anchor.
+        highlightCellRef.current = null
         if (d === 0) {
           setHighlightDigit(0)
           // Clearing highlight + selection does not turn 多选 mode off: 多选 is a persistent
@@ -8192,7 +8210,10 @@ window.__ModuleLoader__.load({
         setLinkFrom(null)
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
-          if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) setHighlightDigit(filledDigit)
+          if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) {
+            setHighlightDigit(filledDigit)
+            highlightCellRef.current = (action.cell && cells.indexOf(action.cell) >= 0) ? action.cell : (cells[cells.length - 1] || null)
+          }
         }
         commitHistory(next, actionLabel(action, cells))
       }
@@ -8211,7 +8232,7 @@ window.__ModuleLoader__.load({
         commitHistory(res.editor, res.message)
         setLinkFrom(null)
         const d = Number(action.digit)
-        if (action.type === 'assumeFill' && Number.isInteger(d) && d >= 1 && d <= 9) setHighlightDigit(d)
+        if (action.type === 'assumeFill' && Number.isInteger(d) && d >= 1 && d <= 9) { setHighlightDigit(d); highlightCellRef.current = payload.cell || cell || null }
         showFeedback(res.message, res.ok, Boolean(pin))
       }
 
@@ -8395,6 +8416,7 @@ window.__ModuleLoader__.load({
         setAlsBuild(null)
         clearSelection()
         setHighlightDigit(0)
+        highlightCellRef.current = null
         updateTwoHidden([])
         setPinEditing(false)
         setHistoryVersion((v) => v + 1)

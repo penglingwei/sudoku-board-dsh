@@ -45,6 +45,12 @@
 - `before/touch-before-S1|S3|S5|palm|scroll.png`、`after/touch-after-S1|S3|S5|palm|scroll.png`：390×844 全页原图（DPR2）。
 - 采集脚本：`evidence-capture.mjs`（本地 /tmp，未入库；真实 CDP 触摸事件 + 真实鼠标）。
 
+## 线上验证（2026-12-27 晚）
+
+- 合并后的部署：PR #31 merge `7644cd53` → deploy run `52057946726` 成功 → gh-pages `152ad0da`；线上 `meta sb-version` / `version.json` / `.build-info.json` = `7644cd53dcd3`（旧线上为 `cd5d78aeda24`）；线上 `app.js` 含新 `gestureTouchDragIntent`。
+- `live31`（`evidence-capture.mjs --tag live31 --url https://penglingwei.github.io/sudoku-board-dsh/`，12:44–12:47 CST）在线上重复同一 6 步真触摸：**6/6** 通过——S1 r4c4 prev —→2 sel r4c4（半径 32，宽 64px）；S2 2→off（半径 32+8px 滚）；S3 r3c3 —→5（半径 30+下滚 36px）；S4 r1c4 —→4（半径 34+横滚 34px 越界仍按按下格）；S5 自己填的 r1c1 —→6（半径 32+12px 滚）；S6 r4c4 —→2（半径 33+斜滚 34px）；170×170 手掌 → 选区/高亮不变；竖向拖 100px → scrollY 100 且不误切。
+- 线上截图与数据：`live-after/touch-after-{S1,S3,S5,palm,scroll}.png`、`live-after/results.json`。
+
 ## 限制
 
 - 触摸用 CDP `Input.dispatchTouchEvent` 的 `radiusX/radiusY` 模拟接触面积；真机（iOS Safari / Android Chrome 的 `PointerEvent.width/height` 上报口径）未实测；若某设备按设备像素上报可能需再标定 140px 阈值。

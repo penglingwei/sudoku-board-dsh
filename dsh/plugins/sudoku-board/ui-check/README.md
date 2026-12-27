@@ -733,3 +733,10 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - **历史漂移断言**：弱链颜色 `#c7771b` → `#a85a0f`（annotation P0 5.08:1）；暗色双值白框/边框等已由 `classic.test` 更新。
 - **顺带修真 bug**：`renderEditorToolbar` 聊天卡/置顶浮层（非 sidebar）布局 `highlightCue` 行引用未声明的 `hint` → 填数/候选选已填格+高亮激活时卡片 `ReferenceError` 卸载（`figure` 消失）；`hint` 提到两布局共用后恢复（此前 `--classic` 在 `autoHlCleared` 处直接 setup 崩）。
 - **运行**：`node ui-check/run.mjs --classic` → **83/83 classic checks, 31 screenshots**（约 4–5 分钟）；`--classic` 之外的模式与 perf 未在本轮重跑。
+
+
+## 2026-12-27 晚（续三）：高亮重复点同数字已填/预置格（锚点规则）
+
+- 行为变化：点已填格 = 高亮按钮 toggle，但**同数字仅「再点同一锚点格」取消**；点同数字的**另一格**保持高亮并把锚点移到新格；不同数字切换；点空 sticky；填数锚点=所填格；数字/XY/清除/重做/字符工具空白清锚点；多选 ON / Ctrl·Shift 不变；ALS 构建器已填格同规则（不加组、不改选区）。
+- `ui-check --classic` 既有用例未改（本套件没有「点另一同数字格应取消」的旧断言；点击已填格用例均为同格 toggle 或异数字切换）：**83/83 classic checks, 31 screenshots**（约 4 分钟）→ `artifacts/tool-loop/uicheck-classic-2026-12-27b.log`。
+- 新规则的主要闭环由工具闭环第 21 条 `hlclick`（65 checks：真实鼠标 × 8 工具 + 填数锚点 + Pad/手机真触摸）覆盖；`hlsw`（112）同格取消/异数字切换/多选/空白取消全部继续通过。
