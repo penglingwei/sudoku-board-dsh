@@ -38,6 +38,7 @@ const flag = (name, def = '') => { const i = argv.indexOf('--' + name); return i
 const has = (name) => argv.includes('--' + name)
 const URL_ARG = flag('url', '')
 const ONLY = flag('only', '')
+const ONLY_LIST = ONLY ? ONLY.split(',').map((x) => x.trim()).filter(Boolean) : []
 const OUT = flag('out', '')
 const JSON_OUT = has('json')
 const VERBOSE = has('verbose')
@@ -215,7 +216,7 @@ class Page {
     await sleep(180)
   }
   /** Click at the center of a selector (real mouse events). Returns false when missing/disabled. */
-  async click(sel, { modifiers = 0, at = 'center', root = null, js = false, allowDisabled = false } = {}) {
+  async click(sel, { modifiers = 0, at = 'center', root = null, js = false, allowDisabled = false, inset = 3 } = {}) {
     const info = await this.eval(`(() => {
       const root = ${root ? 'document.querySelector(' + JSON.stringify(root) + ')' : 'null'} || document;
       const el = root.querySelector(${JSON.stringify(sel)});
@@ -235,7 +236,7 @@ class Page {
     }
     let x = info.x + info.w / 2
     let y = info.y + info.h / 2
-    if (at === 'corner') { x = info.x + 3; y = info.y + 3 }
+    if (at === 'corner') { const off = Number(inset) || 3; x = info.x + off; y = info.y + off }
     await sleep(40)
     if (process.env.LOOP_DEBUG) {
       const hit = await this.eval(`(() => { const el = document.elementFromPoint(${x}, ${y}); if (!el) return 'none'; return el.tagName + ' ' + [...el.attributes].map((a) => a.name + '=' + a.value).slice(0, 4).join(' ') })()`)
@@ -1484,10 +1485,120 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   check('refresh: active puzzle persists; Nx26 做过 progress kept', afterReload.puzzle === rnd.puzzle && afterReload.stateId === rnd.stateId && dom.progress['Nx26'] && dom.progress['Nx26'].edited === true, JSON.stringify({ puzzle: afterReload.puzzle, progress: dom.progress }))
 })
 
+
+loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
+  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
+  const GLYPH = new Set(['link', 'two', 'candcolor'])
+  const hlIs = (dom, d) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':' + d)) && dom.hl.values.some((x) => x.startsWith('r1c4:'))
+  const noHl = (dom) => dom.hl.values.length === 0 && dom.hl.rings === 0
+  const fb = async () => p.feedbackText()
+  await p.fresh()
+  const baseId = (await p.exportState()).state.stateId
+  for (const tool of HL_TOOLS) {
+    const glyph = GLYPH.has(tool)
+    await p.fresh()
+    await p.tab(tool)
+    await p.cell('r1c4'); await sleep(140)
+    let d = await p.dom()
+    check(`[${tool}] 点已填格 r1c4(4) → 高亮 4`, hlIs(d, 4), JSON.stringify(d.hl.values.slice(0, 4)))
+    check(`[${tool}] 点已填格不改盘面/时间轴（steps=0）`, d.history.steps === 0 && Object.keys(d.values).length === 24, JSON.stringify({ steps: d.history.steps }))
+    await p.cell('r1c4'); await sleep(150)
+    d = await p.dom(); let t = await fb()
+    check(`[${tool}] 再点同一已填格 → 取消高亮（亮/灭切换，不再卡住）`, noHl(d), JSON.stringify({ hl: d.hl.values }))
+    if (tool !== 'highlight') check(`[${tool}] 取消高亮有文字反馈（已取消高亮）`, /已取消高亮/.test(t), JSON.stringify(t.slice(0, 52)))
+    await p.cell('r1c4'); await sleep(140)
+    d = await p.dom(); t = await fb()
+    check(`[${tool}] 第三次点同一格 → 重新高亮 4`, hlIs(d, 4), JSON.stringify(d.hl.values.slice(0, 3)))
+    if (tool === 'als') check('[als] 构建器里点已填格：切换高亮而不是加组，并提示不能加入组', /不能加入组|只点空格/.test(t) && d.als.groups.length === 0, JSON.stringify(t.slice(0, 60)))
+    await p.cell('r3c3'); await sleep(150)
+    d = await p.dom()
+    check(`[${tool}] 点另一已填格 r3c3(5) → 高亮切到 5`, d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.hl.values.some((x) => x.startsWith('r3c3:')), JSON.stringify(d.hl.values.slice(0, 3)))
+    await p.cell('r1c4'); await sleep(140)
+    d = await p.dom()
+    check(`[${tool}] 再点 r1c4(4) → 高亮切回 4`, hlIs(d, 4), JSON.stringify(d.hl.values.slice(0, 3)))
+    await p.cell('r2c1'); await sleep(160)
+    d = await p.dom(); t = await fb()
+    if (glyph) {
+      check(`[${tool}] 点空无候选格 r2c1 → 取消高亮并清空选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+      check(`[${tool}] 空区取消高亮有反馈（取消高亮）`, /取消高亮/.test(t), JSON.stringify(t.slice(0, 56)))
+      await p.cell('r1c4'); await sleep(140)
+      await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
+      d = await p.dom()
+      check(`[${tool}] 点棋盘空白边距 → 取消高亮并清选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+    } else if (tool === 'als') {
+      check('[als] 点空格 r2c1 → 加入 A 组（工具动作），高亮保持 4（sticky）', hlIs(d, 4) && /加入 A 组 r2c1/.test(t), JSON.stringify({ hl: d.hl.values.slice(0, 2), fb: t.slice(0, 40) }))
+    } else {
+      check(`[${tool}] 选空格 r2c1 → 保持高亮 4（sticky）且选中该格`, hlIs(d, 4) && d.selection.includes('r2c1'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+    }
+    const ex = (await p.exportState()).state
+    check(`[${tool}] 整轮点击后盘面/状态未变（stateId 不变、无历史节点、given 未动）`, ex.stateId === baseId && d.history.steps === 0 && Object.keys(ex.values).length === 24, JSON.stringify({ same: ex.stateId === baseId, steps: d.history.steps }))
+  }
+
+  for (const tool of ['link', 'two', 'candcolor']) {
+    await p.fresh()
+    await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(260)
+    const base = (await p.exportState()).state
+    const cands = S.candidatesOf(base)
+    const bivCell = S.emptyCells(base).find((c) => (cands[c] || []).length === 2)
+    const startDigit = (cands[bivCell] || []).slice().sort((a, b) => a - b)[0]
+    const gapCell = S.emptyCells(base).find((c) => c !== bivCell && (cands[c] || []).length >= 2)
+    await p.tab(tool)
+    await p.cell('r1c4'); await sleep(140)
+    let d = await p.dom()
+    check(`[${tool}+候选] 点已填格 → 高亮 4`, hlIs(d, 4), '')
+    await p.cell(gapCell); await sleep(170)
+    d = await p.dom()
+    check(`[${tool}+候选] 点有候选格的非数字空白处（非候选命中）→ 取消高亮、清选区`, d.hl.values.length === 0 && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
+    await p.cell('r1c4'); await sleep(140)
+    if (tool === 'two') { await p.opt('two:pair:navy-yellow'); await sleep(120) }
+    await p.cand(bivCell, startDigit); await sleep(240)
+    d = await p.dom(); const ex = (await p.exportState()).state
+    const acted = tool === 'link' ? d.linkSource === true : tool === 'two' ? Boolean((ex.twoNets || {})['navy-yellow']) : Object.keys(ex.candColors || {}).length >= 1
+    check(`[${tool}+候选] 点候选数字：工具动作生效且高亮仍为 4（候选点击不误切高亮）`, acted && hlIs(d, 4) && ex.stateId === base.stateId, JSON.stringify({ acted, hl: d.hl.values.slice(0, 2), same: ex.stateId === base.stateId }))
+  }
+
+  await p.fresh()
+  await p.tab('link')
+  await p.cell('r1c4'); await sleep(140)
+  await p.escape(); await sleep(100)
+  await p.quick('multi'); await sleep(150)
+  let d = await p.dom()
+  check('多选 ON 基线：多选按下、选区空、高亮仍 4', d.multi === true && d.selection.length === 0 && hlIs(d, 4), JSON.stringify({ multi: d.multi, sel: d.selection, hl: d.hl.values.slice(0, 2) }))
+  await p.cell('r1c4'); await sleep(170)
+  d = await p.dom()
+  check('多选 ON + 点同高亮数字的已填格：仍算勾选（选区含 r1c4），高亮保持 4', hlIs(d, 4) && d.selection.includes('r1c4') && d.multi === true, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await p.cell('r3c3'); await sleep(170)
+  d = await p.dom()
+  check('多选 ON + 点另一已填格(5)：高亮切到 5，多选框按「切高亮取消多选」清空（多选按钮仍 ON）', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.selection.length === 0 && d.multi === true, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, multi: d.multi }))
+
+  await p.fresh()
+  await p.tab('link')
+  await p.cell('r1c4'); await sleep(140)
+  await p.cell('r3c3', { modifiers: 2 }); await sleep(170)
+  d = await p.dom()
+  check('Ctrl+点另一已填格：纯选择（选区含 r3c3、多选 OFF），高亮仍 4', hlIs(d, 4) && d.selection.includes('r3c3') && d.multi === false, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await p.cell('r1c4', { modifiers: 8 }); await sleep(170)
+  d = await p.dom()
+  check('Shift+点已填格（矩形纯选择）：不改高亮、不多选 ON', hlIs(d, 4) && d.multi === false && d.selection.length >= 2, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+
+  await p.fresh()
+  const baseK = (await p.exportState()).state
+  await p.tab('digit')
+  await p.cell('r1c4'); await sleep(140)
+  await p.key('3'); await sleep(170)
+  d = await p.dom()
+  check('填数 + 给定格选中：键盘 3 → 高亮切到 3', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':3')), JSON.stringify(d.hl.values.slice(0, 3)))
+  await p.key('3'); await sleep(170)
+  d = await p.dom()
+  check('填数 + 给定格选中：再按 3 → 高亮取消（不填给定）', noHl(d) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values }))
+  const exK = (await p.exportState()).state
+  check('键盘高亮切换不改盘面/时间轴', exK.stateId === baseK.stateId && Object.keys(exK.values).length === 24 && d.history.steps === 0, JSON.stringify({ same: exK.stateId === baseK.stateId }))
+})
+
 /* ------------------------------------------------------------------ main */
 
 async function main() {
-  const only = ONLY ? loops.filter((l) => l.name.includes(ONLY) || l.name.split(' ')[0] === ONLY) : loops
+  const only = ONLY_LIST.length ? loops.filter((l) => ONLY_LIST.some((o) => l.name.includes(o) || l.name.split(' ')[0] === o)) : loops
   if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }
   let server = null
   let chrome = null

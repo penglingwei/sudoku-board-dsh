@@ -6205,6 +6205,7 @@ window.__ModuleLoader__.load({
       h('div', {
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
+        onClick: opts.onBlankClick,
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
       }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : EMPTY_SVG_LIST, highlightDigit: opts.highlightDigit, links: opts.linksHidden ? EMPTY_SVG_LIST : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, linkGroupDraft: opts.linksHidden ? null : opts.linkGroupDraft, alsLayers: opts.alsLayers, assumeView: opts.assumeView, alsDraft: opts.alsDraft, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark), cache: opts.boardCache })),
       toolbar, tagBar),
@@ -7183,7 +7184,24 @@ window.__ModuleLoader__.load({
         if (Date.now() < ignoreClickUntilRef.current) return
         if (pin && Date.now() - suppressClickRef.current < 320) return
         if (cellIndexOf(cell) < 0) return
-        if (alsBuildActive) { handleAlsBuildCell(cell); return }
+        if (alsBuildActive) {
+          // ALS builder only groups EMPTY cells. A filled/given cell tap still behaves like
+          // its 高亮 digit button (toggle): the user asked that clicking a filled cell in
+          // every tool switches/clears 高亮 instead of doing nothing.
+          const alsEntry = displayModel.values.get(cell)
+          if (alsEntry) {
+            const alsDigit = Number(alsEntry.digit)
+            const alsOff = highlightDigitRef.current === alsDigit
+            setHighlightDigit(alsOff ? 0 : alsDigit)
+            setFocused(true)
+            setResetArmed(false)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            showFeedback('ALS 构建：已填/给定格不能加入组（只点空格）；' + (alsOff ? '已取消高亮' : '已高亮数字 ' + alsDigit + '（再点该格取消）'), true, Boolean(pin))
+            return
+          }
+          handleAlsBuildCell(cell); return
+        }
         const native = event && typeof event === 'object' ? event : {}
         const cur = selectedCellsRef.current.slice()
         const wasMulti = multiModeRef.current
@@ -7220,6 +7238,24 @@ window.__ModuleLoader__.load({
           // multi mode keeps it on.
           multi = wasMulti
         } else { next = [cell]; anchor = cell; multi = false }
+        const clickedEntry = displayModel.values.get(cell)
+        const glyphTool = mode === 'link' || mode === 'two' || mode === 'candcolor'
+        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs. A plain click on an
+        // empty cell / no-candidate area is a "blank" gesture: when a 高亮 is active it
+        // cancels the 高亮 and the incidental selection, so the board goes back to clean
+        // (the old code left 高亮 stuck and only selected the empty cell — users had to
+        // hunt for 高亮 清除). Multi-select, Ctrl/Cmd/Shift and multi-drag stay pure
+        // selection gestures and never clear the highlight here.
+        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
+          setHighlightDigit(0)
+          clearSelection({ keepMulti: true })
+          setFocused(true)
+          setResetArmed(false)
+          focusRoot()
+          if (pin) { setPinEditing(true); clearPinFeedback() }
+          showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
+          return
+        }
         // Pure modifier selection must not let the auto-highlight effect switch 高亮:
         // record the post-click signature before the selection state commits.
         if (pureModifier) {
@@ -7228,18 +7264,51 @@ window.__ModuleLoader__.load({
           autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
         }
         setSelectionState(next, { anchor, multi })
-        // Explicit digit-focus switch: clicking a filled cell (plain click or multi-mode
-        // toggle) focuses its digit like the matching 高亮 button. Ctrl/Cmd+click is a
-        // pure selection gesture and never switches the highlight; clicking an empty
-        // cell leaves the current highlight alone (sticky).
-        const clickedEntry = displayModel.values.get(cell)
-        if (clickedEntry && !pureModifier) setHighlightDigit(Number(clickedEntry.digit))
+        // Explicit digit-focus switch: clicking a filled cell = clicking its 高亮 digit
+        // button. If that digit is already highlighted, the click toggles the 高亮 OFF
+        // (the old always-set behaviour trapped 高亮 in other tools — "点很多下才能换回
+        // 去"); a different digit switches to it. Ctrl/Cmd/Shift clicks are pure selection
+        // gestures and never touch the highlight; clicking an empty cell in cell tools
+        // keeps the current highlight sticky (glyph tools cancel it above).
+        if (clickedEntry && !pureModifier) {
+          const d = Number(clickedEntry.digit)
+          const nextLast = next.length ? next[next.length - 1] : ''
+          const nextEntry = nextLast ? displayModel.values.get(nextLast) : null
+          // Record the post-click signature so the selection-driven auto-highlight effect
+          // does not undo the toggle-off / re-set the digit.
+          autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
+          // 多选 ON: a plain tap on cells is membership toggling; keep the old behaviour
+          // for the already-highlighted digit (no highlight change → selection stays), and
+          // only switch when the digit differs (a real highlight switch cancels boxes).
+          const turningOff = !wasMulti && highlightDigitRef.current === d
+          setHighlightDigit(turningOff ? 0 : d)
+          if (turningOff) {
+            if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
+          } else if (!wasMulti && mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
+            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）'), true, Boolean(pin))
+          }
+        }
         setFocused(true)
         setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
-        // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the user.
-        if (mode === 'link' && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+        // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the
+        // user for plain clicks that did not switch/cancel a highlight.
+        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+      }
+
+      // Board blank-area click (glyph tools): a click on the board surface that is not a
+      // cell or a candidate glyph cancels the active 高亮, so "point at empty space to go
+      // back" works even outside cells. Multi-select / cell clicks are ignored here.
+      const handleBoardBlankClick = (event) => {
+        if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
+        const t = event && event.target
+        if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
+        if (highlightDigitRef.current === 0) return
+        setHighlightDigit(0)
+        clearSelection({ keepMulti: true })
+        setResetArmed(false)
+        showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
       }
 
       // ---- Phase 0 touch/stylus selection gestures (2026-12-26) -------------------
@@ -8492,6 +8561,7 @@ window.__ModuleLoader__.load({
       }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
+        onClick: handleBoardBlankClick,
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const biLocalActive = biLocalAuto || candWhiteCount > 0
@@ -8603,7 +8673,7 @@ window.__ModuleLoader__.load({
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
             candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,
-            onMultiToggle: handleMultiToggle, touchAction: 'none',
+            onMultiToggle: handleMultiToggle, touchAction: 'none', onBlankClick: handleBoardBlankClick,
             undoDisabled: !historyDerived.canUndo, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,
