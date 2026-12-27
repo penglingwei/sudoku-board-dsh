@@ -42,6 +42,8 @@
       // the CURRENT board, so its history record only carries the active path up to
       // `current` (future labels stay in the editor/draft timeline).
       return { nodes: h.entries.slice(0, current + 1).map((entry) => String(entry.label || '修改')), current }
+      // (Note: a 重启 node is just an entry label like any edit, so snapshots/export records
+      // keep `… → 重启` in the timeline labels.)
     }
     /** Replay the timeline up to the current pointer: ordinary operations push their state, recorded 撤销 nodes pop. Entries after `current` are dimmed future steps and do not affect undo. */
     function historyEffectiveStack(history) {
@@ -87,9 +89,13 @@
       const blocks = []
       for (let i = 0; i < entries.length; i += 1) {
         const entry = entries[i] || {}
-        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        // 重启 (restart, 2026-12-27 late): a single-click 重做 appends one `重启` node at the
+        // end of the timeline (kind restart; never merged with neighbours / edits; pushes
+        // the effective undo stack like an edit, so 撤销 records `撤销：重启` and restores
+        // the pre-restart board).
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : entry.kind === 'restart' ? 'restart' : 'edit'
         const label = String(entry.label || '修改')
-        const key = kind === 'undo' ? 'undo' : kind === 'start' ? 'start:' + String(i) : 'edit:' + label
+        const key = kind === 'undo' ? 'undo' : kind === 'start' ? 'start:' + String(i) : kind === 'restart' ? 'restart:' + String(i) : 'edit:' + label
         const last = blocks[blocks.length - 1]
         if (last && kind !== 'start' && last.key === key) {
           last.indices.push(i)

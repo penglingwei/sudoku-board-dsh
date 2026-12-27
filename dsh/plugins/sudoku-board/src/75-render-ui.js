@@ -142,7 +142,7 @@
     const PILL = { borderRadius: '999px', fontFamily: 'inherit', fontWeight: 650, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }
 
     function renderEditorToolbar(props) {
-      const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
+      const { editor, selected, mode, edited, colorOptions, onMode, onAction, onReset } = props
       const canReset = props.canReset === undefined ? Boolean(edited) : Boolean(props.canReset)
       const dark = Boolean(props.dark)
       // Shared 撤销 (info row, key Z): unified history across all tools; disabled at the
@@ -244,6 +244,10 @@
       const editableCells = classic ? cells.filter((c) => !isGivenCell(c)) : cells
       const editableCount = editableCells.length
       const lockedSelection = classic && cells.length > 0 && editableCount === 0
+      // 2026-12-26 late (user: 「点好几下数字才能切换高亮」): when the selection contains ONLY
+      // locked givens there is nothing to fill or toggle, so 1–9 fall back to the shared
+      // 高亮 switch instead of sitting disabled — tapping a number always switches 高亮.
+      const highlightFallback = selCount === 0 || lockedSelection
       const anyValue = editableCells.some(hasVal)
       const anyCands = editableCells.some(hasCands)
       const givenValue = selected && isGivenCell(selected) ? givenMap[selected] : undefined
@@ -278,14 +282,19 @@
         ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
         : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
 
+      // 重做 (2026-12-27 late, user): single click — appends a `重启` node at the end of the
+      // timeline and returns the board to 题目最初. No two-step confirm / armed state:
+      // the label is always 重做 (never changes to a longer confirm text that overflows the
+      // pill); earlier steps stay in the timeline (look-back / gray future; 撤销 records
+      // `撤销：重启`).
       const reset = h('button', {
         key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !canReset, onClick: onReset,
-        title: canReset ? '重做：重新开始本题，恢复到题目最初盘面（清空所有填数/候选/着色/链/候选色/双色/ALS/边界与时间轴；经典盘回到只有给定；需再点一次确认）' : '当前已在题目最初盘面，无需重做',
+        title: canReset ? '重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）' : '当前已在题目最初盘面，无需重做',
         style: Object.assign({}, PILL, sidebar
           ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
           : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
-        { border: '1px solid ' + (resetArmed ? 'var(--sb-reset-armed-border)' : 'var(--sb-reset-border)'), background: resetArmed ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)', color: resetArmed ? 'var(--sb-reset-armed-text)' : 'var(--sb-muted)' }),
-      }, resetArmed ? '再点一次重做' : '重做')
+        { border: '1px solid var(--sb-reset-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-muted)' }),
+      }, '重做')
 
       const optionBase = Object.assign({}, PILL, sidebar
         ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
@@ -317,9 +326,13 @@
         // (same shared highlight as the 高亮 tab; a filled cell selection keeps fill behaviour).
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
-          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
-          const title = selCount === 0 ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）' : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
-          return option(String(d), 'digit:' + d, on, lockedSelection, () => { if (selCount === 0) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
+          const on = highlightFallback ? highlightDigit === d : (multi ? cells.every((c) => editor.values[c] === d) : value === d)
+          const title = selCount === 0
+            ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为填入）'
+            : lockedSelection
+              ? '高亮数字 ' + d + '（所选为给定格，不可改；点数字切换高亮）'
+              : '填入 ' + d + '（自动记入时间轴；重复会自动标红，可撤销/回退）'
+          return option(String(d), 'digit:' + d, on, false, () => { if (highlightFallback) onHighlight(d); else onAction({ type: 'fill', digit: d }) }, title)
         })
         options.push(clearButton('清除', 'digit:clear', !selected || !anyValue, () => onAction({ type: 'clearValue' }), '清除所选格的填数（数字键 0 / 退格；记入时间轴，可撤销）'))
       } else if (mode === 'candidate') {
@@ -327,16 +340,18 @@
         // filled-only selection disables the digit buttons (no fill conversion), and
         // 清空 clears candidate marks only. No-selection digits remain highlight toggles.
         const emptyEditable = editableCells.some((c) => !hasVal(c))
-        const candidateLocked = lockedSelection || (candidateDeleteOnly && selCount > 0 && !emptyEditable)
+        const candidateLocked = !lockedSelection && candidateDeleteOnly && selCount > 0 && !emptyEditable
         options = Array.from({ length: 9 }, (_, i) => {
           const d = i + 1
-          const on = selCount === 0 ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
+          const on = highlightFallback ? highlightDigit === d : (multi ? cells.every((c) => hasCands(c) && editor.candidates[c].indexOf(d) >= 0) : cands.indexOf(d) >= 0)
           const title = selCount === 0
             ? '高亮数字 ' + d + '（未选格时 1–9 触发/切换高亮；选格后为' + (candidateDeleteOnly ? '只删候选' : '切换候选') + '）'
-            : candidateDeleteOnly
-              ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
-              : '切换候选 ' + d
-          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (selCount === 0) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
+            : lockedSelection
+              ? '高亮数字 ' + d + '（所选为给定格，不可改；点数字切换高亮）'
+              : candidateDeleteOnly
+                ? '只删候选 ' + d + '（仅删除已有候选，不新增；所选格没有该候选则不变）'
+                : '切换候选 ' + d
+          return option(String(d), 'candidate:' + d, on, candidateLocked, () => { if (highlightFallback) onHighlight(d); else onAction(candidateDeleteOnly ? { type: 'candidate', digit: d, removeOnly: true } : { type: 'candidate', digit: d }) }, title)
         })
         const fillAllDisabled = Object.keys(editor.values || {}).length >= 81
         options.push(option('全标', 'candidate:fillAll', undefined, fillAllDisabled, onFillAllCandidates, fillAllDisabled ? '全标候选：盘面已填满' : '全标候选：给每个空格填上全部合法候选（排除' + (classic ? '同行/列/宫' : '同行/列/同色组') + '已填数字；覆盖原有候选标记；不选格也可用）'))
@@ -599,7 +614,20 @@
         }),
       }, '自动1', keyBadge('N', 'data-sb-quick-key'))
       // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.
+      // QA 2026-12-27: the shared highlight stays on when an empty cell is selected in
+      // 填数/候选 mode, but the digit buttons then mean fill/candidate (no pressed state) —
+      // name the active highlight number in the note row so the board tint has a visible source.
+      const highlightCue = typeof highlightDigit === 'number' && highlightDigit > 0 && selCount > 0 && !highlightFallback && (mode === 'digit' || mode === 'candidate')
+        ? '；盘面仍高亮数字 ' + String(highlightDigit) + '（选中格时 1–9 用于' + (mode === 'digit' ? '填入' : '候选') + '；点已填格或「清除」可改高亮）'
+        : ''
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      // 2026-12-27 late: the shortcut hint was declared only inside the sidebar branch while
+      // the chat-card / pinned toolbar's note row also reads it (`noteRowText` with
+      // highlightCue) → ReferenceError `hint is not defined` unmounted the card in
+      // 填数/候选 mode when a filled editable cell was selected while a 高亮 was active
+      // (ui-check classic caught it: figure vanished after clicking r1c2 in 候选). Declare
+      // it once for BOTH layouts.
+      const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -613,8 +641,7 @@
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
-        const noteText = fb ? '' : (options ? (note || hint) : hint)
+        const noteText = fb ? '' : (options ? ((note || hint) + highlightCue) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
           fb ? null : noteText)
@@ -630,5 +657,6 @@
         autoSingleBtn,
         multiBtn,
         reset)
-      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, note !== '' && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, note) : null)
+      const noteRowText = highlightCue ? ((note || hint) + highlightCue) : note
+      return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, (note !== '' || (highlightCue && options)) && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, noteRowText) : null)
     }

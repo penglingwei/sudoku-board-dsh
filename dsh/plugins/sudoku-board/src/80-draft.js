@@ -103,7 +103,7 @@
       let prevState = null
       for (let i = 0; i < src.length; i += 1) {
         const entry = src[i] || {}
-        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : entry.kind === 'restart' ? 'restart' : 'edit'
         const out = { label: String(entry.label || '修改'), kind }
         if (entry.of !== undefined) out.of = String(entry.of)
         if (i === 0) {
@@ -132,7 +132,7 @@
       for (let i = 0; i < savedHistory.entries.length; i += 1) {
         const rawEntry = savedHistory.entries[i]
         if (!rawEntry || typeof rawEntry !== 'object') return null
-        const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : 'edit'
+        const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : rawEntry.kind === 'restart' ? 'restart' : 'edit'
         let state
         if (rawEntry.state && typeof rawEntry.state === 'object') state = historyCloneState(rawEntry.state)
         else if (rawEntry.delta && typeof rawEntry.delta === 'object') {

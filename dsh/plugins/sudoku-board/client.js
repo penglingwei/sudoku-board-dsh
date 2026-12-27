@@ -2566,6 +2566,8 @@ window.__ModuleLoader__.load({
       // the CURRENT board, so its history record only carries the active path up to
       // `current` (future labels stay in the editor/draft timeline).
       return { nodes: h.entries.slice(0, current + 1).map((entry) => String(entry.label || '修改')), current }
+      // (Note: a 重启 node is just an entry label like any edit, so snapshots/export records
+      // keep `… → 重启` in the timeline labels.)
     }
     /** Replay the timeline up to the current pointer: ordinary operations push their state, recorded 撤销 nodes pop. Entries after `current` are dimmed future steps and do not affect undo. */
     function historyEffectiveStack(history) {
@@ -2611,9 +2613,13 @@ window.__ModuleLoader__.load({
       const blocks = []
       for (let i = 0; i < entries.length; i += 1) {
         const entry = entries[i] || {}
-        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        // 重启 (restart, 2026-12-27 late): a single-click 重做 appends one `重启` node at the
+        // end of the timeline (kind restart; never merged with neighbours / edits; pushes
+        // the effective undo stack like an edit, so 撤销 records `撤销：重启` and restores
+        // the pre-restart board).
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : entry.kind === 'restart' ? 'restart' : 'edit'
         const label = String(entry.label || '修改')
-        const key = kind === 'undo' ? 'undo' : kind === 'start' ? 'start:' + String(i) : 'edit:' + label
+        const key = kind === 'undo' ? 'undo' : kind === 'start' ? 'start:' + String(i) : kind === 'restart' ? 'restart:' + String(i) : 'edit:' + label
         const last = blocks[blocks.length - 1]
         if (last && kind !== 'start' && last.key === key) {
           last.indices.push(i)
@@ -3199,10 +3205,19 @@ window.__ModuleLoader__.load({
     /**
      * Palm-contact heuristic for touch pointers: a contact ellipse far larger than a
      * finger tip (CSS px) is treated as a palm/cheek and ignored. Browsers that do not
-     * report geometry (width/height 0) never match; the threshold is a Phase 0 baseline
-     * and needs real-device calibration (see docs/touch-stylus-interaction.md).
+     * report geometry (width/height 0) never match.
+     *
+     * 2026-12-27 late (user: 「点已经填的/预设的数字还是高亮切换不了…有时候能切换，有时候
+     * 不能切换。就我手机手指头粗啊」): the Phase 0 baseline of 56 CSS px (≈15 mm) was about
+     * the size of a fat THUMB contact patch (15–25 mm → 56–95 px), so thick-finger taps were
+     * silently dropped as "palm" (no selection, no 高亮 switch, no feedback) — which is
+     * exactly the intermittent "sometimes it switches, sometimes it doesn't" report.
+     * Real palm/cheek contacts are 40–80 mm (150–300 px); a generous 140 px (≈37 mm) keeps
+     * palm rejection for tablets/resting hands without ever eating a finger tap. When a
+     * pen is active/recent or another touch is down, fingers are still ignored by
+     * gesturePointerDecision (pen wins / multi-touch cancels the pending gesture).
      */
-    const PALM_CONTACT_MIN_PX = 56
+    const PALM_CONTACT_MIN_PX = 140
     function isPalmTouch(pointerType, width, height) {
       if (pointerType !== 'touch') return false
       return Number(width) > PALM_CONTACT_MIN_PX || Number(height) > PALM_CONTACT_MIN_PX
@@ -3243,19 +3258,45 @@ window.__ModuleLoader__.load({
      *  - mouse: NOT used for clicks at all (native click handles select/高亮 — zero dead
      *    zone; a hand that jitters 8px still selects/switches). Kept only as the multi-mode
      *    drag-paint threshold.
-     *  - touch 28px: finger-pad roll on a tap; beyond that = manual page scroll. A tap that
-     *    drifts 10–20px is still a tap (select + filled-cell 高亮), never a scroll/no-op.
+     *  - touch 40px (2026-12-27 late, second pass — user: 「手指头粗」「有时候能切换，有时候
+     *    不能切换」): a thick finger rolling 20–40 px while pressing/aiming at a filled cell
+     *    is still a TAP on the pointerdown cell, even when the roll crosses into a
+     *    neighbouring cell (the old 28px any-direction rule turned 30–40px rolls into a
+     *    dead gesture: no tap AND (single move event) no scroll). Only a clear vertical
+     *    drag becomes manual page scroll (gestureTouchDragIntent), and non-scroll drags
+     *    beyond 72px are abandoned instead of selecting.
      *  - pen 18px: stylus tap drift; beyond that = one-shot paint drag.
      * 多选 is never started by a long-press/hold: only the 多选 button, pen drag, or
      * Ctrl/Cmd·Shift rectangle. Holding still and releasing = a tap.
      */
-    const TAP_SLOP_TOUCH = 28
+    const TAP_SLOP_TOUCH = 40
     const TAP_SLOP_PEN = 18
     const TAP_SLOP_MOUSE = 24
+    const TAP_MAX_DRIFT_TOUCH = 72
+    const TAP_SCROLL_DOMINANCE = 1.2
     function gestureTapSlop(pointerType) {
       if (pointerType === 'touch') return TAP_SLOP_TOUCH
       if (pointerType === 'pen') return TAP_SLOP_PEN
       return TAP_SLOP_MOUSE
+    }
+
+    /**
+     * Touch drag intent for a finger that went down on a cell (多选 OFF). Pure helper so
+     * the tap/scroll boundary is unit-testable:
+     *  - 'scroll'  : clear vertical drag — |dy| > 40 px and |dy| ≥ 1.2·|dx| → manual page
+     *                scroll (the page tracks the finger 1:1 from pointerdown, catch-up in
+     *                the handler);
+     *  - 'abandon' : long sideways/diagonal drag (> 72 px) — never a tap, no scroll;
+     *  - 'pending' : anything else — still a candidate tap (a thick finger may roll 20–40 px
+     *                across a cell border; release still taps the pointerdown cell so the
+     *                高亮 switch/toggle lands on the filled cell the user aimed at).
+     */
+    function gestureTouchDragIntent(dx, dy) {
+      const ax = Math.abs(Number(dx) || 0)
+      const ay = Math.abs(Number(dy) || 0)
+      if (ay > TAP_SLOP_TOUCH && ay >= ax * TAP_SCROLL_DOMINANCE) return 'scroll'
+      if (Math.hypot(ax, ay) > TAP_MAX_DRIFT_TOUCH) return 'abandon'
+      return 'pending'
     }
 
     /**
@@ -5082,7 +5123,7 @@ window.__ModuleLoader__.load({
     const PILL = { borderRadius: '999px', fontFamily: 'inherit', fontWeight: 650, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }
 
     function renderEditorToolbar(props) {
-      const { editor, selected, mode, edited, resetArmed, colorOptions, onMode, onAction, onReset } = props
+      const { editor, selected, mode, edited, colorOptions, onMode, onAction, onReset } = props
       const canReset = props.canReset === undefined ? Boolean(edited) : Boolean(props.canReset)
       const dark = Boolean(props.dark)
       // Shared 撤销 (info row, key Z): unified history across all tools; disabled at the
@@ -5222,14 +5263,19 @@ window.__ModuleLoader__.load({
         ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
         : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
 
+      // 重做 (2026-12-27 late, user): single click — appends a `重启` node at the end of the
+      // timeline and returns the board to 题目最初. No two-step confirm / armed state:
+      // the label is always 重做 (never changes to a longer confirm text that overflows the
+      // pill); earlier steps stay in the timeline (look-back / gray future; 撤销 records
+      // `撤销：重启`).
       const reset = h('button', {
         key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !canReset, onClick: onReset,
-        title: canReset ? '重做：重新开始本题，恢复到题目最初盘面（清空所有填数/候选/着色/链/候选色/双色/ALS/边界与时间轴；经典盘回到只有给定；需再点一次确认）' : '当前已在题目最初盘面，无需重做',
+        title: canReset ? '重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）' : '当前已在题目最初盘面，无需重做',
         style: Object.assign({}, PILL, sidebar
           ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
           : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
-        { border: '1px solid ' + (resetArmed ? 'var(--sb-reset-armed-border)' : 'var(--sb-reset-border)'), background: resetArmed ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)', color: resetArmed ? 'var(--sb-reset-armed-text)' : 'var(--sb-muted)' }),
-      }, resetArmed ? '再点一次重做' : '重做')
+        { border: '1px solid var(--sb-reset-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-muted)' }),
+      }, '重做')
 
       const optionBase = Object.assign({}, PILL, sidebar
         ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
@@ -5556,6 +5602,13 @@ window.__ModuleLoader__.load({
         ? '；盘面仍高亮数字 ' + String(highlightDigit) + '（选中格时 1–9 用于' + (mode === 'digit' ? '填入' : '候选') + '；点已填格或「清除」可改高亮）'
         : ''
       const toolbarBox = { marginTop: sidebar ? '6px' : '8px', padding: '7px 8px', borderRadius: '10px', background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', fontFamily: 'inherit', color: TEXT_PRIMARY, minWidth: 0, boxSizing: 'border-box' }
+      // 2026-12-27 late: the shortcut hint was declared only inside the sidebar branch while
+      // the chat-card / pinned toolbar's note row also reads it (`noteRowText` with
+      // highlightCue) → ReferenceError `hint is not defined` unmounted the card in
+      // 填数/候选 mode when a filled editable cell was selected while a 高亮 was active
+      // (ui-check classic caught it: figure vanished after clicking r1c2 in 候选). Declare
+      // it once for BOTH layouts.
+      const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -5569,7 +5622,6 @@ window.__ModuleLoader__.load({
         const infoRow = h('div', { key: 'info', 'data-sb-toolbar-info': '', style: { display: 'flex', alignItems: 'center', overflow: 'hidden', height: rowInfo + 'px', marginTop: '6px', gap: '6px' } },
           h('span', { key: 'selected', 'data-sb-selected': selected || '', 'data-sb-selected-count': String(selCount), 'data-sb-multi-selection': (multi || Boolean(props.multiMode)) ? 'true' : 'false', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: large ? '12.5px' : '11.5px', color: TEXT_SECONDARY, fontVariantNumeric: 'tabular-nums' } }, selectedText), undoBtn, biLocalBtn, autoSingleBtn, multiBtn, reset)
         const fb = tagFeedback && tagFeedback.text ? tagFeedback : null
-        const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
         const noteText = fb ? '' : (options ? ((note || hint) + highlightCue) : hint)
         const noteRow = h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { height: rowNote + 'px', marginTop: '4px', fontSize: large ? '12px' : '11px', lineHeight: rowNote + 'px', color: TEXT_SECONDARY, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
           h('span', { key: 'tag-feedback', 'data-sb-tag-feedback': '', role: 'status', 'aria-live': 'polite', style: fb ? { color: fb.ok ? 'var(--sb-feedback-ok)' : 'var(--sb-feedback-err)', fontWeight: 600 } : { display: 'none' } }, fb ? fb.text : ''),
@@ -5695,7 +5747,7 @@ window.__ModuleLoader__.load({
       let prevState = null
       for (let i = 0; i < src.length; i += 1) {
         const entry = src[i] || {}
-        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : 'edit'
+        const kind = entry.kind === 'undo' ? 'undo' : entry.kind === 'start' ? 'start' : entry.kind === 'restart' ? 'restart' : 'edit'
         const out = { label: String(entry.label || '修改'), kind }
         if (entry.of !== undefined) out.of = String(entry.of)
         if (i === 0) {
@@ -5724,7 +5776,7 @@ window.__ModuleLoader__.load({
       for (let i = 0; i < savedHistory.entries.length; i += 1) {
         const rawEntry = savedHistory.entries[i]
         if (!rawEntry || typeof rawEntry !== 'object') return null
-        const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : 'edit'
+        const kind = rawEntry.kind === 'undo' ? 'undo' : rawEntry.kind === 'start' ? 'start' : rawEntry.kind === 'restart' ? 'restart' : 'edit'
         let state
         if (rawEntry.state && typeof rawEntry.state === 'object') state = historyCloneState(rawEntry.state)
         else if (rawEntry.delta && typeof rawEntry.delta === 'object') {
@@ -6154,7 +6206,7 @@ window.__ModuleLoader__.load({
       const toolbar = opts.editing && (selCells.length > 0 || opts.alsBuild)
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
-          edited: opts.edited, resetArmed: opts.resetArmed, canReset: opts.canReset, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
+          edited: opts.edited, canReset: opts.canReset, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, linkCanUndo: opts.linkCanUndo, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden, onUndoLink: opts.onUndoLink,
           linkGrouped: opts.linkGrouped, groupDraftCount: opts.groupDraftCount, onLinkGroupedToggle: opts.onLinkGroupedToggle,
@@ -6326,6 +6378,7 @@ window.__ModuleLoader__.load({
           const isCurrent = block.targetIndex === histNow.current
           const isFuture = block.firstIndex > histNow.current
           const isUndo = block.kind === 'undo'
+          const isRestart = block.kind === 'restart'
           const isGroup = block.count > 1
           return h('button', {
             key: 'block:' + String(block.firstIndex), type: 'button',
@@ -6333,18 +6386,24 @@ window.__ModuleLoader__.load({
             'data-sb-history-label': block.label, 'data-sb-history-kind': block.kind, 'data-sb-history-block-count': String(block.count),
             'data-sb-history-current': isCurrent ? 'true' : 'false', 'aria-current': isCurrent ? 'true' : undefined,
             ...(isFuture ? { 'data-sb-history-future': 'true', 'data-sb-history-future-block': 'true' } : {}),
-            title: isFuture
-              ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
-              : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点'),
+            title: isRestart
+              ? (isFuture
+                ? '后续步骤（灰色）：重启（回到题目最初）；点此前进并恢复重启后的盘面'
+                : (isCurrent
+                  ? '当前操作块：重启（已回到题目最初；前面的步骤保留在时间轴，可点更早节点回看；撤销会记录「撤销：重启」）'
+                  : '点此前进：重启（回到题目最初；后面的步骤保留为灰色）'))
+              : (isFuture
+                ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
+                : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点')),
             onClick: () => onRestore(block.targetIndex),
             style: {
               padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer',
               maxWidth: isGroup ? '200px' : '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               opacity: isFuture ? 0.42 : 1, filter: isFuture ? 'grayscale(1)' : undefined,
-              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'),
-              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : 'var(--sb-control-bg)'),
-              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : 'var(--sb-chip-text)'),
-              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo)) ? 650 : 500,
+              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : (isRestart ? 'var(--sb-reset-armed-border)' : 'var(--sb-toolbar-border)')),
+              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : (isRestart ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)')),
+              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : (isRestart ? 'var(--sb-reset-armed-text)' : 'var(--sb-chip-text)')),
+              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo || isRestart)) ? 650 : 500,
             },
           }, block.label)
         }),
@@ -6373,7 +6432,6 @@ window.__ModuleLoader__.load({
       const boardRef = React.useRef(null)
       const feedbackTimer = React.useRef(null)
       const pinFeedbackTimer = React.useRef(null)
-      const resetTimer = React.useRef(null)
       const pinnedRef = React.useRef(null)
       const minimizedRef = React.useRef(false)
       const anchorRef = React.useRef(null)
@@ -6536,13 +6594,11 @@ window.__ModuleLoader__.load({
           editorRef.current = plan.editor
           setEditor(plan.editor)
           setHistoryVersion((value) => value + 1)
-          setResetArmed(false)
           setLinkFrom(null)
           showFeedback('自动1：填入 ' + detail + '；已并入「' + curLabel + '」任务（撤销一次整步回退）', true, Boolean(pin))
           return
         }
         commitHistory(plan.editor, '自动1：填入 ' + detail)
-        setResetArmed(false)
         setLinkFrom(null)
         showFeedback('自动1：填入 ' + detail, true, Boolean(pin))
       }, [editor, autoSingle])
@@ -6622,7 +6678,6 @@ window.__ModuleLoader__.load({
         if (ALS_GROUP_IDS.indexOf(group) < 0) return
         const cur = currentAlsBuild()
         setAlsBuild({ active: group, groups: { A: (cur.groups.A || []).slice(), B: (cur.groups.B || []).slice(), C: (cur.groups.C || []).slice() } })
-        setResetArmed(false)
         const info = alsBuildGroupInfo(editorRef.current, cur.groups[group] || [])
         showFeedback('ALS 构建：当前写入 ' + group + ' 组（' + info.count + ' 格 / ' + info.candidateCount + ' 候选' + (info.count ? (info.valid ? ' ✓ ALS' : ' ✗ 还不是 ALS') : '') + '）；点盘面空格加入/移出该组；数字键 1/2/3 切组，4 生成，5 清空，6 取消', true, Boolean(pin))
       }
@@ -6642,7 +6697,6 @@ window.__ModuleLoader__.load({
         setAlsBuild({ active, groups })
         setFocused(true)
         setLinkFrom(null)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
         const info = alsBuildGroupInfo(current, groups[active])
@@ -6651,13 +6705,11 @@ window.__ModuleLoader__.load({
       const handleAlsBuildClear = () => {
         const cur = currentAlsBuild()
         setAlsBuild({ active: ALS_GROUP_IDS.indexOf(cur.active) >= 0 ? cur.active : 'A', groups: { A: [], B: [], C: [] } })
-        setResetArmed(false)
         showFeedback('ALS 构建：已清空 A/B/C 三组选格', true, Boolean(pin))
       }
       const handleAlsBuildCancel = () => {
         setAlsBuild(null)
         setLinkFrom(null)
-        setResetArmed(false)
         clearSelection()
         if (mode === 'als' && alsNotationCount === 0) setMode(DEFAULT_TOOL)
         showFeedback('已取消 ALS 构建', true, Boolean(pin))
@@ -6677,7 +6729,6 @@ window.__ModuleLoader__.load({
         const y = notation.rc[1].digit
         const elims = alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit))
         setLinkFrom(null)
-        setResetArmed(false)
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '构建 ALS XY-Wing：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
@@ -6691,7 +6742,6 @@ window.__ModuleLoader__.load({
         if (!cur || !Array.isArray(cur.als) || cur.als.length === 0) return
         const next = Object.assign({}, cur, { als: [] })
         setLinkFrom(null)
-        setResetArmed(false)
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '清除 ALS 标注')
@@ -6718,7 +6768,6 @@ window.__ModuleLoader__.load({
       const [feedback, setFeedback] = React.useState({ text: '', ok: true })
       const [pinFeedback, setPinFeedback] = React.useState({ text: '', ok: true })
       const [busy, setBusy] = React.useState('')
-      const [resetArmed, setResetArmed] = React.useState(false)
       const [pin, setPin] = React.useState(null)
       const [minimized, setMinimized] = React.useState(false)
       const [pinEditing, setPinEditing] = React.useState(false)
@@ -6831,9 +6880,10 @@ window.__ModuleLoader__.load({
       }
       React.useEffect(() => {
         if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null }
-        // If 重做 cleared a snapshot-base card to 题目最初 (base itself still carries the
-        // old progress), keep a draft of that clean state so refresh does not resurrect
-        // the base snapshot; normal cards (base already = 题目最初) clear the draft.
+        // 重做 (2026-12-27 late) keeps the timeline (… → 重启) and the clean 题目最初 board
+        // in the draft (entries.length > 1), so refresh stays at 题目最初 with the restart
+        // node and never resurrects a snapshot-base card's old progress. A pristine card
+        // (only 开始, base already = 题目最初) still clears the draft.
         if (edited || historyRef.current.entries.length > 1 || (!baseAtPuzzleInitial && atPuzzleInitial)) {
           draftPendingRef.current = { editor, history: historyRef.current }
           draftTimerRef.current = setTimeout(() => {
@@ -6889,7 +6939,6 @@ window.__ModuleLoader__.load({
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
-        if (resetTimer.current) clearTimeout(resetTimer.current)
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
         if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
         if (gestureRef.current && typeof gestureRef.current.cancel === 'function') { try { gestureRef.current.cancel() } catch { /* ignore */ } }
@@ -6901,7 +6950,7 @@ window.__ModuleLoader__.load({
       // P2: the outside-click handler is only attached while this card actually has
       // interaction state to clear (focus/hover/selection/multi/pin editing/armed reset/
       // pinned overlay/ALS builder). Idle cards attach ZERO document pointerdown listeners.
-      const docPointerActive = focused || hovered || selectedCells.length > 0 || multiMode || pinEditing || resetArmed || Boolean(pin) || Boolean(alsBuild)
+      const docPointerActive = focused || hovered || selectedCells.length > 0 || multiMode || pinEditing || Boolean(pin) || Boolean(alsBuild)
       const docPointerRef = React.useRef(null)
       docPointerRef.current = (event) => {
         const root = rootRef.current
@@ -6918,7 +6967,6 @@ window.__ModuleLoader__.load({
         setHovered(false)
         if (!keep) clearSelection()
         setPinEditing(false)
-        setResetArmed(false)
         try {
           // Blur the actual focused descendant (a toolbar button may hold focus),
           // not just the figure; onRootBlur keeps the sticky state.
@@ -7029,7 +7077,7 @@ window.__ModuleLoader__.load({
         if (!pinActive) return undefined
         const raf = requestAnimationFrame(() => updatePin())
         return () => cancelAnimationFrame(raf)
-      }, [updatePin, pinActive, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
+      }, [updatePin, pinActive, editor, mode, selectedCells, pin, minimized, pinEditing, pinZoom])
 
       // Desktop wheel/trackpad zoom over the expanded panel (button anchor fixed).
       React.useEffect(() => {
@@ -7122,7 +7170,6 @@ window.__ModuleLoader__.load({
             setEditor(fresh)
             setAlsBuild(null)
             setLinkFrom(null)
-            setResetArmed(false)
             setHistoryVersion((value) => value + 1)
             clearDraft(base, sessionId, draftScope)
             showFeedback('已加载服务器最新盘面（旧的本地草稿已过期，已丢弃）', true, Boolean(pin))
@@ -7166,7 +7213,6 @@ window.__ModuleLoader__.load({
         // portal is the same "stay in the editor" case.
         if (Date.now() - (pinPointerRef.current || 0) < 600) return
         setFocused(false)
-        setResetArmed(false)
         // Focus loss alone must not invalidate an active highlight or multi-select:
         // keep selection/multi/highlight in those cases (the toolbar stays sticky) —
         // the right sidebar follows the same rule now that 多选/selection are persistent.
@@ -7201,7 +7247,6 @@ window.__ModuleLoader__.load({
             const alsOff = highlightDigitRef.current === alsDigit
             setHighlightDigit(alsOff ? 0 : alsDigit)
             setFocused(true)
-            setResetArmed(false)
             focusRoot()
             if (pin) { setPinEditing(true); clearPinFeedback() }
             showFeedback('ALS 构建：已填/给定格不能加入组（只点空格）；' + (alsOff ? '已取消高亮' : '已高亮数字 ' + alsDigit + '（再点该格取消）'), true, Boolean(pin))
@@ -7231,12 +7276,11 @@ window.__ModuleLoader__.load({
               if (wasMulti) {
                 setSelectionState([], { anchor: null, multi: true })
                 setFocused(true)
-                setResetArmed(false)
                 focusRoot()
                 if (pin) setPinEditing(true)
                 return
               }
-              clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return
+              clearSelection(); if (pin) setPinEditing(false); return
             }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
@@ -7257,7 +7301,6 @@ window.__ModuleLoader__.load({
           setHighlightDigit(0)
           clearSelection({ keepMulti: true })
           setFocused(true)
-          setResetArmed(false)
           focusRoot()
           if (pin) { setPinEditing(true); clearPinFeedback() }
           showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
@@ -7296,7 +7339,6 @@ window.__ModuleLoader__.load({
           }
         }
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
         // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the
@@ -7314,7 +7356,6 @@ window.__ModuleLoader__.load({
         if (highlightDigitRef.current === 0) return
         setHighlightDigit(0)
         clearSelection({ keepMulti: true })
-        setResetArmed(false)
         showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
       }
 
@@ -7339,7 +7380,6 @@ window.__ModuleLoader__.load({
         suppressAutoHighlightFor(next)
         setSelectionState(next, { anchor: (opts && opts.anchor) || cell, multi: false })
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
       }
@@ -7351,7 +7391,6 @@ window.__ModuleLoader__.load({
         suppressAutoHighlightFor(next)
         setSelectionState(next, { anchor: startCell || next[0] || null, multi: Boolean(multiOn) })
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
       }
@@ -7558,16 +7597,21 @@ window.__ModuleLoader__.load({
           return
         }
 
-        // --- Touch with 多选 OFF: plain tap = select + filled-cell 高亮 switch; drag past the
-        // 28px slop = manual page scroll. NO 500ms timer / one-shot paint: holding still and
-        // releasing is always a tap (so 高亮 switches however long you press), and a hold
-        // never starts a half-on multi-select. 多选 only via the 多选 button / pen drag /
-        // Ctrl·Cmd / Shift. (2026-12-27 late — user: slight jitter was treated as multi
-        // while neither 多选 nor 高亮 happened; selecting a cell for candidates took ages.)
+        // --- Touch with 多选 OFF (2026-12-27 late; second pass after user: 「点已经填的，
+        // 或者填之前预设的那些数字，还是高亮切换不了呢。就是有时候能切换，有时候不能切换。
+        // 就我手机手指头粗啊」): plain tap = select + filled-cell 高亮 switch/toggle on the
+        // cell where the finger went DOWN. A thick finger may roll 20–40px and its contact
+        // patch can cross cell borders: ≤40px roll and sideways/diagonal rolls stay a TAP
+        // (old 28px any-direction rule dropped 30–40px rolls as a dead gesture: no tap and
+        // no scroll), and only a clear VERTICAL drag becomes manual page scroll. The first
+        // move applies the whole displacement since pointerdown so scrolling tracks the
+        // finger 1:1 (old code swallowed the first 28px → short drags scrolled 0px).
+        // NO 500ms timer / one-shot paint: holding still and releasing is always a tap.
+        // 多选 only via the 多选 button / pen drag / Ctrl·Cmd / Shift.
         const press = { pointerId: pid, pointerType: ptype, done: false, cancel: null }
         let scrollMode = false
+        let abandoned = false
         let lastY = sy
-        const slop = gestureTapSlop(ptype)
         const scrollTarget = scrollTargetFor(rootRef.current)
         const finish = (ev) => {
           window.removeEventListener('pointermove', onMove, true)
@@ -7576,9 +7620,10 @@ window.__ModuleLoader__.load({
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (ev && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
-            // TAP: select the cell; a filled cell switches/toggles 高亮 (same as a click).
-            // The trailing native click is dropped so the tap can never be applied twice.
+          if (ev && !abandoned && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
+            // TAP: select the pointerdown cell; a filled cell switches/toggles 高亮 (same as
+            // a click). The trailing native click is dropped so the tap can never be
+            // applied twice.
             suppressCellClickRef.current = false
             selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
             suppressTrailingClick(480)
@@ -7602,9 +7647,19 @@ window.__ModuleLoader__.load({
             }
             return
           }
-          if (Math.hypot(x - sx, y - sy) <= slop) return
+          if (abandoned) return
+          const intent = gestureTouchDragIntent(x - sx, y - sy)
+          if (intent === 'pending') return
+          if (intent === 'abandon') { abandoned = true; return }
+          // Clear vertical drag → manual scroll; include the movement since pointerdown so
+          // the page tracks the finger from the start (catch-up) instead of losing it.
           scrollMode = true
           lastY = y
+          const first = sy - y
+          if (Math.abs(first) > 0) {
+            if (scrollTarget) scrollTarget.scrollTop += first
+            else { try { window.scrollBy(0, first) } catch { /* ignore */ } }
+          }
           if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
         }
         const onUp = (ev) => { if (same(ev)) finish(ev) }
@@ -7626,7 +7681,6 @@ window.__ModuleLoader__.load({
         setLinkFrom(null)
         setLinkGrouped(false)
         setGroupDraft(null)
-        setResetArmed(false)
         if (next === 'als' && isClassic && alsNotationCount === 0) {
           clearSelection()
           setAlsBuild((prev) => prev || emptyAlsBuild())
@@ -7649,15 +7703,12 @@ window.__ModuleLoader__.load({
           // Clearing highlight + selection does not turn 多选 mode off: 多选 is a persistent
           // state; leave it with the multi toggle / Escape.
           clearSelection({ keepMulti: true })
-          setResetArmed(false)
           return
         }
         setHighlightDigit((prev) => (prev === d ? 0 : d))
-        setResetArmed(false)
       }
       const handleLinkKind = (kind) => {
         if (kind === 'strong' || kind === 'weak' || kind === 'auto') setLinkKind(kind)
-        setResetArmed(false)
       }
       const handleLinkClear = () => {
         const cur = editorRef.current || editor
@@ -7667,7 +7718,6 @@ window.__ModuleLoader__.load({
         setLinkGrouped(false)
         setGroupDraft(null)
         if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
-        setResetArmed(false)
         if (beforeLinks.length === 0) { showFeedback(hadGroup ? '已取消分组/链起点' : '已取消链起点', true); return }
         commitHistory(Object.assign({}, cur, { links: [] }), '清除全部链')
         showFeedback('已清除全部链（「撤销」可恢复）' + (hadGroup ? '；分组/链起点已取消' : ''), true)
@@ -7681,7 +7731,6 @@ window.__ModuleLoader__.load({
         if (linkGrouped || groupDraft) {
           setLinkGrouped(false)
           setGroupDraft(null)
-          setResetArmed(false)
           showFeedback(groupDraft ? '已取消分组草稿（保留链起点）' : '已退出分组', true, Boolean(pin))
           return
         }
@@ -7693,7 +7742,6 @@ window.__ModuleLoader__.load({
         if (linkFrom) {
           const wasGroup = isGroupLinkEndpoint(linkFrom)
           setLinkFrom(null)
-          setResetArmed(false)
           showFeedback(wasGroup ? '已取消分组链起点' : '已取消链起点', true, Boolean(pin))
           return
         }
@@ -7716,7 +7764,6 @@ window.__ModuleLoader__.load({
         } else {
           showFeedback('已显示全部链', true)
         }
-        setResetArmed(false)
       }
       // 分组 state button (Grouped X-Chain / 超X链): toggles group-building mode. While ON,
       // clicking same-digit candidate glyphs toggles them in the pending group draft;
@@ -7725,7 +7772,6 @@ window.__ModuleLoader__.load({
       //   - a source exists → adds a grouped link source→group (single↔group / group↔group)
       // Pressing 分组 with an empty/1-cell draft exits grouped mode (and discards the draft).
       const handleLinkGroupedToggle = () => {
-        setResetArmed(false)
         if (!linkGrouped) {
           setLinkGrouped(true)
           setGroupDraft(null)
@@ -7849,7 +7895,6 @@ window.__ModuleLoader__.load({
           return
         }
         setLinkFrom(null)
-        setResetArmed(false)
         commitHistory(res.editor, '全标候选')
         const peerNote = isClassic ? '同行/列/宫' : '同行/列/同色组'
         showFeedback('已全标候选：' + String(res.candidateCells) + ' 格 / ' + String(res.candidateDigits) + ' 个候选（已排除' + peerNote + '已填数字；覆盖原有候选）' + (res.deadCells ? '；' + String(res.deadCells) + ' 个空格无合法候选' : '') + '；可撤销', true, Boolean(pin))
@@ -7864,7 +7909,6 @@ window.__ModuleLoader__.load({
         autoSinglePlannedRef.current = plan.editor
         skipAutoSingleRef.current = false
         setAutoSingle(true)
-        setResetArmed(false)
         if (plan.filled.length) {
           commitHistory(plan.editor, '自动1：填入 ' + autoSingleMessage(plan.filled, plan.skipped))
           showFeedback('自动1 已开启：填入 ' + autoSingleMessage(plan.filled, plan.skipped), true, Boolean(pin))
@@ -7877,14 +7921,12 @@ window.__ModuleLoader__.load({
         candidateDeleteOnlyRef.current = next
         setCandidateDeleteOnly(next)
         saveCandidateDeleteOnly(next)
-        setResetArmed(false)
         showFeedback(next
           ? '只删候选已开启：1–9 只删除已有候选、不会新增；全标可补全；清空只清候选、不动填数；未选格时 1–9 仍为高亮'
           : '已关闭只删候选：1–9 恢复为切换候选（可加可删）', true, Boolean(pin))
       }
       const handleCandBrush = (name) => {
         if (typeof name === 'string' && name !== '') setCandBrush(name)
-        setResetArmed(false)
       }
       // 双色 tool (T): presets + candidate starts. Networks are NOT stored as painted
       // candColors; only {presetId: 'rNcM:D'} lives in editor.twoNets and the overlay is
@@ -7902,7 +7944,6 @@ window.__ModuleLoader__.load({
       }
       const handleTwoPair = (id) => {
         const preset = twoPresetById(id)
-        setResetArmed(false)
         const nets = normalizeTwoNets(editor.twoNets)
         const start = nets[preset.id] || ''
         const decision = twoPairClickState(preset.id, twoPairRef.current, twoHiddenRef.current, nets)
@@ -7943,7 +7984,6 @@ window.__ModuleLoader__.load({
           if (Object.keys(nextColors[cell]).length === 0) delete nextColors[cell]
         }
         if (n === 0) return
-        setResetArmed(false)
         commitHistory(Object.assign({}, curEd, { candColors: nextColors }), '清除候选色')
         showFeedback('已清除 ' + String(removed) + ' 个候选色（双值白框与双色网保留）', true)
       }
@@ -7952,7 +7992,6 @@ window.__ModuleLoader__.load({
       // 高亮 state; clicking again removes all white entries (other colours kept); 清除
       // clears every candidate colour including white.
       const handleBiLocalColor = () => {
-        setResetArmed(false)
         const curEd = editorRef.current || editor
         const whiteCount = countCandColorName(curEd.candColors, 'white')
         if (biLocalAuto || whiteCount > 0) {
@@ -8000,7 +8039,6 @@ window.__ModuleLoader__.load({
           const next = Object.assign({}, nets)
           delete next[preset.id]
           commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：取消起点 ' + start)
-          setResetArmed(false)
           note('已取消「' + preset.label + '」双色网（起点 ' + start + ' 已移除）；其它颜色对保留', true)
           return
         }
@@ -8022,7 +8060,6 @@ window.__ModuleLoader__.load({
         next[preset.id] = start
         commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：起点 ' + start + '（' + preset.label + '）')
         if (twoHiddenRef.current.indexOf(preset.id) >= 0) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
-        setResetArmed(false)
         let aCount = 0
         let bCount = 0
         for (const node of plan.nodes) { if (plan.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
@@ -8046,7 +8083,6 @@ window.__ModuleLoader__.load({
         const before = candColorAt(editor.candColors, cell, d)
         const next = withCandColor(editor, cell, d, candBrush)
         if (next === editor) return
-        setResetArmed(false)
         commitHistory(next, before === candBrush ? '候选色：清除 ' + cell + ':' + String(d) : '候选色 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色')
         showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true, Boolean(pin))
       }
@@ -8054,7 +8090,6 @@ window.__ModuleLoader__.load({
         const next = !multiModeRef.current
         multiModeRef.current = next
         setMultiMode(next)
-        setResetArmed(false)
         const pinMode = Boolean(pin)
         showFeedback(next
           ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动逐格加选；Escape 退出')
@@ -8079,7 +8114,6 @@ window.__ModuleLoader__.load({
         setLinkFrom(null)
         setLinkGrouped(false)
         setGroupDraft(null)
-        setResetArmed(false)
       }
       const restoreHistory = (index) => {
         const h = historyRef.current
@@ -8160,7 +8194,6 @@ window.__ModuleLoader__.load({
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) setHighlightDigit(filledDigit)
         }
-        setResetArmed(false)
         commitHistory(next, actionLabel(action, cells))
       }
       const handleAssumptionAction = (action) => {
@@ -8174,7 +8207,7 @@ window.__ModuleLoader__.load({
           payload.cell = cell
         }
         const res = applyAssumptionAction(cur, payload)
-        if (!res.changed) { showFeedback(res.message, res.ok, Boolean(pin)); if (res.ok) setResetArmed(false); return }
+        if (!res.changed) { showFeedback(res.message, res.ok, Boolean(pin)); return }
         commitHistory(res.editor, res.message)
         setLinkFrom(null)
         const d = Number(action.digit)
@@ -8213,7 +8246,6 @@ window.__ModuleLoader__.load({
           setLinkGrouped(false)
           setGroupDraft(null)
           if (pin) setPinEditing(false)
-          setResetArmed(false)
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
@@ -8332,38 +8364,41 @@ window.__ModuleLoader__.load({
       }, [keyActive])
 
       const handleReset = () => {
-        if (!canReset && !resetArmed) return
-        if (resetArmed) {
-          if (resetTimer.current) clearTimeout(resetTimer.current)
-          setResetArmed(false)
-          setBiLocalAuto(false)
-          saveBiLocalAuto(false)
-          setAutoSingle(false)
-          historyRef.current = { entries: [{ label: '开始', state: historyStateOf(puzzleInitial), kind: 'start' }], current: 0 }
-          setHistoryVersion((v) => v + 1)
-          setHistoryExpanded(false)
-          editorRef.current = puzzleInitial
-          setEditor(puzzleInitial)
-          autoSinglePlannedRef.current = null
-          skipAutoSingleRef.current = true
-          setLinkFrom(null)
-          setLinkGrouped(false)
-          setGroupDraft(null)
-          if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
-          setAlsLayers(alsAllLayers())
-          setAlsBuild(null)
-          clearSelection()
-          setHighlightDigit(0)
-          updateTwoHidden([])
-          setPinEditing(false)
-          clearDraft(base, sessionId, draftScope)
-          showFeedback('已重做：已恢复到题目最初盘面（本次填数/候选/标注与时间轴已清空）', true)
-          return
-        }
-        setResetArmed(true)
-        showFeedback('再点一次「重做」确认：将清空本次所有填数/候选/标注与时间轴，恢复到题目最初盘面', true)
-        if (resetTimer.current) clearTimeout(resetTimer.current)
-        resetTimer.current = setTimeout(() => setResetArmed(false), 2500)
+        if (!canReset) return
+        // 2026-12-27 late (user): 「重做应该是在当前的步骤线后面，最后加一个重启的环节。
+        // 这下重做本身呢，就不需要说再点一次确认」— 重做 is ONE click: append a `重启`
+        // node at the end of the current timeline and return the board to 题目最初.
+        // Earlier steps stay in the timeline (look-back; gray future blocks; 撤销 records
+        // `撤销：重启` and restores the pre-restart board). The timeline/draft is kept, so
+        // refresh still shows 开始 → … → 重启 on the initial board (no armed state, no
+        // second confirmation, no label overflow).
+        const h = historyRef.current
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
+        const kept = h.entries.slice(0, h.current + 1)
+        kept.push({ label: '重启', state: historyStateOf(puzzleInitial), kind: 'restart' })
+        while (kept.length > HISTORY_MAX + 1) kept.shift()
+        h.entries = kept
+        h.current = kept.length - 1
+        setHistoryExpanded(false)
+        setBiLocalAuto(false)
+        saveBiLocalAuto(false)
+        setAutoSingle(false)
+        editorRef.current = puzzleInitial
+        setEditor(puzzleInitial)
+        autoSinglePlannedRef.current = null
+        skipAutoSingleRef.current = true
+        setLinkFrom(null)
+        setLinkGrouped(false)
+        setGroupDraft(null)
+        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        clearSelection()
+        setHighlightDigit(0)
+        updateTwoHidden([])
+        setPinEditing(false)
+        setHistoryVersion((v) => v + 1)
+        showFeedback('已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true)
       }
 
       const handleTag = async (purpose, source) => {
@@ -8425,7 +8460,6 @@ window.__ModuleLoader__.load({
         setFocused(false)
         clearSelection()
         setPinEditing(false)
-        setResetArmed(false)
         clearPinFeedback()
       }
       const handleExpand = () => {
@@ -8574,7 +8608,7 @@ window.__ModuleLoader__.load({
         ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } }
         : null), [alsBuildActive, alsBuild])
       const toolbarInfo = {
-        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, dark,
+        editor, selected, selectedCells, multiMode, mode, edited, canReset, colorOptions: base.colorOptions, classic: isClassic, dark,
         highlightDigit, linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0,
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount,
         biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
@@ -8662,7 +8696,7 @@ window.__ModuleLoader__.load({
           ? renderPinnedMini(displayModel, { pin, theme, dark, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
-            edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            edited, canReset, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
             linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0, onLinkGroupedToggle: handleLinkGroupedToggle,
@@ -9075,7 +9109,7 @@ window.__ModuleLoader__.load({
         draftKey, draftUiKey, buildDraftPayload, parseDraftPayload, encodeDraftHistory, decodeDraftHistory, pruneDraftStorage, loadDraft, saveDraft, saveDraftUi, clearDraft, clearDraftMain,
         renderMetaRow, renderEditorToolbar, renderPinnedBoard, renderPinnedMini, scrollViewportFor, isLatestBoardCard, PURPOSE_KEYS, computeState, DEFAULT_TOOL, STANDARD_COLORS,
         LIGHT_THEME, DARK_THEME, SOFT, SOFT_DARK, fillForTheme, strongForTheme, luminanceOf,
-        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, gestureTapSlop, gestureReleaseIsTap, TAP_SLOP_TOUCH, TAP_SLOP_PEN, TAP_SLOP_MOUSE, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
+        normalizeEditorLinks, cloneLinks, normalizeCandColors, cloneCandColors, countCandColors, countCandColorName, addEditorLink, linkRelation, pruneEditorAnnotations, withCandColor, annotationsSignature, rangeCells, paintSelectionAdd, isPalmTouch, gesturePointerDecision, gestureTapSlop, gestureReleaseIsTap, gestureTouchDragIntent, TAP_SLOP_TOUCH, TAP_SLOP_PEN, TAP_SLOP_MOUSE, TAP_MAX_DRIFT_TOUCH, TAP_SCROLL_DOMINANCE, PALM_CONTACT_MIN_PX, CAND_COLOR_INKS, CAND_COLOR_CN, biLocalKeysForModel,
         normalizeLinkEndpoint, isGroupLinkEndpoint, linkEndpointCells, linkEndpointCandidates, linkEndpointLabel, linkEndpointId, linkEndpointAlive, linkSameEndpoint,
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,

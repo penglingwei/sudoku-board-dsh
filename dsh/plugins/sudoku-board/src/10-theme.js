@@ -273,7 +273,7 @@
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
       selectionActiveFill: 'rgba(11,79,189,.24)', peerFill: 'rgba(120,132,150,.11)',
-      highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#c7771b',
+      highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',

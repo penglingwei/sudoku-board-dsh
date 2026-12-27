@@ -20,7 +20,6 @@
       const boardRef = React.useRef(null)
       const feedbackTimer = React.useRef(null)
       const pinFeedbackTimer = React.useRef(null)
-      const resetTimer = React.useRef(null)
       const pinnedRef = React.useRef(null)
       const minimizedRef = React.useRef(false)
       const anchorRef = React.useRef(null)
@@ -106,6 +105,10 @@
         if (!next) return false
         if (next === editorRef.current) return false
         const h = historyRef.current
+        // QA 2026-12-27: a new operation made while looking back truncates the future branch;
+        // replace the old "后面的 N 个历史节点保留为灰色" lookback message with what really happened
+        // (otherwise the stale look-back feedback stays on screen ~3s next to a truncated timeline).
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
         const kept = h.entries.slice(0, h.current + 1)
         kept.push({ label: String(label || '修改'), state: historyStateOf(next), kind: 'edit' })
         while (kept.length > HISTORY_MAX + 1) kept.shift()
@@ -114,6 +117,9 @@
         editorRef.current = next
         setEditor(next)
         setHistoryVersion((v) => v + 1)
+        if (droppedFuture > 0) {
+          showFeedback('已从回看处继续：已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点（新操作已记入时间轴，可撤销）', true, Boolean(pin))
+        }
         return true
       }
       // Consequence-only changes (双值 auto white re-sync) amend the current node snapshot
@@ -176,13 +182,11 @@
           editorRef.current = plan.editor
           setEditor(plan.editor)
           setHistoryVersion((value) => value + 1)
-          setResetArmed(false)
           setLinkFrom(null)
           showFeedback('自动1：填入 ' + detail + '；已并入「' + curLabel + '」任务（撤销一次整步回退）', true, Boolean(pin))
           return
         }
         commitHistory(plan.editor, '自动1：填入 ' + detail)
-        setResetArmed(false)
         setLinkFrom(null)
         showFeedback('自动1：填入 ' + detail, true, Boolean(pin))
       }, [editor, autoSingle])
@@ -262,7 +266,6 @@
         if (ALS_GROUP_IDS.indexOf(group) < 0) return
         const cur = currentAlsBuild()
         setAlsBuild({ active: group, groups: { A: (cur.groups.A || []).slice(), B: (cur.groups.B || []).slice(), C: (cur.groups.C || []).slice() } })
-        setResetArmed(false)
         const info = alsBuildGroupInfo(editorRef.current, cur.groups[group] || [])
         showFeedback('ALS 构建：当前写入 ' + group + ' 组（' + info.count + ' 格 / ' + info.candidateCount + ' 候选' + (info.count ? (info.valid ? ' ✓ ALS' : ' ✗ 还不是 ALS') : '') + '）；点盘面空格加入/移出该组；数字键 1/2/3 切组，4 生成，5 清空，6 取消', true, Boolean(pin))
       }
@@ -282,7 +285,6 @@
         setAlsBuild({ active, groups })
         setFocused(true)
         setLinkFrom(null)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
         const info = alsBuildGroupInfo(current, groups[active])
@@ -291,13 +293,11 @@
       const handleAlsBuildClear = () => {
         const cur = currentAlsBuild()
         setAlsBuild({ active: ALS_GROUP_IDS.indexOf(cur.active) >= 0 ? cur.active : 'A', groups: { A: [], B: [], C: [] } })
-        setResetArmed(false)
         showFeedback('ALS 构建：已清空 A/B/C 三组选格', true, Boolean(pin))
       }
       const handleAlsBuildCancel = () => {
         setAlsBuild(null)
         setLinkFrom(null)
-        setResetArmed(false)
         clearSelection()
         if (mode === 'als' && alsNotationCount === 0) setMode(DEFAULT_TOOL)
         showFeedback('已取消 ALS 构建', true, Boolean(pin))
@@ -317,7 +317,6 @@
         const y = notation.rc[1].digit
         const elims = alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit))
         setLinkFrom(null)
-        setResetArmed(false)
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '构建 ALS XY-Wing：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
@@ -331,7 +330,6 @@
         if (!cur || !Array.isArray(cur.als) || cur.als.length === 0) return
         const next = Object.assign({}, cur, { als: [] })
         setLinkFrom(null)
-        setResetArmed(false)
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '清除 ALS 标注')
@@ -358,7 +356,6 @@
       const [feedback, setFeedback] = React.useState({ text: '', ok: true })
       const [pinFeedback, setPinFeedback] = React.useState({ text: '', ok: true })
       const [busy, setBusy] = React.useState('')
-      const [resetArmed, setResetArmed] = React.useState(false)
       const [pin, setPin] = React.useState(null)
       const [minimized, setMinimized] = React.useState(false)
       const [pinEditing, setPinEditing] = React.useState(false)
@@ -471,9 +468,10 @@
       }
       React.useEffect(() => {
         if (draftTimerRef.current) { clearTimeout(draftTimerRef.current); draftTimerRef.current = null }
-        // If 重做 cleared a snapshot-base card to 题目最初 (base itself still carries the
-        // old progress), keep a draft of that clean state so refresh does not resurrect
-        // the base snapshot; normal cards (base already = 题目最初) clear the draft.
+        // 重做 (2026-12-27 late) keeps the timeline (… → 重启) and the clean 题目最初 board
+        // in the draft (entries.length > 1), so refresh stays at 题目最初 with the restart
+        // node and never resurrects a snapshot-base card's old progress. A pristine card
+        // (only 开始, base already = 题目最初) still clears the draft.
         if (edited || historyRef.current.entries.length > 1 || (!baseAtPuzzleInitial && atPuzzleInitial)) {
           draftPendingRef.current = { editor, history: historyRef.current }
           draftTimerRef.current = setTimeout(() => {
@@ -529,7 +527,6 @@
       React.useEffect(() => () => {
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
         if (pinFeedbackTimer.current) clearTimeout(pinFeedbackTimer.current)
-        if (resetTimer.current) clearTimeout(resetTimer.current)
         if (longPressRef.current && longPressRef.current.timer) clearTimeout(longPressRef.current.timer)
         if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
         if (gestureRef.current && typeof gestureRef.current.cancel === 'function') { try { gestureRef.current.cancel() } catch { /* ignore */ } }
@@ -541,7 +538,7 @@
       // P2: the outside-click handler is only attached while this card actually has
       // interaction state to clear (focus/hover/selection/multi/pin editing/armed reset/
       // pinned overlay/ALS builder). Idle cards attach ZERO document pointerdown listeners.
-      const docPointerActive = focused || hovered || selectedCells.length > 0 || multiMode || pinEditing || resetArmed || Boolean(pin) || Boolean(alsBuild)
+      const docPointerActive = focused || hovered || selectedCells.length > 0 || multiMode || pinEditing || Boolean(pin) || Boolean(alsBuild)
       const docPointerRef = React.useRef(null)
       docPointerRef.current = (event) => {
         const root = rootRef.current
@@ -558,7 +555,6 @@
         setHovered(false)
         if (!keep) clearSelection()
         setPinEditing(false)
-        setResetArmed(false)
         try {
           // Blur the actual focused descendant (a toolbar button may hold focus),
           // not just the figure; onRootBlur keeps the sticky state.
@@ -669,7 +665,7 @@
         if (!pinActive) return undefined
         const raf = requestAnimationFrame(() => updatePin())
         return () => cancelAnimationFrame(raf)
-      }, [updatePin, pinActive, editor, mode, resetArmed, selectedCells, pin, minimized, pinEditing, pinZoom])
+      }, [updatePin, pinActive, editor, mode, selectedCells, pin, minimized, pinEditing, pinZoom])
 
       // Desktop wheel/trackpad zoom over the expanded panel (button anchor fixed).
       React.useEffect(() => {
@@ -762,7 +758,6 @@
             setEditor(fresh)
             setAlsBuild(null)
             setLinkFrom(null)
-            setResetArmed(false)
             setHistoryVersion((value) => value + 1)
             clearDraft(base, sessionId, draftScope)
             showFeedback('已加载服务器最新盘面（旧的本地草稿已过期，已丢弃）', true, Boolean(pin))
@@ -806,7 +801,6 @@
         // portal is the same "stay in the editor" case.
         if (Date.now() - (pinPointerRef.current || 0) < 600) return
         setFocused(false)
-        setResetArmed(false)
         // Focus loss alone must not invalidate an active highlight or multi-select:
         // keep selection/multi/highlight in those cases (the toolbar stays sticky) —
         // the right sidebar follows the same rule now that 多选/selection are persistent.
@@ -831,7 +825,23 @@
         if (Date.now() < ignoreClickUntilRef.current) return
         if (pin && Date.now() - suppressClickRef.current < 320) return
         if (cellIndexOf(cell) < 0) return
-        if (alsBuildActive) { handleAlsBuildCell(cell); return }
+        if (alsBuildActive) {
+          // ALS builder only groups EMPTY cells. A filled/given cell tap still behaves like
+          // its 高亮 digit button (toggle): the user asked that clicking a filled cell in
+          // every tool switches/clears 高亮 instead of doing nothing.
+          const alsEntry = displayModel.values.get(cell)
+          if (alsEntry) {
+            const alsDigit = Number(alsEntry.digit)
+            const alsOff = highlightDigitRef.current === alsDigit
+            setHighlightDigit(alsOff ? 0 : alsDigit)
+            setFocused(true)
+            focusRoot()
+            if (pin) { setPinEditing(true); clearPinFeedback() }
+            showFeedback('ALS 构建：已填/给定格不能加入组（只点空格）；' + (alsOff ? '已取消高亮' : '已高亮数字 ' + alsDigit + '（再点该格取消）'), true, Boolean(pin))
+            return
+          }
+          handleAlsBuildCell(cell); return
+        }
         const native = event && typeof event === 'object' ? event : {}
         const cur = selectedCellsRef.current.slice()
         const wasMulti = multiModeRef.current
@@ -854,12 +864,11 @@
               if (wasMulti) {
                 setSelectionState([], { anchor: null, multi: true })
                 setFocused(true)
-                setResetArmed(false)
                 focusRoot()
                 if (pin) setPinEditing(true)
                 return
               }
-              clearSelection(); if (pin) setPinEditing(false); setResetArmed(false); return
+              clearSelection(); if (pin) setPinEditing(false); return
             }
             anchor = next[next.length - 1]
           } else { next = cur.concat([cell]); anchor = cell }
@@ -868,6 +877,23 @@
           // multi mode keeps it on.
           multi = wasMulti
         } else { next = [cell]; anchor = cell; multi = false }
+        const clickedEntry = displayModel.values.get(cell)
+        const glyphTool = mode === 'link' || mode === 'two' || mode === 'candcolor'
+        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs. A plain click on an
+        // empty cell / no-candidate area is a "blank" gesture: when a 高亮 is active it
+        // cancels the 高亮 and the incidental selection, so the board goes back to clean
+        // (the old code left 高亮 stuck and only selected the empty cell — users had to
+        // hunt for 高亮 清除). Multi-select, Ctrl/Cmd/Shift and multi-drag stay pure
+        // selection gestures and never clear the highlight here.
+        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
+          setHighlightDigit(0)
+          clearSelection({ keepMulti: true })
+          setFocused(true)
+          focusRoot()
+          if (pin) { setPinEditing(true); clearPinFeedback() }
+          showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
+          return
+        }
         // Pure modifier selection must not let the auto-highlight effect switch 高亮:
         // record the post-click signature before the selection state commits.
         if (pureModifier) {
@@ -876,18 +902,49 @@
           autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
         }
         setSelectionState(next, { anchor, multi })
-        // Explicit digit-focus switch: clicking a filled cell (plain click or multi-mode
-        // toggle) focuses its digit like the matching 高亮 button. Ctrl/Cmd+click is a
-        // pure selection gesture and never switches the highlight; clicking an empty
-        // cell leaves the current highlight alone (sticky).
-        const clickedEntry = displayModel.values.get(cell)
-        if (clickedEntry && !pureModifier) setHighlightDigit(Number(clickedEntry.digit))
+        // Explicit digit-focus switch: clicking a filled cell = clicking its 高亮 digit
+        // button. If that digit is already highlighted, the click toggles the 高亮 OFF
+        // (the old always-set behaviour trapped 高亮 in other tools — "点很多下才能换回
+        // 去"); a different digit switches to it. Ctrl/Cmd/Shift clicks are pure selection
+        // gestures and never touch the highlight; clicking an empty cell in cell tools
+        // keeps the current highlight sticky (glyph tools cancel it above).
+        if (clickedEntry && !pureModifier) {
+          const d = Number(clickedEntry.digit)
+          const nextLast = next.length ? next[next.length - 1] : ''
+          const nextEntry = nextLast ? displayModel.values.get(nextLast) : null
+          // Record the post-click signature so the selection-driven auto-highlight effect
+          // does not undo the toggle-off / re-set the digit.
+          autoHlSigRef.current = (nextLast || '') + ':' + String(nextEntry ? Number(nextEntry.digit) : 0)
+          // 多选 ON: a plain tap on cells is membership toggling; keep the old behaviour
+          // for the already-highlighted digit (no highlight change → selection stays), and
+          // only switch when the digit differs (a real highlight switch cancels boxes).
+          const turningOff = !wasMulti && highlightDigitRef.current === d
+          setHighlightDigit(turningOff ? 0 : d)
+          if (turningOff) {
+            if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
+          } else if (!wasMulti && mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
+            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）'), true, Boolean(pin))
+          }
+        }
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
-        // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the user.
-        if (mode === 'link' && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+        // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the
+        // user for plain clicks that did not switch/cancel a highlight.
+        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+      }
+
+      // Board blank-area click (glyph tools): a click on the board surface that is not a
+      // cell or a candidate glyph cancels the active 高亮, so "point at empty space to go
+      // back" works even outside cells. Multi-select / cell clicks are ignored here.
+      const handleBoardBlankClick = (event) => {
+        if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
+        const t = event && event.target
+        if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
+        if (highlightDigitRef.current === 0) return
+        setHighlightDigit(0)
+        clearSelection({ keepMulti: true })
+        showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
       }
 
       // ---- Phase 0 touch/stylus selection gestures (2026-12-26) -------------------
@@ -911,7 +968,6 @@
         suppressAutoHighlightFor(next)
         setSelectionState(next, { anchor: (opts && opts.anchor) || cell, multi: false })
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
       }
@@ -923,7 +979,6 @@
         suppressAutoHighlightFor(next)
         setSelectionState(next, { anchor: startCell || next[0] || null, multi: Boolean(multiOn) })
         setFocused(true)
-        setResetArmed(false)
         focusRoot()
         if (pin) { setPinEditing(true); clearPinFeedback() }
       }
@@ -1005,6 +1060,33 @@
           suppressCellClickRef.current = false
           return
         }
+        // Mouse with 多选 OFF: plain clicks are left to the browser's native click (select,
+        // filled-cell 高亮 switch) — no pointer capture, no tap-slop dead zone, no long-press
+        // paint, so hand jitter of a few px never swallows a click.
+        if (decision === 'tap' && ptype === 'mouse') {
+          if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return
+          // Modifier clicks (Ctrl/Cmd/Shift) are pure selection gestures. macOS turns
+          // Ctrl+click into a contextmenu instead of a click, so handle these on pointerup
+          // ourselves (and suppress the native click / context menu to avoid applying twice).
+          const onCtx = (ev) => { if (ev.button === 0) { try { ev.preventDefault() } catch { /* ignore */ } } }
+          const cleanupMod = () => {
+            window.removeEventListener('pointerup', onUp, true)
+            window.removeEventListener('pointercancel', onCancel, true)
+            window.removeEventListener('contextmenu', onCtx, true)
+          }
+          const onUp = (ev) => {
+            if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
+            cleanupMod()
+            suppressCellClickRef.current = false
+            selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+            suppressTrailingClick(480)
+          }
+          const onCancel = (ev) => { if (pid === undefined || ev.pointerId === undefined || ev.pointerId === pid) cleanupMod() }
+          window.addEventListener('pointerup', onUp, true)
+          window.addEventListener('pointercancel', onCancel, true)
+          window.addEventListener('contextmenu', onCtx, true)
+          return
+        }
         // A newly accepted pointer cancels whatever gesture is still active (pen wins).
         cancelActiveGesture()
         suppressCellClickRef.current = false
@@ -1022,7 +1104,10 @@
             if (!same(ev)) return
             const dx = (Number(ev.clientX) || 0) - sx
             const dy = (Number(ev.clientY) || 0) - sy
-            if (!moved && Math.hypot(dx, dy) <= 6) return
+            // Same tap slop as the other gestures: a multi-mode TAP with a little drift
+            // must still toggle the cell (paint only adds, never removes), so a drag
+            // starts only after the pointer really moves.
+            if (!moved && Math.hypot(dx, dy) <= gestureTapSlop(ptype)) return
             moved = true
             if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             const target = cellFromPoint(ev.clientX, ev.clientY)
@@ -1056,12 +1141,15 @@
         if (decision === 'pen-paint') {
           let moved = false
           let lastCell = cell
+          const slop = gestureTapSlop('pen')
           selectOneShot(cell)
           const onMove = (ev) => {
             if (!same(ev)) return
             const dx = (Number(ev.clientX) || 0) - sx
             const dy = (Number(ev.clientY) || 0) - sy
-            if (!moved && Math.hypot(dx, dy) <= 5) return
+            // Pen tap slop (12px): a stylus tap with a little drift is still a tap →
+            // select + filled-cell 高亮 switch; only a real drag paints a one-shot selection.
+            if (!moved && Math.hypot(dx, dy) <= slop) return
             moved = true
             if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             const target = cellFromPoint(ev.clientX, ev.clientY)
@@ -1077,7 +1165,13 @@
             if (gestureRef.current && gestureRef.current.pointerId === pid) gestureRef.current = null
             cleanupTouch()
             finishPen()
-            if (moved) {
+            if (ev && gestureReleaseIsTap({ moved })) {
+              // Pen tap / pen hold: same as a click — select the cell and, when it holds a
+              // digit, switch 高亮 to it (selectOneShot above deliberately did not switch).
+              suppressCellClickRef.current = false
+              selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+              suppressTrailingClick(480)
+            } else if (moved || !ev) {
               suppressTrailingClick(520)
               if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
             }
@@ -1091,26 +1185,37 @@
           return
         }
 
-        // --- Mouse / touch with 多选 OFF: 500ms long-press starts a one-shot selection,
-        // then dragging paints. Touch quick drag = manual page scroll; mouse quick drag =
-        // nothing (no rectangle on the board). Plain click/tap still goes through selectCell.
-        const press = { pointerId: pid, pointerType: ptype, timer: null, done: false, cancel: null }
-        let moved = false
+        // --- Touch with 多选 OFF (2026-12-27 late; second pass after user: 「点已经填的，
+        // 或者填之前预设的那些数字，还是高亮切换不了呢。就是有时候能切换，有时候不能切换。
+        // 就我手机手指头粗啊」): plain tap = select + filled-cell 高亮 switch/toggle on the
+        // cell where the finger went DOWN. A thick finger may roll 20–40px and its contact
+        // patch can cross cell borders: ≤40px roll and sideways/diagonal rolls stay a TAP
+        // (old 28px any-direction rule dropped 30–40px rolls as a dead gesture: no tap and
+        // no scroll), and only a clear VERTICAL drag becomes manual page scroll. The first
+        // move applies the whole displacement since pointerdown so scrolling tracks the
+        // finger 1:1 (old code swallowed the first 28px → short drags scrolled 0px).
+        // NO 500ms timer / one-shot paint: holding still and releasing is always a tap.
+        // 多选 only via the 多选 button / pen drag / Ctrl·Cmd / Shift.
+        const press = { pointerId: pid, pointerType: ptype, done: false, cancel: null }
         let scrollMode = false
-        let longFired = false
+        let abandoned = false
         let lastY = sy
-        let lastCell = cell
-        const scrollTarget = ptype === 'touch' ? scrollTargetFor(rootRef.current) : null
-        const clearTimer = () => { if (press.timer) { clearTimeout(press.timer); press.timer = null } }
+        const scrollTarget = scrollTargetFor(rootRef.current)
         const finish = (ev) => {
-          clearTimer()
           window.removeEventListener('pointermove', onMove, true)
           window.removeEventListener('pointerup', onUp, true)
           window.removeEventListener('pointercancel', onCancel, true)
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (longFired || moved || scrollMode) {
+          if (ev && !abandoned && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
+            // TAP: select the pointerdown cell; a filled cell switches/toggles 高亮 (same as
+            // a click). The trailing native click is dropped so the tap can never be
+            // applied twice.
+            suppressCellClickRef.current = false
+            selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+            suppressTrailingClick(480)
+          } else {
             suppressTrailingClick(520)
             if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
           }
@@ -1120,15 +1225,6 @@
           if (!same(ev) || press.done) return
           const x = Number(ev.clientX) || 0
           const y = Number(ev.clientY) || 0
-          if (longFired) {
-            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
-            const target = cellFromPoint(x, y)
-            if (target && target !== lastCell) {
-              lastCell = target
-              paintSelectTo(cell, target, false)
-            }
-            return
-          }
           if (scrollMode) {
             const dy = lastY - y
             lastY = y
@@ -1139,29 +1235,24 @@
             }
             return
           }
-          const dx = x - sx
-          const dyy = y - sy
-          if (Math.hypot(dx, dyy) <= 6) return
-          moved = true
-          clearTimer()
-          if (ptype === 'touch') {
-            scrollMode = true
-            lastY = y
-            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
-            return
+          if (abandoned) return
+          const intent = gestureTouchDragIntent(x - sx, y - sy)
+          if (intent === 'pending') return
+          if (intent === 'abandon') { abandoned = true; return }
+          // Clear vertical drag → manual scroll; include the movement since pointerdown so
+          // the page tracks the finger from the start (catch-up) instead of losing it.
+          scrollMode = true
+          lastY = y
+          const first = sy - y
+          if (Math.abs(first) > 0) {
+            if (scrollTarget) scrollTarget.scrollTop += first
+            else { try { window.scrollBy(0, first) } catch { /* ignore */ } }
           }
-          finish(null)
+          if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
         }
         const onUp = (ev) => { if (same(ev)) finish(ev) }
         const onCancel = (ev) => { if (same(ev)) finish(null) }
         press.cancel = () => finish(null)
-        press.timer = setTimeout(() => {
-          press.timer = null
-          if (press.done) return
-          longFired = true
-          suppressTrailingClick(520)
-          selectOneShot(cell)
-        }, 500)
         longPressRef.current = press
         gestureRef.current = press
         window.addEventListener('pointermove', onMove, true)
@@ -1178,7 +1269,6 @@
         setLinkFrom(null)
         setLinkGrouped(false)
         setGroupDraft(null)
-        setResetArmed(false)
         if (next === 'als' && isClassic && alsNotationCount === 0) {
           clearSelection()
           setAlsBuild((prev) => prev || emptyAlsBuild())
@@ -1201,15 +1291,12 @@
           // Clearing highlight + selection does not turn 多选 mode off: 多选 is a persistent
           // state; leave it with the multi toggle / Escape.
           clearSelection({ keepMulti: true })
-          setResetArmed(false)
           return
         }
         setHighlightDigit((prev) => (prev === d ? 0 : d))
-        setResetArmed(false)
       }
       const handleLinkKind = (kind) => {
         if (kind === 'strong' || kind === 'weak' || kind === 'auto') setLinkKind(kind)
-        setResetArmed(false)
       }
       const handleLinkClear = () => {
         const cur = editorRef.current || editor
@@ -1219,7 +1306,6 @@
         setLinkGrouped(false)
         setGroupDraft(null)
         if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
-        setResetArmed(false)
         if (beforeLinks.length === 0) { showFeedback(hadGroup ? '已取消分组/链起点' : '已取消链起点', true); return }
         commitHistory(Object.assign({}, cur, { links: [] }), '清除全部链')
         showFeedback('已清除全部链（「撤销」可恢复）' + (hadGroup ? '；分组/链起点已取消' : ''), true)
@@ -1233,7 +1319,6 @@
         if (linkGrouped || groupDraft) {
           setLinkGrouped(false)
           setGroupDraft(null)
-          setResetArmed(false)
           showFeedback(groupDraft ? '已取消分组草稿（保留链起点）' : '已退出分组', true, Boolean(pin))
           return
         }
@@ -1245,7 +1330,6 @@
         if (linkFrom) {
           const wasGroup = isGroupLinkEndpoint(linkFrom)
           setLinkFrom(null)
-          setResetArmed(false)
           showFeedback(wasGroup ? '已取消分组链起点' : '已取消链起点', true, Boolean(pin))
           return
         }
@@ -1268,7 +1352,6 @@
         } else {
           showFeedback('已显示全部链', true)
         }
-        setResetArmed(false)
       }
       // 分组 state button (Grouped X-Chain / 超X链): toggles group-building mode. While ON,
       // clicking same-digit candidate glyphs toggles them in the pending group draft;
@@ -1277,7 +1360,6 @@
       //   - a source exists → adds a grouped link source→group (single↔group / group↔group)
       // Pressing 分组 with an empty/1-cell draft exits grouped mode (and discards the draft).
       const handleLinkGroupedToggle = () => {
-        setResetArmed(false)
         if (!linkGrouped) {
           setLinkGrouped(true)
           setGroupDraft(null)
@@ -1401,7 +1483,6 @@
           return
         }
         setLinkFrom(null)
-        setResetArmed(false)
         commitHistory(res.editor, '全标候选')
         const peerNote = isClassic ? '同行/列/宫' : '同行/列/同色组'
         showFeedback('已全标候选：' + String(res.candidateCells) + ' 格 / ' + String(res.candidateDigits) + ' 个候选（已排除' + peerNote + '已填数字；覆盖原有候选）' + (res.deadCells ? '；' + String(res.deadCells) + ' 个空格无合法候选' : '') + '；可撤销', true, Boolean(pin))
@@ -1416,7 +1497,6 @@
         autoSinglePlannedRef.current = plan.editor
         skipAutoSingleRef.current = false
         setAutoSingle(true)
-        setResetArmed(false)
         if (plan.filled.length) {
           commitHistory(plan.editor, '自动1：填入 ' + autoSingleMessage(plan.filled, plan.skipped))
           showFeedback('自动1 已开启：填入 ' + autoSingleMessage(plan.filled, plan.skipped), true, Boolean(pin))
@@ -1429,14 +1509,12 @@
         candidateDeleteOnlyRef.current = next
         setCandidateDeleteOnly(next)
         saveCandidateDeleteOnly(next)
-        setResetArmed(false)
         showFeedback(next
           ? '只删候选已开启：1–9 只删除已有候选、不会新增；全标可补全；清空只清候选、不动填数；未选格时 1–9 仍为高亮'
           : '已关闭只删候选：1–9 恢复为切换候选（可加可删）', true, Boolean(pin))
       }
       const handleCandBrush = (name) => {
         if (typeof name === 'string' && name !== '') setCandBrush(name)
-        setResetArmed(false)
       }
       // 双色 tool (T): presets + candidate starts. Networks are NOT stored as painted
       // candColors; only {presetId: 'rNcM:D'} lives in editor.twoNets and the overlay is
@@ -1454,7 +1532,6 @@
       }
       const handleTwoPair = (id) => {
         const preset = twoPresetById(id)
-        setResetArmed(false)
         const nets = normalizeTwoNets(editor.twoNets)
         const start = nets[preset.id] || ''
         const decision = twoPairClickState(preset.id, twoPairRef.current, twoHiddenRef.current, nets)
@@ -1495,7 +1572,6 @@
           if (Object.keys(nextColors[cell]).length === 0) delete nextColors[cell]
         }
         if (n === 0) return
-        setResetArmed(false)
         commitHistory(Object.assign({}, curEd, { candColors: nextColors }), '清除候选色')
         showFeedback('已清除 ' + String(removed) + ' 个候选色（双值白框与双色网保留）', true)
       }
@@ -1504,7 +1580,6 @@
       // 高亮 state; clicking again removes all white entries (other colours kept); 清除
       // clears every candidate colour including white.
       const handleBiLocalColor = () => {
-        setResetArmed(false)
         const curEd = editorRef.current || editor
         const whiteCount = countCandColorName(curEd.candColors, 'white')
         if (biLocalAuto || whiteCount > 0) {
@@ -1552,7 +1627,6 @@
           const next = Object.assign({}, nets)
           delete next[preset.id]
           commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：取消起点 ' + start)
-          setResetArmed(false)
           note('已取消「' + preset.label + '」双色网（起点 ' + start + ' 已移除）；其它颜色对保留', true)
           return
         }
@@ -1574,7 +1648,6 @@
         next[preset.id] = start
         commitHistory(Object.assign({}, editorRef.current || editor, { twoNets: next }), '双色：起点 ' + start + '（' + preset.label + '）')
         if (twoHiddenRef.current.indexOf(preset.id) >= 0) updateTwoHidden(twoHiddenRef.current.filter((item) => item !== preset.id))
-        setResetArmed(false)
         let aCount = 0
         let bCount = 0
         for (const node of plan.nodes) { if (plan.colors.get(node) === preset.a) aCount += 1; else bCount += 1 }
@@ -1598,7 +1671,6 @@
         const before = candColorAt(editor.candColors, cell, d)
         const next = withCandColor(editor, cell, d, candBrush)
         if (next === editor) return
-        setResetArmed(false)
         commitHistory(next, before === candBrush ? '候选色：清除 ' + cell + ':' + String(d) : '候选色 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色')
         showFeedback(before === candBrush ? '已清除 ' + cell + ':' + String(d) + ' 的候选色' : '候选 ' + cell + ':' + String(d) + ' → ' + (CAND_COLOR_CN[candBrush] || candBrush) + '色', true, Boolean(pin))
       }
@@ -1606,7 +1678,6 @@
         const next = !multiModeRef.current
         multiModeRef.current = next
         setMultiMode(next)
-        setResetArmed(false)
         const pinMode = Boolean(pin)
         showFeedback(next
           ? (pinMode ? '多选：点格勾选/取消；Escape 退出' : '多选：点格勾选/取消；按住拖动逐格加选；Escape 退出')
@@ -1631,7 +1702,6 @@
         setLinkFrom(null)
         setLinkGrouped(false)
         setGroupDraft(null)
-        setResetArmed(false)
       }
       const restoreHistory = (index) => {
         const h = historyRef.current
@@ -1712,7 +1782,6 @@
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) setHighlightDigit(filledDigit)
         }
-        setResetArmed(false)
         commitHistory(next, actionLabel(action, cells))
       }
       const handleAssumptionAction = (action) => {
@@ -1726,7 +1795,7 @@
           payload.cell = cell
         }
         const res = applyAssumptionAction(cur, payload)
-        if (!res.changed) { showFeedback(res.message, res.ok, Boolean(pin)); if (res.ok) setResetArmed(false); return }
+        if (!res.changed) { showFeedback(res.message, res.ok, Boolean(pin)); return }
         commitHistory(res.editor, res.message)
         setLinkFrom(null)
         const d = Number(action.digit)
@@ -1746,6 +1815,10 @@
           const tag = String(target.tagName || '').toUpperCase()
           if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable || hasClass(target, '[contenteditable="true"], [contenteditable=""]')) return
         }
+        // Web shell modals (help / picker / import / export / state, marked [data-web-modal]):
+        // while one is open the shell owns the keyboard — board shortcuts (including Esc, which
+        // closes the modal) must not act on the board underneath. DSH cards never carry this mark.
+        if (typeof document !== 'undefined' && document.querySelector('[data-web-modal]')) return
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
         if (key === 'Escape' && mode === 'als' && alsBuildActive) {
@@ -1761,7 +1834,6 @@
           setLinkGrouped(false)
           setGroupDraft(null)
           if (pin) setPinEditing(false)
-          setResetArmed(false)
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
@@ -1837,6 +1909,13 @@
         }
         const allCells = selectedCellsRef.current
         const cells = isClassic ? allCells.filter((c) => !isGivenCell(c)) : allCells
+        // Keyboard parity with the option buttons (QA 2026-12-27): on a given-only selection in
+        // 填数/候选 mode the digit buttons fall back to 高亮, so keys 1–9 must do the same
+        // (previously the keys were silent while clicking 3/5 switched highlight).
+        if (isClassic && allCells.length > 0 && cells.length === 0 && (mode === 'digit' || mode === 'candidate')) {
+          if (digit) { handleHighlight(digit); kill(event) }
+          return
+        }
         const anyValue = cells.some((c) => editor.values[c] !== undefined)
         const anyCands = cells.some((c) => Array.isArray(editor.candidates[c]) && editor.candidates[c].length > 0)
         let handled = false
@@ -1873,38 +1952,41 @@
       }, [keyActive])
 
       const handleReset = () => {
-        if (!canReset && !resetArmed) return
-        if (resetArmed) {
-          if (resetTimer.current) clearTimeout(resetTimer.current)
-          setResetArmed(false)
-          setBiLocalAuto(false)
-          saveBiLocalAuto(false)
-          setAutoSingle(false)
-          historyRef.current = { entries: [{ label: '开始', state: historyStateOf(puzzleInitial), kind: 'start' }], current: 0 }
-          setHistoryVersion((v) => v + 1)
-          setHistoryExpanded(false)
-          editorRef.current = puzzleInitial
-          setEditor(puzzleInitial)
-          autoSinglePlannedRef.current = null
-          skipAutoSingleRef.current = true
-          setLinkFrom(null)
-          setLinkGrouped(false)
-          setGroupDraft(null)
-          if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
-          setAlsLayers(alsAllLayers())
-          setAlsBuild(null)
-          clearSelection()
-          setHighlightDigit(0)
-          updateTwoHidden([])
-          setPinEditing(false)
-          clearDraft(base, sessionId, draftScope)
-          showFeedback('已重做：已恢复到题目最初盘面（本次填数/候选/标注与时间轴已清空）', true)
-          return
-        }
-        setResetArmed(true)
-        showFeedback('再点一次「重做」确认：将清空本次所有填数/候选/标注与时间轴，恢复到题目最初盘面', true)
-        if (resetTimer.current) clearTimeout(resetTimer.current)
-        resetTimer.current = setTimeout(() => setResetArmed(false), 2500)
+        if (!canReset) return
+        // 2026-12-27 late (user): 「重做应该是在当前的步骤线后面，最后加一个重启的环节。
+        // 这下重做本身呢，就不需要说再点一次确认」— 重做 is ONE click: append a `重启`
+        // node at the end of the current timeline and return the board to 题目最初.
+        // Earlier steps stay in the timeline (look-back; gray future blocks; 撤销 records
+        // `撤销：重启` and restores the pre-restart board). The timeline/draft is kept, so
+        // refresh still shows 开始 → … → 重启 on the initial board (no armed state, no
+        // second confirmation, no label overflow).
+        const h = historyRef.current
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
+        const kept = h.entries.slice(0, h.current + 1)
+        kept.push({ label: '重启', state: historyStateOf(puzzleInitial), kind: 'restart' })
+        while (kept.length > HISTORY_MAX + 1) kept.shift()
+        h.entries = kept
+        h.current = kept.length - 1
+        setHistoryExpanded(false)
+        setBiLocalAuto(false)
+        saveBiLocalAuto(false)
+        setAutoSingle(false)
+        editorRef.current = puzzleInitial
+        setEditor(puzzleInitial)
+        autoSinglePlannedRef.current = null
+        skipAutoSingleRef.current = true
+        setLinkFrom(null)
+        setLinkGrouped(false)
+        setGroupDraft(null)
+        if (linksHiddenRef.current) { linksHiddenRef.current = false; setLinksHidden(false); saveLinksHidden(false) }
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        clearSelection()
+        setHighlightDigit(0)
+        updateTwoHidden([])
+        setPinEditing(false)
+        setHistoryVersion((v) => v + 1)
+        showFeedback('已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true)
       }
 
       const handleTag = async (purpose, source) => {
@@ -1966,7 +2048,6 @@
         setFocused(false)
         clearSelection()
         setPinEditing(false)
-        setResetArmed(false)
         clearPinFeedback()
       }
       const handleExpand = () => {
@@ -2105,6 +2186,7 @@
       }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
+        onClick: handleBoardBlankClick,
         style: Object.assign({ background: theme.boardBg, borderRadius: '12px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', visibility: pin ? 'hidden' : 'visible' }, sidebarMode ? { flex: '1 1 auto', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' } : {}),
       }, boardSvg)
       const biLocalActive = biLocalAuto || candWhiteCount > 0
@@ -2114,7 +2196,7 @@
         ? { active: ALS_GROUP_IDS.indexOf(alsBuild && alsBuild.active) >= 0 ? alsBuild.active : 'A', groups: { A: (alsBuild && alsBuild.groups && alsBuild.groups.A) || [], B: (alsBuild && alsBuild.groups && alsBuild.groups.B) || [], C: (alsBuild && alsBuild.groups && alsBuild.groups.C) || [] } }
         : null), [alsBuildActive, alsBuild])
       const toolbarInfo = {
-        editor, selected, selectedCells, multiMode, mode, edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, dark,
+        editor, selected, selectedCells, multiMode, mode, edited, canReset, colorOptions: base.colorOptions, classic: isClassic, dark,
         highlightDigit, linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0,
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount,
         biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
@@ -2202,7 +2284,7 @@
           ? renderPinnedMini(displayModel, { pin, theme, dark, onExpand: handleExpand, onDragStart: (event) => beginDrag(event, 'mini') })
           : renderPinnedBoard(displayModel, {
             pin, theme, dark, onCollapse: handleCollapse, onDragStart: (event) => beginDrag(event, 'panel'), editor, selected, selectedCells, multiMode, mode,
-            edited, resetArmed, canReset, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
+            edited, canReset, colorOptions: base.colorOptions, classic: isClassic, editing: pinEditing, onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
             highlightDigit, onHighlight: handleHighlight,
             linkKind, linkFrom, links: editor.links, linksHidden, linkCanUndo, onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo,
             linkGrouped, groupDraftCount: groupDraft ? groupDraft.cells.length : 0, onLinkGroupedToggle: handleLinkGroupedToggle,
@@ -2216,7 +2298,7 @@
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
             candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,
-            onMultiToggle: handleMultiToggle, touchAction: 'none',
+            onMultiToggle: handleMultiToggle, touchAction: 'none', onBlankClick: handleBoardBlankClick,
             undoDisabled: !historyDerived.canUndo, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates, assumeView,
             onPinPointerDown: () => { pinPointerRef.current = Date.now() },
             onMode: changeMode, onAction: runAction, onReset: handleReset, onTag: (purpose) => handleTag(purpose, 'pin'), busy,

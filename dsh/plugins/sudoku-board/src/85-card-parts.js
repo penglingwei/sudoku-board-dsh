@@ -64,7 +64,7 @@
       const toolbar = opts.editing && (selCells.length > 0 || opts.alsBuild)
         ? renderEditorToolbar({
           editor: opts.editor, selected: opts.selected, selectedCells: selCells, multiMode: opts.multiMode, mode: opts.mode,
-          edited: opts.edited, resetArmed: opts.resetArmed, canReset: opts.canReset, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
+          edited: opts.edited, canReset: opts.canReset, colorOptions: opts.colorOptions, classic: Boolean(opts.classic), dark,
           highlightDigit: opts.highlightDigit, onHighlight: opts.onHighlight,
           linkKind: opts.linkKind, linkFrom: opts.linkFrom, links: opts.links, linksHidden: opts.linksHidden, linkCanUndo: opts.linkCanUndo, onLinkKind: opts.onLinkKind, onClearLinks: opts.onClearLinks, onToggleLinksHidden: opts.onToggleLinksHidden, onUndoLink: opts.onUndoLink,
           linkGrouped: opts.linkGrouped, groupDraftCount: opts.groupDraftCount, onLinkGroupedToggle: opts.onLinkGroupedToggle,
@@ -122,6 +122,7 @@
       h('div', {
         key: 'board', 'data-sb-pin-board': '', role: 'group', 'aria-label': '置顶盘面板（点格编辑；按住拖动浮层）',
         title: '点格子编辑；按住拖动可移动浮层；右上角图标收起（也可拖动）',
+        onClick: opts.onBlankClick,
         style: { background: theme.boardBg, borderRadius: '9px', border: '1px solid ' + theme.boardBorder, padding: '2px', overflow: 'hidden', touchAction: 'none', userSelect: 'none' },
       }, renderBoardSvg(model, { selectedCells: opts.editing ? selCells : EMPTY_SVG_LIST, highlightDigit: opts.highlightDigit, links: opts.linksHidden ? EMPTY_SVG_LIST : opts.links, candColors: opts.candColors, twoNets: opts.twoNets, linkSource: opts.linksHidden ? null : opts.linkSource, linkGroupDraft: opts.linksHidden ? null : opts.linkGroupDraft, alsLayers: opts.alsLayers, assumeView: opts.assumeView, alsDraft: opts.alsDraft, onSelectCandidate: opts.onSelectCandidate, touchAction: opts.touchAction, onSelectCell: opts.onSelectCell, onCellPointerDown: opts.onCellPointerDown, theme, dark: Boolean(theme.dark), cache: opts.boardCache })),
       toolbar, tagBar),
@@ -235,6 +236,7 @@
           const isCurrent = block.targetIndex === histNow.current
           const isFuture = block.firstIndex > histNow.current
           const isUndo = block.kind === 'undo'
+          const isRestart = block.kind === 'restart'
           const isGroup = block.count > 1
           return h('button', {
             key: 'block:' + String(block.firstIndex), type: 'button',
@@ -242,18 +244,24 @@
             'data-sb-history-label': block.label, 'data-sb-history-kind': block.kind, 'data-sb-history-block-count': String(block.count),
             'data-sb-history-current': isCurrent ? 'true' : 'false', 'aria-current': isCurrent ? 'true' : undefined,
             ...(isFuture ? { 'data-sb-history-future': 'true', 'data-sb-history-future-block': 'true' } : {}),
-            title: isFuture
-              ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
-              : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点'),
+            title: isRestart
+              ? (isFuture
+                ? '后续步骤（灰色）：重启（回到题目最初）；点此前进并恢复重启后的盘面'
+                : (isCurrent
+                  ? '当前操作块：重启（已回到题目最初；前面的步骤保留在时间轴，可点更早节点回看；撤销会记录「撤销：重启」）'
+                  : '点此前进：重启（回到题目最初；后面的步骤保留为灰色）'))
+              : (isFuture
+                ? '后续步骤（灰色）：' + block.label + (isGroup ? '（' + block.title + '）' : '') + '；点此前进并恢复该步骤'
+                : (isCurrent ? '当前操作块：' : '点此回到：') + block.label + (isGroup ? '（' + block.title + '）' : '') + (isCurrent ? '' : '；后面的步骤会保留为灰色，可再点灰色节点前进；新操作会丢弃后面节点')),
             onClick: () => onRestore(block.targetIndex),
             style: {
               padding: '2px 8px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '10.5px', lineHeight: 1.45, cursor: 'pointer',
               maxWidth: isGroup ? '200px' : '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
               opacity: isFuture ? 0.42 : 1, filter: isFuture ? 'grayscale(1)' : undefined,
-              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'),
-              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : 'var(--sb-control-bg)'),
-              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : 'var(--sb-chip-text)'),
-              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo)) ? 650 : 500,
+              border: '1px ' + (isUndo || isFuture ? 'dashed' : 'solid') + ' ' + (isCurrent ? 'var(--sb-active-bg)' : (isRestart ? 'var(--sb-reset-armed-border)' : 'var(--sb-toolbar-border)')),
+              background: isCurrent ? 'var(--sb-active-bg)' : (isFuture ? 'transparent' : (isRestart ? 'var(--sb-reset-armed-bg)' : 'var(--sb-control-bg)')),
+              color: isCurrent ? 'var(--sb-active-text)' : (isFuture ? 'var(--sb-muted)' : (isRestart ? 'var(--sb-reset-armed-text)' : 'var(--sb-chip-text)')),
+              fontWeight: isCurrent ? 700 : (!isFuture && (isGroup || isUndo || isRestart)) ? 650 : 500,
             },
           }, block.label)
         }),

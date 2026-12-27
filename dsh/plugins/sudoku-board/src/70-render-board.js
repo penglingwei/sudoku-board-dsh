@@ -124,8 +124,8 @@
       const boxed = Boolean(boxHex)
       const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
       const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
-      const boxFill = boxed ? (whiteColor ? '#ffffff' : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
-      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+      const boxFill = boxed ? (whiteColor ? (dark ? '#e9eef5' : '#ffffff') : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
+      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.46)' : 'rgba(22,34,54,.56)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
       // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
       // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
       // border on the box (white box + highlight: dark accent glyph as before).
@@ -158,11 +158,11 @@
           if (!v.boxed) continue
           const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
           // Small rounded background-colour box behind this candidate digit.
-          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const boxSize = Math.max(12, Math.min(entry.slotW - 3.2, 22))
           const rectProps = {
             key: 'candbox:' + key + ':' + digit, 'data-sb-cand-box': key + ':' + digit, 'data-sb-cand-box-color': v.colorName,
             x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
-            rx: Math.min(5, boxSize * 0.27), fill: v.boxFill, stroke: v.boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
+            rx: Math.min(5, boxSize * 0.27), fill: v.boxFill, stroke: v.boxStroke, strokeWidth: hlMatch ? 1.8 : (v.whiteColor ? 1.3 : 1.1),
           }
           if (v.whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
           if (v.twoNetId) { rectProps['data-sb-two-net'] = v.twoNetId; rectProps['data-sb-two-color'] = v.colorName }
@@ -188,7 +188,7 @@
         if (v.boxed) {
           // Fake background plate over the chain layer, matching the real box fill (inset
           // so the box border stays visible): chains never run through the candidate box.
-          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const boxSize = Math.max(12, Math.min(entry.slotW - 3.2, 22))
           const maskInset = 1
           const maskSize = boxSize - 2 * maskInset
           out.push(h('path', {
@@ -348,6 +348,10 @@
         for (let i = 0; i < 81; i += 1) {
           cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
           cellInks[i] = inkForFill(cellFills[i], theme)
+          // Candidates on a filled cell use the PRIMARY ink (not the muted candidate grey):
+          // soft-fill backgrounds drop the muted ink to 3.46:1 (light red/purple) / 3.28:1
+          // (dark yellow/lime); primary ink stays >=6.98:1 light / >=4.86:1 dark. CON-02 / F9.
+          if (model.fills[i] !== null) cellInks[i] = Object.assign({}, cellInks[i], { candidate: cellInks[i].digit })
         }
         // candidates: 3×3 digit table per cell; framed cells use a tighter box
         const framed = new Set()
@@ -665,7 +669,7 @@
             if (!pt) return
             const colorName = candColorMap ? candColorAt(candColorMap, cell, digit) : ''
             const half = colorName
-              ? Math.max(13, Math.min(slotW - 1.5, 22)) / 2
+              ? Math.max(12, Math.min(slotW - 3.2, 22)) / 2
               : Math.max(13, Math.min(slotW - 4, 16)) / 2
             linkObstacles.push({ id: cell + ':' + String(digit), x: pt.x, y: pt.y, r: half + 3.2 })
           })
@@ -969,7 +973,7 @@
                 d: alsRoundRect(pt.x + 3.4, pt.y - 14.6, 11.6, 11.6, 3.6), fill: rcColor, stroke: theme.boardBg || '#ffffff', strokeWidth: 1.2,
               }))
               out.push(h('text', {
-                key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
+                key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: dark ? '#16202c' : '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
               }, rc.id))
             }
           }

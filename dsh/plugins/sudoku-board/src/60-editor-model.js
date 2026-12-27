@@ -357,23 +357,36 @@
     /**
      * Palm-contact heuristic for touch pointers: a contact ellipse far larger than a
      * finger tip (CSS px) is treated as a palm/cheek and ignored. Browsers that do not
-     * report geometry (width/height 0) never match; the threshold is a Phase 0 baseline
-     * and needs real-device calibration (see docs/touch-stylus-interaction.md).
+     * report geometry (width/height 0) never match.
+     *
+     * 2026-12-27 late (user: 「点已经填的/预设的数字还是高亮切换不了…有时候能切换，有时候
+     * 不能切换。就我手机手指头粗啊」): the Phase 0 baseline of 56 CSS px (≈15 mm) was about
+     * the size of a fat THUMB contact patch (15–25 mm → 56–95 px), so thick-finger taps were
+     * silently dropped as "palm" (no selection, no 高亮 switch, no feedback) — which is
+     * exactly the intermittent "sometimes it switches, sometimes it doesn't" report.
+     * Real palm/cheek contacts are 40–80 mm (150–300 px); a generous 140 px (≈37 mm) keeps
+     * palm rejection for tablets/resting hands without ever eating a finger tap. When a
+     * pen is active/recent or another touch is down, fingers are still ignored by
+     * gesturePointerDecision (pen wins / multi-touch cancels the pending gesture).
      */
-    const PALM_CONTACT_MIN_PX = 56
+    const PALM_CONTACT_MIN_PX = 140
     function isPalmTouch(pointerType, width, height) {
       if (pointerType !== 'touch') return false
       return Number(width) > PALM_CONTACT_MIN_PX || Number(height) > PALM_CONTACT_MIN_PX
     }
 
     /**
-     * Pure gesture decision for a cell pointerdown (Phase 0):
-     *  - 多选 ON (any pointer) → 'multi-paint': drag adds cells to the current selection;
+     * Pure gesture decision for a cell pointerdown (2026-12-27 late, simplified — user:
+     * 「手啊、鼠标啊总会抖一下…稍微有一点偏移就认为是多选，但其实又没有多选，又没有
+     * 切换高亮」「选格子去候选数也很难选中，要按好久」→ 不再有 long-press 计时器 /
+     * one-shot 画画，点选优先，参考 sudoku.coach 的直觉):
+     *  - 多选 ON (any pointer) → 'multi-paint': drag (past the tap slop) adds cells to the
+     *    current selection; a tap without drag still goes through the native click toggle;
      *  - pen with 多选 OFF → 'pen-paint': select on press, drag paints a one-shot selection;
-     *  - touch with 多选 OFF → 'long-press': hold 500ms to start a one-shot selection and
-     *    paint on drag; a quick finger drag scrolls instead (manual scroll, board
-     *    touch-action:none so the browser never hijacks the gesture);
-     *  - mouse with 多选 OFF → 'long-press' (hold 500ms then paint; plain click selects).
+     *  - touch with 多选 OFF → 'tap': quick tap with ≤28px drift = select + filled-cell 高亮
+     *    switch; drag past the slop = manual page scroll (board touch-action:none);
+     *  - mouse with 多选 OFF → 'tap': the browser's native click handles select / 高亮 /
+     *    Ctrl·Cmd·Shift; no pointer capture, no slop dead zone, no long-press paint.
      * Touch is ignored while a pen is active/recent, when another touch is already down
      * (multi-touch cancels the pending gesture) or for palm-sized contacts.
      */
@@ -387,7 +400,65 @@
       }
       if (info.multiMode) return 'multi-paint'
       if (pointerType === 'pen') return 'pen-paint'
-      return 'long-press'
+      return 'tap'
+    }
+
+    /**
+     * Tap slop (2026-12-27 late, generous on purpose — user: 「手啊、鼠标啊总会抖一下」
+     * 「按的时候稍微有一点偏移就会认为是多选…又没有多选，又没有切换高亮」「选格子去候选数
+     * 也很难选中」):
+     *  - mouse: NOT used for clicks at all (native click handles select/高亮 — zero dead
+     *    zone; a hand that jitters 8px still selects/switches). Kept only as the multi-mode
+     *    drag-paint threshold.
+     *  - touch 40px (2026-12-27 late, second pass — user: 「手指头粗」「有时候能切换，有时候
+     *    不能切换」): a thick finger rolling 20–40 px while pressing/aiming at a filled cell
+     *    is still a TAP on the pointerdown cell, even when the roll crosses into a
+     *    neighbouring cell (the old 28px any-direction rule turned 30–40px rolls into a
+     *    dead gesture: no tap AND (single move event) no scroll). Only a clear vertical
+     *    drag becomes manual page scroll (gestureTouchDragIntent), and non-scroll drags
+     *    beyond 72px are abandoned instead of selecting.
+     *  - pen 18px: stylus tap drift; beyond that = one-shot paint drag.
+     * 多选 is never started by a long-press/hold: only the 多选 button, pen drag, or
+     * Ctrl/Cmd·Shift rectangle. Holding still and releasing = a tap.
+     */
+    const TAP_SLOP_TOUCH = 40
+    const TAP_SLOP_PEN = 18
+    const TAP_SLOP_MOUSE = 24
+    const TAP_MAX_DRIFT_TOUCH = 72
+    const TAP_SCROLL_DOMINANCE = 1.2
+    function gestureTapSlop(pointerType) {
+      if (pointerType === 'touch') return TAP_SLOP_TOUCH
+      if (pointerType === 'pen') return TAP_SLOP_PEN
+      return TAP_SLOP_MOUSE
+    }
+
+    /**
+     * Touch drag intent for a finger that went down on a cell (多选 OFF). Pure helper so
+     * the tap/scroll boundary is unit-testable:
+     *  - 'scroll'  : clear vertical drag — |dy| > 40 px and |dy| ≥ 1.2·|dx| → manual page
+     *                scroll (the page tracks the finger 1:1 from pointerdown, catch-up in
+     *                the handler);
+     *  - 'abandon' : long sideways/diagonal drag (> 72 px) — never a tap, no scroll;
+     *  - 'pending' : anything else — still a candidate tap (a thick finger may roll 20–40 px
+     *                across a cell border; release still taps the pointerdown cell so the
+     *                高亮 switch/toggle lands on the filled cell the user aimed at).
+     */
+    function gestureTouchDragIntent(dx, dy) {
+      const ax = Math.abs(Number(dx) || 0)
+      const ay = Math.abs(Number(dy) || 0)
+      if (ay > TAP_SLOP_TOUCH && ay >= ax * TAP_SCROLL_DOMINANCE) return 'scroll'
+      if (Math.hypot(ax, ay) > TAP_MAX_DRIFT_TOUCH) return 'abandon'
+      return 'pending'
+    }
+
+    /**
+     * A release is a TAP when the gesture never scrolled (touch drag past the slop), never
+     * painted another cell (pen drag / multi drag), and never moved past the slop.
+     * A hold without drag is just a slow tap → select + filled-cell 高亮 switch.
+     */
+    function gestureReleaseIsTap(input) {
+      const info = input || {}
+      return !info.scrollMode && !info.moved && !info.dragged
     }
 
     function edgeKeyForCells(aIndex, bIndex) {

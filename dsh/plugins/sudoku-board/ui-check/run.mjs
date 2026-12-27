@@ -841,7 +841,10 @@ async function runEditFlow(cdp, { expected, editCell }) {
         feedback: txt('[data-sb-tag-feedback]'),
       };
 
-      // two-step 重做 restores the initial puzzle (first click only arms + explains)
+      // 重做 (2026-12-27 late) = ONE click: appends a 重启 node at the end of the timeline
+      // and restores 题目最初. No armed/confirm state: the label must stay 重做 and the
+      // board/timeline must already show the restart after a single click; the earlier
+      // steps stay in the timeline and the draft keeps the timeline (refresh survives).
       const resetBtn = f.querySelector('[data-sb-reset]');
       let resetLabel = null;
       let armedText = null;
@@ -849,18 +852,27 @@ async function runEditFlow(cdp, { expected, editCell }) {
       if (resetBtn) {
         resetLabel = resetBtn.textContent;
         resetBtn.click();
-        await sleep(70);
-        const armed = f.querySelector('[data-sb-reset]');
-        armedText = armed ? armed.textContent : null;
+        await sleep(160);
+        const after = f.querySelector('[data-sb-reset]');
+        armedText = after ? after.textContent : null;
         armedFeedback = txt('[data-sb-tag-feedback]');
-        if (armed) { armed.click(); await sleep(120); }
       }
       f = fig();
-      let draftCleared = false;
-      try { draftCleared = !Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:') === 0); } catch (e) { draftCleared = false; }
+      let draftKept = false;
+      let restartBlock = null;
+      let timelineBlocks = [];
+      try {
+        draftKept = Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:v1:') === 0);
+        const h = f.querySelector('[data-sb-history]');
+        timelineBlocks = h ? Array.from(h.querySelectorAll('[data-sb-history-block]')).map((e) => ({
+          label: e.getAttribute('data-sb-history-label'), kind: e.getAttribute('data-sb-history-kind'),
+          current: e.getAttribute('data-sb-history-current') === 'true',
+        })) : [];
+        restartBlock = timelineBlocks[timelineBlocks.length - 1] || null;
+      } catch (e) { draftKept = false; }
       const reset = {
         label: resetLabel,
-        armedText,
+        armedText, // label after the single click — must stay 重做 (no 再点一次重做)
         armedFeedback,
         feedback: txt('[data-sb-tag-feedback]'),
         tagValue: txt('[data-sb-tag-value]'),
@@ -868,7 +880,10 @@ async function runEditFlow(cdp, { expected, editCell }) {
         valuePresent: Boolean(f.querySelector('[data-sb-value="' + cell + '"]')),
         editedBadge: f.querySelectorAll('[data-sb-edited]').length,
         selectionCount: f.querySelectorAll('[data-sb-selection]').length,
-        draftCleared,
+        draftCleared: !draftKept,
+        draftKept,
+        restartBlock,
+        timelineBlocks,
       };
 
       // --- multi-select (desktop): Ctrl/Cmd+click toggle, Shift+click rectangle,
@@ -2918,7 +2933,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const errs = []
     classicAssert(errs, manualLinkInfo.links.length === 3, 'three links after weak + strong additions, got ' + JSON.stringify(manualLinkInfo.links))
     const weak = manualLinkInfo.links.find((l) => l.from === 'r2c1:4' && l.to === 'r2c2:4')
-    classicAssert(errs, weak && weak.kind === 'weak' && weak.dash && weak.stroke === '#c7771b' && weak.width === '2.3', 'explicit 弱链 r2c1:4–r2c2:4 is dashed orange (2.3), got ' + JSON.stringify(weak))
+    classicAssert(errs, weak && weak.kind === 'weak' && weak.dash && weak.stroke === '#a85a0f' && weak.width === '2.3', 'explicit 弱链 r2c1:4–r2c2:4 is dashed orange (2.3), got ' + JSON.stringify(weak))
     const strong = manualLinkInfo.links.find((l) => l.from === 'r3c1:7' && l.to === 'r3c2:7')
     classicAssert(errs, strong && strong.kind === 'strong' && !strong.dash && strong.stroke === '#0b4fbd' && strong.width === '3.2', 'explicit 强链 r3c1:7–r3c2:7 is solid blue thick, got ' + JSON.stringify(strong))
     classicAssert(errs, JSON.stringify(manualLinkInfo.pressed) === JSON.stringify(['linkkind:strong']) && manualLinkInfo.source === 'r3c2:7', '强链 button active, source ring on r3c2:7, got ' + JSON.stringify(manualLinkInfo))
@@ -3733,30 +3748,34 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('0'); await sleep2(140)
   const errsReset = []
 
-  // two-step 重做 restarts the puzzle: first click only arms + explains, second click
-  // restores the givens-only base, clears the timeline and disables the button.
+  // 重做 (2026-12-27 late) = ONE click: appends a 重启 node at the END of the current
+  // timeline and restores 题目最初; earlier steps stay (timeline visible, 重启 current);
+  // no two-step confirm / armed label; the draft keeps the timeline so refresh survives.
   const resetInfo = async () => evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure');
     const btn = fig.querySelector('[data-sb-reset]');
     const svg = fig.querySelector('svg[data-sb-svg]');
     const fb = fig.querySelector('[data-sb-tag-feedback]');
     const tv = fig.querySelector('[data-sb-tag-value]');
+    const bar = fig.querySelector('[data-sb-history]');
+    const blocks = bar ? [...bar.querySelectorAll('[data-sb-history-block]')] : [];
+    const last = blocks[blocks.length - 1];
     return {
       label: btn ? btn.textContent : null, disabled: btn ? btn.disabled : null, title: btn ? btn.title : '',
       feedback: fb ? fb.textContent : '', values: svg.querySelectorAll('text[data-sb-value]').length,
-      bar: Boolean(fig.querySelector('[data-sb-history]')), tag: tv ? tv.textContent : null,
+      bar: Boolean(bar), tag: tv ? tv.textContent : null,
+      blocks: blocks.map((b) => ({ label: b.getAttribute('data-sb-history-label'), kind: b.getAttribute('data-sb-history-kind'), current: b.getAttribute('data-sb-history-current') === 'true' })),
+      lastBlock: last ? { label: last.getAttribute('data-sb-history-label'), kind: last.getAttribute('data-sb-history-kind'), current: last.getAttribute('data-sb-history-current') === 'true' } : null,
+      steps: bar ? Number(bar.getAttribute('data-sb-history-steps')) : null,
+      draft: Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit') === 0),
     };
   })()`)
   const preReset = await resetInfo()
-  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /题目最初/.test(preReset.title) && preReset.bar === true, '重做 button present (label 重做, enabled, title says restore to 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
-  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click')
-  await sleep2(160)
-  const armedReset = await resetInfo()
-  classicAssert(errsReset, armedReset.label === '再点一次重做' && /再点一次「重做」确认/.test(armedReset.feedback) && armedReset.values === preReset.values && armedReset.tag === preReset.tag && armedReset.bar === true, 'first 重做 click only arms (再点一次重做 + confirmation feedback; board/timeline unchanged); got ' + JSON.stringify(armedReset))
-  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click')
-  await sleep2(200)
+  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /重启/.test(preReset.title) && /题目最初/.test(preReset.title) && preReset.bar === true && preReset.steps > 0, '重做 button present (label 重做, enabled, title explains the 重启 timeline node + 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
+  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
+  await sleep2(320)
   const postReset = await resetInfo()
-  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === false && postReset.values === 23 && /已重做：已恢复到题目最初盘面/.test(postReset.feedback), 'second 重做 click restores the initial puzzle (23 givens only), clears the timeline, disables 重做; got ' + JSON.stringify(postReset))
+  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === true && postReset.values === 23 && postReset.steps === preReset.steps + 1 && /已重做/.test(postReset.feedback) && /重启/.test(postReset.feedback) && !/再点一次/.test(postReset.feedback) && postReset.lastBlock && postReset.lastBlock.label === '重启' && postReset.lastBlock.kind === 'restart' && postReset.lastBlock.current === true && postReset.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0), 'single 重做 click immediately restores 题目最初 (23 givens) + appends the 重启 block at the timeline END (current, kind restart; earlier steps kept; label stays 重做; no 再点一次 confirm; draft keeps the timeline); got ' + JSON.stringify(postReset))
   st = await readState('figure')
   {
     const errs = []
@@ -3765,7 +3784,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && !st.values.some((v) => v[0] === 'r1c2'), 'user fill removed by reset')
     const cleared = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); return { links: fig.querySelectorAll('[data-sb-link]').length, colored: fig.querySelectorAll('[data-sb-cand-color]').length, selections: fig.querySelectorAll('[data-sb-selection]').length, r1c2: (fig.querySelector('[data-cell="r1c2"]') || {}).getAttribute ? fig.querySelector('[data-cell="r1c2"]').getAttribute('fill') : null } })()`)
     classicAssert(errs, cleared.links === 0 && cleared.colored === 0 && cleared.selections === 0, 'reset clears links, candidate colours and selection, got ' + JSON.stringify(cleared))
-    add('classic 重做: two-step 重做 restores 题目最初 givens-only base (fills/candidates/links/colours/selection/timeline cleared; first click only arms 再点一次重做 + explains; button disabled when clean)', errsReset.length === 0 && errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errsReset.concat(errs))
+    add('classic 重做: 单次点击 = 时间轴末尾追加「重启」并回题目最初（无二次确认/按钮文字始终 重做；前面的步骤保留、重启为当前块；填数/候选/链/候选色/选区清空；草稿保留时间轴；干净后按钮禁用）', errsReset.length === 0 && errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections; last block 重启', errsReset.concat(errs))
   }
 
   // ---- 无选格时 填数/候选 的 1–9 数字键（和数字按钮）触发/切换高亮 ----
@@ -4654,12 +4673,12 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, cleared && cleared.figureOverflow === 0 && cleared.bodyOverflow === 0 && cleared.optionsOverflow === 0 && cleared.svgW === initial.svgW && cleared.svgH === initial.svgH && Boolean(cleared.feedback), '清除 keeps board size, no overflow, feedback present, got ' + JSON.stringify(cleared && { svg: [initial.svgW, cleared.svgW, initial.svgH, cleared.svgH], ov: [cleared.optionsOverflow, cleared.figureOverflow, cleared.bodyOverflow] }))
     // 重做 (two-step) = 题目最初: classic → ONLY the 23 givens (no snapshot
     // values/candidates/candColors/links/ALS); edited=false, tag = bare givens tag.
-    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click arms it')
-    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click restarts the puzzle')
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
+    await sleep2(420)
     const afterReset0 = await probe()
     if (!afterReset0.toolbar || afterReset0.tabsCount !== 8) await clickCell('r4c8')
     const afterReset = await probe()
-    classicAssert(errs, afterReset && afterReset.group === 0 && afterReset.labels === 0 && afterReset.rcBadges === 0 && afterReset.target === 0 && afterReset.targetDigits === 0 && afterReset.ghosts === 0 && afterReset.strikes === 0 && afterReset.legend === false && afterReset.legendHidden === null && afterReset.legendGroups === 0 && afterReset.tabsCount === 8 && afterReset.tabs.includes('als') && afterReset.activeTab === 'als' && afterReset.edited === false && afterReset.tag === '@Mefr#f66219f4' && afterReset.candidates === 0 && afterReset.values === 23 && afterReset.givens === 23 && afterReset.r4c3 === '' && /已重做：已恢复到题目最初盘面/.test(afterReset.feedback || ''), '重做 after 清除 = 题目最初: bare 23 givens, 0 candidates/ALS/candColors/links, edited=false, tag @Mefr#f66219f4, ALS tab stays as builder; got ' + JSON.stringify(afterReset && { g: afterReset.group, rc: afterReset.rcBadges, tg: afterReset.target, gh: afterReset.ghosts, st: afterReset.strikes, tabs: afterReset.tabs, c: afterReset.candidates, v: afterReset.values, edited: afterReset.edited, tag: afterReset.tag, fb: afterReset.feedback, sel: afterReset.selected }))
+    classicAssert(errs, afterReset && afterReset.group === 0 && afterReset.labels === 0 && afterReset.rcBadges === 0 && afterReset.target === 0 && afterReset.targetDigits === 0 && afterReset.ghosts === 0 && afterReset.strikes === 0 && afterReset.legend === false && afterReset.legendHidden === null && afterReset.legendGroups === 0 && afterReset.tabsCount === 8 && afterReset.tabs.includes('als') && afterReset.activeTab === 'als' && afterReset.edited === false && afterReset.tag === '@Mefr#f66219f4' && afterReset.candidates === 0 && afterReset.values === 23 && afterReset.givens === 23 && afterReset.r4c3 === '' && /已重做/.test(afterReset.feedback || '') && /重启/.test(afterReset.feedback || ''), '重做 after 清除 = 题目最初: bare 23 givens, 0 candidates/ALS/candColors/links, edited=false, tag @Mefr#f66219f4, ALS tab stays as builder; got ' + JSON.stringify(afterReset && { g: afterReset.group, rc: afterReset.rcBadges, tg: afterReset.target, gh: afterReset.ghosts, st: afterReset.strikes, tabs: afterReset.tabs, c: afterReset.candidates, v: afterReset.values, edited: afterReset.edited, tag: afterReset.tag, fb: afterReset.feedback, sel: afterReset.selected }))
     add('classic ALS tool tab (760): 「ALS」与填数/双色并行的工具页签（经典盘常驻：有记号=显隐/清除，无记号=构建器）；隐藏/显示、A/B/C、X/Y/Z/目标逐层显隐（含图例同步变暗/收起）；「清除」只删 ALS 标注（不动候选色/链/双色/填数），经典盘清除后变构建器、已改亮；重做 = 题目最初（只剩 23 给定，清空快照候选/候选色/链/ALS）；A 快捷键；显隐只影响显示、不改盘/状态/编辑态', errs.length === 0, '8 tabs incl ALS; 9 options 隐藏+A/B/C+X/Y/Z+目标+清除; 隐藏 → 0 marks + compact line + 显示 pressed; A off → 12 cells/3 RC/6 Z (A chip dim); A+B+C off → only target+ghosts, X/Y/Z chips dim; X/Y/Z/目标 independent; 清除 → 0 marks/legend, classic stays 8 tabs as builder (6 options A 组/B 组/C 组/生成/清空/取消), candidates/values/cand boxes/links/tag unchanged, edited true; 重做 → bare 23 givens, 0 candidates/annotations, edited false, tag @Mefr#f66219f4', errs)
   }
 
@@ -5301,11 +5320,10 @@ async function runClassicChecks({ cdp, outDir }) {
     // 重做 (two-step) turns 自动1 off and restarts the puzzle at 题目最初: only the
     // 23 givens, 0 candidates (snapshot base values/candidates/ALS are discarded).
     await clickSel('[data-sb-reset]', 'figure')
-    await clickSel('[data-sb-reset]', 'figure')
-    await sleep2(320)
+    await sleep2(420)
     let reset0 = await probe()
     if (!reset0.auto) { await clickCell('r4c8'); await sleep2(180); reset0 = await probe() }
-    classicAssert(errs, reset0.auto && reset0.auto.state === 'false' && reset0.auto.pressed === 'false' && reset0.r1c4 === null && reset0.r1c4c === '' && reset0.r2c5 === null && reset0.r4c6 === null && reset0.values === 23 && reset0.edited === false && reset0.tag === '@Mefr#f66219f4' && /已重做：已恢复到题目最初盘面/.test(reset0.fb || ''), '重做 = 题目最初: 自动1 off, 23 givens only, 0 candidates (r1c4 candidates gone), edited false, bare tag @Mefr#f66219f4; got ' + JSON.stringify({ auto: reset0.auto, r1c4: [reset0.r1c4, reset0.r1c4c], v: reset0.values, edited: reset0.edited, tag: reset0.tag, fb: reset0.fb }))
+    classicAssert(errs, reset0.auto && reset0.auto.state === 'false' && reset0.auto.pressed === 'false' && reset0.r1c4 === null && reset0.r1c4c === '' && reset0.r2c5 === null && reset0.r4c6 === null && reset0.values === 23 && reset0.edited === false && reset0.tag === '@Mefr#f66219f4' && /已重做/.test(reset0.fb || '') && /重启/.test(reset0.fb || ''), '重做 = 题目最初: 自动1 off, 23 givens only, 0 candidates (r1c4 candidates gone), edited false, bare tag @Mefr#f66219f4; got ' + JSON.stringify({ auto: reset0.auto, r1c4: [reset0.r1c4, reset0.r1c4c], v: reset0.values, edited: reset0.edited, tag: reset0.tag, fb: reset0.fb }))
     add('classic 自动1: 双值旁「自动1」按钮(快捷键 N) — 单元格剩余候选恰 1 个就自动填入，连续推导；关掉不填；重做 = 题目最初（自动1 熄灭、只剩 23 给定/0 候选）；不动假设', errs.length === 0, 'toggle after 双值 before 多选 (N badge); off leaves single r1c4 [6]; N on → r1c4=6; remove cand 5 from r2c5 → auto r2c5=9 + cascade; N off leaves r4c6 [7]; N on → r4c6=7; reset → 23 givens, 0 candidates, off, @Mefr#f66219f4', errs)
   }
 
@@ -5866,14 +5884,20 @@ async function runClassicChecks({ cdp, outDir }) {
       key('Escape'); await sleep(120);
       down('r3c1', 510, 'touch'); await sleep(80); down('r3c2', 511, 'touch'); await sleep(680); out.twoFinger = st();
       up('r3c2', 511, 'touch'); await sleep(30); up('r3c1', 510, 'touch'); await sleep(40); click('r3c2'); await sleep(120); out.twoFingerAfter = st();
-      // 7) palm-sized touch (width/height 80) is ignored — no selection, release click dropped
-      down('r3c3', 520, 'touch', { width: 80, height: 80 }); await sleep(680); out.palm = st(); up('r3c3', 520, 'touch', { width: 80, height: 80 }); await sleep(40); click('r3c3'); await sleep(140); out.palmAfter = st();
+      // 7) REAL palm-sized touch (170×170 > 140px threshold) is ignored — no selection, release click dropped
+      down('r3c3', 520, 'touch', { width: 170, height: 170 }); await sleep(680); out.palm = st(); up('r3c3', 520, 'touch', { width: 170, height: 170 }); await sleep(40); click('r3c3'); await sleep(140); out.palmAfter = st();
+      // 7b) 2026-12-27 late: a fat-thumb contact (80×80, above the old 56px palm cutoff) is NOT a palm —
+      // tapping filled r4c4=2 selects + switches 高亮 to 2 (old code silently dropped it).
+      key('0'); await sleep(130);
+      down('r4c4', 521, 'touch', { width: 80, height: 80 }); await sleep(70); up('r4c4', 521, 'touch', { width: 80, height: 80 }); await sleep(40); click('r4c4'); await sleep(160); out.fatThumb = st();
+      key('0'); await sleep(130);
       // 8) 多选 ON + touch drag r3c1 → r3c2 → r3c4: paints 3 cells (r3c3 skipped), not a rectangle; 多选 stays ON
       const mb = fig().querySelector('[data-sb-multi-toggle]'); if (mb) mb.click(); await sleep(130);
       down('r3c1', 530, 'touch'); await sleep(40); move('r3c2', 530, 'touch'); await sleep(70); move('r3c4', 530, 'touch'); await sleep(70); out.multiDrag = st(); up('r3c4', 530, 'touch'); await sleep(40); click('r3c4'); await sleep(120); out.multiDragAfter = st();
       key('Escape'); await sleep(120);
-      // 9) one-shot 2-cell selection + fill 9: highlight switches 0→9 but the selection SURVIVES (only 多选 ON boxes clear)
-      down('r3c1', 540, 'touch'); await sleep(640); move('r3c2', 540, 'touch'); await sleep(70); up('r3c2', 540, 'touch'); await sleep(40); click('r3c2'); await sleep(120);
+      // 9) pen-drag 2-cell one-shot selection + fill 9: highlight switches 0→9 but the selection SURVIVES (only 多选 ON boxes clear)
+      key('Escape'); await sleep(100); key('0'); await sleep(110);
+      down('r3c1', 540, 'pen'); await sleep(40); move('r3c2', 540, 'pen'); await sleep(70); up('r3c2', 540, 'pen'); await sleep(40); click('r3c2'); await sleep(120);
       key('q'); await sleep(110); key('9'); await sleep(220); out.oneShotFill = st();
       // 10) Ctrl+click 4 cells (pure selection, 多选 OFF) + H+4 → selection is PRESERVED (Phase 0 rule)
       key('Escape'); await sleep(100);
@@ -5897,25 +5921,26 @@ async function runClassicChecks({ cdp, outDir }) {
     const r = res || {}
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b)
     classicAssert(errs, rendered && rendered.ok === true, 'phase0 touch: card rendered')
-    classicAssert(errs, r.lpFilled && eq(r.lpFilled.cells, ['r4c4']) && r.lpFilled.multiPressed === 'false' && r.lpFilled.selMulti === 'false' && r.lpFilled.hl === null && r.lpFilled.outline === 1 && r.lpFilled.peers === 20, 'phase0 touch: long-press filled r4c4 (高亮 0) → one-shot [r4c4], 多选 OFF, 高亮 stays 0 (old bug cleared the selection and lit 多选), outline+peer tint present; got ' + JSON.stringify(r.lpFilled) + ' timeline=' + JSON.stringify({ at250: r.lpFilled250, at490: r.lpFilled490, at550: r.lpFilled550, active: r.activeAt640, errs: r.errsAt640, events: (r.events || []).slice(0, 14) }))
+    classicAssert(errs, ['lpFilled250', 'lpFilled490', 'lpFilled550', 'lpFilled'].every((k) => r[k] && r[k].cells.length === 0 && r[k].hl === null && r[k].multiPressed === 'false'), 'phase0 touch: holding on filled r4c4 for 250/490/550/640ms selects nothing and keeps 高亮 0 (no 500ms long-press timer / one-shot paint / auto-多选 any more; selection only happens on release); got ' + JSON.stringify({ at250: r.lpFilled250, at490: r.lpFilled490, at550: r.lpFilled550, at640: r.lpFilled, active: r.activeAt640, errs: r.errsAt640, events: (r.events || []).slice(0, 14) }))
     classicAssert(errs, r.lpFilledAfter && eq(r.lpFilledAfter.cells, ['r4c4']) && r.lpFilledAfter.hl === 'highlight:2', 'phase0.1 touch: a long-press WITHOUT drag is a slow tap — on release the filled r4c4=2 switches 高亮 to 2, selection kept, trailing click suppressed (no double apply); got ' + JSON.stringify(r.lpFilledAfter))
-    classicAssert(errs, r.lpDrag && eq(r.lpDrag.cells, ['r3c1', 'r3c2', 'r3c3', 'r3c4']) && r.lpDrag.multiPressed === 'false' && r.lpDrag.selMulti === 'true' && r.lpDrag.hl === null && /已选 4 格/.test(r.lpDrag.text || ''), 'phase0 touch: long-press r3c1 + drag r3c2→r3c3→r3c4 paints the 4-cell PATH (not a rectangle), 多选 OFF, 高亮 stays 0; got ' + JSON.stringify(r.lpDrag))
-    classicAssert(errs, r.lpDragAfter && eq(r.lpDragAfter.cells, ['r3c1', 'r3c2', 'r3c3', 'r3c4']) && r.lpDragAfter.multiPressed === 'false', 'phase0 touch: drag release keeps the one-shot selection and suppresses the trailing click; got ' + JSON.stringify(r.lpDragAfter))
-    classicAssert(errs, r.afterPlainClick && eq(r.afterPlainClick.cells, ['r1c2']) && r.afterPlainClick.multiPressed === 'false' && r.afterPlainClick.selMulti === 'false', 'phase0 touch: a plain click ends the one-shot selection (single r1c2); got ' + JSON.stringify(r.afterPlainClick))
+    classicAssert(errs, r.lpDrag && r.lpDrag.cells.length === 0 && r.lpDrag.multiPressed === 'false' && r.lpDrag.hl === null, 'phase0.2 touch: a finger drag r3c1→r3c2→r3c3→r3c4 with 多选 OFF no longer paints a one-shot PATH — it is a scroll/abandon gesture (no selection, 高亮 stays 0); got ' + JSON.stringify(r.lpDrag))
+    classicAssert(errs, r.lpDragAfter && r.lpDragAfter.cells.length === 0 && r.lpDragAfter.hl === null && r.lpDragAfter.multiPressed === 'false', 'phase0.2 touch: drag release + trailing click add nothing (no selection, no 高亮 switch); got ' + JSON.stringify(r.lpDragAfter))
+    classicAssert(errs, r.afterPlainClick && eq(r.afterPlainClick.cells, ['r1c2']) && r.afterPlainClick.multiPressed === 'false' && r.afterPlainClick.selMulti === 'false', 'phase0 touch: a plain click selects a single cell (r1c2), 多选 OFF; got ' + JSON.stringify(r.afterPlainClick))
     classicAssert(errs, r.driftTap && eq(r.driftTap.cells, ['r4c4']) && r.driftTap.hl === 'highlight:2' && r.driftTap.multiPressed === 'false', 'phase0.1 touch: a finger tap with 9px drift on filled r4c4=2 still selects + switches 高亮 to 2 (tap slop 14px; before: treated as scroll → no highlight); got ' + JSON.stringify(r.driftTap))
     classicAssert(errs, r.penDown && eq(r.penDown.cells, ['r3c3']) && r.penDown.multiPressed === 'false' && r.penDown.hl === null && r.penDown.outline === 1, 'phase0 pen: pressing r3c3 selects IMMEDIATELY on pointerdown (before lift), one-shot, 高亮 unchanged; got ' + JSON.stringify(r.penDown))
     classicAssert(errs, r.penDrag && eq(r.penDrag.cells, ['r3c3', 'r3c4', 'r3c5']) && r.penDrag.multiPressed === 'false' && r.penDrag.selMulti === 'true' && r.penDrag.hl === null && /已选 3 格/.test(r.penDrag.text || ''), 'phase0 pen: dragging r3c3→r3c4→r3c5 paints a 3-cell one-shot path, 高亮 unchanged; got ' + JSON.stringify(r.penDrag))
     classicAssert(errs, r.penDragAfter && eq(r.penDragAfter.cells, ['r3c3', 'r3c4', 'r3c5']) && r.penDragAfter.hl === null && r.penDragAfter.multiPressed === 'false', 'phase0 pen: pen drag release keeps the selection, suppresses the click (no highlight switch); got ' + JSON.stringify(r.penDragAfter))
     classicAssert(errs, r.penTapDown && eq(r.penTapDown.cells, ['r4c4']) && r.penTapDown.hl === null && r.penTapFilled && eq(r.penTapFilled.cells, ['r4c4']) && r.penTapFilled.hl === 'highlight:2' && r.penTapFilled.multiPressed === 'false', 'phase0 pen: pen tap on filled r4c4 selects on press, then the tap click switches 高亮 to 2 (single selection kept); got down=' + JSON.stringify(r.penTapDown) + ' up=' + JSON.stringify(r.penTapFilled))
     classicAssert(errs, r.twoFinger && r.twoFinger.cells.length === 0 && r.twoFinger.multiPressed === 'false' && r.twoFingerAfter && r.twoFingerAfter.cells.length === 0 && r.twoFingerAfter.multiPressed === 'false', 'phase0 touch: two-finger hold must NOT trigger a long-press/selection/多选 (second finger cancels; trailing clicks dropped); got ' + JSON.stringify(r.twoFinger) + ' / ' + JSON.stringify(r.twoFingerAfter))
-    classicAssert(errs, r.palm && r.palm.cells.length === 0 && r.palm.multiPressed === 'false' && r.palmAfter && r.palmAfter.cells.length === 0 && r.palmAfter.multiPressed === 'false', 'phase0 touch: a palm-sized contact (80px) is ignored and its release click dropped; got ' + JSON.stringify(r.palm) + ' / ' + JSON.stringify(r.palmAfter))
+    classicAssert(errs, r.palm && r.palm.cells.length === 0 && r.palm.multiPressed === 'false' && r.palmAfter && r.palmAfter.cells.length === 0 && r.palmAfter.multiPressed === 'false', 'phase0.2 touch: a REAL palm-sized contact (170×170 > 140px threshold) is ignored and its release click dropped; got ' + JSON.stringify(r.palm) + ' / ' + JSON.stringify(r.palmAfter))
+    classicAssert(errs, r.fatThumb && eq(r.fatThumb.cells, ['r4c4']) && r.fatThumb.hl === 'highlight:2' && r.fatThumb.multiPressed === 'false', 'phase0.2 touch: a fat-thumb contact (80×80, above the old 56px palm cutoff) is NOT ignored — tapping filled r4c4=2 selects + switches 高亮 2; got ' + JSON.stringify(r.fatThumb))
     classicAssert(errs, r.multiDrag && eq(r.multiDrag.cells, ['r3c1', 'r3c2', 'r3c4']) && r.multiDrag.multiPressed === 'true' && r.multiDrag.multiAttr === 'true' && /已选 3 格/.test(r.multiDrag.text || ''), 'phase0 touch: 多选 ON + drag r3c1→r3c2→r3c4 paints 3 cells (r3c3 skipped; not a rectangle), 多选 stays ON; got ' + JSON.stringify(r.multiDrag))
     classicAssert(errs, r.multiDragAfter && eq(r.multiDragAfter.cells, ['r3c1', 'r3c2', 'r3c4']) && r.multiDragAfter.multiPressed === 'true', 'phase0 touch: 多选 ON drag suppresses the trailing click (selection stays 3, 多选 stays ON); got ' + JSON.stringify(r.multiDragAfter))
-    classicAssert(errs, r.oneShotFill && r.oneShotFill.r3c1 === '9' && r.oneShotFill.r3c2 === '9' && eq(r.oneShotFill.cells, ['r3c1', 'r3c2']) && r.oneShotFill.multiPressed === 'false' && JSON.stringify(r.oneShotFill.hlVals) === JSON.stringify(['r3c1', 'r3c2']), 'phase0 touch: filling 9 on a 2-cell one-shot selection switches 高亮 0→9 (both 9s highlighted) and KEEPS the selection (only 多选 ON boxes clear on highlight switch); got ' + JSON.stringify(r.oneShotFill))
+    classicAssert(errs, r.oneShotFill && r.oneShotFill.r3c1 === '9' && r.oneShotFill.r3c2 === '9' && eq(r.oneShotFill.cells, ['r3c1', 'r3c2']) && r.oneShotFill.multiPressed === 'false' && r.oneShotFill.hlVals.includes('r3c1') && r.oneShotFill.hlVals.includes('r3c2') && r.oneShotFill.hlOpt === 'digit:9', 'phase0 touch: filling 9 on a pen-dragged 2-cell one-shot selection switches 高亮 0→9 (both 9s highlighted) and KEEPS the selection (only 多选 ON boxes clear on highlight switch); got ' + JSON.stringify(r.oneShotFill))
     classicAssert(errs, r.ctrl4 && eq(r.ctrl4.cells, ['r1c1', 'r1c2', 'r1c3', 'r5c5']) && r.ctrl4.multiPressed === 'false' && r.ctrlHl && eq(r.ctrlHl.cells, ['r1c1', 'r1c2', 'r1c3', 'r5c5']) && r.ctrlHl.hl === 'highlight:4' && r.ctrlHl.multiPressed === 'false', 'phase0 touch: Ctrl pure selection (4 cells, 多选 OFF) is PRESERVED across H+4 highlight switch; got ' + JSON.stringify(r.ctrl4) + ' / ' + JSON.stringify(r.ctrlHl))
     classicAssert(errs, r.shiftRect && eq(r.shiftRect.cells, ['r3c1', 'r3c2', 'r3c3']) && r.shiftRect.multiPressed === 'false' && r.shiftRect.selMulti === 'true' && /已选 3 格/.test(r.shiftRect.text || ''), 'phase0 touch: Shift+click rectangle r3c1→r3c3 remains a desktop pure-selection shortcut (多选 stays OFF); got ' + JSON.stringify(r.shiftRect))
     classicAssert(errs, r.givenDigit && eq(r.givenDigit.cells, ['r4c4']) && r.givenDigit.hlOpt === 'digit:6' && r.givenDigit.r4c4 === '2' && r.givenDigit.multiPressed === 'false', 'phase0.1: 填数 mode with a locked given selected (r4c4=2) → digit 6 falls back to 高亮 6 (pressed digit:6; no fill, given stays 2; before: all 1–9 disabled no-ops); got ' + JSON.stringify(r.givenDigit))
-    add('phase0 触控/笔手势: 长按已填格按下/拖动期间=一次性选中（多选 OFF；未拖动松手=慢轻点→高亮切到该数字，尾随 click 抑制；旧 bug 已修）；长按拖动/笔按下拖动=逐格加选路径（非矩形，不切高亮）；笔按下即选；笔点已填格仍切高亮；+9px 手指漂移轻点仍算轻点（14px 容差）并切高亮；填数页只选给定格时数字键回退为高亮；双指按住不触发长按；手掌大接触忽略且释放 click 被丢弃；多选 ON 拖动逐格加选；一次性选区填数后保留（高亮切换只清多选 ON 框）；Ctrl 纯选择跨 H+4 保留；Shift+点击矩形保留', errs.length === 0, 'lp filled down [r4c4] 多选 OFF 高亮 0 → release slow-tap → highlight 2; lp drag 4-cell path (highlight stays 0); click→single; +9px drift tap r4c4 → highlight 2; pen down immediate + drag 3-cell path; pen tap filled→highlight 2; two-finger hold→none; palm 80px→none; 多选 ON drag 3 cells; one-shot 2-cell fill 9 keeps selection; Ctrl 4 cells + H+4 keeps 4; Shift+click rect 3 cells; given r4c4 + digit 6 → highlight 6, r4c4 stays 2', errs)
+    add('phase0 触控/笔手势 (2026-12-27 late 更新): 触屏按住已填格 250/490/550/640ms 期间不选中/不多选/不高亮（无长按计时器/一次性涂抹；松手=慢轻点→高亮切到该数字）；手指拖动（多选 OFF）不再是涂抹路径（滚动/放弃，不选中）；笔按下即选 + 笔拖逐格加选（2 格）不切高亮；笔点已填格切高亮；+9px 手指漂移轻点仍算轻点并切高亮；80×80 胖手指接触不再被当手掌（仍选中+切高亮）；170×170 真手掌忽略；双指按住不选中/不多选；多选 ON 拖动逐格加选（3 格）；笔拖 2 格选区填 9 后高亮 0→9 且选区保留；填数页只选给定格时数字键回退为高亮；Ctrl 纯选择跨 H+4 保留；Shift+点击矩形保留', errs.length === 0, 'hold 250–640ms: no selection/多选/高亮; release slow-tap → r4c4 + 高亮 2; finger drag = no paint; pen drag = one-shot path; fat thumb 80×80 taps, palm 170×170 ignored; 多选 ON drag paints 3 (r3c3 skipped); pen 2-cell selection + fill 9 keeps selection; Ctrl/Shift pure selection kept; given r4c4 + digit 6 → highlight 6, r4c4 stays 2', errs)
   }
 
   // ---- 重做 = 题目最初 on a snapshot-base classic card: base carries user values/
@@ -5933,12 +5958,16 @@ async function runClassicChecks({ cdp, outDir }) {
       const fig = document.querySelector('.chat figure'); const svg = fig.querySelector('svg[data-sb-svg]');
       const btn = fig.querySelector('[data-sb-reset]'); const fb = fig.querySelector('[data-sb-tag-feedback]'); const tv = fig.querySelector('[data-sb-tag-value]');
       const val = (cell) => { const el = svg.querySelector('text[data-sb-value="' + cell + '"]'); return el ? el.textContent : null };
+      const hist = fig.querySelector('[data-sb-history]');
       return {
         tag: tv ? tv.textContent : null, values: svg.querySelectorAll('text[data-sb-value]').length,
         r1c2: val('r1c2'), r3c1: val('r3c1'), r1c1: val('r1c1'),
         cands: [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => e.getAttribute('data-sb-candidate')).sort(),
         candBoxes: svg.querySelectorAll('[data-sb-cand-box]').length, candGreen: [...svg.querySelectorAll('[data-sb-cand-box]')].filter((e) => e.getAttribute('data-sb-cand-box-color') === 'green').length,
-        edited: Boolean(fig.querySelector('[data-sb-edited]')), bar: Boolean(fig.querySelector('[data-sb-history]')),
+        edited: Boolean(fig.querySelector('[data-sb-edited]')), bar: Boolean(hist),
+        steps: hist ? Number(hist.getAttribute('data-sb-history-steps')) : 0,
+        blocks: hist ? [...hist.querySelectorAll('[data-sb-history-block]')].map((e) => ({ label: e.getAttribute('data-sb-history-label'), kind: e.getAttribute('data-sb-history-kind'), current: e.getAttribute('data-sb-history-current') === 'true' })) : [],
+        draft: Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit') === 0),
         reset: btn ? { label: btn.textContent, disabled: btn.disabled, title: btn.title } : null, fb: fb ? fb.textContent : '',
         figureOverflow: Math.max(0, fig.scrollWidth - fig.clientWidth), bodyOverflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
       };
@@ -5952,29 +5981,26 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(260)
     await clickCell('r4c1'); await sleep2(160)
     const base = await probe()
-    classicAssert(errs, rendered && rendered.ok && base.tag === '@MfRestart#1e89f7dc' && base.values === 5 && base.r1c2 === '2' && base.r3c1 === '4' && base.cands.length === 3 && base.candGreen === 1 && base.edited === false && base.reset && base.reset.label === '重做' && base.reset.disabled === false && /题目最初/.test(base.reset.title) && base.bar === false, 'snapshot-base card starts at 5 values (3 givens + 2 source fills) + 3 candidates + 1 candColor; 重做 enabled despite edited=false (base != 题目最初); got ' + JSON.stringify(base))
-    // first click arms only; second click strips the snapshot to bare givens.
-    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click')
-    await sleep2(160)
-    const armed = await probe()
-    classicAssert(errs, armed.reset && armed.reset.label === '再点一次重做' && armed.values === 5 && armed.tag === base.tag && /再点一次「重做」确认/.test(armed.fb), 'first click only arms (board/tag unchanged); got ' + JSON.stringify(armed))
-    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click')
-    await sleep2(240)
+    classicAssert(errs, rendered && rendered.ok && base.tag === '@MfRestart#1e89f7dc' && base.values === 5 && base.r1c2 === '2' && base.r3c1 === '4' && base.cands.length === 3 && base.candGreen === 1 && base.edited === false && base.reset && base.reset.label === '重做' && base.reset.disabled === false && /题目最初/.test(base.reset.title) && base.bar === false && base.steps === 0, 'snapshot-base card starts at 5 values (3 givens + 2 source fills) + 3 candidates + 1 candColor; 重做 enabled despite edited=false (base != 题目最初); got ' + JSON.stringify(base))
+    // 重做 (2026-12-27 late): ONE click strips the snapshot to bare givens AND appends a 重启
+    // node at the timeline end (开始 → 重启; 重启 current); no armed/confirm state.
+    classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
+    await sleep2(440)
     const restarted = await openToolbar()
-    classicAssert(errs, restarted.values === 3 && restarted.r1c1 === '5' && restarted.r1c2 === null && restarted.r3c1 === null && restarted.cands.length === 0 && restarted.candBoxes === 0 && restarted.candGreen === 0 && restarted.tag === '@MfRestart#3e69ce72' && restarted.edited === false && restarted.reset && restarted.reset.label === '重做' && restarted.reset.disabled === true && restarted.bar === false && /已重做：已恢复到题目最初盘面/.test(restarted.fb) && restarted.figureOverflow === 0 && restarted.bodyOverflow === 0, '重做 on snapshot base = 题目最初: only 3 givens, 0 candidates/candColors, tag @MfRestart#3e69ce72 (not base 1e89f7dc), edited=false, 重做 disabled, timeline hidden; got ' + JSON.stringify(restarted))
+    classicAssert(errs, restarted.values === 3 && restarted.r1c1 === '5' && restarted.r1c2 === null && restarted.r3c1 === null && restarted.cands.length === 0 && restarted.candBoxes === 0 && restarted.candGreen === 0 && restarted.tag === '@MfRestart#3e69ce72' && restarted.edited === false && restarted.reset && restarted.reset.label === '重做' && restarted.reset.disabled === true && restarted.bar === true && restarted.steps === 1 && restarted.blocks.length === 2 && restarted.blocks[0].label === '开始' && restarted.blocks[1].label === '重启' && restarted.blocks[1].kind === 'restart' && restarted.blocks[1].current === true && restarted.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0) && /已重做/.test(restarted.fb) && /重启/.test(restarted.fb) && restarted.figureOverflow === 0 && restarted.bodyOverflow === 0, 'single 重做 click on snapshot base = 题目最初: only 3 givens, 0 candidates/candColors, tag @MfRestart#3e69ce72 (not base 1e89f7dc), edited=false, 重做 disabled; timeline 开始→重启 (重启 current, steps=1); draft keeps the timeline; got ' + JSON.stringify(restarted))
     // refresh (keepStorage): the clean 题目最初 state persists instead of reverting to the snapshot base.
     await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
     await sleep2(300)
     const reloaded = await openToolbar()
-    classicAssert(errs, reloaded.values === 3 && reloaded.r1c2 === null && reloaded.r3c1 === null && reloaded.cands.length === 0 && reloaded.tag === '@MfRestart#3e69ce72' && reloaded.edited === false && reloaded.reset && reloaded.reset.disabled === true, 'refresh after 重做 keeps 题目最初 (3 givens, 0 candidates, @MfRestart#3e69ce72, disabled 重做); got ' + JSON.stringify(reloaded))
+    classicAssert(errs, reloaded.values === 3 && reloaded.r1c2 === null && reloaded.r3c1 === null && reloaded.cands.length === 0 && reloaded.tag === '@MfRestart#3e69ce72' && reloaded.edited === false && reloaded.reset && reloaded.reset.disabled === true && reloaded.bar === true && reloaded.steps === 1 && reloaded.blocks.length === 2 && reloaded.blocks[1].label === '重启' && reloaded.blocks[1].current === true && reloaded.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0), 'refresh after 重做 keeps 题目最初 + timeline 开始→重启 (重启 current, 3 givens, 0 candidates, @MfRestart#3e69ce72, disabled 重做; draft kept); got ' + JSON.stringify(reloaded))
     // edit after restart: history starts from 题目最初; fill → edited/tag/reset enabled; undo → back to 题目最初 & disabled.
     await clickCell('r1c2'); await pressKey('q'); await pressKey('2'); await sleep2(280)
     const filled = await probe()
-    classicAssert(errs, filled.values === 4 && filled.r1c2 === '2' && filled.tag !== '@MfRestart#3e69ce72' && filled.tag !== base.tag && filled.edited === true && filled.reset && filled.reset.disabled === false && filled.bar === true, 'edit after 重做: fill r1c2=2 → 4 values, new tag, edited, 重做 re-enabled, timeline appears; got ' + JSON.stringify(filled))
+    classicAssert(errs, filled.values === 4 && filled.r1c2 === '2' && filled.tag !== '@MfRestart#3e69ce72' && filled.tag !== base.tag && filled.edited === true && filled.reset && filled.reset.disabled === false && filled.bar === true && filled.steps === 2 && filled.blocks.length === 3 && filled.blocks[1].label === '重启' && filled.blocks[2].label === '填 r1c2=2' && filled.blocks[2].current === true, 'edit after 重做: fill r1c2=2 → 4 values, new tag, edited, 重做 re-enabled, timeline 开始→重启→填 r1c2=2; got ' + JSON.stringify(filled))
     await pressKey('z'); await sleep2(280)
     const undone = await openToolbar()
-    classicAssert(errs, undone.values === 3 && undone.r1c2 === null && undone.tag === '@MfRestart#3e69ce72' && undone.edited === false && undone.reset && undone.reset.disabled === true && undone.bar === true, 'undo after restart edit returns to 题目最初 (3 givens, @MfRestart#3e69ce72, edited false, 重做 disabled); got ' + JSON.stringify(undone))
-    add('classic 重做 = 题目最初（快照底卡）: 当卡片底座本身带用户填数/候选/候选色（如 sidebar 从最新快照载入）时，重做不是回到快照底座，而是清空到只剩固定给定（经典盘）；重做前即使 edited=false 也可用；两步确认；清空候选/候选色/时间轴；已改灭、重做禁用、tag 变回纯给定；刷新后保持题目最初（草稿记住该状态而非快照底座）；之后编辑/撤销从题目最初起算', errs.length === 0, 'base @MfRestart#1e89f7dc 5 values + 3 candidates + 1 green box; first click arms only; second → 3 givens/0 candidates/0 boxes/@MfRestart#3e69ce72/edited false/重做 disabled; keepStorage refresh keeps it; fill r1c2=2 → edited+重做 enabled; Z → back to 3 givens @MfRestart#3e69ce72 & disabled', errs)
+    classicAssert(errs, undone.values === 3 && undone.r1c2 === null && undone.tag === '@MfRestart#3e69ce72' && undone.edited === false && undone.reset && undone.reset.disabled === true && undone.bar === true && undone.steps === 3 && undone.blocks.length === 3 && undone.blocks[0].label === '重启' && undone.blocks[1].label === '填 r1c2=2' && undone.blocks[2].label === '撤销：填 r1c2=2' && undone.blocks[2].kind === 'undo' && undone.blocks[2].current === true, 'undo after restart edit returns to 题目最初 / 重启 (3 givens, @MfRestart#3e69ce72, edited false, 重做 disabled; timeline 开始→重启→填→撤销：填 r1c2=2); got ' + JSON.stringify(undone))
+    add('classic 重做 = 题目最初（快照底卡，单次点击 + 时间轴「重启」）: 当卡片底座本身带用户填数/候选/候选色（如 sidebar 从最新快照载入）时，重做不是回到快照底座，而是清空到只剩固定给定（经典盘）；重做前即使 edited=false 也可用；点一次立即生效（无两步确认）并在时间轴末尾追加「重启」节点（开始→重启，旧步骤保留、草稿保留时间轴）；清空候选/候选色；已改灭、重做禁用、tag 变回纯给定；刷新后保持题目最初 + 时间轴（草稿记住该状态而非快照底座）；之后编辑/撤销从「重启」起算（填→撤销：填 回到重启）', errs.length === 0, 'base @MfRestart#1e89f7dc 5 values + 3 candidates + 1 green box; single click → 3 givens/0 candidates/0 boxes/@MfRestart#3e69ce72/edited false/重做 disabled + timeline 开始→重启 (重启 current, draft kept); keepStorage refresh keeps 题目最初+时间轴; fill r1c2=2 → 开始→重启→填 edited+重做 enabled; Z → 撤销：填 r1c2=2 回到重启 (3 givens @MfRestart#3e69ce72 & disabled)', errs)
   }
 
   // ---- 链 tool 撤销: explicit 撤销 button in the 强链/弱链 row + numeric key 6.
