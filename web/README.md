@@ -119,7 +119,27 @@
 - **P2 导出/状态弹层在短视口（320×568 / 844×390）首屏无操作按钮**：`@media (max-height:720px)` 下 `.modal-export` 改 flex 列：头/元信息/说明/操作区固定，文本域内部滚动（操作区固定可见）。
 - **P2 320 顶栏 48px 按钮塞 4 字**：导出记录/导出状态接入既有 `.btn-full/.btn-short` 机制 → ≤599px 显示「记录 / 状态」（随机/导入本来就短标签）→ 320 四键 48×44 文字不溢出。
 - **未改 / 待产品确认**：① 2+ 纯选区（Shift/Ctrl，多选 OFF）在高亮切换后**保留**——代码注释称有意，`docs/touch-stylus-interaction.md:115` 与任务口径写应清空，三处口径冲突，待产品定夺（本次未改行为）。② 导入 `81 位 + XYZ` 宽松忽略多余字符、80 位才报错（低优先，已在报告记录）。③ 手机横屏/900×800 两栏中右工具卡变窄，快捷按钮仍可点；极端窄横屏（<640 宽）退化为单列滚动。
-- **回归**：新增工具闭环第 19 条 `qa`（19 checks，真实鼠标/键盘/触摸 + CDP 视口/`Fetch` mock）→ 本地 **19/19 loops / 212 checks / 0 failed**；部署 CI 同跑；**线上**（合并 `227dd751` → Deploy run `51978851809` success，gh-pages `ddb91a21`）：线上 `--only qa` **19/19 checks**、`--only update` 13/13 通过（`artifacts/tool-loop/live-qa-report.json`）；证据 `artifacts/qa-fixes/qa-fixes-1.png`（布局与弹层 Before/After 8 组）、`qa-fixes-2.png`（交互与反馈 Before/After 5 组）+ `after/` 原图；报告 `artifacts/product-test/qa-report.md`。
+- **回归**：新增工具闭环第 19 条 `qa`（19 checks，真实鼠标/键盘/触摸 + CDP 视口/`Fetch` mock）→ 本地 **19/19 loops / 212 checks / 0 failed**（当时；高亮修复后 20/307）；部署 CI 同跑；**线上**（合并 `227dd751` → Deploy run `51978851809` success，gh-pages `ddb91a21`）：线上 `--only qa` **19/19 checks**、`--only update` 13/13 通过（`artifacts/tool-loop/live-qa-report.json`）；证据 `artifacts/qa-fixes/qa-fixes-1.png`（布局与弹层 Before/After 8 组）、`qa-fixes-2.png`（交互与反馈 Before/After 5 组）+ `after/` 原图；报告 `artifacts/product-test/qa-report.md`。
+
+## 高亮切换交互修复 + 例行监测（2026-12-27 白天）
+
+用户 01:37 UTC：「模拟真实的鼠标操作，然后切换高亮啊这些操作，主要是切换高亮。我经常要点很多很多下才能换回去，比如说在其他工具，尤其是候选数啊、链啊、还有什么呢？还有那个双色啊，这些工具下，我点那种已经填好的格子呢？或者说点空没有候选数的区域，我其实是想切换高亮，但是你这边就没有闭环的检。」+ 01:37:48：「点很多下这种，就是在你第一个issue做完之后，就很奇怪，好像做的还是不对，引入了更多的bug呀，给人这种感觉」。→ 真实鼠标探针矩阵复现（旧构建）：**旧行为**下点已填格只 `setHighlightDigit(digit)` 不 toggle（再点同格永远保持）；链/双色/候选色点空无候选格只是选中空格 + 高亮仍卡住（链还给「不是点格子空白」）；ALS 构建器点已填格只报错、高亮完全不动；这些工具里也没有高亮数字按钮/pressed 态 → 想取消/换回只能切到高亮页签点清除，或反复点格，**没有一条闭环断言覆盖**。
+
+**新规则（统一「点已填格 = 点对应高亮数字按钮」）**
+- **任意工具**下普通点已填格（非 Ctrl/Cmd/Shift、非拖动）：数字不同 → 高亮切到它；**数字与当前高亮相同 → 取消高亮（toggle off）**（与高亮页签数字按钮一致；`'xy'` 视为不同 → 切到该数字）。点已填格仍选中该格；取消高亮时保留该格选区（不丢选区，继续填数/候选/删除都不受影响）。非高亮工具给绿色反馈：开 → `已高亮数字 N（再点该格取消；点空白区也可取消）`（字符工具带后半句；单元格工具只到「再点该格取消」）；关 → `已取消高亮（再点该格可重新高亮）`；高亮页签靠 pressed 态（无文字，保持原样）。
+- **字符工具（链 / 双色 / 候选色）**：只消费候选数字与已填格；**点空无候选格 / 有候选格的非数字空白处（corner 等）/ 棋盘空白边距**（棋盘约 12px 边距；`[data-sb-board]` 空白点击）当高亮激活时 = **取消高亮 + 清空选区** + 反馈 `已取消高亮（点已填格可再切回；点候选数字继续本工具）`；高亮关闭时维持旧行为（选中格；链仍提示请点候选数字）。**候选数字点击** = 本工具动作（链起点 / 双色起点 / 候选色上色）且**不误切高亮**（高亮保持）；`多选 ON` / Ctrl / Shift 的纯选择点空不清高亮。`ALS 构建器`里：点已填格 = 高亮 toggle + 提示「已填/给定格不能加入组（只点空格）；已高亮数字 N / 已取消高亮」（**不加组**）；点空格仍是加入当前 ALS 组（高亮保持）。
+- **单元格工具（高亮 / 填数 / 候选 / 着色 / 混沌边界）**：选空格仍**保持高亮（sticky，不回归）**；仅已填格 toggle / 高亮按钮 / 清除·0 / 填数 / 自动高亮改高亮；`Escape` 仍只清选区/多选；`0`/清除清高亮+选区。边界（chaos）同「非高亮工具」反馈（web 页仅经典 9×9，边界由 DSH ui-check 覆盖）。
+- **多选 ON**：同高亮数字的已填格点击 = **纯勾选/取消勾选**（不清高亮、不取消多选框；旧行为保持）；点另一数字的已填格 = 高亮切换 → 按既有「高亮切换取消多选框」清空选区（多选按钮仍 ON）。
+- **纯修饰键**：`Ctrl/Cmd+点击`、`Shift+点击`（矩形）永不改高亮、不动多选按钮（保持既有规则，`autoHlSigRef` 抑制）。
+- **不变**：高亮仍 view-only（不改 `stateId`/values/candidates/标注/历史）；填数→高亮该数字；填数/候选页未选格或只选给定格时 1–9 仍回退高亮（键盘与按钮一致）；快捷键 H/L/K/T/A/B/N/X；`0`/清除；Esc 语义；刷新不持久。
+- **实现**：`client.js` `selectCell`（`clickedEntry` 分支：`turningOff = !wasMulti && highlightDigitRef.current === d`，写入 `autoHlSigRef` 防 autoHl effect 反悔；字符工具空区清高亮+清选区）；`handleBoardBlankClick`（挂到卡片/置顶棋盘 `[data-sb-board]` `onClick`，忽略 `[data-cell]` / `[data-sb-candidate-hit]`）；ALS 构建器分支（已填格 toggle + 反馈）；`showFeedback` 文案。
+
+**例行化监测（这次一并补上「很多这种交互」的闭环）**
+- 工具闭环新增第 20 条 **`hlsw`（95 checks，真实鼠标，约 46s）**：8 个工具 × [已填格开/关/重开/切 5/切回 4 · 空无候选格（字符工具取消+清选区 / 单元格工具 sticky / ALS 加组且高亮保持）· 棋盘空白边距（字符工具取消）· 整轮 stateId 不变/无历史/given 未动]；Nx25+全标 3 字符工具 × [有候选格空白处取消高亮 · 候选数字动作生效且高亮保持 · stateId 不变]；多选 ON 同数字/异数字；Ctrl/Shift 纯选择；填数给定格键盘 3 开/关。行为变更前旧构建会红：再点已填格（高亮仍 4）、空区（高亮仍 4）、ALS 已填格（高亮 0）。
+- **每次部署 CI** 仍跑全量 `npm run check:tools`（现 20/20 loops / 307 checks）；`--only` 支持逗号列表；新增 `npm run check:hl`。
+- **每日线上监测**：`.github/workflows/live-monitor.yml`（`schedule` 每日 22:00 UTC = 06:00 CST + `workflow_dispatch`）对已发布 GitHub Pages 跑 `--only hlsw,qa,update`，`LOOP_BOARD_TIMEOUT=45000`，失败即红，报告上传 artifact `live-monitor-report`。
+- **回归**：本地 `npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 307 checks / 0 failed**（约 3.6 分钟）；`--only hlsw` → 95/95；线上：__LIVE_HL__。
+- **Before/After 证据**（`artifacts/highlight-switch/`）：`highlight-switch-before-after.png`（5 组：A 链·双击已填格；B 链·高亮后点空无候选格；C ALS 构建器·点已填格；D 双色·双击已填格；E 双色·高亮后点空；Before = 修复前构建 `9c47b00-dirty` 与线上旧版同逻辑，After = 本 PR 构建 `605697c72ee5-dirty`；真实 CDP 鼠标 1280×900）+ `before/` `after/` 5+5 原图。PR #__PR_HL__。
 
 ## App 图标（2026-12-26；**当前 = v5「蓝白九宫 / Paper Grid」**，晚 23:42 回到 App 自己的蓝白纸墨风格；主屏 / 网页左上角 / favicon / DSH 统一）
 
@@ -220,14 +240,15 @@
 
 ## 工具操作「闭环检测」（tool-loop-check，2026-12-26 晚）
 
-用户 22:21：「就是操作呢，各种工具操作你尽量做一些闭环的检测。」→ 新增 `web/scripts/tool-loop-check.mjs`：**真实页面 + 真实鼠标/键盘事件**驱动每个工具，按「操作 → 界面可见结果 → 导出状态 JSON → 导出记录 JSON → 撤销 → 回看/前进 → 刷新 → 重做 → 导出/导入」整圈验证；每圈都从 `localStorage.clear()` + 重新加载开始，**不 mock 任何状态**。
+用户 22:21：「就是操作呢，各种工具操作你尽量做一些闭环的检测。」→ 新增 `web/scripts/tool-loop-check.mjs`（**2026-12-27 白天：第 20 条 `hlsw` 高亮切换交互矩阵 95 checks；共 20 条 / 307 checks**；`--only` 支持逗号列表 `--only hlsw,qa,update`；新增 `npm run check:hl`；`.github/workflows/live-monitor.yml` 每日 06:00 CST + 手动对线上跑 `hlsw,qa,update` 三条闭环，每次部署 CI 仍跑全量 20/20）：**真实页面 + 真实鼠标/键盘事件**驱动每个工具，按「操作 → 界面可见结果 → 导出状态 JSON → 导出记录 JSON → 撤销 → 回看/前进 → 刷新 → 重做 → 导出/导入」整圈验证；每圈都从 `localStorage.clear()` + 重新加载开始，**不 mock 任何状态**。
 
 **运行**（零 npm 依赖；Node ≥ 22 自带 WebSocket/fetch；自动找 Chrome / Playwright `chrome-headless-shell`，或 `CHROME_PATH=` 指定）：
 
 ```bash
 cd web && npm run build && npm run check:tools            # 本地：起临时静态服务 + headless Chrome
 node scripts/tool-loop-check.mjs --url https://penglingwei.github.io/sudoku-board-dsh/   # 对线上页跑同一套
-node scripts/tool-loop-check.mjs --only fill              # 只跑名字含 fill 的闭环
+node scripts/tool-loop-check.mjs --only fill              # 只跑名字含 fill 的闭环（多个用逗号：--only hlsw,qa,update）
+node scripts/tool-loop-check.mjs --only hlsw              # 高亮切换矩阵单跑（= npm run check:hl）
 node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报告（--out 落盘）
 ```
 
@@ -254,9 +275,10 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 16 | `linkgroup` 链分组（超X链） | 10 | 某单元某数字恰 3 候选格 → 分组 ON 点 2 格成草稿（非起点）→ 再点「分组」提交为分组起点 → 点第 3 格：组↔单强链（导出分组端点 `{cells:[a,b],digit}` ↔ `{cell:c,digit}`）、标签含「组」、stateId 不变 → 链撤销删除并记 `撤销：链 强 …组…` → 重建+刷新：分组链持久 |
 | 17 | `picker` 选关/随机/做过 | 6 | 打开 30 题卡片 → 选 Nx26 加载 → 填一格 → 卡片 `data-attempted`/做过/已填数 → 「做过」筛选只剩 Nx26 → 随机一题（排除当前）→ 刷新：当前题 + Nx26 做过进度持久 |
 | 19 | `qa` 产品实测回归（2026-12-27 QA 修复） | 19 | 视口切换 CDP `Emulation`：844×390 / 667×375 横屏棋盘 ≥250/240px 且左棋盘右工具两栏、无横向溢出；375×667 短竖屏满宽棋盘 ≥330；320×568 四键短标签（随机/记录/状态/导入）不溢出且 44px；390×844 更新条单行高 ≤72、top ≥ 快捷行 bottom、稍后/立即刷新 44px、可关闭；填数选给定格 + 键盘 3 → 高亮切 3（按钮按下 + 盘面 2 高亮格）且不改盘面/时间轴；选空格后备注「盘面仍高亮数字 3」；导出状态文本框可编辑 + 改首句后「复制给助手」剪贴板为改后文本且含原状态正文；说明弹窗：header/main inert + 焦点入弹窗 + 知道了在 1280×900 内 + 真实 Tab 焦点仍在弹窗 + 点背后导入按钮不会开隐藏导入弹窗 + Esc 只关弹窗并保留多选选区；500 个 `1` 导入错误只列前 8 条 + 还有 N 条 + 载入按钮在视口内；回看后新操作：旧「保留为灰色」提示被「已丢弃后面的 1 个后续节点」替换、future=0 |
+| 20 | `hlsw` 高亮切换交互矩阵（2026-12-27，真实鼠标） | 95 | 8 个工具（highlight / digit / candidate / color / link / two / candcolor / als 构建器）逐一：点已填格 r1c4(4) → 高亮 4（值节点全在 4 上、不改盘面/时间轴）→ **再点同一格 → 取消高亮**（非 highlight 有「已取消高亮」反馈；als 构建器提示不能加入组且组数 0）→ 第三次 → 重新高亮 4 → 点另一已填格 r3c3(5) → 切到 5 → 点 r1c4 → 切回 4；点空无候选格 r2c1：链/双色/候选色 → 取消高亮 + 清选区 + 反馈「取消高亮」，再点棋盘空白边距 → 同样取消；highlight/digit/candidate/color 与 als → 保持高亮 4（sticky；als 把空格加入 A 组且高亮保持）；整轮后 stateId 不变 / 无历史节点 / 24 given 未动。有候选数时（Nx25+全标）：链/双色/候选色点有候选格的非数字空白处（corner）→ 取消高亮清选区；点候选数字 → 工具动作生效（link 起点环 / two 起点+网络 / candcolor 候选色）且高亮仍为 4、stateId 不变。多选 ON：同高亮数字的已填格点击仍算勾选（选区含 r1c4、高亮保持 4）；点另一数字（5）→ 高亮切 5、按「切高亮取消多选」清空选区（多选仍 ON）。Ctrl+click / Shift+click 纯选择不改高亮（多选 OFF、选区含 r3c3 等）。填数 + 给定格选中：键盘 3 → 高亮 3；再按 3 → 取消且不填给定；stateId 不变
 | 18 | `update` 版本检测/刷新通知 | 13 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
 
-**本地实测**（2026-12-27 凌晨，`web/dist` 构建后）：**19/19 loops，212 checks，0 failed**（约 3 分钟）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`。**线上**（2026-12-27 01:0x，合并 `227dd751` → Deploy run `51978851809` success，CI 内全量 `check:tools` 19/19 / 212 checks 通过，gh-pages `ddb91a21`；证据提交 `37dc5bd` 再发布 → run `51980752422` success、gh-pages `c57f7808`，线上 version/meta=`37dc5bd49012`，同内容）：线上 `--only qa` **19/19 checks**、`--only update` **13/13 checks** 通过（`artifacts/tool-loop/live-qa-report.json` / `live-qa-run.log`、`live-update-report.json` / `live-update-run.log`；线上全量 `--url` 本次因网络较慢未重跑——PR #23 时线上全量 17/17；本地/CI 全量通过）。
+**本地实测**（2026-12-27 白天，`web/dist` 构建后）：**20/20 loops，307 checks，0 failed**（约 3.6 分钟，`hlsw` 单跑 95 checks / 46s）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`（`hlsw` 单跑 `artifacts/tool-loop/hlsw-report.json` / `hlsw-run.log`）。**线上**：__LIVE_HL__（此前 2026-12-27 01:0x 合并 `227dd751`，线上 `--only qa` 19/19、`--only update` 13/13 通过，记录见 `live-qa-report.json` / `live-update-report.json`；线上全量 `--url` 因网络慢未重跑——PR #23 时线上全量 17/17，本地/CI 全量通过）。
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。

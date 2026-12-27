@@ -1,0 +1,41 @@
+name: Live UI monitor (highlight / QA / update notice)
+
+# 例行化线上监测：每天定时（以及手动）用真实 Chrome + 真实鼠标/键盘/触摸跑
+# 高亮切换矩阵（hlsw）、产品实测回归（qa）与版本检测/刷新通知（update）三条
+# 闭环，对已发布的 GitHub Pages 实测；失败即红，报告作为 artifact 保存。
+# 另：每次 web 部署仍会在 deploy-web.yml 里跑全量 20 条闭环（check:tools）。
+on:
+  schedule:
+    - cron: '0 22 * * *' # 06:00 Asia/Shanghai（UTC 22:00 前一天）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Live highlight / QA / update closed-loop checks
+        env:
+          LOOP_BOARD_TIMEOUT: '45000'
+        run: |
+          set -euo pipefail
+          node web/scripts/tool-loop-check.mjs \
+            --url https://penglingwei.github.io/sudoku-board-dsh/ \
+            --only hlsw,qa,update \
+            --json --out live-monitor-report.json
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-monitor-report
+          path: live-monitor-report.json
+          if-no-files-found: ignore
