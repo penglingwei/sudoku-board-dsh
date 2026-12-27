@@ -1,12 +1,13 @@
 /**
  * 版本检测 / 刷新通知 纯函数单测：node test/update-notice.test.mjs
  * 覆盖：normalizeVersion / shouldNotifyUpdate（同版、新版、已忽略、更新版本、dev/空）/ URL 构造 /
- * reload 地址 / dismissed 读写 / fetchRemoteVersion（成功、非 2xx、网络异常、坏 JSON、超时、无 fetch）。
+ * reload 地址 / dismissed 读写 / fetchRemoteVersion（成功、非 2xx、网络异常、坏 JSON、超时、无 fetch）/
+ * 续七：updateNoticeText(idle/loading/slow) 文案 + readReloading/writeReloading 跨文档标记。
  */
 import assert from 'node:assert/strict'
 import {
-  UPDATE_DISMISS_KEY, normalizeVersion, shouldNotifyUpdate, buildVersionUrl, reloadUrlForVersion,
-  readDismissed, writeDismissed, fetchRemoteVersion,
+  UPDATE_DISMISS_KEY, UPDATE_RELOADING_KEY, UPDATE_SLOW_MS, UPDATE_DONE_MS, normalizeVersion, shouldNotifyUpdate, buildVersionUrl, reloadUrlForVersion,
+  readDismissed, writeDismissed, fetchRemoteVersion, updateNoticeText, readReloading, writeReloading,
 } from '../src/update-notice.js'
 
 assert.equal(normalizeVersion('  abc123  '), 'abc123')
@@ -76,4 +77,37 @@ assert.equal(await fetchRemoteVersion({ url: 'https://x.test/', fetchImpl: async
   try { globalThis.fetch = undefined; assert.equal(await fetchRemoteVersion({ url: 'https://x.test/' }), '') } finally { globalThis.fetch = prev }
 }
 
-console.log('PASS: update-notice.test — normalize/shouldNotify/urls/dismissed/fetch (ok/non-2xx/error/bad-json/empty/timeout/no-fetch)')
+
+// ---- 续七 (2026-12-27 晚): 「立即刷新」加载态文案 + reloading 跨文档标记 ----
+assert.equal(UPDATE_SLOW_MS, 6000, 'slow hint after 6s')
+assert.equal(UPDATE_DONE_MS, 2800, 'done confirmation auto-hide')
+{
+  const idle = updateNoticeText('')
+  assert.equal(idle.phase, 'idle'); assert.equal(idle.pill, 'NEW'); assert.equal(idle.heading, '新版本已就绪')
+  assert.equal(idle.button, '立即刷新'); assert.equal(idle.busy, false); assert.equal(idle.showDismiss, true); assert.equal(idle.progress, false)
+  assert.equal(updateNoticeText(undefined).phase, 'idle')
+  const loading = updateNoticeText('loading')
+  assert.equal(loading.phase, 'loading'); assert.equal(loading.pill, '更新中'); assert.equal(loading.heading, '正在加载新版本…')
+  assert.equal(loading.button, '正在加载新版本…'); assert.equal(loading.busy, true); assert.equal(loading.showDismiss, false); assert.equal(loading.progress, true)
+  assert.ok(/马上就好/.test(loading.sub) && /做题进度会自动保留/.test(loading.sub))
+  const slow = updateNoticeText('slow')
+  assert.equal(slow.phase, 'slow'); assert.equal(slow.busy, true); assert.equal(slow.progress, true); assert.equal(slow.showDismiss, false)
+  assert.ok(/网络有点慢/.test(slow.sub) && /仍在加载最新版本/.test(slow.sub))
+  assert.ok(/正在加载新版本/.test(slow.button))
+}
+{
+  const rs = memStorage()
+  assert.equal(UPDATE_RELOADING_KEY, 'sudoku-board-web:update-reloading:v1')
+  assert.equal(readReloading(rs), '')
+  assert.equal(writeReloading(rs, 'newsha999'), true)
+  assert.equal(rs.getItem(UPDATE_RELOADING_KEY), 'newsha999')
+  assert.equal(readReloading(rs), 'newsha999')
+  assert.equal(writeReloading(rs, ''), true)
+  assert.equal(readReloading(rs), '')
+  assert.equal(readReloading(null), '')
+  assert.equal(writeReloading(null, 'x'), false)
+  assert.equal(readReloading({ getItem() { throw new Error('denied') } }), '')
+  assert.equal(writeReloading({ setItem() { throw new Error('denied') } }, 'x'), false)
+}
+
+console.log('PASS: update-notice.test — normalize/shouldNotify/urls/dismissed/fetch (ok/non-2xx/error/bad-json/empty/timeout/no-fetch) + 续七 updateNoticeText/readReloading/writeReloading')

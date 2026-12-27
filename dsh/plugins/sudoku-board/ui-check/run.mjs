@@ -2802,10 +2802,13 @@ async function runClassicChecks({ cdp, outDir }) {
     const errs = []
     classicAssert(errs, hlInfo.activeTab === 'highlight' && hlInfo.pressed === 'true' && hlInfo.options === 11, 'H + 4 switches to 高亮 4 with 11 options (9 digits + XY + 清除; 双值格 boxes live in 候选色 K), got ' + JSON.stringify(hlInfo))
     classicAssert(errs, JSON.stringify(hlInfo.values) === JSON.stringify(['r1c2', 'r3c5', 'r4c9', 'r7c3']), '高亮 4 tints the 4 placed 4s (r1c2 user fill + 3 givens), got ' + JSON.stringify(hlInfo.values))
-    classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify(['r2c1']), '高亮 4 tints the r2c1 candidate cell, got ' + JSON.stringify(hlInfo.candidates))
+    // 续八 (2026-12-27 晚): candidate cells (incl. 双值 white-box cells) no longer get a pale
+    // highlight cell fill (so empty cells stay 2-state: unselected white / selected blue); the
+    // highlighted candidate r2c1:4 keeps the accent glyph (asserted below).
+    classicAssert(errs, JSON.stringify(hlInfo.candidates) === JSON.stringify([]), '高亮 4 no longer tints the r2c1 candidate cell (续八: candidate cells stay white/selected-blue only), got ' + JSON.stringify(hlInfo.candidates))
     classicAssert(errs, hlInfo.rings === 4 && JSON.stringify(hlInfo.digits) === JSON.stringify(['4']), '4 value rings, all highlight nodes carry digit 4, got rings=' + hlInfo.rings + ' digits=' + JSON.stringify(hlInfo.digits))
     classicAssert(errs, String(hlInfo.candFill || '').toLowerCase() === '#0b4fbd', 'highlighted candidate r2c1:4 uses the accent colour, got ' + JSON.stringify(hlInfo.candFill))
-    add('classic 高亮: H + 4 highlights 3 givens + user fill + 1 candidate (accent), 4 rings', errs.length === 0, 'values 4/candidates 1/rings 4; candidate accent; pressed highlight:4; 11 options incl. XY', errs)
+    add('classic 高亮: H + 4 highlights 3 givens + user fill (4 value tints+rings) + candidate r2c1:4 accent (no cell tint — 续八), 4 rings', errs.length === 0, 'values 4/candidates 0 tint nodes/rings 4; candidate accent; pressed highlight:4; 11 options incl. XY', errs)
   }
   await pressKey('0')
   await sleep2(160)
