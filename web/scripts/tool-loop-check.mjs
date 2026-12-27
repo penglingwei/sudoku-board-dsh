@@ -739,6 +739,78 @@ loop('candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷
   check('refresh: stateId identical', afterReload.stateId === beforeReload.stateId, JSON.stringify({ a: beforeReload.stateId, b: afterReload.stateId }))
 })
 
+
+loop('candhl 删高亮候选后蓝底退场：单格/多选/清空/只删删掉高亮数字候选→该格自动取消选中（无蓝底）；删非高亮数字或高亮关闭时选区保留；撤销恢复候选与高亮底', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(760)
+  await p.cell('r3c8'); await sleep(220) // 已填 7 → 高亮 7（并选中 r3c8）
+  let d = await p.dom()
+  check('setup: 高亮 7 已开、候选格有高亮底（r1c1/r1c3 含 7）', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':7')) && d.hl.candidates.includes('r1c1:7') && d.hl.candidates.includes('r1c3:7'), JSON.stringify({ v: d.hl.values, c: d.hl.candidates.length }))
+
+  // (1) 单格：选中含高亮 7 的 r1c1 {6,7,9}，先删非高亮 6（选区保留），再删高亮 7（自动取消选中）
+  await p.cell('r1c1'); await sleep(220)
+  d = await p.dom()
+  check('选中含 7 的 r1c1：选区 [r1c1]、r1c1:7 在高亮底中', d.selection.join() === 'r1c1' && d.hl.candidates.includes('r1c1:7') && d.candidates.includes('r1c1:7'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r1c1:')) }))
+  await p.key('6'); await sleep(240)
+  d = await p.dom()
+  check('删非高亮 6：r1c1 仍含高亮 7 → 保持选中、7 高亮底仍在', d.selection.join() === 'r1c1' && !d.candidates.includes('r1c1:6') && d.candidates.includes('r1c1:7') && d.hl.candidates.includes('r1c1:7'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r1c1:')) }))
+  await p.key('7'); await sleep(240)
+  d = await p.dom(); let ex = (await p.exportState()).state
+  check('删高亮 7：r1c1 的 7 消失 → 自动取消选中（无选区/无高亮底），其它 7 格仍高亮', !d.candidates.includes('r1c1:7') && !(ex.candidates.r1c1 || []).includes(7) && d.selection.length === 0 && !d.hl.candidates.includes('r1c1:7') && d.hl.candidates.includes('r1c3:7'), JSON.stringify({ sel: d.selection, cands: ex.candidates.r1c1, hlR1c1: d.hl.candidates.includes('r1c1:7') }))
+  check('r1c1 回到普通格（无选区外框/选区蓝底）', d.selectionOutlines === 0 && d.selection.length === 0, JSON.stringify({ sel: d.selection, outlines: d.selectionOutlines }))
+
+  // (2) 只删路径：r2c1 {4,6,7} 选中后点 7 选项删 7 → 自动取消选中
+  await p.cell('r2c1'); await sleep(220)
+  await p.opt('candidate:7'); await sleep(280)
+  d = await p.dom(); ex = (await p.exportState()).state
+  check('只删/点 7 按钮删 r2c1:7：r2c1 的 7 消失 → 自动取消选中、高亮底退场', !(ex.candidates.r2c1 || []).includes(7) && d.selection.length === 0 && !d.hl.candidates.includes('r2c1:7') && d.hl.candidates.includes('r1c3:7'), JSON.stringify({ sel: d.selection, cands: ex.candidates.r2c1 }))
+
+  // (3) 多选批删：选中 r1c3,r1c5（都含 7）→ 按 7 → 两格都取消选中、多选按钮仍 ON
+  await p.quick('multi'); await sleep(180)
+  await p.cell('r1c3'); await p.cell('r1c5'); await sleep(240)
+  d = await p.dom()
+  check('多选选中 r1c3,r1c5（都含 7）', d.selection.slice().sort().join() === 'r1c3,r1c5' && d.multi === true, JSON.stringify({ sel: d.selection, multi: d.multi }))
+  await p.key('7'); await sleep(260)
+  d = await p.dom(); ex = (await p.exportState()).state
+  check('多选删 7：r1c3/r1c5 的 7 都消失、选区清空、多选按钮仍 ON；其它 7 格仍高亮', !(ex.candidates.r1c3 || []).includes(7) && !(ex.candidates.r1c5 || []).includes(7) && d.selection.length === 0 && d.multi === true && !d.hl.candidates.includes('r1c3:7') && !d.hl.candidates.includes('r1c5:7') && d.hl.candidates.includes('r2c4:7'), JSON.stringify({ sel: d.selection, multi: d.multi, r1c3: ex.candidates.r1c3, r1c5: ex.candidates.r1c5 }))
+  await p.escape(); await sleep(200)
+  d = await p.dom()
+  check('Escape 后多选 OFF、高亮 7 保留', d.multi === false && d.selection.length === 0 && d.hl.candidates.includes('r2c4:7'), JSON.stringify({ multi: d.multi, hl: d.hl.candidates.length }))
+
+  // (4) 清空：选中含 7 的 r7c3 → 清空 → 7 消失 → 自动取消选中
+  await p.cell('r7c3'); await sleep(220)
+  d = await p.dom()
+  check('清空前：r7c3 选中且含 7', d.selection.join() === 'r7c3' && d.candidates.includes('r7c3:7'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r7c3:')) }))
+  await p.opt('candidate:clear'); await sleep(300)
+  d = await p.dom()
+  check('清空含高亮 7 的 r7c3：候选清空 → 自动取消选中、高亮底退场', d.selection.length === 0 && !d.candidates.some((x) => x.startsWith('r7c3:')) && !d.hl.candidates.includes('r7c3'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r7c3:')) }))
+
+  // (5) 只删 ON：选中 r7c5（含 7）按 7 → 删 7 且自动取消选中；撤销恢复 7（高亮底恢复、选区保持空）
+  await p.opt('candidate:deleteOnly'); await sleep(180)
+  await p.cell('r7c5'); await sleep(220)
+  d = await p.dom()
+  check('只删 ON：选中 r7c5（含 7）', d.selection.join() === 'r7c5' && d.candidates.includes('r7c5:7'), JSON.stringify({ sel: d.selection }))
+  await p.key('7'); await sleep(280)
+  d = await p.dom()
+  check('只删 ON 删 r7c5:7：候选消失 → 自动取消选中', d.selection.length === 0 && !d.candidates.includes('r7c5:7') && !d.hl.candidates.includes('r7c5'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r7c5:')) }))
+  await p.opt('candidate:deleteOnly'); await sleep(150)
+  await p.quick('undo'); await sleep(320)
+  d = await p.dom()
+  check('撤销恢复 r7c5:7：候选 7 与高亮底回来、选区保持空（恢复的是普通未选高亮格）', d.candidates.includes('r7c5:7') && d.hl.candidates.includes('r7c5:7') && d.selection.length === 0, JSON.stringify({ cand: d.candidates.includes('r7c5:7'), hl: d.hl.candidates.includes('r7c5'), sel: d.selection }))
+
+  // (6) 高亮关闭时删 7：无高亮可失 → 选区保留
+  await p.tab('highlight'); await p.opt('highlight:clear'); await sleep(220); await p.tab('candidate'); await sleep(180)
+  d = await p.dom()
+  check('高亮已清除（无候选高亮底）', d.hl.candidates.length === 0 && d.hl.values.length === 0, JSON.stringify({ c: d.hl.candidates.length, v: d.hl.values.length }))
+  await p.cell('r8c3'); await sleep(220) // r8c3 {7,8}
+  d = await p.dom()
+  check('高亮关闭后选中 r8c3（含候选 7）', d.selection.join() === 'r8c3' && d.candidates.includes('r8c3:7'), JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r8c3:')) }))
+  await p.key('7'); await sleep(280)
+  d = await p.dom()
+  check('高亮关闭时删 7：候选 7 删除但选区保留 [r8c3]（无高亮可失）', !d.candidates.includes('r8c3:7') && d.selection.join() === 'r8c3', JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r8c3:')) }))
+  await p.escape(); await sleep(150)
+})
+
 loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭', async (p, { check }) => {
   await p.fresh()
   const easy = '530070000\n600195000\n098000060\n800060003\n400803001\n700020006\n060000280\n000419005\n000080079'
@@ -782,6 +854,62 @@ loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发�
   const autoResetBlocks = resetDom.history.blocks
   const autoResetLast = autoResetBlocks[autoResetBlocks.length - 1] || {}
   check('重做: auto1 off, fills back to 30 givens, 「重启」追加到时间轴末尾, draft kept / progress cleared', resetDom.auto1 === false && Object.keys(resetEx.values).length === 30 && autoResetLast.label === '重启' && autoResetLast.kind === 'restart' && autoResetLast.current === true && resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit:v1:')) && Object.keys(resetDom.progress).length === 0, JSON.stringify({ auto1: resetDom.auto1, values: Object.keys(resetEx.values).length, last: autoResetLast, draft: resetDom.draftKeys.length, progress: Object.keys(resetDom.progress) }))
+})
+
+
+loop('a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候选/开自动1 引发的自动填入不把高亮跳成填入的数字；撤销后仍保留原高亮；显式填数/点已填格仍照常切换', async (p, { check }) => {
+  const hlDigits = (d) => [...new Set(d.hl.values.concat(d.hl.candidates).map((x) => x.split(':')[1]))].sort().join(',')
+  const hlAll7 = (d) => d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':7')) && d.hl.candidates.every((x) => x.endsWith(':7'))
+  const candMap = (d) => { const m = {}; for (const k of d.candidates) { const [c, g] = k.split(':'); (m[c] = m[c] || []).push(Number(g)) } return m }
+  // (A) 删候选引发自动1：高亮 7 → 选中 2 候选格 {a,b}（不含 7）→ 删 a → 自动填 b；高亮必须仍是 7
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  await p.cell('r3c8'); await sleep(220) // 点已填 7 → 高亮 7
+  let d = await p.dom()
+  check('setup: 高亮 7 已开', d.hl.values.every((x) => x.endsWith(':7')) && d.hl.candidates.every((x) => x.endsWith(':7')) && d.hl.candidates.includes('r1c1:7'), JSON.stringify({ v: d.hl.values, c: d.hl.candidates.length }))
+  await p.quick('auto1'); await sleep(650) // 自动1 ON（先填掉单候选格；不影响高亮 7）
+  d = await p.dom()
+  let cm = candMap(d)
+  const two = Object.entries(cm).find(([c, ds]) => ds.length === 2 && !ds.includes(7))
+  if (!two) throw new Error('no 2-candidate cell without 7 found after auto1')
+  const [cell2, ds2] = two
+  const [delD, fillD] = ds2
+  await p.cell(cell2); await sleep(240)
+  await p.key(String(delD)); await sleep(420) // 删 delD → 只剩 fillD → 自动1 填入 fillD
+  d = await p.dom()
+  check('A 删候选 ' + delD + ' 引发自动1 填 ' + fillD + '：格已填 ' + fillD + '，高亮仍为 7（不跳成 ' + fillD + '）', d.values[cell2] === fillD && hlAll7(d) && hlDigits(d) === '7', JSON.stringify({ cell: cell2, value: d.values[cell2], hlDigits: hlDigits(d) }))
+  check('A 自动1 后原选区保留、合并节点标签含自动1', d.selection.join() === cell2 && (await p.dom()).history.blocks.some((b) => /自动1/.test(b.label)), JSON.stringify({ sel: d.selection, blocks: d.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(420)
+  d = await p.dom()
+  const ex = (await p.exportState()).state
+  check('A 撤销：候选恢复 {a,b}、高亮仍为 7（不被清成 0）、选区保留', JSON.stringify((ex.candidates[cell2] || []).slice().sort()) === JSON.stringify(ds2.slice().sort()) && hlAll7(d) && hlDigits(d) === '7' && d.selection.join() === cell2, JSON.stringify({ c: ex.candidates[cell2], hlDigits: hlDigits(d), sel: d.selection }))
+
+  // (B) 开自动1（N）整批填：选中 1 候选格（≠7）后开自动1 → 填入该格，高亮仍为 7；撤销后仍 7
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  await p.cell('r3c8'); await sleep(220)
+  d = await p.dom(); cm = candMap(d)
+  const one = Object.entries(cm).find(([c, ds]) => ds.length === 1 && ds[0] !== 7)
+  if (!one) throw new Error('no 1-candidate cell without 7 found before auto1')
+  const [cell1, ds1] = one; const fill1 = ds1[0]
+  await p.cell(cell1); await sleep(240)
+  await p.quick('auto1'); await sleep(750)
+  d = await p.dom()
+  check('B 选中 1 候选格 ' + cell1 + ' 后开自动1 填 ' + fill1 + '：高亮仍为 7', d.values[cell1] === fill1 && hlAll7(d) && hlDigits(d) === '7', JSON.stringify({ cell: cell1, value: d.values[cell1], hlDigits: hlDigits(d) }))
+  await p.quick('undo'); await sleep(420)
+  d = await p.dom()
+  check('B 撤销自动1：格回候选 ' + fill1 + '、高亮仍为 7、选区保留', !d.values[cell1] && d.candidates.includes(cell1 + ':' + fill1) && hlAll7(d) && d.selection.join() === cell1, JSON.stringify({ value: d.values[cell1], hlDigits: hlDigits(d), sel: d.selection }))
+
+  // (C) 显式动作仍照常切高亮：填数 5 → 高亮 5；点已填 7 → 高亮 7
+  await p.fresh()
+  await p.tab('digit')
+  await p.cell('r1c1'); await sleep(200)
+  await p.key('5'); await sleep(300)
+  d = await p.dom()
+  check('C 显式填数 5 → 高亮切到 5（原行为不变）', d.values.r1c1 === 5 && [...new Set(d.hl.values.map((x) => x.split(':')[1]))].join() === '5' && d.hl.values.includes('r1c1:5'), JSON.stringify({ v: d.values.r1c1, hl: d.hl.values }))
+  await p.cell('r3c8'); await sleep(260)
+  d = await p.dom()
+  check('C 点已填 7 → 高亮切到 7（原行为不变）', [...new Set(d.hl.values.map((x) => x.split(':')[1]))].join() === '7' && d.hl.values.every((x) => x.endsWith(':7')) && d.hl.values.length >= 3, JSON.stringify({ hl: d.hl.values }))
 })
 
 loop('color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新', async (p, { check }) => {
@@ -1876,6 +2004,60 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   await p.fresh()
 })
 
+
+
+loop('quick2 快捷行两态：撤销/双值/自动1/多选/重做同一中性底；选中=同底+蓝字（无浅蓝底），未选=同底+深字；hover 不改底色；宽/窄两布局', async (p, { check }) => {
+  await p.fresh()
+  const park = async () => { await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 640, y: 20, button: 'none' }); await sleep(340) }
+  const hover = async (sel) => {
+    const r = await p.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+    if (!r) throw new Error('hover missing ' + sel)
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y, button: 'none' }); await sleep(340)
+  }
+  const qs = () => p.eval(`(() => {
+    const names = [['[data-sb-undo]', 'undo'], ['[data-sb-bilocal-toggle]', 'bilocal'], ['[data-sb-autosingle-toggle]', 'auto1'], ['[data-sb-multi-toggle]', 'multi'], ['[data-sb-reset]', 'reset']];
+    const out = {};
+    for (const [sel, name] of names) { const e = document.querySelector(sel); if (!e) { out[name] = null; continue; } const c = getComputedStyle(e); out[name] = { pressed: e.getAttribute('aria-pressed'), disabled: !!e.disabled, hover: e.matches(':hover'), bg: c.backgroundColor, color: c.color, border: c.borderColor, fw: c.fontWeight } }
+    return out;
+  })()`)
+  const INK = 'rgb(27, 35, 48)', ACCENT = 'rgb(27, 70, 181)'
+  const names = ['undo', 'bilocal', 'auto1', 'multi', 'reset']
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(760)
+  await park()
+  let s = await qs()
+  const bg0 = s.undo.bg
+  check('初始：5 个快捷按钮同一中性底色；未选文字都是深色（撤销/双值/自动1/多选/重做）', names.every((k) => s[k].bg === bg0) && names.every((k) => s[k].color === INK), JSON.stringify({ bg0, colors: Object.fromEntries(names.map((k) => [k, s[k].color])) }))
+  check('初始：没有任何浅蓝选中底（#edf2ff / #1a2a45 / #0b4fbd 均不出现；5 个底色一致）', !Object.values(s).some((v) => ['rgb(237, 242, 255)', 'rgb(26, 42, 69)', 'rgb(11, 79, 189)'].includes(v.bg)), JSON.stringify(names.map((k) => s[k].bg)))
+  await p.quick('bilocal'); await p.quick('multi'); await sleep(220); await park()
+  s = await qs()
+  check('选中双值+多选（静止）：底色与未选完全相同、文字变蓝（选中=同底色+蓝字，无浅蓝底）', s.bilocal.pressed === 'true' && s.multi.pressed === 'true' && s.bilocal.bg === bg0 && s.multi.bg === bg0 && s.bilocal.color === ACCENT && s.multi.color === ACCENT && s.auto1.color === INK && s.undo.color === INK && s.reset.color === INK, JSON.stringify({ bg0, b: s.bilocal, m: s.multi }))
+  check('选中/未选两种状态：5 个按钮底色相同，只有选中项文字为蓝（合计 2 种状态）', names.every((k) => s[k].bg === bg0) && names.filter((k) => s[k].color === ACCENT).sort().join() === 'bilocal,multi' && names.filter((k) => s[k].color === INK).length === 3, JSON.stringify(Object.fromEntries(names.map((k) => [k, s[k].color]))))
+  await hover('[data-sb-multi-toggle]')
+  const hm = await qs()
+  check('hover 选中的多选：底色/文字与静止选中态完全一致（hover 只加深描边；不再变回另一种底色——没有第三态）', hm.multi.hover === true && hm.multi.bg === bg0 && hm.multi.color === ACCENT && hm.multi.border !== s.multi.border, JSON.stringify({ h: hm.multi, r: s.multi }))
+  await hover('[data-sb-bilocal-toggle]')
+  const hb = await qs()
+  check('hover 选中的双值：底色不变、文字仍蓝', hb.bilocal.hover === true && hb.bilocal.bg === bg0 && hb.bilocal.color === ACCENT, JSON.stringify(hb.bilocal))
+  await hover('[data-sb-undo]')
+  const hu = await qs()
+  check('hover 未选的撤销：底色不变、文字仍深色（hover 只加深描边）', hu.undo.hover === true && hu.undo.bg === bg0 && hu.undo.color === INK && hu.undo.border !== s.undo.border, JSON.stringify({ h: hu.undo, r: s.undo }))
+  await hover('[data-sb-reset]')
+  const hr = await qs()
+  check('hover 重做：底色不变、文字仍深色', hr.reset.hover === true && hr.reset.bg === bg0 && hr.reset.color === INK, JSON.stringify(hr.reset))
+  await park(); await p.quick('bilocal'); await park()
+  s = await qs()
+  check('关掉双值后：底色不变、文字回到深色；多选仍蓝字', s.bilocal.pressed === 'false' && s.bilocal.bg === bg0 && s.bilocal.color === INK && s.multi.color === ACCENT, JSON.stringify({ b: s.bilocal, m: s.multi }))
+
+  // 窄屏（Pad/手机 ≤959）：中性底跟随面板（白），仍只有文字颜色两种状态
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }); await sleep(700); await park()
+  const ns = await qs()
+  const nbg = ns.undo.bg
+  check('窄屏 390：5 个快捷按钮同一底色（白），选中/未选只差文字颜色（多选蓝字/其余深色）', nbg === 'rgb(255, 255, 255)' && names.every((k) => ns[k].bg === nbg) && ns.multi.pressed === 'true' && ns.multi.color === ACCENT && names.filter((k) => k !== 'multi').every((k) => ns[k].color === INK), JSON.stringify(ns))
+  await hover('[data-sb-multi-toggle]')
+  const nhm = await qs()
+  check('窄屏 hover 选中的多选：底色仍白、文字仍蓝（无第三态）', nhm.multi.hover === true && nhm.multi.bg === nbg && nhm.multi.color === ACCENT, JSON.stringify(nhm.multi))
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(450)
+})
 
 loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点', async (p, { check }) => {
   const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']

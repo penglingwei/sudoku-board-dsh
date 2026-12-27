@@ -1,0 +1,42 @@
+
+> sudoku-board-web@1.0.0 test
+> node test/import.test.mjs && node test/puzzles.test.mjs && node test/export-docs.test.mjs && node test/update-notice.test.mjs && node test/annotation-spec.test.mjs && node test/test-chain.test.mjs
+
+web import tests OK (10 groups incl. sudoku.coach SCv7_32_)
+PASS: puzzles.test — 30 builtin (old10 + 奇趣10 + 硬核10), no answer leak, unique solutions, givens valid
+PASS: export-docs.test — record doc / state export / candidates / annotations / custom / full snapshot
+PASS: update-notice.test — normalize/shouldNotify/urls/dismissed/fetch (ok/non-2xx/error/bad-json/empty/timeout/no-fetch) + 续七 updateNoticeText/readReloading/writeReloading
+标注视觉规范静态 lint（docs/annotation-visual-spec.md v0.2）
+  ✓ CON-01 着色底候选字：源码对填色格用主字色（candidate = digit ink） — client.js baseInfo
+  ✓ CON-01 浅色主字色压 9 个 SOFT 填色全部 ≥4.5 — min 6.98:1（旧灰字 3.46:1 <4.5）
+  ✓ CON-01 深色主字色压 9 个 SOFT_DARK 填色全部 ≥4.5 — min 4.86:1（旧灰字 3.28:1 <4.5）
+  ✓ CON-01 反例：旧灰字确实会被这条 lint 咬住（浅/深都 <4.5） — old light 3.46 / old dark 3.28
+  ✓ CON-02 双值白框浅色边框 alpha .56（源码）
+  ✓ CON-02 浅色白框边框对白底 ≥3.0（可见） — 3.87:1（旧 .42 = 2.60:1 不可见）
+  ✓ CON-02 深色白框填充 = #e9eef5（非纯白）且对深底 12–16:1（不刺眼但清晰） — 15.16:1（旧纯白 17.68:1 >16 刺眼）
+  ✓ CON-02 白框描边加粗到 1.3（非高亮态）
+  ✓ CON-03 深色 X/Y 徽标用深墨 #16202c（源码）
+  ✓ CON-03 深墨压琥珀 ≥4.5 — 9.85:1（旧白字 1.67:1 <3）
+  ✓ CON-03 反例：旧白字确实会被 lint 咬住（<3:1） — 1.67:1
+  ✓ CON-03 浅色保持白字压深琥珀 ≥4.5 — 5.02:1
+  ✓ CON-04 浅色弱链 = #a85a0f — #a85a0f
+  ✓ CON-04 浅色弱链对白底 ≥4.5 — 5.08:1（旧 #c7771b = 3.45:1）
+  ✓ CON-04 强/弱链色弱可辨（ΔE ≥20，非仅色相） — ΔE 114.8（#0b4fbd vs #a85a0f）
+  ✓ CON-04 深色弱链对深底 ≥4.5 — #ffc46b → 11.25 :1
+  ✓ CON-04 深色强/弱链色弱可辨（ΔE ≥20） — #86c1ff vs #ffc46b → ΔE 89.9
+  ✓ CVD-01 解析到 4 组双色预设 — navy-yellow,pine-pink,plum-green,red-sky
+  ✓ CVD-01 navy-yellow: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 9.42:1 · B 12.61:1
+  ✓ CVD-01 navy-yellow: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.06<0.76 · ΔE 134.8 · 7.22:1
+  ✓ CVD-01 pine-pink: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 8.77:1 · B 11.34:1
+  ✓ CVD-01 pine-pink: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.07<0.67 · ΔE 73.6 · 6.04:1
+  ✓ CVD-01 plum-green: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 10.70:1 · B 12.39:1
+  ✓ CVD-01 plum-green: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.05<0.74 · ΔE 106.2 · 8.06:1
+  ✓ CVD-01 red-sky: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 6.47:1 · B 12.85:1
+  ✓ CVD-01 red-sky: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.11<0.77 · ΔE 100.1 · 5.06:1
+  ✓ OCC-01 候选盒尺寸公式 3 处统一为 max(12, min(slotW−3.2, 22))（盒/遮罩/链避让） — new×3 old×0
+  ✓ OCC-01 槽 20.67 下：间隙 ≥3 单位、盒 ≥12、9 框覆盖 ≤72% — box 17.47 · gap 3.20 · 覆盖 71.4%（旧 gap 1.5 / 覆盖 86.0%）
+  ✓ OCC-01 反例：旧公式确实会红（gap <3 且覆盖 >72%） — 旧 gap 1.50 / 覆盖 86.0%
+
+PASS: 29 checks (annotation visual spec static lints)
+web test-chain: address tokens / URLs / /test/ deep paths / build URL / 404 redirect / slash reply OK
+WEB_EXIT=0

@@ -6593,6 +6593,12 @@ window.__ModuleLoader__.load({
         const plan = autoSinglePlan(editor)
         autoSinglePlannedRef.current = plan.editor
         if (!plan.filled.length) return
+        // 2026-12-27 late night (续十, user): 自动1 fills are automatic — they must NOT switch
+        // the shared highlight digit. If the plan fills the currently selected cell, remember
+        // that exact post-auto1 (selected-cell:digit) signature so the selection-driven
+        // auto-highlight effect below skips it (e.g. 高亮 7, delete a candidate so the selected
+        // cell is auto-filled with 3 → 高亮 stays 7, not 3).
+        noteAutoSingleHighlightSkip(plan)
         const detail = autoSingleMessage(plan.filled, plan.skipped)
         const h = historyRef.current
         const cur = h && h.entries && h.entries[h.current]
@@ -6795,10 +6801,30 @@ window.__ModuleLoader__.load({
       const selectedEntry = selected ? displayModel.values.get(selected) : null
       const selectedValueDigit = selectedEntry ? Number(selectedEntry.digit) : 0
       const autoHlSigRef = React.useRef('')
+      // 续十: one-shot skip for a selected cell that was just auto-filled by 自动1 — auto1 is
+      // automatic, so it must not switch the shared highlight digit (only explicit actions do).
+      // Stored with the auto1 output editor so a later unrelated selection can never match it.
+      const autoHlSkipRef = React.useRef(null)
+      const noteAutoSingleHighlightSkip = (plan) => {
+        const selCells = selectedCellsRef.current || []
+        const selCell = selCells.length ? selCells[selCells.length - 1] : ''
+        const filled = selCell ? (plan.filled || []).find((f) => f.cell === selCell) : null
+        autoHlSkipRef.current = filled ? { sig: selCell + ':' + String(filled.digit), editor: plan.editor } : null
+      }
       const patternHighlight = (prev) => (prev === 'xy' ? 'xy' : 0)
       React.useEffect(() => {
         const sig = (selected || '') + ':' + String(selectedValueDigit || 0)
         if (autoHlSigRef.current === sig) return
+        const skip = autoHlSkipRef.current
+        if (skip) {
+          autoHlSkipRef.current = null
+          if (skip.sig === sig && skip.editor === editor) {
+            // auto1 just filled the selected cell (or the N-toggle batch did): remember the
+            // post-fill signature but keep the highlight digit exactly as it was.
+            autoHlSigRef.current = sig
+            return
+          }
+        }
         const prevSig = autoHlSigRef.current
         autoHlSigRef.current = sig
         // Explicit digit-focus switches only:
@@ -6811,7 +6837,9 @@ window.__ModuleLoader__.load({
         if (selected) {
           const prevCell = prevSig.split(':')[0]
           const prevDigit = Number(prevSig.split(':')[1]) || 0
-          if (prevCell === selected && prevDigit !== 0) { highlightCellRef.current = null; setHighlightDigit((prev) => patternHighlight(prev)) }
+          // 续十: only drop the digit focus when that digit IS the current highlight — an
+          // auto1-filled selected cell never set the highlight, so undoing it keeps e.g. 高亮 7.
+          if (prevCell === selected && prevDigit !== 0 && Number(highlightDigitRef.current) === prevDigit) { highlightCellRef.current = null; setHighlightDigit((prev) => patternHighlight(prev)) }
         }
       }, [selected, selectedValueDigit])
       const initialAnnotationsSig = React.useMemo(() => annotationsSignature(initial), [initial])
@@ -7979,6 +8007,9 @@ window.__ModuleLoader__.load({
         skipAutoSingleRef.current = false
         setAutoSingle(true)
         if (plan.filled.length) {
+          // 续十: an explicit N-toggle batch must not switch 高亮 either (the selected empty
+          // cell may be auto-filled by the batch; keep the highlight digit as it was).
+          noteAutoSingleHighlightSkip(plan)
           commitHistory(plan.editor, '自动1：填入 ' + autoSingleMessage(plan.filled, plan.skipped))
           showFeedback('自动1 已开启：填入 ' + autoSingleMessage(plan.filled, plan.skipped), true, Boolean(pin))
         } else {
@@ -8259,6 +8290,23 @@ window.__ModuleLoader__.load({
         const next = pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), cur))
         if (next === cur) return
         setLinkFrom(null)
+        // 2026-12-27 late night (user): when a candidate deletion removes the CURRENTLY
+        // HIGHLIGHTED digit from a selected cell, the cell no longer holds the highlighted
+        // digit, so its blue (selected/highlight) background is not needed — drop that cell
+        // from the selection and it returns to its plain look. Cells that still contain the
+        // highlighted digit (e.g. a mixed toggle where some cells gained it) or whose
+        // highlighted digit was not touched keep their selection; deletions of other digits
+        // and any deletion while 高亮 is off leave the selection untouched.
+        const hlNow = highlightDigitRef.current
+        if (hlNow >= 1 && hlNow <= 9 && (action.type === 'candidate' || action.type === 'clearCandidates')) {
+          const hadHl = (c) => Array.isArray(cur.candidates[c]) && cur.candidates[c].indexOf(hlNow) >= 0
+          const hasHl = (c) => Array.isArray(next.candidates[c]) && next.candidates[c].indexOf(hlNow) >= 0
+          const lostHl = cells.filter((c) => hadHl(c) && !hasHl(c))
+          if (lostHl.length) {
+            const remain = selectedCellsRef.current.filter((c) => lostHl.indexOf(c) < 0)
+            setSelectionState(remain, { anchor: remain.length ? remain[remain.length - 1] : null, multi: multiModeRef.current })
+          }
+        }
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) {
