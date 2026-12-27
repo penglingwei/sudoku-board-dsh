@@ -2016,7 +2016,7 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
 
 
 
-loop('quick2 快捷行两态：撤销/双值/自动1/多选/重做同一中性底；选中=同底+蓝字（无浅蓝底），未选=同底+深字；hover 不改底色；宽/窄两布局', async (p, { check }) => {
+loop('quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局', async (p, { check }) => {
   await p.fresh()
   const park = async () => { await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 640, y: 20, button: 'none' }); await sleep(340) }
   const hover = async (sel) => {
@@ -2030,43 +2030,53 @@ loop('quick2 快捷行两态：撤销/双值/自动1/多选/重做同一中性�
     for (const [sel, name] of names) { const e = document.querySelector(sel); if (!e) { out[name] = null; continue; } const c = getComputedStyle(e); out[name] = { pressed: e.getAttribute('aria-pressed'), disabled: !!e.disabled, hover: e.matches(':hover'), bg: c.backgroundColor, color: c.color, border: c.borderColor, fw: c.fontWeight } }
     return out;
   })()`)
-  const INK = 'rgb(27, 35, 48)', ACCENT = 'rgb(27, 70, 181)'
+  const INK = 'rgb(27, 35, 48)', ACCENT = 'rgb(27, 70, 181)', LIGHT = 'rgb(237, 242, 255)'
+  const DARK_LIGHT = 'rgb(22, 35, 59)', DARK_ACCENT = 'rgb(127, 169, 255)', DARK_INK = 'rgb(233, 237, 244)', DARK_BG = 'rgb(26, 33, 42)'
   const names = ['undo', 'bilocal', 'auto1', 'multi', 'reset']
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(760)
   await park()
   let s = await qs()
   const bg0 = s.undo.bg
-  check('初始：5 个快捷按钮同一中性底色；未选文字都是深色（撤销/双值/自动1/多选/重做）', names.every((k) => s[k].bg === bg0) && names.every((k) => s[k].color === INK), JSON.stringify({ bg0, colors: Object.fromEntries(names.map((k) => [k, s[k].color])) }))
-  check('初始：没有任何浅蓝选中底（#edf2ff / #1a2a45 / #0b4fbd 均不出现；5 个底色一致）', !Object.values(s).some((v) => ['rgb(237, 242, 255)', 'rgb(26, 42, 69)', 'rgb(11, 79, 189)'].includes(v.bg)), JSON.stringify(names.map((k) => s[k].bg)))
-  await p.quick('bilocal'); await p.quick('multi'); await sleep(220); await park()
+  check('初始（全关）：5 个快捷按钮同一中性底色；未选文字都是深色（撤销/双值/自动1/多选/重做）', names.every((k) => s[k].bg === bg0) && names.every((k) => s[k].color === INK), JSON.stringify({ bg0, colors: Object.fromEntries(names.map((k) => [k, s[k].color])) }))
+  check('初始（全关）：没有任何开启态浅蓝底（#edf2ff 不出现；5 个底色一致）', names.every((k) => s[k].bg === bg0) && !Object.values(s).some((v) => v.bg === LIGHT), JSON.stringify(names.map((k) => s[k].bg)))
+  await p.quick('bilocal'); await p.quick('multi'); await sleep(240); await park()
   s = await qs()
-  check('选中双值+多选（静止）：底色与未选完全相同、文字变蓝（选中=同底色+蓝字，无浅蓝底）', s.bilocal.pressed === 'true' && s.multi.pressed === 'true' && s.bilocal.bg === bg0 && s.multi.bg === bg0 && s.bilocal.color === ACCENT && s.multi.color === ACCENT && s.auto1.color === INK && s.undo.color === INK && s.reset.color === INK, JSON.stringify({ bg0, b: s.bilocal, m: s.multi }))
-  check('选中/未选两种状态：5 个按钮底色相同，只有选中项文字为蓝（合计 2 种状态）', names.every((k) => s[k].bg === bg0) && names.filter((k) => s[k].color === ACCENT).sort().join() === 'bilocal,multi' && names.filter((k) => s[k].color === INK).length === 3, JSON.stringify(Object.fromEntries(names.map((k) => [k, s[k].color]))))
+  check('开启双值+多选（静止）：开启态 = 浅蓝底 #edf2ff + 蓝字 #1b46b5；未选的自动1/撤销/重做 = 中性底 + 深字', s.bilocal.pressed === 'true' && s.multi.pressed === 'true' && s.bilocal.bg === LIGHT && s.multi.bg === LIGHT && s.bilocal.color === ACCENT && s.multi.color === ACCENT && names.filter((k) => k !== 'bilocal' && k !== 'multi').every((k) => s[k].bg === bg0 && s[k].color === INK), JSON.stringify({ b: s.bilocal, m: s.multi, a: s.auto1, u: s.undo }))
+  check('恰好两种状态：5 个按钮中只有开启项有浅蓝底+蓝字（2 个），其余为中性底+深字（3 个）', names.filter((k) => s[k].bg === LIGHT && s[k].color === ACCENT).sort().join() === 'bilocal,multi' && names.filter((k) => s[k].bg === bg0 && s[k].color === INK).sort().join() === 'auto1,reset,undo', JSON.stringify(Object.fromEntries(names.map((k) => [k, [s[k].bg, s[k].color]]))))
   await hover('[data-sb-multi-toggle]')
   const hm = await qs()
-  check('hover 选中的多选：底色/文字与静止选中态完全一致（hover 只加深描边；不再变回另一种底色——没有第三态）', hm.multi.hover === true && hm.multi.bg === bg0 && hm.multi.color === ACCENT && hm.multi.border !== s.multi.border, JSON.stringify({ h: hm.multi, r: s.multi }))
+  check('hover 开启的多选：浅蓝底/蓝字与静止完全一致（border 也不变——hover 不改开启态，无第三态）', hm.multi.hover === true && hm.multi.bg === LIGHT && hm.multi.color === ACCENT && hm.multi.border === s.multi.border, JSON.stringify({ h: hm.multi, r: s.multi }))
   await hover('[data-sb-bilocal-toggle]')
   const hb = await qs()
-  check('hover 选中的双值：底色不变、文字仍蓝', hb.bilocal.hover === true && hb.bilocal.bg === bg0 && hb.bilocal.color === ACCENT, JSON.stringify(hb.bilocal))
+  check('hover 开启的双值：浅蓝底、蓝字不变', hb.bilocal.hover === true && hb.bilocal.bg === LIGHT && hb.bilocal.color === ACCENT && hb.bilocal.border === s.bilocal.border, JSON.stringify(hb.bilocal))
   await hover('[data-sb-undo]')
   const hu = await qs()
-  check('hover 未选的撤销：底色不变、文字仍深色（hover 只加深描边）', hu.undo.hover === true && hu.undo.bg === bg0 && hu.undo.color === INK && hu.undo.border !== s.undo.border, JSON.stringify({ h: hu.undo, r: s.undo }))
+  check('hover 未选的撤销：中性底/深字不变（只加深描边）', hu.undo.hover === true && hu.undo.bg === bg0 && hu.undo.color === INK && hu.undo.border !== s.undo.border, JSON.stringify({ h: hu.undo, r: s.undo }))
   await hover('[data-sb-reset]')
   const hr = await qs()
-  check('hover 重做：底色不变、文字仍深色', hr.reset.hover === true && hr.reset.bg === bg0 && hr.reset.color === INK, JSON.stringify(hr.reset))
+  check('hover 未选的重做：中性底/深字不变', hr.reset.hover === true && hr.reset.bg === bg0 && hr.reset.color === INK, JSON.stringify(hr.reset))
   await park(); await p.quick('bilocal'); await park()
   s = await qs()
-  check('关掉双值后：底色不变、文字回到深色；多选仍蓝字', s.bilocal.pressed === 'false' && s.bilocal.bg === bg0 && s.bilocal.color === INK && s.multi.color === ACCENT, JSON.stringify({ b: s.bilocal, m: s.multi }))
-
-  // 窄屏（Pad/手机 ≤959）：中性底跟随面板（白），仍只有文字颜色两种状态
+  check('关掉双值后：回到中性底+深字；仍开启的多选保持浅蓝底+蓝字（两态互不干扰）', s.bilocal.pressed === 'false' && s.bilocal.bg === bg0 && s.bilocal.color === INK && s.multi.pressed === 'true' && s.multi.bg === LIGHT && s.multi.color === ACCENT, JSON.stringify({ b: s.bilocal, m: s.multi }))
+  // 窄屏（Pad/手机 ≤959）：关闭态底跟随面板（白），开启态仍浅蓝底+蓝字
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false }); await sleep(700); await park()
   const ns = await qs()
-  const nbg = ns.undo.bg
-  check('窄屏 390：5 个快捷按钮同一底色（白），选中/未选只差文字颜色（多选蓝字/其余深色）', nbg === 'rgb(255, 255, 255)' && names.every((k) => ns[k].bg === nbg) && ns.multi.pressed === 'true' && ns.multi.color === ACCENT && names.filter((k) => k !== 'multi').every((k) => ns[k].color === INK), JSON.stringify(ns))
+  check('窄屏 390：开启的多选 = 浅蓝底 #edf2ff + 蓝字；关闭的双值/自动1/撤销/重做 = 白底 + 深字', ns.multi.pressed === 'true' && ns.multi.bg === LIGHT && ns.multi.color === ACCENT && ['bilocal', 'auto1', 'undo', 'reset'].every((k) => ns[k].bg === 'rgb(255, 255, 255)' && ns[k].color === INK), JSON.stringify(ns))
   await hover('[data-sb-multi-toggle]')
   const nhm = await qs()
-  check('窄屏 hover 选中的多选：底色仍白、文字仍蓝（无第三态）', nhm.multi.hover === true && nhm.multi.bg === nbg && nhm.multi.color === ACCENT, JSON.stringify(nhm.multi))
-  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(450)
+  check('窄屏 hover 开启的多选：仍浅蓝底+蓝字（无第三态）', nhm.multi.hover === true && nhm.multi.bg === LIGHT && nhm.multi.color === ACCENT, JSON.stringify(nhm.multi))
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500); await park()
+  // 深色主题：开启态仍浅蓝系底（--accent-soft #16233b）+ 亮蓝字；关闭态中性深底 + 浅字
+  await p.eval(`(() => { document.documentElement.setAttribute('data-ds-dark-theme',''); document.body.setAttribute('data-ds-dark-theme',''); return true })()`); await sleep(450); await park()
+  const ds = await qs()
+  check('深色主题：开启的多选 = 深蓝底 #16233b + 亮蓝字 #7fa9ff；关闭的撤销 = 中性深底 #1a212a + 浅字 #e9edf4', ds.multi.pressed === 'true' && ds.multi.bg === DARK_LIGHT && ds.multi.color === DARK_ACCENT && ds.undo.bg === DARK_BG && ds.undo.color === DARK_INK, JSON.stringify({ m: ds.multi, u: ds.undo }))
+  await hover('[data-sb-multi-toggle]')
+  const dhm = await qs()
+  check('深色主题 hover 开启的多选：底色/字色不变', dhm.multi.hover === true && dhm.multi.bg === DARK_LIGHT && dhm.multi.color === DARK_ACCENT, JSON.stringify(dhm.multi))
+  await park(); await p.quick('multi'); await sleep(180); await park()
+  const dOff = await qs()
+  check('深色主题关掉多选后：回到中性深底+浅字', dOff.multi.pressed === 'false' && dOff.multi.bg === DARK_BG && dOff.multi.color === DARK_INK, JSON.stringify(dOff.multi))
+  await p.eval(`(() => { document.documentElement.removeAttribute('data-ds-dark-theme'); document.body.removeAttribute('data-ds-dark-theme'); return true })()`); await sleep(350)
 })
 
 loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点', async (p, { check }) => {
