@@ -143,7 +143,7 @@
 
 ## 点选优先（取消长按多选/抖动死区）+ 图标 v6.1 小尺寸简化/主屏缓存 -v8（2026-12-27 晚）
 
-用户 11:03–11:08 UTC（PR #__PR_G__，分支 `agent/sudoku-puzzles-af120ba06859-gesture-v8`）：
+用户 11:03–11:08 UTC（PR #30，分支 `agent/sudoku-puzzles-af120ba06859-gesture-v8`）：
 - 「网页打开左上角的头像很糊啊，icon很糊，然后添加到主屏幕时候产生的那个图标也不是你这个」
 - 「我要某种长按还是怎么着才能切换高亮，是咋回事啊？」「是不是长按多选这个功能和切换高亮是冲突的呀？这个判断有点不对吧？」
 - 「不能说我按的时候稍微有一点偏移就会认为是多选，但其实又没有多选，又没有切换高亮。我手啊、鼠标啊总会抖一下，对不对？」
@@ -174,14 +174,14 @@
 | 按住 750ms 再松手（不拖动） | 可能被当长按/多选 | 仍算点击：选 `r1c4` + 高亮 4，多选 OFF、不多选 ✓ |
 | 触屏轻点已填 + 漂移 14×8 / 按住 150ms + 漂移 −12×10 / 按住 720ms 不拖 | 14px 外滚页不切高亮、长按进一次性多选 | 全部 = 轻点切高亮；`多选` 始终 OFF ✓ |
 
-**回归**：`npm test`（含 `annotation-spec`）通过；`npm run check:tools` 本地 **20/20 loops / 314 checks / 0 failed**（`artifacts/tool-loop/local-report.json`）；`hlsw` 单跑 **102/102**（`artifacts/tool-loop/hlsw-report.json`）；线上 __LIVE_G__。
+**回归**：`npm test`（含 `annotation-spec`）通过；`npm run check:tools` 本地 **20/20 loops / 314 checks / 0 failed**（`artifacts/tool-loop/local-report.json`）；`hlsw` 单跑 **102/102**（`artifacts/tool-loop/hlsw-report.json`）；线上 合并 `5daffb53`（PR #30）→ Deploy run `52050575082` success（CI 全量 20/20 / 314 checks；gh-pages `667995ff`）；线上（cache-busted）`index` meta / `version.json` 均 `5daffb53fa61`；`index` 含 `favicon.svg?v=8`、`favicon-32/16?v=8`、unsized + `-v8` 四尺寸 apple-touch、`apple-touch-icon-precomposed.png`、`site.webmanifest?v=8`；品牌标 `./icons/favicon.svg?v=8` 32×32、页面 bg `rgb(244,243,239)`；`-v8` 全部 200（`apple-touch-icon-{180,167,152,120}-v8` 28886/25680/22708/15830 B、`icon-192-v8` 32019、`icon-512-v8` 136300、`icon-maskable-512-v8` 130213、`favicon.svg?v=8` 2343 B、`apple-touch-icon-precomposed`/`-180x180`/根 `apple-touch-icon.png` 200）；`site.webmanifest?v=8`：4 icons 均 `-v8`、background `#f4f3ef` / theme `#1b46b5`；线上真实截图 `artifacts/icon/v8/live-v8-*`；线上 `--only hlsw` **102/102** 通过（`artifacts/tool-loop/live-hlsw-v8-report.json` / `live-hlsw-v8-run.log`）；证据提交再发布同内容（新 sha）。
 
 ### B. 图标 v6.1：左上角小尺寸简化 + 主屏图标缓存修复
 
 - **左上角/标签页糊（32px）**：`favicon.svg` 之前是**详细版**（9 个小数字每个仅 3–4px + 细描边 + 星点），缩到 32px 笔画粘连。→ 新增**小尺寸简化版** `favicon.svg`：去掉 9 个小数字与星点，只留 **厚墨线九宫格 + 中心柔蓝格的大蓝 5**（+ 2 颗小星点）；32px/2x 下清晰；`favicon-32/16.png`、左上角 `.brand-mark`（`favicon.svg?v=8`）、DSH 插件 `icon.svg`（36×36）同用简化版；**主屏/大图标仍是完整 9 数字版 `icon.svg`**。旧详细版归档 `artifacts/icon/v6/favicon-detailed.svg`，新简化版 `artifacts/icon/v6/favicon-small.svg`、`artifacts/icon/favicon-v6-small-1024.png`。
 - **添加到主屏幕不是新图标**：v5/v6 都复用同一批 URL（`apple-touch-icon-*.png`、`icon-192/512.png`），iOS 旧快捷方式/系统缓存、Android manifest 图标（Chrome 用 manifest 的 `icon-192.png`，不看当前页 `<link>`）继续给旧图。→ 全部换 **`-v8` 新文件名**：`apple-touch-icon-{180,167,152,120}-v8.png`、`icon-192-v8.png`、`icon-512-v8.png`、`icon-maskable-512-v8.png`；`index.html` 增加 **unsized `<link rel="apple-touch-icon">`**、**`apple-touch-icon-precomposed`**、`-v8` 四尺寸；manifest icons 改 `-v8` 文件名 + `?v=8`（background `#f4f3ef` / theme `#1b46b5`）；`build.mjs` 根目录回退同时写 `apple-touch-icon.png`、`apple-touch-icon-180x180.png`、`apple-touch-icon-precomposed.png`；旧名 `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` / `icon-maskable-512.png` 也一并更新为 v6 图（旧缓存兜底）；`favicon`/manifest `?v=8`。
 - **用户侧**：删掉旧主屏快捷方式 → **刷新页面** → 重新「添加到主屏幕」；iOS 会沿用旧 WebClip 的图标，旧的不删不会刷新；仍不更新先清 Safari 网站数据（帮助弹窗 `p-home` 已写）。
-- **证据**：`artifacts/icon/icon-v8-small-home-before-after.png`（A 左上角 Before=线上 v7 详细版 32px 糊 ↔ After=简化版清晰；B 主屏/manifest Before=v5 旧 URL ↔ After=完整版 `-v8` 新文件名 + 回退）；原图 `artifacts/icon/v8/`（`v8-header-crop*.png`、`v8-1280x900-light.png`、`v8-390x844-light.png`、`favicon-32/16.png`、`apple-touch-icon-180-v8.png`、`icon-192-v8.png`）；线上核验（`-v8` 全部 200、manifest `-v8`、`apple-touch-icon-precomposed`/根回退 200、计算样式品牌标 32×32）见 PR #__PR_G__ 评论。
+- **证据**：`artifacts/icon/icon-v8-small-home-before-after.png`（A 左上角 Before=线上 v7 详细版 32px 糊 ↔ After=简化版清晰；B 主屏/manifest Before=v5 旧 URL ↔ After=完整版 `-v8` 新文件名 + 回退）；原图 `artifacts/icon/v8/`（`v8-header-crop*.png`、`v8-1280x900-light.png`、`v8-390x844-light.png`、`favicon-32/16.png`、`apple-touch-icon-180-v8.png`、`icon-192-v8.png`）；线上核验（`-v8` 全部 200、manifest `-v8`、`apple-touch-icon-precomposed`/根回退 200、计算样式品牌标 32×32）见 PR #30 评论。
 
 ## UI 刷新 v4「纸墨清朗」+ 图标 v6「卡通棋盘」（2026-12-27 白天）
 
