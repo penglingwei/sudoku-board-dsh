@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import '../../dsh/plugins/sudoku-board/client.js'
 import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
+import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import {
   UPDATE_DONE_MS, UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, UPDATE_SLOW_MS, fetchRemoteVersion, normalizeVersion,
@@ -17,6 +18,7 @@ import {
 } from './update-notice.js'
 
 const h = React.createElement
+const ALL_PUZZLES = [...BUILTIN_PUZZLES, ...EXTRA_PUZZLES]
 const def = window.__sudokuDef
 if (!def || typeof def.factory !== 'function') throw new Error('sudoku-board client module missing')
 const mod = def.factory((name) => {
@@ -168,7 +170,7 @@ function helpParagraphs() {
   return [
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
-    h('p', { key: 'p-builtin' }, '本页自带 30 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 10 道「硬核」题（Nx46–Nx55：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格，仍需 8–15 步硬技巧、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-builtin' }, '本页自带 40 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 20 道「硬核」题（Nx46–Nx65：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格；前 10 道 Nx46–Nx55 需 8–15 步硬技巧，第二弹 Nx56–Nx65 需 8–12 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
     h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
@@ -254,8 +256,8 @@ function App() {
   const [activeId, setActiveId] = React.useState(() => {
     const a = initial.activeId
     if (a === CUSTOM_ID && initial.imported) return CUSTOM_ID
-    if (BUILTIN_PUZZLES.some((p) => p.id === a)) return a
-    return BUILTIN_PUZZLES[0].id
+    if (ALL_PUZZLES.some((p) => p.id === a)) return a
+    return ALL_PUZZLES[0].id
   })
   const [nonce, setNonce] = React.useState(0)
   const [status, setStatus] = React.useState('')
@@ -320,7 +322,7 @@ function App() {
     saveProgress(next)
   }, [])
 
-  const puzzles = React.useMemo(() => (imported ? [...BUILTIN_PUZZLES, imported] : BUILTIN_PUZZLES), [imported])
+  const puzzles = React.useMemo(() => (imported ? [...ALL_PUZZLES, imported] : ALL_PUZZLES), [imported])
   const active = puzzles.find((p) => p.id === activeId) || puzzles[0]
   activeIdRef.current = active.id
   const levelCounts = React.useMemo(() => {
@@ -478,8 +480,8 @@ function App() {
     setPickerOpen(false)
   }
   const randomPuzzle = () => {
-    const pool = BUILTIN_PUZZLES.filter((p) => p.id !== active.id)
-    const pick = pool[Math.floor(Math.random() * pool.length)] || BUILTIN_PUZZLES[0]
+    const pool = ALL_PUZZLES.filter((p) => p.id !== active.id)
+    const pick = pool[Math.floor(Math.random() * pool.length)] || ALL_PUZZLES[0]
     setActiveId(pick.id)
     setStatus('随机换题：' + puzzleLabel(pick))
   }
@@ -930,7 +932,7 @@ function App() {
     ),
     h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
       h('span', null, 'Sudoku Board · 开源静态页'),
-      h('span', null, '内置 30 题 · 支持 sudoku.coach 题面导入'),
+      h('span', null, '内置 40 题 · 支持 sudoku.coach 题面导入'),
     ),
     pickerOpen ? h('div', {
       className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '', 'data-web-modal': '',
@@ -941,7 +943,7 @@ function App() {
           h('div', { className: 'picker-head-text' },
             h('p', { className: 'picker-eyebrow' }, '题目库'),
             h('h2', { id: 'picker-title' }, '选择关卡'),
-            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : pickerFilter === '硬核' ? ' · 硬核 = 按默认 全标+双值+自动1 开局验收：自动落子后已知数 25–31、仍需 8–15 步硬技巧、0 步基础染色，点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
+            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : pickerFilter === '硬核' ? ' · 硬核 = 按默认 全标+双值+自动1 开局验收（Nx46–Nx65：自动落子后已知数 25–31、仍需 8–15 步硬技巧、0 步基础染色；Nx56–Nx65 为 2026-12-27 第二弹），点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
           ),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setPickerOpen(false) }, '×'),
         ),

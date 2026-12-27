@@ -1716,7 +1716,17 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
   const cards = await p.eval(`document.querySelectorAll('[data-web-picker-card]').length`)
-  check('选关: picker opens with 30 builtin cards', cards === 30, JSON.stringify({ cards }))
+  check('选关: picker opens with 40 builtin cards', cards === 40, JSON.stringify({ cards }))
+  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-5])$/.test(id))`)
+  check('选关: 硬核第二弹 10 cards Nx56–Nx65 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65']), JSON.stringify(extraIds))
+  // 先载入第二弹首题 Nx56：应只含 24 给定（题面/机制与原 30 题走同一条加载路径）
+  await p.click('[data-puzzle-id="Nx56"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
+  await p.waitBoard(); await sleep(300)
+  const nx56 = (await p.exportState()).state
+  check('选关: Nx56 loads 24 givens (second batch)', nx56.puzzle === 'Nx56' && Object.keys(nx56.values).length === 24 && Object.keys(nx56.candidates || {}).length === 0, JSON.stringify({ puzzle: nx56.puzzle, values: Object.keys(nx56.values).length }))
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal after Nx56')
   await p.click('[data-puzzle-id="Nx26"]')
   await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
   await p.waitBoard(); await sleep(300)
