@@ -8,7 +8,7 @@
  *   操作 (click / key) → 界面可见结果 (DOM: values / candidates / fills / links / cand boxes /
  *   nets / ALS / highlight / selection / timeline) → 状态导出 JSON (导出状态) →
  *   记录导出 JSON (导出记录: snapshot + timeline) → 撤销 (Z / 撤销 option) →
- *   回看/前进 (timeline blocks) → 刷新 (draft / localStorage) → 重做 (two-step reset) → 导出/导入.
+ *   回看/前进 (timeline blocks) → 刷新 (draft / localStorage) → 重做 (single click: appends a 重启 node at the timeline end) → 导出/导入.
  *
  * Usage:
  *   node web/scripts/tool-loop-check.mjs                 # serve web/dist locally + headless Chrome
@@ -419,10 +419,11 @@ class Page {
     await sleep(250)
   }
   async resetPuzzle() {
+    // 2026-12-27 late: 重做 is ONE click — it appends a 重启 node at the end of the timeline
+    // and returns to 题目最初 (no second confirm / no armed button). Wait past the 360ms
+    // draft debounce so the kept timeline (… → 重启) is persisted before assertions/reload.
     await this.quick('reset')
-    await sleep(160)
-    await this.quick('reset')
-    await sleep(320)
+    await sleep(520)
   }
   async importPuzzle(gridText) {
     await this.click('[data-web-import-open]')
@@ -645,15 +646,20 @@ loop('fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重
   check('refresh: timeline survives reload', afterReload.history.steps >= 3, JSON.stringify(afterReload.history))
   check('refresh: progress map marks the puzzle 做过', !!afterReload.progress['Nx25'] && afterReload.progress['Nx25'].edited === true, JSON.stringify(afterReload.progress))
 
+  const preResetSteps = afterReload.history.steps
   await p.resetPuzzle()
   const resetDom = await p.dom()
   const resetState = (await p.exportState()).state
-  check('重做: back to givens only, no candidates/edited', Object.keys(resetDom.values).length === resetDom.givens.length && resetDom.candidates.length === 0 && resetDom.edited === false, JSON.stringify({ v: Object.keys(resetDom.values).length, g: resetDom.givens.length, c: resetDom.candidates.length, edited: resetDom.edited }))
-  check('重做: stateId back to base; timeline reset to 开始', resetState.stateId === baseId && resetDom.history.steps === 0 && resetDom.history.blocks.length === 1 && resetDom.history.blocks[0].label === '开始', JSON.stringify({ stateId: resetState.stateId, hist: resetDom.history }))
-  check('重做: draft + progress cleared; reset disabled', resetDom.draftKeys.length === 0 && Object.keys(resetDom.progress).length === 0 && resetDom.resetDisabled === true, JSON.stringify({ draft: resetDom.draftKeys, progress: resetDom.progress, resetDisabled: resetDom.resetDisabled }))
+  const resetBlocks = resetDom.history.blocks
+  const resetLast = resetBlocks[resetBlocks.length - 1] || {}
+  check('重做: 单次点击立即回到题目最初（给定 only、候选 0、无标注；无「再点一次」确认/按钮仍叫重做）', Object.keys(resetDom.values).length === resetDom.givens.length && resetDom.candidates.length === 0 && resetDom.links.length === 0 && resetDom.resetDisabled === true && /已重做/.test(resetDom.note) && /重启/.test(resetDom.note) && !/再点一次/.test(resetDom.note), JSON.stringify({ v: Object.keys(resetDom.values).length, g: resetDom.givens.length, c: resetDom.candidates.length, note: resetDom.note.slice(0, 46) }))
+  check('重做: stateId back to base; 时间轴末尾追加「重启」节点，前面的步骤保留', resetState.stateId === baseId && resetDom.history.steps === preResetSteps + 1 && resetLast.label === '重启' && resetLast.kind === 'restart' && resetLast.current === true && resetBlocks.length >= 2, JSON.stringify({ stateId: resetState.stateId, steps: resetDom.history.steps, pre: preResetSteps, blocks: resetBlocks.map((b) => b.label) }))
+  check('重做: draft kept (timeline + 题目最初 survives refresh); progress cleared', resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit:v1:')) && !resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit-ui:v1:')) && Object.keys(resetDom.progress).length === 0, JSON.stringify({ draft: resetDom.draftKeys, progress: Object.keys(resetDom.progress) }))
   await p.reload()
   const afterResetReload = await p.dom()
-  check('重做 + refresh: stays at 题目最初 (not resurrected)', Object.keys(afterResetReload.values).length === afterResetReload.givens.length && afterResetReload.edited === false, JSON.stringify({ v: Object.keys(afterResetReload.values).length, edited: afterResetReload.edited }))
+  const afterResetBlocks = afterResetReload.history ? afterResetReload.history.blocks : []
+  const afterResetLast = afterResetBlocks[afterResetBlocks.length - 1] || {}
+  check('重做 + refresh: 仍是题目最初；时间轴保留 开始 → … → 重启（重启为当前节点）', Object.keys(afterResetReload.values).length === afterResetReload.givens.length && afterResetReload.resetDisabled === true && afterResetReload.history.steps === preResetSteps + 1 && afterResetLast.label === '重启' && afterResetLast.kind === 'restart' && afterResetLast.current === true, JSON.stringify({ v: Object.keys(afterResetReload.values).length, steps: afterResetReload.history.steps, last: afterResetLast }))
 })
 
 loop('candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新', async (p, { check }) => {
@@ -772,7 +778,9 @@ loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发�
 
   await p.resetPuzzle()
   const resetDom = await p.dom(); const resetEx = (await p.exportState()).state
-  check('重做: auto1 off, fills back to 30 givens, draft/progress cleared', resetDom.auto1 === false && Object.keys(resetEx.values).length === 30 && resetDom.draftKeys.length === 0, JSON.stringify({ auto1: resetDom.auto1, values: Object.keys(resetEx.values).length, draft: resetDom.draftKeys.length }))
+  const autoResetBlocks = resetDom.history.blocks
+  const autoResetLast = autoResetBlocks[autoResetBlocks.length - 1] || {}
+  check('重做: auto1 off, fills back to 30 givens, 「重启」追加到时间轴末尾, draft kept / progress cleared', resetDom.auto1 === false && Object.keys(resetEx.values).length === 30 && autoResetLast.label === '重启' && autoResetLast.kind === 'restart' && autoResetLast.current === true && resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit:v1:')) && Object.keys(resetDom.progress).length === 0, JSON.stringify({ auto1: resetDom.auto1, values: Object.keys(resetEx.values).length, last: autoResetLast, draft: resetDom.draftKeys.length, progress: Object.keys(resetDom.progress) }))
 })
 
 loop('color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新', async (p, { check }) => {
@@ -1118,7 +1126,7 @@ loop('timeline 撤销/回看/前进/新操作截断：记录节点、灰色未�
   check('record: history.nodes end with 撤销：…; current points at last', /^撤销：/.test(lastNode) && rec.rec.history.current === rec.rec.history.nodes.length - 1, JSON.stringify(rec.rec.history))
 })
 
-loop('redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双值/时间轴/草稿 + 刷新保持', async (p, { check }) => {
+loop('redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）', async (p, { check }) => {
   await p.fresh()
   const base = (await p.exportState()).state
   const baseId = base.stateId
@@ -1133,19 +1141,69 @@ loop('redo 重做：两步确认 + 清空填数/候选/着色/链/候选色/双�
   await p.tab('link'); await p.cand(biv, bd1); await p.cand(biv, bd2); await sleep(180)
   await p.tab('candcolor'); await p.cand(biv, bd1); await sleep(160)
   await p.quick('bilocal'); await sleep(260)
-  const dirty = await p.dom()
-  check('test setup: board has fill + colour + link + candColor + 双值 + timeline', Object.keys(dirty.values).length > 24 && Object.keys((await p.exportState()).state.colors || {}).length > 0 && dirty.links.length === 1 && dirty.bilocal === true, JSON.stringify({ values: Object.keys(dirty.values).length, links: dirty.links.length, bilocal: dirty.bilocal }))
-  await p.quick('reset'); await sleep(220)
-  const armed = await p.dom()
-  check('重做 第一步: arms only, board unchanged', Object.keys(armed.values).length > 24 && armed.links.length === 1 && armed.history.steps > 0, JSON.stringify({ values: Object.keys(armed.values).length, links: armed.links.length }))
-  await p.quick('reset'); await sleep(360)
+  const dirtyDom = await p.dom()
+  const dirtySteps = dirtyDom.history.steps
+  const dirtyValues = Object.keys(dirtyDom.values).length
+  check('test setup: board has fill + colour + link + candColor + 双值 + timeline', dirtyValues > 24 && Object.keys((await p.exportState()).state.colors || {}).length > 0 && dirtyDom.links.length === 1 && dirtyDom.bilocal === true && dirtySteps >= 4, JSON.stringify({ values: dirtyValues, links: dirtyDom.links.length, bilocal: dirtyDom.bilocal, steps: dirtySteps }))
+
+  // ---- 重做 = ONE click: board immediately back to 题目最初; a 重启 node is appended at the
+  // end of the timeline; earlier steps stay (no armed state, no 再点一次确认, label stays 重做).
+  const beforeReset = await p.dom()
+  check('重做前: 按钮文字是「重做」（没有确认态文案），盘面仍是已改状态', beforeReset.resetDisabled === false && !/再点一次/.test(beforeReset.note), JSON.stringify({ resetDisabled: beforeReset.resetDisabled }))
+  await p.quick('reset'); await sleep(430)
   const resetDom = await p.dom(); const resetEx = (await p.exportState()).state
-  check('重做 第二步: back to givens only; all annotations cleared', Object.keys(resetEx.values).length === Object.keys(base.values).length && Object.keys(resetEx.candidates || {}).length === 0 && Object.keys(resetEx.colors || {}).length === 0 && (resetEx.links || []).length === 0 && Object.keys(resetEx.candColors || {}).length === 0 && (resetEx.als || []).length === 0 && Object.keys(resetEx.twoNets || {}).length === 0, JSON.stringify({ values: Object.keys(resetEx.values).length, cands: Object.keys(resetEx.candidates || {}).length, colors: Object.keys(resetEx.colors || {}).length, links: (resetEx.links || []).length, cc: Object.keys(resetEx.candColors || {}).length }))
-  check('重做: stateId back to base; timeline 开始; 双值 off; edited false; reset disabled', resetEx.stateId === baseId && resetDom.history.steps === 0 && resetDom.bilocal === false && resetDom.edited === false && resetDom.resetDisabled === true, JSON.stringify({ stateId: resetEx.stateId, steps: resetDom.history.steps, bilocal: resetDom.bilocal, edited: resetDom.edited, resetDisabled: resetDom.resetDisabled }))
-  check('重做: draft cleared (no stale edit keys) & progress cleared', resetDom.draftKeys.length === 0 && Object.keys(resetDom.progress).length === 0, JSON.stringify({ draft: resetDom.draftKeys, progress: resetDom.progress }))
+  const resetBlocks = resetDom.history.blocks
+  const resetLast = resetBlocks[resetBlocks.length - 1] || {}
+  check('重做 一次点击即生效: 盘面回题目最初（给定 only；填数/候选/着色/链/候选色/双值 全清；无「再点一次」）', Object.keys(resetEx.values).length === Object.keys(base.values).length && Object.keys(resetEx.candidates || {}).length === 0 && Object.keys(resetEx.colors || {}).length === 0 && (resetEx.links || []).length === 0 && Object.keys(resetEx.candColors || {}).length === 0 && Object.keys(resetEx.twoNets || {}).length === 0 && resetEx.stateId === baseId && resetDom.resetDisabled === true && !/再点一次/.test(resetDom.note), JSON.stringify({ v: Object.keys(resetEx.values).length, cands: Object.keys(resetEx.candidates || {}).length, links: (resetEx.links || []).length, cc: Object.keys(resetEx.candColors || {}).length, stateId: resetEx.stateId }))
+  check('重做: 时间轴末尾追加「重启」节点（kind=restart, current），前面的步骤全部保留（steps = 之前 + 1）', resetDom.history.steps === dirtySteps + 1 && resetLast.label === '重启' && resetLast.kind === 'restart' && resetLast.current === true && resetBlocks.length >= 2 && resetBlocks.slice(0, -1).some((b) => b.kind === 'edit'), JSON.stringify({ steps: resetDom.history.steps, dirtySteps, blocks: resetBlocks.map((b) => b.label) }))
+  check('重做: 双值 auto off；反馈说明已追加「重启」/可回看/撤销记录', resetDom.bilocal === false && resetDom.links.length === 0 && /已重做/.test(resetDom.note) && /重启/.test(resetDom.note) && /可回看|撤销/.test(resetDom.note), JSON.stringify({ bilocal: resetDom.bilocal, note: resetDom.note.slice(0, 70) }))
+  check('重做: 草稿保留（时间轴 + 题目最初，不再清空）；progress 已清除；重置按钮禁用', resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit:v1:')) && !resetDom.draftKeys.some((k) => k.startsWith('sudoku-board:edit-ui:v1:')) && Object.keys(resetDom.progress).length === 0, JSON.stringify({ draft: resetDom.draftKeys, progress: Object.keys(resetDom.progress) }))
+
+  // ---- refresh: stays at 题目最初 AND keeps 开始 → … → 重启 as the timeline (重启 = current)
   await p.reload()
   const reloadDom = await p.dom(); const reloadEx = (await p.exportState()).state
-  check('重做 + refresh: stays at 题目最初', reloadEx.stateId === baseId && Object.keys(reloadEx.values).length === Object.keys(base.values).length && reloadDom.history.steps === 0, JSON.stringify({ stateId: reloadEx.stateId, steps: reloadDom.history.steps }))
+  const reloadBlocks = reloadDom.history.blocks
+  const reloadLast = reloadBlocks[reloadBlocks.length - 1] || {}
+  check('重做 + refresh: 仍是题目最初；时间轴与「重启」节点保留（旧步骤仍在、当前=重启）', reloadEx.stateId === baseId && Object.keys(reloadEx.values).length === Object.keys(base.values).length && reloadDom.history.steps === dirtySteps + 1 && reloadLast.label === '重启' && reloadLast.kind === 'restart' && reloadLast.current === true && reloadDom.resetDisabled === true, JSON.stringify({ stateId: reloadEx.stateId, steps: reloadDom.history.steps, last: reloadLast }))
+
+  // ---- 回看/前进: click the block just before 重启 → board returns to that step; 重启 stays as a
+  // gray future block; clicking it goes forward again to 题目最初.
+  const preRestart = reloadBlocks[reloadBlocks.length - 2]
+  check('test setup: 重启前还有可回看的步骤块', Boolean(preRestart) && preRestart.label !== '重启', JSON.stringify(preRestart))
+  await p.click(`[data-sb-history-block="${preRestart.first}"]`); await sleep(300)
+  const backDom = await p.dom(); const backEx = (await p.exportState()).state
+  const backRestart = backDom.history.blocks.find((b) => b.label === '重启') || {}
+  check('回看：点「重启」之前的步骤 → 盘面回到那一步；「重启」保留为灰色未来块（future=1）', backDom.history.futureCount === 1 && backRestart.future === true && backRestart.label === '重启' && backEx.stateId !== baseId && backDom.resetDisabled === false, JSON.stringify({ futureCount: backDom.history.futureCount, restart: backRestart, stateId: backEx.stateId }))
+  await p.click(`[data-sb-history-block="${backRestart.first}"]`); await sleep(300)
+  const fwdDom = await p.dom(); const fwdEx = (await p.exportState()).state
+  const fwdLast = fwdDom.history.blocks[fwdDom.history.blocks.length - 1] || {}
+  check('前进：点灰色「重启」块 → 回到题目最初（future=0、当前=重启、重置禁用）', fwdEx.stateId === baseId && Object.keys(fwdEx.values).length === Object.keys(base.values).length && fwdDom.history.futureCount === 0 && fwdLast.label === '重启' && fwdLast.current === true && fwdDom.resetDisabled === true, JSON.stringify({ stateId: fwdEx.stateId, future: fwdDom.history.futureCount, last: fwdLast }))
+
+  // ---- 撤销 Z after 重做: recorded `撤销：重启` node; board returns to the pre-restart dirty state.
+  await p.quick('undo'); await sleep(260)
+  const undoDom = await p.dom(); const undoEx = (await p.exportState()).state
+  const undoBlocks = undoDom.history.blocks
+  const undoLast = undoBlocks[undoBlocks.length - 1] || {}
+  check('重做后撤销 Z: 记入「撤销：重启」，盘面退回重启前（填数/候选/着色/链/候选色 恢复、重置可用）', undoLast.kind === 'undo' && undoLast.label === '撤销：重启' && undoLast.current === true && Object.keys(undoEx.values).length === dirtyValues && (undoEx.links || []).length === 1 && Object.keys(undoEx.colors || {}).length > 0 && Object.keys(undoEx.candidates || {}).length > 0 && undoDom.resetDisabled === false, JSON.stringify({ last: undoLast.label, v: Object.keys(undoEx.values).length, links: (undoEx.links || []).length, colors: Object.keys(undoEx.colors || {}).length }))
+  const undoRec = await p.exportRecord()
+  const undoNodes = undoRec.rec.history.nodes
+  check('重做记录：导出 history.nodes 保留「重启」并以「撤销：重启」结尾', undoNodes.includes('重启') && undoNodes[undoNodes.length - 1] === '撤销：重启' && undoRec.rec.history.current === undoNodes.length - 1, JSON.stringify({ nodes: undoNodes.slice(-4), current: undoRec.rec.history.current }))
+
+  // ---- continuing after a restart: 重启 stays in the timeline, the new edits append after it.
+  await p.fresh()
+  const b2 = (await p.exportState()).state
+  const [e1, e2] = S.emptyCells(b2).slice(0, 2)
+  const d1 = S.legalDigits(b2, e1)[0]
+  const d2 = S.legalDigits(b2, e2)[0]
+  await p.tab('digit'); await p.cell(e1); await p.opt('digit:' + d1); await sleep(160)
+  await p.quick('reset'); await sleep(430)
+  await p.tab('digit'); await p.cell(e2); await p.opt('digit:' + d2); await sleep(180)
+  const contDom = await p.dom(); const contEx = (await p.exportState()).state
+  const contBlocks = contDom.history.blocks
+  const contLabels = contBlocks.map((b) => b.label)
+  check('重启后继续做题：新操作接在「重启」之后（时间轴 … → 重启 → 新填数；旧步骤保留、新盘面生效）', contDom.history.steps === 3 && contLabels.includes('重启') && contLabels[contLabels.length - 1] === '填 ' + e2 + '=' + d2 && contBlocks[contBlocks.length - 1].current === true && Number(contEx.values[e2]) === d2 && contEx.values[e1] === undefined, JSON.stringify({ steps: contDom.history.steps, labels: contLabels, vals: Object.keys(contEx.values).length, e1, e2, d1, d2, v2: contEx.values[e2], v1: contEx.values[e1], cur: contBlocks[contBlocks.length - 1] && contBlocks[contBlocks.length - 1].current, blocks: contBlocks }))
+  const contRec = await p.exportRecord()
+  check('重启后继续做题：导出 history.nodes = 开始 / 填 e1 / 重启 / 填 e2', JSON.stringify(contRec.rec.history.nodes) === JSON.stringify(['开始', '填 ' + e1 + '=' + d1, '重启', '填 ' + e2 + '=' + d2]), JSON.stringify(contRec.rec.history.nodes))
 })
 
 loop('export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致', async (p, { check }) => {
@@ -1193,7 +1251,10 @@ loop('import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷�
   check('导入题 refresh: custom puzzle + fill persist', Number(reloadEx.values[cell]) === d && reloadEx.stateId === filledEx.stateId && reloadDom.givens.length === 30, JSON.stringify({ v: reloadEx.values[cell], givens: reloadDom.givens.length }))
   await p.resetPuzzle()
   const resetEx = (await p.exportState()).state
-  check('导入题 重做: back to the 30 imported givens', Object.keys(resetEx.values).length === 30 && resetEx.stateId === ex.stateId, JSON.stringify({ values: Object.keys(resetEx.values).length, base: ex.stateId, got: resetEx.stateId }))
+  const importResetDom = await p.dom()
+  const importResetBlocks = importResetDom.history.blocks
+  const importResetLast = importResetBlocks[importResetBlocks.length - 1] || {}
+  check('导入题 重做: back to the 30 imported givens + 「重启」node appended', Object.keys(resetEx.values).length === 30 && resetEx.stateId === ex.stateId && importResetLast.label === '重启' && importResetLast.kind === 'restart' && importResetLast.current === true, JSON.stringify({ values: Object.keys(resetEx.values).length, base: ex.stateId, got: resetEx.stateId, last: importResetLast }))
 })
 
 loop('linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新', async (p, { check }) => {

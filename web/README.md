@@ -141,6 +141,20 @@
 - **回归**：本地 `npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 307 checks / 0 failed**（约 3.6 分钟）；`--only hlsw` → 95/95；线上：合并 `acada30f`（PR #28）→ Deploy run `52043115612` success（CI 全量 20/20 / 307 checks）；线上（cache-busted）`--only hlsw,qa,update` → **127 checks 全过**（hlsw 95 / qa 19 / update 13；`artifacts/tool-loop/live-hlsw-report.json` / `live-hlsw-run.log`）；当时线上 meta/version=`acada30f4fc7`；UI 版 `ae25ed7d36ac` 上再跑 `--only hlsw` **95/95** 通过（`artifacts/tool-loop/live-hlsw-ui-report.json` / `live-hlsw-ui-run.log`）。
 - **Before/After 证据**（`artifacts/highlight-switch/`）：`highlight-switch-before-after.png`（5 组：A 链·双击已填格；B 链·高亮后点空无候选格；C ALS 构建器·点已填格；D 双色·双击已填格；E 双色·高亮后点空；Before = 修复前构建 `9c47b00-dirty` 与线上旧版同逻辑，After = 本 PR 构建 `605697c72ee5-dirty`；真实 CDP 鼠标 1280×900）+ `before/` `after/` 5+5 原图。PR #28。
 
+## `重做` = 时间轴末尾追加「重启」环节（单次点击、取消二次确认）（2026-12-27 晚（续））
+
+用户：「重做应该是在当前的步骤线后面，最后加一个重启的环节。这下重做本身呢，就不需要说再点一次确认。再点一次确认，这个本身呢，也超出了按钮」→ 旧版两步确认（`重做` → `再点一次重做`，文字变长溢出）全部取消，**点一次 `重做` 立即生效**，同时在**当前时间轴末尾追加一个 `重启` 环节**。
+
+- **交互**：`重做` 按钮文字始终是 `重做`（不再变 `再点一次重做`、无 2.5s 自动解除、无加宽/红色确认样式）；一次点击后反馈 `已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」）`；盘面照旧清空本次填数/候选/着色/边界/链/候选色/双色/ALS/选区/多选/高亮/链接隐藏/双色隐藏/自动1/双值自动跟随并回到题目最初（经典盘只剩给定、非经典回卡片初始题面）。
+- **时间轴**：在当前时间轴末尾追加一个 `重启` 块（`kind:'restart'`，暗红实线块；`data-sb-history-kind="restart"`；不并入相邻编辑/撤销；连续两次重启也是两个独立块）；**前面的步骤全部保留**；新操作（含回看后点 `重做`）接在 `重启` 之后并丢弃灰色 future 分支。
+- **回看 / 前进**：点 `重启` 之前的块 → 盘面回到那一步，`重启` 与更后步骤保留为灰色 future 块；点灰色 `重启` 块 → 前进回题目最初（`重启` 为当前块）。
+- **撤销**：`重启` 作为有效操作压入撤销栈 → 共享 `撤销`（Z）追加 `撤销：重启`，盘面退回重启前；再撤销继续往前。重启后继续做题：`… → 重启 → 填 …`，撤销新填数回到 `重启`（题目最初），再撤销才退回重启前。
+- **草稿 / 刷新**：不再清草稿——`开始 → … → 重启` 与题目最初盘面保存在草稿里；刷新后时间轴保留、`重启` 为当前块、盘面仍是题目最初；`做过`/进度因 `edited=false` 清除（选关卡片不再标做过）；`重做` 按钮在题目最初禁用，撤销/回看/再编辑后恢复可用。
+- **快照 / 导出**：`history.nodes` 保留 `… → 重启` 标签；导出记录 timeline 照常标 future；`stateId` 回到题目最初。
+- **测试**：`redo` 闭环重写为 **14 checks**（单次点击即回题目最初、`重启` 追加到末尾且旧步骤保留、草稿保留 + 刷新仍题目最初且时间轴/`重启` 在、回看使 `重启` 变灰 + 点灰 `重启` 前进、`撤销：重启` 退回重启前、导出 `history.nodes`、重启后继续做题 `… → 重启 → 填 …`）；`fill`/`auto1`/`import` 改单次点击并断言 `重启` 块 + 草稿保留；`classic.test` 新增 `重启` 节点测试（effective stack / 块不合并 / 回看 future / `撤销：重启` 弹出 / 快照摘要 / 草稿编解码保留 kind）；`run.mjs` 断言按钮恒为 `重做`、标题说明追加 `重启`、无 armed 样式；`ui-check` 两处 `重做` 断言改单次点击 + `重启` 块 + 草稿保留。
+- **Before / After 证据**（`artifacts/redo-timeline/`）：`redo-timeline-before-after.png` — **Before** = 线上旧构建 `cd5d78ae`（点一次只变 `再点一次重做`、不重置；再点后时间轴清回 `开始`、草稿清空）；**After** = 本 PR 构建（点一次立即回题目最初，时间轴 `开始 → … → 重启` 旧步骤保留、`重启` 为当前块；回看时 `重启` 变灰可前进；`撤销` 记 `撤销：重启` 退回重启前）；同一 Nx25 场景（填数+候选+着色 → 重做 → 刷新/回看/撤销），真实 Chrome CDP 鼠标/键盘，桌面浅色 + 窄屏/深色补充。
+- **回归**：`npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 322 checks / 0 failed**；线上 __LIVE__。
+
 ## 点选优先（取消长按多选/抖动死区）+ 图标 v6.1 小尺寸简化/主屏缓存 -v8（2026-12-27 晚）
 
 用户 11:03–11:08 UTC（PR #30，分支 `agent/sudoku-puzzles-af120ba06859-gesture-v8`）：
@@ -322,9 +336,9 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 
 | # | 闭环（loop） | 断言数 | 验证内容（操作 → DOM → 导出 → 撤销/回看 → 刷新 → 重做） |
 | --- | --- | --- | --- |
-| 1 | `fill` 填数 | 28 | 候选建好 → 填数 → DOM 值/新填标记、同行候选自动清除 → 导出 values/candidates/stateId → 记录 timeline `填 rXcY=d` → 撤销：值消失、同候选恢复、`撤销：填 …` 记录、撤销仍可用 → 再填 → 刷新持久 + 做过进度 → 重做两步：回给定、stateId 回基、时间轴回开始、草稿/进度清空、再刷新不复活 |
+| 1 | `fill` 填数 | 28 | 候选建好 → 填数 → DOM 值/新填标记、同行候选自动清除 → 导出 values/candidates/stateId → 记录 timeline `填 rXcY=d` → 撤销：值消失、同候选恢复、`撤销：填 …` 记录、撤销仍可用 → 再填 → 刷新持久 + 做过进度 → 重做（单次点击）：回给定、stateId 回基、时间轴末尾追加「重启」且旧步骤保留、草稿保留/进度清空、再刷新仍题目最初且「重启」为当前块 |
 | 2 | `candidate` 候选 | 20 | 单点加/取消 → 全标（DOM==导出、不落在已填格）→ 只删：点不存在的数字不新增、点已有数字删除、关掉恢复普通 → 清空（所选格）→ 撤销清空/再撤销只删 → 刷新持久 |
-| 3 | `auto1` 自动1 | 11 | 导入简单题 → 全标 → N 触发裸单/区块唯一填入（DOM==导出、`自动1` 节点）→ 撤销整批回退 → 自动1 开着填一格：并入 `填 …（自动1 …）` 单节点、一次撤销整步回退 → 重做后自动1 关闭、回 30 给定、草稿清空 |
+| 3 | `auto1` 自动1 | 11 | 导入简单题 → 全标 → N 触发裸单/区块唯一填入（DOM==导出、`自动1` 节点）→ 撤销整批回退 → 自动1 开着填一格：并入 `填 …（自动1 …）` 单节点、一次撤销整步回退 → 重做后自动1 关闭、回 30 给定、时间轴末尾追加「重启」、草稿保留/进度清空 |
 | 4 | `color` 着色 | 10 | 选格上绿/第二格上红 → DOM fill 变化、导出 colors、stateId 变化（fills 属于 stateId）→ 无色只清所选格 → 撤销恢复 → 刷新持久、stateId 稳定 |
 | 5 | `highlight` 高亮 | 7 | 点已填格 = 高亮该数字（pressed 同步）→ 点空格 sticky → XY 恰好高亮 2 候选格 → 清除清高亮+选区 → 导出 stateId/values/candidates 不变（view-only）→ 刷新后不持久 |
 | 6 | `link` 链 | 14 | 双候选格同格对 → 自动强链；隐藏：DOM 无连线但导出 links 保留；显示恢复；3 候选格同格对 → 显式弱链；非共轭同数字对 → 显式强链被拒并解释、不加链；清除全部链 → 链撤销（选项 6）恢复并记 `撤销：清除全部链` → 刷新 links 持久、stateId 不变 |
@@ -334,16 +348,16 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 10 | `als` ALS | 8 | Nx34 全标后搜到 ALS XY-Wing → 构建器 A/B/C 选格（1–2 格组）→ 生成：notation/legend/目标标记渲染、导出 `als[0]`（类型/组/X-Y/Z/目标）、DOM 目标==导出目标、stateId 不变 → 撤销回构建器 → 重建+清除（ALS 页「清除」）→ 再建+刷新：notation/导出持久 |
 | 11 | `multi` 多选/选区 | 10 | Ctrl+点 3 格纯选择（多选按钮保持 OFF）、导出 view.selectedCells、stateId 不变 → Escape 清选区 → 多选 ON 点选、draft UI key 写入 → 刷新恢复选区+多选 → 高亮切换取消多选（多选按钮仍 ON）→ 多选下点一格 → Escape 清选区并删 UI key |
 | 12 | `timeline` 撤销/回看/前进/截断 | 10 | 3 步操作 → 默认只显示最近 3 块（开始折叠「更早」）→ 点 op1 回看：stateId==op1、后 2 块灰色 future、记录 futureCount=2 → 点灰块前进回 op3 → 回看后新操作截断未来分支 → Z 记 `撤销：…` 并回 op1 → 再 Z 回基、撤销禁用 → 记录 history.nodes 以 `撤销：…` 结尾且 current 指末 |
-| 13 | `redo` 重做 | 6 | 填数+着色+链+候选色+双值脏盘 → 第一次点只 arm、盘面不变 → 第二次：回给定、候选/着色/链/候选色/双值全清、stateId 回基、时间轴回开始、双值关、edited false、重做禁用、草稿/进度清空 → 刷新仍题目最初 |
+| 13 | `redo` 重做 | 14 | 填数+着色+链+候选色+双值脏盘 → **单次**点 `重做` 立即生效（无 `再点一次` 确认态/按钮文字不变）：回给定、候选/着色/链/候选色/双值全清、stateId 回基、双值关、重做禁用、反馈含 `重启`/可回看 → 时间轴末尾追加 `重启` 块（kind=restart, current），前面步骤保留（steps = 之前 + 1）→ 草稿保留（时间轴+题目最初）、progress 清除 → 刷新：仍题目最初且 `开始 → … → 重启`、`重启` 为当前块 → 回看 `重启` 前一步：盘面回到那步、`重启` 为灰色 future；点灰色 `重启`：前进回题目最初 → `撤销` 记 `撤销：重启` 并退回重启前（填数/候选/着色/链/候选色恢复）→ 导出 `history.nodes` 保留 `重启` + 以 `撤销：重启` 结尾 → 重启后继续做题：`开始 → 填 e1 → 重启 → 填 e2`（旧步骤保留、`重启` 仍在） |
 | 14 | `export` 导出记录/状态 | 7 | 填数+着色+链+候选色+双值后：导出状态 markdown 各节齐全、state JSON 与 DOM 一致、无 history/timeline → 导出记录 fence 可解析、snapshot==导出状态、timeline 条目==DOM 时间轴（含 填/链 标签）、可复制消息头正确 |
-| 15 | `import` 导入题目 | 5 | 粘贴 9 行网格 → 自定义题 30 给定、puzzle=DIY → 填数 → 刷新：自定义题+填数持久 → 重做回 30 给定 |
+| 15 | `import` 导入题目 | 5 | 粘贴 9 行网格 → 自定义题 30 给定、puzzle=DIY → 填数 → 刷新：自定义题+填数持久 → 重做（单次点击）回 30 给定并追加 `重启` 块 |
 | 16 | `linkgroup` 链分组（超X链） | 10 | 某单元某数字恰 3 候选格 → 分组 ON 点 2 格成草稿（非起点）→ 再点「分组」提交为分组起点 → 点第 3 格：组↔单强链（导出分组端点 `{cells:[a,b],digit}` ↔ `{cell:c,digit}`）、标签含「组」、stateId 不变 → 链撤销删除并记 `撤销：链 强 …组…` → 重建+刷新：分组链持久 |
 | 17 | `picker` 选关/随机/做过 | 6 | 打开 30 题卡片 → 选 Nx26 加载 → 填一格 → 卡片 `data-attempted`/做过/已填数 → 「做过」筛选只剩 Nx26 → 随机一题（排除当前）→ 刷新：当前题 + Nx26 做过进度持久 |
 | 19 | `qa` 产品实测回归（2026-12-27 QA 修复） | 19 | 视口切换 CDP `Emulation`：844×390 / 667×375 横屏棋盘 ≥250/240px 且左棋盘右工具两栏、无横向溢出；375×667 短竖屏满宽棋盘 ≥330；320×568 四键短标签（随机/记录/状态/导入）不溢出且 44px；390×844 更新条单行高 ≤72、top ≥ 快捷行 bottom、稍后/立即刷新 44px、可关闭；填数选给定格 + 键盘 3 → 高亮切 3（按钮按下 + 盘面 2 高亮格）且不改盘面/时间轴；选空格后备注「盘面仍高亮数字 3」；导出状态文本框可编辑 + 改首句后「复制给助手」剪贴板为改后文本且含原状态正文；说明弹窗：header/main inert + 焦点入弹窗 + 知道了在 1280×900 内 + 真实 Tab 焦点仍在弹窗 + 点背后导入按钮不会开隐藏导入弹窗 + Esc 只关弹窗并保留多选选区；500 个 `1` 导入错误只列前 8 条 + 还有 N 条 + 载入按钮在视口内；回看后新操作：旧「保留为灰色」提示被「已丢弃后面的 1 个后续节点」替换、future=0 |
 | 20 | `hlsw` 高亮切换交互矩阵（2026-12-27，真实鼠标） | 95 | 8 个工具（highlight / digit / candidate / color / link / two / candcolor / als 构建器）逐一：点已填格 r1c4(4) → 高亮 4（值节点全在 4 上、不改盘面/时间轴）→ **再点同一格 → 取消高亮**（非 highlight 有「已取消高亮」反馈；als 构建器提示不能加入组且组数 0）→ 第三次 → 重新高亮 4 → 点另一已填格 r3c3(5) → 切到 5 → 点 r1c4 → 切回 4；点空无候选格 r2c1：链/双色/候选色 → 取消高亮 + 清选区 + 反馈「取消高亮」，再点棋盘空白边距 → 同样取消；highlight/digit/candidate/color 与 als → 保持高亮 4（sticky；als 把空格加入 A 组且高亮保持）；整轮后 stateId 不变 / 无历史节点 / 24 given 未动。有候选数时（Nx25+全标）：链/双色/候选色点有候选格的非数字空白处（corner）→ 取消高亮清选区；点候选数字 → 工具动作生效（link 起点环 / two 起点+网络 / candcolor 候选色）且高亮仍为 4、stateId 不变。多选 ON：同高亮数字的已填格点击仍算勾选（选区含 r1c4、高亮保持 4）；点另一数字（5）→ 高亮切 5、按「切高亮取消多选」清空选区（多选仍 ON）。Ctrl+click / Shift+click 纯选择不改高亮（多选 OFF、选区含 r3c3 等）。填数 + 给定格选中：键盘 3 → 高亮 3；再按 3 → 取消且不填给定；stateId 不变
 | 18 | `update` 版本检测/刷新通知 | 13 | 读取构建注入的 `<meta sb-version>`（非 dev）→ CDP `Fetch` mock `version.json`：同版本拉取后不弹 → 远端更新：右下角弹出「新版本已就绪」卡片（NEW 胶囊 + 文案 + 进度保留提示 + 稍后/立即刷新 + role=status/aria-live + 固定右下/高 z-index/圆角阴影/渐变主按钮 + 同一 favicon 已加载 + 不溢出视口）→ 点「稍后」：隐藏 + sessionStorage 记住该版本；同版本再检查不重复弹 → 远端又更新：再次弹出 → 点「立即刷新」：真实鼠标点击 → URL 带 `?v=<新版本>` 重新加载、棋盘恢复、通知消失 → `version.json` 500：静默忽略不弹不崩 |
 
-**本地实测**（2026-12-27 白天，`web/dist` 构建后）：**20/20 loops，307 checks，0 failed**（约 3.6 分钟，`hlsw` 单跑 95 checks / 46s）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`（`hlsw` 单跑 `artifacts/tool-loop/hlsw-report.json` / `hlsw-run.log`）。**线上**：合并 `acada30f`（PR #28）→ Deploy run `52043115612` success（CI 全量 20/20 / 307 checks）；线上（cache-busted）`--only hlsw,qa,update` → **127 checks 全过**（hlsw 95 / qa 19 / update 13；`artifacts/tool-loop/live-hlsw-report.json` / `live-hlsw-run.log`）；当时线上 meta/version=`acada30f4fc7`；UI 版 `ae25ed7d36ac` 上再跑 `--only hlsw` **95/95** 通过（`artifacts/tool-loop/live-hlsw-ui-report.json` / `live-hlsw-ui-run.log`）（此前 2026-12-27 01:0x 合并 `227dd751`，线上 `--only qa` 19/19、`--only update` 13/13 通过，记录见 `live-qa-report.json` / `live-update-report.json`；线上全量 `--url` 因网络慢未重跑——PR #23 时线上全量 17/17，本地/CI 全量通过）。
+**本地实测**（2026-12-27 晚（续），`web/dist` 构建后；`redo` 重写 + `fill`/`auto1`/`import` 改单次点击后）：**20/20 loops，322 checks，0 failed**（约 3.7 分钟，`hlsw` 单跑 102 checks；`redo` 14 checks）→ `artifacts/tool-loop/local-report.json`、`artifacts/tool-loop/local-run.log`（`hlsw` 单跑 `artifacts/tool-loop/hlsw-report.json` / `hlsw-run.log`）。**线上**：合并 `acada30f`（PR #28）→ Deploy run `52043115612` success（CI 全量 20/20 / 307 checks）；线上（cache-busted）`--only hlsw,qa,update` → **127 checks 全过**（hlsw 95 / qa 19 / update 13；`artifacts/tool-loop/live-hlsw-report.json` / `live-hlsw-run.log`）；当时线上 meta/version=`acada30f4fc7`；UI 版 `ae25ed7d36ac` 上再跑 `--only hlsw` **95/95** 通过（`artifacts/tool-loop/live-hlsw-ui-report.json` / `live-hlsw-ui-run.log`）（此前 2026-12-27 01:0x 合并 `227dd751`，线上 `--only qa` 19/19、`--only update` 13/13 通过，记录见 `live-qa-report.json` / `live-update-report.json`；线上全量 `--url` 因网络慢未重跑——PR #23 时线上全量 17/17，本地/CI 全量通过）。
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。

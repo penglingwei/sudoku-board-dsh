@@ -490,7 +490,7 @@ assert.deepEqual(tagCalls, ['record', 'analyze', 'hint'])
 // toolbar: tabs + option buttons are ALWAYS shown (even with no selected cell;
 // no "点盘面选一格" hint state)
 const filledEditor = applyEditorAction(initial, { type: 'fill', cell: 'r5c1', digit: 4 })
-const noSelToolbar = renderEditorToolbar({ editor: initial, selected: null, mode: 'digit', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
+const noSelToolbar = renderEditorToolbar({ editor: initial, selected: null, mode: 'digit', edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-options'), true, 'option row (digits/directions) is the first toolbar row')
 assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row marker present')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
@@ -506,7 +506,7 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
 {
   const hlCalls = []
   const actCalls = []
-  const baseProps = { editor: initial, selected: null, edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => actCalls.push(a), onReset: () => {}, onHighlight: (d) => hlCalls.push(d) }
+  const baseProps = { editor: initial, selected: null, edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => actCalls.push(a), onReset: () => {}, onHighlight: (d) => hlCalls.push(d) }
   const noSelDigit = walk(renderEditorToolbar(Object.assign({}, baseProps, { mode: 'digit' })))
   noSelDigit.find((n) => n.props['data-sb-option'] === 'digit:4').props.onClick()
   const noSelCand = walk(renderEditorToolbar(Object.assign({}, baseProps, { mode: 'candidate' })))
@@ -522,7 +522,7 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
   // with a selection the same buttons edit the board (fill / candidate), not highlight
   const selHlCalls = []
   const selActCalls = []
-  const selBase = { editor: filledEditor, selected: 'r5c1', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => selActCalls.push(a), onReset: () => {}, onHighlight: (d) => selHlCalls.push(d) }
+  const selBase = { editor: filledEditor, selected: 'r5c1', edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => selActCalls.push(a), onReset: () => {}, onHighlight: (d) => selHlCalls.push(d) }
   walk(renderEditorToolbar(Object.assign({}, selBase, { mode: 'digit' }))).find((n) => n.props['data-sb-option'] === 'digit:2').props.onClick()
   walk(renderEditorToolbar(Object.assign({}, selBase, { mode: 'candidate' }))).find((n) => n.props['data-sb-option'] === 'candidate:3').props.onClick()
   assert.deepEqual(selActCalls, [{ type: 'fill', digit: 2 }, { type: 'candidate', digit: 3 }], 'with a selection: 填数/候选 digit buttons still fill/toggle candidates via onAction')
@@ -535,7 +535,7 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
   const lockEd = createEditorState(lockModel)
   const lockHl = []
   const lockAct = []
-  const lockBase = { editor: lockEd, selected: 'r1c1', classic: true, edited: false, resetArmed: false, colorOptions: lockModel.colorOptions, onMode: () => {}, onAction: (a) => lockAct.push(a), onReset: () => {}, onHighlight: (d) => lockHl.push(d) }
+  const lockBase = { editor: lockEd, selected: 'r1c1', classic: true, edited: false, colorOptions: lockModel.colorOptions, onMode: () => {}, onAction: (a) => lockAct.push(a), onReset: () => {}, onHighlight: (d) => lockHl.push(d) }
   const lockDigit = walk(renderEditorToolbar(Object.assign({}, lockBase, { mode: 'digit' })))
   const lockD3 = lockDigit.find((n) => n.props['data-sb-option'] === 'digit:3')
   assert.equal(lockD3.props.disabled, false, 'locked given selection: 填数 digits stay enabled as 高亮 fallback')
@@ -564,7 +564,7 @@ assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefi
   assert.deepEqual(lockFillHl, [], 'editable selection digits do not switch highlight directly')
 }
 // candidate mode on a filled cell: buttons stay visible; 清空 is enabled to delete the 填数 digit
-const candFilledBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'candidate', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+const candFilledBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'candidate', edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.equal(candFilledBar.filter((n) => n.props['data-sb-option']).length, 12, 'candidate keypad is shown on a filled cell (1–9 + 全标 + 清空 + 只删, no 该格已有数字 hint)')
 assert.equal(candFilledBar.find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 该格已有数字 hint replaces the keypad')
 assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:clear').props.disabled, false, 'candidate 清空 is enabled on a filled cell so it can delete the 填数 digit')
@@ -574,7 +574,7 @@ assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:
   const toggleCalls = []
   const actCalls = []
   const hlCalls = []
-  const props = { editor: initial, selected: 'r5c7', mode: 'candidate', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => actCalls.push(a), onReset: () => {}, onHighlight: (d) => hlCalls.push(d), candidateDeleteOnly: true, onCandidateDeleteOnlyToggle: () => toggleCalls.push('toggle') }
+  const props = { editor: initial, selected: 'r5c7', mode: 'candidate', edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: (a) => actCalls.push(a), onReset: () => {}, onHighlight: (d) => hlCalls.push(d), candidateDeleteOnly: true, onCandidateDeleteOnlyToggle: () => toggleCalls.push('toggle') }
   const bar = walk(renderEditorToolbar(props))
   const opts = bar.filter((n) => n.props['data-sb-option'])
   assert.deepEqual(opts.map((n) => n.props['data-sb-option']), ['candidate:1', 'candidate:2', 'candidate:3', 'candidate:4', 'candidate:5', 'candidate:6', 'candidate:7', 'candidate:8', 'candidate:9', 'candidate:fillAll', 'candidate:clear', 'candidate:deleteOnly'], '候选 options: 1–9 + 全标 + 清空 + 只删')
@@ -612,10 +612,10 @@ assert.equal(candFilledBar.find((n) => n.props['data-sb-option'] === 'candidate:
   assert.equal(offBar.find((n) => n.props['data-sb-toolbar-note'] !== undefined), undefined, 'switch off: no delete-only note row')
 }
 // border mode without selection: directions are shown but disabled
-const noSelBorder = walk(renderEditorToolbar({ editor: initial, selected: null, mode: 'border', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+const noSelBorder = walk(renderEditorToolbar({ editor: initial, selected: null, mode: 'border', edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.equal(noSelBorder.filter((n) => n.props['data-sb-option']).length, 4)
 assert.ok(noSelBorder.filter((n) => n.props['data-sb-option']).every((n) => n.props.disabled === true), 'border directions are disabled without a selected cell')
-const selToolbar = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'digit', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
+const selToolbar = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'digit', edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })
 const selNodes = walk(selToolbar)
 assert.equal(selNodes.filter((n) => n.props['data-sb-option']).length, 10, '9 digits + clear')
 assert.equal(selNodes.find((n) => n.props['data-sb-option'] === 'digit:4').props['aria-pressed'], true)
@@ -624,7 +624,7 @@ assert.match(flattenText(selNodes.find((n) => n.props['data-sb-selected'])), /r5
 const modeCalls = []
 const optCalls = []
 const resetCalls = []
-const toolSpy = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'border', edited: true, resetArmed: true, colorOptions: model.colorOptions, onMode: (m) => modeCalls.push(m), onAction: (a) => optCalls.push(a), onReset: () => resetCalls.push(1) })
+const toolSpy = renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'border', edited: true, colorOptions: model.colorOptions, onMode: (m) => modeCalls.push(m), onAction: (a) => optCalls.push(a), onReset: () => resetCalls.push(1) })
 const spyNodes = walk(toolSpy)
 assert.equal(spyNodes.filter((n) => n.props['data-sb-option']).length, 4, 'four border directions')
 assert.equal(spyNodes.find((n) => n.props['data-sb-option'] === 'border:up').props.disabled, false)
@@ -633,12 +633,20 @@ spyNodes.filter((n) => n.props['data-sb-tool']).forEach((n) => n.props.onClick()
 assert.deepEqual(modeCalls, ['digit', 'candidate', 'color', 'border', 'highlight', 'link', 'candcolor', 'two'])
 spyNodes.filter((n) => n.props['data-sb-option']).forEach((n) => n.props.onClick())
 assert.deepEqual(optCalls.map((a) => a.type + ':' + (a.side || '')), ['border:up', 'border:right', 'border:down', 'border:left'])
-spyNodes.find((n) => has(n, 'data-sb-reset')).props.onClick()
+const resetNode = spyNodes.find((n) => has(n, 'data-sb-reset'))
+assert.equal(resetNode.props.disabled, false, '重做 enabled while edited')
+assert.equal(flattenText(resetNode), '重做', '重做 label is always 重做 — no 再点一次重做 armed label')
+assert.match(resetNode.props.title, /重启/, '重做 title explains the appended 重启 node')
+assert.match(resetNode.props.title, /时间轴/, '重做 title says 重启 is appended to the timeline')
+assert.match(resetNode.props.title, /题目最初/, '重做 title says it returns to 题目最初')
+assert.equal(String(resetNode.props.style.border).includes('sb-reset-armed'), false, '重做 button has no armed/confirm styling')
+resetNode.props.onClick()
 assert.equal(resetCalls.length, 1)
-const armedText = flattenText(spyNodes.find((n) => has(n, 'data-sb-reset')))
-assert.equal(armedText, '再点一次重做')
+const cleanResetNode = walk(renderEditorToolbar({ editor: initial, selected: null, mode: 'digit', edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })).find((n) => has(n, 'data-sb-reset'))
+assert.equal(cleanResetNode.props.disabled, true, '重做 disabled at 题目最初')
+assert.match(cleanResetNode.props.title, /当前已在题目最初/, 'disabled 重做 explains why')
 // color mode exposes the six palette swatches + 无色
-const colorBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'color', edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
+const colorBar = walk(renderEditorToolbar({ editor: filledEditor, selected: 'r5c1', mode: 'color', edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} }))
 assert.deepEqual(colorBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['color:b', 'color:m', 'color:d', 'color:o', 'color:y', 'color:r', 'color:p', 'color:e', 'color:l', 'color:clear'])
 assert.equal(colorBar.filter((n) => (n.props['data-sb-option'] || '').indexOf('color:') === 0 && n.props['data-sb-option'] !== 'color:clear').length, 9, 'nine colour swatches')
 assert.equal(colorBar.find((n) => n.props['data-sb-option'] === 'color:d').props['aria-pressed'], true)
@@ -650,7 +658,7 @@ assert.equal(makeSnapshot(model, purpleEditor, purpleModel, 'record').colors.r5c
 // highlight mode: 9 digit buttons + clear; works without a selected cell, no board edit
 const hlCalls = []
 const hlBar = walk(renderEditorToolbar({
-  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 4, edited: true, resetArmed: false,
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 4, edited: true,
   colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: (d) => hlCalls.push(d),
 }))
 assert.deepEqual(hlBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['highlight:1', 'highlight:2', 'highlight:3', 'highlight:4', 'highlight:5', 'highlight:6', 'highlight:7', 'highlight:8', 'highlight:9', 'highlight:xy', 'highlight:clear'], 'highlight tab: 9 digits + XY + clear (双值格 moved to 候选色 K)')
@@ -666,13 +674,13 @@ hlBar.find((n) => n.props['data-sb-option'] === 'highlight:xy').props.onClick()
 hlBar.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.onClick()
 assert.deepEqual(hlCalls, [3, 'xy', 0], 'highlight options report the digit / xy / 0 to clear')
 const hlBarEmpty = walk(renderEditorToolbar({
-  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 0, edited: true, resetArmed: false,
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 0, edited: true,
   colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {},
 }))
 assert.equal(hlBarEmpty.find((n) => n.props['data-sb-option'] === 'highlight:clear').props.disabled, true, 'clear disabled when nothing is highlighted')
 assert.equal(hlBarEmpty.filter((n) => /^highlight:[1-9]$/.test(n.props['data-sb-option'] || '')).every((n) => n.props.disabled === false), true)
 const hlBarXY = walk(renderEditorToolbar({
-  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 'xy', edited: true, resetArmed: false,
+  editor: filledEditor, selected: null, mode: 'highlight', highlightDigit: 'xy', edited: true,
   colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onHighlight: () => {},
 }))
 assert.equal(hlBarXY.find((n) => n.props['data-sb-option'] === 'highlight:xy').props['aria-pressed'], true, 'XY button pressed when the shared state is xy')
@@ -769,7 +777,7 @@ const biBarCalls = []
 const biBar = walk(renderEditorToolbar({
   editor: whiteEd, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: countCandColors(whiteEd.candColors), candClearableCount: 0,
   biLocalActive: true, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => biBarCalls.push(1),
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
+  edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
 assert.deepEqual(biBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['candcolor:blue', 'candcolor:magenta', 'candcolor:green', 'candcolor:orange', 'candcolor:yellow', 'candcolor:red', 'candcolor:purple', 'candcolor:grey', 'candcolor:lime', 'candcolor:clear'], '候选色 K: 9 swatches + 清除 = 10 options (双值/双色 live outside K)')
 assert.equal(biBar.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, 'K 清除 disabled when only 双值 white boxes exist (清除 never clears 双值/双色)')
@@ -785,21 +793,21 @@ assert.ok(/双值格/.test(flattenText(biBar)) && /白色背景方框/.test(flat
 const biBarAuto = walk(renderEditorToolbar({
   editor: whiteEd, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: countCandColors(whiteEd.candColors),
   biLocalActive: true, biLocalAuto: true, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {},
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
+  edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
 assert.equal(biBarAuto.find((n) => has(n, 'data-sb-bilocal-toggle')).props['data-sb-bilocal-auto'], 'true', 'auto-follow flag exposed on the 双值 toggle')
 assert.ok(/自动/.test(flattenText(biBarAuto)) && /随盘面自动更新/.test(flattenText(biBarAuto)), 'auto-follow note says 自动/随盘面自动更新')
 const biBarOff = walk(renderEditorToolbar({
   editor: filledEditor, selected: null, mode: 'candcolor', candBrush: 'blue', candColorCount: 0, candClearableCount: 0,
   biLocalActive: false, onCandBrush: () => {}, onClearCandColors: () => {}, onBiLocalColor: () => {},
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
+  edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {},
 }))
 assert.equal(biBarOff.find((n) => has(n, 'data-sb-bilocal-toggle')).props['aria-pressed'], false, '双值 unpressed with no white candidate colour')
 assert.equal(biBarOff.find((n) => n.props['data-sb-option'] === 'candcolor:clear').props.disabled, true, '清除 disabled with no candidate colours')
 // 双值 toggle sits immediately next to 多选 in every tool (card tabs row + sidebar info row).
 for (const [layout, modes] of [[false, ['digit', 'candidate', 'highlight', 'link', 'two', 'candcolor']], [true, ['digit', 'two', 'candcolor']]]) {
   for (const m of modes) {
-    const barRoot = renderEditorToolbar({ editor: initial, selected: 'r1c1', mode: m, edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onMultiToggle: () => {}, onBiLocalColor: () => {}, onTwoPair: () => {}, onClearTwoNets: () => {}, sidebarLayout: layout, largeControls: false, twoPair: 'blue-orange', twoLayers: [], biLocalActive: true, biLocalAuto: true })
+    const barRoot = renderEditorToolbar({ editor: initial, selected: 'r1c1', mode: m, edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onMultiToggle: () => {}, onBiLocalColor: () => {}, onTwoPair: () => {}, onClearTwoNets: () => {}, sidebarLayout: layout, largeControls: false, twoPair: 'blue-orange', twoLayers: [], biLocalActive: true, biLocalAuto: true })
     const row = layout ? barRoot.children[2] : barRoot.children[1]
     const kids = Array.isArray(row.children) ? row.children : [row.children]
     const ti = kids.findIndex((k) => k && k.props && k.props['data-sb-bilocal-toggle'] !== undefined)
@@ -1063,7 +1071,7 @@ const twoCalls = []
 const twoBar = walk(renderEditorToolbar({
   editor: strongModel, selected: null, mode: 'two', twoPair: 'navy-yellow', twoLayers: strongResolved.layers, twoOverlapCount: 0, twoHidden: [],
   onTwoPair: (id) => twoCalls.push('pair:' + id),
-  onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions, edited: true, resetArmed: false,
+  onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions, edited: true,
 }))
 assert.deepEqual(twoBar.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['two:pair:navy-yellow', 'two:pair:pine-pink', 'two:pair:plum-green', 'two:pair:red-sky'], '双色 toolbar: exactly 4 preset pairs, no 清除 option')
 assert.equal(twoBar.find((n) => n.props['data-sb-option'] === 'two:clear'), undefined, '双色 has no 清除 button')
@@ -1279,7 +1287,7 @@ assert.equal(walk(renderBoardSvg(colorDisplay, { theme: LIGHT_THEME })).filter((
 const linkCalls = []
 const linkTb = walk(renderEditorToolbar({
   editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'strong', linkFrom: { cell: 'r1c1', digit: 1 }, links: linkEditor.links,
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']), onUndo: () => linkCalls.push(['undo']), onUndoLink: () => linkCalls.push(['undo-link']), onLinkGroupedToggle: () => linkCalls.push(['grouped']), undoDisabled: false,
+  edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onLinkKind: (k) => linkCalls.push(['kind', k]), onClearLinks: () => linkCalls.push(['clear']), onToggleLinksHidden: () => linkCalls.push(['hide']), onUndo: () => linkCalls.push(['undo']), onUndoLink: () => linkCalls.push(['undo-link']), onLinkGroupedToggle: () => linkCalls.push(['grouped']), undoDisabled: false,
 }))
 assert.deepEqual(linkTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), ['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped'], '链 offers 强链/弱链/自动 + 隐藏 + 清除 + 撤销 + 分组 (撤销 shares unified history; 分组 = grouped endpoint state button for Grouped X-Chain)')
 const sharedUndoBtn = linkTb.find((n) => n.props['data-sb-undo'] !== undefined)
@@ -1324,7 +1332,7 @@ assert.equal(linkTbStrongNoSource.find((n) => n.props['data-sb-option'] === 'lin
 const linkHideCalls = []
 const linkTbHidden = walk(renderEditorToolbar({
   editor: linkEditor, selected: 'r1c1', selectedCells: ['r1c1'], mode: 'link', linkKind: 'auto', links: linkEditor.links, linksHidden: true,
-  edited: true, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onToggleLinksHidden: () => linkHideCalls.push('hide'),
+  edited: true, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, onToggleLinksHidden: () => linkHideCalls.push('hide'),
 }))
 const linkHiddenBtn = linkTbHidden.find((n) => n.props['data-sb-option'] === 'link:hide')
 assert.equal(flattenText([linkHiddenBtn]), '显示', 'hidden state flips the button label to 显示')
@@ -1355,7 +1363,7 @@ assert.deepEqual(linkUndoRestoreCalls, ['undo-link', 'undo'], '链 撤销 calls 
 const ccCalls = []
 const ccTb = walk(renderEditorToolbar({
   editor: redEditor, selected: null, mode: 'candcolor', candBrush: 'red', candColorCount: 2, colorOptions: model.colorOptions,
-  edited: true, resetArmed: false, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: (name) => ccCalls.push(['brush', name]), onClearCandColors: () => ccCalls.push(['clear']), onMultiToggle: () => ccCalls.push(['multi']), onBiLocalColor: () => ccCalls.push(['bilocal']),
+  edited: true, onMode: () => {}, onAction: () => {}, onReset: () => {}, onCandBrush: (name) => ccCalls.push(['brush', name]), onClearCandColors: () => ccCalls.push(['clear']), onMultiToggle: () => ccCalls.push(['multi']), onBiLocalColor: () => ccCalls.push(['bilocal']),
 }))
 assert.deepEqual(ccTb.filter((n) => n.props['data-sb-option']).map((n) => n.props['data-sb-option']), model.colorOptions.map((o) => 'candcolor:' + o.name).concat(['candcolor:clear']), '候选色: 9 swatches + 清除 = 10 options (双值 quick toggle + 双色 tab live outside)')
 assert.equal(ccTb.find((n) => n.props['data-sb-option'] === 'candcolor:red').props['aria-pressed'], true)
@@ -1372,7 +1380,7 @@ ccTb.find((n) => has(n, 'data-sb-multi-toggle')).props.onClick()
 // multi toggle active state + no 多选 on old callers that omit handler
 const ccTbMulti = walk(renderEditorToolbar({ editor: redEditor, selected: null, mode: 'candcolor', candBrush: 'blue', colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {}, multiMode: true, onMultiToggle: () => {} }))
 assert.equal(ccTbMulti.find((n) => has(n, 'data-sb-multi-toggle')).props['aria-pressed'], true, '多选 toggle reflects multiMode')
-assert.equal(walk(renderEditorToolbar({ editor: filledEditor, selected: null, mode: 'digit', edited: false, resetArmed: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })).some((n) => has(n, 'data-sb-multi-toggle')), true, '多选 toggle is always present in the toolbar (info row)')
+assert.equal(walk(renderEditorToolbar({ editor: filledEditor, selected: null, mode: 'digit', edited: false, colorOptions: model.colorOptions, onMode: () => {}, onAction: () => {}, onReset: () => {} })).some((n) => has(n, 'data-sb-multi-toggle')), true, '多选 toggle is always present in the toolbar (info row)')
 
 // --- auto-clean conflicting candidate digits after fill ---------------------
 // Chaos: peers are row/column + same-colour region group. A same-3×3-box cell that is

@@ -367,13 +367,17 @@
     }
 
     /**
-     * Pure gesture decision for a cell pointerdown (Phase 0):
-     *  - 多选 ON (any pointer) → 'multi-paint': drag adds cells to the current selection;
+     * Pure gesture decision for a cell pointerdown (2026-12-27 late, simplified — user:
+     * 「手啊、鼠标啊总会抖一下…稍微有一点偏移就认为是多选，但其实又没有多选，又没有
+     * 切换高亮」「选格子去候选数也很难选中，要按好久」→ 不再有 long-press 计时器 /
+     * one-shot 画画，点选优先，参考 sudoku.coach 的直觉):
+     *  - 多选 ON (any pointer) → 'multi-paint': drag (past the tap slop) adds cells to the
+     *    current selection; a tap without drag still goes through the native click toggle;
      *  - pen with 多选 OFF → 'pen-paint': select on press, drag paints a one-shot selection;
-     *  - touch with 多选 OFF → 'long-press': hold 500ms to start a one-shot selection and
-     *    paint on drag; a quick finger drag scrolls instead (manual scroll, board
-     *    touch-action:none so the browser never hijacks the gesture);
-     *  - mouse with 多选 OFF → 'long-press' (hold 500ms then paint; plain click selects).
+     *  - touch with 多选 OFF → 'tap': quick tap with ≤28px drift = select + filled-cell 高亮
+     *    switch; drag past the slop = manual page scroll (board touch-action:none);
+     *  - mouse with 多选 OFF → 'tap': the browser's native click handles select / 高亮 /
+     *    Ctrl·Cmd·Shift; no pointer capture, no slop dead zone, no long-press paint.
      * Touch is ignored while a pen is active/recent, when another touch is already down
      * (multi-touch cancels the pending gesture) or for palm-sized contacts.
      */
@@ -387,7 +391,39 @@
       }
       if (info.multiMode) return 'multi-paint'
       if (pointerType === 'pen') return 'pen-paint'
-      return 'long-press'
+      return 'tap'
+    }
+
+    /**
+     * Tap slop (2026-12-27 late, generous on purpose — user: 「手啊、鼠标啊总会抖一下」
+     * 「按的时候稍微有一点偏移就会认为是多选…又没有多选，又没有切换高亮」「选格子去候选数
+     * 也很难选中」):
+     *  - mouse: NOT used for clicks at all (native click handles select/高亮 — zero dead
+     *    zone; a hand that jitters 8px still selects/switches). Kept only as the multi-mode
+     *    drag-paint threshold.
+     *  - touch 28px: finger-pad roll on a tap; beyond that = manual page scroll. A tap that
+     *    drifts 10–20px is still a tap (select + filled-cell 高亮), never a scroll/no-op.
+     *  - pen 18px: stylus tap drift; beyond that = one-shot paint drag.
+     * 多选 is never started by a long-press/hold: only the 多选 button, pen drag, or
+     * Ctrl/Cmd·Shift rectangle. Holding still and releasing = a tap.
+     */
+    const TAP_SLOP_TOUCH = 28
+    const TAP_SLOP_PEN = 18
+    const TAP_SLOP_MOUSE = 24
+    function gestureTapSlop(pointerType) {
+      if (pointerType === 'touch') return TAP_SLOP_TOUCH
+      if (pointerType === 'pen') return TAP_SLOP_PEN
+      return TAP_SLOP_MOUSE
+    }
+
+    /**
+     * A release is a TAP when the gesture never scrolled (touch drag past the slop), never
+     * painted another cell (pen drag / multi drag), and never moved past the slop.
+     * A hold without drag is just a slow tap → select + filled-cell 高亮 switch.
+     */
+    function gestureReleaseIsTap(input) {
+      const info = input || {}
+      return !info.scrollMode && !info.moved && !info.dragged
     }
 
     function edgeKeyForCells(aIndex, bIndex) {

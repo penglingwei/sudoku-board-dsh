@@ -841,7 +841,10 @@ async function runEditFlow(cdp, { expected, editCell }) {
         feedback: txt('[data-sb-tag-feedback]'),
       };
 
-      // two-step 重做 restores the initial puzzle (first click only arms + explains)
+      // 重做 (2026-12-27 late) = ONE click: appends a 重启 node at the end of the timeline
+      // and restores 题目最初. No armed/confirm state: the label must stay 重做 and the
+      // board/timeline must already show the restart after a single click; the earlier
+      // steps stay in the timeline and the draft keeps the timeline (refresh survives).
       const resetBtn = f.querySelector('[data-sb-reset]');
       let resetLabel = null;
       let armedText = null;
@@ -849,18 +852,27 @@ async function runEditFlow(cdp, { expected, editCell }) {
       if (resetBtn) {
         resetLabel = resetBtn.textContent;
         resetBtn.click();
-        await sleep(70);
-        const armed = f.querySelector('[data-sb-reset]');
-        armedText = armed ? armed.textContent : null;
+        await sleep(160);
+        const after = f.querySelector('[data-sb-reset]');
+        armedText = after ? after.textContent : null;
         armedFeedback = txt('[data-sb-tag-feedback]');
-        if (armed) { armed.click(); await sleep(120); }
       }
       f = fig();
-      let draftCleared = false;
-      try { draftCleared = !Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:') === 0); } catch (e) { draftCleared = false; }
+      let draftKept = false;
+      let restartBlock = null;
+      let timelineBlocks = [];
+      try {
+        draftKept = Object.keys(window.localStorage).some((key) => key.indexOf('sudoku-board:edit:v1:') === 0);
+        const h = f.querySelector('[data-sb-history]');
+        timelineBlocks = h ? Array.from(h.querySelectorAll('[data-sb-history-block]')).map((e) => ({
+          label: e.getAttribute('data-sb-history-label'), kind: e.getAttribute('data-sb-history-kind'),
+          current: e.getAttribute('data-sb-history-current') === 'true',
+        })) : [];
+        restartBlock = timelineBlocks[timelineBlocks.length - 1] || null;
+      } catch (e) { draftKept = false; }
       const reset = {
         label: resetLabel,
-        armedText,
+        armedText, // label after the single click — must stay 重做 (no 再点一次重做)
         armedFeedback,
         feedback: txt('[data-sb-tag-feedback]'),
         tagValue: txt('[data-sb-tag-value]'),
@@ -868,7 +880,10 @@ async function runEditFlow(cdp, { expected, editCell }) {
         valuePresent: Boolean(f.querySelector('[data-sb-value="' + cell + '"]')),
         editedBadge: f.querySelectorAll('[data-sb-edited]').length,
         selectionCount: f.querySelectorAll('[data-sb-selection]').length,
-        draftCleared,
+        draftCleared: !draftKept,
+        draftKept,
+        restartBlock,
+        timelineBlocks,
       };
 
       // --- multi-select (desktop): Ctrl/Cmd+click toggle, Shift+click rectangle,
@@ -3733,30 +3748,34 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('0'); await sleep2(140)
   const errsReset = []
 
-  // two-step 重做 restarts the puzzle: first click only arms + explains, second click
-  // restores the givens-only base, clears the timeline and disables the button.
+  // 重做 (2026-12-27 late) = ONE click: appends a 重启 node at the END of the current
+  // timeline and restores 题目最初; earlier steps stay (timeline visible, 重启 current);
+  // no two-step confirm / armed label; the draft keeps the timeline so refresh survives.
   const resetInfo = async () => evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure');
     const btn = fig.querySelector('[data-sb-reset]');
     const svg = fig.querySelector('svg[data-sb-svg]');
     const fb = fig.querySelector('[data-sb-tag-feedback]');
     const tv = fig.querySelector('[data-sb-tag-value]');
+    const bar = fig.querySelector('[data-sb-history]');
+    const blocks = bar ? [...bar.querySelectorAll('[data-sb-history-block]')] : [];
+    const last = blocks[blocks.length - 1];
     return {
       label: btn ? btn.textContent : null, disabled: btn ? btn.disabled : null, title: btn ? btn.title : '',
       feedback: fb ? fb.textContent : '', values: svg.querySelectorAll('text[data-sb-value]').length,
-      bar: Boolean(fig.querySelector('[data-sb-history]')), tag: tv ? tv.textContent : null,
+      bar: Boolean(bar), tag: tv ? tv.textContent : null,
+      blocks: blocks.map((b) => ({ label: b.getAttribute('data-sb-history-label'), kind: b.getAttribute('data-sb-history-kind'), current: b.getAttribute('data-sb-history-current') === 'true' })),
+      lastBlock: last ? { label: last.getAttribute('data-sb-history-label'), kind: last.getAttribute('data-sb-history-kind'), current: last.getAttribute('data-sb-history-current') === 'true' } : null,
+      steps: bar ? Number(bar.getAttribute('data-sb-history-steps')) : null,
+      draft: Object.keys(localStorage).filter((k) => k.indexOf('sudoku-board:edit') === 0),
     };
   })()`)
   const preReset = await resetInfo()
-  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /题目最初/.test(preReset.title) && preReset.bar === true, '重做 button present (label 重做, enabled, title says restore to 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
-  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'first 重做 click')
-  await sleep2(160)
-  const armedReset = await resetInfo()
-  classicAssert(errsReset, armedReset.label === '再点一次重做' && /再点一次「重做」确认/.test(armedReset.feedback) && armedReset.values === preReset.values && armedReset.tag === preReset.tag && armedReset.bar === true, 'first 重做 click only arms (再点一次重做 + confirmation feedback; board/timeline unchanged); got ' + JSON.stringify(armedReset))
-  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), 'second 重做 click')
-  await sleep2(200)
+  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /重启/.test(preReset.title) && /题目最初/.test(preReset.title) && preReset.bar === true && preReset.steps > 0, '重做 button present (label 重做, enabled, title explains the 重启 timeline node + 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
+  classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
+  await sleep2(320)
   const postReset = await resetInfo()
-  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === false && postReset.values === 23 && /已重做：已恢复到题目最初盘面/.test(postReset.feedback), 'second 重做 click restores the initial puzzle (23 givens only), clears the timeline, disables 重做; got ' + JSON.stringify(postReset))
+  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === true && postReset.values === 23 && postReset.steps === preReset.steps + 1 && /已重做/.test(postReset.feedback) && /重启/.test(postReset.feedback) && !/再点一次/.test(postReset.feedback) && postReset.lastBlock && postReset.lastBlock.label === '重启' && postReset.lastBlock.kind === 'restart' && postReset.lastBlock.current === true && postReset.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0), 'single 重做 click immediately restores 题目最初 (23 givens) + appends the 重启 block at the timeline END (current, kind restart; earlier steps kept; label stays 重做; no 再点一次 confirm; draft keeps the timeline); got ' + JSON.stringify(postReset))
   st = await readState('figure')
   {
     const errs = []
@@ -3765,7 +3784,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && !st.values.some((v) => v[0] === 'r1c2'), 'user fill removed by reset')
     const cleared = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); return { links: fig.querySelectorAll('[data-sb-link]').length, colored: fig.querySelectorAll('[data-sb-cand-color]').length, selections: fig.querySelectorAll('[data-sb-selection]').length, r1c2: (fig.querySelector('[data-cell="r1c2"]') || {}).getAttribute ? fig.querySelector('[data-cell="r1c2"]').getAttribute('fill') : null } })()`)
     classicAssert(errs, cleared.links === 0 && cleared.colored === 0 && cleared.selections === 0, 'reset clears links, candidate colours and selection, got ' + JSON.stringify(cleared))
-    add('classic 重做: two-step 重做 restores 题目最初 givens-only base (fills/candidates/links/colours/selection/timeline cleared; first click only arms 再点一次重做 + explains; button disabled when clean)', errsReset.length === 0 && errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections', errsReset.concat(errs))
+    add('classic 重做: 单次点击 = 时间轴末尾追加「重启」并回题目最初（无二次确认/按钮文字始终 重做；前面的步骤保留、重启为当前块；填数/候选/链/候选色/选区清空；草稿保留时间轴；干净后按钮禁用）', errsReset.length === 0 && errs.length === 0, 'tag back to ' + baseTag + '; 0 links/colours/selections; last block 重启', errsReset.concat(errs))
   }
 
   // ---- 无选格时 填数/候选 的 1–9 数字键（和数字按钮）触发/切换高亮 ----

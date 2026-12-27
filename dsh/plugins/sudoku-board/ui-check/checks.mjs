@@ -1758,19 +1758,23 @@ function checkInteraction(expected, snapshot, interaction) {
   }
   if (typeof tag.feedback !== 'string' || !tag.feedback.includes('已插入「记录」tag')) errors.push('edited tag: feedback should confirm insertion, got ' + JSON.stringify(tag.feedback))
 
-  // 6. reset (two-step) restores the original board and tag
+  // 6. reset (2026-12-27 late) = ONE click: appends a 重启 node at the END of the timeline and
+  //    restores 题目最初; label stays 重做 (no 再点一次 confirm state); earlier steps stay;
+  //    the draft keeps the timeline (refresh survives) while the current progress is cleared.
   const reset = interaction.reset || {}
   if (reset.error) errors.push('reset: ' + reset.error)
   if (reset.label !== '重做') errors.push('reset: button should be labeled 重做, got ' + JSON.stringify(reset.label))
-  if (reset.armedText !== '再点一次重做') errors.push('reset: first click should arm the reset button ("再点一次重做"), got ' + JSON.stringify(reset.armedText))
-  if (!/再点一次「重做」确认/.test(String(reset.armedFeedback || ''))) errors.push('reset: first click should explain that one more click restarts the puzzle, got ' + JSON.stringify(reset.armedFeedback))
-  if (!/已重做：已恢复到题目最初盘面/.test(String(reset.feedback || ''))) errors.push('reset: second click should confirm 重做 restored the initial puzzle, got ' + JSON.stringify(reset.feedback))
+  if (reset.armedText !== '重做') errors.push('reset: after ONE click the 重做 label must stay 重做 (no 再点一次重做 confirm state), got ' + JSON.stringify(reset.armedText))
+  if (/再点一次/.test(String(reset.armedFeedback || ''))) errors.push('reset: feedback must not ask for a second confirmation (再点一次), got ' + JSON.stringify(reset.armedFeedback))
+  if (!/已重做/.test(String(reset.feedback || '')) || !/重启/.test(String(reset.feedback || ''))) errors.push('reset: 重做 feedback should confirm the appended 重启 node + 题目最初, got ' + JSON.stringify(reset.feedback))
+  if (!reset.restartBlock || reset.restartBlock.label !== '重启' || reset.restartBlock.kind !== 'restart' || reset.restartBlock.current !== true) errors.push('reset: timeline must end with 重启 (kind restart, current), got ' + JSON.stringify(reset.restartBlock))
+  if (!Array.isArray(reset.timelineBlocks) || reset.timelineBlocks.length < 2 || reset.timelineBlocks.slice(0, -1).some((b) => b.kind === 'restart')) errors.push('reset: earlier steps must stay before the appended 重启 block, got ' + JSON.stringify(reset.timelineBlocks))
   if (reset.tagValue !== expected.tag) errors.push('reset: tag after reset ' + JSON.stringify(reset.tagValue) + ' ≠ original ' + expected.tag)
   if (reset.summary !== null) errors.push('reset: status summary line should stay hidden, got ' + JSON.stringify(reset.summary))
   if (reset.valuePresent !== false) errors.push('reset: filled digit should be gone after reset')
   if (reset.editedBadge !== 0) errors.push('reset: 已改 badge should be gone after reset')
   if (reset.selectionCount !== 0) errors.push('reset: selection should clear after reset')
-  if (reset.draftCleared !== true) errors.push('reset: localStorage draft should be cleared after reset')
+  if (reset.draftKept !== true) errors.push('reset: localStorage draft should be KEPT (timeline + 题目最初 survive refresh), got draftKept=' + JSON.stringify(reset.draftKept))
 
   // 7. multi-select (Phase 0, 2026-12-26): Ctrl/Cmd+click toggles; Shift+click selects a
   // rectangle; mouse long press = ONE-SHOT selection (多选 stays OFF, 高亮 unchanged,

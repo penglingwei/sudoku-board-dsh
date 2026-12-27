@@ -219,7 +219,10 @@ assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-tool-key'
 assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-quick-key']).map((node) => node.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'quick toggles carry data-sb-quick-key B (双值) / N (自动1) / Z (撤销)')
 let opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
 assert.equal(opts.length, 10)
-assert.ok(opts.every((node) => node.props.disabled === true), 'options are disabled on a given-only selection')
+// 2026-12-27 (given-cell high-light fallback): a given-only selection cannot be edited, so
+// 1–9 are ENABLED and act as the shared 高亮 switch (titles say 高亮数字 N); 清除 stays disabled.
+assert.ok(opts.filter((node) => node.props['data-sb-option'].startsWith('digit:') && node.props['data-sb-option'] !== 'digit:clear').every((node) => node.props.disabled === false && /高亮数字/.test(String(node.props.title))), 'given-only selection: 1–9 are enabled as 高亮 fallback (titles: 高亮数字)')
+assert.equal(opts.find((node) => node.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'given-only selection: 清除 disabled (nothing to clear)')
 assert.match(textOf(tb.find((node) => hasAttr(node, 'data-sb-selected'))), /r1c1 · 给定 5/)
 tb = renderToolbar('r1c2', 'digit')
 opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
@@ -326,8 +329,9 @@ assert.equal(walk(T.renderBoardSvg(base, { theme: T.LIGHT_THEME })).filter((node
   // dark theme keeps the white box + dark glyph
   const biDark = walk(T.renderBoardSvg(biColModel, { candColors: biColEd.candColors, theme: T.DARK_THEME }))
   const biDarkBox = biDark.find((node) => node.props['data-sb-bilocal-box'] === 'r2c1:7')
-  assert.equal(biDarkBox && biDarkBox.props.fill, '#ffffff', 'dark theme still gives white-coloured candidates a white background box')
-  assert.equal(biDarkBox && biDarkBox.props.stroke, 'rgba(15,21,29,.32)', 'dark theme white box gets a dark hairline border')
+  // 2026-12-27 annotation spec CON-02: dark white boxes use #e9eef5 (15.2:1 vs board, not pure-white glare)
+  assert.equal(biDarkBox && biDarkBox.props.fill, '#e9eef5', 'dark theme gives white-coloured candidates a non-glare light box (#e9eef5)')
+  assert.equal(biDarkBox && biDarkBox.props.stroke, 'rgba(15,21,29,.46)', 'dark theme white box gets a stronger dark border')
   assert.equal(biDark.find((node) => node.props['data-sb-bilocal'] === 'r2c1:7').props.fill, '#16202c', 'dark theme white-coloured glyph stays dark on the white box')
   // persistence: white lives in candColors, carried by snapshot (stateId unchanged), accepted by parseSpec
   const biSnap = T.makeSnapshot(base, biColEd, biColModel, 'record')
