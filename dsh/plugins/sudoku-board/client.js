@@ -5559,7 +5559,7 @@ window.__ModuleLoader__.load({
         onClick: onMultiToggle,
         style: Object.assign({}, PILL, {
           height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
-          border: '1px solid ' + (multiOn ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+          border: '1px solid ' + (multiOn ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
       }, '多选')
       // Shared 撤销 button: ONE undo for every tool (all edits go to the unified history).
@@ -5583,7 +5583,7 @@ window.__ModuleLoader__.load({
         onClick: onBiLocalColor,
         style: Object.assign({}, PILL, {
           position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
-          border: '1px solid ' + (biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+          border: '1px solid ' + (biLocalActive ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
       }, '双值', keyBadge('B', 'data-sb-quick-key'))
       // 自动1 quick toggle: sits right after 双值 (before 多选). While on, a cell whose
@@ -5597,7 +5597,7 @@ window.__ModuleLoader__.load({
         onClick: onAutoSingleToggle,
         style: Object.assign({}, PILL, {
           position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
-          border: '1px solid ' + (autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-toolbar-border)'), background: autoSingle ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: autoSingle ? 'var(--sb-active-text)' : 'var(--sb-chip-text)',
+          border: '1px solid ' + (autoSingle ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: autoSingle ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: autoSingle ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
       }, '自动1', keyBadge('N', 'data-sb-quick-key'))
       // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.

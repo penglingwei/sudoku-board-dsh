@@ -1,0 +1,23 @@
+[PASS] quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局 — 14 checks, 0 failed (10597ms)
+
+PASS: 1/1 loops, 14 checks, 0 failed → http://127.0.0.1:8801/
+{
+  "startedAt": "2026-12-27T16:24:10.490Z",
+  "base": "http://127.0.0.1:8801/",
+  "loops": [
+    {
+      "name": "quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局",
+      "ok": true,
+      "ms": 10597,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 14,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T16:24:22.164Z",
+  "ok": true
+}

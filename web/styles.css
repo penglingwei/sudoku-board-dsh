@@ -2032,13 +2032,12 @@ body[data-ds-dark-theme] .board-host [data-sb-options]:not([data-sb-options-mode
   font-size: 11px !important;
   letter-spacing: .02em;
 }
-/* 2026-12-27 late night (user): TWO states only — unselected = neutral fill + ink text;
-   selected = the SAME neutral fill + cobalt text (NO light-blue background). Hover must
-   not swap the fill either: before, :hover (0,4,1) beat the [aria-pressed=true] rule and a
-   pressed button hovered (or just tapped on touch) fell back to the neutral fill, so the
-   row read as three states: selected (blue text, neutral fill) / light-blue background /
-   unselected. Now all five quick buttons share one neutral fill (reset included) and the
-   pressed state only recolours the text. */
+/* 2026-12-27 deep night (user 00:16): TWO states only —
+   OFF = neutral fill + ink text; ON (aria-pressed=true) = LIGHT BLUE fill + cobalt text.
+   Hover must not swap either fill: before, :hover (0,4,1) beat [aria-pressed=true] (0,3,1),
+   so a pressed button hovered / just tapped fell back to the neutral fill = a third state.
+   Now the pressed rules also cover :hover, so ON stays light-blue while hovered; OFF only
+   deepens its border. All five quick buttons share the neutral OFF fill (重做 included). */
 .board-host [data-sb-toolbar-info] > button {
   background: var(--surface-soft) !important;
   border-color: var(--border) !important;
@@ -2052,42 +2051,31 @@ body[data-ds-dark-theme] .board-host [data-sb-options]:not([data-sb-options-mode
   filter: none;
 }
 .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
-.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--surface-soft) !important;
-  border-color: var(--border) !important;
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
+.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:focus-visible {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .34) !important;
   color: var(--accent) !important;
   box-shadow: none;
 }
-.board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--border-strong) !important;
-}
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button,
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:hover:not(:disabled),
 body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--surface-soft) !important;
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
+body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:focus-visible {
+  background: var(--accent-soft) !important;
+  border-color: rgba(127, 169, 255, .42) !important;
+  color: var(--accent) !important;
 }
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--border) !important;
-  color: #b9d2ff !important;
-}
-body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--border-strong) !important;
-}
-/* narrow/compact layout: quick buttons sit on the panel fill (as before); the pressed
-   state is still only the cobalt text — never a different fill. */
+/* narrow/compact: OFF quick buttons sit on the panel fill (--sb-control-bg); the pressed
+   state keeps its light-blue fill + cobalt text (never forced back to white). */
 @media (max-width: 959px) {
+  .board-host [data-sb-toolbar-info] > button,
   .board-host [data-sb-toolbar-info] > button[data-sb-reset],
-  .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled),
-  .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
-  .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
   .board-host [data-sb-toolbar-info] > button:hover:not(:disabled),
+  .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled),
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button,
   body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[data-sb-reset],
-  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled),
-  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"],
-  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-pressed="true"]:hover:not(:disabled),
-  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:hover:not(:disabled) {
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button:hover:not(:disabled),
+  body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[data-sb-reset]:hover:not(:disabled) {
     background: var(--sb-control-bg) !important;
   }
 }
