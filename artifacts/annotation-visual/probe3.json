@@ -1,0 +1,322 @@
+{
+ "links": {
+  "links": [
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": null,
+    "from": "r8c9:1",
+    "to": "r8c9:3",
+    "len": 49.3,
+    "bbox": [
+     516.3,
+     442.3,
+     41.3,
+     12
+    ],
+    "hiddenMaskFrac": 0.471,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.49,
+    "visibleFrac": 0.314,
+    "visibleRuns": 2,
+    "runLens": [
+     8,
+     8
+    ],
+    "minOtherCandDist": 8.7,
+    "closestOther": "r7c9:8"
+   },
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": null,
+    "from": "r8c9:1",
+    "to": "r8c9:2",
+    "len": 29,
+    "bbox": [
+     516.3,
+     445,
+     20.7,
+     9.3
+    ],
+    "hiddenMaskFrac": 0.774,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.548,
+    "visibleFrac": 0.226,
+    "visibleRuns": 1,
+    "runLens": [
+     7
+    ],
+    "minOtherCandDist": 14.2,
+    "closestOther": "r7c9:8"
+   },
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": null,
+    "from": "r8c9:5",
+    "to": "r8c9:8",
+    "len": 29,
+    "bbox": [
+     527.7,
+     475,
+     9.3,
+     20.7
+    ],
+    "hiddenMaskFrac": 0.71,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.452,
+    "visibleFrac": 0.29,
+    "visibleRuns": 1,
+    "runLens": [
+     9
+    ],
+    "minOtherCandDist": 14.2,
+    "closestOther": "r8c9:7"
+   },
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": null,
+    "from": "r8c9:7",
+    "to": "r8c9:9",
+    "len": 49.3,
+    "bbox": [
+     516.3,
+     495.7,
+     41.3,
+     12
+    ],
+    "hiddenMaskFrac": 0.471,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.51,
+    "visibleFrac": 0.314,
+    "visibleRuns": 2,
+    "runLens": [
+     8,
+     8
+    ],
+    "minOtherCandDist": 8.7,
+    "closestOther": "r9c9:2"
+   },
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": "true",
+    "from": "r8c9:2",
+    "to": "r8c9:7",
+    "len": 47.1,
+    "bbox": [
+     516.3,
+     454.3,
+     20.7,
+     41.3
+    ],
+    "hiddenMaskFrac": 0.429,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.388,
+    "visibleFrac": 0.531,
+    "visibleRuns": 1,
+    "runLens": [
+     26
+    ],
+    "minOtherCandDist": 13,
+    "closestOther": "r8c9:5"
+   },
+   {
+    "kind": "strong",
+    "shape": "arc",
+    "avoid": null,
+    "from": "r2c5:1",
+    "to": "r2c5:9",
+    "len": 64.5,
+    "bbox": [
+     268.3,
+     82.3,
+     41.3,
+     41.3
+    ],
+    "hiddenMaskFrac": 0.273,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.242,
+    "visibleFrac": 0.712,
+    "visibleRuns": 1,
+    "runLens": [
+     47
+    ],
+    "minOtherCandDist": 30,
+    "closestOther": "r3c6:1"
+   },
+   {
+    "kind": "weak",
+    "shape": "line",
+    "avoid": null,
+    "from": "r1c3:1",
+    "to": "r1c4:1",
+    "len": 62,
+    "bbox": [
+     144.3,
+     20.3,
+     62,
+     0
+    ],
+    "hiddenMaskFrac": 0.27,
+    "hiddenValFrac": 0,
+    "hiddenGlyphFrac": 0.127,
+    "visibleFrac": 0.73,
+    "visibleRuns": 1,
+    "runLens": [
+     46
+    ],
+    "minOtherCandDist": 20.7,
+    "closestOther": "r1c2:3"
+   },
+   {
+    "kind": "weak",
+    "shape": "arc",
+    "avoid": "true",
+    "from": "r1c2+r1c7:3",
+    "to": "r1c9:3",
+    "len": 331.7,
+    "bbox": [
+     278.7,
+     20.3,
+     279,
+     80
+    ],
+    "hiddenMaskFrac": 0.033,
+    "hiddenValFrac": 0.231,
+    "hiddenGlyphFrac": 0.024,
+    "visibleFrac": 0.736,
+    "visibleRuns": 3,
+    "runLens": [
+     60,
+     102,
+     83
+    ],
+    "minOtherCandDist": 11.7,
+    "closestOther": "r1c8:9"
+   }
+  ],
+  "dots": [
+   {
+    "cx": 516.3,
+    "cy": 454.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 557.7,
+    "cy": 454.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 516.3,
+    "cy": 454.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 537,
+    "cy": 454.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 537,
+    "cy": 475,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 537,
+    "cy": 495.7,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 516.3,
+    "cy": 495.7,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 557.7,
+    "cy": 495.7,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 537,
+    "cy": 454.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 516.3,
+    "cy": 495.7,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 268.3,
+    "cy": 82.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 309.7,
+    "cy": 123.7,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 144.3,
+    "cy": 20.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 206.3,
+    "cy": 20.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   },
+   {
+    "cx": 278.7,
+    "cy": 20.3,
+    "underMask": false,
+    "underValue": true,
+    "underGlyph": false
+   },
+   {
+    "cx": 557.7,
+    "cy": 20.3,
+    "underMask": true,
+    "underValue": false,
+    "underGlyph": true
+   }
+  ],
+  "boxGeo": {
+   "boxW": 19.17,
+   "hitW": 20.67,
+   "gap": 1.5,
+   "cellW": 62
+  }
+ }
+}

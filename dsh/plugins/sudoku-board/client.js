@@ -292,7 +292,7 @@ window.__ModuleLoader__.load({
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
       accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.13)',
       selectionActiveFill: 'rgba(11,79,189,.24)', peerFill: 'rgba(120,132,150,.11)',
-      highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#c7771b',
+      highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
@@ -3209,13 +3209,17 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Pure gesture decision for a cell pointerdown (Phase 0):
-     *  - 多选 ON (any pointer) → 'multi-paint': drag adds cells to the current selection;
+     * Pure gesture decision for a cell pointerdown (2026-12-27 late, simplified — user:
+     * 「手啊、鼠标啊总会抖一下…稍微有一点偏移就认为是多选，但其实又没有多选，又没有
+     * 切换高亮」「选格子去候选数也很难选中，要按好久」→ 不再有 long-press 计时器 /
+     * one-shot 画画，点选优先，参考 sudoku.coach 的直觉):
+     *  - 多选 ON (any pointer) → 'multi-paint': drag (past the tap slop) adds cells to the
+     *    current selection; a tap without drag still goes through the native click toggle;
      *  - pen with 多选 OFF → 'pen-paint': select on press, drag paints a one-shot selection;
-     *  - touch with 多选 OFF → 'long-press': hold 500ms to start a one-shot selection and
-     *    paint on drag; a quick finger drag scrolls instead (manual scroll, board
-     *    touch-action:none so the browser never hijacks the gesture);
-     *  - mouse with 多选 OFF → 'long-press' (hold 500ms then paint; plain click selects).
+     *  - touch with 多选 OFF → 'tap': quick tap with ≤28px drift = select + filled-cell 高亮
+     *    switch; drag past the slop = manual page scroll (board touch-action:none);
+     *  - mouse with 多选 OFF → 'tap': the browser's native click handles select / 高亮 /
+     *    Ctrl·Cmd·Shift; no pointer capture, no slop dead zone, no long-press paint.
      * Touch is ignored while a pen is active/recent, when another touch is already down
      * (multi-touch cancels the pending gesture) or for palm-sized contacts.
      */
@@ -3229,24 +3233,25 @@ window.__ModuleLoader__.load({
       }
       if (info.multiMode) return 'multi-paint'
       if (pointerType === 'pen') return 'pen-paint'
-      return 'long-press'
+      return 'tap'
     }
 
     /**
-     * Tap slop (Phase 0.1, 2026-12-26 late): how far a pointer may drift and still count
-     * as a TAP (select + filled-cell highlight switch) instead of a drag / scroll / paint.
-     * User 20:24: 「触屏越改越差了呢，我要点好几下数字才能切换高亮」— Phase 0 used 6px
-     * (touch) / 5px (pen) and a 500ms long-press that never switched 高亮, so ordinary
-     * taps with a little finger/stylus drift and slow taps silently did nothing; before
-     * Phase 0 the native click handled them. Taps within the slop now select the cell and
-     * switch 高亮 on release (synthesized tap; the trailing native click is dropped).
-     *  - touch 14px: finger-pad roll on a tap; beyond that = manual page scroll.
-     *  - pen 12px: stylus tap drift; beyond that = paint-select drag.
-     *  - mouse 6px: desktop pointer is precise; keep the Phase 0 threshold.
+     * Tap slop (2026-12-27 late, generous on purpose — user: 「手啊、鼠标啊总会抖一下」
+     * 「按的时候稍微有一点偏移就会认为是多选…又没有多选，又没有切换高亮」「选格子去候选数
+     * 也很难选中」):
+     *  - mouse: NOT used for clicks at all (native click handles select/高亮 — zero dead
+     *    zone; a hand that jitters 8px still selects/switches). Kept only as the multi-mode
+     *    drag-paint threshold.
+     *  - touch 28px: finger-pad roll on a tap; beyond that = manual page scroll. A tap that
+     *    drifts 10–20px is still a tap (select + filled-cell 高亮), never a scroll/no-op.
+     *  - pen 18px: stylus tap drift; beyond that = one-shot paint drag.
+     * 多选 is never started by a long-press/hold: only the 多选 button, pen drag, or
+     * Ctrl/Cmd·Shift rectangle. Holding still and releasing = a tap.
      */
-    const TAP_SLOP_TOUCH = 14
-    const TAP_SLOP_PEN = 12
-    const TAP_SLOP_MOUSE = 6
+    const TAP_SLOP_TOUCH = 28
+    const TAP_SLOP_PEN = 18
+    const TAP_SLOP_MOUSE = 24
     function gestureTapSlop(pointerType) {
       if (pointerType === 'touch') return TAP_SLOP_TOUCH
       if (pointerType === 'pen') return TAP_SLOP_PEN
@@ -3254,15 +3259,13 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * A release is a TAP when the gesture never scrolled (touch), never painted a second
-     * cell (long-press / pen drag), and never moved past the tap slop. A long-press WITHOUT
-     * drag counts as a slow tap: the one-shot selection still happens, and on release the
-     * cell is selected + a filled cell switches 高亮 (same as a quick tap). A long-press
-     * that dragged to other cells stays a selection gesture and does NOT switch 高亮.
+     * A release is a TAP when the gesture never scrolled (touch drag past the slop), never
+     * painted another cell (pen drag / multi drag), and never moved past the slop.
+     * A hold without drag is just a slow tap → select + filled-cell 高亮 switch.
      */
     function gestureReleaseIsTap(input) {
       const info = input || {}
-      return !info.scrollMode && !info.dragged && !info.moved
+      return !info.scrollMode && !info.moved && !info.dragged
     }
 
     function edgeKeyForCells(aIndex, bIndex) {
@@ -3880,8 +3883,8 @@ window.__ModuleLoader__.load({
       const boxed = Boolean(boxHex)
       const colored = colorName && !whiteColor && !boxed && CAND_COLOR_INKS[colorName] ? CAND_COLOR_INKS[colorName] : null
       const hlStroke = dark ? '#93c5fd' : '#0b4fbd'
-      const boxFill = boxed ? (whiteColor ? '#ffffff' : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
-      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.32)' : 'rgba(22,34,54,.42)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
+      const boxFill = boxed ? (whiteColor ? (dark ? '#e9eef5' : '#ffffff') : twoInfo ? twoInfo.fill : fillForTheme(boxHex, dark)) : null
+      const boxStroke = boxed ? (hlMatch ? hlStroke : whiteColor ? (dark ? 'rgba(15,21,29,.46)' : 'rgba(22,34,54,.56)') : twoInfo ? (dark ? 'rgba(255,255,255,.30)' : 'rgba(22,34,54,.28)') : (dark ? 'rgba(255,255,255,.22)' : 'rgba(22,34,54,.35)')) : null
       // Glyph stays readable on the box: dark ink on light boxes, light ink on dark
       // theme boxes; a highlighted boxed candidate keeps that ink and gets an accent
       // border on the box (white box + highlight: dark accent glyph as before).
@@ -3914,11 +3917,11 @@ window.__ModuleLoader__.load({
           if (!v.boxed) continue
           const { cx, cy } = boardCandidateCenter(entry, digit, x0, y0)
           // Small rounded background-colour box behind this candidate digit.
-          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const boxSize = Math.max(12, Math.min(entry.slotW - 3.2, 22))
           const rectProps = {
             key: 'candbox:' + key + ':' + digit, 'data-sb-cand-box': key + ':' + digit, 'data-sb-cand-box-color': v.colorName,
             x: cx - boxSize / 2, y: cy - boxSize / 2, width: boxSize, height: boxSize,
-            rx: Math.min(5, boxSize * 0.27), fill: v.boxFill, stroke: v.boxStroke, strokeWidth: hlMatch ? 1.8 : 1.1,
+            rx: Math.min(5, boxSize * 0.27), fill: v.boxFill, stroke: v.boxStroke, strokeWidth: hlMatch ? 1.8 : (v.whiteColor ? 1.3 : 1.1),
           }
           if (v.whiteColor) rectProps['data-sb-bilocal-box'] = key + ':' + digit
           if (v.twoNetId) { rectProps['data-sb-two-net'] = v.twoNetId; rectProps['data-sb-two-color'] = v.colorName }
@@ -3944,7 +3947,7 @@ window.__ModuleLoader__.load({
         if (v.boxed) {
           // Fake background plate over the chain layer, matching the real box fill (inset
           // so the box border stays visible): chains never run through the candidate box.
-          const boxSize = Math.max(13, Math.min(entry.slotW - 1.5, 22))
+          const boxSize = Math.max(12, Math.min(entry.slotW - 3.2, 22))
           const maskInset = 1
           const maskSize = boxSize - 2 * maskInset
           out.push(h('path', {
@@ -4104,6 +4107,10 @@ window.__ModuleLoader__.load({
         for (let i = 0; i < 81; i += 1) {
           cellFills[i] = model.fills[i] === null ? theme.blank : fillForTheme(model.fills[i], dark)
           cellInks[i] = inkForFill(cellFills[i], theme)
+          // Candidates on a filled cell use the PRIMARY ink (not the muted candidate grey):
+          // soft-fill backgrounds drop the muted ink to 3.46:1 (light red/purple) / 3.28:1
+          // (dark yellow/lime); primary ink stays >=6.98:1 light / >=4.86:1 dark. CON-02 / F9.
+          if (model.fills[i] !== null) cellInks[i] = Object.assign({}, cellInks[i], { candidate: cellInks[i].digit })
         }
         // candidates: 3×3 digit table per cell; framed cells use a tighter box
         const framed = new Set()
@@ -4421,7 +4428,7 @@ window.__ModuleLoader__.load({
             if (!pt) return
             const colorName = candColorMap ? candColorAt(candColorMap, cell, digit) : ''
             const half = colorName
-              ? Math.max(13, Math.min(slotW - 1.5, 22)) / 2
+              ? Math.max(12, Math.min(slotW - 3.2, 22)) / 2
               : Math.max(13, Math.min(slotW - 4, 16)) / 2
             linkObstacles.push({ id: cell + ':' + String(digit), x: pt.x, y: pt.y, r: half + 3.2 })
           })
@@ -4725,7 +4732,7 @@ window.__ModuleLoader__.load({
                 d: alsRoundRect(pt.x + 3.4, pt.y - 14.6, 11.6, 11.6, 3.6), fill: rcColor, stroke: theme.boardBg || '#ffffff', strokeWidth: 1.2,
               }))
               out.push(h('text', {
-                key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
+                key: 'als:rctag:' + ai + ':' + rc.id + ':' + cand, 'data-sb-als-rc-tag-text': rc.id, x: pt.x + 9.2, y: pt.y - 8.8, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 8.8, fontWeight: 900, fill: dark ? '#16202c' : '#ffffff', style: { pointerEvents: 'none', userSelect: 'none' },
               }, rc.id))
             }
           }
@@ -7426,6 +7433,33 @@ window.__ModuleLoader__.load({
           suppressCellClickRef.current = false
           return
         }
+        // Mouse with 多选 OFF: plain clicks are left to the browser's native click (select,
+        // filled-cell 高亮 switch) — no pointer capture, no tap-slop dead zone, no long-press
+        // paint, so hand jitter of a few px never swallows a click.
+        if (decision === 'tap' && ptype === 'mouse') {
+          if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return
+          // Modifier clicks (Ctrl/Cmd/Shift) are pure selection gestures. macOS turns
+          // Ctrl+click into a contextmenu instead of a click, so handle these on pointerup
+          // ourselves (and suppress the native click / context menu to avoid applying twice).
+          const onCtx = (ev) => { if (ev.button === 0) { try { ev.preventDefault() } catch { /* ignore */ } } }
+          const cleanupMod = () => {
+            window.removeEventListener('pointerup', onUp, true)
+            window.removeEventListener('pointercancel', onCancel, true)
+            window.removeEventListener('contextmenu', onCtx, true)
+          }
+          const onUp = (ev) => {
+            if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
+            cleanupMod()
+            suppressCellClickRef.current = false
+            selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+            suppressTrailingClick(480)
+          }
+          const onCancel = (ev) => { if (pid === undefined || ev.pointerId === undefined || ev.pointerId === pid) cleanupMod() }
+          window.addEventListener('pointerup', onUp, true)
+          window.addEventListener('pointercancel', onCancel, true)
+          window.addEventListener('contextmenu', onCtx, true)
+          return
+        }
         // A newly accepted pointer cancels whatever gesture is still active (pen wins).
         cancelActiveGesture()
         suppressCellClickRef.current = false
@@ -7524,35 +7558,31 @@ window.__ModuleLoader__.load({
           return
         }
 
-        // --- Mouse / touch with 多选 OFF: 500ms long-press starts a one-shot selection,
-        // then dragging paints. Touch quick drag = manual page scroll; mouse quick drag =
-        // nothing (no rectangle on the board). Plain click/tap still goes through selectCell.
-        const press = { pointerId: pid, pointerType: ptype, timer: null, done: false, cancel: null }
-        let moved = false
+        // --- Touch with 多选 OFF: plain tap = select + filled-cell 高亮 switch; drag past the
+        // 28px slop = manual page scroll. NO 500ms timer / one-shot paint: holding still and
+        // releasing is always a tap (so 高亮 switches however long you press), and a hold
+        // never starts a half-on multi-select. 多选 only via the 多选 button / pen drag /
+        // Ctrl·Cmd / Shift. (2026-12-27 late — user: slight jitter was treated as multi
+        // while neither 多选 nor 高亮 happened; selecting a cell for candidates took ages.)
+        const press = { pointerId: pid, pointerType: ptype, done: false, cancel: null }
         let scrollMode = false
-        let longFired = false
-        let dragged = false
         let lastY = sy
-        let lastCell = cell
         const slop = gestureTapSlop(ptype)
-        const scrollTarget = ptype === 'touch' ? scrollTargetFor(rootRef.current) : null
-        const clearTimer = () => { if (press.timer) { clearTimeout(press.timer); press.timer = null } }
+        const scrollTarget = scrollTargetFor(rootRef.current)
         const finish = (ev) => {
-          clearTimer()
           window.removeEventListener('pointermove', onMove, true)
           window.removeEventListener('pointerup', onUp, true)
           window.removeEventListener('pointercancel', onCancel, true)
           if (gestureRef.current === press) gestureRef.current = null
           cleanupTouch()
           finishPen()
-          if (ev && gestureReleaseIsTap({ scrollMode, dragged, moved })) {
-            // TAP (quick tap with drift ≤ slop, or a slow tap / long-press WITHOUT drag):
-            // same as a click — select the cell; a filled cell switches 高亮 to its digit.
+          if (ev && gestureReleaseIsTap({ scrollMode, moved: false, dragged: false })) {
+            // TAP: select the cell; a filled cell switches/toggles 高亮 (same as a click).
             // The trailing native click is dropped so the tap can never be applied twice.
             suppressCellClickRef.current = false
             selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
             suppressTrailingClick(480)
-          } else if (longFired || moved || scrollMode || !ev) {
+          } else {
             suppressTrailingClick(520)
             if (ev && ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
           }
@@ -7562,16 +7592,6 @@ window.__ModuleLoader__.load({
           if (!same(ev) || press.done) return
           const x = Number(ev.clientX) || 0
           const y = Number(ev.clientY) || 0
-          if (longFired) {
-            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
-            const target = cellFromPoint(x, y)
-            if (target && target !== lastCell) {
-              lastCell = target
-              dragged = true
-              paintSelectTo(cell, target, false)
-            }
-            return
-          }
           if (scrollMode) {
             const dy = lastY - y
             lastY = y
@@ -7582,31 +7602,14 @@ window.__ModuleLoader__.load({
             }
             return
           }
-          const dx = x - sx
-          const dyy = y - sy
-          // Tap slop (touch 14px / mouse 6px): drift within the slop stays a tap; beyond it
-          // a touch drag scrolls the page and a mouse drag cancels the gesture.
-          if (Math.hypot(dx, dyy) <= slop) return
-          moved = true
-          clearTimer()
-          if (ptype === 'touch') {
-            scrollMode = true
-            lastY = y
-            if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
-            return
-          }
-          finish(null)
+          if (Math.hypot(x - sx, y - sy) <= slop) return
+          scrollMode = true
+          lastY = y
+          if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } }
         }
         const onUp = (ev) => { if (same(ev)) finish(ev) }
         const onCancel = (ev) => { if (same(ev)) finish(null) }
         press.cancel = () => finish(null)
-        press.timer = setTimeout(() => {
-          press.timer = null
-          if (press.done) return
-          longFired = true
-          suppressTrailingClick(520)
-          selectOneShot(cell)
-        }, 500)
         longPressRef.current = press
         gestureRef.current = press
         window.addEventListener('pointermove', onMove, true)

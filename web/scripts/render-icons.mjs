@@ -6,7 +6,7 @@
  *   CHROME_PATH=/path/to/chrome node web/scripts/render-icons.mjs
  *
  * Sources (edit these, then rerun):
- *   web/icons/icon.svg            full-bleed 1024 master (「卡通棋盘 / Playful Board」 v6) → apple-touch-icon-{180,167,152,120}-v7.png (+ legacy apple-touch-icon.png), icon-192, icon-512, artifacts/icon/icon-1024.png
+ *   web/icons/icon.svg            full-bleed 1024 master (「卡通棋盘 / Playful Board」 v6) → apple-touch-icon-{180,167,152,120}-v8.png (+ legacy apple-touch-icon.png), icon-192/512 (-v8 + legacy), icon-maskable-512 (-v8 + legacy), artifacts/icon/icon-1024.png
  *   web/icons/icon-maskable.svg   safe-zone variant (content scaled 0.80) → icon-maskable-512
  *   web/icons/favicon.svg         rounded transparent-corner tab icon → favicon-32, favicon-16
  *
@@ -83,14 +83,23 @@ const targets = [
   // New `-v7` filenames for the v6 「卡通棋盘 / Playful Board」 design (2026-12-27 daytime) bust
   // iOS's home-screen icon cache again — the -v5 URLs were already cached from the v4 mascot
   // icon; the legacy apple-touch-icon.png (and the site-root fallback) are updated too.
-  [master, 180, join(ICONS, 'apple-touch-icon-180-v7.png')],
-  [master, 167, join(ICONS, 'apple-touch-icon-167-v7.png')],
-  [master, 152, join(ICONS, 'apple-touch-icon-152-v7.png')],
-  [master, 120, join(ICONS, 'apple-touch-icon-120-v7.png')],
-  [master, 180, join(ICONS, 'apple-touch-icon.png')], // legacy filename, kept for old links/docs
+  [master, 180, join(ICONS, 'apple-touch-icon-180-v8.png')],
+  [master, 167, join(ICONS, 'apple-touch-icon-167-v8.png')],
+  [master, 152, join(ICONS, 'apple-touch-icon-152-v8.png')],
+  [master, 120, join(ICONS, 'apple-touch-icon-120-v8.png')],
+  // legacy / root fallbacks iOS probes when links are cached or missed (all kept on v6 art)
+  [master, 180, join(ICONS, 'apple-touch-icon.png')],
+  [master, 180, join(ICONS, 'apple-touch-icon-180x180.png')],
+  [master, 180, join(ICONS, 'apple-touch-icon-precomposed.png')],
+  // manifest icons: fresh `-v8` filenames (Android/Chrome home-screen uses manifest src URLs,
+  // so renaming is what actually busts an old cached v5 icon) + legacy names kept updated
+  [master, 192, join(ICONS, 'icon-192-v8.png')],
+  [master, 512, join(ICONS, 'icon-512-v8.png')],
+  [maskable, 512, join(ICONS, 'icon-maskable-512-v8.png')],
   [master, 192, join(ICONS, 'icon-192.png')],
   [master, 512, join(ICONS, 'icon-512.png')],
   [maskable, 512, join(ICONS, 'icon-maskable-512.png')],
+  // tab icon / top-left brand mark: the SIMPLIFIED small-size design (thick ink grid + big blue 5)
   [favicon, 32, join(ICONS, 'favicon-32.png')],
   [favicon, 16, join(ICONS, 'favicon-16.png')],
 ]

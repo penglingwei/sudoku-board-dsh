@@ -78,7 +78,7 @@
 ## 触控 / 手写笔（Phase 0，2026-12-26；Phase 0.1 轻点切高亮修复，2026-12-26 晚）
 
 - **Phase 0.1（2026-12-26 晚）：轻点切高亮修复**（用户 20:24：「触屏越改越差了呢，我要点好几下数字才能切换高亮」）：Phase 0 的 `>6px` 手指 / `>5px` 笔漂移即当拖动/滚动并抑制 click，且 500ms 长按不切高亮 → 轻点已填数字带点漂移或稍慢就不切高亮。现：**触摸 14px / 笔 12px 内仍算轻点**（松手合成 tap：选中 + 已填格切高亮；尾随原生 click 丢弃防双触发）；**长按未拖动松手=慢轻点**也切高亮（长按后拖动仍只逐格加选、不切高亮）；多选 ON 拖动阈值同样用 tap slop（漂移内仍走 click 切换成员）；填数/候选页**只选给定格**时 1–9 回退为切高亮（不再全禁用；未选格同理）；选了可填格仍填入/切候选。纯函数 `gestureTapSlop`/`gestureReleaseIsTap` + 单测；`ui-check` 更新 `longPressFilledHl`/classic `phase0`（新增 `driftTap`/`givenDigit`）。证据 `artifacts/touch-stylus/phase01-*`、`before-*`/`after-*`；详见 `docs/touch-stylus-interaction.md` §13。
-- **手势**：长按（鼠标/触摸 500ms，≤6px）＝一次性多选（不触发「多选」按钮、不切高亮）；继续拖动＝按指针经过格逐格加选（不插值、回头不取消；不再拉矩形）；松手保留；下一次普通点/笔点＝重置单选；再长按＝新建一次性选区。**笔**按下即选（`pointerType==='pen'`），按住拖动逐格加选（一次性、不切高亮），笔点已填格仍切该数字高亮。**「多选」ON** 拖动同样逐格加选（鼠标/触摸/笔一致）；`Shift+点击` 仍是桌面矩形纯选择，`Ctrl/Cmd+点击` 纯选择。快速手指拖动＝手动滚页（盘面 `touch-action:none`，滚页在盘面外或按增量滚动最近可滚动祖先/窗口）；鼠标快速拖动不选框。
+- **手势（历史，2026-12-27 晚已取消长按多选 → 见「点选优先」节）**：长按（鼠标/触摸 500ms，≤6px）＝一次性多选（不触发「多选」按钮、不切高亮）；继续拖动＝按指针经过格逐格加选（不插值、回头不取消；不再拉矩形）；松手保留；下一次普通点/笔点＝重置单选；再长按＝新建一次性选区。**笔**按下即选（`pointerType==='pen'`），按住拖动逐格加选（一次性、不切高亮），笔点已填格仍切该数字高亮。**「多选」ON** 拖动同样逐格加选（鼠标/触摸/笔一致）；`Shift+点击` 仍是桌面矩形纯选择，`Ctrl/Cmd+点击` 纯选择。快速手指拖动＝手动滚页（盘面 `touch-action:none`，滚页在盘面外或按增量滚动最近可滚动祖先/窗口）；鼠标快速拖动不选框。
 - **视觉**：选中格浅蓝底（活动格更深）+ 合并外轮廓（相邻格合成一个轮廓）+ 活动格同行/列/宫 peer 淡底；长按/笔拖/多选拖动不切高亮。
 - **防误触**：笔优先（笔按下期间及后 ~450ms 忽略 touch）；手掌大接触（`width/height > 56px`）忽略；多指按住第二指取消挂起手势并丢弃两指 click；`pointercancel` 收尾；忽略的 touch 抬起后 520ms 内 click 仍丢弃。
 - **布局/触控目标**：`max-width: 959px` 堆叠布局下，顶栏压缩（品牌 + 关卡 + 操作行），盘面 `width: min(100%, calc(100dvh - 350px))`，工具栏触控目标 ≥44px（数字键 46px、页签 44px、快捷行 44px、时间轴 44px、顶栏按钮 44px）；页签手机 4×2、平板（≥600px）单行 8 个；信息行手机两行（选中行 + 5 快捷按钮）、平板一行；手机 note 单行省略、平板完整。`(pointer: coarse)` 下桌面并排布局的页签/快捷行/顶栏/时间轴同样 ≥44px。
@@ -140,6 +140,48 @@
 - **每日线上监测**：`.github/workflows/live-monitor.yml`（`schedule` 每日 22:00 UTC = 06:00 CST + `workflow_dispatch`）对已发布 GitHub Pages 跑 `--only hlsw,qa,update`，`LOOP_BOARD_TIMEOUT=45000`，失败即红，报告上传 artifact `live-monitor-report`。
 - **回归**：本地 `npm test` + `npm run build` + `npm run check:tools` → **20/20 loops / 307 checks / 0 failed**（约 3.6 分钟）；`--only hlsw` → 95/95；线上：合并 `acada30f`（PR #28）→ Deploy run `52043115612` success（CI 全量 20/20 / 307 checks）；线上（cache-busted）`--only hlsw,qa,update` → **127 checks 全过**（hlsw 95 / qa 19 / update 13；`artifacts/tool-loop/live-hlsw-report.json` / `live-hlsw-run.log`）；当时线上 meta/version=`acada30f4fc7`；UI 版 `ae25ed7d36ac` 上再跑 `--only hlsw` **95/95** 通过（`artifacts/tool-loop/live-hlsw-ui-report.json` / `live-hlsw-ui-run.log`）。
 - **Before/After 证据**（`artifacts/highlight-switch/`）：`highlight-switch-before-after.png`（5 组：A 链·双击已填格；B 链·高亮后点空无候选格；C ALS 构建器·点已填格；D 双色·双击已填格；E 双色·高亮后点空；Before = 修复前构建 `9c47b00-dirty` 与线上旧版同逻辑，After = 本 PR 构建 `605697c72ee5-dirty`；真实 CDP 鼠标 1280×900）+ `before/` `after/` 5+5 原图。PR #28。
+
+## 点选优先（取消长按多选/抖动死区）+ 图标 v6.1 小尺寸简化/主屏缓存 -v8（2026-12-27 晚）
+
+用户 11:03–11:08 UTC（PR #__PR_G__，分支 `agent/sudoku-puzzles-af120ba06859-gesture-v8`）：
+- 「网页打开左上角的头像很糊啊，icon很糊，然后添加到主屏幕时候产生的那个图标也不是你这个」
+- 「我要某种长按还是怎么着才能切换高亮，是咋回事啊？」「是不是长按多选这个功能和切换高亮是冲突的呀？这个判断有点不对吧？」
+- 「不能说我按的时候稍微有一点偏移就会认为是多选，但其实又没有多选，又没有切换高亮。我手啊、鼠标啊总会抖一下，对不对？」
+- 「然后我想选那个格子去候选数，也很难选中，要按好久才能切换到我想的那格子。就说如果搞不定，你就去参考网上的那个数独网站好不好？你不要随你感觉写，然后各种判断又是冲突的，整个工具都被你搞坏了」
+
+### A. 点选优先（参考 sudoku.coach 的直觉；干掉自创的长按/阈值判定）
+
+**根因（实测旧构建 `9c47b00-dirty`）**：
+- **鼠标 6px 死区**：按下后手抖/移动 >6px → `moved=true` → `finish(null)` + `suppressTrailingClick` 把原生 click 也丢了 → **既不选格也不切高亮**（`compare.json` 旧：`jitterFilled sel=[] hl=[]`、`jitterEmptyCandidate sel=[]`）。「选格子去候选数要按好久」就是它：必须手稳到 <6px 才选中。
+- **长按 500ms + 抖动被当成一次性多选**：按住稍久（犹豫/手慢）+ 稍微移动 → 进入 `selectOneShot`/`paintSelectTo` 一次性多选（`多选` 按钮仍是 OFF！）且不切高亮 → 用户体感「被当成多选，但又不是多选，也没切高亮」。
+- 触屏 14px 漂移即滚页/丢点；整个手势是自创阈值叠加，和「点已填格=切高亮」互相打架。
+
+**新模型（点选优先，简单可预测）**：
+- **鼠标（多选 OFF）**：完全交给浏览器原生 click —— 选格 / 点已填格切高亮 / 再点取消 / Ctrl·Cmd·Shift 纯选择；**没有 pointer capture、没有 6px 死区、没有长按画画**。手抖 9×5px 照样点中。Ctrl/Cmd/Shift 点由 pointerup 合成处理（macOS 会把 Ctrl+click 变成 contextmenu，不再误触右键菜单）。
+- **触屏（多选 OFF）**：轻点 = 选格 + 已填格切/取消高亮；**抖动容差 28px**（10–20px 漂移仍是轻点，不再滚页/丢点）；**没有 500ms 计时器**：按住多久松手都算轻点（高亮照样切）；超过 28px 的拖动才是手动滚页。
+- **手写笔**：轻点容差 18px；按住拖动 = 一次性逐格加选（不切高亮）；不再有长按计时。
+- **多选只由明确入口开启**：`多选` 按钮；桌面 `Ctrl/Cmd+click`、`Shift+click` 矩形；手写笔按住拖动；多选 ON 后拖动 = 逐格加选（鼠标/触屏/笔；拖动阈值即上面的 slop，轻点仍走原生 click 切换）。
+- **长按不再触发多选/一次性多选**：按住不动再松手 = 普通点击（选格/切高亮）；`多选` 按钮状态始终真实反映「是否多选」。
+- 帮助弹窗 `p-touch` / `p-home` 文案、README/SKILL 同步；旧的「长按 500ms＝一次性多选」「触屏长按进入多选」描述**已作废**（下方历史段保留原文，以本节为准）。
+
+**代码**：`client.js` `gesturePointerDecision`（鼠标/触屏 多选 OFF → `'tap'`；`TAP_SLOP_TOUCH 28 / PEN 18 / MOUSE 24` 仅用于触屏滚动/笔拖/多选拖动；删掉 500ms `press.timer` 与 long-press 分支）、`handleCellPointerDown` 鼠标多选 OFF 提前 return（修饰键走 pointerup 合成）、触屏 tap/scroll 简化分支；`test/run.mjs` 手势单测更新；`web/scripts/tool-loop-check.mjs` `hlsw` 新增 7 条真实鼠标抖动/慢按/候选选格/多选断言（95 → **102 checks**）。
+
+**实测（真实鼠标/触控，旧构建 vs 新构建）**：`artifacts/gesture-fix/compare.json`
+| 场景 | 旧 `9c47b00-dirty` | 新 |
+|---|---|---|
+| 抖动点已填 `r1c4`（按下后漂移 9×5px） | 选区 `[]`、高亮 `[]`（什么都不发生） | 选 `r1c4` + 高亮 4 ✓ |
+| 抖动点空格 `r1c1`（候选模式） | 选区 `[]`（选不中） | 选 `r1c1` ✓（随后点候选 3 → `r1c1:3` 已由 `hlsw` 覆盖） |
+| 按住 750ms 再松手（不拖动） | 可能被当长按/多选 | 仍算点击：选 `r1c4` + 高亮 4，多选 OFF、不多选 ✓ |
+| 触屏轻点已填 + 漂移 14×8 / 按住 150ms + 漂移 −12×10 / 按住 720ms 不拖 | 14px 外滚页不切高亮、长按进一次性多选 | 全部 = 轻点切高亮；`多选` 始终 OFF ✓ |
+
+**回归**：`npm test`（含 `annotation-spec`）通过；`npm run check:tools` 本地 **20/20 loops / 314 checks / 0 failed**（`artifacts/tool-loop/local-report.json`）；`hlsw` 单跑 **102/102**（`artifacts/tool-loop/hlsw-report.json`）；线上 __LIVE_G__。
+
+### B. 图标 v6.1：左上角小尺寸简化 + 主屏图标缓存修复
+
+- **左上角/标签页糊（32px）**：`favicon.svg` 之前是**详细版**（9 个小数字每个仅 3–4px + 细描边 + 星点），缩到 32px 笔画粘连。→ 新增**小尺寸简化版** `favicon.svg`：去掉 9 个小数字与星点，只留 **厚墨线九宫格 + 中心柔蓝格的大蓝 5**（+ 2 颗小星点）；32px/2x 下清晰；`favicon-32/16.png`、左上角 `.brand-mark`（`favicon.svg?v=8`）、DSH 插件 `icon.svg`（36×36）同用简化版；**主屏/大图标仍是完整 9 数字版 `icon.svg`**。旧详细版归档 `artifacts/icon/v6/favicon-detailed.svg`，新简化版 `artifacts/icon/v6/favicon-small.svg`、`artifacts/icon/favicon-v6-small-1024.png`。
+- **添加到主屏幕不是新图标**：v5/v6 都复用同一批 URL（`apple-touch-icon-*.png`、`icon-192/512.png`），iOS 旧快捷方式/系统缓存、Android manifest 图标（Chrome 用 manifest 的 `icon-192.png`，不看当前页 `<link>`）继续给旧图。→ 全部换 **`-v8` 新文件名**：`apple-touch-icon-{180,167,152,120}-v8.png`、`icon-192-v8.png`、`icon-512-v8.png`、`icon-maskable-512-v8.png`；`index.html` 增加 **unsized `<link rel="apple-touch-icon">`**、**`apple-touch-icon-precomposed`**、`-v8` 四尺寸；manifest icons 改 `-v8` 文件名 + `?v=8`（background `#f4f3ef` / theme `#1b46b5`）；`build.mjs` 根目录回退同时写 `apple-touch-icon.png`、`apple-touch-icon-180x180.png`、`apple-touch-icon-precomposed.png`；旧名 `apple-touch-icon.png` / `icon-192.png` / `icon-512.png` / `icon-maskable-512.png` 也一并更新为 v6 图（旧缓存兜底）；`favicon`/manifest `?v=8`。
+- **用户侧**：删掉旧主屏快捷方式 → **刷新页面** → 重新「添加到主屏幕」；iOS 会沿用旧 WebClip 的图标，旧的不删不会刷新；仍不更新先清 Safari 网站数据（帮助弹窗 `p-home` 已写）。
+- **证据**：`artifacts/icon/icon-v8-small-home-before-after.png`（A 左上角 Before=线上 v7 详细版 32px 糊 ↔ After=简化版清晰；B 主屏/manifest Before=v5 旧 URL ↔ After=完整版 `-v8` 新文件名 + 回退）；原图 `artifacts/icon/v8/`（`v8-header-crop*.png`、`v8-1280x900-light.png`、`v8-390x844-light.png`、`favicon-32/16.png`、`apple-touch-icon-180-v8.png`、`icon-192-v8.png`）；线上核验（`-v8` 全部 200、manifest `-v8`、`apple-touch-icon-precomposed`/根回退 200、计算样式品牌标 32×32）见 PR #__PR_G__ 评论。
 
 ## UI 刷新 v4「纸墨清朗」+ 图标 v6「卡通棋盘」（2026-12-27 白天）
 
