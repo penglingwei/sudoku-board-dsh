@@ -40,7 +40,7 @@
 - `quick-on-lightblue-before-after.png` — 7 行 × 2 列（左=旧 线上 `e6132be0` / 右=新 本次）：A 开启 双值+多选 静止、B hover 开启的多选、C 三项开启、D 全关、E 深色开启、F 窄屏 390 开启、G DSH 卡片（`ui-check --classic` 的 `classic-mefr-bilocal-760.png` 同序列裁剪）；底部为 computed style 颜色对照表 + 实现/测试说明。
 - `before/` — 线上旧构建：`Q-S*.png`（快捷行 1.7× 裁剪 ×12）+ `results.json` + `probe.log`；`after/` 同名同流程（整页/对比裁剪已合成进 `quick-on-lightblue-before-after.png`，不单独入库）。
 - `probe-round11.mjs` — 采集脚本（真实鼠标：hover 只 `mouseMoved`，点击才 press/release；读 computed style `bg/color/border` + `aria-pressed`/`:hover`；`clip` 直出快捷行裁剪）。
-- `__LIVE_R11__`
+- `（2026-12-28 凌晨（续十一），PR #39 合并 `57276c4c` → deploy run `52138413633` 成功 → gh-pages `89c6d057`；线上 `meta sb-version` / `version.json` = `57276c4c063b`）：线上 `probe-round11.mjs`（`artifacts/quick-on-lightblue/live-after/`；同流程真实鼠标）：开启 双值+多选 静止 底 `rgb(237, 242, 255)` + 字 `rgb(27, 70, 181)`（旧 247,246,242）；hover 开启的多选 底 `rgb(237, 242, 255)` + 字 `rgb(27, 70, 181)`（与静止一致，border 不变）；三项开启 底 `rgb(237, 242, 255)` + 字 `rgb(27, 70, 181)`；全关 底 `rgb(247, 246, 242)` + 字 `rgb(27, 35, 48)`；深色开启 底 `rgb(22, 35, 59)` + 字 `rgb(127, 169, 255)`；窄屏 390 开启 底 `rgb(237, 242, 255)` + 字 `rgb(27, 70, 181)`；线上 `--only quick2`：`quick2` **14 checks / 0 failed**（`artifacts/tool-loop/live-v39-quick2-report.json`）。`
 
 ## 测试
 
