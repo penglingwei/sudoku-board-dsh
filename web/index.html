@@ -11,21 +11,27 @@
        ./version.json (same build version, published to GitHub Pages) and pops a 「新版本已就绪」
        refresh notice when they differ — see src/update-notice.js + UpdateNotice in src/app.js. -->
   <meta name="sb-version" content="dev">
-  <!-- App icon v5 (2026-12-26 late-night) 「蓝白九宫 / Paper Grid」: back to the app's own visual
-       language — blue gradient tile + crisp 3×3 white sudoku board with ink digits and the centre
-       5 lit in app blue (user 23:42: 「图标和整体风格太不搭了」 after the v4 green mascot). Same
-       artwork as the webpage's top-left brand mark (favicon.svg → .brand-mark) and the DSH
-       plugin icon → app icon / tab icon / header mark are one identity that matches the UI.
-       iOS caches apple-touch-icons per URL and iPads prefer 152/167px, so the four sizes use
-       fresh `-v7` filenames and favicon/manifest carry ?v=7 (v6 卡通棋盘). -->
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg?v=7">
-  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=7">
-  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=7">
-  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180-v7.png">
-  <link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167-v7.png">
-  <link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152-v7.png">
-  <link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120-v7.png">
-  <link rel="manifest" href="./site.webmanifest?v=7">
+  <!-- App icon v6 (2026-12-27) 「卡通棋盘 / Playful Board」: blue gradient tile + a tilted
+       chunky-ink 3×3 board (white cells, bold digits 4 9 2 / 7 · 5 · 1 / 8 3 6, blue 5);
+       no mascots. One identity, two sizes: icon.svg (9 digits, home screen/large) and the
+       SIMPLIFIED favicon.svg (thick ink grid + big blue 5, crisp at 16–34px) for the tab +
+       top-left brand mark + DSH plugin icon. `-v8` / `?v=8` busts old cached icons:
+       v5/v6-era home-screen icons reused the same apple-touch / icon-192/512 URLs (and
+       Android reads the manifest icon URLs, not the hovered page's <link>), so the
+       apple-touch `-v8` names, the manifest `-v8` icon filenames and the legacy/root
+       fallbacks (apple-touch-icon.png, -180x180, -precomposed) are all refreshed here. -->
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg?v=8">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=8">
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=8">
+  <!-- iOS: an unsized default first (older Safari), then the four device sizes; the
+       precomposed variant covers legacy WebClip lookups. All -v8 filenames are new URLs. -->
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180-v8.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180-v8.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167-v8.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152-v8.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120-v8.png">
+  <link rel="apple-touch-icon-precomposed" href="./icons/apple-touch-icon-precomposed.png">
+  <link rel="manifest" href="./site.webmanifest?v=8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">

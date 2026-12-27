@@ -1,20 +1,20 @@
 {
-  "startedAt": "2026-12-27T02:06:43.427Z",
-  "base": "http://127.0.0.1:50896/",
+  "startedAt": "2026-12-27T03:18:42.807Z",
+  "base": "http://127.0.0.1:57117/",
   "loops": [
     {
       "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
       "ok": true,
-      "ms": 46220,
-      "checks": 95,
+      "ms": 53187,
+      "checks": 102,
       "failed": 0,
       "errors": []
     }
   ],
   "passed": 1,
   "failed": 0,
-  "checks": 95,
+  "checks": 102,
   "failedChecks": 0,
-  "finishedAt": "2026-12-27T02:07:30.855Z",
+  "finishedAt": "2026-12-27T03:19:37.769Z",
   "ok": true
 }

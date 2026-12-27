@@ -1,0 +1,58 @@
+{
+  "before": "old build 9c47b00-dirty (8803, 6px slop + long-press)",
+  "after": "new build (8801)",
+  "old": {
+    "jitterFilled": {
+      "sel": [],
+      "hl": [],
+      "multi": "false"
+    },
+    "holdDrift": {
+      "sel": [
+        "r1c4"
+      ],
+      "hl": [
+        "r1c4:4",
+        "r6c7:4",
+        "r8c9:4"
+      ],
+      "multi": "false"
+    },
+    "jitterEmptyCandidate": {
+      "sel": [],
+      "hl": [],
+      "multi": "false"
+    }
+  },
+  "new": {
+    "jitterFilled": {
+      "sel": [
+        "r1c4"
+      ],
+      "hl": [
+        "r1c4:4",
+        "r6c7:4",
+        "r8c9:4"
+      ],
+      "multi": "false"
+    },
+    "holdDrift": {
+      "sel": [
+        "r1c4"
+      ],
+      "hl": [
+        "r1c4:4",
+        "r6c7:4",
+        "r8c9:4"
+      ],
+      "multi": "false"
+    },
+    "jitterEmptyCandidate": {
+      "sel": [
+        "r1c1"
+      ],
+      "hl": [],
+      "multi": "false"
+    }
+  }
+}

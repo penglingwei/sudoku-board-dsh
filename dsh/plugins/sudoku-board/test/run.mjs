@@ -735,8 +735,14 @@ assert.equal(biHlSvg.filter((n) => has(n, 'data-sb-highlight')).length > 0, true
 // dark theme: white box + dark ink; highlighted white candidate uses the dark accent (#0b4fbd)
 const biSvgDark = walk(renderBoardSvg(biModel, { candColors: biCols, theme: DARK_THEME }))
 const biBoxDark = biSvgDark.find((n) => n.props['data-sb-bilocal-box'] === 'r2c1:5')
-assert.equal(biBoxDark && biBoxDark.props.fill, '#ffffff', 'dark theme keeps the white background box')
-assert.equal(biBoxDark && biBoxDark.props.stroke, 'rgba(15,21,29,.32)', 'dark theme white box gets a dark hairline border')
+// 2026-12-27 annotation spec CON-02: dark white boxes use #e9eef5 (15.2:1 vs board, not
+// pure-white 17.7:1 glare); light boxes get a .56 border (3.87:1, visible on white).
+assert.equal(biBoxDark && biBoxDark.props.fill, '#e9eef5', 'dark theme white box = #e9eef5 (non-glare light fill, 15.2:1)')
+assert.equal(biBoxDark && biBoxDark.props.stroke, 'rgba(15,21,29,.46)', 'dark theme white box gets a stronger dark border')
+assert.equal(biBoxDark && biBoxDark.props.strokeWidth, 1.3, 'white box border is 1.3 (not the 1.1 palette hairline)')
+const biBoxLight = biSvg.find((n) => n.props['data-sb-bilocal-box'] === 'r2c1:5')
+assert.equal(biBoxLight && biBoxLight.props.stroke, 'rgba(22,34,54,.56)', 'light theme white box border .56 (3.87:1 vs white, visible)')
+assert.equal(biBoxLight && biBoxLight.props.strokeWidth, 1.3, 'light white box border is 1.3')
 assert.equal(biSvgDark.find((n) => n.props['data-sb-bilocal'] === 'r2c1:5').props.fill, '#16202c', 'dark theme white-coloured glyph stays dark on the white box')
 const biHlDark = walk(renderBoardSvg(biModel, { candColors: biCols, highlightDigit: 2, theme: DARK_THEME }))
 assert.equal(biHlDark.find((n) => n.props['data-sb-bilocal'] === 'r1c1:2').props.fill, '#0b4fbd', 'dark theme highlighted white candidate uses dark accent (#0b4fbd) on white')
@@ -1435,7 +1441,10 @@ assert.equal(darkByKey('gv:0').props.stroke, '#334253', 'dark grid')
 const darkValues = darkSvg.filter((n) => has(n, 'data-sb-value') && !has(n, 'data-sb-new'))
 assert.ok(darkValues.length > 0 && darkValues.every((n) => n.props.fill === T.DARK_THEME.digit), 'dark existing digits use light ink')
 assert.equal(darkSvg.find((n) => has(n, 'data-sb-new')).props.fill, T.DARK_THEME.accent, 'dark new digits use dark accent')
-assert.ok(darkSvg.filter((n) => has(n, 'data-sb-candidate')).every((n) => n.props.fill === T.DARK_THEME.candidate), 'dark candidates')
+// CON-01: candidates on blank cells use the muted candidate ink; candidates on filled
+// cells use the primary ink (light ink on dark fills — readable on every SOFT_DARK fill).
+const darkCands = darkSvg.filter((n) => has(n, 'data-sb-candidate'))
+assert.ok(darkCands.length > 0 && darkCands.every((n) => n.props.fill === T.DARK_THEME.candidate || n.props.fill === T.DARK_THEME.digit), 'dark candidates: muted on blank, primary ink on filled cells')
 assert.ok(darkSvg.filter((n) => has(n, 'data-sb-border')).every((n) => n.props.stroke === '#ff9186'), 'dark borders')
 const darkClueFills = new Set(darkSvg.filter((n) => /^clue:/.test(n.props.key || '')).map((n) => n.props.fill))
 assert.ok(darkClueFills.has(T.DARK_THEME.clue) && darkClueFills.has(T.DARK_THEME.clueHot), 'dark clues')
@@ -1530,13 +1539,17 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.equal(t.isPalmTouch('mouse', 80, 80), false)
   assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX, t.PALM_CONTACT_MIN_PX), false)
   assert.equal(t.isPalmTouch('touch', t.PALM_CONTACT_MIN_PX + 1, 10), true)
-  // gesturePointerDecision: pen direct paint; touch long-press + palm/pen/multi-touch ignore; 多选 ON paints for all
+  // gesturePointerDecision (2026-12-27 late, simplified — user: hand/mouse jitter must not
+  // be read as multi-select while neither 多选 nor 高亮 happens; selecting a cell for
+  // candidates must be easy; no long-press / one-shot paint on touch or mouse):
+  // pen direct paint; mouse + touch with 多选 OFF are plain taps (native click / slop tap);
+  // 多选 ON paints for all; palm / pen / multi-touch still ignored.
   const g = t.gesturePointerDecision
   assert.equal(g({ pointerType: 'pen', multiMode: false }), 'pen-paint')
   assert.equal(g({ pointerType: 'pen', multiMode: true }), 'multi-paint')
-  assert.equal(g({ pointerType: 'touch', multiMode: false }), 'long-press')
+  assert.equal(g({ pointerType: 'touch', multiMode: false }), 'tap', 'touch 多选 OFF = plain tap/scroll, NO long-press timer')
   assert.equal(g({ pointerType: 'touch', multiMode: true }), 'multi-paint')
-  assert.equal(g({ pointerType: 'mouse', multiMode: false }), 'long-press')
+  assert.equal(g({ pointerType: 'mouse', multiMode: false }), 'tap', 'mouse 多选 OFF = native click, NO long-press paint')
   assert.equal(g({ pointerType: 'mouse', multiMode: true }), 'multi-paint')
   assert.equal(g({ pointerType: 'touch', multiMode: false, palm: true }), 'ignore')
   assert.equal(g({ pointerType: 'touch', multiMode: false, penActive: true }), 'ignore')
@@ -1544,26 +1557,30 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.equal(g({ pointerType: 'touch', multiMode: false, activeTouchCount: 1 }), 'ignore', 'a second finger is ignored (multi-touch cancels the gesture)')
   assert.equal(g({ pointerType: 'pen', multiMode: false, palm: true }), 'ignore', 'palm flag wins even if a caller passes it')
   assert.equal(g({ pointerType: 'touch', multiMode: true, activeTouchCount: 1 }), 'ignore')
-  assert.equal(g({ pointerType: '', multiMode: false }), 'long-press', 'missing pointerType is treated as mouse')
-  // Phase 0.1 tap slop + release classification (user 20:24: 「点好几下数字才能切换高亮」)
-  // A tap with finger/stylus drift inside the slop, and a slow tap (long-press WITHOUT drag),
-  // must still count as a tap (select + filled-cell 高亮 switch); drag/scroll/paint must not.
-  assert.equal(t.TAP_SLOP_TOUCH, 14)
-  assert.equal(t.TAP_SLOP_PEN, 12)
-  assert.equal(t.TAP_SLOP_MOUSE, 6)
-  assert.equal(t.gestureTapSlop('touch'), 14)
-  assert.equal(t.gestureTapSlop('pen'), 12)
-  assert.equal(t.gestureTapSlop('mouse'), 6)
-  assert.equal(t.gestureTapSlop(''), 6)
+  assert.equal(g({ pointerType: '', multiMode: false }), 'tap', 'missing pointerType is treated as mouse')
+  // Generous tap slop (user 2026-12-27: 「手啊、鼠标啊总会抖一下」「按的时候稍微有一点
+  // 偏移就会认为是多选…又没有多选，又没有切换高亮」): touch 28px / pen 18px / mouse 24px
+  // (mouse clicks don't use it at all — native click; only multi-drag paint does).
+  assert.equal(t.TAP_SLOP_TOUCH, 28)
+  assert.equal(t.TAP_SLOP_PEN, 18)
+  assert.equal(t.TAP_SLOP_MOUSE, 24)
+  assert.equal(t.gestureTapSlop('touch'), 28)
+  assert.equal(t.gestureTapSlop('pen'), 18)
+  assert.equal(t.gestureTapSlop('mouse'), 24)
+  assert.equal(t.gestureTapSlop(''), 24)
   const releaseIsTap = t.gestureReleaseIsTap
   assert.equal(releaseIsTap({}), true, 'quick tap (no drift, no drag)')
   assert.equal(releaseIsTap({ moved: false, scrollMode: false, dragged: false }), true)
-  assert.equal(releaseIsTap({ moved: true }), false, 'touch drag past slop / mouse drag is not a tap')
+  assert.equal(releaseIsTap({ moved: true }), false, 'touch drag past slop / multi drag is not a tap')
   assert.equal(releaseIsTap({ scrollMode: true }), false, 'touch scroll is not a tap')
-  assert.equal(releaseIsTap({ dragged: true }), false, 'long-press / pen drag that painted other cells is not a tap')
-  assert.equal(releaseIsTap({ longFired: true, moved: false, dragged: false }), true, 'long-press WITHOUT drag = slow tap → highlight switches on release')
+  assert.equal(releaseIsTap({ dragged: true }), false, 'pen / multi drag that painted other cells is not a tap')
+  assert.equal(releaseIsTap({ longFired: true, moved: false, dragged: false }), true, 'hold without drag = slow tap → highlight switches on release (no long-press timer any more)')
   assert.equal(releaseIsTap({ moved: true, dragged: true, scrollMode: false }), false)
   assert.equal(releaseIsTap(null), true)
+  // the long-press / one-shot timer code is gone: no 500ms timer in handleCellPointerDown,
+  // and mouse 多选 OFF returns before pointer capture (native click path).
+  assert.ok(!/press\.timer = setTimeout/.test(source), 'no 500ms long-press timer remains')
+  assert.ok(/if \(decision === 'tap' && ptype === 'mouse'\) \{/.test(source), 'mouse 多选 OFF goes to the native click path (modifier clicks handled on pointerup)')
   // renderer: peer tint (row/col/box of the ACTIVE cell) + merged selection outline + per-cell selection rects
   const classicModel = parseSpec(JSON.stringify({ id: 'MfPeer', variant: 'classic', title: 'peer test', givens: { r1c1: 5, r4c4: 2 } }))
   // chaos: peers = row + column (+ same-colour group when fills exist); no 3×3 box

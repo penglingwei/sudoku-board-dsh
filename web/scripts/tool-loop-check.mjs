@@ -250,6 +250,26 @@ class Page {
     await sleep(110)
     return true
   }
+  /** Real mouse click whose pointer drifts (dx, dy) while the button is down — hand jitter. */
+  async jitterClick(sel, dx = 9, dy = 5, { modifiers = 0 } = {}) {
+    const info = await this.eval(`(() => {
+      const el = document.querySelector(${JSON.stringify(sel)});
+      if (!el) return { missing: true };
+      el.scrollIntoView({ block: 'center', inline: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    })()`)
+    if (!info || info.missing) throw new Error('jitterClick: missing ' + sel)
+    const x = info.x, y = info.y
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', modifiers })
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1, modifiers })
+    await sleep(30)
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + dx, y: y + dy, button: 'left', buttons: 1, modifiers })
+    await sleep(30)
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + dx, y: y + dy, button: 'left', buttons: 0, clickCount: 1, modifiers })
+    await sleep(130)
+    return true
+  }
   /** Click a board cell. Top-left corner avoids candidate hit targets / value glyphs. */
   async cell(cell, opts = {}) {
     const hasValue = await this.eval(`!!document.querySelector('figure [data-sb-value="${cell}"]')`)
@@ -1593,6 +1613,49 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   check('填数 + 给定格选中：再按 3 → 高亮取消（不填给定）', noHl(d) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values }))
   const exK = (await p.exportState()).state
   check('键盘高亮切换不改盘面/时间轴', exK.stateId === baseK.stateId && Object.keys(exK.values).length === 24 && d.history.steps === 0, JSON.stringify({ same: exK.stateId === baseK.stateId }))
+
+  // 2026-12-27 late (user: 「手啊、鼠标啊总会抖一下」「按的时候稍微有一点偏移就会认为是多选，
+  // 但其实又没有多选，又没有切换高亮」「选格子去候选数也很难选中」): a press that drifts 9×5px
+  // while down must behave exactly like a clean click — select + filled-cell 高亮 switch,
+  // and selecting an empty cell for candidate editing must work with hand jitter.
+  await p.fresh()
+  await p.jitterClick('[data-cell="r1c4"]', 9, 5); await sleep(160)
+  d = await p.dom()
+  check('鼠标抖动点已填格 r1c4（按下后漂移 9×5px）→ 仍算点击：选中 r1c4 + 高亮 4', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await p.jitterClick('[data-cell="r3c3"]', -8, 6); await sleep(170)
+  d = await p.dom()
+  check('鼠标抖动点另一已填格 r3c3（漂移 -8×6px）→ 高亮切到 5、选中 r3c3', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.selection.includes('r3c3'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  await p.jitterClick('[data-cell="r1c4"]', 10, 4); await sleep(170)
+  d = await p.dom()
+  check('鼠标抖动点回 r1c4 → 高亮切回 4（不产生多选/不丢点击）', hlIs(d, 4) && d.multi === false && d.selection.length === 1, JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, multi: d.multi }))
+  await p.fresh()
+  await p.tab('candidate')
+  await p.jitterClick('[data-cell="r1c1"]', 8, 6); await sleep(160)
+  d = await p.dom()
+  check('候选模式：鼠标抖动点空格 r1c1 → 选中 r1c1（要按好久/选不中的问题）', d.selection.includes('r1c1') && d.activeTab === 'candidate', JSON.stringify({ sel: d.selection }))
+  await p.opt('candidate:3'); await sleep(160)
+  d = await p.dom()
+  check('候选模式：抖动选中后点候选 3 → r1c1 候选含 3', d.candidates.includes('r1c1:3'), JSON.stringify(d.candidates.filter((c) => c.startsWith('r1c1:'))))
+  // A slow press-and-release (holding still >700ms) is still a click/tap — no long-press multi.
+  await p.fresh()
+  await p.tab('link')
+  {
+    const info = await p.eval(`(() => { const r = document.querySelector('[data-cell="r1c4"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: info.x, y: info.y, button: 'none' })
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: info.x, y: info.y, button: 'left', buttons: 1, clickCount: 1 })
+    await sleep(750)
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: info.x, y: info.y, button: 'left', buttons: 0, clickCount: 1 })
+    await sleep(200)
+  }
+  d = await p.dom()
+  check('按住 750ms 再松手（不拖动）→ 仍是点击：高亮 4、不多选、不产生一次性多选选区', hlIs(d, 4) && d.multi === false && d.selection.length === 1 && d.selection[0] === 'r1c4', JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, multi: d.multi }))
+  await p.fresh()
+  await p.quick('multi'); await sleep(150)
+  await p.jitterClick('[data-cell="r1c2"]', 8, 5); await sleep(160)
+  await p.jitterClick('[data-cell="r1c3"]', 7, 5); await sleep(160)
+  d = await p.dom()
+  check('多选 ON：鼠标抖动点两空格 → 两次都算点击（各加入选区，多选仍 ON、高亮不变）', d.multi === true && d.selection.includes('r1c2') && d.selection.includes('r1c3') && d.hl.values.length === 0, JSON.stringify({ sel: d.selection, multi: d.multi }))
+  await p.quick('multi'); await sleep(120)
 })
 
 /* ------------------------------------------------------------------ main */

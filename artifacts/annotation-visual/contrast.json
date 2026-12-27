@@ -1,0 +1,433 @@
+{
+ "palette": [
+  {
+   "c": "blue",
+   "light": 8.66,
+   "dark": 7.91
+  },
+  {
+   "c": "magenta",
+   "light": 8.41,
+   "dark": 7.86
+  },
+  {
+   "c": "green",
+   "light": 9.46,
+   "dark": 6.53
+  },
+  {
+   "c": "orange",
+   "light": 9.48,
+   "dark": 5.56
+  },
+  {
+   "c": "yellow",
+   "light": 12.04,
+   "dark": 5.09
+  },
+  {
+   "c": "red",
+   "light": 7.09,
+   "dark": 7.2
+  },
+  {
+   "c": "purple",
+   "light": 6.98,
+   "dark": 8.03
+  },
+  {
+   "c": "grey",
+   "light": 10.34,
+   "dark": 7.58
+  },
+  {
+   "c": "lime",
+   "light": 10.66,
+   "dark": 5.19
+  }
+ ],
+ "two": {
+  "aInk": {
+   "navy": 9.42,
+   "pine": 8.77,
+   "plum": 10.7,
+   "red": 6.47
+  },
+  "bInk": {
+   "yellow": 12.61,
+   "pink": 11.34,
+   "green": 12.39,
+   "sky": 12.85
+  },
+  "ab": {
+   "navy-yellow": 7.22,
+   "pine-pink": 6.04,
+   "plum-green": 8.06,
+   "red-sky": 5.06
+  }
+ },
+ "links": {
+  "light": {
+   "white": {
+    "strong": 7.32,
+    "weak": 3.45
+   },
+   "hl tint": {
+    "strong": 5.83,
+    "weak": 2.75
+   },
+   "sel tint": {
+    "strong": 5.93,
+    "weak": 2.8
+   },
+   "sel active": {
+    "strong": 4.92,
+    "weak": 2.32
+   },
+   "fill blue": {
+    "strong": 3.86,
+    "weak": 1.82
+   },
+   "fill magenta": {
+    "strong": 3.74,
+    "weak": 1.76
+   },
+   "fill green": {
+    "strong": 4.21,
+    "weak": 1.99
+   },
+   "fill orange": {
+    "strong": 4.22,
+    "weak": 1.99
+   },
+   "fill yellow": {
+    "strong": 5.36,
+    "weak": 2.53
+   },
+   "fill red": {
+    "strong": 3.16,
+    "weak": 1.49
+   },
+   "fill purple": {
+    "strong": 3.11,
+    "weak": 1.46
+   },
+   "fill grey": {
+    "strong": 4.6,
+    "weak": 2.17
+   },
+   "fill lime": {
+    "strong": 4.75,
+    "weak": 2.24
+   }
+  },
+  "dark": {
+   "dark": {
+    "strong": 9.33,
+    "weak": 11.25
+   },
+   "hl tint": {
+    "strong": 6.4,
+    "weak": 7.72
+   },
+   "sel active": {
+    "strong": 4.46,
+    "weak": 5.38
+   },
+   "fill blue": {
+    "strong": 4.37,
+    "weak": 5.26
+   },
+   "fill magenta": {
+    "strong": 4.34,
+    "weak": 5.23
+   },
+   "fill green": {
+    "strong": 3.61,
+    "weak": 4.35
+   },
+   "fill orange": {
+    "strong": 3.07,
+    "weak": 3.7
+   },
+   "fill yellow": {
+    "strong": 2.81,
+    "weak": 3.39
+   },
+   "fill red": {
+    "strong": 3.98,
+    "weak": 4.79
+   },
+   "fill purple": {
+    "strong": 4.43,
+    "weak": 5.34
+   },
+   "fill grey": {
+    "strong": 4.19,
+    "weak": 5.05
+   },
+   "fill lime": {
+    "strong": 2.87,
+    "weak": 3.46
+   }
+  }
+ },
+ "whiteBox": {
+  "light": {
+   "border": 2.6,
+   "fillVsCell": 1,
+   "fillVsHlTint": 1.26
+  },
+  "dark": {
+   "border": 2.08,
+   "fillVsCell": 17.68,
+   "fillVsHlTint": 12.13
+  }
+ },
+ "als": {
+  "light": {
+   "badgeWhiteOnRc": 5.02,
+   "watermarkA": 6.7,
+   "watermarkB": 5.02,
+   "watermarkC": 6.98,
+   "candOnATint": 6.9,
+   "candOnBTint": 7.03,
+   "candOnCTint": 6.82,
+   "zOnWhite": 6.47,
+   "targetOnWhite": 4.83,
+   "targetOnTint": 4.35,
+   "zVsTarget": 1.34
+  },
+  "dark": {
+   "badgeWhiteOnRc": 1.67,
+   "badgeDarkInkOnRc": 9.85,
+   "watermarkA": 9.8,
+   "watermarkB": 12.59,
+   "watermarkC": 10,
+   "candOnATint": 7.57,
+   "candOnBTint": 7.16,
+   "candOnCTint": 7.57,
+   "zOnDark": 9.31,
+   "targetOnDark": 6.39,
+   "targetOnTint": 5.28
+  }
+ },
+ "group": {
+  "light": {
+   "whiteOnTeal": 5.47
+  },
+  "dark": {
+   "darkOnTeal": 11.57
+  }
+ },
+ "fills": {
+  "light": {
+   "blue": {
+    "placed": 8.66,
+    "candidate": 4.3
+   },
+   "magenta": {
+    "placed": 8.41,
+    "candidate": 4.17
+   },
+   "green": {
+    "placed": 9.46,
+    "candidate": 4.69
+   },
+   "orange": {
+    "placed": 9.48,
+    "candidate": 4.7
+   },
+   "yellow": {
+    "placed": 12.04,
+    "candidate": 5.98
+   },
+   "red": {
+    "placed": 7.09,
+    "candidate": 3.52
+   },
+   "purple": {
+    "placed": 6.98,
+    "candidate": 3.46
+   },
+   "grey": {
+    "placed": 10.34,
+    "candidate": 5.13
+   },
+   "lime": {
+    "placed": 10.66,
+    "candidate": 5.29
+   }
+  },
+  "dark": {
+   "blue": {
+    "placed": 7.56,
+    "candidate": 5.1
+   },
+   "magenta": {
+    "placed": 7.51,
+    "candidate": 5.07
+   },
+   "green": {
+    "placed": 6.24,
+    "candidate": 4.21
+   },
+   "orange": {
+    "placed": 5.31,
+    "candidate": 3.59
+   },
+   "yellow": {
+    "placed": 4.86,
+    "candidate": 3.28
+   },
+   "red": {
+    "placed": 6.88,
+    "candidate": 4.64
+   },
+   "purple": {
+    "placed": 7.67,
+    "candidate": 5.18
+   },
+   "grey": {
+    "placed": 7.24,
+    "candidate": 4.89
+   },
+   "lime": {
+    "placed": 4.96,
+    "candidate": 3.35
+   }
+  }
+ },
+ "overlays": {
+  "light": {
+   "candInkOnHl": 6.5,
+   "candInkOnSel": 6.61,
+   "candInkOnSelActive": 5.48,
+   "whiteInkOnNavyPlusSel": 8.87,
+   "whiteInkOnNavy": 9.42,
+   "darkOnYellowPlusSel": 8.54,
+   "navyLinkOnHl": 5.83
+  },
+  "dark": {
+   "candInkOnHl": 7.47,
+   "candInkOnSel": 7.47,
+   "candInkOnSelActive": 5.21,
+   "whiteInkOnNavyPlusSel": 5.36,
+   "darkInkOnYellowPlusSel": 10.95
+  }
+ },
+ "cvd": [
+  {
+   "name": "two navy vs yellow",
+   "normal": 291.9,
+   "protan": 271.3,
+   "deutan": 291.7,
+   "tritan": 298.8
+  },
+  {
+   "name": "two pine vs pink",
+   "normal": 311,
+   "protan": 240.2,
+   "deutan": 263.7,
+   "tritan": 305.1
+  },
+  {
+   "name": "two plum vs green",
+   "normal": 237.4,
+   "protan": 292.4,
+   "deutan": 263.5,
+   "tritan": 272.1
+  },
+  {
+   "name": "two red vs sky",
+   "normal": 305.5,
+   "protan": 338.9,
+   "deutan": 303.2,
+   "tritan": 308.3
+  },
+  {
+   "name": "palette blue vs purple",
+   "normal": 61.4,
+   "protan": 41.9,
+   "deutan": 21.6,
+   "tritan": 80.4
+  },
+  {
+   "name": "palette blue vs magenta",
+   "normal": 118.8,
+   "protan": 42.5,
+   "deutan": 42.4,
+   "tritan": 155.4
+  },
+  {
+   "name": "palette green vs lime",
+   "normal": 67,
+   "protan": 62.2,
+   "deutan": 63.7,
+   "tritan": 60.7
+  },
+  {
+   "name": "palette red vs orange",
+   "normal": 50.7,
+   "protan": 67,
+   "deutan": 58.9,
+   "tritan": 38.7
+  },
+  {
+   "name": "palette yellow vs lime",
+   "normal": 63.2,
+   "protan": 11.4,
+   "deutan": 27.6,
+   "tritan": 70.2
+  },
+  {
+   "name": "palette magenta vs red",
+   "normal": 75.7,
+   "protan": 79.7,
+   "deutan": 73.9,
+   "tritan": 42.3
+  },
+  {
+   "name": "ALS A blue vs C purple",
+   "normal": 107,
+   "protan": 39.3,
+   "deutan": 13.1,
+   "tritan": 133
+  },
+  {
+   "name": "ALS B green vs A blue",
+   "normal": 163.1,
+   "protan": 186.6,
+   "deutan": 167.8,
+   "tritan": 27.9
+  },
+  {
+   "name": "ALS Z red vs target red",
+   "normal": 37.7,
+   "protan": 21.3,
+   "deutan": 27.4,
+   "tritan": 32.6
+  },
+  {
+   "name": "group teal vs strong blue",
+   "normal": 88.2,
+   "protan": 105.4,
+   "deutan": 94.8,
+   "tritan": 24.5
+  },
+  {
+   "name": "group teal vs weak orange",
+   "normal": 201.9,
+   "protan": 100.3,
+   "deutan": 129.5,
+   "tritan": 238.5
+  },
+  {
+   "name": "link strong vs weak (light)",
+   "normal": 251.4,
+   "protan": 205.2,
+   "deutan": 222.9,
+   "tritan": 236.8
+  }
+ ]
+}
