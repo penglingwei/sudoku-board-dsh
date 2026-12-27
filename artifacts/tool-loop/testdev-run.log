@@ -1,0 +1,23 @@
+[PASS] testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接 — 18 checks, 0 failed (22421ms)
+
+PASS: 1/1 loops, 18 checks, 0 failed → http://127.0.0.1:56882/
+{
+  "startedAt": "2026-12-27T10:05:07.728Z",
+  "base": "http://127.0.0.1:56882/",
+  "loops": [
+    {
+      "name": "testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接",
+      "ok": true,
+      "ms": 22421,
+      "checks": 18,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 18,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T10:05:31.664Z",
+  "ok": true
+}

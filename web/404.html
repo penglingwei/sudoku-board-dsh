@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页面不存在 · 数独</title>
+  <meta name="robots" content="noindex">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #f2f5f9; color: #15202e; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+    .box { max-width: 460px; padding: 28px 24px; background: #fff; border: 1px solid rgba(20,32,52,.10); border-radius: 18px; box-shadow: 0 12px 30px rgba(16,24,40,.07); text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 14px; font-size: 13.5px; color: #5c6879; line-height: 1.65; }
+    a { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 11px; background: #0b4fbd; color: #fff; text-decoration: none; font-size: 13.5px; font-weight: 650; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #eef2f7; padding: 1px 5px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>页面不存在</h1>
+    <p>这个地址没有对应页面。数独主站在下面；测试开发页是 <code>/test/</code>（地址链路：<code>/test/Nx36/Nx34/Nx25</code>）。</p>
+    <a id="home" href="./">返回数独</a>
+  </div>
+  <script>
+    // GitHub Pages 404 fallback (2026-12-27 晚（续五）):
+    //   /sudoku-board-dsh/test/Nx36/Nx34/Nx25 → /sudoku-board-dsh/test/?addresses=Nx36%2FNx34%2FNx25
+    // Anything else gets this small 404 card with a root-aware home link.
+    (function () {
+      var segs = location.pathname.split('/').filter(Boolean);
+      var i = segs.findIndex(function (s) { return s.toLowerCase() === 'test'; });
+      if (i >= 0 && segs.length > i + 1) {
+        var prefix = '/' + segs.slice(0, i + 1).join('/');
+        var rest = segs.slice(i + 1).map(function (s) { try { return decodeURIComponent(s) } catch (e) { return s } }).join('/');
+        location.replace(location.origin + prefix + '/?addresses=' + encodeURIComponent(rest));
+        return;
+      }
+      var root = '/' + (segs[0] || '') + '/';
+      document.getElementById('home').setAttribute('href', segs.length ? root : './');
+    })();
+  </script>
+</body>
+</html>

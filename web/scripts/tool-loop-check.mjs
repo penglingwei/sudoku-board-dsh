@@ -1904,6 +1904,168 @@ loop('peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真�
   await p.fresh()
 })
 
+
+loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接', async (p, { check }) => {
+  const devUrl = (q = '') => new URL('test/' + (q ? '?' + q : ''), p.base).href
+  const gotoDev = async (q = '') => {
+    await p.cdp.send('Page.navigate', { url: devUrl(q) + (q ? '&' : '?') + 'loop=' + Date.now() })
+    await p.waitFor(`!!document.querySelector('[data-dev-board] [data-dev-cell="r1c1"]')`, 20000, 'dev page mounted')
+    await sleep(360)
+  }
+  const dev = () => p.eval(`(() => {
+    const q = (s, r = document) => r.querySelector(s), qa = (s, r = document) => [...r.querySelectorAll(s)]
+    const res = q('[data-dev-result]')
+    const gh = q('[data-dev-github]')
+    return {
+      title: document.title,
+      addrs: qa('[data-dev-addr]').map((e) => ({ id: e.getAttribute('data-dev-addr'), active: e.getAttribute('aria-selected') === 'true', meta: e.querySelector('.addr-meta').textContent })),
+      boardAddr: q('[data-dev-board-addr]') ? q('[data-dev-board-addr]').textContent : '',
+      cells: qa('[data-dev-cell]').length,
+      cands: qa('[data-dev-cand]').length,
+      candCount: q('[data-dev-cand-count]') ? Number(q('[data-dev-cand-count]').textContent) : -1,
+      givenCount: q('[data-dev-given-count]') ? Number(q('[data-dev-given-count]').textContent) : -1,
+      selCount: q('[data-dev-sel-count]') ? Number(q('[data-dev-sel-count]').textContent) : -1,
+      selChips: qa('[data-dev-sel]').map((e) => e.getAttribute('data-dev-sel')),
+      selected: qa('.dev-cand.is-selected').map((e) => e.getAttribute('data-dev-cand')),
+      resultHidden: res ? res.hidden : true,
+      resultStatus: res ? res.getAttribute('data-dev-result-status') : null,
+      resultTech: res ? res.getAttribute('data-dev-result-tech') : null,
+      resultText: res ? res.textContent : '',
+      ghosts: qa('[data-dev-ghost]').map((e) => e.getAttribute('data-dev-ghost')),
+      pattern: qa('.dev-cell.is-pattern').length,
+      log: qa('[data-dev-log-entry]').map((e) => ({ status: e.getAttribute('data-dev-log-status'), addr: e.getAttribute('data-dev-log-addr'), tech: e.getAttribute('data-dev-log-tech'), undone: e.classList.contains('is-undone'), text: e.textContent })),
+      logEmpty: !!q('[data-dev-log-empty]'),
+      logCount: (q('[data-dev-log-count]') || {}).textContent || '',
+      notice: q('[data-dev-notice]') && !q('[data-dev-notice]').hidden ? q('[data-dev-notice]').textContent : '',
+      undoDisabled: q('[data-dev-undo]') ? q('[data-dev-undo]').disabled : null,
+      prevDisabled: q('[data-dev-prev]') ? q('[data-dev-prev]').disabled : null,
+      nextDisabled: q('[data-dev-next]') ? q('[data-dev-next]').disabled : null,
+      reportVisible: q('[data-dev-report-box]') ? !q('[data-dev-report-box]').hidden : false,
+      reportText: q('[data-dev-report-text]') ? q('[data-dev-report-text]').value : '',
+      gh: gh ? { href: gh.getAttribute('href'), target: gh.getAttribute('target'), rel: gh.getAttribute('rel'), label: gh.getAttribute('aria-label') } : null,
+      techCount: qa('[data-dev-tech]').length,
+      pill: (q('[data-dev-mode-pill]') || {}).textContent || '',
+      mainBoard: !!q('figure svg[data-sb-svg]'),
+      search: location.search,
+      scrollW: document.documentElement.scrollWidth, vw: innerWidth,
+    }
+  })()`)
+  const ghMain = () => p.eval(`(() => { const a = document.querySelector('[data-web-github-link]'); if (!a) return null; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), label: a.getAttribute('aria-label'), right: Math.round(r.right), top: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, svg: !!a.querySelector('svg path') } })()`)
+  const selCands = async (keys) => { for (const k of keys) { await p.click(`[data-dev-cand="${k}"]`); await sleep(90) } await sleep(160) }
+
+  // ---------- main page: GitHub repo icon top-right ----------
+  await p.fresh(); await sleep(300)
+  const gh = await ghMain()
+  check('首页顶栏右上角有标准 GitHub 仓库图标：octocat SVG 链到 github.com/penglingwei/sudoku-board-dsh（新标签 noopener；x 在视口右缘 60px 内、y<40）', !!gh && gh.href === 'https://github.com/penglingwei/sudoku-board-dsh' && gh.target === '_blank' && String(gh.rel).includes('noopener') && /GitHub/.test(gh.label) && gh.svg && gh.vw - gh.right <= 60 && gh.top < 40 && gh.w >= 36 && gh.h >= 36 && String(gh.label).includes('penglingwei/sudoku-board-dsh'), JSON.stringify(gh))
+
+  // ---------- dev page: chain load ----------
+  await gotoDev('addresses=' + encodeURIComponent('Nx36/Nx34/Nx25'))
+  let d = await dev()
+  const techIds = await p.eval(`[...document.querySelectorAll('[data-dev-tech]')].map(e=>e.getAttribute('data-dev-tech'))`)
+  check('测试开发页 /test/?addresses=Nx36/Nx34/Nx25：标题含「测试开发页」；链路 3 节点（Nx36 当前）；盘面 81 格 / 给定 24 / 候选 223；工具 32 个（三剑鱼 swordfish / XY-Wing y-wing / X链 x-chain）；「候选多选 · 开」；页内 GitHub 图标；无横向溢出', /测试开发页/.test(d.title) && d.addrs.length === 3 && d.addrs[0].id === 'Nx36' && d.addrs[0].active && d.addrs[1].id === 'Nx34' && d.addrs[2].id === 'Nx25' && d.boardAddr === 'Nx36' && d.cells === 81 && d.givenCount === 24 && d.candCount === 223 && d.cands === 223 && d.techCount === 32 && ['swordfish', 'y-wing', 'x-chain'].every((t) => techIds.includes(t)) && /候选多选/.test(d.pill) && !!d.gh && d.gh.href === 'https://github.com/penglingwei/sudoku-board-dsh' && d.gh.target === '_blank' && !d.mainBoard && d.scrollW <= d.vw, JSON.stringify({ title: d.title, addrs: d.addrs, board: d.boardAddr, cells: d.cells, given: d.givenCount, cand: d.candCount, techs: d.techCount, pill: d.pill, gh: d.gh, scrollW: d.scrollW, vw: d.vw }))
+
+  // ---------- Nx36: multi-select 7 candidate boxes (default multi-select in the tool module) → 三剑鱼 → 删 r9c4:4 ----------
+  await selCands(['r1c1:4', 'r1c2:4', 'r1c5:4', 'r2c2:4', 'r2c5:4', 'r9c1:4', 'r9c2:4'])
+  d = await dev()
+  check('工具模块默认候选多选：点 7 个候选框 → 已选 7（chips 7 / 高亮 7），盘面未变（候选 223），未删数、无结果、撤销禁用', d.selCount === 7 && d.selChips.length === 7 && d.selected.length === 7 && d.candCount === 223 && d.ghosts.length === 0 && d.resultHidden && d.undoDisabled === true && d.logEmpty, JSON.stringify({ sel: d.selCount, chips: d.selChips, selected: d.selected, cand: d.candCount, ghosts: d.ghosts, undo: d.undoDisabled }))
+
+  await p.click('[data-dev-tech="swordfish"]'); await sleep(420)
+  d = await dev()
+  check('点「三剑鱼」→ 命中并触发删数：删 r9c4:4（ghost 红线 + 候选 222 + 候选框 r9c4:4 消失）；结果 命中/已应用 + 说明；模式 7 格高亮；选择清空；记录 #1 Nx36 三剑鱼 · 删 r9c4:4；链路 Nx36「已测 1 · 删 1」；撤销可用', d.resultHidden === false && d.resultStatus === 'hit' && d.resultTech === 'swordfish' && /命中/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r9c4:4') && /剑鱼（三阶鱼）/.test(d.resultText) && d.ghosts.length === 1 && d.ghosts[0] === 'r9c4:4' && d.candCount === 222 && d.cands === 222 && (await p.eval(`!document.querySelector('[data-dev-cand="r9c4:4"]')`)) && d.pattern === 7 && d.selCount === 0 && d.log.length === 1 && d.log[0].status === 'hit' && d.log[0].addr === 'Nx36' && d.log[0].tech === 'swordfish' && d.log[0].text.includes('r9c4:4') && d.addrs[0].meta.includes('已测 1') && d.addrs[0].meta.includes('删 1') && d.undoDisabled === false, JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, sel: d.selCount, log: d.log, meta: d.addrs[0].meta, undo: d.undoDisabled }))
+
+  // ---------- undo ----------
+  await p.click('[data-dev-undo]'); await sleep(360)
+  d = await dev()
+  check('撤销：ghost 消失、候选 r9c4:4 回来（候选 223）、模式高亮清除；记录保留并标「已撤销」；结果 已撤销；撤销禁用；链路不再显示删 1', d.ghosts.length === 0 && d.candCount === 223 && (await p.eval(`!!document.querySelector('[data-dev-cand="r9c4:4"]')`)) && d.pattern === 0 && d.resultStatus === 'undo' && /已撤销/.test(d.resultText) && d.log.length === 1 && d.log[0].undone === true && d.log[0].text.includes('已撤销') && d.undoDisabled === true && d.addrs[0].meta.includes('已测 1') && !/删 \d/.test(d.addrs[0].meta), JSON.stringify({ ghosts: d.ghosts, cand: d.candCount, status: d.resultStatus, text: d.resultText.slice(0, 90), log: d.log, meta: d.addrs[0].meta, undo: d.undoDisabled }))
+
+  // ---------- no selection → whole-board lookup ----------
+  await p.click('[data-dev-tech="swordfish"]'); await sleep(420)
+  d = await dev()
+  check('未选候选框直接点「三剑鱼」＝整盘查找：整盘查找命中（未选候选框）→ 删 r9c4:4（候选 222 / ghost）；记录 #2 整盘；选择仍 0', d.resultStatus === 'hit' && /整盘查找命中/.test(d.resultText) && /未选候选框/.test(d.resultText) && d.resultText.includes('r9c4:4') && d.candCount === 222 && d.ghosts.length === 1 && d.selCount === 0 && d.log.length === 2 && d.log[1].status === 'hit' && d.log[1].text.includes('整盘') && d.log[1].text.includes('r9c4:4') && d.addrs[0].meta.includes('删 1'), JSON.stringify({ status: d.resultStatus, text: d.resultText.slice(0, 130), cand: d.candCount, ghosts: d.ghosts, log: d.log.map((x) => ({ status: x.status, text: x.text.slice(0, 60), undone: x.undone })), meta: d.addrs[0].meta }))
+  await p.click('[data-dev-undo]'); await sleep(320)
+
+  // ---------- chain → Nx34: XY-Wing ----------
+  await p.click('[data-dev-addr="Nx34"]'); await sleep(360)
+  d = await dev()
+  check('点链路节点 Nx34：盘面切到 Nx34（82 格候选 232 / 给定 23）；Nx34 当前、Nx36 仍保留之前记录；无残留 selection/ghost', d.boardAddr === 'Nx34' && d.cells === 81 && d.candCount === 232 && d.cands === 232 && d.givenCount === 23 && d.addrs[1].active && d.selCount === 0 && d.ghosts.length === 0 && d.resultHidden === true && d.addrs[0].meta.includes('已测 2'), JSON.stringify({ addr: d.boardAddr, cand: d.candCount, given: d.givenCount, addrs: d.addrs }))
+  await selCands(['r2c5:9', 'r2c2:8', 'r3c4:8'])
+  await p.click('[data-dev-tech="y-wing"]'); await sleep(420)
+  d = await dev()
+  check('Nx34 多选 3 个候选框（枢轴 r2c5:9 + 两翼 r2c2:8 / r3c4:8）→ 点「XY-Wing」→ 命中：删 r3c2:8、r3c3:8（2 ghost；候选 230）；结果含 XY-Wing/Y翼 + 已应用；记录 Nx34 y-wing；Nx34「已测 1 · 删 2」；Nx36 记录不变', d.resultStatus === 'hit' && d.resultTech === 'y-wing' && /命中/.test(d.resultText) && /XY-Wing|Y翼/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r3c2:8') && d.resultText.includes('r3c3:8') && d.ghosts.length === 2 && d.ghosts.includes('r3c2:8') && d.ghosts.includes('r3c3:8') && d.candCount === 230 && d.log.length === 3 && d.log[2].addr === 'Nx34' && d.log[2].tech === 'y-wing' && d.log[2].status === 'hit' && d.addrs[1].meta.includes('已测 1') && d.addrs[1].meta.includes('删 2') && d.addrs[0].meta.includes('已测 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, log: d.log.slice(-2), addrs: d.addrs }))
+
+  // ---------- chain → Nx25: X-Chain ----------
+  await p.click('[data-dev-addr="Nx25"]'); await sleep(360)
+  await selCands(['r3c1:9', 'r3c2:9', 'r6c2:9', 'r6c3:9'])
+  await p.click('[data-dev-tech="x-chain"]'); await sleep(420)
+  d = await dev()
+  check('Nx25 多选 4 个候选框（数字 9 链 r3c1→r3c2→r6c2→r6c3）→ 点「X链」→ 命中：删 r1c3:9、r4c1:9（2 ghost；候选 229）；结果含 X链/三链 + 已应用；记录 Nx25 x-chain；Nx25「已测 1 · 删 2」', d.boardAddr === 'Nx25' && d.resultStatus === 'hit' && d.resultTech === 'x-chain' && /命中/.test(d.resultText) && /X链|三链/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r1c3:9') && d.resultText.includes('r4c1:9') && d.ghosts.includes('r1c3:9') && d.ghosts.includes('r4c1:9') && d.candCount === 229 && d.log.length === 4 && d.log[3].addr === 'Nx25' && d.log[3].tech === 'x-chain' && d.addrs[2].meta.includes('已测 1') && d.addrs[2].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, meta: d.addrs[2].meta }))
+
+  // ---------- selection-authoritative: wrong selection → 未在所选 (no change, found elsewhere) ----------
+  await p.click('[data-dev-addr="Nx36"]'); await sleep(360)
+  await selCands(['r5c5:1'])
+  await p.click('[data-dev-tech="swordfish"]'); await sleep(420)
+  d = await dev()
+  check('所选不构成模式（Nx36 只选 r5c5:1）→ 点「三剑鱼」：未在所选（该技巧在别处存在），盘面不变（候选 223、无 ghost、不新增删数）；记录 elsewhere；选择保留 1 个', d.resultStatus === 'elsewhere' && /未在所选/.test(d.resultText) && /别处/.test(d.resultText) && /清空选择/.test(d.resultText) && d.candCount === 223 && d.ghosts.length === 0 && d.selCount === 1 && d.log.length === 5 && d.log[4].status === 'elsewhere' && d.log[4].addr === 'Nx36' && d.undoDisabled === true, JSON.stringify({ status: d.resultStatus, text: d.resultText.slice(0, 160), cand: d.candCount, ghosts: d.ghosts, sel: d.selCount, log: d.log.slice(-1), undo: d.undoDisabled }))
+  await p.click('[data-dev-sel-clear]'); await sleep(240)
+  d = await dev()
+  check('「清空选择」：已选 0、chips 0、结果收起；enough（随后可整盘查找）', d.selCount === 0 && d.selChips.length === 0 && d.resultHidden === true && d.candCount === 223, JSON.stringify({ sel: d.selCount, chips: d.selChips, resultHidden: d.resultHidden }))
+
+  // ---------- copy test log ----------
+  await p.click('[data-dev-copy]'); await sleep(360)
+  d = await dev()
+  check('「复制测试记录」：生成可复制文本（含 链路 Nx36 / Nx34 / Nx25、三剑鱼、r9c4:4、XY-Wing、r3c2:8、X链、r1c3:9、已撤销、未在所选）；提示已生成/已复制', d.reportVisible === true && /测试链路记录/.test(d.reportText) && d.reportText.includes('Nx36 / Nx34 / Nx25') && d.reportText.includes('三剑鱼') && d.reportText.includes('r9c4:4') && d.reportText.includes('XY-Wing') && d.reportText.includes('r3c2:8') && d.reportText.includes('X链') && d.reportText.includes('r1c3:9') && d.reportText.includes('已撤销') && d.reportText.includes('未在所选') && /已生成测试记录/.test(d.notice), JSON.stringify({ visible: d.reportVisible, notice: d.notice, head: d.reportText.split('\n').slice(0, 8) }))
+
+  // ---------- address input: /Nx49/Nx53 → W-Wing → reset ----------
+  await p.setInputValue('[data-dev-address-input]', '/Nx49/Nx53'); await sleep(120)
+  await p.click('[data-dev-go]'); await sleep(460)
+  d = await dev()
+  check('地址输入 `/Nx49/Nx53` → 载入链路：2 节点（Nx49 当前 / Nx53 待测）；盘面 Nx49（给定 24 / 候选 223）；URL 同步 ?addresses=Nx49%2FNx53；之前链路记录保留', d.addrs.length === 2 && d.addrs[0].id === 'Nx49' && d.addrs[0].active && d.addrs[1].id === 'Nx53' && d.boardAddr === 'Nx49' && d.candCount === 223 && d.givenCount === 24 && d.search.includes('addresses=Nx49%2FNx53') && d.log.length === 5, JSON.stringify({ addrs: d.addrs, addr: d.boardAddr, cand: d.candCount, search: d.search, logLen: d.log.length }))
+  await selCands(['r1c2:7', 'r9c1:7', 'r6c1:7', 'r6c2:7'])
+  await p.click('[data-dev-tech="w-wing"]'); await sleep(420)
+  d = await dev()
+  check('Nx49 多选 4 个候选框（两双值格 7 + 数字 7 强链）→ 点「W-Wing」→ 命中：删 r1c1:4、r3c1:4、r7c2:4、r9c2:4（4 ghost；候选 219）；记录 Nx49 w-wing；Nx49「已测 1 · 删 4」', d.resultStatus === 'hit' && d.resultTech === 'w-wing' && /命中/.test(d.resultText) && /W翼|W-Wing/.test(d.resultText) && ['r1c1:4', 'r3c1:4', 'r7c2:4', 'r9c2:4'].every((k) => d.ghosts.includes(k)) && d.candCount === 219 && d.log.length === 6 && d.log[5].addr === 'Nx49' && d.log[5].tech === 'w-wing' && d.log[5].status === 'hit' && d.addrs[0].meta.includes('已测 1') && d.addrs[0].meta.includes('删 4'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, meta: d.addrs[0].meta }))
+  await p.click('[data-dev-reset]'); await sleep(400)
+  d = await dev()
+  check('「重载本题」：Nx49 回到题目最初（候选 223、无 ghost/模式/选择/结果）；本题记录清空（全局记录回到 6 步）；链路 Nx49 回到「当前」；提示已重载', d.candCount === 223 && d.ghosts.length === 0 && d.pattern === 0 && d.selCount === 0 && d.resultHidden === true && d.log.length === 5 && !d.log.some((x) => x.addr === 'Nx49') && d.addrs[0].active && !d.addrs[0].meta.includes('已测') && d.addrs[0].meta.includes('当前') && /已重载 Nx49/.test(d.notice), JSON.stringify({ cand: d.candCount, ghosts: d.ghosts, logLen: d.log.length, meta: d.addrs[0].meta, notice: d.notice }))
+
+  // ---------- unknown address feedback ----------
+  await p.setInputValue('[data-dev-address-input]', 'Nx99/foo'); await sleep(120)
+  await p.click('[data-dev-go]'); await sleep(360)
+  d = await dev()
+  check('未知地址 `Nx99/foo`：提示未识别（Nx99、foo；仅支持内置题号 Nx25–Nx55），链路/盘面保持 Nx49/Nx53 不变', /未识别地址/.test(d.notice) && d.notice.includes('Nx99') && d.notice.includes('foo') && d.addrs.length === 2 && d.boardAddr === 'Nx49' && d.candCount === 223, JSON.stringify({ notice: d.notice, addrs: d.addrs.map((x) => x.id), addr: d.boardAddr }))
+
+  // ---------- chain nav prev/next ----------
+  await p.click('[data-dev-next]'); await sleep(360)
+  let n1 = await dev()
+  await p.click('[data-dev-prev]'); await sleep(360)
+  let n2 = await dev()
+  check('链路「下一题/上一题」：Nx49 → Nx53（给定 24 / 候选 230）→ 回 Nx49；边界按钮禁用状态正确', n1.boardAddr === 'Nx53' && n1.candCount === 230 && n1.addrs[1].active && n2.boardAddr === 'Nx49' && n2.addrs[0].active && n2.prevDisabled === true && n2.nextDisabled === false, JSON.stringify({ next: { addr: n1.boardAddr, cand: n1.candCount }, prev: { addr: n2.boardAddr, prevDisabled: n2.prevDisabled, nextDisabled: n2.nextDisabled } }))
+
+  // ---------- phone 390×844 real touch: Nx34 XY-Wing ----------
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+  await gotoDev('addresses=Nx34'); await sleep(320)
+  const touchTap = async (sel, radius = 26) => {
+    const r = await p.eval(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'center' }); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+    if (!r) throw new Error('touchTap missing ' + sel)
+    const pt = { x: r.x, y: r.y, radiusX: radius, radiusY: radius, force: 1, id: 1 }
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] }); await sleep(55)
+    await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300)
+  }
+  await sleep(400)
+  d = await dev()
+  const mobileBefore = { addr: d.boardAddr, cells: d.cells, cand: d.candCount, cands: d.cands, scrollW: d.scrollW, vw: d.vw }
+  await touchTap('[data-dev-cand="r2c5:9"]'); await touchTap('[data-dev-cand="r2c2:8"]'); await touchTap('[data-dev-cand="r3c4:8"]')
+  d = await dev()
+  const mobileSel = { sel: d.selCount, selected: d.selected.length, chips: d.selChips.length }
+  await touchTap('[data-dev-tech="y-wing"]'); await sleep(260)
+  d = await dev()
+  check('手机 390×844 真触摸：/test/?addresses=Nx34 无横向溢出（scrollW≤vw）；点 3 个候选框 → 已选 3；点「XY-Wing」→ 命中删 r3c2:8、r3c3:8（2 ghost；候选 230）；记录 Nx34 y-wing', d.scrollW <= d.vw && mobileBefore.addr === 'Nx34' && mobileBefore.cells === 81 && mobileBefore.cand === 232 && mobileSel.sel === 3 && mobileSel.selected === 3 && mobileSel.chips === 3 && d.resultStatus === 'hit' && d.resultTech === 'y-wing' && d.ghosts.includes('r3c2:8') && d.ghosts.includes('r3c3:8') && d.candCount === 230 && d.log.some((x) => x.addr === 'Nx34' && x.tech === 'y-wing' && x.status === 'hit' && !x.undone), JSON.stringify({ before: mobileBefore, sel: mobileSel, status: d.resultStatus, ghosts: d.ghosts, cand: d.candCount, scrollW: d.scrollW, vw: d.vw }))
+  await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.navigate(p.base)
+})
+
 /* ------------------------------------------------------------------ main */
 
 async function main() {

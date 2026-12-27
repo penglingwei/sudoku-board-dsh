@@ -747,3 +747,9 @@ P2（多卡/长会话结构开销）与 P3（client 模块化 + Host 同步/清�
 - 行为变化：选中格不再渲染 `[data-sb-peer]`（`theme.peerFill` 删除）；选中 rect、合并外轮廓、同数字高亮/XY/着色/候选色/链/双色/ALS/矛盾红保留。
 - `ui-check --classic`：`phase0` 的 `lpFilledAfter`（选中 r4c4+高亮 2）/ `driftTap` / `penDown` 断言加 `peers === 0`；其余用例未改（本套件没有断言 peer 数量 > 0 的用例）；**83/83 classic checks, 31 screenshots** → `artifacts/tool-loop/uicheck-classic-2026-12-27c.log`。
 - 新规则闭环：`test/run.mjs` peer 段（classic/chaos/相邻/不连续/带高亮全部 `[data-sb-peer]=0`，保留 outline/选区/同数字高亮断言）+ 工具闭环第 22 条 `peer`（6 checks：桌面鼠标 + 手机真触摸）。
+
+
+## 2026-12-27 晚（续五）：首页 GitHub 图标 + 测试开发页 /test/
+
+- 首页顶栏新增 GitHub octocat 图标（`[data-web-github-link]`）：`ui-check --classic` 重跑 **83/83 classic checks, 31 screenshots**，顶栏布局/棋盘/工具条无回归 → `artifacts/tool-loop/uicheck-classic-2026-12-27d.log`。
+- 新增页面 `/test/`（测试开发页）不在 ui-check 范围：由工具闭环第 23 条 `testdev`（18 checks，真实鼠标+手机触摸）与 `web/test/test-chain.test.mjs` 覆盖；`ui-check` 的 `phase0` 仍断言 `peers===0`。

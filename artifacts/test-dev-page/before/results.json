@@ -1,0 +1,37 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "desktop": {
+    "main": {
+      "info": {
+        "version": "667efe7f0810",
+        "title": "数独 · Sudoku Board",
+        "path": "/sudoku-board-dsh/?x=1798365993156"
+      },
+      "gh": null,
+      "shot": "main-desktop-before.png"
+    },
+    "test404": {
+      "info": {
+        "title": "Page not found · GitHub Pages",
+        "path": "/sudoku-board-dsh/test/?addresses=Nx36%2FNx34%2FNx25&x=1798366003753",
+        "body": "404 File not found The site configured at this address does not contain the requested file. If this is your site, make sure that the filename case matches the URL as well as any fi",
+        "devBoard": false
+      },
+      "shot": "test-before-404.png"
+    },
+    "dev": {}
+  },
+  "phone": {
+    "main": {
+      "info": {
+        "version": "667efe7f0810",
+        "title": "数独 · Sudoku Board",
+        "path": "/sudoku-board-dsh/?x=1798366006006"
+      },
+      "gh": null,
+      "shot": "main-mobile-before.png"
+    },
+    "dev": null
+  }
+}
