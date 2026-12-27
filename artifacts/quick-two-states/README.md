@@ -45,7 +45,7 @@
 - `after/` — 本次本地构建（`b2bd3201b95d-dirty`）同流程 12 张 + `results.json` + `probe.log`。
 - `crops/` — 对比图使用的 2× 裁剪（quick-rest/hover、del、multi × before/after）。
 - `probe-round10.mjs` — 采集脚本（真实鼠标点击 + CDP `mouseMoved` hover + 键盘 `7`/`Escape`；读 computed style 与 DOM/选区/候选状态）。
-- `__LIVE_R10__`
+- `（2026-12-27 深夜（续十），PR #38 合并 `cae13edf`；其后 `fa485f3d`（硬核第二弹）合入 main 含本次改动 → deploy run `52133983826` 成功 → gh-pages `96a58f1e`；线上 `meta sb-version` / `version.json` = `fa485f3d6ba9`）：① 线上 `probe-round10.mjs`（同 Nx25 流程 + 真实鼠标；`artifacts/quick-two-states/live-after/`）：快捷行静止——`双值`/`多选` 选中 bg `rgb(247, 246, 242)` / fg `rgb(27, 70, 181)`（旧 `237,242,255`）；未选 `自动1` bg `rgb(247, 246, 242)` / fg `rgb(27, 35, 48)`；`重做` bg `rgb(247, 246, 242)`（同底）；hover 选中 `多选`：bg `rgb(247, 246, 242)` / fg `rgb(27, 70, 181)`（与静止一致，只描边 `rgba(27, 35, 48, 0.2)`）；窄屏 390：bg `rgb(255, 255, 255)`、选中 fg `rgb(27, 70, 181)`；删 7 后 r1c1：选区 []、`plain`（旧：选区 ['r1c1']、selected 蓝）；多选批删后选区 []、多选按钮仍 true。② 线上 `--only candhl,quick2,a1hl`：**`candhl` **17 checks / 0 failed**、`quick2` **11 checks / 0 failed**、`a1hl` **8 checks / 0 failed****（36 checks / 0 failed，`artifacts/tool-loop/live-v38-targets-report.json`）。`
 
 ## 测试
 

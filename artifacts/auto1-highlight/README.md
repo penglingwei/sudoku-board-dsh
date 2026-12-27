@@ -40,7 +40,7 @@
 - `auto1-highlight-before-after.png` — 2 列（左=旧 线上 `b2bd3201b95d` / 右=新 本次）× 2 行（A 删候选→自动1 / B 开自动1 整批）+ 状态对照表 + 实现/测试说明。截图 = 棋盘区 780×780 裁剪（2× 缩小）。
 - `before/` — 线上旧构建：`A0-hl7.png` `A2-sel.png` `A3-after-del.png` `B0-sel.png` `B2-after-auto1.png` + `results.json` + `probe.log`；`after/` 同名同流程；`crops/` 对比图裁剪。
 - `probe-auto1hl.mjs` — 采集脚本（真实鼠标 + 键盘 `2`/`N`；读 `hlDigits`/`hlV`/`hlC`/选区/值/反馈）。
-- `__LIVE_A1__`
+- `（同一 PR #38 / 同一线上构建 `fa485f3d6ba9`；含 `fa485f3d`）：线上 `probe-auto1hl.mjs`（`artifacts/auto1-highlight/live-after/`）：A 删候选 2 → 自动1 填 r2c6=3：`hlDigits` = ['7']（旧 3）、hlV = r1c1,r2c5,r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4（9 个 7）；B 选 r3c4 开自动1 填 r3c4=6：`hlDigits` = ['7']（旧 6）、hlV = r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4（9 个 7）；线上 `--only a1hl` 见上（`a1hl` **8 checks / 0 failed**）。`
 
 ## 测试
 

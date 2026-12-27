@@ -221,7 +221,7 @@
 - **结果**：高亮 7 时删掉 7 候选的格自动退出选区（b2 前后：`197,213,239 → 255,255,255`；其它仍含 7 的格继续浅蓝）；多选批删后全部退出选区、`多选` 按钮保持 ON；快捷行：静止与 hover 的选中按钮底色都 = 未选底色 `247,246,242`，文字 `27,70,181`（蓝）vs 未选 `27,35,48`；窄屏 390：5 按钮底 `255,255,255`、仍只差文字色。
 - **测试**：新增工具闭环 `candhl`（17 checks：单格删高亮 7 / 删非高亮 6 保留选区 / 点 7 按钮 / 多选批删 / 清空 / 只删 / 撤销恢复 / 高亮关闭保留选区）与 `quick2`（11 checks：初始 5 按钮同底同深字；选中=同底蓝字；hover 选中/未选均不改底色只加深描边；关掉恢复深字；390 窄屏白底仍两态）。既有回归 `candidate` 20、`multi` 10、`timeline` 10、`qa` 19、`peer` 6 全过。
 - **证据**（`artifacts/quick-two-states/`）：`quick-two-states-before-after.png` 两列（旧=线上 `b2bd3201b95d` / 新=本次）+ 像素/计算样式表；`before/`、`after/` 各 12 张 + `results.json` + `probe.log`；`crops/`；采集脚本 `probe-round10.mjs`（真实鼠标 + hover）；README。
-- **线上验证**：__LIVE_R10__
+- **线上验证**：（2026-12-27 深夜（续十），PR #38 合并 `cae13edf`；其后 `fa485f3d`（硬核第二弹）合入 main 含本次改动 → deploy run `52133983826` 成功 → gh-pages `96a58f1e`；线上 `meta sb-version` / `version.json` = `fa485f3d6ba9`）：① 线上 `probe-round10.mjs`（同 Nx25 流程 + 真实鼠标；`artifacts/quick-two-states/live-after/`）：快捷行静止——`双值`/`多选` 选中 bg `rgb(247, 246, 242)` / fg `rgb(27, 70, 181)`（旧 `237,242,255`）；未选 `自动1` bg `rgb(247, 246, 242)` / fg `rgb(27, 35, 48)`；`重做` bg `rgb(247, 246, 242)`（同底）；hover 选中 `多选`：bg `rgb(247, 246, 242)` / fg `rgb(27, 70, 181)`（与静止一致，只描边 `rgba(27, 35, 48, 0.2)`）；窄屏 390：bg `rgb(255, 255, 255)`、选中 fg `rgb(27, 70, 181)`；删 7 后 r1c1：选区 []、`plain`（旧：选区 ['r1c1']、selected 蓝）；多选批删后选区 []、多选按钮仍 true。② 线上 `--only candhl,quick2,a1hl`：**`candhl` **17 checks / 0 failed**、`quick2` **11 checks / 0 failed**、`a1hl` **8 checks / 0 failed****（36 checks / 0 failed，`artifacts/tool-loop/live-v38-targets-report.json`）。
 
 ### 续十·补充：自动1 填入不切换高亮数字（2026-12-27 深夜，23:42 UTC 用户反馈：删候选引发的自动填一 / 开自动1 整批填入都不切换高亮）
 
@@ -232,7 +232,7 @@
 - **改**（`src/87-board-card.js`）：`noteAutoSingleHighlightSkip(plan)` 在自动1 填入当前选区最后一格时记录 `{sig: cell:digit, editor: plan.editor}` 到 `autoHlSkipRef`（自动1 effect 级联 + `handleAutoSingleToggle` N 开启两条路径）；选区高亮 effect 在 sig 变化时先消费 skip（`skip.sig===sig && skip.editor===editor` 同一次自动1 输出）→ 记下 sig 但**不调用 `setHighlightDigit`**；「选中格从已填变空」丢焦点条件收紧为 `prevDigit === 当前高亮数字` → 撤销自动1 后高亮仍 7（不再清 0）；显式填数（`runAction fill`）/点已填格（`selectCell`）/高亮按钮/清除照常切。
 - **测试**：新增闭环 `a1hl`（8 checks）：A 删候选 2 → r2c6 自动填 3 + 高亮仍 7 + 合并节点含 `自动1` + 撤销候选恢复且高亮仍 7、选区保留；B 选 r3c4 开自动1 → 填 6 + 高亮仍 7 + 撤销后仍 7；C 显式填 5 → 高亮 5、点已填 7 → 高亮 7。`auto1` 11/11 仍过。
 - **证据**（`artifacts/auto1-highlight/`）：`auto1-highlight-before-after.png`（2 列 Before 线上 `b2bd3201b95d` / After 本次 × 2 行 A/B + 状态对照表）；`before/`、`after/` 各 5 张 + `results.json` + `probe.log`；`crops/`；`probe-auto1hl.mjs`；README。
-- **线上验证**：__LIVE_A1__
+- **线上验证**：（同一 PR #38 / 同一线上构建 `fa485f3d6ba9`；含 `fa485f3d`）：线上 `probe-auto1hl.mjs`（`artifacts/auto1-highlight/live-after/`）：A 删候选 2 → 自动1 填 r2c6=3：`hlDigits` = ['7']（旧 3）、hlV = r1c1,r2c5,r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4（9 个 7）；B 选 r3c4 开自动1 填 r3c4=6：`hlDigits` = ['7']（旧 6）、hlV = r3c8,r4c6,r5c2,r6c9,r7c7,r8c3,r9c4（9 个 7）；线上 `--only a1hl` 见上（`a1hl` **8 checks / 0 failed**）。
 
 ## （历史，已由续九修正）双值格「三种状态 → 两种状态」：候选格不再铺高亮浅蓝底（2026-12-27 晚（续八））
 
