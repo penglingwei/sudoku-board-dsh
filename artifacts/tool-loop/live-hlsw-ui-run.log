@@ -1,0 +1,24 @@
+[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴 — 95 checks, 0 failed (70507ms)
+
+PASS: 1/1 loops, 95 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-27T02:40:02.072Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消、空白边距取消、候选点击不误切、多选/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 70507,
+      "checks": 95,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 95,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-27T02:41:16.249Z",
+  "ok": true
+}
+EXIT:0
