@@ -777,10 +777,11 @@
       //     the original symmetric arc; a small symmetric bow wins whenever one exists;
       //  2) skewed arcs (ctrl += tangent*T) at each tier — lets the bow peak off-centre and
       //     thread a corridor between packed candidates (or swing round the cluster);
-      //  3) score = bulge (max distance from the chord) + 22*tier + 2*(T?1:0), so the
-      //     shallowest bow at the best clearance wins; nothing is accepted that comes within
-      //     a tier's clearance of an unrelated candidate centre.
-      // Only when every tier & skew fails does the caller fall back to the base straight path.
+      //  3) score = bulge (max distance from the chord) + 5*tier + 2*(T?1:0): 弧高优先——
+      //     「够用就好」的最小弯曲（2026-12-28 14:17 user: 「竖向的链太弯曲了，稍微弯曲
+      //     一点，优化一些自适应算法吧」）：同一弧高附近才偏好更大安全距离；窄缝能过就
+      //     不再绕大弯（如 r1c2:6→r4c2:6 从 34px 大弧降到 tier2 的 18px；r1c1:9→r4c1:9
+      //     从 32 → 18）；全档都过不去才退回原路径。
       const linkFindArc = (a, b, nx, ny, obstacles, startD) => {
         const midX = (a.x + b.x) / 2
         const midY = (a.y + b.y) / 2
@@ -806,7 +807,7 @@
         }
         const accept = (r) => {
           if (!r) return
-          const score = r.dev + r.tier * 22 + (r.T ? 2 : 0)
+          const score = r.dev + r.tier * 5 + (r.T ? 2 : 0)
           if (score < bestScore) { bestScore = score; best = r }
         }
         // 1) perpendicular bisector arcs across all tiers
@@ -819,7 +820,7 @@
           }
         }
         // 2) skewed arcs when the symmetric bow is not already small and clean at a good tier
-        if (!best || bestScore > 42) {
+        if (!best || bestScore > 30) {
           const SKEW_T = [24, 48, 72, 96, 120, 144, 168]
           for (let tier = 0; tier < 4; tier += 1) {
             let skewBest = null
@@ -881,21 +882,29 @@
         const linkKey = fromId + '-' + toId
         const excluded = new Set(allCells.map(({ cell, digit }) => cell + ':' + String(digit)))
         const obstacles = linkObstacles.filter((o) => !excluded.has(o.id))
-        // Auto shape: same-cell links (candidates of one 3×3 mini-grid, often only ~20px
-        // apart) are drawn as an ARC bowing away from the cell centre; very short cross-cell
-        // links (< 48px) also arc; normal cross-cell links stay straight; grouped links use
-        // a straight chord (or routed arc when an unrelated candidate blocks it). The arc's
-        // bulge grows with distance (clamped 16..24).
+        // Shape (续十六, 2026-12-28 14:17/14:22 user: 「竖向的链太弯曲了，稍微弯曲一点，优化一些
+        // 自适应算法吧」+「横着的链怎么又没有弧度了呢？横着和竖着的链都要有一点弧度」):
+        // EVERY link is drawn as a gentle arc now — horizontal, vertical and grouped alike.
+        //  - same-cell / short cross-cell (<48px): outward arc (bulge 16..24) away from the
+        //    cell centre, unchanged;
+        //  - other cross-cell / grouped links: default gentle bow = clamp(6..10px, 5.5% of
+        //    length), on the roomier side first, switching to the other side if the first
+        //    bow touches an unrelated candidate; if neither gentle default is clean, the
+        //    adaptive router (skewed arcs + clearance tiers, smallest bulge first) routes
+        //    around the obstacle while staying as straight as possible (never crossing a
+        //    digit). Straight L is only an extreme last resort when the router fails.
         const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
         const sameCell = !fromGroup && !toGroup && cellA === cellB
-        const useArc = sameCell || (!fromGroup && !toGroup && len < 48)
+        const shortLink = sameCell || (!fromGroup && !toGroup && len < 48)
         const mx = (a.x + b.x) / 2
         const my = (a.y + b.y) / 2
         let baseNx = -(b.y - a.y) / len
         let baseNy = (b.x - a.x) / len
         let ctrlX = mx
         let ctrlY = my
-        if (useArc) {
+        let avoid = false
+        let isArc = true
+        if (shortLink) {
           const posA = cellXY(cellA)
           const posB = cellXY(cellB)
           const refX = sameCell ? x0 + (posA.c + 0.5) * CELL : x0 + (posA.c + posB.c + 1) * CELL / 2
@@ -904,19 +913,39 @@
           const bulge = Math.max(16, Math.min(24, len * 0.9))
           ctrlX = mx + baseNx * bulge
           ctrlY = my + baseNy * bulge
-        }
-        let avoid = false
-        if (useArc) {
           const basePts = linkArcPoints(a, b, ctrlX, ctrlY)
           if (obstacles.length > 0 && linkArcHits(basePts, obstacles)) {
             const route = linkFindArc(a, b, baseNx, baseNy, obstacles, 4)
             if (route) { ctrlX = route.ctrlX; ctrlY = route.ctrlY; avoid = true }
           }
-        } else if (obstacles.length > 0 && linkArcHits([a, b], obstacles)) {
-          const route = linkFindArc(a, b, baseNx, baseNy, obstacles, 4)
-          if (route) { ctrlX = route.ctrlX; ctrlY = route.ctrlY; avoid = true }
+        } else {
+          const bow = Math.max(6, Math.min(10, len * 0.055))
+          const sideOrder = linkSideOrder(a, b, baseNx, baseNy)
+          let chosen = null
+          for (const side of sideOrder) {
+            const cx = mx + baseNx * side * 2 * bow
+            const cy = my + baseNy * side * 2 * bow
+            const pts = linkArcPoints(a, b, cx, cy)
+            if (!linkArcInside(pts)) continue
+            if (obstacles.length === 0 || !linkArcHits(pts, obstacles)) { chosen = { cx, cy }; break }
+          }
+          if (chosen) {
+            ctrlX = chosen.cx
+            ctrlY = chosen.cy
+          } else {
+            const route = linkFindArc(a, b, baseNx, baseNy, obstacles, 6)
+            if (route) { ctrlX = route.ctrlX; ctrlY = route.ctrlY; avoid = true }
+            else if (obstacles.length > 0 && linkArcHits([a, b], obstacles)) {
+              // last resort when the router fails on a blocked chord: keep the gentle bow
+              const side = sideOrder[0]
+              ctrlX = mx + baseNx * side * 2 * bow
+              ctrlY = my + baseNy * side * 2 * bow
+              avoid = true
+            } else {
+              isArc = false
+            }
+          }
         }
-        const isArc = useArc || avoid
         const d = isArc
           ? 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'Q' + ctrlX.toFixed(2) + ' ' + ctrlY.toFixed(2) + ' ' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)
           : 'M' + a.x.toFixed(2) + ' ' + a.y.toFixed(2) + 'L' + b.x.toFixed(2) + ' ' + b.y.toFixed(2)

@@ -1,0 +1,252 @@
+{
+  "startedAt": "2026-12-28T06:33:24.438Z",
+  "base": "http://127.0.0.1:51140/",
+  "loops": [
+    {
+      "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
+      "ok": true,
+      "ms": 8978,
+      "checks": 28,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 11406,
+      "checks": 20,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candhl 删高亮候选后蓝底退场：单格/多选/清空/只删删掉高亮数字候选→该格自动取消选中（无蓝底）；删非高亮数字或高亮关闭时选区保留；撤销恢复候选与高亮底",
+      "ok": true,
+      "ms": 17734,
+      "checks": 21,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
+      "ok": true,
+      "ms": 9587,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候选/开自动1 引发的自动填入不把高亮跳成填入的数字；撤销后仍保留原高亮；显式填数/点已填格仍照常切换",
+      "ok": true,
+      "ms": 11292,
+      "checks": 8,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
+      "ok": true,
+      "ms": 5901,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
+      "ok": true,
+      "ms": 4656,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
+      "ok": true,
+      "ms": 9491,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字）",
+      "ok": true,
+      "ms": 10604,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作",
+      "ok": true,
+      "ms": 8935,
+      "checks": 4,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
+      "ok": true,
+      "ms": 5908,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
+      "ok": true,
+      "ms": 7349,
+      "checks": 11,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
+      "ok": true,
+      "ms": 9662,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
+      "ok": true,
+      "ms": 13188,
+      "checks": 8,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
+      "ok": true,
+      "ms": 4912,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点",
+      "ok": true,
+      "ms": 10559,
+      "checks": 12,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步",
+      "ok": true,
+      "ms": 5525,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
+      "ok": true,
+      "ms": 10312,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）",
+      "ok": true,
+      "ms": 15354,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
+      "ok": true,
+      "ms": 6478,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
+      "ok": true,
+      "ms": 5604,
+      "checks": 5,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
+      "ok": true,
+      "ms": 8360,
+      "checks": 10,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新加载态+内联启动页+已更新确认条+?v= 重新加载/版本文件异常不崩",
+      "ok": true,
+      "ms": 13503,
+      "checks": 18,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
+      "ok": true,
+      "ms": 20764,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
+      "ok": true,
+      "ms": 6379,
+      "checks": 8,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色取消高亮+清选区；双色保持高亮+选中该格）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 64201,
+      "checks": 115,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局",
+      "ok": true,
+      "ms": 10474,
+      "checks": 14,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点",
+      "ok": true,
+      "ms": 31545,
+      "checks": 65,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留",
+      "ok": true,
+      "ms": 3944,
+      "checks": 6,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接",
+      "ok": true,
+      "ms": 34202,
+      "checks": 30,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 30,
+  "failed": 0,
+  "checks": 516,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T06:39:52.846Z",
+  "ok": true
+}

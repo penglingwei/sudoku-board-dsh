@@ -52,7 +52,7 @@ const srcDir = join(HERE, 'src')
 const entry = join(srcDir, 'app.js')
 const clientPath = resolve(HERE, '..', 'dsh', 'plugins', 'sudoku-board', 'client.js')
 
-for (const f of [entry, clientPath, join(HERE, 'index.html'), join(HERE, 'styles.css'), join(HERE, 'site.webmanifest'), join(HERE, 'icons', 'apple-touch-icon-180-v8.png'), join(HERE, 'icons', 'apple-touch-icon-167-v8.png'), join(HERE, 'icons', 'apple-touch-icon-152-v8.png'), join(HERE, 'icons', 'apple-touch-icon-120-v8.png'), join(HERE, 'icons', 'icon-192.png'), join(HERE, 'icons', 'icon-512.png'), join(HERE, 'icons', 'icon-maskable-512.png'), join(HERE, 'icons', 'favicon.svg'), join(HERE, 'icons', 'favicon-32.png'), join(HERE, 'icons', 'favicon-16.png')]) {
+for (const f of [entry, clientPath, join(HERE, 'index.html'), join(HERE, 'styles.css'), join(HERE, 'changelog.html'), join(HERE, 'site.webmanifest'), join(HERE, 'icons', 'apple-touch-icon-180-v8.png'), join(HERE, 'icons', 'apple-touch-icon-167-v8.png'), join(HERE, 'icons', 'apple-touch-icon-152-v8.png'), join(HERE, 'icons', 'apple-touch-icon-120-v8.png'), join(HERE, 'icons', 'icon-192.png'), join(HERE, 'icons', 'icon-512.png'), join(HERE, 'icons', 'icon-maskable-512.png'), join(HERE, 'icons', 'favicon.svg'), join(HERE, 'icons', 'favicon-32.png'), join(HERE, 'icons', 'favicon-16.png')]) {
   readFileSync(f) // fail early with a clear ENOENT
 }
 rmSync(outDir, { recursive: true, force: true })
@@ -68,6 +68,8 @@ if (!indexHtml.includes('<meta name="sb-version" content="' + BUILD_VERSION + '"
 }
 writeFileSync(join(outDir, 'index.html'), indexHtml)
 copyFileSync(join(HERE, 'styles.css'), join(outDir, 'styles.css'))
+// 更新日志 page (2026-12-28 晚 · 续十六): static, same-origin, linked from the top bar / hint / help modal
+copyFileSync(join(HERE, 'changelog.html'), join(outDir, 'changelog.html'))
 // version.json = the version currently published on GitHub Pages (polled by open pages).
 writeFileSync(join(outDir, 'version.json'), JSON.stringify({ app: 'sudoku-board-web', version: BUILD_VERSION, builtAt: new Date().toISOString() }, null, 2) + '\n')
 copyFileSync(join(HERE, 'site.webmanifest'), join(outDir, 'site.webmanifest'))
