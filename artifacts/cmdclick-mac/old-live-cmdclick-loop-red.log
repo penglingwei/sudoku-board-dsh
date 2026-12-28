@@ -1,0 +1,34 @@
+[FAIL] cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点 — 12 checks, 5 failed (11405ms)
+       ✗ Cmd 早于鼠标左键松开（press meta=4 / release meta=0）：3 格全部入选（旧版只剩最后一格）、多选 OFF、无高亮 — {"sel":["r1c3"],"multi":false}
+       ✗ Cmd 抖动（r1c1 后点 r1c2 时提前松 Cmd）：选区 [r1c1,r1c2]（旧版 r1c1 被替换丢选） — {"sel":["r1c2"]}
+       ✗ 高亮 4 时 Cmd+click 已填 8（提前松 Cmd）：加选 r2c3、高亮仍 4（不切 8、不清选区） — {"sel":["r2c3"],"hl":"8"}
+       ✗ Cmd+click 已选格取消选中（提前松 Cmd）：选区清空 — {"sel":["r1c1"]}
+       ✗ 跨格 Cmd+click 后紧跟普通点 r1c3：普通点生效、选区 [r1c3]（旧版被残留保护吞掉仍停在 r1c1） — {"sel":["r1c1"]}
+
+FAIL: 0/1 loops, 12 checks, 5 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T05:26:07.939Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点",
+      "ok": false,
+      "ms": 11405,
+      "checks": 12,
+      "failed": 5,
+      "errors": [
+        "Cmd 早于鼠标左键松开（press meta=4 / release meta=0）：3 格全部入选（旧版只剩最后一格）、多选 OFF、无高亮 — {\"sel\":[\"r1c3\"],\"multi\":false}",
+        "Cmd 抖动（r1c1 后点 r1c2 时提前松 Cmd）：选区 [r1c1,r1c2]（旧版 r1c1 被替换丢选） — {\"sel\":[\"r1c2\"]}",
+        "高亮 4 时 Cmd+click 已填 8（提前松 Cmd）：加选 r2c3、高亮仍 4（不切 8、不清选区） — {\"sel\":[\"r2c3\"],\"hl\":\"8\"}",
+        "Cmd+click 已选格取消选中（提前松 Cmd）：选区清空 — {\"sel\":[\"r1c1\"]}",
+        "跨格 Cmd+click 后紧跟普通点 r1c3：普通点生效、选区 [r1c3]（旧版被残留保护吞掉仍停在 r1c1） — {\"sel\":[\"r1c1\"]}"
+      ]
+    }
+  ],
+  "passed": 0,
+  "failed": 1,
+  "checks": 12,
+  "failedChecks": 5,
+  "finishedAt": "2026-12-28T05:26:22.267Z",
+  "ok": false
+}

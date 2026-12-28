@@ -1,0 +1,23 @@
+[PASS] cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点 — 12 checks, 0 failed (11267ms)
+
+PASS: 1/1 loops, 12 checks, 0 failed → http://127.0.0.1:8802/
+{
+  "startedAt": "2026-12-28T05:25:42.155Z",
+  "base": "http://127.0.0.1:8802/",
+  "loops": [
+    {
+      "name": "cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点",
+      "ok": true,
+      "ms": 11267,
+      "checks": 12,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 12,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T05:25:56.180Z",
+  "ok": true
+}

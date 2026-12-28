@@ -1105,6 +1105,15 @@
           suppressClickTimerRef.current = setTimeout(() => { suppressCellClickRef.current = false; suppressClickTimerRef.current = null }, ms || 420)
         } catch { /* ignore */ }
       }
+      // 续十三 (2026-12-28 下午, user: Mac「command + 鼠标左键，触发一次性多选，但是经常会选不上」):
+      // a modifier click whose press/release crossed a cell border gets NO cell-targeted native
+      // click, so its trailing-click guard stays armed for up to 480ms and swallows the NEXT
+      // plain cell click (the cell looks "选不上"). A fresh plain mouse gesture must clear the
+      // stale guard first: the guard may only ever drop the click belonging to its own pointerup.
+      const clearTrailingClickSuppress = () => {
+        suppressCellClickRef.current = false
+        if (suppressClickTimerRef.current) { clearTimeout(suppressClickTimerRef.current); suppressClickTimerRef.current = null }
+      }
       const ignoreClicksFor = (ms) => { ignoreClickUntilRef.current = Date.now() + (ms || 520) }
       const cancelActiveGesture = () => {
         const g = gestureRef.current
@@ -1130,6 +1139,16 @@
         if (!event || (typeof event.button === 'number' && event.button !== 0)) return
         if (alsBuildActive) { suppressCellClickRef.current = false; return }
         const ptype = event.pointerType === 'pen' ? 'pen' : (event.pointerType === 'touch' ? 'touch' : 'mouse')
+        // 续十三: modifier intent is judged by the state at POINTERDOWN (when the gesture
+        // began), never by pointerup alone. On macOS the Cmd key is often released a few ms
+        // BEFORE the mouse button; reading metaKey off pointerup downgraded that Cmd+click to a
+        // plain click — the previous selection was replaced / a filled cell switched 高亮 and
+        // wiped the selection / toggling a selected cell off failed (user 13:13 「mac 的
+        // command + 鼠标左键，触发一次性多选，但是经常会选不上」). Pointerup modifiers are ORed
+        // in too (Cmd pressed mid-hold still counts); a Cmd that only arrives with the native
+        // click is handled by the native click path (pure modifier inside selectCell).
+        const modsDown = { ctrlKey: Boolean(event.ctrlKey), metaKey: Boolean(event.metaKey), shiftKey: Boolean(event.shiftKey) }
+        const hasModifier = (m) => Boolean(m && (m.ctrlKey || m.metaKey || m.shiftKey))
         const pid = event.pointerId
         const sx = Number(event.clientX) || 0
         const sy = Number(event.clientY) || 0
@@ -1177,10 +1196,17 @@
         // filled-cell 高亮 switch) — no pointer capture, no tap-slop dead zone, no long-press
         // paint, so hand jitter of a few px never swallows a click.
         if (decision === 'tap' && ptype === 'mouse') {
-          if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return
+          if (!hasModifier(modsDown)) {
+            // Plain mouse click: drop any trailing-click guard left over from a previous
+            // modifier click whose native click landed elsewhere (cross-cell press/release),
+            // otherwise this deliberate click would be swallowed and the cell "选不上".
+            clearTrailingClickSuppress()
+            return
+          }
           // Modifier clicks (Ctrl/Cmd/Shift) are pure selection gestures. macOS turns
-          // Ctrl+click into a contextmenu instead of a click, so handle these on pointerup
-          // ourselves (and suppress the native click / context menu to avoid applying twice).
+          // Ctrl+click into a contextmenu instead of a click, and Cmd+click fires a native
+          // click after pointerup; handle these on pointerup ourselves (using the pointerdown
+          // modifier intent) and suppress the native click / context menu to avoid applying twice.
           const onCtx = (ev) => { if (ev.button === 0) { try { ev.preventDefault() } catch { /* ignore */ } } }
           const cleanupMod = () => {
             window.removeEventListener('pointerup', onUp, true)
@@ -1191,7 +1217,11 @@
             if (pid !== undefined && ev.pointerId !== undefined && ev.pointerId !== pid) return
             cleanupMod()
             suppressCellClickRef.current = false
-            selectCell(cell, { ctrlKey: Boolean(ev.ctrlKey), metaKey: Boolean(ev.metaKey), shiftKey: Boolean(ev.shiftKey) })
+            selectCell(cell, {
+              ctrlKey: modsDown.ctrlKey || Boolean(ev.ctrlKey),
+              metaKey: modsDown.metaKey || Boolean(ev.metaKey),
+              shiftKey: modsDown.shiftKey || Boolean(ev.shiftKey),
+            })
             suppressTrailingClick(480)
           }
           const onCancel = (ev) => { if (pid === undefined || ev.pointerId === undefined || ev.pointerId === pid) cleanupMod() }
