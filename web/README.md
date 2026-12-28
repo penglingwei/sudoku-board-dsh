@@ -680,7 +680,7 @@ python3 -m http.server 8877 -d web/dist   # 本地预览 http://127.0.0.1:8877/
 - **链/候选色点空白 = 选中该格 + 高亮保持（`87-board-card.js`）**：删掉原「`glyphTool && 高亮激活` → 点空取消高亮+清选区」分支（12-27 白天 PR #28「高亮切换交互修复」引入；双色续六/续十四已改成选中该格+高亮保持，链/候选色遗留未同步）与棋盘空白边距的取消分支；现在三个字符工具统一：**点格子空白 = 正常选中该格（蓝），高亮 sticky 不取消；点棋盘空白边距保持高亮+选区；点已填格照旧切/关高亮；只有点候选数字才做工具动作**；反馈文案「已高亮数字 N（再点该格取消；可点候选数字，点空不取消高亮）」/「链：点候选数字连链…点格子空白只是选中该格、不清高亮」。
 - **测试**：`candhl` 重写（21 checks：单格/点按钮/多选/清空/只删/自动1 侧效应删高亮候选 → 选区保留、高亮底退场；撤销恢复候选 + 高亮底面 + 选区仍在）；新增 `quickkeys`（19 checks：5 按钮角标/aria/文字、提示行、Z/X/Y/C/V/B、旧 N/B 失效）；`two` 10→**13**（进入双色即见选中蓝、点未设起点的颜色对立即蓝、选中 vs 显示中不混）；`hlsw` 115 改写（链/候选色点空=选中该格+高亮保持、棋盘边距保持）；`toolkeys` 7；全量 **31/31 loops，538 checks，0 failed**；`ui-check --classic` 83/83（多选/重做按钮文字断言接受 `多选V`/`重做B` 角标）；plugin / web `npm test` 全过。
 - **证据**（`artifacts/r17-shortcuts/`）：`before-after.png`（Before 线上 `b7f45479` / After 本次 R17；信息行 5 按钮角标 Before 撤销Z/双值B/自动1N/多选/重做 → After 撤销Z/双值X/自动1C/多选V/重做B；删高亮候选选区变化对比；快捷键按键结果表）；`pair-blank-before-after.png`（双色颜色对：点未设起点的深松绿旧=白/悬停灰无蓝 → 新=浅蓝底+蓝字；显示中未选中=白底+蓝边+蓝字；链/候选色点候选框空白：旧=高亮清 0+选区空 → 新=选中 r2c1+高亮仍 22 节点）；原始 JSON `pair-blank/before|after/results.json`、`before|after/results.json`；探针 `probe-r17.mjs`、`probe-r17b.mjs`。
-- **线上验证**：__LIVE_R17__
+- **线上验证**：PR #45 合并 `eb486dc5eadaa228da6a2fefceef46a8467db6be`；deploy run `52271581836` 成功；线上 `version.json` = `eb486dc5eadaa228da6a2fefceef46a8467db6be`（2026-12-28 18:08 UTC+8 左右上线）。线上 `--only quickkeys,candhl,toolkeys,two,hlsw`：**175 checks / 0 failed**（candhl 21、two 13、toolkeys 7、quickkeys 19、hlsw 115，`artifacts/tool-loop/live-r17-loops.json`）；线上 `probe-r17` / `probe-r17b` 复测见 `artifacts/r17-shortcuts/live-after/`、`pair-blank/live-after/`。
 
 ## 已知边界
 

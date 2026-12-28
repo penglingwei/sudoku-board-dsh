@@ -56,7 +56,8 @@ node probe-r17.mjs  http://127.0.0.1:8802/ after-dir after
 node probe-r17b.mjs http://127.0.0.1:8802/ after-dir after
 ```
 
-## 线上验证（合并后回填）
+## 线上验证（已回填）
 
-- 合并 PR 后由 GitHub Actions `deploy-web.yml` 部署 GitHub Pages；`version.json` = 合并 sha。
-- 线上 `--only quickkeys,candhl,toolkeys,two,hlsw` 复测结果见 `artifacts/tool-loop/live-r17-loops.json`；线上 `probe-r17.mjs` / `probe-r17b.mjs` 的 After 复测见 `live-after/`、`pair-blank/live-after/`。
+- PR #45 合并 `eb486dc5eadaa228da6a2fefceef46a8467db6be`；deploy run `52271581836` 成功；线上 `version.json` = `eb486dc5eadaa228da6a2fefceef46a8467db6be`（2026-12-28 18:08 UTC+8 左右上线）。线上 `--only quickkeys,candhl,toolkeys,two,hlsw`：**175 checks / 0 failed**（candhl 21、two 13、toolkeys 7、quickkeys 19、hlsw 115，`artifacts/tool-loop/live-r17-loops.json`）；线上 `probe-r17` / `probe-r17b` 复测见 `artifacts/r17-shortcuts/live-after/`、`pair-blank/live-after/`。
+
+**线上复测读数**：`artifacts/tool-loop/live-r17-loops.json`（`175 checks / 0 failed`）；`live-after/results.json`（After 线上版：按钮 `撤销Z/双值X/自动1C/多选V/重做B`、删高亮候选后 `selection:['r1c1']`、按键 X=双值/Y=XY/C=自动1/V=多选/B=重做）、`pair-blank/live-after/results.json`（线上：选中 pair `bg=rgb(237,242,255)`/`fg=rgb(27,70,181)`；链/候选色空白点后选中 `r2c1`、高亮仍 22 节点）。

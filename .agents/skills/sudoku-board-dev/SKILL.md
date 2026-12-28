@@ -669,4 +669,4 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **链/候选色点空白 = 选中该格 + 高亮保持**（`87-board-card.js`）：删掉「`glyphTool && 高亮激活` → 点空取消高亮+清选区」分支（12-27 PR #28 引入；双色续六/续十四已改、链/候选色遗留）与棋盘空白边距取消分支；三字符工具统一：**点格子空白=正常选中该格（蓝）、高亮 sticky；点棋盘边距保持高亮+选区；点已填格照旧切/关高亮；只有点候选数字才做工具动作**；`hlsw` 115 改写（链/候选色点空=选中+保高亮、边距保持）。
 - **根因交代（17:39 用户问）**：链点空白清高亮是 12-27 白天 PR #28「高亮切换交互修复」把「点空=取消高亮+清选区」统一套到链/双色/候选色（源于 01:37 用户“点空想切换高亮”）；双色两次修正后链/候选色未同步，本次统一。
 - **证据**：`artifacts/r17-shortcuts/`（`before-after.png`：Before 线上 `b7f45479` / After R17——信息行 5 按钮角标、删高亮候选选区对比、快捷键按键表；`probe-r17.mjs`、`info-before/after.json`、`delete-before/after.json`、`keys-after.json`）。
-- **线上验证**：__LIVE_R17__
+- **线上验证**：PR #45 合并 `eb486dc5eadaa228da6a2fefceef46a8467db6be`；deploy run `52271581836` 成功；线上 `version.json` = `eb486dc5eadaa228da6a2fefceef46a8467db6be`（2026-12-28 18:08 UTC+8 左右上线）。线上 `--only quickkeys,candhl,toolkeys,two,hlsw`：**175 checks / 0 failed**（candhl 21、two 13、toolkeys 7、quickkeys 19、hlsw 115，`artifacts/tool-loop/live-r17-loops.json`）；线上 `probe-r17` / `probe-r17b` 复测见 `artifacts/r17-shortcuts/live-after/`、`pair-blank/live-after/`。

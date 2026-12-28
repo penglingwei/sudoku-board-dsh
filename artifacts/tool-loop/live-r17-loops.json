@@ -1,0 +1,59 @@
+[PASS] candhl 删候选不取消选中（续十七）：单格/多选/清空/只删/自动1 侧效应删掉高亮候选后选区保留（不 unfocus、工具条不收）；高亮底只在未选中的同数字候选格；撤销恢复候选与高亮底、选区仍在 — 21 checks, 0 failed (18712ms)
+[PASS] two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新 — 13 checks, 0 failed (13064ms)
+[PASS] toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步 — 7 checks, 0 failed (5858ms)
+[PASS] quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七） — 19 checks, 0 failed (12163ms)
+[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色/双色都=选中该格+高亮保持，续十七统一）、棋盘空白边距保持（三字符工具）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴 — 115 checks, 0 failed (80931ms)
+
+PASS: 5/5 loops, 175 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T10:09:08.795Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "candhl 删候选不取消选中（续十七）：单格/多选/清空/只删/自动1 侧效应删掉高亮候选后选区保留（不 unfocus、工具条不收）；高亮底只在未选中的同数字候选格；撤销恢复候选与高亮底、选区仍在",
+      "ok": true,
+      "ms": 18712,
+      "checks": 21,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
+      "ok": true,
+      "ms": 13064,
+      "checks": 13,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步",
+      "ok": true,
+      "ms": 5858,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+      "ok": true,
+      "ms": 12163,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色/双色都=选中该格+高亮保持，续十七统一）、棋盘空白边距保持（三字符工具）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 80931,
+      "checks": 115,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 5,
+  "failed": 0,
+  "checks": 175,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T10:11:22.558Z",
+  "ok": true
+}

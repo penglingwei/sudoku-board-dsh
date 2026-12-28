@@ -116,7 +116,7 @@
       <li><b>这个链 bug 是怎么引入的</b>：12-27 白天「高亮切换交互修复」那一轮，把你在 01:37 说的「在链/双色这些工具下点空没有候选数的区域，其实是想切换高亮」统一做成了「点空 = 取消高亮 + 清选区」，并写进了 <code>hlsw</code> 断言；后来双色按你的反馈先后两次改成「选中该格 + 高亮保持」（续六、续十四），但链/候选色没跟着改，就一直留着「取消高亮」。本次把三个字符工具统一。</li>
       <li><b>验证</b>：全量闭环 <b>31 loops / 538 断言 / 0 失败</b>（新增 <code>quickkeys</code> 19 断言；<code>candhl</code> 21 断言改写为「删候选不取消选中」；<code>two</code> 10→13 断言：选中蓝/显示中不混；<code>hlsw</code> 115 断言改写：链/候选色点空=选中该格+高亮保持）；<code>ui-check --classic</code> 83/83；插件/网页单测全过。</li>
     </ul>
-    <div class="meta"><span>验证：<b>全量 31 loops / 538 checks / 0 failed</b>（quickkeys 19；candhl 21 重写；two 10→13；hlsw 115 改写）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r17-shortcuts/before-after.png</code> · <code>pair-blank-before-after.png</code></span><span>线上复测：__LIVE_R17_CHIP__</span></div>
+    <div class="meta"><span>验证：<b>全量 31 loops / 538 checks / 0 failed</b>（quickkeys 19；candhl 21 重写；two 10→13；hlsw 115 改写）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r17-shortcuts/before-after.png</code> · <code>pair-blank-before-after.png</code></span><span>线上复测：线上 `eb486dc5eadaa228da6a2fefceef46a8467db6be` · PR #45 · run `52271581836`</span></div>
   </article>
 
   <h2 id="r16"><span class="bar"></span>2026-12-28 晚 · 续十六</h2>
