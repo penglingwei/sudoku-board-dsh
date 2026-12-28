@@ -502,4 +502,53 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.ok(picked.patternCells.length >= 7)
 }
 
-console.log('web logic-tools: 9 groups / 18 aggregated tools / 32 techniques covered / 4 family keys (数对·数链·翼·鱼) / endpoint-only chains / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere OK')
+
+// 续二十 (2026-12-28 20:29 user): 工具 = 先选候选数，再判断所选候选组合能不能用 鱼/翼/链/数对
+// (strict candidate-selection mode; no whole-board running, no "elsewhere" hints, no pattern circles)
+{
+  const strict = (st, tool, keys) => runLogicTool(st, tool, { strictSelection: true, selectedCandidates: keys, includeInert: true })
+  const st25 = fullState('Nx25'), st34 = fullState('Nx34'), st36 = fullState('Nx36')
+  // no selection → need-selection; nothing found / nothing applied
+  for (const tool of ['subsets', 'chains', 'wings', 'fish']) {
+    const r = strict(st25, tool, [])
+    assert.equal(r.status, 'need-selection', tool + ' with no selection → need-selection')
+    assert.equal(r.matched, false)
+    assert.equal(r.strictSelection, true)
+    assert.deepEqual(r.eliminations, [])
+    assert.deepEqual(r.placements, [])
+    assert.deepEqual(r.patternCells, [])
+  }
+  // 数对: naked pair cells + digits in set → hit; hidden pair digits → hit; wrong digits / partial → miss
+  let r = strict(st25, 'subsets', ['r6c6:5', 'r8c6:6'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['显性数对']); assert.equal(r.eliminations.length, 8); assert.ok(r.eliminations.some((e) => e.cell === 'r1c6' && e.digit === 5))
+  r = strict(st25, 'subsets', ['r3c1:4', 'r3c2:9'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['隐性数对']); assert.equal(r.eliminations.length, 4)
+  r = strict(st25, 'subsets', ['r3c1:6', 'r3c2:2'])
+  assert.equal(r.status, 'miss'); assert.equal(r.matched, false); assert.deepEqual(r.foundElsewhere, []); assert.ok(/数对/.test(r.reason))
+  assert.equal(strict(st25, 'subsets', ['r6c6:5']).status, 'miss', 'single selected candidate is not a pair')
+  // 数链: endpoints (start+end same digit) are enough; 1 endpoint / wrong digit / unrelated extra → miss
+  r = strict(st25, 'chains', ['r3c1:9', 'r6c3:9'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链', '摩天楼']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
+  r = strict(st25, 'chains', ['r6c6:5', 'r8c6:5'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.equal(r.eliminations.length, 4)
+  for (const keys of [['r3c1:9'], ['r3c1:4', 'r6c3:9'], ['r3c1:9', 'r6c3:9', 'r1c1:4'], ['r6c6:5', 'r8c6:6']]) {
+    r = strict(st25, 'chains', keys)
+    assert.equal(r.status, 'miss', 'chains ' + keys.join('+') + ' should miss')
+    assert.equal(r.matched, false); assert.deepEqual(r.foundElsewhere, [])
+  }
+  // 翼: two wing endpoints → hit; must lie on the wing; 1 cell / unrelated cell → miss
+  r = strict(st34, 'wings', ['r2c5:9', 'r3c4:8'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY-Wing']); assert.deepEqual(sortedKeys(r.eliminations), ['r3c2:8', 'r3c3:8'])
+  assert.equal(strict(st34, 'wings', ['r2c5:9']).status, 'miss')
+  assert.equal(strict(st34, 'wings', ['r2c5:9', 'r1c1:1']).status, 'miss')
+  // 鱼: full 7-cell swordfish selection → hit; partial selection / wrong digit → miss
+  const fishKeys = ['r1c1:4', 'r1c2:4', 'r1c5:4', 'r2c2:4', 'r2c5:4', 'r9c1:4', 'r9c2:4']
+  r = strict(st36, 'fish', fishKeys)
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['三剑鱼']); assert.deepEqual(sortedKeys(r.eliminations), ['r9c4:4'])
+  assert.equal(strict(st36, 'fish', ['r1c1:4', 'r1c2:4']).status, 'miss', 'partial fish selection must not auto-complete')
+  assert.equal(strict(st36, 'fish', fishKeys.slice(0, 6).concat('r9c2:5')).status, 'miss', 'wrong digit in the set must not match')
+  // family hints now say "先点选候选数"
+  for (const f of LOGIC_FAMILY_TOOLS) assert.ok(/先点选候选数/.test(f.hint), f.id + ' hint should mention selecting candidates first: ' + f.hint)
+}
+
+console.log('web logic-tools: 9 groups / 18 aggregated tools / 32 techniques covered / 4 family keys (数对·数链·翼·鱼) / endpoint-only chains / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')

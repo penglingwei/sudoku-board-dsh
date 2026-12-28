@@ -130,7 +130,7 @@ if (!v2Index.includes('./app.js?v=' + BUILD_VERSION) || !v2Index.includes('<meta
   throw new Error('build self-check failed: v2/index.html lost version/assets')
 }
 const v2Bundle = readFileSync(join(v2Out, 'app.js'), 'utf8')
-for (const need of ['data-sb-logic-family', 'sb-logic-result-card', 'data-web-chain-bar', 'data-web-timer', 'data-sb-tool-cand', 'sb-tool-opt']) {
+for (const need of ['data-sb-logic-family', 'sb-logic-result-card', 'data-web-chain-bar', 'data-web-timer', 'data-web-timer-row', 'data-sb-tool-cand', 'sb-tool-opt', 'brand-col']) {
   if (!v2Bundle.includes(need)) throw new Error('build self-check failed: v2/app.js missing ' + need)
 }
 // GitHub Pages 404 fallback: /v2/<地址...> (and legacy /test/<地址...>) deep links → /v2/?addresses=<地址...>

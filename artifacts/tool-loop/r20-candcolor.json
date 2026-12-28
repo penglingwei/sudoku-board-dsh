@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
+    "ok": true,
+    "ms": 6174,
+    "checks": 7,
+    "failed": 0,
+    "errors": []
+  }
+}

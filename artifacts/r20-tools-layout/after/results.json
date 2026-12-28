@@ -1,0 +1,2032 @@
+{
+  "tag": "after",
+  "base": "http://127.0.0.1:8802/",
+  "at": "2026-12-28T13:05:34.829Z",
+  "dV1": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 214,
+      "r": 1224,
+      "b": 250,
+      "row": "right",
+      "rowRect": {
+        "t": 214,
+        "b": 250,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 266,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 199,
+      "b": 749,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 549
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Sel": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r5c5 · 空",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r5c5",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 214,
+      "r": 1224,
+      "b": 250,
+      "row": "right",
+      "rowRect": {
+        "t": 214,
+        "b": 250,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 266,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 199,
+      "b": 749,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 549
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Hl": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r1c4 · 给定 4",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮数字 4：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 223,
+      "r": 1224,
+      "b": 259,
+      "row": "right",
+      "rowRect": {
+        "t": 223,
+        "b": 259,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 275,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 208,
+      "b": 740,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 533
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Two": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two*:D",
+      "tools:F"
+    ],
+    "mode": "two",
+    "opts": [
+      "two:pair:navy-yellow",
+      "two:pair:pine-pink",
+      "two:pair:plum-green",
+      "two:pair:red-sky"
+    ],
+    "optLabels": [
+      "夜航蓝/亮黄未设起点",
+      "深绿/亮绿未设起点",
+      "紫/亮粉未设起点",
+      "中国红/晴空蓝未设起点"
+    ],
+    "fams": [],
+    "selectedText": "r1c4 · 给定 4",
+    "pairs": [
+      {
+        "label": "夜航蓝/亮黄",
+        "sw": [
+          "rgb(18, 63, 158)",
+          "rgb(255, 224, 102)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "深绿/亮绿",
+        "sw": [
+          "rgb(10, 85, 68)",
+          "rgb(134, 245, 142)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "紫/亮粉",
+        "sw": [
+          "rgb(107, 36, 201)",
+          "rgb(255, 184, 220)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "中国红/晴空蓝",
+        "sw": [
+          "rgb(153, 27, 27)",
+          "rgb(125, 211, 252)"
+        ],
+        "pressed": "false"
+      }
+    ],
+    "strategy": "",
+    "famTag": "",
+    "note": "双色 · 夜航蓝/亮黄：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；设起点后再点该颜色对可隐藏；点其它颜色对会先选中它；盘面变化自动重算；数字键 1–4 选颜色对（1 夜航蓝/亮黄 2 深绿/亮绿 3 紫/亮粉 4 中国红/晴空蓝）",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 258,
+      "r": 1224,
+      "b": 294,
+      "row": "right",
+      "rowRect": {
+        "t": 258,
+        "b": 294,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 310,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 243,
+      "b": 705,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 462
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Tools": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 275,
+      "r": 1224,
+      "b": 311,
+      "row": "right",
+      "rowRect": {
+        "t": 275,
+        "b": 311,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 327,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 260,
+      "b": 688,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 429
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Fish": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "鱼",
+    "note": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "result": {
+      "status": "need-selection",
+      "label": "鱼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选数：在盘面点候选数字（可多选），再点「鱼」判断所选组合（不选不查找）"
+    },
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 245,
+      "r": 1224,
+      "b": 281,
+      "row": "right",
+      "rowRect": {
+        "t": 245,
+        "b": 281,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 297,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 230,
+      "b": 718,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 488
+    },
+    "fb": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Als": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "als",
+    "opts": [
+      "als:group:A",
+      "als:group:B",
+      "als:group:C",
+      "als:generate:dis",
+      "als:clearDraft:dis",
+      "als:cancelBuild"
+    ],
+    "optLabels": [
+      "A 组",
+      "B 组",
+      "C 组",
+      "生成",
+      "清空",
+      "取消"
+    ],
+    "fams": [],
+    "selectedText": "ALS 构建 · 当前 A 组 · A 0 格 / B 0 格 / C 0 格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "鱼",
+    "note": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "result": {
+      "status": "need-selection",
+      "label": "鱼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选数：在盘面点候选数字（可多选），再点「鱼」判断所选组合（不选不查找）"
+    },
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 3,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1059,
+      "y": 245,
+      "r": 1224,
+      "b": 281,
+      "row": "right",
+      "rowRect": {
+        "t": 245,
+        "b": 281,
+        "l": 904,
+        "r": 1224,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 297,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "rightRect": {
+      "t": 230,
+      "b": 718,
+      "l": 889,
+      "r": 1239,
+      "w": 350,
+      "h": 488
+    },
+    "fb": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1037,
+      "y": 298,
+      "r": 1202,
+      "b": 334,
+      "row": "right",
+      "rowRect": {
+        "t": 298,
+        "b": 334,
+        "l": 882,
+        "r": 1202,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 350,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 283,
+      "b": 711,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 429
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Fish": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "鱼",
+    "note": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "result": {
+      "status": "need-selection",
+      "label": "鱼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选数：在盘面点候选数字（可多选），再点「鱼」判断所选组合（不选不查找）"
+    },
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1037,
+      "y": 268,
+      "r": 1202,
+      "b": 304,
+      "row": "right",
+      "rowRect": {
+        "t": 268,
+        "b": 304,
+        "l": 882,
+        "r": 1202,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 320,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 253,
+      "b": 741,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 488
+    },
+    "fb": "先选候选数，再点「鱼」判定所选组合（不选 = 不查找）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Filled": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate*:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "candidate",
+    "opts": [
+      "candidate:1",
+      "candidate:2",
+      "candidate:3",
+      "candidate:4",
+      "candidate:5",
+      "candidate:6",
+      "candidate:7",
+      "candidate:8",
+      "candidate:9",
+      "candidate:fillAll",
+      "candidate:clear:dis",
+      "candidate:deleteOnly"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "全标",
+      "清空",
+      "只删"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "鱼",
+    "note": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "result": {
+      "status": "need-selection",
+      "label": "鱼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选数：在盘面点候选数字（可多选），再点「鱼」判断所选组合（不选不查找）"
+    },
+    "blocks": [
+      "开始",
+      "全标候选"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 231,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1037,
+      "y": 208,
+      "r": 1202,
+      "b": 244,
+      "row": "right",
+      "rowRect": {
+        "t": 208,
+        "b": 244,
+        "l": 882,
+        "r": 1202,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 260,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 193,
+      "b": 801,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 608
+    },
+    "fb": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Sel": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "已选 2 个候选 · r6c6:5 r8c6:6",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "鱼",
+    "note": "已选 2 个候选：r6c6:5 r8c6:6（再点上面工具判定所选组合）",
+    "result": {
+      "status": "need-selection",
+      "label": "鱼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选数：在盘面点候选数字（可多选），再点「鱼」判断所选组合（不选不查找）"
+    },
+    "blocks": [
+      "开始",
+      "全标候选"
+    ],
+    "toolCands": [
+      "r6c6:5",
+      "r8c6:6"
+    ],
+    "pat": 0,
+    "values": 24,
+    "cands": 231,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1037,
+      "y": 268,
+      "r": 1202,
+      "b": 304,
+      "row": "right",
+      "rowRect": {
+        "t": 268,
+        "b": 304,
+        "l": 882,
+        "r": 1202,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 320,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 253,
+      "b": 741,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 488
+    },
+    "fb": "已选 2 个候选：r6c6:5 r8c6:6（再点上面工具判定所选组合）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Subset": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "显性数对",
+    "famTag": "数对",
+    "note": "命中：显性数对，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "数对",
+      "matched": "显性数对",
+      "elim": "r1c6:5 r1c6:6 r2c6:5 r2c6:6 r5c6:5 r5c6:6 r7c6:5 r7c6:6",
+      "text": "命中（所选候选）：显性数对，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "全标候选",
+      "逻辑工具：数对（显性数对） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 223,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 1037,
+      "y": 206,
+      "r": 1202,
+      "b": 242,
+      "row": "right",
+      "rowRect": {
+        "t": 206,
+        "b": 242,
+        "l": 882,
+        "r": 1202,
+        "w": 320,
+        "h": 36
+      },
+      "inRight": true,
+      "inHeader": false,
+      "tbTop": 258,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 191,
+      "b": 803,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 612
+    },
+    "fb": "命中：显性数对，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6；已记入时间轴，可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "mV1": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r5c5 · 空",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r5c5",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 84,
+      "h": 28,
+      "x": 12,
+      "y": 75,
+      "r": 96,
+      "b": 103,
+      "row": "brand",
+      "rowRect": {
+        "t": 75,
+        "b": 103,
+        "l": 12,
+        "r": 96,
+        "w": 84,
+        "h": 28
+      },
+      "inRight": false,
+      "inHeader": true,
+      "tbTop": 492,
+      "brandRect": {
+        "t": 41,
+        "b": 73,
+        "l": 12,
+        "r": 92,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 10,
+        "b": 104,
+        "l": 102,
+        "r": 378,
+        "w": 276,
+        "h": 94
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 104,
+        "l": 12,
+        "r": 378,
+        "w": 366,
+        "h": 94
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 116,
+      "b": 482,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "rightRect": {
+      "t": 492,
+      "b": 879,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 387
+    },
+    "fb": "",
+    "scrollW": 390,
+    "vw": 390,
+    "vh": 844
+  },
+  "mV2": {
+    "path": "/v2/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools*:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（先选候选数，再点工具）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 84,
+      "h": 28,
+      "x": 12,
+      "y": 75,
+      "r": 96,
+      "b": 103,
+      "row": "brand",
+      "rowRect": {
+        "t": 75,
+        "b": 103,
+        "l": 12,
+        "r": 96,
+        "w": 84,
+        "h": 28
+      },
+      "inRight": false,
+      "inHeader": true,
+      "tbTop": 551,
+      "brandRect": {
+        "t": 41,
+        "b": 73,
+        "l": 12,
+        "r": 155,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 10,
+        "b": 104,
+        "l": 165,
+        "r": 378,
+        "w": 213,
+        "h": 94
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 104,
+        "l": 12,
+        "r": 378,
+        "w": 366,
+        "h": 94
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 175,
+      "b": 541,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "rightRect": {
+      "t": 551,
+      "b": 886,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 335
+    },
+    "fb": "",
+    "scrollW": 390,
+    "vw": 390,
+    "vh": 844
+  },
+  "tV1": {
+    "path": "/",
+    "tabs": [
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "tools:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 105,
+      "h": 30,
+      "x": 12,
+      "y": 46,
+      "r": 117,
+      "b": 76,
+      "row": "brand",
+      "rowRect": {
+        "t": 46,
+        "b": 76,
+        "l": 12,
+        "r": 117,
+        "w": 105,
+        "h": 30
+      },
+      "inRight": false,
+      "inHeader": true,
+      "tbTop": 772,
+      "brandRect": {
+        "t": 10,
+        "b": 42,
+        "l": 12,
+        "r": 92,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 21,
+        "b": 65,
+        "l": 127,
+        "r": 756,
+        "w": 629,
+        "h": 44
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 76,
+        "l": 12,
+        "r": 756,
+        "w": 744,
+        "h": 66
+      },
+      "barAbsent": true,
+      "paused": false
+    },
+    "board": {
+      "t": 88,
+      "b": 762,
+      "l": 47,
+      "r": 721,
+      "w": 674,
+      "h": 674
+    },
+    "rightRect": {
+      "t": 772,
+      "b": 1153,
+      "l": 12,
+      "r": 756,
+      "w": 744,
+      "h": 381
+    },
+    "fb": "",
+    "scrollW": 768,
+    "vw": 768,
+    "vh": 1024
+  },
+  "ok": true
+}

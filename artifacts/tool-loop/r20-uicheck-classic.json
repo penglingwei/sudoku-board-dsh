@@ -1,0 +1,920 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-28T13:08:37.321Z",
+  "outDir": "/tmp/sudoku-work2/uicheck-r20-classic",
+  "widths": [
+    760,
+    420
+  ],
+  "specs": [],
+  "selfTest": {
+    "ok": true,
+    "cases": [
+      {
+        "name": "compact border set (3 vertical + 3 horizontal) passes",
+        "ok": true,
+        "detail": "V=3 H=3",
+        "errors": []
+      },
+      {
+        "name": "90°-rotated border set is rejected",
+        "ok": true,
+        "detail": "12 error(s), e.g. border line (10,10)→(72,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+        "errors": [
+          "border line (10,10)→(72,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "border line (10,72)→(10,134): vertical border sits on the outer grid edge (x boundary 0), not between two cells",
+          "border line (444,10)→(506,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "border line (10,444)→(10,506): vertical border sits on the outer grid edge (x boundary 0), not between two cells",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))",
+          "missing horizontal border for r2c1|r3c1 (stacked → horizontal) (expected line (10,134)→(72,134))",
+          "missing vertical border for r2c2|r2c3 (side-by-side → vertical) (expected line (134,72)→(134,134))",
+          "missing horizontal border for r3c2|r4c2 (stacked → horizontal) (expected line (72,196)→(134,196))",
+          "missing vertical border for r1c8|r1c9 (side-by-side → vertical) (expected line (506,10)→(506,72))",
+          "missing horizontal border for r8c1|r9c1 (stacked → horizontal) (expected line (10,506)→(72,506))",
+          "unexpected horizontal border line (72,72)→(134,72) maps to edge r1c2|r2c2, which is not in the spec",
+          "unexpected vertical border line (72,134)→(72,196) maps to edge r3c1|r3c2, which is not in the spec"
+        ]
+      },
+      {
+        "name": "axis-transposed border set is rejected",
+        "ok": true,
+        "detail": "8 error(s)",
+        "errors": [
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))",
+          "missing horizontal border for r2c1|r3c1 (stacked → horizontal) (expected line (10,134)→(72,134))",
+          "missing vertical border for r2c2|r2c3 (side-by-side → vertical) (expected line (134,72)→(134,134))",
+          "missing horizontal border for r3c2|r4c2 (stacked → horizontal) (expected line (72,196)→(134,196))",
+          "unexpected horizontal border line (10,72)→(72,72) maps to edge r1c1|r2c1, which is not in the spec",
+          "unexpected vertical border line (134,10)→(134,72) maps to edge r1c2|r1c3, which is not in the spec",
+          "unexpected horizontal border line (72,134)→(134,134) maps to edge r2c2|r3c2, which is not in the spec",
+          "unexpected vertical border line (196,72)→(196,134) maps to edge r2c3|r2c4, which is not in the spec"
+        ]
+      },
+      {
+        "name": "single rotated side-by-side border is rejected",
+        "ok": true,
+        "detail": "2 error(s), e.g. border line (10,10)→(72,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+        "errors": [
+          "border line (10,10)→(72,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))"
+        ]
+      },
+      {
+        "name": "missing border line is rejected",
+        "ok": true,
+        "detail": "2 error(s)",
+        "errors": [
+          "expected 6 border lines, found 5 (expected 3 vertical + 3 horizontal; found 3 vertical + 2 horizontal)",
+          "missing horizontal border for r8c1|r9c1 (stacked → horizontal) (expected line (10,506)→(72,506))"
+        ]
+      },
+      {
+        "name": "duplicate border line is rejected",
+        "ok": true,
+        "detail": "2 error(s)",
+        "errors": [
+          "border line (72,10)→(72,72): duplicate border for edge r1c1|r1c2 (side-by-side → vertical) (already drawn at (72,10)→(72,72))",
+          "expected 6 border lines, found 7 (expected 3 vertical + 3 horizontal; found 4 vertical + 3 horizontal)"
+        ]
+      },
+      {
+        "name": "half-cell-offset border is rejected",
+        "ok": true,
+        "detail": "2 error(s)",
+        "errors": [
+          "border line (103,10)→(103,72): x=103 is not on a column boundary (grid x0=10, cell=62)",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))"
+        ]
+      },
+      {
+        "name": "two-cell-spanning border is rejected",
+        "ok": true,
+        "detail": "2 error(s)",
+        "errors": [
+          "border line (72,10)→(72,134): vertical border spans 124px, expected exactly one cell (62px)",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))"
+        ]
+      },
+      {
+        "name": "wrong-colour border lines are rejected",
+        "ok": true,
+        "detail": "7 error(s)",
+        "errors": [
+          "expected 6 border lines, found 0 (expected 3 vertical + 3 horizontal; found 0 vertical + 0 horizontal)",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))",
+          "missing horizontal border for r2c1|r3c1 (stacked → horizontal) (expected line (10,134)→(72,134))",
+          "missing vertical border for r2c2|r2c3 (side-by-side → vertical) (expected line (134,72)→(134,134))",
+          "missing horizontal border for r3c2|r4c2 (stacked → horizontal) (expected line (72,196)→(134,196))",
+          "missing vertical border for r1c8|r1c9 (side-by-side → vertical) (expected line (506,10)→(506,72))",
+          "missing horizontal border for r8c1|r9c1 (stacked → horizontal) (expected line (10,506)→(72,506))"
+        ]
+      },
+      {
+        "name": "wrong stroke-width border is rejected",
+        "ok": true,
+        "detail": "3 error(s)",
+        "errors": [
+          "line in borderColor #b23a30 has stroke-width 2 (expected ~4.6) at (72,10)→(72,72)",
+          "expected 6 border lines, found 5 (expected 3 vertical + 3 horizontal; found 2 vertical + 3 horizontal)",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))"
+        ]
+      },
+      {
+        "name": "diagonal border-coloured line is rejected",
+        "ok": true,
+        "detail": "2 error(s)",
+        "errors": [
+          "border line (10,10)→(30,30): not axis-aligned (rotated / diagonal)",
+          "expected 6 border lines, found 7 (expected 3 vertical + 3 horizontal; found 3 vertical + 3 horizontal)"
+        ]
+      },
+      {
+        "name": "regions grid derives 36 boundaries + 2 explicit (19V/19H) and passes",
+        "ok": true,
+        "detail": "edges=38 V=19 H=19",
+        "errors": []
+      },
+      {
+        "name": "rotated regions-derived borders are rejected",
+        "ok": true,
+        "detail": "60 error(s)",
+        "errors": [
+          "border line (10,10)→(72,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "border line (10,10)→(10,72): vertical border sits on the outer grid edge (x boundary 0), not between two cells",
+          "border line (134,10)→(196,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "border line (320,10)→(382,10): horizontal border sits on the outer grid edge (y boundary 0), not between two cells",
+          "border line (10,134)→(10,196): vertical border sits on the outer grid edge (x boundary 0), not between two cells",
+          "border line (10,320)→(10,382): vertical border sits on the outer grid edge (x boundary 0), not between two cells",
+          "missing vertical border for r1c1|r1c2 (side-by-side → vertical) (expected line (72,10)→(72,72))",
+          "missing horizontal border for r1c1|r2c1 (stacked → horizontal) (expected line (10,72)→(72,72))",
+          "missing vertical border for r1c3|r1c4 (side-by-side → vertical) (expected line (196,10)→(196,72))",
+          "missing vertical border for r1c6|r1c7 (side-by-side → vertical) (expected line (382,10)→(382,72))",
+          "missing vertical border for r2c3|r2c4 (side-by-side → vertical) (expected line (196,72)→(196,134))",
+          "missing vertical border for r2c6|r2c7 (side-by-side → vertical) (expected line (382,72)→(382,134))",
+          "missing horizontal border for r3c1|r4c1 (stacked → horizontal) (expected line (10,196)→(72,196))",
+          "missing horizontal border for r3c2|r4c2 (stacked → horizontal) (expected line (72,196)→(134,196))",
+          "missing horizontal border for r3c4|r4c4 (stacked → horizontal) (expected line (196,196)→(258,196))",
+          "missing horizontal border for r3c5|r4c5 (stacked → horizontal) (expected line (258,196)→(320,196))",
+          "missing horizontal border for r3c7|r4c7 (stacked → horizontal) (expected line (382,196)→(444,196))",
+          "missing horizontal border for r3c8|r4c8 (stacked → horizontal) (expected line (444,196)→(506,196))",
+          "missing horizontal border for r3c9|r4c9 (stacked → horizontal) (expected line (506,196)→(568,196))",
+          "missing vertical border for r4c3|r4c4 (side-by-side → vertical) (expected line (196,196)→(196,258))",
+          "missing vertical border for r4c6|r4c7 (side-by-side → vertical) (expected line (382,196)→(382,258))",
+          "missing vertical border for r5c3|r5c4 (side-by-side → vertical) (expected line (196,258)→(196,320))",
+          "missing vertical border for r5c6|r5c7 (side-by-side → vertical) (expected line (382,258)→(382,320))",
+          "missing horizontal border for r6c1|r7c1 (stacked → horizontal) (expected line (10,382)→(72,382))",
+          "missing horizontal border for r6c2|r7c2 (stacked → horizontal) (expected line (72,382)→(134,382))",
+          "missing horizontal border for r6c4|r7c4 (stacked → horizontal) (expected line (196,382)→(258,382))",
+          "missing horizontal border for r6c5|r7c5 (stacked → horizontal) (expected line (258,382)→(320,382))",
+          "missing horizontal border for r6c7|r7c7 (stacked → horizontal) (expected line (382,382)→(444,382))",
+          "missing horizontal border for r6c8|r7c8 (stacked → horizontal) (expected line (444,382)→(506,382))",
+          "missing horizontal border for r6c9|r7c9 (stacked → horizontal) (expected line (506,382)→(568,382))",
+          "missing vertical border for r7c3|r7c4 (side-by-side → vertical) (expected line (196,382)→(196,444))",
+          "missing vertical border for r7c6|r7c7 (side-by-side → vertical) (expected line (382,382)→(382,444))",
+          "missing vertical border for r8c3|r8c4 (side-by-side → vertical) (expected line (196,444)→(196,506))",
+          "missing vertical border for r8c6|r8c7 (side-by-side → vertical) (expected line (382,444)→(382,506))",
+          "missing vertical border for r9c3|r9c4 (side-by-side → vertical) (expected line (196,506)→(196,568))",
+          "missing vertical border for r9c6|r9c7 (side-by-side → vertical) (expected line (382,506)→(382,568))",
+          "unexpected horizontal border line (134,72)→(196,72) maps to edge r1c3|r2c3, which is not in the spec",
+          "unexpected horizontal border line (320,72)→(382,72) maps to edge r1c6|r2c6, which is not in the spec",
+          "unexpected vertical border line (72,134)→(72,196) maps to edge r3c1|r3c2, which is not in the spec",
+          "unexpected horizontal border line (134,134)→(196,134) maps to edge r2c3|r3c3, which is not in the spec",
+          "unexpected vertical border line (134,134)→(134,196) maps to edge r3c2|r3c3, which is not in the spec",
+          "unexpected vertical border line (258,134)→(258,196) maps to edge r3c4|r3c5, which is not in the spec",
+          "unexpected horizontal border line (320,134)→(382,134) maps to edge r2c6|r3c6, which is not in the spec",
+          "unexpected vertical border line (320,134)→(320,196) maps to edge r3c5|r3c6, which is not in the spec",
+          "unexpected vertical border line (444,134)→(444,196) maps to edge r3c7|r3c8, which is not in the spec",
+          "unexpected vertical border line (506,134)→(506,196) maps to edge r3c8|r3c9, which is not in the spec",
+          "unexpected horizontal border line (134,258)→(196,258) maps to edge r4c3|r5c3, which is not in the spec",
+          "unexpected horizontal border line (320,258)→(382,258) maps to edge r4c6|r5c6, which is not in the spec",
+          "unexpected vertical border line (72,320)→(72,382) maps to edge r6c1|r6c2, which is not in the spec",
+          "unexpected horizontal border line (134,320)→(196,320) maps to edge r5c3|r6c3, which is not in the spec",
+          "unexpected vertical border line (134,320)→(134,382) maps to edge r6c2|r6c3, which is not in the spec",
+          "unexpected vertical border line (258,320)→(258,382) maps to edge r6c4|r6c5, which is not in the spec",
+          "unexpected horizontal border line (320,320)→(382,320) maps to edge r5c6|r6c6, which is not in the spec",
+          "unexpected vertical border line (320,320)→(320,382) maps to edge r6c5|r6c6, which is not in the spec",
+          "unexpected vertical border line (444,320)→(444,382) maps to edge r6c7|r6c8, which is not in the spec",
+          "unexpected vertical border line (506,320)→(506,382) maps to edge r6c8|r6c9, which is not in the spec",
+          "unexpected horizontal border line (134,444)→(196,444) maps to edge r7c3|r8c3, which is not in the spec",
+          "unexpected horizontal border line (320,444)→(382,444) maps to edge r7c6|r8c6, which is not in the spec",
+          "unexpected horizontal border line (134,506)→(196,506) maps to edge r8c3|r9c3, which is not in the spec",
+          "unexpected horizontal border line (320,506)→(382,506) maps to edge r8c6|r9c6, which is not in the spec"
+        ]
+      },
+      {
+        "name": "glyph expectations: framed candidates tight (13.5/44-box), plain 16, new accent+stroke, existing dark",
+        "ok": true,
+        "detail": "tight=3 plain=2",
+        "errors": []
+      },
+      {
+        "name": "frame expectations: inset + bounding-rect geometry",
+        "ok": true,
+        "detail": "[[201,201,114,114],[390,390,46,46]]",
+        "errors": []
+      }
+    ]
+  },
+  "chrome": {
+    "path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "port": 62703,
+    "browser": "Chrome/159.0.8154.113"
+  },
+  "runs": [],
+  "showcase": [],
+  "pin": [],
+  "sidebar": [],
+  "dark": null,
+  "failures": [],
+  "classic": {
+    "ok": true,
+    "checks": [
+      {
+        "id": "classic card: 23 givens + 4 box dividers + no outer clues",
+        "ok": true,
+        "detail": "viewBox 578×578; 23 given digits; 4 box lines; no clue glyphs",
+        "errors": []
+      },
+      {
+        "id": "classic given: default 高亮 toolbar opens after clicking given 5 (1–9 + XY + 清除, auto-highlight 5), 8 tabs incl ALS builder",
+        "ok": true,
+        "detail": "8 tabs (incl ALS builder); 11 highlight options; selected r1c1 · 给定 5",
+        "errors": []
+      },
+      {
+        "id": "classic given lock: clicking/keys cannot alter or clear a given",
+        "ok": true,
+        "detail": "tag unchanged; r1c1=5; no candidate on given (candidate:3 on a locked given falls back to 高亮 3, no board edit)",
+        "errors": []
+      },
+      {
+        "id": "classic 自动高亮共用状态: selecting filled r1c1=5 lights 3 fives in 候选 mode and presses 高亮 5 in the 高亮 tab; selecting empty r1c2 keeps it (sticky; 清除/0 clears)",
+        "ok": true,
+        "detail": "values r1c1/r3c8/r9c6; rings 3; pressed highlight:5 after H + empty click; 清除 enabled while active",
+        "errors": []
+      },
+      {
+        "id": "classic empty cell: candidate options enabled",
+        "ok": true,
+        "detail": "selected r1c2 · 空",
+        "errors": []
+      },
+      {
+        "id": "classic candidate: click candidate 2 on r1c2 writes only a candidate",
+        "ok": true,
+        "detail": "r1c2:2; tag changes; 23 givens intact",
+        "errors": []
+      },
+      {
+        "id": "classic keyboard: Q switches candidate → 填数",
+        "ok": true,
+        "detail": "active digit; 8 tabs",
+        "errors": []
+      },
+      {
+        "id": "classic fill: digit 4 into r1c2 updates value/tag, keeps givens; auto-highlights 4s",
+        "ok": true,
+        "detail": "values 24 (23 given + r1c2=4); candidates cleared; auto highlight values 4/rings 4",
+        "errors": []
+      },
+      {
+        "id": "classic keyboard: E switches to 着色 (9 swatches + 无色)",
+        "ok": true,
+        "detail": "active color; 8 tabs; 10 options",
+        "errors": []
+      },
+      {
+        "id": "classic keyboard: R ignored (no border tab in classic)",
+        "ok": true,
+        "detail": "active color; 8 tabs",
+        "errors": []
+      },
+      {
+        "id": "classic given lock after edits: still read-only",
+        "ok": true,
+        "detail": "tag unchanged; 23 givens + 1 fill",
+        "errors": []
+      },
+      {
+        "id": "classic record: saves snapshot (variant/givens/values) + inserts @Mefr#…:record",
+        "ok": true,
+        "detail": "23 givens + fill; newCells []; feedback 已插入",
+        "errors": []
+      },
+      {
+        "id": "classic 着色: green swatch paints r1c2, 9 swatches + 无色, fill stays user-blue",
+        "ok": true,
+        "detail": "r1c2 fill #89d4ac; tab color; 10 options",
+        "errors": []
+      },
+      {
+        "id": "classic 着色: given r1c1 can be painted green (free annotation, digit stays 5)",
+        "ok": true,
+        "detail": "r1c1 fill #89d4ac; given; value 5",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮: H + 4 highlights 3 givens + user fill + candidate cell r2c1:4 (pale tint + accent), 4 rings",
+        "ok": true,
+        "detail": "values 4/candidates 1 tint node/rings 4; candidate accent; pressed highlight:4; 11 options incl. XY",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮: 0 clears highlight nodes without leaving the tool",
+        "ok": true,
+        "detail": "0 highlight paths/rings; active highlight",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮共用状态: in 高亮 mode clicking filled r1c2=4/ r1c1=5 equals clicking 高亮 4/5 (pressed follows), clicking empty r2c1 keeps the highlight (sticky; 0/清除 clears)",
+        "ok": true,
+        "detail": "pressed 4→5→5 after empty click; values 4/5; 清除 enabled only while active; filled-cell click and 高亮 buttons share one state",
+        "errors": []
+      },
+      {
+        "id": "classic 链: 自动 + 双值格强链 — click candidates r1c4:3 & r1c4:6 → solid blue STRONG link (different digits, same cell) drawn as an ARC; 清除 same font size as options",
+        "ok": true,
+        "detail": "7 buttons (强链/弱链/自动/隐藏/清除/撤销/分组; shared 撤销 in info row); auto pressed; 1 strong r1c4:3–r1c4:6 arc (Q path); blue 3.2; source r1c4:6; feedback 强链/自动; 清除 font = option font",
+        "errors": []
+      },
+      {
+        "id": "classic 链: 手动 弱链/强链 — 弱链 dashed orange, 强链 solid blue; 跨格链也带轻弧（同格链弧更明显，无直线 L）; explicit buttons pressed; 3 links; source advances",
+        "ok": true,
+        "detail": "3 links (strong bivalue arc, weak same-digit gentle arc, strong conjugate gentle arc); weak dashed 2.3 #c7771b; strong solid 3.2 #0b4fbd; source r3c2:7",
+        "errors": []
+      },
+      {
+        "id": "classic 链: 隐藏/显示（只藏显示，链数据保留）— 点隐藏→线条/端点/起点环全部消失，按钮变显示且 pressed，清除/连链仍可用；再点显示原样恢复；隐藏时点候选自动显示并起链",
+        "ok": true,
+        "detail": "隐藏: 0 links/dots/source, label 显示 pressed, 清除 enabled, note 已隐藏 3 条; 显示: 3 links/6 dots back; hidden+click candidate auto-shows + source r2c1:4",
+        "errors": []
+      },
+      {
+        "id": "classic 链: 强链判定 — r2c1:4–r2c4:4 rejected (3 candidate 4s in row 2), no link added, feedback explains",
+        "ok": true,
+        "detail": "links 3; source r2c1:4; feedback 不是强链/3 个候选位置",
+        "errors": []
+      },
+      {
+        "id": "classic 链: 0 clears all links + source ring (also resets 隐藏)",
+        "ok": true,
+        "detail": "hidden then 0 → 0 links, 0 dots, 0 source rings, hidden reset to 隐藏/unpressed, 清除 disabled",
+        "errors": []
+      },
+      {
+        "id": "classic 共享撤销 (统一历史): 链的添加/清除都进同一条历史；0 清除后点信息行「撤销」(Z) → 追加「撤销：清除全部链」并恢复 3 条链/复位隐藏；再撤销 → 追加「撤销：链 强…」回到 2 条链；清除后仍可继续撤销（撤销是可记录操作）",
+        "ok": true,
+        "detail": "shared undo Z enabled; undo after 0 → 3 links/6 dots back + 已撤销：清除全部链 已记入时间轴; second undo → 2 links/4 dots + 已撤销：链 强 r3c1:7…; 清除 → 0 links, undo still enabled",
+        "errors": []
+      },
+      {
+        "id": "classic 候选色: K → tap candidate paints blue/red 背景色小方框（深色字）, same colour toggles off",
+        "ok": true,
+        "detail": "10 options (9 swatches + 清除); 双色 tab separate; 双值 next to 多选; boxes #86c2f6 / #f09088 + ink #16202c; toggle off; repainted blue",
+        "errors": []
+      },
+      {
+        "id": "classic 候选色: 清除 removes all candidate colours + boxes",
+        "ok": true,
+        "detail": "0 coloured candidates; 0 boxes",
+        "errors": []
+      },
+      {
+        "id": "classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / X，续十七），与高亮独立；再点取消",
+        "ok": true,
+        "detail": "2 bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; X off/on; second click off; no tint nodes",
+        "errors": []
+      },
+      {
+        "id": "classic 双值格不覆盖其它候选色 + 自动跟随盘面: 既有其它色的双值候选保留原色（跳过），只给未着色的双值候选加白框；开启自动后候选变化自动重算（失双值移除白框、新双值自动加白框、其它色保留）；再点双值关闭自动并清白色；清除清剩余色",
+        "ok": true,
+        "detail": "skipped r3c1:7 (blue kept), 1 white boxes; off keeps blue; 清除 clears; auto-follow: r3c2:7 off → 2 stale removed; r2c1:7 added → [\"r2c1:7\"] auto-white; restore → 2 whites; off removes all",
+        "errors": []
+      },
+      {
+        "id": "classic 双色: 独立页签（T）— 4 个高对比预设颜色对（夜航蓝/亮黄、深绿/亮绿、紫/亮粉、中国红/晴空蓝），各配 1 个候选数起点；点颜色对「先选中」：点未选中的先选中它（已显示的保持显示、已隐藏的重新显示，不先隐藏），再点已选中且显示中的才隐藏并清掉选中（隐藏保留起点，再点恢复并选中；无清除按钮）；再点同候选取消该网；多网并存、网内覆盖/网外保留；盘面变化自动重算（失强关系网隐藏、恢复自动回来）；与高亮独立；候选色 K 的「清除」只清候选色，保留双色网与双值白框（并保持双值自动开启）",
+        "ok": true,
+        "detail": "4 preset pairs, no 清除; one net 2 boxes; two nets 4 boxes (navy/yellow + pine/pink); pair click selects first (clicking a shown but unselected pair selects it, keeps its net shown — then a second click on the selected shown pair hides it and clears selection, start kept; clicking a hidden pair re-shows + selects); cancel via same start; reactive stale start hides/returns; invalid start rejected; independent from 高亮 4; K 清除 disabled with only whites+nets, enabled with manual blue, removes only the manual colour, keeps both nets + 2 whites + auto-follow; hidden net reveals preserved whites",
+        "errors": []
+      },
+      {
+        "id": "classic 多选: toggle on → tap r2c1+r2c2 → 着色 paints both → drag r1c1→r1c3 paints r1c1+r1c3 (path, not a rectangle; r1c2 skipped) → toggle off",
+        "ok": true,
+        "detail": "selected 2; both #89d4ac; drag adds r1c1+r1c3 → 4 cells; pressed false",
+        "errors": []
+      },
+      {
+        "id": "classic 多选失焦: 选 r2c1 → 多选（Safari 式 blur(null)）不清选区；点外部后 多选/选区/工具条保持；再加选 r2c2 成功；Escape 才清",
+        "ok": true,
+        "detail": "blur keeps r2c1; outside keeps multi+r2c1+toolbar; +r2c2; Escape clears",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮失焦: H+4、选已填 r1c1 自动高亮 5、XY 在 blur / 点外部后保持（高亮+工具条），选区保留；0 才清",
+        "ok": true,
+        "detail": "R4: 4 values/4 rings; auto 5: 3 values/3 rings + r1c1; XY: r1c4 + ring; all survive outside; 0 clears",
+        "errors": []
+      },
+      {
+        "id": "classic 自动消候选: filling r3c3=7 removes 7 from r3c1/r3c2 (row3/box1) + 4 from r3c3; unrelated candidates survive",
+        "ok": true,
+        "detail": "r3c3=7; r3c1:7/r3c2:7/r3c3:4 gone; r2c1:4/r2c2:4/r2c4:4/r1c4:3/r1c4:6 remain",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮 XY: 高亮候选数只剩两个的格子（r1c4:{3,6}）— XY pressed、整格 tint+环+候选 accent；选空格保持 XY；点已填 r1c1=5 切到数字 5；再点 XY 回 XY；0 清空",
+        "ok": true,
+        "detail": "XY cells [r1c4]; candidates accent; empty selection keeps XY; filled click → 5; XY toggle; 0 clears",
+        "errors": []
+      },
+      {
+        "id": "classic 高亮保持: 选空格（单选/多选加选/取消）都不清高亮；多选下点已填 5 切到 5、旧多选框取消、点中的 r1c1 直接选中（只蓝框：rect fill=none + 蓝边 3.2，无 .24 淡蓝底）；之后点空格加框仍保持 5（两格 fill=none）；Escape 只退出多选并保留高亮；0/清除才清",
+        "ok": true,
+        "detail": "single empty keeps 4; multi +empty keeps 4; filled r1c1 switches 4→5 + cancels old boxes + selects r1c1 (fill none + outline); empty click adds r2c1 (both fill none) keeps 5; Escape keeps 5; 0 clears",
+        "errors": []
+      },
+      {
+        "id": "classic 重做: 单次点击 = 时间轴末尾追加「重启」并回题目最初（无二次确认/按钮文字始终 重做；前面的步骤保留、重启为当前块；填数/候选/链/候选色/选区清空；草稿保留时间轴；干净后按钮禁用）",
+        "ok": true,
+        "detail": "tag back to @Mefr#f66219f4; 0 links/colours/selections; last block 重启",
+        "errors": []
+      },
+      {
+        "id": "classic 无选格数字键高亮: 填数/候选下未选格时 1–9（键盘与数字按钮）触发/切换该数字高亮（再按同数字取消；高亮页签同步 pressed）；不选格、不改盘；选格后仍为填数/候选",
+        "ok": true,
+        "detail": "填数+4 → 3 fours; 候选+6 → 3 sixes; digit:5 button → 3 fives; second press toggles off; highlighted digit button pressed; selection stays empty; tag/values unchanged",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 760: givens/boxes/8 tabs/4 fixed rows, hides @Mefr#, fits",
+        "ok": true,
+        "detail": "svg [734,449.6]; 4 rows; note Q/W/E/H/L/K/T/A",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar live sync: candidate edit posts live state with variant/givens",
+        "ok": true,
+        "detail": "last post purpose=live, r1c2=[2], 23 givens",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar edit: Q + digit 4 fills r1c2, live post updates, rows stay 4",
+        "ok": true,
+        "detail": "live values r1c2=4; givens 23; rows unchanged",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 记录 = 同步当前盘: 侧栏点记录 → 保存快照+插 tag+POST 带 sessionId，反馈「已同步当前盘」；Host 同步 current-card 后轮询看到 updatedAt 变化但这是自己的 record（self-sync guard 忽略一次），侧栏不重挂、本地时间轴/选区/已改状态保留；其他设备/聊天卡 record 的 updatedAt 变化仍走下面的自动跟随",
+        "ok": true,
+        "detail": "snapshot+tag; sessionId sess-ui; feedback 已插入+已同步当前盘; updatedAt bumped; timeline labels count/current kept immediately & after 1.75s poll (gets grew); r1c2=4 kept",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 分析/提示 also 存档+同步当前盘: 侧栏点分析、提示同样保存快照+插 tag+POST 带 sessionId，反馈「已同步当前盘」；current-card.updatedAt 各 bump 一次；self-sync guard 对每次自己的 tag 同步各忽略一次 → 轮询后时间轴/盘面/r1c2 保持不变（不重挂）；其他设备/聊天卡 tag 的更新仍自动跟随",
+        "ok": true,
+        "detail": "purposes [analyze,hint]; refs :analyze/:hint; sessionId sess-ui; feedback 已插入+已同步当前盘; updatedAt bumped twice; timeline count/current & r1c2=4 kept immediately & after 1.75s poll (gets grew)",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 自动跟随 current-card: apply/backtrack 后右侧栏打开着也能在 ~1.2s 内采用新盘（不再被旧心跳写回）；自己的侧栏编辑（只 POST /sidebar、不改 current-card.updatedAt）不会被轮询覆盖；采用新盘后双色网/双值白框按新候选重算（4→3 网节点、4→2 白框，stale 白框自动剔除）并同步 live",
+        "ok": true,
+        "detail": "T0: 8 candidates, net 4, bilocal 4; own fill r1c1=2 survives 1600ms poll (gets grows); T1 server card (r1c2:2/r3c4:6 removed) adopted within 2200ms: r1c1 null, 6 candidates, net 3, bilocal 2; last live post r1c2=[1], r3c4=[5], stale whites pruned; no overflow",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 420: no overflow, compact fixed toolbar, board fills",
+        "ok": true,
+        "detail": "svg [394,363.6]; toolbar h 186",
+        "errors": []
+      },
+      {
+        "id": "classic sidebar 420 dark: outer edge/card/board all follow dark tokens (no white frame)",
+        "ok": true,
+        "detail": "side=\"rgb(21, 21, 23)\" figure=\"rgb(25, 33, 44)\" board=\"rgb(15, 21, 29)\"",
+        "errors": []
+      },
+      {
+        "id": "classic pinned overlay: 23 givens + 4 boxes + 7-tab toolbar + 3 tag buttons + header strip (button off the grid) + shared 高亮 5 from clicking filled r1c1",
+        "ok": true,
+        "detail": "pin visible; svg {\"w\":252,\"h\":252}; tabs 6; head=1 overlapsCells=false; pressed=\"true\"",
+        "errors": []
+      },
+      {
+        "id": "classic ALS XY-Wing notation: A/B/C group cells+watermarks, gold X/Y badges at RC candidates, red Z rings (10), target r4c3 frame + ghost ×7 ×8, legend & stateId",
+        "ok": true,
+        "detail": "16 group cells (A4/B6/C6); X=5 r4c4↔r2c4; Y=9 r1c3↔r2c2; Z=7,8 10 rings; r4c3 ghosts ×7 ×8; @Mefr#dca55633",
+        "errors": []
+      },
+      {
+        "id": "classic ALS XY-Wing notation @420: A/B/C + RC + Z + ghost target + legend wrap inside the card, no horizontal overflow",
+        "ok": true,
+        "detail": "16 group cells, 4 RC, 10 Z, 2 ghosts; legend within card; @Mefr#dca55633",
+        "errors": []
+      },
+      {
+        "id": "classic ALS XY-Wing notation dark theme: A/B/C/RC/Z/target switch to bright colours, legend stays readable",
+        "ok": true,
+        "detail": "A #93c5fd · B #86efac · C #d8b4fe · RC #fbbf24 · Z #fca5a5 · target #f87171",
+        "errors": []
+      },
+      {
+        "id": "classic ALS XY-Wing notation in sidebar: A/B/C + RC + Z + ghost target + readonly legend fit 760/420; ALS tab (8 tabs, 9 options incl 清除 in 5×2, fixed board size) + 隐藏/显示 without overflow",
+        "ok": true,
+        "detail": "760 & 420: 16 groups, 4 RC, 10 Z, 2 ghosts; legend inside pane; board ≥ 180px; ALS tab 8 tabs / 9 options 5-col; 隐藏→compact line inside, 显示→restore; no overflow",
+        "errors": []
+      },
+      {
+        "id": "classic ALS tool tab (760): 「ALS」与填数/双色并行的工具页签（经典盘常驻：有记号=显隐/清除，无记号=构建器）；隐藏/显示、A/B/C、X/Y/Z/目标逐层显隐（含图例同步变暗/收起）；「清除」只删 ALS 标注（不动候选色/链/双色/填数），经典盘清除后变构建器、已改亮；重做 = 题目最初（只剩 23 给定，清空快照候选/候选色/链/ALS）；A 快捷键；显隐只影响显示、不改盘/状态/编辑态",
+        "ok": true,
+        "detail": "8 tabs incl ALS; 9 options 隐藏+A/B/C+X/Y/Z+目标+清除; 隐藏 → 0 marks + compact line + 显示 pressed; A off → 12 cells/3 RC/6 Z (A chip dim); A+B+C off → only target+ghosts, X/Y/Z chips dim; X/Y/Z/目标 independent; 清除 → 0 marks/legend, classic stays 8 tabs as builder (6 options A 组/B 组/C 组/生成/清空/取消), candidates/values/cand boxes/links/tag unchanged, edited true; 重做 → bare 23 givens, 0 candidates/annotations, edited false, tag @Mefr#f66219f4",
+        "errors": []
+      },
+      {
+        "id": "classic ALS 构建器 (760): 只指定 A/B/C 三组格子 → 自动补全 digits/X/Y/Z/目标并画出（X=5、Y=9、Z=7,8、r4c3:7,8）；预览框/字母 + 有效/无效虚线；非 ALS 分组报错不落盘；生成只加注解（tag/候选/填数不变）进共享历史；清除→构建器；共享撤销=追加撤销记录（连续两条聚合 撤销 ×2），点旧「构建」块=非破坏性回退（保留后面记录为灰色 future）；数字键 1/2/3 组、4 生成、5 清空、6 取消（空盘经典 8 页签）",
+        "ok": true,
+        "detail": "8 tabs; ALS builder 6 options; A 4·5✓ / B 6·7✓ / C 6·7✓ draft; invalid C → 生成 error, no marks; 生成 → 16 ALS cells, X=5/Y=9 badges, 10 Z rings, target r4c3:7,8; legend auto; candidates 146/values 30/tag unchanged; 1 history node; 清除 → builder; Z twice → marks back then 撤销 ×2 + 开始 builder; click 构建 block → marks back, later records kept gray future (count 5/current 1); keys 2/5/6",
+        "errors": []
+      },
+      {
+        "id": "classic ALS tool tab @420: 「ALS」页签 + 9 个选项（含 清除）在 420 卡内排布不溢出；隐藏 → 干净盘面 + 图例收成只读提示行；显示完整恢复；盘面尺寸/tag/编辑态不变",
+        "ok": true,
+        "detail": "8 tabs incl ALS; 9 options fit; hidden: 0 marks + compact line + 显示 pressed; restored 16/4/10/2; no overflow; @Mefr#dca55633",
+        "errors": []
+      },
+      {
+        "id": "classic 统一历史 (760): 所有操作从开始记录；默认只显示近期 3 个操作块、更早折叠（更早 N 条 ▾ 可展开/收起）；连续撤销聚合 撤销 ×2；点时间轴块 = 非破坏性回退（盘面回到该步、后面步骤保留为灰色 future 且可点前进；新操作才丢弃未来分支）；共享「撤销」(Z) = 追加一条「撤销：…」记录（链/ALS 清除/填数等都保留试错记录）；空盘经典 8 页签、无「假设」",
+        "ok": true,
+        "detail": "8 ops recorded (count 9/blocks 9); collapsed recent 3 + 更早 6 条; Z → 撤销：清除 ALS 标注 node (count 10/current 9, marks back); expand all 10; click node 3 → count 10/current 3, 6 future gray blocks, board rolled back; click gray node 6 → forward (3 future); new fill r1c2=6 → 8 entries (future truncated); Z twice → 撤销 ×2 block (count 10/blocks 9) + links restored; click 开始 → 10 entries/current 0 with 9 gray futures + initial board + undo disabled; new fill → 2 entries, future gone",
+        "errors": []
+      },
+      {
+        "id": "classic 统一历史 @420: 无假设按钮；共享撤销在信息行；时间轴（近期 3 块）换行不溢出；撤销 = 追加「撤销：填 r4c8=8」记录并回到开始，随后按钮禁用；盘面/信息行/tabs 无溢出",
+        "ok": true,
+        "detail": "420: fill → 2 blocks (开始/填 r4c8=8); Z → 3 blocks (开始/填/撤销：填 r4c8=8), values 30, undo disabled, no overflow",
+        "errors": []
+      },
+      {
+        "id": "classic 无合法候选自动标红: c011a802 的 r8c8/r9c3 静息态自动红框+淡红底（纯红色，无「无候选」文字/徽标）；仅无合法可填数字的空格标红（合法但未标候选不误红）；派生视图不进快照/历史；清值/撤销动态更新",
+        "ok": true,
+        "detail": "c011a802: 2 red cells r8c8/r9c3 (#dc2626 frame + rgba(220,38,38,.16) fill), no label/badge/text, 69 values/22 candidates intact, no toolbar needed; dynamic r1c9 red → clear r2c9 → red gone, history node 清除 r2c9 → Z recorded 撤销：清除 r2c9 → red + tag back, undo disabled",
+        "errors": []
+      },
+      {
+        "id": "classic 数字键工具响应: 高亮 R(1–9) / 着色 E(1–9, 0 无色) / 候选色 S(1–9, 0 清除) / 链 A(1–3 类型, 4 隐藏, 5 清除) / 双色 D(1–3 颜色对) / ALS F(1 隐藏 3 组 9 清除) / 边界 T(1–4 方向) 都按按钮顺序响应",
+        "ok": true,
+        "detail": "highlight:3; color b/l/clear; K green box→clear; link 1/2/3 + hide + clear 5 + undo 6 + shared Z undo; two pair 1/2/3; ALS B off/on, hide/show, 9 clear→builder; border 1 toggles, 2/3/4 add, 5 ignored",
+        "errors": []
+      },
+      {
+        "id": "classic 自动1: 双值旁「自动1」按钮(快捷键 C) — 单元格剩余候选恰 1 个就自动填入，连续推导；关掉不填；重做 = 题目最初（自动1 熄灭、只剩 23 给定/0 候选）；不动假设",
+        "ok": true,
+        "detail": "toggle after 双值 before 多选 (C badge); off leaves single r1c4 [6]; C on → r1c4=6; remove cand 5 from r2c5 → auto r2c5=9 + cascade; N off leaves r4c6 [7]; N on → r4c6=7; reset → 23 givens, 0 candidates, off, @Mefr#f66219f4",
+        "errors": []
+      },
+      {
+        "id": "classic 自动1 区块唯一位置: 除单候选格外，经典盘同一宫/行/列里某数字只剩 1 个合法候选位置（hidden single）也自动填入；先单候选后区块唯一（行→列→宫）；由当前候选标记计算，冲突旧候选不计入；撤销/关闭/重做行为不变",
+        "ok": true,
+        "detail": "synthetic 7-cell board: row r1c1=9, col r1c2=7, box r5c5=1 hidden + r1c3=8/r5c8=2/r8c5=2/r8c8=1 naked = 7 fills in one history node; feedback/label 含 3 个区块唯一位置; Z records 撤销：自动1… and restores 14 candidates, undo disabled; no overflow",
+        "errors": []
+      },
+      {
+        "id": "classic 自动1 并入触发任务: 自动1 因某次手动操作触发时，其结果并入该操作的同一时间轴节点（如 填 r1c1=1（自动1 1 格）），不再单独多一个「自动1」块；一次撤销回退整步（填 + 自动1）；显式按 C 开启触发的自动1 仍单独成节点（见区块唯一位置用例）；旧记录不改写",
+        "ok": true,
+        "detail": "2×2 [1,2] board: auto1 on → nothing filled; fill r1c1=1 → auto1 r1c2=2 merged into ONE node 填 r1c1=1（自动1 1 格） (count 2/steps 1); feedback 已并入；Z once → 撤销：填 r1c1=1（自动1 1 格）, 8 candidates restored, undo disabled; no separate 自动1 node",
+        "errors": []
+      },
+      {
+        "id": "classic 双值/双色 respond to 填数 (2 fills) + shared undo: 有白框的盘自动跟随(即使旧偏好 0)；填 r4c3=5 重算白框(去 stale r1c3:9/r4c2:9)+双色网(蓝36→35/绿10→0)；再填 r5c4=4 使蓝网 0；共享撤销恢复 35",
+        "ok": true,
+        "detail": "auto-follow true despite stored 0; fill r4c3=5 → stale whites removed, blue 35, green 0; fill r5c4=4 → blue 0, values 32; shared undo → blue 35, values 31, auto whites still on",
+        "errors": []
+      },
+      {
+        "id": "classic 候选「全标」: 候选页签 1–9 与 清空 之间是「全标」— 给每个空格填上全部合法候选（经典盘排除同行/列/宫已填数字；覆盖旧候选）；78 空格 / 644 候选；一个时间轴节点「全标候选」，共享撤销恢复",
+        "ok": true,
+        "detail": "12 options (1–9, 全标, 清空, 只删); givens {r1c1:5,r2c2:3,r5c5:7}; click 全标 → 644 candidates/78 cells; r1c2 [1,2,4,6,7,8,9] (no 5/3), r1c4 8 cands, r5c4 no 7; filled cells none; feedback; history 全标候选; Z → 0 candidates, 撤销：全标候选, original tag",
+        "errors": []
+      },
+      {
+        "id": "classic 候选「只删」开关: 候选页签内新增 只删 开关（12 选项；localStorage 记住）— 开启后选格时 1–9 只删除已有候选（不新增；无此候选时无操作/无历史节点）；多选只删命中的格并据实记「候选 −d 格/多格×N」；已填格不转换/不清值（候选键与清空禁用，0 也不清填数）；全标仍可补全；未选格时数字键仍是高亮；关闭后恢复可加可删",
+        "ok": true,
+        "detail": "12 options; toggle persisted; absent 9 no-op; −2 r1c2; multi −4 多格×3; partial −1 r1c2; filled r3c3=6 kept (digits/清空 disabled, key 0 no-op); no-selection 5 highlights r1c1; off → +9 r1c2; storage 1→0",
+        "errors": []
+      },
+      {
+        "id": "classic 多选持久化 state: 多选 + 选中格子是持久化状态（非一次性）— 草稿保存 {selection, multi}，刷新后恢复 3 格+多选+工具条；点卡片外保持；点 记录 后 tag 带格子、快照写 selection+multi、选区不消失；Escape 才清并移除草稿；普通单选不持久化",
+        "ok": true,
+        "detail": "3 cells r1c2/r1c3/r1c4; draft ui selection+multi; refresh keepStorage restores; outside click keeps; record tag [r1c2,r1c3,r1c4], snapshot selection+multi:true, selection survives; Escape clears + removes draft; refresh empty; plain single click not persisted",
+        "errors": []
+      },
+      {
+        "id": "classic Ctrl 多选纯选择 + 高亮切换规则（Phase 0；续六：多选下点已填格也直接选中）：电脑端 Ctrl+click 只切换选中成员——多选按钮 off 保持 off / on 保持 on，且点已填格不切换高亮数字；高亮切换只取消「多选 ON」的旧框（H 按钮、点已填格、填数），点中的已填格直接成为选中（统一蓝 .24），多选按钮持久状态本身不变；Ctrl/Shift 纯选择（多选 off）的选区跨 H/XY/填数保留",
+        "ok": true,
+        "detail": "Ctrl on filled givens while 多选 off: 4 boxes, multiPressed false, highlight 0; H+4 → 4 boxes KEPT, highlight 4; 多选 on + 3 boxes + click filled 5 → old boxes cleared, r1c1 selected, multi ON; +2 empty → r1c1/r2c1/r2c3 (3 cells); H+4 cancels; 0 boxes, mode on, highlight 5; 2 boxes + H+4 → 0 boxes, mode on, highlight 4; Ctrl fills r2c2 with 多选 on → 2 boxes, highlight 4; fill r2c1=9 switches 4→9 → 0 boxes, mode on, highlight r2c1",
+        "errors": []
+      },
+      {
+        "id": "phase0 触控/笔手势 (2026-12-27 late 更新；续四：选中不再画 peer 灰底 peers=0): 触屏按住已填格 250/490/550/640ms 期间不选中/不多选/不高亮（无长按计时器/一次性涂抹；松手=慢轻点→高亮切到该数字）；手指拖动（多选 OFF）不再是涂抹路径（滚动/放弃，不选中）；笔按下即选 + 笔拖逐格加选（2 格）不切高亮；笔点已填格切高亮；+9px 手指漂移轻点仍算轻点并切高亮；80×80 胖手指接触不再被当手掌（仍选中+切高亮）；170×170 真手掌忽略；双指按住不选中/不多选；多选 ON 拖动逐格加选（3 格）；笔拖 2 格选区填 9 后高亮 0→9 且选区保留；填数页只选给定格时数字键回退为高亮；Ctrl 纯选择跨 H+4 保留；Shift+点击矩形保留",
+        "ok": true,
+        "detail": "hold 250–640ms: no selection/多选/高亮; release slow-tap → r4c4 + 高亮 2; finger drag = no paint; pen drag = one-shot path; fat thumb 80×80 taps, palm 170×170 ignored; 多选 ON drag paints 3 (r3c3 skipped); pen 2-cell selection + fill 9 keeps selection; Ctrl/Shift pure selection kept; given r4c4 + digit 6 → highlight 6, r4c4 stays 2",
+        "errors": []
+      },
+      {
+        "id": "classic 重做 = 题目最初（快照底卡，单次点击 + 时间轴「重启」）: 当卡片底座本身带用户填数/候选/候选色（如 sidebar 从最新快照载入）时，重做不是回到快照底座，而是清空到只剩固定给定（经典盘）；重做前即使 edited=false 也可用；点一次立即生效（无两步确认）并在时间轴末尾追加「重启」节点（开始→重启，旧步骤保留、草稿保留时间轴）；清空候选/候选色；已改灭、重做禁用、tag 变回纯给定；刷新后保持题目最初 + 时间轴（草稿记住该状态而非快照底座）；之后编辑/撤销从「重启」起算（填→撤销：填 回到重启）",
+        "ok": true,
+        "detail": "base @MfRestart#1e89f7dc 5 values + 3 candidates + 1 green box; single click → 3 givens/0 candidates/0 boxes/@MfRestart#3e69ce72/edited false/重做 disabled + timeline 开始→重启 (重启 current, draft kept); keepStorage refresh keeps 题目最初+时间轴; fill r1c2=2 → 开始→重启→填 edited+重做 enabled; Z → 撤销：填 r1c2=2 回到重启 (3 givens @MfRestart#3e69ce72 & disabled)",
+        "errors": []
+      },
+      {
+        "id": "classic 链撤销: 强链/弱链选项行新增「撤销」第 6 项 + 数字键 6 — 与信息行「撤销」/ Z 共用统一历史（追加 撤销：链… / 撤销：清除全部链 记录）；可连续回退链；清除可用链撤销恢复；仅选起点（无编辑）时撤销取消起点且不记时间轴；无链/无起点/无可撤销时禁用",
+        "ok": true,
+        "detail": "7 options incl link:undo + link:grouped; initial disabled; pending source enabled→click cancels (no node); add link → click 撤销 → 0 links + 撤销：链 强 r1c2:1 — r1c2:2; add again → key 6 undoes; clear → 链撤销 restores 1 link + 撤销：清除全部链; click 撤销 again undoes restored link; 撤销 feedback 已重做/已记入时间轴; unified stack",
+        "errors": []
+      },
+      {
+        "id": "classic 链分组端点 (Grouped X-Chain / 超X链): 链选项行第 7 项「分组」状态按钮（数字键 7）— 开启后点同数字候选组成分组草稿（虚线青框 + 成员环 + 组N 徽标），再点「分组」提交为链端点（单↔组 / 组↔组，强/弱/自动校验：组内全部候选与另一端互见=弱链；两端恰好覆盖某单元全部同数字候选=强链）；分组起点带 accent 框；无效分组保留草稿并说明原因；Escape 取消草稿/起点不动已连链",
+        "ok": true,
+        "detail": "7 options incl link:grouped; draft 2 → source group; group↔group strong row2; group→single weak; invalid draft rejected (draft kept); single→group strong box2; 3 links/3 frames/6 rings/组2×3; history grouped labels; Escape clears draft/source, links intact; no overflow",
+        "errors": []
+      },
+      {
+        "id": "classic 链弧线绕开不相关候选数: r1c1:1 → r1c3:1 直线会穿过 r1c2 的候选 1/2/3 → 自动改画二次弧线绕开（Q 路径 + data-sb-link-avoid）并贴着两端点起止；半径/弧顶在空格内，后端的候选也保持间距；弱链虚线橙",
+        "ok": true,
+        "detail": "1 weak dashed link; shape=arc; avoid=true; d=M…Q…; endpoints r1c1:1/r1c3:1; min sample distance to r1c2:1/2/3 > 9.8; control bows >20px off chord",
+        "errors": []
+      },
+      {
+        "id": "classic P2 多卡监听/主题单例/键盘与置顶门控: 4 卡同页只注入 1 个 head <style>（theme+pin）、只 1 个主题 MutationObserver；pin 的 scroll/resize/orientation 监听仅最新卡；空闲卡 0 keydown/0 pointerdown（20+20 事件 0 调用）；聚焦中间卡后只该卡挂 1 keydown + 1 doc pointerdown（10+10 调用）且数字键只作用于该卡；点外部后监听归零；切换 dark 主题 4 卡一起变（单 observer）；滚动只置顶最新卡且 scroll 监听仍 1",
+        "ok": true,
+        "detail": "4 cards: style 1 (head) / inline 0 / MO 1 / intervals 0; idle listeners scroll=resize=orientationchange=1, keydown=0, doc pointerdown=0, cardsChanged≤2, sidebarOpenChanged≤1; idle 20+20 events → 0+0 calls; focused card 1 → 1 keydown+1 doc pointerdown, 10+10 calls, key 5 highlights only card 1; outside click → 0/0; dark theme → all cards #f1f5fa with MO still 1; scroll → 1 pin overlay (latest), scroll=1",
+        "errors": []
+      },
+      {
+        "id": "classic P1.2 草稿 v3 + 选区小 key + 刷新恢复 + 配额降级: 纯选区只写 <1KB UI key（0 次整盘草稿重写）；编辑防抖写 v3 增量历史（首条 state + 后续 delta）；刷新恢复候选/时间轴/选区/多选；时间轴回看/前进可解码；配额超限降级为仅当前盘面且刷新仍可恢复",
+        "ok": true,
+        "detail": "selection-only: 0 main writes, UI key <1KB; candidate edit → 1 main write v3 (2 entries, delta chain) + UI unchanged; refresh restores 3 candidates + 3 cells/multi/toolbar + timeline; look-back/forward works; quota → editor-only v3, refresh recovers 3 fills",
+        "errors": []
+      },
+      {
+        "id": "classic P1.2 侧栏同步门控: 可见空闲 0 POST/0 心跳写（轮询仍跟随，P3: ETag → If-None-Match → 304 空 body）；纯选区 0 live POST/0 整盘草稿（仅小 UI key）；编辑防抖 1 次 POST + 1 次草稿；不可见/后台 0 GET/0 POST/0 心跳并清 marker；恢复可见立即对齐（GET + 采纳变化的 current-card）",
+        "ok": true,
+        "detail": "visible idle: poll GET 1–3, 0 POST/heartbeat/draft, conditional 304 ≥1; selection: 0 POST/main, tiny UI key; edit: 1 live POST edited:true + 1 main draft; hidden 2.7s: 0 GET/POST/heartbeat/draft/304 + marker null; resume: GET + adopts MfP12S2, edited false",
+        "errors": []
+      },
+      {
+        "id": "classic errors",
+        "ok": true,
+        "detail": "no CDP exceptions/console errors",
+        "errors": []
+      },
+      {
+        "id": "multi-mark: latest card one-way live sync; no composer quote before selection",
+        "ok": true,
+        "detail": "live purpose=live/classic/23 givens; tag matches; draft/refs empty",
+        "errors": []
+      },
+      {
+        "id": "multi-mark: single select does not insert anything",
+        "ok": true,
+        "detail": "selected r1c2; draft empty; 0 refs/inserts",
+        "errors": []
+      },
+      {
+        "id": "multi-mark: multi-select r2c1+r2c2 only marks cells — no auto quote/reference, focus + selection stay on the board",
+        "ok": true,
+        "detail": "selected r2c1,r2c2; draft/refs/inserts empty; card keeps focus",
+        "errors": []
+      },
+      {
+        "id": "multi-mark: adding r2c3 keeps marking silently (no quote, no reference)",
+        "ok": true,
+        "detail": "selected r2c1,r2c2,r2c3; draft empty; 0 inserts/refs",
+        "errors": []
+      },
+      {
+        "id": "tag-cells: 记录 with r2c1,r2c2,r2c3 marked → @Mefr#…:record[r2c1,r2c2,r2c3]; snapshot.selection saved; selection kept",
+        "ok": true,
+        "detail": "ref = @Mefr#f66219f4:record[r2c1,r2c2,r2c3]; selection preserved; no composer quote",
+        "errors": []
+      },
+      {
+        "id": "tag-cells: 分析 with marked cells → @Mefr#…:analyze[r2c1,r2c2,r2c3]; snapshot.selection; selection kept",
+        "ok": true,
+        "detail": "ref = @Mefr#f66219f4:analyze[r2c1,r2c2,r2c3]; snapshot selection 3 cells",
+        "errors": []
+      },
+      {
+        "id": "tag-cells: 提示 with marked cells → @Mefr#…:hint[r2c1,r2c2,r2c3] (cells sorted, snapshot.selection)",
+        "ok": true,
+        "detail": "ref = @Mefr#f66219f4:hint[r2c1,r2c2,r2c3]; selection 3 cells kept",
+        "errors": []
+      },
+      {
+        "id": "tag-cells: single-cell / no multi-selection keeps plain @Mefr#…:hint (no [cells])",
+        "ok": true,
+        "detail": "ref = @Mefr#f66219f4:hint; no cells",
+        "errors": []
+      },
+      {
+        "id": "tag-cells: fallback plain-text tag also keeps [r2c2,r2c4]; draft + selection preserved",
+        "ok": true,
+        "detail": "draft = @Mefr#f66219f4:analyze[r2c2,r2c4]; selection 2 cells",
+        "errors": []
+      },
+      {
+        "id": "vibe errors",
+        "ok": true,
+        "detail": "no CDP exceptions/console errors",
+        "errors": []
+      }
+    ],
+    "shots": [
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-card-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 41595
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-edit-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 81835
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-colour-highlight-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 89372
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-links-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 95287
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-candcolor-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 103185
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-bilocal-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 102620
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-strongcolor-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 118472
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-sidebar-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 72977
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-sidebar-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 62962
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-dark-sidebar-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 63804
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-pinned-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 70335
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-notation-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 137512
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-notation-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 110668
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-dark-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 148843
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-sidebar-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 155151
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-sidebar-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 119704
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-hidden-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 122397
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-hide-groups-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 168921
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-cleared-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 137216
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-build-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 133875
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-als-hidden-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 100019
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-history-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 144868
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-history-future-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 203089
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-history-blocks-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 175753
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-history-420.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 140507
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-nocand-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 85517
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-cand-deleteonly-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 70122
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-link-masks-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 72524
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-links-grouped-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 98006
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-link-avoid-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 74397
+      },
+      {
+        "path": "/tmp/sudoku-work2/uicheck-r20-classic/classic-mefr-tag-cells-760.png",
+        "width": 1000,
+        "height": 1100,
+        "bytes": 90660
+      }
+    ]
+  }
+}

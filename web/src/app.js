@@ -218,12 +218,12 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
     h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
-    h('p', { key: 'p-keys' }, '工具栏（左手两排）：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'R'), ' 高亮 · ', h('kbd', null, 'A'), ' 链 · ', h('kbd', null, 'S'), ' 候选色 · ', h('kbd', null, 'D'), ' 双色 · ', h('kbd', null, 'F'), ' ALS；', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'X'), ' 双值 · ', h('kbd', null, 'C'), ' 自动1 · ', h('kbd', null, 'V'), ' 多选 · ', h('kbd', null, 'B'), ' 重做 · ', h('kbd', null, 'Esc'), ' 取消选区/多选；高亮页签内 ', h('kbd', null, 'Y'), ' 开关 XY 高亮。双色：点候选数字设/取消起点；点非候选数区域＝正常选中该格（已填格切高亮），高亮保持不取消；点棋盘边距保持。'),
+    h('p', { key: 'p-keys' }, '工具栏（左手两排）：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'R'), ' 高亮 · ', h('kbd', null, 'A'), ' 链 · ', h('kbd', null, 'S'), ' 候选色 · ', h('kbd', null, 'D'), ' 双色 · ', h('kbd', null, 'F'), ' 工具（页签在最后：数对 / 数链 / 翼 / 鱼 / ALS；ALS 点工具页签里的「ALS」键进构建/查看，G 不再用）；', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'X'), ' 双值 · ', h('kbd', null, 'C'), ' 自动1 · ', h('kbd', null, 'V'), ' 多选 · ', h('kbd', null, 'B'), ' 重做 · ', h('kbd', null, 'Esc'), ' 取消选区/多选；高亮页签内 ', h('kbd', null, 'Y'), ' 开关 XY 高亮。双色：点候选数字设/取消起点；点非候选数区域＝正常选中该格（已填格切高亮），高亮保持不取消；点棋盘边距保持。'),
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（主屏图标是「卡通棋盘」完整版——蓝底上一块微倾的厚墨线圆角九宫格、白格粗体数字、中心蓝 5；网页左上角是同一幅的小尺寸简化版——去掉小数字、只留厚墨线九宫格 + 大蓝 5，32px 下也清晰）。图标文件已换新名字（-v8）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
-    h('p', { key: 'p-timer' }, '计时：棋盘上方显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
-    IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「工具」页签（G）与右侧 9 组 18 个逻辑工具（数对 / 三数对 / 四数对、X翼 / 三剑鱼 / 水母、带鳍鱼、XY/XYZ/W 翼、单数链 / XY链、简单着色、唯一矩形 / BUG+1…）：先在盘面点候选数字多选（不选 = 整盘查找），再点工具即命中删数/填数并记入时间轴（可撤销）；点棋盘空白只选格、高亮保持。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空候选选择。') : null,
+    h('p', { key: 'p-timer' }, '计时：电脑端在右边工具栏上方、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
+    IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「工具」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 5 个逻辑工具键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、ALS = 构建/查看）：先在盘面点候选数字多选（不选 = 整盘查找），点工具即命中删数/填数并记入时间轴（可撤销）；数链只点起点+终点也能查；点棋盘空白只选格、高亮保持。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空候选选择。') : null,
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
     h('div', { key: 'p-deploy', className: 'help-deploy', 'data-web-deploy-help': '' },
@@ -360,6 +360,19 @@ function App() {
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
   const [timerPaused, setTimerPaused] = React.useState(loadTimerPaused)
   const [timerElapsed, setTimerElapsed] = React.useState(0)
+  // 续二十: desktop layout breakpoint (same 960px as the CSS) decides where the timer renders:
+  // desktop → right column above the toolbar; mobile/tablet → under the brand mark in the header.
+  const [isDesktop, setIsDesktop] = React.useState(() => {
+    try { return window.matchMedia('(min-width: 960px)').matches } catch { return true }
+  })
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    let mq
+    try { mq = window.matchMedia('(min-width: 960px)') } catch { return undefined }
+    const onChange = () => setIsDesktop(Boolean(mq.matches))
+    onChange()
+    try { mq.addEventListener('change', onChange); return () => mq.removeEventListener('change', onChange) } catch { try { mq.addListener(onChange); return () => mq.removeListener(onChange) } catch { return undefined } }
+  }, [])
   const timerBaseRef = React.useRef(0)
   const timerStartRef = React.useRef(0)
   const timerPrevIdRef = React.useRef('')
@@ -973,6 +986,29 @@ function App() {
     }
   }
 
+  // 续十八/续二十: per-puzzle timer (saved locally). ONE timer node, placed responsively:
+  // - desktop (≥960px): top of the right column, above the toolbar ([data-sb-web-right])
+  // - mobile/tablet (<960px): under the brand mark in the app header (uses the empty corner
+  //   below the logo next to the two-row controls — no extra row, no squeeze on the board).
+  const timerNode = h('div', {
+    className: 'timer-bar' + (timerPaused ? ' is-paused' : ''),
+    'data-web-timer': '', 'data-web-timer-paused': timerPaused ? 'true' : 'false',
+    'data-web-timer-seconds': String(Math.floor(timerElapsed / 1000)), role: 'group',
+    'aria-label': '本题计时 ' + fmtTimer(timerElapsed) + (timerPaused ? '（已暂停）' : ''),
+    title: '本题累计用时（保存在本机；暂停期间不计时）',
+  },
+    h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, '⏱'),
+    h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
+    h('button', {
+      type: 'button', className: 'btn btn-ghost btn-mini timer-toggle', 'data-web-timer-toggle': '',
+      'aria-pressed': timerPaused ? 'true' : 'false', onClick: toggleTimerPause,
+      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
+    }, timerPaused ? '继续' : '暂停'),
+    h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerPaused ? '已暂停' : '计时中'),
+  )
+  const timerDesktop = h('div', { key: 'web-timer-row', className: 'web-timer-row', 'data-web-timer-row': 'right' }, timerNode)
+  const timerMobile = h('div', { key: 'brand-timer', className: 'brand-timer', 'data-web-timer-row': 'brand' }, timerNode)
+
   const board = parsed.ok
     ? h(BoardCard, {
       key: active.id + ':' + String(nonce),
@@ -985,8 +1021,9 @@ function App() {
       webPanel: true,
       largeControls: false,
       // 续十九 (19:02 user「V1测试页里头的那个技能工具在哪啊」): the tools tab + panel are on the formal page too;
-      // only /v2/ opens with the tools tab as default. ALS is listed in the panel as a tool (jumps to ALS tab).
+      // only /v2/ opens with the tools tab as default. 续二十: 工具 tab is last (F) and ALS is a key inside it.
       logicTools: { groups: LOGIC_TOOL_GROUPS, families: LOGIC_FAMILY_TOOLS, runTool: runLogicTool, defaultTools: IS_V2 },
+      webRightHeader: isDesktop ? timerDesktop : null,
       onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},
@@ -1119,23 +1156,8 @@ function App() {
     }
   }, [updateVersion])
 
-  // 续十八: board bar above the board — per-puzzle timer (both pages) + address chain (/v2/ only).
-  const timerNode = h('div', {
-    className: 'timer-bar' + (timerPaused ? ' is-paused' : ''),
-    'data-web-timer': '', 'data-web-timer-paused': timerPaused ? 'true' : 'false',
-    'data-web-timer-seconds': String(Math.floor(timerElapsed / 1000)), role: 'group',
-    'aria-label': '本题计时 ' + fmtTimer(timerElapsed) + (timerPaused ? '（已暂停）' : ''),
-    title: '本题累计用时（保存在本机；暂停期间不计时）',
-  },
-    h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, '⏱'),
-    h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
-    h('button', {
-      type: 'button', className: 'btn btn-ghost btn-mini timer-toggle', 'data-web-timer-toggle': '',
-      'aria-pressed': timerPaused ? 'true' : 'false', onClick: toggleTimerPause,
-      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
-    }, timerPaused ? '继续' : '暂停'),
-    h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerPaused ? '已暂停' : '计时中'),
-  )
+  // 续二十 (2026-12-28 20:16 user): 电脑端计时器移到右边工具栏上方；手机端卡在左上角图标下面。
+  // The address chain (/v2/ only) stays in the board bar above the board.
   const chainBar = IS_V2
     ? h('div', { className: 'chain-bar', 'data-web-chain-bar': '', 'data-web-chain-count': String(chain.length) },
       h('span', { className: 'chain-label' }, '地址链路'),
@@ -1164,14 +1186,17 @@ function App() {
       ),
     )
     : null
-  const boardBar = h('div', { className: 'board-bar', 'data-web-board-bar': '' }, timerNode, chainBar)
+  const boardBar = chainBar ? h('div', { className: 'board-bar', 'data-web-board-bar': '' }, chainBar) : null
 
-  return h('div', { className: 'app' },
+  return h('div', { className: 'app' + (chainBar ? ' has-chain-bar' : '') },
     h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
-      h('div', { className: 'brand' },
-        h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=8', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
-        h('h1', null, '数独'),
-        IS_V2 ? h('span', { className: 'v2-badge', 'data-web-v2-badge': '', title: 'v2 版本预览：正式页 + 逻辑工具（数对/鱼/翼/链…）+ 地址链路' }, 'v2 预览') : null,
+      h('div', { className: 'brand-col', 'data-web-brand-col': '' },
+        h('div', { className: 'brand' },
+          h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=8', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
+          h('h1', null, '数独'),
+          IS_V2 ? h('span', { className: 'v2-badge', 'data-web-v2-badge': '', title: 'v2 版本预览：正式页 + 逻辑工具（数对/鱼/翼/链…）+ 地址链路' }, 'v2 预览') : null,
+        ),
+        isDesktop ? null : timerMobile,
       ),
       h('div', { className: 'controls' },
         h('button', {

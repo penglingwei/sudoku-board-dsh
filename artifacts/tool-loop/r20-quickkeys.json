@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+    "ok": true,
+    "ms": 12016,
+    "checks": 19,
+    "failed": 0,
+    "errors": []
+  }
+}

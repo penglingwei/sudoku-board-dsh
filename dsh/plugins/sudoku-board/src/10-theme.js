@@ -38,7 +38,8 @@
      *  Q W E R = 填数 / 候选 / 着色(颜色) / 高亮,  A S D F = 链 / 候选色 / 双色 / ALS;
      *  chaos-only 边界 = T (next to R, QWERT row). (2026-12-28 下午 user: 「工具快捷键设计成 QWER 和
      *  ASDF 因为它们在键盘相同区域，方便按」.) Display order stays 填数/候选/颜色/边界/高亮/链/
-     *  候选色/双色 (+ALS when marks / on classic). */
+     *  候选色/双色 + 最后一个 F except on the standalone web pages (V1//v2/) the last F tab is
+     *  「工具」(5 logic tools incl. ALS); DSH cards/sidebar keep ALS as the F tab. */
     const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'T'], ['highlight', '高亮', 'R'], ['link', '链', 'A'], ['candcolor', '候选色', 'S'], ['two', '双色', 'D']]
     const ALS_TOOL_DEF = ['als', 'ALS', 'F']
     const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'highlight', a: 'link', s: 'candcolor', d: 'two', f: 'als', t: 'border' }
@@ -275,16 +276,14 @@
       dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
-      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.24)',
-      selectionActiveFill: 'rgba(11,79,189,.24)',
+      accent: '#0b4fbd', newStroke: '#ffffff',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
-      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.32)',
-      selectionActiveFill: 'rgba(134,193,255,.32)',
+      accent: '#86c1ff', newStroke: '#0f151d',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
     const SOFT_DARK_BY_LIGHT = {}
