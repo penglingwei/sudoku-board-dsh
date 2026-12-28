@@ -627,7 +627,9 @@
       // 填数/候选 mode when a filled editable cell was selected while a 高亮 was active
       // (ui-check classic caught it: figure vanished after clicking r1c2 in 候选). Declare
       // it once for BOTH layouts.
-      const hint = (classic ? '快捷键 Q/W/E/H/L/K/T' : '快捷键 Q/W/E/R/H/L/K/T') + ((alsCount > 0 || classic) ? '/A' : '') + ' 切工具' + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
+      // 续十四 (2026-12-28 下午 user: 「工具快捷键设计成 QWER 和 ASDF 因为它们在键盘相同区域，方便按」):
+      // Q/W/E/R = 填数/候选/着色·颜色/高亮 · A/S/D/F = 链/候选色/双色/ALS · T = 边界（混沌）. 
+      const hint = '快捷键 Q/W/E/R/A/S/D/F 切工具' + (classic ? '' : ' · T 边界') + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0

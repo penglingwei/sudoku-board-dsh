@@ -1061,6 +1061,34 @@ loop('link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤�
   check('refresh: stateId still base', reloadEx.stateId === baseId, JSON.stringify({ base: baseId, got: reloadEx.stateId }))
 })
 
+loop('linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8）', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  const base = (await p.exportState()).state
+  await p.tab('link'); await sleep(160)
+  // 3 条同列竖链：r1c2:2→r3c2:2（穿过 r2c2:2）、r1c2:6→r4c2:6（穿过 r1c2:9/r2c2:3/r2c2:6…）、r2c2:4→r4c2:4（穿过 r3c2:4）
+  const pairs = [['r1c2', 2, 'r3c2'], ['r1c2', 6, 'r4c2'], ['r2c2', 4, 'r4c2']]
+  for (const [fc, fd, tc] of pairs) {
+    await p.cand(fc, fd); await p.cand(tc, fd); await sleep(220); await p.escape(); await sleep(140)
+  }
+  const ex = (await p.exportState()).state
+  const rec = await p.exportRecord()
+  const d = await p.dom()
+  const nodes = (rec.rec.history || {}).nodes || []
+  check('3 条同列竖链已建立（DOM/export 各 3 条；标注不改 stateId；时间轴 全标 + 3 个链节点）', d.links.length === 3 && (ex.links || []).length === 3 && ex.stateId === base.stateId && nodes.filter((n) => /^链 /.test(n)).length === 3 && nodes.slice(-3).every((n) => /^链 /.test(n)) && d.history.steps === 4, JSON.stringify({ dom: d.links.length, ex: (ex.links || []).length, steps: d.history.steps, nodes }))
+  const audit = await p.eval(`(() => {
+    const svg = document.querySelector('figure svg[data-sb-svg]');
+    const cands = [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => { const b = e.getBBox(); return { id: e.getAttribute('data-sb-candidate'), x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    const paths = [...svg.querySelectorAll('[data-sb-link]')].map((e) => { const len = e.getTotalLength(); const pts = []; for (let t = 0; t <= 1.0001; t += 0.01) { const pt = e.getPointAtLength(len * t); pts.push([pt.x, pt.y]); } return { key: e.getAttribute('data-sb-link'), shape: e.getAttribute('data-sb-link-shape'), avoid: e.getAttribute('data-sb-link-avoid'), d: e.getAttribute('d'), pts }; });
+    const minD = (pts, c) => { let m = 1e9; for (let i = 1; i < pts.length; i += 1) { const [ax, ay] = pts[i - 1]; const [bx, by] = pts[i]; const dx = bx - ax, dy = by - ay; const l2 = dx * dx + dy * dy; let t = l2 > 0 ? ((c.x - ax) * dx + (c.y - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(c.x - (ax + dx * t), c.y - (ay + dy * t))); } return m; };
+    return paths.map((p) => { let min = 1e9; let minId = ''; const hits = []; for (const c of cands) { if (p.key.includes(c.id)) continue; const dd = minD(p.pts, c); if (dd < min) { min = dd; minId = c.id; } if (dd < 8.0) hits.push([c.id, Math.round(dd * 10) / 10]); } return { key: p.key, shape: p.shape, avoid: p.avoid, d: p.d, hits, min: Math.round(min * 10) / 10, minId }; });
+  })()`)
+  check('竖链全部绕弧（shape=arc / avoid=true / d 为 Q 曲线；旧版 r1c2:2→r3c2:2、r1c2:6→r4c2:6 为直线 L）', audit.length === 3 && audit.every((a) => a.shape === 'arc' && a.avoid === 'true' && /^M[-\d.]+ [-\d.]+Q/.test(a.d)), JSON.stringify(audit.map((a) => ({ k: a.key, s: a.shape, av: a.avoid }))))
+  check('弧线不穿过任何不相关候选数字：到全部非端点候选中心的最近距离 ≥ 8（旧版穿心 = 0，hits 命中）', audit.every((a) => a.hits.length === 0 && a.min >= 8), JSON.stringify(audit.map((a) => ({ k: a.key, min: a.min, id: a.minId, hits: a.hits }))))
+  const v2 = audit.find((a) => /r1c2:2-r3c2:2/.test(a.key))
+  check('r1c2:2→r3c2:2 绕开正中间的 r2c2:2：最近距离 ≥ 9.5（旧版 0 = 直线穿心）', !!v2 && v2.min >= 9.5 && v2.hits.length === 0, JSON.stringify(v2 && { min: v2.min, minId: v2.minId, hits: v2.hits }))
+})
+
 loop('candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变', async (p, { check }) => {
   await p.fresh()
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
@@ -1316,6 +1344,36 @@ loop('cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/
   await sleep(160)
   d = await p.dom()
   check('快速连续 Cmd+click 4 格（hold 10ms，含已填 4）：4 格全入选、多选 OFF', sameSet(d.selection, ['r1c1', 'r1c2', 'r1c3', 'r1c4']) && d.multi === false, JSON.stringify({ sel: d.selection, multi: d.multi }))
+})
+
+loop('toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步', async (p, { check }) => {
+  await p.fresh()
+  const tabs = await p.eval(`[...document.querySelectorAll('[data-sb-tool]')].map((e) => ({ tool: e.getAttribute('data-sb-tool'), key: (e.querySelector('[data-sb-tool-key]') || { getAttribute: () => null }).getAttribute('data-sb-tool-key'), aria: e.getAttribute('aria-keyshortcuts') }))`)
+  const tools = tabs.map((t) => t.tool)
+  const keys = tabs.map((t) => t.key)
+  check('经典 8 工具页签：填数/候选/着色/高亮/链/候选色/双色/ALS，角标 Q W E R A S D F', JSON.stringify(tools) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']) && JSON.stringify(keys) === JSON.stringify(['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F']), JSON.stringify({ tools, keys }))
+  check('aria-keyshortcuts 与角标一致（Q/W/E/R/A/S/D/F）', tabs.every((t) => t.aria === t.key), JSON.stringify(tabs.map((t) => t.aria)))
+  // 提示行：候选模式（无选中）时 note 行显示快捷键提示（高亮模式 note 行显示高亮说明）
+  await p.tab('candidate'); await sleep(180)
+  const hintText = (await p.dom()).note || ''
+  check('工具条提示写「快捷键 Q/W/E/R/A/S/D/F 切工具」（无旧 H/L/K/T 键位）', /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/.test(hintText) && !/Q\/W\/E\/H\/L\/K\/T|H 高亮|L 链|K 候选色|T 双色/.test(hintText), JSON.stringify(hintText.slice(0, 80)))
+  const base = (await p.exportState()).state
+  const seq = [['q', 'digit'], ['w', 'candidate'], ['e', 'color'], ['r', 'highlight'], ['a', 'link'], ['s', 'candcolor'], ['d', 'two'], ['f', 'als']]
+  const got = []
+  for (const [k, want] of seq) {
+    await p.key(k); await sleep(150)
+    const d = await p.dom()
+    got.push([k, d.activeTab, want, d.selection.length, d.history.steps])
+  }
+  check('按 Q/W/E/R/A/S/D/F 依次切到 填数/候选/着色/高亮/链/候选色/双色/ALS（8/8）', got.every((g) => g[1] === g[2] && g[3] === 0 && g[4] === 0), JSON.stringify(got.map((g) => g[0] + '→' + g[1])))
+  await p.key('q'); await sleep(130)
+  const oldKeys = []
+  for (const k of ['h', 'l', 'k', 't']) { await p.key(k); await sleep(130); oldKeys.push([k, (await p.dom()).activeTab]) }
+  check('旧工具键 H/L/K/T 不再切工具（停在 填数；古典 T 边界隐藏）', oldKeys.every((o) => o[1] === 'digit'), JSON.stringify(oldKeys))
+  await p.key('a'); await sleep(130)
+  check('A = 链（不再是 ALS）；再按 F = ALS', (await p.dom()).activeTab === 'link' && (await p.key('f'), await sleep(140), (await p.dom()).activeTab === 'als'), JSON.stringify({ afterA: 'link', afterF: 'als' }))
+  const ex = (await p.exportState()).state
+  check('切工具不改盘面/不写时间轴（stateId 不变、steps=0）', ex.stateId === base.stateId && (await p.dom()).history.steps === 0, JSON.stringify({ same: ex.stateId === base.stateId }))
 })
 
 loop('timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用', async (p, { check }) => {
@@ -1861,7 +1919,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
 })
 
 
-loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选区取消（链/候选色）或保持（双色）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
+loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色取消高亮+清选区；双色保持高亮+选中该格）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
   const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
   const GLYPH = new Set(['link', 'two', 'candcolor'])
   const hlIs = (dom, d) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':' + d)) && dom.hl.values.some((x) => x.startsWith('r1c4:'))
@@ -1895,12 +1953,14 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
     d = await p.dom(); t = await fb()
     if (glyph) {
       if (tool === 'two') {
-        // 2026-12-27 晚（续六）user: 双色里点到空的/无法填色的区域不取消高亮（保持 4，选区不动）
-        check('[two] 点空无候选格 r2c1 → 保持高亮 4、选区保持（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
-        check('[two] 点空保持高亮有反馈（双色…点空不取消高亮）', /双色/.test(t) && /不取消高亮/.test(t), JSON.stringify(t.slice(0, 64)))
+        // 2026-12-27 晚（续六）user: 双色里点空不取消高亮；2026-12-28 下午（续十四）user:
+        // 「双色工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」
+        // → 点空无候选格 = 正常选中该格（蓝），高亮保持 4（sticky，不取消）；选区由 r1c4 变为 r2c1。
+        check('[two] 点空无候选格 r2c1 → 选中该格、高亮仍 4（sticky，不取消）', hlIs(d, 4) && JSON.stringify(d.selection) === JSON.stringify(['r2c1']), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+        check('[two] 点空不取消高亮（无“已取消高亮”提示）', !/已取消高亮/.test(t), JSON.stringify(t.slice(0, 64)))
         await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
         d = await p.dom()
-        check('[two] 点棋盘空白边距 → 仍保持高亮 4 与选区（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+        check('[two] 点棋盘空白边距 → 保持高亮 4 与该选区（不取消高亮、不清选区）', hlIs(d, 4) && JSON.stringify(d.selection) === JSON.stringify(['r2c1']), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
       } else {
         check(`[${tool}] 点空无候选格 r2c1 → 取消高亮并清空选区`, noHl(d) && d.selection.length === 0, JSON.stringify({ hl: d.hl.values, sel: d.selection }))
         check(`[${tool}] 空区取消高亮有反馈（取消高亮）`, /取消高亮/.test(t), JSON.stringify(t.slice(0, 56)))
@@ -1933,8 +1993,8 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
     await p.cell(gapCell); await sleep(170)
     d = await p.dom()
     if (tool === 'two') {
-      // 双色：点有候选格的非数字空白处（非候选命中）也不取消高亮、不动选区
-      check('[two+候选] 点有候选格的非数字空白处（非候选命中）→ 保持高亮 4 与选区（双色点空不取消高亮）', hlIs(d, 4) && d.selection.includes('r1c4'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
+      // 双色（续十四）：点有候选格的非数字空白处（非候选命中）→ 选中该格、高亮仍 4（sticky，不取消）
+      check('[two+候选] 点有候选格的非数字空白处（非候选命中）→ 选中该格、高亮仍 4（不取消高亮）', hlIs(d, 4) && JSON.stringify(d.selection) === JSON.stringify([gapCell]), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection, gap: gapCell }))
       // 重新点亮高亮 4（清除再点，清锚点；否则再点同一格会被当成取消高亮），再从候选框点双色起点
       await p.tab('highlight'); await p.opt('highlight:clear'); await sleep(140); await p.opt('highlight:4'); await sleep(150); await p.tab('two'); await sleep(140)
     } else {
@@ -2092,7 +2152,7 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   // user-filled cell r1c1=1: tap-select it, fill via keyboard, back to highlight, clear
   await touchTap('r1c1', { radius: 26 })
   await p.key('q'); await sleep(110); await p.key('1'); await sleep(260)
-  await p.key('h'); await sleep(140); await p.key('0'); await sleep(200)
+  await p.key('r'); await sleep(140); await p.key('0'); await sleep(200)
   await touchTap('r1c1', { radius: 32, move: [0, 10] })
   d = await p.dom()
   check('触摸 粗手指: 点自己填的 r1c1=1（半径 32）→ 高亮切到 1', hlDigit(d, 1) && d.selection[0] === 'r1c1' && Number(d.values.r1c1) === 1, JSON.stringify({ hl: d.hl.values.slice(0, 3), sel: d.selection, v: d.values.r1c1 }))
@@ -2112,6 +2172,10 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   const syScroll = await scrollY()
   check('触摸 竖向拖动 100px → 页面跟手 1:1 滚动（scrollY>40），不改高亮/选区、不触发放松点击', syScroll > 40 && d.hl.values.join() === beforeScroll.hl.values.join() && d.selection.join() === beforeScroll.selection.join(), JSON.stringify({ scrollY: syScroll, hl: d.hl.values.slice(0, 2), sel: d.selection }))
   await p.eval('window.scrollTo(0, 0)'); await sleep(100)
+  // 续十四 (2026-12-28 下午 user: 「鼠标在格子上，hover内容没啥意义，还挡住了盘面，请去掉hover内容」):
+  // 盘面 SVG 不再有 <title>（原生 hover tooltip 不挡盘面），aria-label 仍保留（无障碍/读屏）。
+  const svgTitle = await p.eval(`(() => { const s = document.querySelector('figure svg[data-sb-svg]'); return s ? { titles: s.querySelectorAll('title').length, aria: s.getAttribute('aria-label') || '' } : null })()`)
+  check('盘面 SVG 无 <title> hover tooltip（不挡盘面），aria-label 保留', !!svgTitle && svgTitle.titles === 0 && svgTitle.aria.length > 0, JSON.stringify(svgTitle))
   // restore desktop + mouse emulation for any later loop
   await p.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })

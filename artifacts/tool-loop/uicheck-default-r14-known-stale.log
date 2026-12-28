@@ -1,0 +1,24 @@
+ui-check default (MaEw specs) — 2026-12-28 R14/R15 时现状: ok=False
+KNOWN STALE (pre-existing, not introduced by R14/R15): 14 failures
+
+- hint-H @ 760px / glyphs: wrong style for candidate r5c7 digit 1 (plain 3×3) at (466.333,336.333): fill rgb(22, 32, 44) ≠ #445063
+- hint-H @ 760px / edit: multi: mouse long-press drag r4c6→r4c7→r4c8 should paint a 3-cell one-shot selection (多选 OFF, 已选 3 格), got {"cells":["r4c8"],"count":1,"attr":"r4c8","text":"r4c8 · 空","countAttr":"1","multi":"false","multiPressed":"false","figureMulti":"false"}
+- hint-H @ 420px / glyphs: wrong style for candidate r5c7 digit 1 (plain 3×3) at (466.333,336.333): fill rgb(22, 32, 44) ≠ #445063
+- hint-H @ 420px / edit: reset: localStorage draft should be KEPT (timeline + 题目最初 survive refresh), got draftKept=false
+- compact @ 760px / glyphs: wrong style for candidate r4c5 digit 1 (framed, tight 3×3) at (274.333,212.333): fill rgb(22, 32, 44) ≠ #445063
+- compact @ 760px / edit: multi: mouse long-press drag r4c6→r4c7→r4c8 should paint a 3-cell one-shot selection (多选 OFF, 已选 3 格), got {"cells":["r4c8"],"count":1,"attr":"r4c8","text":"r4c8 · 空","countAttr":"1","multi":"false","multiPressed":"false","figureMulti":"false"}
+- compact @ 420px / glyphs: wrong style for candidate r4c5 digit 1 (framed, tight 3×3) at (274.333,212.333): fill rgb(22, 32, 44) ≠ #445063
+- compact @ 420px / edit: reset: localStorage draft should be KEPT (timeline + 题目最初 survive refresh), got draftKept=false
+- second-clues @ 760px / edit: multi: mouse long-press drag r4c6→r4c7→r4c8 should paint a 3-cell one-shot selection (多选 OFF, 已选 3 格), got {"cells":["r4c8"],"count":1,"attr":"r4c8","text":"r4c8 · grey","countAttr":"1","multi":"false","multiPressed":"false","figureMulti":"false"}
+- second-clues @ 420px / edit: multi: mouse long-press drag r4c6→r4c7→r4c8 should paint a 3-cell one-shot selection (多选 OFF, 已选 3 格), got {"cells":["r4c8"],"count":1,"attr":"r4c8","text":"r4c8 · grey","countAttr":"1","multi":"false","multiPressed":"false","figureMulti":"false"}
+- sidebar @ 760px / sidebar: touch multi: long-press r4c6 then drag to r4c7 should paint a 2-cell path (已选 2 格, 多选 OFF), got {"cells":["r4c6"],"count":1,"text":"r4c6 · 空","multi":"false","multiPressed":"false","figureMulti":"false"}
+- sidebar @ 420px / sidebar: touch multi: long-press r4c6 then drag to r4c7 should paint a 2-cell path (已选 2 格, 多选 OFF), got {"cells":["r4c6"],"count":1,"text":"r4c6 · 空","multi":"false","multiPressed":"false","figureMulti":"false"}
+- sidebar @ 360px / sidebar: touch multi: long-press r4c6 then drag to r4c7 should paint a 2-cell path (已选 2 格, 多选 OFF), got {"cells":["r4c6"],"count":1,"text":"r4c6 · 空","multi":"false","multiPressed":"false","figureMulti":"false"}
+- dark @ 760px / theme: dark candidates: expected fill #c2ccda, got ["#f1f5fa"]
+
+分类：
+1) edit/sidebar 长按拖选（续四 2026-12-27 点选优先已取消长按多选 → 旧断言仍期望一次性路径 / 持久多选）
+2) glyphs/dark 候选字色（续九/annotation CON-01：着色底候选字=主字色 #16202c / 暗 #f1f5fa；旧断言仍期望无色 muted #445063 / #c2ccda）
+3) edit reset draftKept（续十二：重做保留草稿 → 旧断言仍期望 draftCleared）
+本轮 R14/R15：键盘/提示/角标断言（wantKeys/modeKeys/toolKeys/提示正则）全部通过，无新增失败；classic 83/83。
+另案对齐。

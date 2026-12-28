@@ -131,7 +131,7 @@
 - **单元格工具（高亮 / 填数 / 候选 / 着色 / 混沌边界）**：选空格仍**保持高亮（sticky，不回归）**；仅已填格 toggle / 高亮按钮 / 清除·0 / 填数 / 自动高亮改高亮；`Escape` 仍只清选区/多选；`0`/清除清高亮+选区。边界（chaos）同「非高亮工具」反馈（web 页仅经典 9×9，边界由 DSH ui-check 覆盖）。
 - **多选 ON**：同高亮数字的已填格点击 = **纯勾选/取消勾选**（不清高亮、不取消多选框；旧行为保持）；点另一数字的已填格 = 高亮切换 → 按既有「高亮切换取消多选框」清空选区（多选按钮仍 ON）。
 - **纯修饰键**：`Ctrl/Cmd+点击`、`Shift+点击`（矩形）永不改高亮、不动多选按钮（保持既有规则，`autoHlSigRef` 抑制）。
-- **不变**：高亮仍 view-only（不改 `stateId`/values/candidates/标注/历史）；填数→高亮该数字；填数/候选页未选格或只选给定格时 1–9 仍回退高亮（键盘与按钮一致）；快捷键 H/L/K/T/A/B/N/X；`0`/清除；Esc 语义；刷新不持久。
+- **不变**：高亮仍 view-only（不改 `stateId`/values/candidates/标注/历史）；填数→高亮该数字；填数/候选页未选格或只选给定格时 1–9 仍回退高亮（键盘与按钮一致）；快捷键 H/L/K/T/A/B/N/X（**续十四起工具页签快捷键改为 Q/W/E/R/A/S/D/F，旧 H/L/K/T 不再切工具；B/N/X 不变**）；`0`/清除；Esc 语义；刷新不持久。
 - **实现**：`client.js` `selectCell`（`clickedEntry` 分支：`turningOff = !wasMulti && highlightDigitRef.current === d`，写入 `autoHlSigRef` 防 autoHl effect 反悔；字符工具空区清高亮+清选区）；`handleBoardBlankClick`（挂到卡片/置顶棋盘 `[data-sb-board]` `onClick`，忽略 `[data-cell]` / `[data-sb-candidate-hit]`）；ALS 构建器分支（已填格 toggle + 反馈）；`showFeedback` 文案。
 
 **例行化监测（这次一并补上「很多这种交互」的闭环）**
@@ -166,6 +166,8 @@
 - **线上验证**：（2026-12-27 晚，PR #34 合并 `0af7b2d0` → deploy run `52093710786` 成功 → gh-pages `d72d537e`；线上 `meta sb-version` / `version.json` = `0af7b2d01aad`）：① 深链 `/test/Nx36/Nx34/Nx25` → 404 兜底跳到 `/test/?addresses=Nx36%2FNx34%2FNx25`，页面挂载 Nx36（链路 3 节点）；② 线上 `--only testdev` **18/18 checks 通过**（约 53 秒；`artifacts/tool-loop/live-v34-testdev-report.json`）；③ `live-after`：首页 GitHub 图标桌面 `right=1260/top=11/38×38`、手机 `right=378/top=60/44×44`；测试页 7 选→三剑鱼（候选 223→222、ghost r9c4:4）、Nx34→XY-Wing（232→230、2 ghost）、手机触摸 XY-Wing 命中且 `scrollWidth=390`；证据 `artifacts/test-dev-page/live-after/`、`artifacts/github-link/live-after/`。。
 
 ## 选中态统一一种蓝 + 多选下点已填格直接选中 + 双色点空保持高亮（2026-12-27 晚（续六））
+
+> **2026-12-28 下午（续十四）更新**：双色点空从「保持选区不动」改为**选中该格**（高亮仍保持不取消）；点棋盘空白边距仍保持；链/候选色仍「点空取消高亮+清选区」。见上/下节「双色空白处点击恢复选中」。
 
 用户 18:08/18:21/18:22/18:23 UTC：「双值格、自动多选这些格…选中它是一个状态，点到其他地方又是一个颜色…刚点它的时候它不是蓝色」「双色…点到了空的无法填色的区域，高亮会被取消掉，不在我的预期内」「按照我的预期改，包括前面的双值啊，这些要么是开启，要么是关闭的状态」「多选也很奇怪…闪黑一下…选中就是选中，没选中就是没选中…怎么会有深黑的状态」。
 
@@ -494,8 +496,10 @@ node scripts/tool-loop-check.mjs --json --out /tmp/loop.json   # 机器可读报
 | 26 | `a1hl` 自动1 填入不切换高亮（2026-12-27 深夜（续十·补充）） | 8 | 高亮 7 → 开自动1 → 选 2 候选格 r2c6 `{2,3}` 删 2 → 自动1 填 r2c6=3（并级联 39 格）：高亮仍 7（hlV 全 7）+ 合并节点含自动1 + 选区保留 → 撤销：候选恢复 `{2,3}`、高亮仍 7（不清 0）、选区保留；高亮 7 → 选 1 候选格 r3c4 `{6}` → 开自动1（填 18 格）：高亮仍 7 → 撤销：回候选 6、高亮仍 7、选区保留；显式填 5 → 高亮 5、点已填 7 → 高亮 7（原行为不变） |
 | 27 | 续十二：/test/ 简化聚合工具组 + 自动1 侧效应蓝底退场（并入 `testdev` / `candhl`） | +16 | `testdev` 18→30：9 组 18 工具/6 聚合、单数链→X链+摩天楼、数对→显性+隐性、三数对、带鳍鱼、单数链未在所选、排除法整盘填 5 格+撤销；`candhl` 17→21：高亮 4 选 r2c1 → 自动1 填 r2c8=4/清 r2c1 的 4 → 选区 []/无蓝底/无高亮底，撤销候选 4 回来、选区仍空 |
 | 28 | `cmdclick` Mac Cmd+click 一次性多选（Meta 真实修饰键；续十三）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点 | 12 | 按住 Cmd（Meta=4）点 3 格：3 格入选、多选 OFF、无高亮、stateId 不变 → 提前松 Cmd（press meta=4 / release meta=0）连点 3 格仍全入选（旧版只剩最后 1 格）→ 已填 4 高亮 + 选中 r1c4 时 Cmd+click 已填 8（提前松）：加选 r2c3、高亮仍 4（旧版切 8 且 r1c4 丢选）→ 再 Cmd+click 已选格（提前松）退选（旧版取消不掉）→ 按下后才按 Cmd（press 0 / release 4）仍加选 → 跨格按 r1c1/松 r1c2 后紧跟普通点 r1c3 生效（旧版被 480ms 保护吞掉）→ 快速连点 4 格（hold 10ms）全入选 |
+| 29 | `toolkeys` 工具快捷键 QWER + ASDF（经典；续十四）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步 | 7 | 经典 8 页签顺序 填数/候选/着色/高亮/链/候选色/双色/ALS + 角标 `Q W E R A S D F` + `aria-keyshortcuts` 与角标一致 → 提示行「快捷键 Q/W/E/R/A/S/D/F 切工具」且不含旧 H/L/K/T → 按 q/w/e/r/a/s/d/f 依次切到对应工具（8/8）→ 旧 h/l/k/t 不再切工具（停在 填数）→ A=链、F=ALS → 切工具不改盘面/不写时间轴 |
+| 30 | `linkarc` 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥8） | 4 | 3 条同列竖链（r1c2:2→r3c2:2、r1c2:6→r4c2:6、r2c2:4→r4c2:4）建链 → DOM/export 各 3 条、stateId 不变、时间轴 全标+3 链节点 → 全部 `shape=arc`/`avoid=true`/`Q` 曲线（旧版前两条为直线 `L`）→ 路径到全部非端点候选中心最近距离 ≥8（旧版穿心=0，命中 r2c2:2 等 7 处）→ r1c2:2→r3c2:2 到 r2c2:2 ≥9.5（旧版 0） |
 
-**本地实测**（2026-12-28 下午（续十三），`web/dist` 构建后；续十三 Mac Cmd+click 判定 + 续十二 `/test/` 简化聚合工具 + 自动1 侧效应蓝底退场 + 续十一快捷按钮开启态=浅蓝底+蓝字 + 续十删高亮候选蓝底退场/自动1 不切高亮 + 续九高亮浅蓝底恢复 + 续八/七/六/…）：**27/27 loops，497 checks，0 failed**（`cmdclick` 12、`a1hl` 8、`candhl` 21、`quick2` 14、`hlsw` 114、`hlclick` 65、`testdev` 30、`qa` 19、`candidate` 20、`multi` 10、`timeline` 10、`linkgroup` 10、`update` 18、`picker` 6、`peer` 6、`redo` 14、`export` 7、`import` 5、`color` 10、`highlight` 7、`link` 14、`candcolor` 7、`bilocal` 11、`two` 10、`als` 8、`inert` 5 等；以 `artifacts/tool-loop/local-report.json` 为准）；`ui-check --classic` **83/83**（31 shots，`artifacts/tool-loop/uicheck-classic-2026-12-28.log`）；plugin `npm test` 12 套件（`plugin-test-2026-12-28.log`）；web `npm test`（`web-test-2026-12-28.log`）。
+**本地实测**（2026-12-28 下午（续十四），`web/dist` 构建后；续十四 双色空白点击/快捷键 QWER+ASDF/去 hover title + 续十三 Mac Cmd+click 判定 + 续十二 `/test/` 简化聚合工具 + 自动1 侧效应蓝底退场 + 续十一快捷按钮开启态=浅蓝底+蓝字 + 续十删高亮候选蓝底退场/自动1 不切高亮 + 续九高亮浅蓝底恢复 + 续八/七/六/…）：**29/29 loops，509 checks，0 failed**（`toolkeys` 7、`linkarc` 4、`cmdclick` 12、`a1hl` 8、`candhl` 21、`quick2` 14、`hlsw` 115、`hlclick` 65、`testdev` 30、`qa` 19、`candidate` 20、`multi` 10、`timeline` 10、`linkgroup` 10、`update` 18、`picker` 6、`peer` 6、`redo` 14、`export` 7、`import` 5、`color` 10、`highlight` 7、`link` 14、`candcolor` 7、`bilocal` 11、`two` 10、`als` 8、`inert` 5 等；以 `artifacts/tool-loop/local-report.json` 为准）；`ui-check --classic` **83/83**（31 shots，`artifacts/tool-loop/uicheck-classic-2026-12-28.log`）；plugin `npm test` 12 套件（`plugin-test-2026-12-28.log`）；web `npm test`（`web-test-2026-12-28.log`）。
 
 **设计要点 / 已知限制**
 - 断言绑「用户动作 → 可见结果」：点格用真实 CDP 鼠标坐标（空格点格子左上角避开候选命中区；已填格点中心），按钮/页签/色块用真实鼠标点中心，键盘用 window `KeyboardEvent`；打开导出弹窗会清掉普通单选（真实行为），所以需要选区的步骤在读取导出后显式重选。
@@ -626,7 +630,29 @@ python3 -m http.server 8877 -d web/dist   # 本地预览 http://127.0.0.1:8877/
 - **改**（`87-board-card.js` → 重建 `client.js`）：① `pointerdown` 记下修饰键意图 `modsDown`，pointerup 合成修饰点击用 `modsDown || pointerup`（按下时按着 Cmd/Ctrl/Shift 即算；按下后才按 Cmd 的仍由原生 click 的 pureModifier 兜底）；② 普通鼠标按下时 `clearTrailingClickSuppress()` 清掉残留保护（保护只吞自己那次 pointerup 的 click）；③ 显式删/多选/高亮/Shift 矩形语义不变。
 - **为什么旧闭环测不出来**：`multi`/`hlsw` 等旧用例只发 **Ctrl（CDP modifiers=2）**——macOS 上 Ctrl+click 走 contextmenu、没有原生 click；且 `mousePressed`/`mouseReleased` 用同一修饰键。从未测过真实 Mac **Cmd（Meta=4）** 与「按下时按着 Cmd、松开前先放 Cmd」的时序。新增 `cmdclick`（真实 Meta=4 + press/release 修饰键错开 + 跨格 + 紧跟普通点击）：**旧版线上 5/12 红**（`old-live-cmdclick-loop-red.log`）→ **新版 12/12 绿**（`new-local-cmdclick-loop-green.log`）→ 线上部署后 `--only cmdclick` 12/12。
 - **Before / After**：`cmdclick-mac-before-after.png`（A–D 4 行×2 列 + 状态表 + 根因/修复/闭环说明）；`before/`、`after/`（各 5 张 + `results.json` + `probe.log`）、`live-after/`；`probe-cmdclick.mjs`。
-- **线上验证**：__LIVE_R13__
+- **线上验证**：（2026-12-28 下午，PR #42 合并 `81c52fac61f1` → deploy run `52233115525` 成功 → 线上 `version.json` = `81c52fac61f1`）：线上 `--only cmdclick` **12/12 通过**（旧版线上同用例 5/12 红）；线上 `probe-cmdclick.mjs`（`artifacts/cmdclick-mac/live-after/`）A `sel=[r1c4,r2c3]`/`hl=['4']`、B `sel=[r2c1,r2c2,r2c8]`、C `sel=[]`、D `sel=[r1c3]`，与本地一致；日志 `artifacts/cmdclick-mac/live-cmdclick-loop-green.log`
+
+## 双色空白处点击恢复选中 + 快捷键 QWER/ASDF + 去掉盘面 hover 提示（续十四，2026-12-28 下午 13:29–13:43 UTC 用户反馈）
+
+用户 13:29–13:43 UTC：「“双色”的工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」「工具快捷键设计成 QWER 和 ASDF 因为它们在键盘相同区域，方便按」「鼠标在格子上，hover内容没啥意义，还挡住了盘面，请去掉hover内容」。
+
+- **复现**（Before = 线上 `81c52fac61f1`；Nx25 全标；真实鼠标 CDP；`artifacts/r14-ux/`）：**A** 双色下高亮 4 + 选已填 4（r1c4）→ 点空格 r2c1 左上角（非候选数）→ 旧版选区仍 `[r1c4]`（空格没选中，只提示「请点候选数字…」），高亮 4；**A2** 高亮 8 + 选 r2c3 时点空格 r2c1 → 同样无反应；**B** 页签角标/提示旧为 `Q W E H L K T A`（经典）/ `Q W E R H L K T` + ALS A（混沌）；**C** 盘面 SVG 带 `<title>经典 9×9 · 宗师练习 ③</title>`，鼠标在任意格子上弹原生 tooltip 挡盘面。
+- **改**（`87-board-card.js` / `10-theme.js` / `75-render-ui.js` / `70-render-board.js` → 重建 `client.js` + web）：① 双色：`selectCell` 的「点空取消高亮」分支只保留链/候选色，双色点空走正常选区 → **空格被选中、高亮保持 sticky 不取消**；点已填格仍切高亮+选中；点棋盘空白边距仍保持（不取消高亮、不清选区，延续续六）；不再提示「请点候选数字」。② 快捷键：**经典 Q 填数 · W 候选 · E 着色 · R 高亮 · A 链 · S 候选色 · D 双色 · F ALS**；混沌 `边界` = **T**（经典忽略 T）；旧 H/L/K/T 不再切工具；页签顺序/显示不变，角标/`aria-keyshortcuts`/提示行/帮助弹窗/测试同步。③ hover：盘面 SVG 去掉 `<title>` 子节点（保留 `role="img"` + `aria-label`，读屏名称不变），鼠标在格子上不再弹提示。
+- **测试/闭环**：新增 `toolkeys`（**7 checks**：经典 8 工具角标 `Q/W/E/R/A/S/D/F` + aria 一致 + 提示行「快捷键 Q/W/E/R/A/S/D/F 切工具」+ 按键逐一切换 + 旧 H/L/K/T 失效 + A=链/F=ALS + 不编辑盘面）；`hlsw` 114→**115**（+ 盘面 SVG 无 `<title>`、`aria-label` 保留；双色空白断言更新：空格 → 选中该格、高亮仍 4；已填格/边距语义不变）；`qa` 19；`ui-check` MaEw/经典键盘矩阵（`Q/E/T/R/A/S/D/W` + overlay `Q/E/T/R/W` + 提示/角标）同步；`test/run.mjs`、`classic.test.mjs`、`assume.test.mjs` 角标/提示/映射断言同步。**全量 `check:tools`：`29/29 loops，509 checks，0 failed`**。
+- **证据**：`artifacts/r14-ux/r14-ux-before-after.png`（A/A2 双色、B 快捷键对照表 + 实测按键、C hover 探针；Before 线上 `81c52fac61f1` / After 本次 / live-after；`before/`、`after/` 各 8 张 + `results.json` + `probe.log`；`probe-r14.mjs`）。**hover 说明**：原生 tooltip 属浏览器 UI，headless 截图不含；Before/After 以 DOM 探针为证（`svg > title` 1→0、`aria-label` 保留同名）。
+- **线上验证**：__LIVE_R14__
+
+## 竖着的链不再穿过数字：链遮挡绕弧补完（续十五，2026-12-28 下午 13:53–13:57 UTC 用户反馈）
+
+用户 13:53「竖着的链没有弧度，会穿过数字，有歧义」+ 13:57「把整个对话上下文都扫一遍，我感觉你是前面后面没连起来，需求都漏这漏那的」。重扫全线程：这是 12-27 09:42「链等图案工具视觉可读、不遮数字 + 规范/lint」那条要求里链遮挡绕弧的尾巴——当时只做到「能绕就绕，绕不开退回直线」；后续实现了垂直弦的对称弧（D=4..130），但竖链（同列跨格）穿过中间候选时，垂直方向全是同列/邻列候选，对称弧全部撞障碍 → 退回直线穿数字。
+
+- **复现/统计**（Nx25 全标；`artifacts/link-vertical/`）：同列同数字 450 对 → 403 对直线撞候选；**221 对旧路由无干净弧 → 穿数字**。典型：`r1c2:2→r3c2:2` 直线 `M103 20.33L103 144.33` 到 `r2c2:2` 距离 **0**；`r1c2:6→r4c2:6` 直线到 6 个候选距离 0。旧版只有「垂直弦对称弧」：竖链按垂直方向上下/左右全是同列候选，D=4..130 全撞 → 返回 null → 直线。
+- **改**（`70-render-board.js`）：`linkFindArc` ① **斜向弧**：`ctrl = mid + normal·(2D·side) + tangent·(2·T)`，`T=±24..168`（弧峰偏离中点 → 可穿候选间空隙/绕簇）；② **4 档安全距离**（`LINK_TIER_CLEAR`：全量 `half+3.2` → 框外 `+1.4` → 框外 `+0.45` → 框边 `max(8.2, half)`，均不进入候选数字/方框）；③ 评分 `bulge + 22*tier + 2*(T?1:0)`（浅弧优先）；逐档先对称弧再斜向弧，全无解才退回原路径。端点/`data-sb-link-shape`/`data-sb-link-avoid` 不变。
+- **结果**（同一组 3 条竖链）：`r1c2:2→r3c2:2` → 小弧 `Q123 82.33` 从 r2c2「2」与「3」之间绕过（最近候选中心 10，方框半宽 8 → 框外 2px）；`r1c2:6→r4c2:6` → 大弧 `Q191.67 14` 右侧绕开（最近 ≥12）；`r2c2:4→r4c2:4` → 小弧 `Q102.33 165`（最近 10）。三条全部 `arc`+`avoid=true`。
+- **闭环**：新增 `linkarc` **4 checks**：3 条同列竖链全部 `arc/avoid/Q`；路径到全部非端点候选中心最近距离 ≥8；`r1c2:2→r3c2:2` 到 `r2c2:2` ≥9.5；DOM/export 3 条 + 时间轴 全标+3 链节点 + stateId 不变。**旧版线上 `--only linkarc` → 4 checks 3 failed**（`old-live-linkarc-red.log`）→ 新版 4/4 绿；`classic.test.mjs` 增 `MfVert`（竖链绕弧、`Q`、到 r2c1:2 > 9.8）。全量 `check:tools` **29/29 loops，509 checks，0 failed**。
+- **审计对齐（13:57 全线程重扫）**：① 竖链穿数字 = 09:42 链遮挡重绘的「绕不开退回直线」尾巴，非新需求，已补完；② 默认 `ui-check` 套件 14 条过期断言（续四取消长按多选 → `edit`/`sidebar` 仍测长按拖选；续九着色底候选字主字色 → `glyphs`/`dark` 仍期望旧灰/旧深色；续十二重做保留草稿 → `edit` 仍期望 `draftKept=false`）→ 本轮未新增失败（键盘/提示/角标断言全过），另案对齐；`ui-check --classic` 83/83；③ 双色两次要求合并：18:21「点空不取消高亮」+ 13:29「点非候选数区要触发高亮+选中」→ 空格的空白处=选中该格、高亮保持；已填格=切高亮+选中；棋盘边距保持。
+- **证据**：`artifacts/link-vertical/link-vertical-before-after.png`（A 放大 2× 对比、B 全盘对比 + 状态表；Before 线上 `81c52fac61f1` / After 本次 / live-after）；`before.png`、`after.png`、`lb-zoom.png`、`la-zoom.png`、`before-results.json`、`after-results.json`、`probe-linkvert2.mjs`、`old-live-linkarc-red.log`、`new-local-linkarc-green.log`。
+- **线上验证**：__LIVE_R15__
 
 ## 已知边界
 

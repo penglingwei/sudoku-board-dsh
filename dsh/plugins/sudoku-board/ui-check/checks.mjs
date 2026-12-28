@@ -1609,9 +1609,9 @@ function checkInteraction(expected, snapshot, interaction) {
   if (sel.selectionCount !== 1) errors.push('select: expected exactly 1 selection highlight, found ' + String(sel.selectionCount))
   if (sel.defaultOptions !== 11) errors.push('select: highlight mode (default) should expose 9 highlight digits + XY + clear, got ' + String(sel.defaultOptions))
 
-  // 1a. Q/W/E/R/H/L/K/T switch the eight tools exactly like clicking the tabs.
+  // 1a. Q/W/E/T/R/A/S/D switch the eight tools exactly like clicking the tabs (QWER + ASDF; T = 边界).
   const hints = interaction.keyTabHints || []
-  const wantKeys = { digit: 'Q', candidate: 'W', color: 'E', border: 'R', highlight: 'H', link: 'L', candcolor: 'K', two: 'T' }
+  const wantKeys = { digit: 'Q', candidate: 'W', color: 'E', border: 'T', highlight: 'R', link: 'A', candcolor: 'S', two: 'D' }
   for (const [tool, key] of Object.entries(wantKeys)) {
     const h = hints.find((x) => x.key === tool)
     if (!h) errors.push('tool key hints: missing tab ' + tool)
@@ -1625,14 +1625,14 @@ function checkInteraction(expected, snapshot, interaction) {
     ['q', interaction.modeKeyQ, 'digit', 10],
     ['w', interaction.modeKeyW, 'candidate', 12],
     ['e', interaction.modeKeyE, 'color', colorOptionsCount],
-    ['r', interaction.modeKeyR, 'border', 4],
-    ['h', interaction.modeKeyH, 'highlight', 11],
-    // 链: 强链 / 弱链 / 自动 / 隐藏 / 清除 / 撤销 / 分组 = 7 options (撤销 shares unified history; 分组 = Grouped X-Chain endpoint state button)
-    ['l', interaction.modeKeyL, 'link', 7],
-    // 候选色: 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside K)
-    ['k', interaction.modeKeyK, 'candcolor', colorOptionsCount],
-    // 双色: 4 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
-    ['t', interaction.modeKeyT, 'two', 4],
+    ['t', interaction.modeKeyT, 'border', 4],
+    ['r', interaction.modeKeyR, 'highlight', 11],
+    // 链(A): 强链 / 弱链 / 自动 / 隐藏 / 清除 / 撤销 / 分组 = 7 options (撤销 shares unified history; 分组 = Grouped X-Chain endpoint state button)
+    ['a', interaction.modeKeyA, 'link', 7],
+    // 候选色(S): 9 swatches + 清除 = color options (双值 quick toggle + 双色 tab live outside S)
+    ['s', interaction.modeKeyS, 'candcolor', colorOptionsCount],
+    // 双色(D): 4 preset colour pairs (pair buttons toggle show/hide; no 清除 button)
+    ['d', interaction.modeKeyD, 'two', 4],
   ]
   for (const [key, got, tool, opts] of modeKeys) {
     if (!got) { errors.push('mode key ' + key.toUpperCase() + ': not captured'); continue }
@@ -1643,7 +1643,7 @@ function checkInteraction(expected, snapshot, interaction) {
     if (got.tag !== interaction.baseline.tagValue) errors.push('mode key ' + key.toUpperCase() + ': switching tools must not edit the board/tag, got ' + JSON.stringify(got.tag))
   }
   const mk = interaction.modeKeysKeptState || {}
-  if (mk.tagUnchanged !== true) errors.push('mode keys: Q/W/E/R must leave the board/tag untouched')
+  if (mk.tagUnchanged !== true) errors.push('mode keys: Q/W/E/T/R/A/S/D must leave the board/tag untouched')
   const mki = interaction.modeKeyInInput || {}
   if (mki.active !== 'candidate') errors.push('mode keys: a q/w/e/r key pressed inside a focused text input must NOT switch tools (active became ' + JSON.stringify(mki.active) + ')')
 
@@ -1813,7 +1813,7 @@ function checkInteraction(expected, snapshot, interaction) {
   if (!Array.isArray(multi.batchColors) || multi.batchColors.some((c) => !c) || multi.batchColors[0] !== multi.batchColors[1]) errors.push('multi: batch colour should paint the same colour on both selected cells, got ' + JSON.stringify(multi.batchColors))
   if (!multi.afterEscape2 || multi.afterEscape2.count !== 0 || multi.afterEscape2.multi !== 'false') errors.push('multi: Escape should clear the second multi-selection, got ' + JSON.stringify(multi.afterEscape2))
 
-  notes.push('focus/tap cell → toolbar below board; option buttons always shown (no 点盘面选一格/该格已有数字 hints); Q/W/E/R switch 填数/候选/颜色/边界 like clicking tabs (ignored while typing in an input); 候选清空 deletes a 填数 digit and candidate digits convert fills; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag + '; multi-select (Phase 0): Ctrl+click toggle, Shift+click rectangle, mouse long-press = one-shot selection (多选 stays OFF; no-drag release = slow tap → 高亮 7; drag keeps 高亮 0; trailing click suppressed), long-press drag paints a path, candidate toggles keep the selection, 多选 ON toggles + batch colour, Escape clears')
+  notes.push('focus/tap cell → toolbar below board; option buttons always shown (no 点盘面选一格/该格已有数字 hints); Q/W/E/T/R switch 填数/候选/颜色/边界/高亮 like clicking tabs (ignored while typing in an input); 候选清空 deletes a 填数 digit and candidate digits convert fills; keyboard digits match clicking digit options (候选 toggle / 填数) and are ignored in 颜色; 候选/填数/颜色/边界 edits update tag; 记录 tag saves edited snapshot; two-step reset restores ' + expected.tag + '; multi-select (Phase 0): Ctrl+click toggle, Shift+click rectangle, mouse long-press = one-shot selection (多选 stays OFF; no-drag release = slow tap → 高亮 7; drag keeps 高亮 0; trailing click suppressed), long-press drag paints a path, candidate toggles keep the selection, 多选 ON toggles + batch colour, Escape clears')
   return makeResult('edit', 'focus toolbar + edits + snapshot + reset', errors, notes.join('; '))
 }
 
@@ -1912,7 +1912,7 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     const mg = m && m.optionsGrid ? m.optionsGrid : null
     if (mg && mg.rows !== (readyLarge ? 1 : 2)) errors.push('sidebar keys: ' + k.toUpperCase() + ' options should be in ' + String(readyLarge ? 1 : 2) + ' row(s), got ' + String(mg.rows))
   }
-  notes.push('sidebar Q/W/E/R/H/L/K switch tool tabs even with no cell selected, keeping toolbar height constant; option buttons always visible (no hint states); mobile 40px tall, 5/6-col two-row grid (border 2×2), ≥44px wide; desktop 1 row')
+  notes.push('sidebar Q/W/E/R/A/S/D switch tool tabs even with no cell selected, keeping toolbar height constant; option buttons always visible (no hint states); mobile 40px tall, 5/6-col two-row grid (border 2×2), ≥44px wide; desktop 1 row')
   // The board must adapt to the limiting dimension: tall/wide panes fill height,
   // narrower panes fill width (while the other dimension stays inside the box).
   if (r.fit && width > 600 && r.fit.fillsHeight !== true) errors.push('ready: on a wide/short pane (' + String(width) + 'px wide) the board should fill the remaining height; fillsWidth=' + String(r.fit.fillsWidth) + ' fillsHeight=' + String(r.fit.fillsHeight) + ' drawn ' + JSON.stringify(r.fit.drawn) + ' content ' + JSON.stringify(r.fit.content))
@@ -2544,7 +2544,7 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
   if (es.actions !== 3) errors.push('desktop edit: 3 direct tag buttons should remain while editing, got ' + String(es.actions))
   if (es.selectionCount !== 1) errors.push('desktop edit: selected cell should be highlighted once, got ' + String(es.selectionCount))
   const emk = pin.editModeKeys || {}
-  const wantModes = [['q', 'digit', 10], ['e', 'color', 10], ['r', 'border', 4], ['w', 'candidate', 12]]
+  const wantModes = [['q', 'digit', 10], ['e', 'color', 10], ['t', 'border', 4], ['r', 'highlight', 11], ['w', 'candidate', 12]]
   for (const [k, tool, opts] of wantModes) {
     const got = emk[k]
     if (!got) { errors.push('desktop keyboard ' + k.toUpperCase() + ': not captured'); continue }
@@ -2583,7 +2583,7 @@ export function checkPinDesktop({ expected, pin, cdpErrors }) {
   if (!(back.cardEditedBadge >= 1)) errors.push('desktop final scroll back: card should keep 已改')
   for (const err of (pin.errors || [])) errors.push('window.__errors: ' + err)
   for (const err of (cdpErrors || [])) errors.push('CDP: ' + err)
-  notes.push('button drag (-90,+60) with suppressed click; collapse/expand at same spot; zoom 115%/100%; overlay Q/W/E/R switch tools (same as tabs) and 4 = candidate:4; 记录 saves/inserts without jump')
+  notes.push('button drag (-90,+60) with suppressed click; collapse/expand at same spot; zoom 115%/100%; overlay Q/W/E/T/R switch tools (same as tabs) and 4 = candidate:4; 记录 saves/inserts without jump')
   return makeResult('pin-desktop', 'desktop pin (1400×900)', errors, notes.join('; '))
 }
 

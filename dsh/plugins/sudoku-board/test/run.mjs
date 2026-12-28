@@ -496,7 +496,7 @@ assert.equal(noSelToolbar.children[0].props['data-sb-options'], '', 'option row 
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props, 'data-sb-tabs'), false, 'first row is not the tabs row')
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 8, 'eight tool tabs: 填数/候选/颜色/边界/高亮/链/候选色/双色')
-assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'H', 'L', 'K', 'T'], 'MaEw tool tabs carry shortcut key badges Q/W/E/R/H/L/K/T')
+assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'T', 'R', 'A', 'S', 'D'], 'MaEw tool tabs carry shortcut key badges Q/W/E/T/R/A/S/D (QWER+ASDF; T=边界)')
 assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-quick-key']).map((n) => n.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'MaEw quick toggles carry key badges B (双值) / N (自动1) / Z (撤销)')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 10, 'digit keypad is shown even without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => n.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'clear is disabled without a selected cell')

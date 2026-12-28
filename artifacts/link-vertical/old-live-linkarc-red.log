@@ -1,0 +1,30 @@
+[FAIL] linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8） — 4 checks, 3 failed (7480ms)
+       ✗ 竖链全部绕弧（shape=arc / avoid=true / d 为 Q 曲线；旧版 r1c2:2→r3c2:2、r1c2:6→r4c2:6 为直线 L） — [{"k":"r1c2:2-r3c2:2","s":"line","av":null},{"k":"r1c2:6-r4c2:6","s":"line","av":null},{"k":"r2c2:4-r4c2:4","s":"arc","av":"true"}]
+       ✗ 弧线不穿过任何不相关候选数字：到全部非端点候选中心的最近距离 ≥ 8（旧版穿心 = 0，hits 命中） — [{"k":"r1c2:2-r3c2:2","min":0,"id":"r2c2:2","hits":[["r2c2:2",0]]},{"k":"r1c2:6-r4c2:6","min":0,"id":"r3c2:3","hits":[["r1c2:9",0],["r2c2:3",0],["r2c2:6",0],["r3c2:3",0],["r3c2:6",0],["r3c2:9",0]]},{"k":"r2c2:4-r4c2:4","min":11.9,"id":"r3c1:9","hits":[]}]
+       ✗ r1c2:2→r3c2:2 绕开正中间的 r2c2:2：最近距离 ≥ 9.5（旧版 0 = 直线穿心） — {"min":0,"minId":"r2c2:2","hits":[["r2c2:2",0]]}
+
+FAIL: 0/1 loops, 4 checks, 3 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T06:07:41.863Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8）",
+      "ok": false,
+      "ms": 7480,
+      "checks": 4,
+      "failed": 3,
+      "errors": [
+        "竖链全部绕弧（shape=arc / avoid=true / d 为 Q 曲线；旧版 r1c2:2→r3c2:2、r1c2:6→r4c2:6 为直线 L） — [{\"k\":\"r1c2:2-r3c2:2\",\"s\":\"line\",\"av\":null},{\"k\":\"r1c2:6-r4c2:6\",\"s\":\"line\",\"av\":null},{\"k\":\"r2c2:4-r4c2:4\",\"s\":\"arc\",\"av\":\"true\"}]",
+        "弧线不穿过任何不相关候选数字：到全部非端点候选中心的最近距离 ≥ 8（旧版穿心 = 0，hits 命中） — [{\"k\":\"r1c2:2-r3c2:2\",\"min\":0,\"id\":\"r2c2:2\",\"hits\":[[\"r2c2:2\",0]]},{\"k\":\"r1c2:6-r4c2:6\",\"min\":0,\"id\":\"r3c2:3\",\"hits\":[[\"r1c2:9\",0],[\"r2c2:3\",0],[\"r2c2:6\",0],[\"r3c2:3\",0],[\"r3c2:6\",0],[\"r3c2:9\",0]]},{\"k\":\"r2c2:4-r4c2:4\",\"min\":11.9,\"id\":\"r3c1:9\",\"hits\":[]}]",
+        "r1c2:2→r3c2:2 绕开正中间的 r2c2:2：最近距离 ≥ 9.5（旧版 0 = 直线穿心） — {\"min\":0,\"minId\":\"r2c2:2\",\"hits\":[[\"r2c2:2\",0]]}"
+      ]
+    }
+  ],
+  "passed": 0,
+  "failed": 1,
+  "checks": 4,
+  "failedChecks": 3,
+  "finishedAt": "2026-12-28T06:07:51.915Z",
+  "ok": false
+}
