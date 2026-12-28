@@ -330,7 +330,15 @@ function App() {
   const [chain, setChain] = React.useState(() => (IS_V2 ? knownChainIds(chainInit.addresses, ALL_PUZZLES) : []))
   const [chainInput, setChainInput] = React.useState('')
   const [nonce, setNonce] = React.useState(0)
-  const [status, setStatus] = React.useState('')
+  // 续二十一 (21:34–21:36 bug): the transient status auto-clears after 4.6s. Two identical
+  // messages in a row (e.g. topbar copy → help-modal copy of the deploy prompt: both
+  // 「已复制部署 Prompt：…」) used to keep the OLD timer (state string unchanged → effect did
+  // not re-run), so the timer from the first copy cleared the second copy's status almost
+  // immediately. `statusSeq` bumps on every setStatus, even for the same text, so the effect
+  // always restarts its timer.
+  const [status, setStatusRaw] = React.useState('')
+  const [statusSeq, setStatusSeq] = React.useState(0)
+  const setStatus = React.useCallback((msg) => { setStatusRaw(msg); setStatusSeq((n) => n + 1) }, [])
   const [importOpen, setImportOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
   // 续十九: one-click copy-deploy-prompt (topbar + help modal/details + footer).
@@ -350,11 +358,14 @@ function App() {
   const [stateExportCopied, setStateExportCopied] = React.useState(false)
   const [stateExportError, setStateExportError] = React.useState('')
   const [pickerOpen, setPickerOpen] = React.useState(false)
+  // 续二十一: phones put secondary actions (说明/更新日志/导出/导入/部署 Prompt/GitHub) in a
+  // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + random + more.
+  const [moreOpen, setMoreOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
   // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
   // toast hides behind modals instead of covering them.
-  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen
   const [progress, setProgress] = React.useState(loadProgress)
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
@@ -576,9 +587,9 @@ function App() {
   // Transient toast: never part of the page flow (desktop stays a single-screen workspace).
   React.useEffect(() => {
     if (!status) return undefined
-    const t = setTimeout(() => setStatus(''), 4600)
+    const t = setTimeout(() => setStatusRaw(''), 4600)
     return () => clearTimeout(t)
-  }, [status])
+  }, [status, statusSeq])
 
   React.useEffect(() => {
     if (!anyModal) return undefined
@@ -588,7 +599,8 @@ function App() {
       if (e.key !== 'Escape') return
       e.preventDefault()
       e.stopPropagation()
-      if (pickerOpen) setPickerOpen(false)
+      if (moreOpen) setMoreOpen(false)
+      else if (pickerOpen) setPickerOpen(false)
       else if (exportOpen) setExportOpen(false)
       else if (stateExportOpen) setStateExportOpen(false)
       else if (importOpen) setImportOpen(false)
@@ -607,13 +619,13 @@ function App() {
       clearTimeout(t)
       for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
     }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, anyModal])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, anyModal])
 
   // Move focus into the help / export dialogs when they open (picker & import focus their own
   // controls below); combined with inert on the page behind, Tab stays inside the dialog.
   React.useEffect(() => {
-    if (!helpOpen && !exportOpen && !stateExportOpen) return undefined
-    const sel = helpOpen ? '[data-web-help-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
+    if (!helpOpen && !exportOpen && !stateExportOpen && !moreOpen) return undefined
+    const sel = moreOpen ? '[data-web-more-menu]' : helpOpen ? '[data-web-help-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
     const t = setTimeout(() => {
       try {
         const el = document.querySelector(sel)
@@ -621,7 +633,7 @@ function App() {
       } catch { /* ignore */ }
     }, 40)
     return () => clearTimeout(t)
-  }, [helpOpen, exportOpen, stateExportOpen])
+  }, [helpOpen, exportOpen, stateExportOpen, moreOpen])
 
   // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
   React.useEffect(() => {
@@ -1215,7 +1227,7 @@ function App() {
           h('span', { className: 'level-trigger-meta' }, active.id + ' · ' + String(active.givensCount) + ' 给定'),
           h('span', { className: 'level-trigger-chevron', 'aria-hidden': 'true' }),
         ),
-        h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
+        h('button', { type: 'button', className: 'btn btn-ghost', 'data-web-random': '', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
         // 更新日志 link (2026-12-28 14:27 user: 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」)
         h('a', { className: 'btn btn-ghost changelog-link', 'data-web-changelog-link': '', href: 'changelog.html', target: '_blank', rel: 'noopener', title: '更新日志：每次更新改了什么、验证与上线版本、已知未做/另案' }, '更新日志'),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
@@ -1234,6 +1246,16 @@ function App() {
           'data-web-github-link': '', 'aria-label': 'GitHub 仓库：penglingwei/sudoku-board-dsh', title: 'GitHub 仓库 · penglingwei/sudoku-board-dsh（源码 / Issue）',
         }, h('svg', { viewBox: '0 0 16 16', width: 20, height: 20, 'aria-hidden': 'true', focusable: 'false' }, h('path', { fill: 'currentColor', d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z' }))),
       ),
+      // 续二十一 (2026-12-28 21:30 user: 手机端棋盘上面 icon/计时/选关卡/按钮 太杂乱): phones keep
+      // only brand + timer + level picker + these two compact buttons in the top bar; every other
+      // action lives in the 「更多」 sheet below. Hidden on desktop/tablet.
+      h('button', {
+        type: 'button', className: 'btn btn-ghost mob-only mob-random', 'data-web-random-mobile': '', 'aria-label': '随机一题', title: '随机换一道内置题', onClick: randomPuzzle,
+      }, h('svg', { viewBox: '0 0 16 16', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        h('path', { key: 'a', d: 'M2 4.2h8.6l-2-2M14 11.8H5.4l2 2' }), h('path', { key: 'b', d: 'M13.2 6.8a3.6 3.6 0 0 0-6.4-1.9M2.8 9.2a3.6 3.6 0 0 0 6.4 1.9' }))),
+      h('button', {
+        type: 'button', className: 'btn btn-ghost mob-only mob-more', 'data-web-more-open': '', 'aria-label': '更多操作', 'aria-haspopup': 'dialog', 'aria-expanded': moreOpen ? 'true' : 'false', title: '更多：说明 / 更新日志 / 导出 / 导入 / 部署 Prompt / GitHub', onClick: () => setMoreOpen(true),
+      }, h('svg', { viewBox: '0 0 16 16', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false' }, h('circle', { key: 'a', cx: 3, cy: 8, r: 1.35, fill: 'currentColor' }), h('circle', { key: 'b', cx: 8, cy: 8, r: 1.35, fill: 'currentColor' }), h('circle', { key: 'c', cx: 13, cy: 8, r: 1.35, fill: 'currentColor' }))),
     ),
     status ? h('div', { className: 'status', role: 'status', 'inert': anyModal ? '' : undefined }, status) : null,
     h('main', { className: 'main', 'inert': anyModal ? '' : undefined },
@@ -1256,6 +1278,44 @@ function App() {
         onClick: copyDeployPrompt, title: '复制部署 Prompt：发给你的 AI Agent，部署到你自己的 GitHub Pages（或本地运行）',
       }, deployCopied ? '已复制 ✓' : '复制部署 Prompt')),
     ),
+    moreOpen ? h('div', {
+      className: 'modal-backdrop more-backdrop', 'data-web-more-modal': '', 'data-web-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setMoreOpen(false) },
+    },
+      h('div', { className: 'modal more-menu', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'more-title', 'data-web-more-menu': '', tabIndex: -1 },
+        h('div', { className: 'more-head' },
+          h('div', { className: 'more-head-text' },
+            h('p', { className: 'picker-eyebrow' }, '数独'),
+            h('h2', { id: 'more-title' }, '更多'),
+          ),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setMoreOpen(false) }, '×'),
+        ),
+        h('div', { className: 'more-list' },
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'help', onClick: () => { setMoreOpen(false); setHelpOpen(true) } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '使用说明与快捷键'), h('span', { className: 'more-item-sub' }, '快捷键 Q/W/E/R/A/S/D/F、导入格式、常见问题')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'export', disabled: !parsed.ok, onClick: () => { setMoreOpen(false); openExport() } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导出记录'), h('span', { className: 'more-item-sub' }, '当前盘面 + 标注 + 时间轴；复制或下载 .json/.md')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'state', disabled: !parsed.ok, onClick: () => { setMoreOpen(false); openStateExport() } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导出状态'), h('span', { className: 'more-item-sub' }, '完整盘面状态 JSON；复制给助手分析/求提示')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'import', onClick: () => { setMoreOpen(false); openImport() } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导入题目'), h('span', { className: 'more-item-sub' }, '粘贴 sudoku.coach 题面或 9 行网格')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'deploy', onClick: () => { setMoreOpen(false); copyDeployPrompt() } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, deployCopied ? '已复制部署 Prompt ✓' : '复制部署 Prompt'), h('span', { className: 'more-item-sub' }, '发给你的 AI Agent，部署到你自己的 GitHub Pages')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('a', { className: 'more-item', 'data-web-more-item': 'changelog', href: 'changelog.html', target: '_blank', rel: 'noopener', onClick: () => setMoreOpen(false) },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '更新日志'), h('span', { className: 'more-item-sub' }, '每次更新改了什么、验证与上线版本、已知未做')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '↗')),
+          h('a', { className: 'more-item', 'data-web-more-item': 'github', href: 'https://github.com/penglingwei/sudoku-board-dsh', target: '_blank', rel: 'noopener noreferrer', onClick: () => setMoreOpen(false) },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, 'GitHub 仓库'), h('span', { className: 'more-item-sub' }, 'penglingwei/sudoku-board-dsh · 源码 / Issue')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '↗')),
+        ),
+        h('p', { className: 'more-foot' }, '进度自动保存在本机浏览器；换题不丢，刷新可继续。'),
+      ),
+    ) : null,
     pickerOpen ? h('div', {
       className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setPickerOpen(false) },

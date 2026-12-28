@@ -1511,7 +1511,7 @@ loop('toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着
   })()`)
   const selHl = hlPaint.hl.find((x) => x.cell === 'r1c4')
   const otherHl = hlPaint.hl.filter((x) => x.cell !== 'r1c4')
-  check('Selected 蓝框 + 高亮不叠淡蓝：点已填 r1c4(4) → 选中 rect fill=none + 蓝边；r1c4 的淡蓝 tint fill=none（选中格背景保持白）；其它高亮 4 的格仍保留淡蓝底 rgba(11,79,189,.14)（淡蓝留给高亮等别处）；无 .24 淡蓝选中底', hlPaint.selFill === 'none' && selHl && selHl.fill === 'none' && otherHl.length > 0 && otherHl.every((x) => x.fill === 'rgba(11,79,189,.14)') && hlPaint.pale14 === otherHl.length && hlPaint.wash24 === 0 && hlPaint.outline && hlPaint.outline.stroke === '#0b4fbd', JSON.stringify({ selFill: hlPaint.selFill, selHl, other: otherHl.length, otherFill: otherHl[0] && otherHl[0].fill, pale14: hlPaint.pale14, wash24: hlPaint.wash24 }))
+  check('Selected 蓝框 + 高亮淡蓝保留（续二十一 21:36 修）：点已填 r1c4(4) → 选中 rect fill=none + 蓝边；r1c4 仍是高亮格 → 自身淡蓝 tint 保留 rgba(11,79,189,.14)（selected 不再把高亮格盖成白底）；其它高亮 4 的格同样淡蓝；全部高亮格都有 .14（pale14==hl.length）；无 .24 选中底', hlPaint.selFill === 'none' && selHl && selHl.fill === 'rgba(11,79,189,.14)' && otherHl.length > 0 && otherHl.every((x) => x.fill === 'rgba(11,79,189,.14)') && hlPaint.pale14 === hlPaint.hl.length && hlPaint.wash24 === 0 && hlPaint.outline && hlPaint.outline.stroke === '#0b4fbd', JSON.stringify({ selFill: hlPaint.selFill, selHl, other: otherHl.length, otherFill: otherHl[0] && otherHl[0].fill, pale14: hlPaint.pale14, wash24: hlPaint.wash24 }))
 })
 
 loop('quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）', async (p, { check }) => {
@@ -1979,10 +1979,24 @@ loop('qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快�
     await metrics(375, 667); await p.fresh(); await sleep(500)
     const port375 = await boardRect()
     check('短竖屏 375×667: 棋盘用满宽度（≥330px）并自然滚动', !!port375 && port375.bw >= 330 && !!port375.right && port375.right.t >= port375.left.b - 2, JSON.stringify(port375))
-    // ---- 320 header: short labels fit (no cramped 4-char labels in 48px buttons) ----
+    // ---- 320 header (续二十一 21:30 user: 手机端棋盘上方 icon/计时/选关卡/按钮 太杂乱): one quiet row ----
     await metrics(320, 568); await p.fresh(); await sleep(500)
-    const hdr320 = await p.eval(`(() => { const bs = [...document.querySelectorAll('.controls .btn')].map((b) => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b); return { text: b.innerText.replace(/\\s+/g, ''), w: Math.round(r.width), h: Math.round(r.height), sw: b.scrollWidth, cw: b.clientWidth, fs: parseFloat(s.fontSize) } }).filter((b) => b.w > 0); return { bs, sw: document.documentElement.scrollWidth, iw: innerWidth } })()`)
-    check('320×568 顶栏: 4 个可见按钮用短标签（随机/记录/状态/导入）且每键文字不溢出', hdr320.bs.length === 4 && hdr320.bs.some((b) => /记录/.test(b.text)) && hdr320.bs.some((b) => /状态/.test(b.text)) && !hdr320.bs.some((b) => /导出记录|导出状态/.test(b.text)) && hdr320.bs.every((b) => b.sw <= b.cw + 1 && b.h >= 44) && hdr320.sw <= hdr320.iw + 1, JSON.stringify(hdr320))
+    const hdr320 = await p.eval(`(() => { const q = (s, r = document) => r.querySelector(s); const vis = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== 'none' }; const rc = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } }; const hdr = q('.app-header'), brand = q('.brand'), timer = q('[data-web-timer]'), level = q('[data-web-puzzle-picker]'), rnd = q('[data-web-random-mobile]'), more = q('[data-web-more-open]'); const hidden = ['changelog-link', 'help-open', 'export-open', 'state-export-open', 'import-open', 'deploy-prompt-open'].map((c) => ({ c, vis: vis(q('.controls .' + c)) })); hidden.push({ c: 'gh-link', vis: vis(q('.controls .gh-link')) }); return { vw: innerWidth, sw: document.documentElement.scrollWidth, hdr: rc(hdr), brand: rc(brand), timer: rc(timer), level: rc(level), rnd: rc(rnd), more: rc(more), hidden, levelText: (level ? level.innerText : '').replace(/\\s+/g, ''), timerRow: timer ? (timer.closest('[data-web-timer-row]') || {}).getAttribute && timer.closest('[data-web-timer-row]').getAttribute('data-web-timer-row') : null, boardTop: (() => { const b = q('figure [data-sb-web-left]'); return b ? Math.round(b.getBoundingClientRect().top) : null })(), hdrInert: !!(hdr && hdr.hasAttribute('inert')) } })()`)
+    check('320×568 手机顶栏（续二十一重构）：单行 44px 内只留 品牌+计时+关卡胶囊(宗师⑤)+随机(图标)+更多(⋯)；桌面 7 个按钮（更新日志/说明/导出记录/导出状态/导入题目/复制部署 Prompt/GitHub）全部隐藏收进更多；每项都在 header 内且不溢出、互不重叠；棋盘紧贴顶栏（无第二行选关/按钮行）', !!hdr320.hdr && hdr320.hdr.h <= 48 && hdr320.sw <= hdr320.vw && hdr320.brand && hdr320.timer && hdr320.timerRow === 'brand' && hdr320.level && /宗师/.test(hdr320.levelText) && hdr320.rnd && hdr320.rnd.w >= 34 && hdr320.rnd.h >= 34 && hdr320.more && hdr320.more.w >= 34 && hdr320.more.h >= 34 && hdr320.level.h >= 34 && hdr320.level.r <= hdr320.rnd.l - 1 && hdr320.rnd.r <= hdr320.more.l - 1 && hdr320.more.r <= hdr320.vw - 8 && hdr320.timer.r <= hdr320.level.l - 1 && hdr320.timer.l >= hdr320.brand.r - 1 && Math.abs((hdr320.timer.t + hdr320.timer.b) / 2 - (hdr320.brand.t + hdr320.brand.b) / 2) <= 8 && hdr320.hidden.every((x) => x.vis === false) && hdr320.boardTop !== null && hdr320.boardTop <= hdr320.hdr.b + 14, JSON.stringify(hdr320))
+    // 更多底部面板：7 项都可达（≥48px 行高、文字不截断）、sheet 贴底且在视口内、打开时页面 inert；点「使用说明」→ 打开说明弹层；Esc 关层并解除 inert
+    await p.click('[data-web-more-open]'); await sleep(420)
+    const moreM = await p.eval(`(() => { const q = (s) => document.querySelector(s); const m = q('[data-web-more-menu]'); if (!m) return null; const rc = (r) => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }); const items = [...m.querySelectorAll('[data-web-more-item]')].map((e) => ({ k: e.getAttribute('data-web-more-item'), t: e.innerText.replace(/\\s+/g, ' ').trim(), ...rc(e.getBoundingClientRect()), sw: e.scrollWidth, cw: e.clientWidth })); return { m: rc(m.getBoundingClientRect()), items, vw: innerWidth, vh: innerHeight, hdrInert: q('.app-header').hasAttribute('inert'), focused: document.activeElement === m } })()`)
+    check('320 更多面板（底部 sheet）：7 项（说明/导出记录/导出状态/导入题目/复制部署 Prompt/更新日志/GitHub 仓库）全在视口内、行高 ≥48、文字不截断；sheet 贴底且不溢出；打开时 header inert 且焦点在面板', !!moreM && moreM.m.l >= 0 && moreM.m.r <= moreM.vw && moreM.m.b === moreM.vh && moreM.m.r - moreM.m.l <= moreM.vw && moreM.items.length === 7 && ['help', 'export', 'state', 'import', 'deploy', 'changelog', 'github'].every((k) => moreM.items.some((x) => x.k === k)) && moreM.items.every((x) => x.h >= 48 && x.sw <= x.cw + 1 && x.l >= moreM.m.l && x.r <= moreM.m.r) && moreM.hdrInert === true && moreM.focused === true, JSON.stringify(moreM))
+    await p.click('[data-web-more-item="help"]'); await sleep(520)
+    const helpFromMore = await p.eval(`(() => ({ more: !!document.querySelector('[data-web-more-menu]'), help: !!document.querySelector('[data-web-help-modal]'), inert: document.querySelector('.app-header').hasAttribute('inert') }))()`)
+    check('更多 → 点「使用说明与快捷键」：更多面板关闭、说明弹层打开；页面保持 inert', helpFromMore.more === false && helpFromMore.help === true && helpFromMore.inert === true, JSON.stringify(helpFromMore))
+    await p.escape(); await sleep(320)
+    const afterEsc1 = await p.eval(`(() => ({ more: !!document.querySelector('[data-web-more-menu]'), help: !!document.querySelector('[data-web-help-modal]'), inert: document.querySelector('.app-header').hasAttribute('inert') }))()`)
+    check('Esc 关说明弹层：无残留弹层、header 解除 inert', afterEsc1.more === false && afterEsc1.help === false && afterEsc1.inert === false, JSON.stringify(afterEsc1))
+    await p.click('[data-web-more-open]'); await sleep(360)
+    await p.escape(); await sleep(300)
+    const afterEsc2 = await p.eval(`(() => ({ more: !!document.querySelector('[data-web-more-menu]'), inert: document.querySelector('.app-header').hasAttribute('inert') }))()`)
+    check('Esc 关「更多」面板：面板消失、header 解除 inert', afterEsc2.more === false && afterEsc2.inert === false, JSON.stringify(afterEsc2))
     // ---- P1: update toast on 390×844: compact bar, does not cover the quick-action row, buttons ≥44px ----
     await metrics(390, 844); await p.fresh(); await sleep(400)
     let toastMode = 'same'
@@ -2238,8 +2252,9 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   check('多选 ON 基线：多选按下、选区空、高亮仍 4', d.multi === true && d.selection.length === 0 && hlIs(d, 4), JSON.stringify({ multi: d.multi, sel: d.selection, hl: d.hl.values.slice(0, 2) }))
   // 续二十 (2026-12-28 20:22 user): 「Selected 的UI…只是边框变蓝，背景不需要淡蓝色。淡蓝色是用在其他地方的」
   // — selected cells are a BLUE BORDER ONLY (rect fill=none, merged outline stroke=accent 3.2);
-  //   no rgba(11,79,189,.24) wash anywhere; the pale highlight tint (.14) stays for UNSELECTED
-  //   highlighted cells and is NOT painted under a selected cell.
+  //   no rgba(11,79,189,.24) wash anywhere. 续二十一 (21:34–21:36 user: 「盖住 selected 会把本来
+  //   淡蓝色的变成白色背景」): the pale highlight tint (.14) is the highlight's OWN background and
+  //   stays on EVERY highlighted cell, selected or not — selection only adds the blue border.
   const selPaint = () => p.eval(`(() => {
     const rects = [...document.querySelectorAll('[data-sb-selection]')].map((e) => ({ cell: e.getAttribute('data-sb-selection-cell'), fill: e.getAttribute('fill'), stroke: e.getAttribute('stroke') }));
     const o = document.querySelector('[data-sb-selection-outline]');
@@ -2260,19 +2275,19 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
   d = await p.dom()
   sp = await selPaint()
   const r3Hl = sp.hl.find((x) => x.cell === 'r3c3')
-  check('多选 ON + 点另一已填格 r3c3(5)：高亮切到 5，旧多选框按「切高亮取消多选」清空；点中的 r3c3 只蓝框（rect fill=none + outline）；r3c3 高亮 tint 不叠（fill=none）；5 在盘面只有 r3c3 一个 → 无 .14 淡蓝底；多选按钮仍 ON', borderOk(sp, [['r3c3']]) && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && r3Hl && r3Hl.fill === 'none' && sp.pale14 === 0 && sp.wash24 === 0 && d.multi === true, JSON.stringify({ sp, hl: d.hl.values.slice(0, 2), sel: d.selection }))
+  check('多选 ON + 点另一已填格 r3c3(5)：高亮切到 5，旧多选框按「切高亮取消多选」清空；点中的 r3c3 只蓝框（rect fill=none + outline），但高亮 5 的淡蓝 .14 保留在 r3c3 上（选中不盖住高亮）；5 在盘面只有 r3c3 一个 → pale14==1 且等于高亮格数；多选按钮仍 ON', borderOk(sp, [['r3c3']]) && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && r3Hl && r3Hl.fill === 'rgba(11,79,189,.14)' && sp.pale14 === d.hl.values.length && sp.wash24 === 0 && d.multi === true, JSON.stringify({ sp, hl: d.hl.values.slice(0, 2), sel: d.selection }))
   await p.cell('r1c1', { at: 'corner' }); await sleep(170)
   d = await p.dom()
   sp = await selPaint()
   check('多选 ON 再点空格 r1c1：加到选区，两格都只蓝框（r3c3 高亮值格 + r1c1 空格 rect fill=none 一致）、一个合并 outline、无 .24 选中底；多选 ON', borderOk(sp, [['r3c3'], ['r1c1']]) && d.selection.includes('r3c3') && d.selection.includes('r1c1') && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && sp.wash24 === 0 && d.multi === true, JSON.stringify({ sp, sel: d.selection }))
-  // 淡蓝底（.14）留给未选中的高亮格：点已填 r3c6(8)（盘面有多个 8）→ 高亮切 8、多选框取消、只选中 r3c6；
-  // r3c6 tint 不叠（none），其余 8 的格仍保留淡蓝底 .14。
+  // 高亮淡蓝底（.14）在选中格上也保留：点已填 r3c6(8)（盘面有多个 8）→ 高亮切 8、多选框取消、只选中 r3c6；
+  // r3c6 自身仍是 .14 淡蓝 + 蓝框，其余 8 的格同样保留 .14（pale14 == 高亮格数）。
   await p.cell('r3c6'); await sleep(200)
   d = await p.dom()
   sp = await selPaint()
   const r3c6Hl = sp.hl.find((x) => x.cell === 'r3c6')
   const otherHl8 = sp.hl.filter((x) => x.cell !== 'r3c6')
-  check('多选 ON + 点已填 r3c6(8)：高亮切 8、多选框取消，r3c6 只蓝框 + 自身 tint 不叠（fill=none）；其余同数字 8 的格仍保留淡蓝底 .14（淡蓝留给高亮）；无 .24 选中底；多选按钮仍 ON', borderOk(sp, [['r3c6']]) && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':8')) && r3c6Hl && r3c6Hl.fill === 'none' && otherHl8.length > 0 && otherHl8.every((x) => x.fill === 'rgba(11,79,189,.14)') && sp.pale14 === otherHl8.length && sp.wash24 === 0 && d.multi === true, JSON.stringify({ sp, hl: d.hl.values.slice(0, 3), sel: d.selection }))
+  check('多选 ON + 点已填 r3c6(8)：高亮切 8、多选框取消，r3c6 只蓝框 + 高亮淡蓝 .14 仍在（选中不盖住高亮）；其余同数字 8 的格同样淡蓝 .14（pale14 == 高亮格数）；无 .24 选中底；多选按钮仍 ON', borderOk(sp, [['r3c6']]) && d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':8')) && r3c6Hl && r3c6Hl.fill === 'rgba(11,79,189,.14)' && otherHl8.length > 0 && otherHl8.every((x) => x.fill === 'rgba(11,79,189,.14)') && sp.pale14 === d.hl.values.length && sp.wash24 === 0 && d.multi === true, JSON.stringify({ sp, hl: d.hl.values.slice(0, 3), sel: d.selection }))
 
   await p.fresh()
   await p.tab('link')
@@ -2614,7 +2629,7 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
     const brand = document.querySelector('.brand'); const br = brand ? brand.getBoundingClientRect() : null
     const ctrl = document.querySelector('.controls'); const cr = ctrl ? ctrl.getBoundingClientRect() : null
     const hdr = document.querySelector('.app-header'); const hr = hdr ? hdr.getBoundingClientRect() : null
-    return { tr: rc(t.getBoundingClientRect()), row: row ? row.getAttribute('data-web-timer-row') : null, rowRect: rc(rr), rowBottom: rr ? Math.round(rr.bottom) : null, tbTop: tr ? Math.round(tr.top) : null, tbRect: rc(tr), inRight: !!(right && right.contains(t)), inHeader: !!(hdr && hdr.contains(t)), brandRect: rc(br), ctrlRect: rc(cr), hdrRect: rc(hr), rightRect: rc(right ? right.getBoundingClientRect() : null), barAbsent: !document.querySelector('[data-web-board-bar]'), brandBottom: br ? Math.round(br.bottom) : null, brandRight: br ? Math.round(br.right) : null, ctrlLeft: cr ? Math.round(cr.left) : null, ctrlRight: cr ? Math.round(cr.right) : null, hdrBottom: hr ? Math.round(hr.bottom) : null }
+    return { tr: rc(t.getBoundingClientRect()), row: row ? row.getAttribute('data-web-timer-row') : null, rowRect: rc(rr), rowBottom: rr ? Math.round(rr.bottom) : null, tbTop: tr ? Math.round(tr.top) : null, tbRect: rc(tr), inRight: !!(right && right.contains(t)), inHeader: !!(hdr && hdr.contains(t)), brandRect: rc(br), ctrlRect: rc(cr), hdrRect: rc(hr), rightRect: rc(right ? right.getBoundingClientRect() : null), barAbsent: !document.querySelector('[data-web-board-bar]'), brandBottom: br ? Math.round(br.bottom) : null, brandRight: br ? Math.round(br.right) : null, ctrlLeft: cr ? Math.round(cr.left) : null, ctrlRight: cr ? Math.round(cr.right) : null, hdrBottom: hr ? Math.round(hr.bottom) : null, brandTop: br ? Math.round(br.top) : null, brandRight: br ? Math.round(br.right) : null, hdrTop: hr ? Math.round(hr.top) : null, hdrH: hr ? Math.round(hr.height) : null, boardTop: (() => { const b = document.querySelector('figure [data-sb-web-left]'); return b ? Math.round(b.getBoundingClientRect().top) : null })(), mobRandom: (() => { const e = document.querySelector('[data-web-random-mobile]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), mobMore: (() => { const e = document.querySelector('[data-web-more-open]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), desktopVis: [...document.querySelectorAll('.controls .btn:not(.mob-only), .controls > .gh-link, .controls > .changelog-link')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).length }
   })()`)
   const read = () => p.eval(`(() => {
     const q = (s, r = document) => r.querySelector(s), qa = (s, r = document) => [...r.querySelectorAll(s)]
@@ -2828,7 +2843,7 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
   await gotoV2()
   d = await read()
   const tgM = await timerGeo()
-  check('手机 390×844 /v2/：无横向溢出；棋盘/5 个工具键/计时器/链路都在；默认工具页签（8 页签 5+3 两行，tools* 最后）；计时器卡在顶部图标下面（在 header 内、品牌下方、不压按钮、不超出 header）', d.scrollW <= d.vw && d.boardRect && d.boardRect.w <= 390 && d.fams.length === 5 && d.fams[0] === 'subsets' && d.timer && d.chain.chips.length === 0 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && tgM && tgM.inHeader === true && tgM.row === 'brand' && tgM.tr.t >= tgM.brandBottom - 2 && tgM.tr.r <= tgM.ctrlLeft && tgM.tr.b <= tgM.hdrBottom + 1, JSON.stringify({ tabs: d.tabs, tg: tgM, sel: d.selectedText }))
+  check('手机 390×844 /v2/（续二十一 顶栏单行）：无横向溢出；棋盘/5 个工具键/计时器/链路都在；默认工具页签（8 页签 5+3 两行，tools* 最后）；计时器与品牌同一行（在 header 内、品牌右侧、不压按钮）；顶栏 44px 单行，下面只隔一条 33px 链路行就到棋盘；手机只露 关卡+随机+更多（桌面按钮全隐藏）', d.scrollW <= d.vw && d.boardRect && d.boardRect.w <= 390 && d.fams.length === 5 && d.fams[0] === 'subsets' && d.timer && d.chain.chips.length === 0 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && tgM && tgM.inHeader === true && tgM.row === 'brand' && tgM.tr.l >= tgM.brandRight - 1 && Math.abs((tgM.tr.t + tgM.tr.b) / 2 - (tgM.brandTop + tgM.brandBottom) / 2) <= 8 && tgM.tr.r <= tgM.ctrlLeft && tgM.tr.b <= tgM.hdrBottom + 1 && tgM.hdrH <= 48 && tgM.boardTop <= tgM.hdrBottom + 52 && tgM.mobRandom && tgM.mobRandom.vis && tgM.mobMore && tgM.mobMore.vis && tgM.desktopVis === 0, JSON.stringify({ tabs: d.tabs, tg: tgM, boardTop: tgM.boardTop, sel: d.selectedText }))
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh()
 })
@@ -2868,7 +2883,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
     const brand = document.querySelector('.brand'); const br = brand ? brand.getBoundingClientRect() : null
     const ctrl = document.querySelector('.controls'); const cr = ctrl ? ctrl.getBoundingClientRect() : null
     const hdr = document.querySelector('.app-header'); const hr = hdr ? hdr.getBoundingClientRect() : null
-    return { tr: rc(t.getBoundingClientRect()), row: row ? row.getAttribute('data-web-timer-row') : null, rowBottom: rr ? Math.round(rr.bottom) : null, tbTop: tr ? Math.round(tr.top) : null, inRight: !!(right && right.contains(t)), inHeader: !!(hdr && hdr.contains(t)), barAbsent: !document.querySelector('[data-web-board-bar]'), brandBottom: br ? Math.round(br.bottom) : null, ctrlLeft: cr ? Math.round(cr.left) : null, hdrBottom: hr ? Math.round(hr.bottom) : null }
+    return { tr: rc(t.getBoundingClientRect()), row: row ? row.getAttribute('data-web-timer-row') : null, rowBottom: rr ? Math.round(rr.bottom) : null, tbTop: tr ? Math.round(tr.top) : null, inRight: !!(right && right.contains(t)), inHeader: !!(hdr && hdr.contains(t)), barAbsent: !document.querySelector('[data-web-board-bar]'), brandBottom: br ? Math.round(br.bottom) : null, ctrlLeft: cr ? Math.round(cr.left) : null, hdrBottom: hr ? Math.round(hr.bottom) : null, brandTop: br ? Math.round(br.top) : null, brandRight: br ? Math.round(br.right) : null, hdrTop: hr ? Math.round(hr.top) : null, hdrH: hr ? Math.round(hr.height) : null, boardTop: (() => { const b = document.querySelector('figure [data-sb-web-left]'); return b ? Math.round(b.getBoundingClientRect().top) : null })(), mobRandom: (() => { const e = document.querySelector('[data-web-random-mobile]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), mobMore: (() => { const e = document.querySelector('[data-web-more-open]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), desktopVis: [...document.querySelectorAll('.controls .btn:not(.mob-only), .controls > .gh-link, .controls > .changelog-link')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).length }
   })()`)
   const selKey = async (key) => { await p.click(`figure [data-sb-candidate-hit="${key}"]`); await sleep(110) }
   const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720) }
@@ -2967,10 +2982,14 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await p.fresh(); await sleep(420)
   d = await read()
   const tM = await tGeo()
-  check('手机 390×844 正式页：默认高亮；8 页签（无 ALS 页签）；无横向溢出（scrollW==vw）；棋盘在视口内；计时器卡在顶部图标下面（header 内、品牌下方、不压右侧按钮、不超出 header）', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight*', 'link', 'candcolor', 'two', 'tools']) && d.scrollW === d.vw && d.vw === 390 && d.board && d.board.b <= d.vh && tM && tM.inHeader === true && tM.row === 'brand' && tM.tr.t >= tM.brandBottom - 2 && tM.tr.r <= tM.ctrlLeft && tM.tr.b <= tM.hdrBottom + 1, JSON.stringify({ tabs: d.tabs, scrollW: d.scrollW, board: d.board, tg: tM }))
+  check('手机 390×844 正式页（续二十一 顶栏单行）：默认高亮；8 页签（无 ALS 页签）；无横向溢出（scrollW==vw）；棋盘在视口内（棋盘上只有 44px 顶栏，无第二行选关/按钮行）；计时器与品牌同一行（header 内、品牌右侧、不压按钮）；头栏只露 关卡+随机+更多（桌面按钮隐藏）', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight*', 'link', 'candcolor', 'two', 'tools']) && d.scrollW === d.vw && d.vw === 390 && d.board && d.board.b <= d.vh && tM && tM.inHeader === true && tM.row === 'brand' && tM.tr.l >= tM.brandRight - 1 && Math.abs((tM.tr.t + tM.tr.b) / 2 - (tM.brandTop + tM.brandBottom) / 2) <= 8 && tM.tr.r <= tM.ctrlLeft && tM.tr.b <= tM.hdrBottom + 1 && tM.hdrH <= 48 && tM.boardTop <= tM.hdrBottom + 14 && tM.mobRandom && tM.mobRandom.vis && tM.mobMore && tM.mobMore.vis && tM.desktopVis === 0, JSON.stringify({ tabs: d.tabs, scrollW: d.scrollW, board: d.board, tg: tM }))
+  const fnM = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return { fs: c.fontSize, fw: c.fontWeight, h: Math.round(r.height), sw: e.scrollWidth, cw: e.clientWidth } }; return { xy: g('figure [data-sb-option="highlight:xy"]'), clr: g('figure [data-sb-option="highlight:clear"]'), d1: g('figure [data-sb-option="highlight:1"]') } })()`)
+  check('手机 390 功能键字号统一（续二十一 21:36）：高亮页 XY/清除 = 13px/650（不再跟数字键 17px），数字键保持 17px 大键；链/ALS 13px 一致', fnM.xy && fnM.xy.fs === '13px' && fnM.xy.fw === '650' && fnM.clr && fnM.clr.fs === '13px' && fnM.d1 && fnM.d1.fs === '17px', JSON.stringify(fnM))
   await p.click('figure [data-sb-tool="tools"]'); await sleep(360)
   d = await read()
   check('手机 390：工具键一行 3 个（数对/数链/翼；鱼/ALS/清空所选）、都可点；不溢出；8 页签（tools* 最后）', JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.scrollW === d.vw && d.opts.length === 6 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']), JSON.stringify({ fams: d.fams, scrollW: d.scrollW, tabs: d.tabs }))
+  const tlM = await p.eval(`(() => { const bs = [...document.querySelectorAll('figure [data-sb-options] > button')].map((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return { t: e.textContent.trim(), fs: c.fontSize, fw: c.fontWeight, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), sw: e.scrollWidth, cw: e.clientWidth } }); return { bs, rows: [...new Set(bs.map((b) => b.y))].length, cols: [...new Set(bs.map((b) => b.x))].length } })()`)
+  check('手机 390 工具页（续二十一 21:36）：5 键+清空所选 = 3 列 × 2 行、13px/650、高 42、文字不截断（清空所选完整）；不再 17px 大字/6 个挤一行', tlM.bs.length === 6 && tlM.cols === 3 && tlM.rows === 2 && tlM.bs.every((b) => b.fs === '13px' && b.fw === '650' && b.h === 42 && b.sw <= b.cw + 1), JSON.stringify(tlM))
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh(); await sleep(320)
 })
@@ -2996,6 +3015,7 @@ loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮
     const hb = q(scope + '[data-web-deploy-prompt-copy]'), hd = q(scope + '[data-web-deploy-help]'), ta = q(scope + '[data-web-deploy-prompt-text]');
     return {
       modalOpen,
+      moreOpen: !!q('[data-web-more-menu]'),
       top: top ? { text: top.textContent.trim(), copied: top.getAttribute('data-web-deploy-copied'), ...r(top) } : null,
       gh: r(gh),
       footer: foot ? { text: foot.textContent.trim(), ...r(foot) } : null,
@@ -3022,6 +3042,15 @@ loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮
   await sleep(2450)
   d = await read()
   check('2.2s 后按钮自动复原「复制部署 Prompt」（copied=false），不再变绿', d.top && d.top.text === '复制部署 Prompt' && d.top.copied === 'false', JSON.stringify(d.top))
+  // 续二十一 (21:36 bug): the transient status clears after 4.6s; a SECOND identical copy must restart
+  // that timer. Old bug: same string → React state unchanged → old timer stayed and cleared the
+  // second copy's status early. Copy again right after the restore, then check just past t0+4.6s.
+  await p.click('[data-web-deploy-prompt]'); await sleep(260)
+  const secondCopy = await p.eval(`(() => ({ n: (window.__copied || []).length }))()`)
+  await sleep(2000)
+  d = await read()
+  check('续二十一：同一条「已复制部署 Prompt」连续两次触发时 4.6s 自动清除重新计时（第二次复制后 ~2.3s、距第一次已 >4.8s，状态仍在；旧 bug 会被第一次的定时器提前清掉）', secondCopy.n === 2 && d.copied.length === 2 && d.copied[0] === prompt && /已复制部署 Prompt/.test(d.status), JSON.stringify({ n: d.copied.length, status: d.status.slice(0, 40) }))
+  await sleep(280)
 
   // ---------- B. 说明弹层：部署 Prompt 只读文本框 + 复制按钮 ----------
   await p.click('[data-web-help-open]'); await sleep(520)
@@ -3077,6 +3106,13 @@ loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮
   await p.eval(`(() => { window.scrollTo(0, document.documentElement.scrollHeight); return true })()`); await sleep(420)
   await p.click('[data-web-deploy-prompt-footer]'); await sleep(340)
   d = await read()
+  // 续二十一: 手机上「复制部署 Prompt」也在「更多」面板里可达（顶栏按钮隐藏后仍能一键复制）
+  await p.eval(`(() => { window.scrollTo(0, 0); window.__copied = []; return true })()`); await sleep(380)
+  await p.click('[data-web-more-open]'); await sleep(420)
+  await p.click('[data-web-more-item="deploy"]'); await sleep(420)
+  d = await read()
+  check('390 手机「更多」面板 → 复制部署 Prompt：剪贴板收到同一份 Prompt、状态提示「已复制部署 Prompt」、面板自动关闭、仍无横向溢出', d.copied.length === 1 && d.copied[0] === prompt && /已复制部署 Prompt/.test(d.status) && d.moreOpen === false && d.modalOpen === false && d.scrollW === d.vw, JSON.stringify({ n: d.copied.length, status: d.status.slice(0, 36), moreOpen: d.moreOpen, scrollW: d.scrollW }))
+  await p.eval(`(() => { window.scrollTo(0, document.documentElement.scrollHeight); return true })()`); await sleep(380)
   await p.eval(`(() => { window.__copied = []; const de = document.querySelector('details.help'); if (de) de.open = true; return true })()`); await sleep(380)
   await scrollDeployIntoView(); await sleep(460)
   d = await read()

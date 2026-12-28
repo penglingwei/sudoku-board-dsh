@@ -714,18 +714,20 @@ assert.equal(hlCandGlyph && hlCandGlyph.props.fontWeight, 800, 'highlighted cand
 // the cell behind it (plate + shade == cell tint; no extra darker/lighter square).
 const hlCandShade = hlNodes.find((n) => n.props['data-sb-cand-mask-shade'] === 'r5c2:4')
 assert.equal(hlCandShade && hlCandShade.props.fill, LIGHT_THEME.highlightFill, 'unselected highlighted candidate plate shade == highlightFill (matches cell pale fill)')
-// Selected + highlighted: the tint node stays but is fill:none and the candidate plate adds NO
-// shade — under the selection .24 wash the white plate equals the cell background, so a selected
-// highlighted cell is ONE uniform blue (no darker patch = the third state 续九 removes).
+// Selected + highlighted (续二十一 2026-12-28 21:34–21:36 user: 「selected 会把本来淡蓝色的
+// 变成白色背景」): selection is a blue BORDER ONLY on top — it never repaints a highlighted cell
+// white. The highlight tint stays on selected cells too, and a selected highlighted candidate's
+// unboxed fake plate gets the SAME highlightFill shade so plate+shade == cell tint (uniform pale
+// blue; the selection rect/outline are separate top layers, covered by tool-loop).
 const hlSelValueCell = hlValueCells[0]
 const hlSelSvg = walk(renderBoardSvg(hlModel, { highlightDigit: 4, selectedCells: ['r5c2', hlSelValueCell], theme: LIGHT_THEME }))
 const hlSelCandTint = hlSelSvg.find((n) => n.props['data-sb-highlight'] === 'candidate' && n.props['data-sb-highlight-cell'] === 'r5c2')
-assert.equal(hlSelCandTint && hlSelCandTint.props.fill, 'none', 'selected highlighted candidate cell: highlight tint fill none (uniform selection blue)')
-assert.equal(hlSelSvg.some((n) => n.props['data-sb-cand-mask-shade'] === 'r5c2:4'), false, 'selected highlighted candidate plate adds no shade (no darker patch)')
-assert.equal(hlSelSvg.find((n) => n.props['data-sb-cand-mask'] === 'r5c2:4').props.fill, LIGHT_THEME.blank, 'selected highlighted candidate plate keeps the cell blank fill → same blue under the .24 selection wash')
-// selected value cell: tint node fill none as well, ring still marks the highlight.
+assert.equal(hlSelCandTint && hlSelCandTint.props.fill, LIGHT_THEME.highlightFill, 'selected highlighted candidate cell keeps the highlight tint (selection never turns it white)')
+assert.equal(hlSelSvg.find((n) => n.props['data-sb-cand-mask-shade'] === 'r5c2:4') && hlSelSvg.find((n) => n.props['data-sb-cand-mask-shade'] === 'r5c2:4').props.fill, LIGHT_THEME.highlightFill, 'selected highlighted candidate plate gets the highlightFill shade (matches the cell tint)')
+assert.equal(hlSelSvg.find((n) => n.props['data-sb-cand-mask'] === 'r5c2:4').props.fill, LIGHT_THEME.blank, 'selected highlighted candidate plate keeps the blank fill under the shade')
+// selected value cell: tint stays highlightFill; ring still marks the highlight.
 const hlSelValueTint = hlSelSvg.find((n) => n.props['data-sb-highlight'] === 'value' && n.props['data-sb-highlight-cell'] === hlSelValueCell)
-assert.equal(hlSelValueTint && hlSelValueTint.props.fill, 'none', 'selected highlighted value cell: tint fill none (uniform selection blue)')
+assert.equal(hlSelValueTint && hlSelValueTint.props.fill, LIGHT_THEME.highlightFill, 'selected highlighted value cell keeps the highlight tint (selection never turns it white)')
 assert.ok(hlSelSvg.some((n) => n.props['data-sb-highlight-ring'] === hlSelValueCell), 'selected highlighted value cell keeps its accent ring')
 assert.equal(hlNodes.filter((n) => has(n, 'data-sb-highlight-ring')).length, hlValueCells.length, 'each highlighted value gets an accent ring')
 assert.equal(hlNodes.filter((n) => n.props['data-sb-highlight-digit'] === '4').length, hlPaths.length + hlValueCells.length, 'all highlight nodes carry the digit')
@@ -779,14 +781,16 @@ assert.equal(biHlSvg.find((n) => n.props['data-sb-candidate'] === 'r1c1:2').prop
 // (so it matches the cell's pale background); the white-boxed candidate 2 stays a white box.
 assert.equal(biHlSvg.find((n) => n.props['data-sb-cand-mask-shade'] === 'r1c1:3').props.fill, LIGHT_THEME.highlightFill, 'unselected highlighted 双值格: unboxed candidate 3 plate shade == highlightFill')
 assert.equal(biHlSvg.some((n) => n.props['data-sb-cand-mask-shade'] === 'r1c1:2'), false, 'white-boxed candidate 2 never has a fake-plate shade')
-// Selected highlighted 双值格 r1c1: highlight tint fill none; NO shade for its unboxed candidate 3
-// plate (white fill under the .24 selection wash == cell blue) → one uniform blue; unselected r2c1
-// keeps its pale background (浅灰) → the 双值格 has only two states: unselected 浅灰 / selected 蓝.
+// Selected highlighted 双值格 r1c1 (续二十一 21:34–21:36): selection is border-only — r1c1 keeps
+// its pale highlight tint (highlightFill), and its unboxed candidate 3 plate gets the same shade
+// (plate+shade == cell tint; no white patch); its white-boxed candidate 2 stays a white box.
+// Unselected r2c1 keeps its pale background → the highlight no longer depends on selection.
 const biHlSel = walk(renderBoardSvg(biModel, { candColors: biCols, highlightDigit: 2, selectedCells: ['r1c1'], theme: LIGHT_THEME }))
 const biSelTint = biHlSel.find((n) => n.props['data-sb-highlight'] === 'candidate' && n.props['data-sb-highlight-cell'] === 'r1c1')
-assert.equal(biSelTint && biSelTint.props.fill, 'none', 'selected 双值格 highlight tint fill none (uniform selection blue)')
-assert.equal(biHlSel.filter((n) => String(n.props['data-sb-cand-mask-shade'] || '').startsWith('r1c1:')).length, 0, 'selected 双值格 adds no highlight shade to its candidate plates (no darker patch / no third state)')
-assert.equal(biHlSel.find((n) => n.props['data-sb-cand-mask'] === 'r1c1:3').props.fill, LIGHT_THEME.blank, 'selected 双值格 unboxed candidate plate keeps the blank fill → same blue as the cell under the .24 wash')
+assert.equal(biSelTint && biSelTint.props.fill, LIGHT_THEME.highlightFill, 'selected 双值格 keeps the highlight tint (selection never turns it white)')
+assert.equal(biHlSel.filter((n) => String(n.props['data-sb-cand-mask-shade'] || '').startsWith('r1c1:')).length, 1, 'selected 双值格 gets the highlightFill shade for its unboxed candidate 3 plate (matches cell tint)')
+assert.equal(biHlSel.find((n) => n.props['data-sb-cand-mask-shade'] === 'r1c1:3').props.fill, LIGHT_THEME.highlightFill, 'selected 双值格 unboxed candidate 3 plate shade == highlightFill')
+assert.equal(biHlSel.find((n) => n.props['data-sb-cand-mask'] === 'r1c1:3').props.fill, LIGHT_THEME.blank, 'selected 双值格 unboxed candidate plate keeps the blank fill under the shade')
 assert.equal(biHlSel.find((n) => n.props['data-sb-highlight'] === 'candidate' && n.props['data-sb-highlight-cell'] === 'r2c1').props.fill, LIGHT_THEME.highlightFill, 'unselected highlighted 双值格 r2c1 keeps the pale highlight background')
 assert.equal(biHlSel.filter((n) => String(n.props['data-sb-cand-mask-shade'] || '').startsWith('r2c1:')).length, 0, 'unselected r2c1 has only white-boxed candidates (2,5) → no fake-plate shade; its white boxes stay white on the pale cell')
 assert.equal(biHlSel.filter((n) => String(n.props['data-sb-cand-mask-shade'] || '').startsWith('r1c2:')).length, 1, 'unselected candidate cell r1c2 keeps the highlightFill shade for its unboxed candidate 2')
