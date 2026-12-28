@@ -157,6 +157,10 @@
       // One shared highlight state: 0 = off, 1..9 = highlight that digit,
       // 'xy' = bivalent/bivalue cells (exactly 2 candidates). 双值格 white boxes are
       // NOT a highlight mode: they are the 'white' candidate colour (toggled by the 双值 button next to 多选 / key B).
+      const logicTools = Boolean(props.logicTools)
+      const toolSelCount = Number(props.toolSelCount) || 0
+      const toolSelList = Array.isArray(props.toolSel) ? props.toolSel : []
+      const onToolClear = typeof props.onToolClear === 'function' ? props.onToolClear : () => {}
       const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
@@ -256,7 +260,11 @@
       const colorName = colorLabel ? ((colorOptions.find((o) => o.key === colorLabel) || {}).name || colorLabel) : ''
       // ALS builder: info row shows the three draft groups instead of a cell selection.
       let selectedText
-      if (alsBuildOn) {
+      if (logicTools && mode === 'tools') {
+        selectedText = toolSelCount
+          ? '已选 ' + String(toolSelCount) + ' 个候选 · ' + toolSelList.join(' ') + (toolSelCount > toolSelList.length ? ' …' : '')
+          : '未选候选（整盘查找）'
+      } else if (alsBuildOn) {
         const status = ALS_GROUP_IDS.map((gid) => {
           const info = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
           return gid + ' ' + info.count + ' 格' + (info.count ? '·' + info.candidateCount + ' 候' + (info.valid ? ' ✓' : ' ✗') : '')
@@ -274,7 +282,7 @@
       // `ALS` is a first-class tool tab parallel to 填数/…/双色, but only exists on a board
       // that actually carries `als` notation (plain boards don't get a dead empty tool).
       // Classic always exposes the ALS tab: with marks it is the view/clear tool, without marks it is the ALS builder. Chaos keeps the tab conditional on marks.
-      const toolDefs = (alsCount > 0 || classic) ? baseToolDefs.concat([ALS_TOOL_DEF]) : baseToolDefs
+      const toolDefs = (logicTools ? [LOGIC_TOOL_DEF] : []).concat(baseToolDefs).concat((alsCount > 0 || classic) ? [ALS_TOOL_DEF] : [])
       const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
         key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
@@ -318,7 +326,11 @@
       // deletes a 填数 digit and a candidate digit converts a fill to candidate.
       let options = null
       let note = ''
-      if (mode === 'digit') {
+      if (mode === 'tools') {
+        // 续十八 (v2 /v2/): 工具页签 — candidate multi-select (board hits) + logic tools panel.
+        options = [clearButton('清空所选', 'tool:clear', toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）')]
+        note = '逻辑工具：点盘面候选数字多选（不选 = 整盘查找）→ 点工具；每次应用记入时间轴，可撤销；Escape 清空所选'
+      } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
         // (duplicate red rings) by the board renderer. No separate 假设 mode/按钮.

@@ -997,7 +997,10 @@ body[data-ds-dark-theme] .level-card.is-selected {
     --tools-w: 350px;
     --col-gap: 18px;
     --content-w: min(1240px, 100vw - 40px);
-    --workspace-h: calc(100dvh - (var(--pad-y) * 2) - var(--header-h) - var(--header-gap));
+    /* 续十八: the board bar above the board (timer + /v2/ chain) takes 42px; shrink the stage so
+       the board + bar never overlap and the desktop page still never scrolls. */
+    --bar-h: 44px;
+    --workspace-h: calc(100dvh - (var(--pad-y) * 2) - var(--header-h) - var(--header-gap) - var(--bar-h));
     --stage: min(var(--workspace-h), calc(var(--content-w) - var(--tools-w) - var(--col-gap)));
     height: 100vh;
     height: 100dvh;
@@ -1047,6 +1050,16 @@ body[data-ds-dark-theme] .level-card.is-selected {
     min-height: 0;
     display: flex;
     flex-direction: column;
+  }
+  .board-bar { max-width: none; margin: 0 0 8px; }
+  /* 续十八: with the logic-tools panel the right inspector can be taller than the stage;
+     scroll it inside the stage (the page itself still never scrolls on desktop). */
+  .board-host [data-sb-web-right] {
+    max-height: var(--stage);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+    scrollbar-width: thin;
   }
   .status { bottom: 14px; }
 
@@ -2166,4 +2179,158 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 }
 @media (max-width: 520px) {
   .controls .gh-link { width: 44px; height: 44px; }
+}
+
+/* ===== 续十八（2026-12-28 晚）：/v2/ 版本预览 + 逻辑工具 + 地址链路 + 计时器 ================ */
+/* Board bar above the board (both pages): per-puzzle timer (left) + address chain (v2 only). */
+.board-bar {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 34px;
+}
+.timer-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  font-size: 12px;
+  color: var(--ink);
+  flex: 0 0 auto;
+}
+.timer-bar.is-paused { background: var(--surface-soft); color: var(--muted); }
+.timer-icon { font-size: 12px; opacity: .78; line-height: 1; }
+.timer-value { font-variant-numeric: tabular-nums; font-weight: 750; letter-spacing: .02em; min-width: 42px; }
+.timer-toggle {
+  height: 26px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  border-radius: 999px !important;
+  font-weight: 650 !important;
+}
+.timer-bar.is-paused .timer-toggle { background: var(--accent-soft) !important; border-color: rgba(27, 70, 181, .34) !important; color: var(--accent) !important; }
+.timer-state { font-size: 10.5px; color: var(--muted); padding-right: 4px; white-space: nowrap; }
+
+/* v2 address chain: chips (Nx36 三剑鱼 · Nx36 · 当前) + prev/next + load form. */
+.chain-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+}
+.chain-label { font-size: 11px; color: var(--muted); font-weight: 650; white-space: nowrap; letter-spacing: .02em; }
+.chain-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.chain-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.chain-chip:hover { background: var(--surface-soft); border-color: var(--border-strong); }
+.chain-chip.is-current {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .40) !important;
+  color: var(--accent) !important;
+  font-weight: 700 !important;
+}
+.chain-empty { color: var(--muted); font-size: 11px; }
+.chain-nav { display: inline-flex; gap: 4px; }
+.chain-form { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.chain-input {
+  height: 28px;
+  width: 138px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-family: inherit;
+}
+.chain-input::placeholder { color: var(--muted); opacity: .8; }
+.chain-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.btn-mini { height: 28px !important; padding: 0 9px !important; font-size: 11.5px !important; border-radius: 8px !important; }
+.v2-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(27, 70, 181, .26);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+/* Logic tools panel (v2): same card language as the inspector; hover/active on tool buttons. */
+.board-host .sb-logic-panel {
+  border-radius: 20px !important;
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+.board-host .sb-logic-tool {
+  background: var(--surface) !important;
+  border-color: rgba(27, 35, 48, .13) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 1px 1px rgba(27, 35, 48, .03);
+  transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.board-host .sb-logic-tool:hover:not(:disabled) {
+  background: var(--accent-soft) !important;
+  border-color: rgba(27, 70, 181, .34) !important;
+  color: var(--accent) !important;
+}
+.board-host .sb-logic-tool:active:not(:disabled) { transform: translateY(1px); }
+body[data-ds-dark-theme] .board-host .sb-logic-tool {
+  background: var(--surface) !important;
+  border-color: rgba(226, 232, 240, .14) !important;
+  color: var(--ink) !important;
+}
+body[data-ds-dark-theme] .board-host .sb-logic-tool:hover:not(:disabled) {
+  background: #1a2a45 !important;
+  border-color: rgba(127, 169, 255, .42) !important;
+  color: #b9d2ff !important;
+}
+/* tools tab: one full-width "清空所选" button (grid is 6 cols in the options area) */
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button {
+  grid-column: span 6 !important;
+  height: 40px !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  border-radius: 10px !important;
+}
+@media (max-width: 719px) {
+  .chain-form { margin-left: 0; width: 100%; }
+  .chain-input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .timer-state { display: none; }
+}
+/* 续十八: on phones the update bar is a fixed bottom bar that must sit below the quick-action row
+   (390×844: qBottom 775, toast top 774). The new timer/chain bar above the board would push the
+   quick row down under it, so while the update bar is up the board-bar yields its space; closing
+   the update bar restores it. Desktop is unaffected (toast sits at the bottom, bar stays). */
+@media (max-width: 959px) {
+  body:has([data-web-update-toast]) .board-bar { display: none; }
 }

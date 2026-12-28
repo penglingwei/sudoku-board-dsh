@@ -2487,11 +2487,11 @@ export function apply(ctx) {
     },
   }), 'sudoku-board: /sudoku-fast-think command')
 
-  // /sudoku-test — 测试开发页（/test/）入口：地址链路 + 技巧工具模块（2026-12-27 晚（续五））。
-  // 只拼公开链接并返回说明；真正的链路/技巧在测试子页里跑，不写主站状态、不触网。
+  // /sudoku-test — 版本预览页（/v2/）入口：地址链路 + 逻辑工具（2026-12-27 晚（续五）；2026-12-28 晚（续十八）
+  // 由 /test/ 改 /v2/：正式页同款 + 逻辑工具 + 地址链路）。只拼公开链接并返回说明；真正的链路/工具在 /v2/ 页里跑，不写主站状态、不触网。
   ctx.effect(() => ctx.commands.register({
     name: 'sudoku-test',
-    description: '打开「测试开发页」（/test/）：技巧工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 等按钮 → 删数/填数）+ 地址链路（/test/Nx36/Nx34/Nx25）',
+    description: '打开「版本预览页」（/v2/，正式页同款 + 逻辑工具）：数对 / 三剑鱼 / XY-Wing / X链 等工具（先点候选数字多选 → 点工具即删数/填数，记入时间轴）+ 地址链路（/v2/Nx36/Nx34/Nx25）',
     input: { hint: '<地址...>（Nx36/Nx34/Nx25…，用 / 空格 逗号分隔；空=默认链路）' },
     handler(invocation) {
       const raw = invocation !== null && typeof invocation === 'object' && invocation.rawInput !== undefined ? String(invocation.rawInput) : ''

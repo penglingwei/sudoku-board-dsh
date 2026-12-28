@@ -12,6 +12,8 @@ import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
+import { LOGIC_TOOL_GROUPS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
+import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
 import {
   UPDATE_DONE_MS, UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, UPDATE_SLOW_MS, fetchRemoteVersion, normalizeVersion,
   readDismissed, readReloading, reloadUrlForVersion, shouldNotifyUpdate, updateNoticeText, writeDismissed, writeReloading,
@@ -34,6 +36,46 @@ const SESSION = 'web'
 const SCOPE = 'web'
 const CUSTOM_ID = 'DIY'
 const noop = () => {}
+
+/** 续十八 (2026-12-28 晚): the /v2/ version preview = the official page + logic tools + address chain. */
+const IS_V2 = typeof window !== 'undefined' && /\/v2(\/|$)/.test(String((window.location && window.location.pathname) || ''))
+const TIMER_KEY = 'sudoku-board-web:timer:v1'
+const TIMER_PAUSE_KEY = 'sudoku-board-web:timer-paused:v1'
+
+/** Known built-in puzzle ids from an address chain (unknown ids dropped, order kept, deduped). */
+function knownChainIds(list, puzzles) {
+  const out = []
+  ;(list || []).forEach((id) => {
+    if (out.indexOf(id) < 0 && puzzles.some((p) => p.id === id)) out.push(id)
+  })
+  return out
+}
+
+/** mm:ss (or h:mm:ss past one hour) for the per-puzzle timer. */
+function fmtTimer(ms) {
+  const total = Math.max(0, Math.floor(Number(ms || 0) / 1000))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const pad = (n) => (n < 10 ? '0' : '') + n
+  return (h ? h + ':' : '') + pad(m) + ':' + pad(s)
+}
+function loadTimerMap() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(TIMER_KEY) || '{}')
+    const out = {}
+    if (raw && typeof raw === 'object') {
+      Object.keys(raw).forEach((k) => { const v = Number(raw[k]); if (Number.isFinite(v) && v > 0) out[k] = v })
+    }
+    return out
+  } catch { return {} }
+}
+function saveTimerMap(map) {
+  try { window.localStorage.setItem(TIMER_KEY, JSON.stringify(map || {})) } catch { /* ignore quota */ }
+}
+function loadTimerPaused() {
+  try { return window.localStorage.getItem(TIMER_PAUSE_KEY) === '1' } catch { return false }
+}
 
 /** Best-effort clipboard write: async Clipboard API first, then a temporary textarea + execCommand. */
 async function copyText(text) {
@@ -178,6 +220,8 @@ function helpParagraphs() {
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（主屏图标是「卡通棋盘」完整版——蓝底上一块微倾的厚墨线圆角九宫格、白格粗体数字、中心蓝 5；网页左上角是同一幅的小尺寸简化版——去掉小数字、只留厚墨线九宫格 + 大蓝 5，32px 下也清晰）。图标文件已换新名字（-v8）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
+    h('p', { key: 'p-timer' }, '计时：棋盘上方显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
+    IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「工具」页签（G）与右侧 9 组 18 个逻辑工具（数对 / 三数对 / 四数对、X翼 / 三剑鱼 / 水母、带鳍鱼、XY/XYZ/W 翼、单数链 / XY链、简单着色、唯一矩形 / BUG+1…）：先在盘面点候选数字多选（不选 = 整盘查找），再点工具即命中删数/填数并记入时间轴（可撤销）；点棋盘空白只选格、高亮保持。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空候选选择。') : null,
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」：点一次即在时间轴末尾追加一个「重启」环节并回到题目最初（前面的步骤保留在时间轴，可回看；点「撤销」会记「撤销：重启」并退回重启前）。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
 }
@@ -252,13 +296,22 @@ function UpdateDone({ version, onClose }) {
 
 function App() {
   const initial = React.useMemo(loadStored, [])
+  const chainInit = React.useMemo(() => (IS_V2 && typeof window !== 'undefined'
+    ? parseTestChainFromUrl(window.location.href)
+    : { addresses: [], unknown: [], explicit: false }), [])
   const [imported, setImported] = React.useState(initial.imported || null)
   const [activeId, setActiveId] = React.useState(() => {
+    if (IS_V2) {
+      const chain0 = knownChainIds(chainInit.addresses, ALL_PUZZLES)
+      if (chain0.length) return chain0[0]
+    }
     const a = initial.activeId
     if (a === CUSTOM_ID && initial.imported) return CUSTOM_ID
     if (ALL_PUZZLES.some((p) => p.id === a)) return a
     return ALL_PUZZLES[0].id
   })
+  const [chain, setChain] = React.useState(() => (IS_V2 ? knownChainIds(chainInit.addresses, ALL_PUZZLES) : []))
+  const [chainInput, setChainInput] = React.useState('')
   const [nonce, setNonce] = React.useState(0)
   const [status, setStatus] = React.useState('')
   const [importOpen, setImportOpen] = React.useState(false)
@@ -282,6 +335,16 @@ function App() {
   // toast hides behind modals instead of covering them.
   const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen
   const [progress, setProgress] = React.useState(loadProgress)
+  // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
+  const [timerMap, setTimerMap] = React.useState(loadTimerMap)
+  const [timerPaused, setTimerPaused] = React.useState(loadTimerPaused)
+  const [timerElapsed, setTimerElapsed] = React.useState(0)
+  const timerBaseRef = React.useRef(0)
+  const timerStartRef = React.useRef(0)
+  const timerPrevIdRef = React.useRef('')
+  const timerLastSaveRef = React.useRef(0)
+  const timerPausedRef = React.useRef(timerPaused)
+  timerPausedRef.current = timerPaused
   const importTextareaRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
   const stateTextareaRef = React.useRef(null)
@@ -290,6 +353,130 @@ function App() {
   const progressRef = React.useRef(progress)
   progressRef.current = progress
   const activeIdRef = React.useRef('')
+  // ---- 续十八 计时器：每题累计用时（本机保存）；暂停期间不计时；换题保存旧题/载入新题 --------
+  React.useEffect(() => {
+    timerBaseRef.current = timerMap[activeId] || 0
+    timerPrevIdRef.current = activeId
+    timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
+    timerLastSaveRef.current = Date.now()
+    setTimerElapsed(timerBaseRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  React.useEffect(() => {
+    const prev = timerPrevIdRef.current
+    if (!prev || prev === activeId) return
+    const oldMs = timerStartRef.current ? timerBaseRef.current + Math.max(0, Date.now() - timerStartRef.current) : timerBaseRef.current
+    const saved = Object.assign({}, loadTimerMap(), oldMs > 0 ? { [prev]: Math.round(oldMs) } : {})
+    saveTimerMap(saved)
+    setTimerMap(saved)
+    timerPrevIdRef.current = activeId
+    timerBaseRef.current = saved[activeId] || 0
+    timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
+    timerLastSaveRef.current = Date.now()
+    setTimerElapsed(timerBaseRef.current)
+  }, [activeId])
+  React.useEffect(() => {
+    if (timerPaused) return undefined
+    const tick = () => {
+      const st = timerStartRef.current
+      const ms = st ? timerBaseRef.current + Math.max(0, Date.now() - st) : timerBaseRef.current
+      setTimerElapsed(ms)
+      if (Date.now() - timerLastSaveRef.current > 2400) {
+        timerLastSaveRef.current = Date.now()
+        const id = activeIdRef.current
+        if (id) {
+          const map = Object.assign({}, loadTimerMap(), { [id]: Math.round(ms) })
+          saveTimerMap(map)
+          setTimerMap(map)
+        }
+      }
+    }
+    const t = setInterval(tick, 1000)
+    return () => clearInterval(t)
+  }, [timerPaused])
+  React.useEffect(() => {
+    const flush = () => {
+      try {
+        const id = activeIdRef.current
+        if (!id) return
+        const st = timerStartRef.current
+        const ms = st && !timerPausedRef.current ? timerBaseRef.current + Math.max(0, Date.now() - st) : timerBaseRef.current
+        saveTimerMap(Object.assign({}, loadTimerMap(), { [id]: Math.round(ms) }))
+      } catch { /* ignore */ }
+    }
+    window.addEventListener('beforeunload', flush)
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', flush)
+    return () => {
+      window.removeEventListener('beforeunload', flush)
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', flush)
+    }
+  }, [])
+  const timerSnapshot = () => {
+    const st = timerStartRef.current
+    return st && !timerPausedRef.current ? timerBaseRef.current + Math.max(0, Date.now() - st) : timerBaseRef.current
+  }
+  const toggleTimerPause = () => {
+    const now = Date.now()
+    const cur = timerSnapshot()
+    const nextPaused = !timerPausedRef.current
+    if (nextPaused) {
+      timerBaseRef.current = cur
+      timerStartRef.current = 0
+      setTimerElapsed(cur)
+      const id = activeIdRef.current
+      if (id) {
+        const map = Object.assign({}, loadTimerMap(), { [id]: Math.round(cur) })
+        saveTimerMap(map)
+        setTimerMap(map)
+      }
+    } else {
+      timerBaseRef.current = cur
+      timerStartRef.current = now
+      timerLastSaveRef.current = now
+    }
+    timerPausedRef.current = nextPaused
+    setTimerPaused(nextPaused)
+    try { window.localStorage.setItem(TIMER_PAUSE_KEY, nextPaused ? '1' : '0') } catch { /* ignore */ }
+    setStatus(nextPaused ? '计时已暂停（暂停期间不计时；点「继续」接着累计）' : '计时继续')
+  }
+  // ---- 续十八 v2 地址链路（/v2/Nx36/Nx34/Nx25 或 /v2/?addresses=…）-------------------------
+  const syncChainUrl = (ids) => {
+    if (!IS_V2) return
+    try {
+      const path = window.location.pathname.replace(/\/+$/, '/')
+      const q = ids && ids.length ? '?addresses=' + encodeURIComponent(ids.join('/')) : ''
+      window.history.replaceState(null, '', path + q)
+    } catch { /* ignore */ }
+  }
+  const chainSwitch = (id) => {
+    if (!id || id === active.id || !puzzles.some((p) => p.id === id)) return
+    const p = puzzles.find((x) => x.id === id)
+    setActiveId(id)
+    setStatus('已切换：' + (p ? shortTitle(p) + ' · ' + p.id : id))
+    syncChainUrl(chain)
+  }
+  const chainStep = (dir) => {
+    if (!chain.length) return
+    let i = chain.indexOf(active.id)
+    if (i < 0) i = dir > 0 ? -1 : chain.length
+    const j = Math.max(0, Math.min(chain.length - 1, i + dir))
+    if (chain[j] !== active.id) chainSwitch(chain[j])
+  }
+  const loadChain = (text) => {
+    const parsedTokens = parseTestAddressTokens(String(text || ''))
+    const ids = knownChainIds(parsedTokens.addresses, ALL_PUZZLES)
+    if (!ids.length) { setStatus('没识别到内置题号（用 Nx01–Nx65，如 Nx36/Nx34/Nx25；可斜杠或空格分隔）'); return }
+    setChain(ids)
+    syncChainUrl(ids)
+    if (ids.indexOf(active.id) < 0) setActiveId(ids[0])
+    setStatus('已载入地址链路：' + ids.join(' / ') + (parsedTokens.unknown.length ? '（忽略未识别：' + parsedTokens.unknown.join('、') + '）' : ''))
+  }
+  React.useEffect(() => {
+    if (IS_V2 && chainInit.unknown && chainInit.unknown.length) setStatus('忽略了未识别地址：' + chainInit.unknown.join('、') + '（可用 Nx01–Nx65）')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const handleEditorState = React.useCallback((state) => {
     liveStateRef.current = state
     const id = activeIdRef.current
@@ -466,6 +653,10 @@ function App() {
     if (!out.ok) setImportErrors(out.errors || ['题面无法识别。'])
   }
   const openPicker = () => {
+    try {
+      const id = activeIdRef.current
+      if (id) setTimerMap(Object.assign({}, loadTimerMap(), { [id]: Math.round(timerSnapshot()) }))
+    } catch { /* ignore */ }
     setPickerFilter('all')
     setPickerOpen(true)
     setImportOpen(false)
@@ -752,6 +943,7 @@ function App() {
       sidebarMode: true,
       webPanel: true,
       largeControls: false,
+      logicTools: IS_V2 ? { groups: LOGIC_TOOL_GROUPS, runTool: runLogicTool } : null,
       onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},
@@ -884,11 +1076,59 @@ function App() {
     }
   }, [updateVersion])
 
+  // 续十八: board bar above the board — per-puzzle timer (both pages) + address chain (/v2/ only).
+  const timerNode = h('div', {
+    className: 'timer-bar' + (timerPaused ? ' is-paused' : ''),
+    'data-web-timer': '', 'data-web-timer-paused': timerPaused ? 'true' : 'false',
+    'data-web-timer-seconds': String(Math.floor(timerElapsed / 1000)), role: 'group',
+    'aria-label': '本题计时 ' + fmtTimer(timerElapsed) + (timerPaused ? '（已暂停）' : ''),
+    title: '本题累计用时（保存在本机；暂停期间不计时）',
+  },
+    h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, '⏱'),
+    h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
+    h('button', {
+      type: 'button', className: 'btn btn-ghost btn-mini timer-toggle', 'data-web-timer-toggle': '',
+      'aria-pressed': timerPaused ? 'true' : 'false', onClick: toggleTimerPause,
+      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
+    }, timerPaused ? '继续' : '暂停'),
+    h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerPaused ? '已暂停' : '计时中'),
+  )
+  const chainBar = IS_V2
+    ? h('div', { className: 'chain-bar', 'data-web-chain-bar': '', 'data-web-chain-count': String(chain.length) },
+      h('span', { className: 'chain-label' }, '地址链路'),
+      chain.length
+        ? h('div', { className: 'chain-chips' }, chain.map((id) => {
+          const p = puzzles.find((x) => x.id === id)
+          const current = id === active.id
+          return h('button', {
+            key: 'chip:' + id, type: 'button', className: 'chain-chip' + (current ? ' is-current' : ''), 'data-web-chain-chip': id, 'aria-pressed': current ? 'true' : 'false',
+            title: p ? (p.id + ' · ' + p.title + '（点击切到该题）') : id, onClick: () => chainSwitch(id),
+          }, (p ? shortTitle(p) : id) + ' · ' + id + (current ? ' · 当前' : ''))
+        }))
+        : h('span', { className: 'chain-empty' }, '未设链路'),
+      chain.length
+        ? h('span', { className: 'chain-nav' },
+          h('button', { type: 'button', className: 'btn btn-ghost btn-mini', 'data-web-chain-prev': '', disabled: chain.indexOf(active.id) <= 0, onClick: () => chainStep(-1), title: '上一个地址' }, '‹ 上一题'),
+          h('button', { type: 'button', className: 'btn btn-ghost btn-mini', 'data-web-chain-next': '', disabled: chain.indexOf(active.id) < 0 || chain.indexOf(active.id) >= chain.length - 1, onClick: () => chainStep(1), title: '下一个地址' }, '下一题 ›'),
+        )
+        : null,
+      h('form', { className: 'chain-form', onSubmit: (e) => { e.preventDefault(); loadChain(chainInput) } },
+        h('input', {
+          className: 'chain-input', 'data-web-chain-input': '', value: chainInput, onChange: (e) => setChainInput(e.target.value),
+          placeholder: 'Nx36/Nx34/Nx25', 'aria-label': '地址链路（如 Nx36/Nx34/Nx25）', spellCheck: false, autoComplete: 'off',
+        }),
+        h('button', { type: 'submit', className: 'btn btn-ghost btn-mini', 'data-web-chain-go': '' }, '载入'),
+      ),
+    )
+    : null
+  const boardBar = h('div', { className: 'board-bar', 'data-web-board-bar': '' }, timerNode, chainBar)
+
   return h('div', { className: 'app' },
     h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
       h('div', { className: 'brand' },
         h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=8', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
         h('h1', null, '数独'),
+        IS_V2 ? h('span', { className: 'v2-badge', 'data-web-v2-badge': '', title: 'v2 版本预览：正式页 + 逻辑工具（数对/鱼/翼/链…）+ 地址链路' }, 'v2 预览') : null,
       ),
       h('div', { className: 'controls' },
         h('button', {
@@ -923,6 +1163,7 @@ function App() {
     ),
     status ? h('div', { className: 'status', role: 'status', 'inert': anyModal ? '' : undefined }, status) : null,
     h('main', { className: 'main', 'inert': anyModal ? '' : undefined },
+      boardBar,
       parsed.ok
         ? h('div', { className: 'board-host', 'data-web-board-host': '' }, board)
         : board,
@@ -935,7 +1176,7 @@ function App() {
     ),
     h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
       h('span', null, 'Sudoku Board · 开源静态页'),
-      h('span', null, '内置 40 题 · 支持 sudoku.coach 题面导入'),
+      h('span', null, '内置 40 题 · 支持 sudoku.coach 题面导入' + (IS_V2 ? ' · v2 预览（正式页 + 逻辑工具）' : '')),
     ),
     pickerOpen ? h('div', {
       className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '', 'data-web-modal': '',
@@ -993,6 +1234,7 @@ function App() {
               const attempted = Boolean(prog && prog.edited)
               const filled = attempted ? prog.filled : p.givensCount
               const candidates = attempted ? prog.candidates : 0
+              const timed = Number(timerMap[p.id]) || 0
               const pct = attempted ? Math.max(0, Math.min(100, Math.round((filled / 81) * 100))) : 0
               return h('button', {
                 key: p.id,
@@ -1004,6 +1246,7 @@ function App() {
                 'data-attempted': attempted ? 'true' : undefined,
                 'data-progress-filled': attempted ? String(filled) : undefined,
                 'data-progress-candidates': attempted ? String(candidates) : undefined,
+                'data-timer-ms': timed ? String(Math.round(timed)) : undefined,
                 'aria-current': selected ? 'true' : undefined,
                 'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
                 ref: selected ? pickerSelectedRef : undefined,
@@ -1022,9 +1265,9 @@ function App() {
                     Array.from({ length: Math.max(5, dots) }, (_, i) => h('span', { key: i, className: 'level-dot' + (i < dots ? ' is-on' : '') })),
                   ) : null,
                 ),
-                h('span', { className: 'level-card-meta' }, attempted
+                h('span', { className: 'level-card-meta' }, (attempted
                   ? '已填 ' + String(filled) + '/81' + (candidates ? ' · 候选 ' + String(candidates) : '')
-                  : String(p.givensCount) + ' 给定 · 经典 9×9'),
+                  : String(p.givensCount) + ' 给定 · 经典 9×9') + (timed ? ' · 用时 ' + fmtTimer(timed) : '')),
                 attempted ? h('span', { className: 'level-card-progress', 'aria-hidden': 'true', style: { width: pct + '%' } }) : null,
               )
             }),

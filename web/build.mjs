@@ -11,7 +11,7 @@
  */
 import { build } from 'esbuild'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -115,42 +115,34 @@ const distVersion = JSON.parse(readFileSync(join(outDir, 'version.json'), 'utf8'
 if (!distVersion || distVersion.version !== BUILD_VERSION) throw new Error('build self-check failed: version.json mismatch')
 if (!distIndex.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !distIndex.includes('./app.js?v=' + BUILD_VERSION) || !distIndex.includes('./styles.css?v=' + BUILD_VERSION)) throw new Error('build self-check failed: dist index version mismatch')
 
-// ---- 测试开发页 /test/（2026-12-27 晚（续五））---------------------------------
-// Subpage of the same static site: 地址链路 + 技巧工具模块（候选多选 → 三剑鱼 / XY-Wing / X链… → 删数/填数）。
-// Bundles the pure technique engine (dsh/plugins/sudoku-board/lib/techniques.mjs) + built-in puzzle bank.
-const devDir = join(HERE, 'dev')
-const testOut = join(outDir, 'test')
-mkdirSync(testOut, { recursive: true })
-let devHtml = readFileSync(join(devDir, 'index.html'), 'utf8')
-devHtml = devHtml.replace('<meta name="sb-version" content="dev">', '<meta name="sb-version" content="' + BUILD_VERSION + '">')
-devHtml = devHtml.replace('href="./dev.css"', 'href="./dev.css?v=' + BUILD_VERSION + '"')
-devHtml = devHtml.replace('src="./dev.js?v=dev"', 'src="./dev.js?v=' + BUILD_VERSION + '"')
-if (!devHtml.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">') || !devHtml.includes('./dev.js?v=' + BUILD_VERSION) || !devHtml.includes('./dev.css?v=' + BUILD_VERSION)) {
-  throw new Error('build self-check failed: could not inject version ' + BUILD_VERSION + ' into dev/index.html')
+// ---- 版本预览页 /v2/（2026-12-28 晚（续十八））--------------------------------------
+// 用户 17:16：「测试页应该和正式页基本一样，然后多了数对之类的工具，路径应该是版本号，而不是 test 这个字段」。
+// /v2/ 就是正式页同一套产物（app.js 按 /v2/ 路径启用「工具」页签/逻辑工具面板 + 地址链路 + 计时器）；
+// 旧的独立 /test/ 开发页不再构建。深链 /v2/Nx36/Nx34/Nx25 由 404.html → /v2/?addresses=… 接住。
+const v2Out = join(outDir, 'v2')
+mkdirSync(v2Out, { recursive: true })
+for (const name of ['index.html', 'app.js', 'styles.css', 'changelog.html', 'version.json', 'site.webmanifest']) copyFileSync(join(outDir, name), join(v2Out, name))
+cpSync(join(outDir, 'icons'), join(v2Out, 'icons'), { recursive: true })
+for (const f of ['apple-touch-icon.png', 'apple-touch-icon-180x180.png', 'apple-touch-icon-precomposed.png']) copyFileSync(join(outDir, f), join(v2Out, f))
+if (existsSync(join(outDir, 'test'))) throw new Error('build self-check failed: legacy /test/ output must not be built')
+const v2Index = readFileSync(join(v2Out, 'index.html'), 'utf8')
+if (!v2Index.includes('./app.js?v=' + BUILD_VERSION) || !v2Index.includes('<meta name="sb-version" content="' + BUILD_VERSION + '">')) {
+  throw new Error('build self-check failed: v2/index.html lost version/assets')
 }
-writeFileSync(join(testOut, 'index.html'), devHtml)
-copyFileSync(join(devDir, 'dev.css'), join(testOut, 'dev.css'))
-await build({
-  entryPoints: [join(devDir, 'dev.js')],
-  bundle: true,
-  format: 'iife',
-  platform: 'browser',
-  target: ['es2020'],
-  minify: true,
-  legalComments: 'none',
-  outfile: join(testOut, 'dev.js'),
-  logLevel: 'silent',
-})
-const devBundle = readFileSync(join(testOut, 'dev.js'), 'utf8')
-for (const need of ['data-dev-board', 'data-dev-tech', 'data-dev-tech-kind', 'data-dev-result-matched', 'single-chain', 'swordfish', 'y-wing', 'x-chain']) {
-  if (!devBundle.includes(need)) throw new Error('build self-check failed: test/dev.js missing ' + need)
+const v2Bundle = readFileSync(join(v2Out, 'app.js'), 'utf8')
+for (const need of ['data-sb-logic-tool', 'data-sb-logic-tools', 'data-web-chain-bar', 'data-web-timer', 'data-sb-tool-cand', 'sb-logic-panel']) {
+  if (!v2Bundle.includes(need)) throw new Error('build self-check failed: v2/app.js missing ' + need)
 }
-// GitHub Pages 404 fallback: /test/<地址...> deep links → /test/?addresses=<地址...>
+// GitHub Pages 404 fallback: /v2/<地址...> (and legacy /test/<地址...>) deep links → /v2/?addresses=<地址...>
+const root404 = readFileSync(join(HERE, '404.html'), 'utf8')
+for (const need of ['/v2/', 'addresses=']) {
+  if (!root404.includes(need)) throw new Error('build self-check failed: 404.html missing ' + need)
+}
 copyFileSync(join(HERE, '404.html'), join(outDir, '404.html'))
 writeFileSync(join(outDir, '.build-info.json'), JSON.stringify({
   version: BUILD_VERSION,
   builtAt: new Date().toISOString(),
   node: process.version,
-  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'test/index.html': bytes('test/index.html'), 'test/dev.js': bytes('test/dev.js'), 'test/dev.css': bytes('test/dev.css'), '404.html': bytes('404.html'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v8.png': bytes('icons/apple-touch-icon-180-v8.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
+  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'v2/index.html': bytes('v2/index.html'), 'v2/app.js': bytes('v2/app.js'), 'v2/styles.css': bytes('v2/styles.css'), 'v2/changelog.html': bytes('v2/changelog.html'), '404.html': bytes('404.html'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v8.png': bytes('icons/apple-touch-icon-180-v8.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
 }, null, 2) + '\n')
-console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B | test/dev.js', Math.round(bytes('test/dev.js') / 1024), 'KB | 404.html', bytes('404.html'), 'B')
+console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B | v2/app.js', Math.round(bytes('v2/app.js') / 1024), 'KB | 404.html', bytes('404.html'), 'B')

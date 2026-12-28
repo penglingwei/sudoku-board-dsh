@@ -1,5 +1,5 @@
 /**
- * Logic tools — the simplified, aggregated tool palette used by the /test/ dev page
+ * Logic tools — the simplified, aggregated tool palette used by the /v2/ version preview page
  * (2026-12-28 late night, 续十二; user: 「你简化一下工具哈，聚合一下，但是也设计一下」/
  * 「起重机、摩天轮这些，其实都可以简化成一个按钮…其实也是链」/「那个数对，你就叫数对，
  * 几数对啊，什么显性隐性啊，都工具判断」).
@@ -250,7 +250,7 @@ export function runLogicTool(state, toolId, options = {}) {
   const includeInert = options.includeInert !== undefined ? Boolean(options.includeInert) : selection.length > 0
   const baseOpts = selection.length ? { selection, includeInert } : { includeInert }
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
-  // the /test/ page always passes full candidate maps so the engine defaults apply).
+  // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
   if (options.cleanCandidates !== undefined) baseOpts.cleanCandidates = Boolean(options.cleanCandidates)
   const techniqueMatches = []

@@ -1,0 +1,404 @@
+{
+  "tag": "after",
+  "base": "http://127.0.0.1:8802/",
+  "at": "2026-12-28T10:31:01.270Z",
+  "official": {
+    "title": "数独 · Sudoku Board",
+    "path": "/",
+    "search": "?t=1798453861271",
+    "timer": {
+      "paused": false,
+      "sec": 2,
+      "text": "⏱00:02暂停计时中"
+    },
+    "boardRect": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": false,
+    "logicPanel": false,
+    "logicTools": 0,
+    "logicGroups": 0,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [],
+      "input": false
+    },
+    "pickerId": "Nx25",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [
+      "开始"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "timer": {
+    "t0": {
+      "paused": false,
+      "sec": 3,
+      "text": "⏱00:03暂停计时中"
+    },
+    "t1": {
+      "paused": false,
+      "sec": 5,
+      "text": "⏱00:05暂停计时中"
+    },
+    "t2": {
+      "paused": true,
+      "sec": 5,
+      "text": "⏱00:05继续已暂停"
+    },
+    "t3": {
+      "paused": true,
+      "sec": 5,
+      "text": "⏱00:05继续已暂停"
+    },
+    "t4": {
+      "paused": false,
+      "sec": 6,
+      "text": "⏱00:06暂停计时中"
+    }
+  },
+  "v2": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?t=1798453871954",
+    "timer": {
+      "paused": false,
+      "sec": 9,
+      "text": "⏱00:09暂停计时中"
+    },
+    "boardRect": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [],
+      "input": true
+    },
+    "pickerId": "Nx25",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [
+      "开始"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "v2Pair": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?t=1798453871954",
+    "timer": {
+      "paused": false,
+      "sec": 11,
+      "text": "⏱00:11暂停计时中"
+    },
+    "boardRect": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [],
+      "input": true
+    },
+    "pickerId": "Nx25",
+    "result": {
+      "status": "hit",
+      "matched": "显性数对、隐性数对",
+      "elim": "r1c6:5 r1c6:6 r2c6:5 r2c6:6 r5c6:5 r5c6:6 r7c6:5 r7c6:6 r3c1:6 r3c2:2 r3c2:3 r3c2:6",
+      "text": "整盘查找命中：显性数对、隐性数对，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6（补全缺失候选 57 格）（已应用）· 显性数对：显性数对：第 6 列的 r"
+    },
+    "toolPat": 4,
+    "cands": 219,
+    "r9c4_4": false,
+    "blocks": [
+      "开始",
+      "逻辑工具：数对 → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6（补全缺失候选 57 格）"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "v2Chain": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?addresses=Nx36%2FNx34%2FNx25&t=1798453876374",
+    "timer": {
+      "paused": false,
+      "sec": 2,
+      "text": "⏱00:02暂停计时中"
+    },
+    "boardRect": {
+      "t": 122,
+      "b": 908,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [
+        "Nx36*",
+        "Nx34",
+        "Nx25"
+      ],
+      "input": true
+    },
+    "pickerId": "Nx36",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [
+      "开始"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "v2Sel": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?addresses=Nx36%2FNx34%2FNx25&t=1798453876374",
+    "timer": {
+      "paused": false,
+      "sec": 8,
+      "text": "⏱00:08暂停计时中"
+    },
+    "boardRect": {
+      "t": 114,
+      "b": 900,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [
+        "Nx36*",
+        "Nx34",
+        "Nx25"
+      ],
+      "input": true
+    },
+    "pickerId": "Nx36",
+    "result": null,
+    "toolPat": 0,
+    "cands": 223,
+    "r9c4_4": true,
+    "blocks": [
+      "开始",
+      "全标候选"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "v2Sword": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?addresses=Nx36%2FNx34%2FNx25&t=1798453876374",
+    "timer": {
+      "paused": false,
+      "sec": 9,
+      "text": "⏱00:09暂停计时中"
+    },
+    "boardRect": {
+      "t": 114,
+      "b": 900,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [
+        "Nx36*",
+        "Nx34",
+        "Nx25"
+      ],
+      "input": true
+    },
+    "pickerId": "Nx36",
+    "result": {
+      "status": "hit",
+      "matched": "三剑鱼",
+      "elim": "r9c4:4",
+      "text": "命中（所选候选）：三剑鱼，删 r9c4:4（已应用）· 三剑鱼：剑鱼（三阶鱼）：数字 4 在第 1、2、5 列都只落在第 1、2、9 行（共 3 个行）；从这些行的其它格排除 4：r9c4:4。"
+    },
+    "toolPat": 7,
+    "cands": 222,
+    "r9c4_4": false,
+    "blocks": [
+      "开始",
+      "全标候选",
+      "逻辑工具：三剑鱼 → 删 r9c4:4"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "v2Next": {
+    "title": "数独 · Sudoku Board",
+    "path": "/v2/",
+    "search": "?addresses=Nx36%2FNx34%2FNx25",
+    "timer": {
+      "paused": false,
+      "sec": 0,
+      "text": "⏱00:00暂停计时中"
+    },
+    "boardRect": {
+      "t": 122,
+      "b": 908,
+      "l": 63,
+      "r": 849
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": true,
+    "logicPanel": true,
+    "logicTools": 18,
+    "logicGroups": 9,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [
+        "Nx36",
+        "Nx34*",
+        "Nx25"
+      ],
+      "input": true
+    },
+    "pickerId": "Nx34",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [
+      "开始"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  }
+}

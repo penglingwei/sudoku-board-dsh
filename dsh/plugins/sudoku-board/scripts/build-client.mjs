@@ -35,6 +35,7 @@ export const MODULES = [
   '60-editor-model.js',
   '70-render-board.js',
   '75-render-ui.js',
+  '76-logic-tools.js',
   '80-draft.js',
   '82-sync.js',
   '85-card-parts.js',

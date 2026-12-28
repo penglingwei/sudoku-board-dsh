@@ -1248,6 +1248,39 @@
         if (outline) out.push(h('path', { key: 'selOutline', 'data-sb-selection-outline': '', d: outline, fill: 'none', stroke: theme.accent, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { pointerEvents: 'none' } }))
         return out
       })
+      // 续十八 (v2 /v2/ 逻辑工具): transient view-only marks — selected candidate plates
+      // (candidate multi-select for a logic tool) and the last hit's pattern cells.
+      // Never persisted / never in stateId; pointerEvents none (overlay group is none).
+      const toolOut = cacheGet('toolLayer', [model, opts.toolCands, opts.toolPattern, theme, dark], () => {
+        const out = []
+        const pat = Array.isArray(opts.toolPattern) ? opts.toolPattern : []
+        pat.forEach((cell) => {
+          const pos = cellXY(cell)
+          if (!pos) return
+          const gx = x0 + pos.c * CELL
+          const gy = y0 + pos.r * CELL
+          out.push(h('path', {
+            key: 'toolpat:' + cell, 'data-sb-tool-pattern-cell': cell,
+            d: alsRoundRect(gx + 2.2, gy + 2.2, CELL - 4.4, CELL - 4.4, 8),
+            fill: dark ? 'rgba(167,139,250,.14)' : 'rgba(124,58,237,.08)', stroke: dark ? '#c4b5fd' : '#7c3aed', strokeWidth: 2.4, strokeLinejoin: 'round',
+          }))
+        })
+        const selKeys = Array.isArray(opts.toolCands) ? opts.toolCands : []
+        selKeys.forEach((key) => {
+          const parts = String(key).split(':')
+          const cell = parts[0]
+          const digit = Number(parts[1])
+          if (!cell || !Number.isInteger(digit)) return
+          const pt = boardCandPoint(x0, y0, framed, cell, digit)
+          if (!pt) return
+          out.push(h('path', {
+            key: 'toolcand:' + key, 'data-sb-tool-cand': key,
+            d: alsRoundRect(pt.x - 10.5, pt.y - 10.5, 21, 21, 5.6),
+            fill: dark ? 'rgba(134,193,255,.22)' : 'rgba(11,79,189,.14)', stroke: dark ? '#86c1ff' : '#0b4fbd', strokeWidth: 2.2, strokeLinejoin: 'round',
+          }))
+        })
+        return out
+      })
       const overlay = [
         ...assumeTints,
         ...highlightTints,
@@ -1266,6 +1299,7 @@
         ...contradictionsOut,
         ...cluesOutline,
         ...selection,
+        ...toolOut,
       ]
       return h('svg', {
         viewBox: '0 0 ' + geo.width + ' ' + geo.height, width: '100%', height: fit ? '100%' : undefined,
