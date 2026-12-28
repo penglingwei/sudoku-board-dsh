@@ -59,3 +59,8 @@ node web/scripts/tool-loop-check.mjs --url http://127.0.0.1:8802/ --json
 # Before/After（对线上或本地同一脚本）
 node artifacts/r21-mobile-header/probe-r21.mjs https://penglingwei.github.io/sudoku-board-dsh/ /tmp/r21-after after
 ```
+
+## 线上验证（续二十一）
+
+- PR #49 合并 `e22c9efd5385`；deploy run `52311536281` 成功；线上 `version.json` = `e22c9efd5385`（22:15:35）。线上 `--only toolkeys,quickkeys,testdev,v1tools,deployprompt`：首轮 toolkeys 13 / quickkeys 19 通过，testdev / v1tools / deployprompt 3 组在部署后首轮遇到页面加载超时（CDN 刚切换；`artifacts/tool-loop/r21-live-loops.json`），约 10 分钟后原命令重跑**全部通过**（`artifacts/tool-loop/r21-live-loops-retry.log`）：toolkeys 13 / quickkeys 19 / testdev 35 / v1tools 21 / deployprompt 17，合计 **105 checks / 0 failed**。线上 `probe-r21` 复测（Selected 高亮 `.14` 保留、手机顶栏 44px 单行、/v2/ 链路一行、工具 3×2 13px、更多面板 7 项、320 不溢出）与本地 After 逐项一致，见 `artifacts/r21-mobile-header/live-after/`。
+- 线上复测读数：`live-after/results.json`（Selected 高亮 `.14` 保留；手机 390/320 顶栏 44px 单行、棋盘顶 62/101、更多面板 7 项、工具 3×2 13px、高亮 XY/清除 13px 数字键 17px；`/v2/` 链路 33px 一行）与 `artifacts/tool-loop/r21-live-loops.json`。

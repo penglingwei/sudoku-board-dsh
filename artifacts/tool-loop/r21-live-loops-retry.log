@@ -1,0 +1,6 @@
+[PASS] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 35 checks, 0 failed (88421ms)
+[PASS] v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下 — 21 checks, 0 failed (55868ms)
+[PASS] deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出 — 17 checks, 0 failed (83811ms)
+
+PASS: 3/3 loops, 73 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+EXIT=0

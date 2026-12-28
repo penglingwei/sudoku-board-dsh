@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更新日志 · 数独看板</title>
+<meta name="description" content="数独看板更新日志：每次更新你提了什么、改了什么、怎么验证、什么时候上线，以及已知未做/另案清单。">
+<style>
+  :root { --paper:#f6f2ea; --sheet:#fffdf8; --ink:#1b2330; --muted:#5b6677; --line:rgba(27,35,41,.13); --blue:#0b4fbd; --blue-soft:rgba(11,79,189,.08); --green:#177a4c; --green-soft:rgba(23,122,76,.09); --amber:#a85a0f; --amber-soft:rgba(168,90,15,.1); --red:#b23a30; --red-soft:rgba(178,58,48,.09); --radius:16px; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background: var(--paper); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px 72px; }
+  header.top { display:flex; align-items:center; justify-content:space-between; gap:14px; padding: 22px 0 16px; flex-wrap: wrap; }
+  .back { display:inline-flex; align-items:center; gap:7px; font-size: 13.5px; font-weight: 700; color: var(--ink); background: var(--sheet); border:1px solid var(--line); border-radius: 999px; padding: 7px 13px; }
+  .back:hover { text-decoration:none; border-color: rgba(11,79,189,.36); }
+  .top-right { display:flex; align-items:center; gap:10px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .top-right a { color: var(--muted); font-weight:600; }
+  .ver { background: var(--sheet); border:1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--ink); }
+  .hero { background: var(--sheet); border:1px solid var(--line); border-radius: 22px; padding: 28px 30px 24px; box-shadow: 0 6px 22px rgba(27,35,41,.05); position: relative; overflow: hidden; }
+  .hero::after { content:""; position:absolute; right:-58px; top:-58px; width: 190px; height: 190px; border-radius: 36px; border: 2px solid rgba(11,79,189,.1); transform: rotate(18deg); pointer-events:none; }
+  h1 { font-size: 29px; letter-spacing: .01em; margin: 0 0 8px; line-height: 1.25; }
+  .hero p.lead { margin: 0 0 14px; color: var(--muted); font-size: 14px; max-width: 760px; }
+  .hero p.lead b { color: var(--ink); }
+  .chips { display:flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .chip { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 5px 11px; background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(11,79,189,.16); }
+  .chip.g { background: var(--green-soft); color: var(--green); border-color: rgba(23,122,76,.18); }
+  .chip.a { background: var(--amber-soft); color: var(--amber); border-color: rgba(168,90,15,.2); }
+  .chip.r { background: var(--red-soft); color: var(--red); border-color: rgba(178,58,48,.18); }
+  .toc { display:flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 6px; }
+  .toc a { font-size: 12.5px; font-weight: 650; color: var(--muted); background: var(--sheet); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; }
+  .toc a:hover { color: var(--ink); text-decoration: none; border-color: rgba(11,79,189,.34); }
+  h2 { font-size: 19px; margin: 34px 0 12px; letter-spacing: .01em; display:flex; align-items:center; gap: 9px; }
+  h2 .bar { width: 5px; height: 19px; border-radius: 3px; background: var(--blue); display:inline-block; }
+  h2.g .bar { background: var(--green); }
+  h2.a .bar { background: var(--amber); }
+  .note { font-size: 12.5px; color: var(--muted); margin: -4px 0 14px; }
+  article.item { background: var(--sheet); border:1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 16px; margin: 0 0 12px; box-shadow: 0 2px 8px rgba(27,35,41,.035); }
+  article.item.latest { border-color: rgba(11,79,189,.32); box-shadow: 0 4px 18px rgba(11,79,189,.08); }
+  .head { display:flex; align-items:baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tag { font-size: 11px; font-weight: 800; letter-spacing: .02em; border-radius: 6px; padding: 2px 7px; color: #fff; background: var(--ink); white-space: nowrap; }
+  .tag.cur { background: var(--blue); }
+  .tag.g { background: var(--green); }
+  .tag.a { background: var(--amber); }
+  .tag.o { background: #5b6677; }
+  .head h3 { font-size: 16px; margin: 0; line-height: 1.4; }
+  .when { font-size: 11.5px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .say { font-size: 13px; color: #26303d; background: #f7f3ec; border-left: 3px solid rgba(168,90,15,.55); border-radius: 0 8px 8px 0; padding: 8px 11px; margin: 0 0 10px; }
+  .say b { color: var(--amber); font-weight: 750; }
+  .say .q { color: #1b2330; }
+  ul.did { margin: 0 0 9px; padding-left: 18px; font-size: 13.5px; }
+  ul.did li { margin: 3px 0; }
+  ul.did li b { font-weight: 750; }
+  .meta { display:flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 9px; }
+  .meta b { color: var(--green); font-weight: 750; }
+  .meta .warn { color: var(--red); font-weight: 700; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: #f1ede5; border-radius: 4px; padding: 1px 4px; }
+  .gap { background: var(--sheet); border:1px solid rgba(168,90,15,.24); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px; }
+  .gap h3 { font-size: 14.5px; margin: 0 0 6px; display:flex; gap: 8px; align-items:baseline; flex-wrap: wrap; }
+  .gap h3 .state { font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; background: var(--amber-soft); color: var(--amber); }
+  .gap p { margin: 0 0 5px; font-size: 13px; color: #2b3542; }
+  .gap p:last-child { margin-bottom: 0; }
+  .gap .why { font-size: 12px; color: var(--muted); }
+  footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display:flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a { font-weight: 650; }
+  @media (max-width: 640px) { .hero { padding: 22px 18px 20px; } h1 { font-size: 23px; } article.item { padding: 15px 15px 13px; } .when { margin-left: 0; } .wrap { padding: 0 13px 56px; } }
+  @media print { body { background: #fff; } .hero, article.item, .gap { box-shadow: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="./">← 回到数独</a>
+    <div class="top-right">
+      <span class="ver" id="live-ver" title="线上版本（version.json）">线上版本 …</span>
+      <a href="https://github.com/penglingwei/sudoku-board-dsh" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+      <a href="https://github.com/penglingwei/sudoku-board-dsh/blob/main/README.md" target="_blank" rel="noopener noreferrer">开发记录</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>更新日志</h1>
+    <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
+    <div class="chips">
+      <span class="chip">最近更新：2026-12-28 深夜（续十九）</span>
+      <span class="chip g">33 条工具闭环 · 570 断言 · 0 失败</span>
+      <span class="chip a">更新即部署 GitHub Pages</span>
+    </div>
+    <nav class="toc" aria-label="页内导航">
+      <a href="#r19">续十九（最新）</a>
+      <a href="#r18">续十八 · /v2/ 与计时器</a>
+      <a href="#r17">续十七 · 快捷键/双色/链</a>
+      <a href="#r16">续十六 · 链弧度/日志</a>
+      <a href="#r15">续十五 · 竖链绕弧</a>
+      <a href="#r14">续十四 · 双色/快捷键/hover</a>
+      <a href="#r13">续十三 · Mac Cmd</a>
+      <a href="#r12">续十二 ~ 续十</a>
+      <a href="#r9">续九 ~ 续四</a>
+      <a href="#r3">续三 ~ 12-26</a>
+      <a href="#early">更早</a>
+      <a href="#gaps">已知未做 / 另案</a>
+    </nav>
+  </section>
+
+  <h2 id="r19"><span class="bar"></span>2026-12-28 深夜 · 续十九</h2>
+  <p class="note">这一批对应 18:56（一键复制部署 Prompt）、19:02（正式页也要工具页签；ALS 算一个工具）、19:06–19:16（工具太多 → 只留 5 个主键；数链点起点终点就能查；工具写进历史记录；多做例行测试；设计美学）几条反馈。</p>
+
+  <article class="item latest" id="c19">
+    <div class="head"><span class="tag cur">本次更新</span><h3>一键复制部署 Prompt + 正式页也有工具页签 + 工具键精简成 5 个（数对 / 数链 / 翼 / 鱼 / ALS）</h3><span class="when">2026-12-28 18:56–19:16 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个按钮，一键复制 prompt，给别人的 AI Agent 把项目拉到本地 / 部署成他们自己的 GitHub Pages」 · 「V1 测试页里头的那个技能工具在哪啊？我看到的最后一个还是 ALS 嘞」 · 「ALS 也能算是一个，比如说 XWings、XYWings 这种的某一个选项」 · 「工具下面分了很多栏，是因为工具太多了…就数链、ALS、数对这仨吧」「『鱼』这个工具，不管带不带鱼鳍，都包含在这个按键里」「都不用『更多』，你就是这几个键。之前其他工具是放数字啊、颜色啊，咱们就放这几个子工具」「我都点到那个对应的数字的起点跟终点了，那其实数列基本上都能查出来」「这些工具都在历史记录里，以后分析删数的时候用了哪些工具，其实就不用猜了」「设计美学，数独里的抖音」</span></div>
+    <ul class="did">
+      <li><b>一键「复制部署 Prompt」</b>：写了一段 27 行 / 1855 字的部署 Prompt（给 AI 编程 Agent）：<code>gh auth status</code> → <code>OWNER=$(gh api user --jq .login)</code> → <code>gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only</code> → 开 Actions 写权限 → <code>gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main</code> → 配 <code>pages</code>（<code>source[branch]=gh-pages</code>、<code>source[path]=/</code>，已有则 PATCH）→ 等 <code>pages.status=built</code> 验证 <code>/</code> 与 <code>/v2/</code>；附本地备选 <code>git clone … &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; python3 -m http.server -d dist 8080</code>；明确不改原仓库、不提交密钥、私有仓库 Pages 限制、报告还差哪步。三处入口：<b>顶栏「复制部署 Prompt」</b>（≥1040×560，GitHub 图标左侧）、<b>说明弹层 / 说明 details</b> 里的只读 Prompt 文本框 + 复制键 + 地址提示、<b>页脚</b>「复制部署 Prompt」（&lt;1040 显示）。复制成功：按钮变绿「已复制 ✓」+ 状态提示，2.2s 自动复原；剪贴板不可用：提示「复制失败：已打开『说明』——请手动全选复制…」并自动打开说明滚到 Prompt 区。</li>
+      <li><b>正式页 <code>/</code> 也有「工具」页签</b>：之前只在 <code>/v2/</code> 预览；现在两页都有 9 页签（工具 + 填数/候选/着色/高亮/链/候选色/双色/ALS）。正式页默认仍是<b>高亮</b>，<code>/v2/</code> 默认工具；DSH 聊天卡/右侧栏不传 <code>logicTools</code> → 行为不变（8 页签）。</li>
+      <li><b>工具键只剩 5 个主键</b>：<b>数对 / 数链 / 翼 / 鱼 / ALS</b>（+ 清空所选），排在原来数字键的 <b>3 列 × 2 行</b>位置（同款圆角 + 线性小图标 + 浅蓝纸墨渐变；清空所选是中性幽灵键）。<b>不再有 9 组 18 按钮面板，也没有「更多」</b>；旧细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1…）不再显示在网页（lib 保留作家族成员/兼容）。</li>
+      <li><b>点一下 = 自动判断整个家族</b>：<b>数对</b> = 显/隐 数对 · 三数对 · 四数对；<b>数链</b> = 同数链（X链/摩天楼/双线风筝/起重机）+ 异数链（XY链）；<b>翼</b> = XY-Wing / XYZ-Wing / W-Wing；<b>鱼</b> = X翼 / 三剑鱼 / 水母 + 带鳍（退化）鱼（带不带鳍都算鱼）；<b>ALS</b> = 切到 ALS 页签（构建器 / 查看清除）。命中哪些一并列出并一起应用，一次撤销整步回退。</li>
+      <li><b>数链只点起点 + 终点就能查</b>：在工具页签点选两个端点候选（起点、终点）再点「数链」，自动判出对应链——Nx25 同数链（X链/摩天楼）、Nx34 异数链（XY链）；选 7 格三剑鱼按家族内最大覆盖只判三剑鱼（不误带只擦到 1 格的水母/带鳍鱼）；选错格 → 「未在所选候选上命中」只解释不改盘。</li>
+      <li><b>结果回执卡</b>：运行后在工具条下方出现一张带「命中/未命中」徽标 + 键名 + 具体技巧 + 删/填清单 + 逐条 why + 「已记入时间轴 · 可撤销」的回执；不再有常驻大面板。</li>
+      <li><b>工具写进历史 / 导出记录</b>：时间轴节点写明「键 + 判定的技巧 + 删/填」，如 <code>逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9…</code>；导出记录新增「<b>逻辑工具记录</b>」段（每步：工具 + 技巧 + 删/填；撤销行单列），以后把过程记录贴给助手，用了什么技巧不用猜。</li>
+      <li><b>手机页签 5 列</b>：正式页多出第 9 个页签后，390×844 会把快捷行顶到更新条下；360–959px 页签改 5 列两行（5+4，与续十八 8 页签两行同高）；&lt;360 保持 4 列。更新条在屏时快捷行仍让位（<code>qBottom=775</code> / toast <code>top=774</code>）。</li>
+      <li><b>修复</b>：复制失败的说明弹层自动滚到部署 Prompt 区（否则部署区在长说明下面看不到）；页签 9 个后窄屏布局回归（<code>qa</code>/<code>quick2</code>）一并修好。</li>
+      <li><b>验证</b>：本地全量闭环 <b>33 loops / 570 断言 / 0 失败</b>（新增 <code>v1tools</code> 17：正式页 5 键/数链整盘/同数链端点/异数链端点/翼端点/4 键逐个例行跑/ALS 切页签/手机 390；<code>deployprompt</code> 15：顶栏+弹层+页脚复制/Prompt 内容/2.2s 复原/盘面不动/<code>/v2/</code>/1024/768/390/失败回退；<code>testdev</code> 更新 30：5 键、鱼选 7 格只出三剑鱼、ALS 切页签；<code>toolkeys</code> 更新 9 页签 + G）；<code>web npm test</code>（deploy-prompt / logic-tools 家族与端点链 / export-docs 逻辑工具记录 / 视觉规范 29）；plugin <code>npm test</code> 12 套件；<code>ui-check --classic</code> 83/83。</li>
+      <li><b>证据</b>：<code>artifacts/r19-deploy-prompt/before-after.png</code>（Before = 线上续十八 <code>5314c752</code>：正式页无工具/无部署按钮、<code>/v2/</code> 9 组 18 按钮面板；After = 续十九：5 键 + 数链回执 + 部署 Prompt 三处入口 + 手机页脚）；<code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>；探针 <code>probe-r19.mjs</code>；本地与线上闭环 JSON 在 <code>artifacts/tool-loop/r19-*</code>。</li>
+      <li><b>限制</b>：部署 Prompt 只是给 AI Agent 的文字指引（不替你在网页里自动 fork/部署——需要你自己的 GitHub 授权；不同 Agent/账号环境可能还要按提示补一步）；ALS 仍是手动选 A/B/C 三组后自动补全 X/Y/Z/目标（未做 ALS 自动检测）；「数对」一次应用家族内全部命中（显/隐数对、三/四数对）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 570 checks / 0 failed</b>（v1tools 17 · deployprompt 15 · testdev 30）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r19-deploy-prompt/before-after.png</code></span><span>线上 `8a3ea3970c` · PR #47 · run `52288226858`</span></div>
+  </article>
+
+  <h2 id="r18"><span class="bar"></span>2026-12-28 深夜 · 续十八</h2>
+  <p class="note">这一批对应 17:16（测试页改成正式页同款 + 数对等工具、路径用版本号）与 18:05（加计时器，可暂停）两条反馈。</p>
+
+  <article class="item" id="c18">
+    <div class="head"><span class="tag done">已上线</span><h3>测试页改成 /v2/ 版本预览页：正式页同款 + 逻辑工具 + 地址链路 + 计时器（可暂停）</h3><span class="when">2026-12-28 17:16 / 18:05 反馈 · 线上 5314c752</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页应该和正式页基本一样，然后多了数对之类的工具，路径应该是版本号，而不是 test 这个字段」 · 「加上时间记录，时间可以暂停」</span></div>
+    <ul class="did">
+      <li><b>路径改成版本号 <code>/v2/</code></b>：旧的 <code>/test/</code> 开发页退役（不再构建）；<code>/v2/</code> 就是正式页同一套页面（顶栏、选关、导入导出、更新日志、棋盘、工具条、时间轴全部一样）。旧链接 <code>/test/Nx36/...</code> 会自动跳到 <code>/v2/Nx36/...</code>；聊天命令 <code>/sudoku-test</code> 的链接也改成 <code>/v2/</code>。</li>
+      <li><b>「工具」页签 + 逻辑工具</b>（/v2/ 独有，默认打开，快捷键 G）：右侧 9 组 18 个工具——单数（排除法 / 唯一余数）、数对 / 三数对 / 四数对、区块排除法、X翼 / 三剑鱼 / 水母、带鳍鱼、XY-Wing / XYZ-Wing / W-Wing、单数链 / XY链、简单着色、唯一矩形 / BUG+1。用法：在盘面点候选数字多选（不选 = 整盘查找）→ 点工具即命中：自动补全缺失候选 + 删候选 / 填数，写成时间轴一条 <code>逻辑工具：…</code>（可撤销/回看），命中格紫框、结果框列命中技巧与说明；不在所选 / 没命中只解释、不改盘。点格子空白仍只选格、高亮保持；Escape 清空所选。</li>
+      <li><b>地址链路条</b>：<code>/v2/Nx36/Nx34/Nx25</code>（或 <code>/v2/?addresses=…</code>）载入多题链路：节点 chips + 上一题 / 下一题 + 输入框（<code>Nx36/Nx34/Nx25</code>）载入，URL 自动同步；正式页的选关器 / 随机一题照常可用。</li>
+      <li><b>计时器（可暂停）</b>：棋盘上方显示本题累计用时 <code>mm:ss</code>，自动开始；点「暂停」停止计时、再点「继续」接着累计（暂停期间不计时，刷新后仍保持暂停）；每题用时保存在本机（换题 / 刷新不丢），选关卡片上显示该题「用时 mm:ss」。</li>
+      <li><b>验证</b>：全量闭环 <b>31 loops / 537 断言 / 0 失败</b>（<code>testdev</code> 重写为 /v2/ 29 断言：正式页原样、/test/ 404、/v2/ 顶栏/9 页签/18 工具/单屏不溢出、整盘 数对、候选多选 + Nx36 三剑鱼删 r9c4:4 + 撤销、不在所选不改盘、计时暂停/继续/刷新、链路深链/下一题/输入框、手机 390 无溢出）；<code>ui-check --classic</code> 83/83；插件 / 网页单测全过。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量 31 loops / 537 checks / 0 failed</b>（testdev 29 重写：/v2/ + 逻辑工具 + 链路 + 计时器）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r18-v2/before-after.png</code></span><span>线上复测：线上 `4093866ffb2ab965877d37186981eead7ab30677` · PR #46 · run `52276794015`</span></div>
+  </article>
+
+  <h2 id="r17"><span class="bar"></span>2026-12-28 晚 · 续十七</h2>
+  <p class="note">这一批对应 17:14–17:39 你提的 5 件事（信息行快捷键重排 / 删候选不要取消选中 / 双色颜色对选中要高亮 / 链·候选色点空白要选中该格不清高亮 / 这个 bug 怎么引入的）。</p>
+
+  <article class="item" id="c17">
+    <div class="head"><span class="tag g">已上线</span><h3>信息行快捷键改成 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做 + 删候选不再取消选中 + 双色颜色对选中蓝高亮 + 链/候选色点空白=选中该格</h3><span class="when">2026-12-28 17:14–17:39 反馈 · 线上 eb486dc5</span></div>
+    <div class="say"><b>你说：</b><span class="q">「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」 · 「删除候选数，不要触发当前选中格子的 unfocus」 · 「“双色”工具，我选其他颜色对没有触发蓝色高亮呢？要用了这个颜色，才会高亮一下…选中和没选中的UI永远做不对」 · 「“链”这个工具也有问题，我点候选框空白的地方，“高亮”的数字直接没了」 · 「我点空白处，应该是选中该格子才对」 · 「“链”这个点空白取消“高亮”的bug是怎么引入的呢？」</span></div>
+    <ul class="did">
+      <li><b>快捷键按你给的顺序重排</b>：<code>Z</code> 撤销（不变）、<code>X</code> 双值（原 B）、<code>C</code> 自动1（原 N）、<code>V</code> 多选（新增）、<code>B</code> 重做（新增）。5 个按钮右上角都有角标、提示行写 <code>Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做</code>，说明弹窗同步；<b>XY 高亮从 X 让到 Y</b>（高亮页签里按 Y 开关 XY；X 现在任何工具下都是双值）；旧 N 不再开自动1、B 不再是双值；B 重做仍是单击一次 = 时间轴末尾加「重启」回题目最初（已在题目最初时按 B 不动作）。</li>
+      <li><b>删候选不取消选中</b>：单格删、点候选按钮删、多选批删、清空、只删、自动1 顺手清候选、撤销……删掉高亮数字的候选后，<b>选中格仍保持选中</b>（选中蓝底 + 选中框 + 工具条不收），不再把格子踢出选区；高亮底只作用在「未选中的同数字候选格」，候选删掉后自然退场，其它仍含该数字的格继续高亮。</li>
+      <li><b>双色颜色对：选中就亮蓝</b>：之前选中另一组颜色对时按钮还是白/悬停浅灰（没蓝），要「用了这个颜色」设了起点才亮——根因是网页选项样式里的白底 <code>!important</code> 把选中态盖掉、蓝底只绑在「显示中」上。现在拆成两态：<b>选中 = 浅蓝底 + 蓝字</b>（和其它工具选项/快捷按钮同一套蓝；未设起点也立即亮、hover 不洗白）；<b>已设起点/显示中但没选中 = 白底 + 蓝边 + 蓝字</b>（次级状态，两种不再混）。</li>
+      <li><b>链/候选色点候选框空白 = 选中该格、高亮保持</b>：之前点空白会把高亮清掉（「高亮数字直接没了」）；现在和双色一致——点格子空白只是<b>正常选中该格</b>（蓝色选中框），<b>高亮不消失</b>；点棋盘空白边距也保持高亮和选区；点已填格照旧切/关高亮；只有点候选数字才做工具动作。</li>
+      <li><b>这个链 bug 是怎么引入的</b>：12-27 白天「高亮切换交互修复」那一轮，把你在 01:37 说的「在链/双色这些工具下点空没有候选数的区域，其实是想切换高亮」统一做成了「点空 = 取消高亮 + 清选区」，并写进了 <code>hlsw</code> 断言；后来双色按你的反馈先后两次改成「选中该格 + 高亮保持」（续六、续十四），但链/候选色没跟着改，就一直留着「取消高亮」。本次把三个字符工具统一。</li>
+      <li><b>验证</b>：全量闭环 <b>31 loops / 538 断言 / 0 失败</b>（新增 <code>quickkeys</code> 19 断言；<code>candhl</code> 21 断言改写为「删候选不取消选中」；<code>two</code> 10→13 断言：选中蓝/显示中不混；<code>hlsw</code> 115 断言改写：链/候选色点空=选中该格+高亮保持）；<code>ui-check --classic</code> 83/83；插件/网页单测全过。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量 31 loops / 538 checks / 0 failed</b>（quickkeys 19；candhl 21 重写；two 10→13；hlsw 115 改写）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r17-shortcuts/before-after.png</code> · <code>pair-blank-before-after.png</code></span><span>线上复测：线上 `eb486dc5eadaa228da6a2fefceef46a8467db6be` · PR #45 · run `52271581836`</span></div>
+  </article>
+
+  <h2 id="r16"><span class="bar"></span>2026-12-28 晚 · 续十六</h2>
+  <p class="note">这一批对应 14:17–14:27 你连续提的 4 件事（链弧度 / 链撤销 / 横链弧度 / 更新日志链接）。</p>
+
+  <article class="item" id="c16">
+    <div class="head"><span class="tag g">已上线</span><h3>链的弧度自适应（横着竖着都轻弧、竖链不再大弯）+ 链撤销只撤链 + 更新日志链接</h3><span class="when">2026-12-28 14:17–14:27 反馈 · 线上 9a0ca0dc</span></div>
+    <div class="say"><b>你说：</b><span class="q">「竖向的链太弯曲了，稍微弯曲一点，优化一些自适应算法吧」 · 「“链”的撤销，现在不是撤销上一个链，这个超出预期了」 · 「横着的链怎么又没有弧度了呢？横着和竖着的链都要有一点弧度」 · 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」</span></div>
+    <ul class="did">
+      <li><b>所有链都带一点弧度</b>：横链、竖链、分组链、同格链都画成轻弧，不再有直直的 <code>L</code> 线；干净的链默认只有约 <b>6–10px</b> 的轻弧（按长度自适应），同格短链保持更明显的向外小弧。</li>
+      <li><b>弧高自适应（最小弯曲）</b>：默认轻弧碰到别的候选数字时，才在「不碰数字」的前提下找最小可行弧（先试候选间缝隙的小弧，再试斜向弧）。之前竖链的大弯被压小：<code>r1c2:6→r4c2:6</code> 弧高 <b>34 → 18px</b>、<code>r1c1:9→r4c1:9</code> <b>32 → 18px</b>；同时三条典型竖链仍不穿任何数字（到不相关候选中心 ≥ 9.1，候选方框半宽 8 → 都在框外）。</li>
+      <li><b>链撤销只撤链</b>：链工具里的「撤销」（数字键 6）只回退<b>上一个链操作</b>。如果链后你又做了候选/填数等非链编辑，撤销链不会再把那些编辑误撤；它只恢复链、保留其它编辑，并记一条 <code>撤销链：…</code> 到时间轴。没有链可撤时提示「没有可撤销的链操作」，不误撤别的操作。信息行「撤销」/ Z 仍是统一撤销（能回退所有操作，包括「撤销链」节点）。</li>
+      <li><b>更新日志</b>：页面右上角新增「更新日志」按钮 → 本页；每轮记录你提的需求、改动、验证和上线版本，底部列出「已知未做/另案」。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量工具闭环 30 loops / 516 checks / 0 failed</b>（新增 <code>chainundo</code> 4 断言、<code>linkarc</code> 扩到 7 断言：横链轻弧 6px、横链被挡绕弧、竖链最小弧高）</span><span>插件/网页单测、<code>ui-check --classic</code> 全绿</span><span>旧版线上对照：横链为直线、竖链大弧 → 新版本已改</span></div>
+  </article>
+
+  <article class="item" id="r15">
+    <div class="head"><span class="tag g">已上线</span><h3>竖着的链不再穿过数字：链遮挡绕弧补完（续十五）</h3><span class="when">2026-12-28 13:53–13:57 反馈 · 线上 <code>8396a0a6</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「竖着的链没有弧度，会穿过数字，有歧义」 · 「你把整个对话上下文都扫一遍，我感觉你是前面后面没连起来，需求都漏这漏那的」</span></div>
+    <ul class="did">
+      <li><b>根因（重扫结论）</b>：这是 12-27 09:42「链遮挡重绘/不遮数字」那条要求的尾巴——当时只做到「能绕就绕，绕不开退回直线」。旧路由只试垂直方向的对称弧，竖链穿过中间候选时垂直方向全是候选 → 全撞 → 退回直线穿数字。Nx25 同列同数字 450 对里，403 对直线撞候选、其中 221 对旧路由无干净弧 → 穿数字。</li>
+      <li><b>改</b>：弧线搜索加斜向弧 + 4 档安全距离（始终不进入候选数字/方框，最近也离候选中心 ≥ 8.2px，数字半宽约 5px）；三条典型竖链全部绕弧：<code>r1c2:2→r3c2:2</code> 从 r2c2「2」「3」间过、<code>r1c2:6→r4c2:6</code> 绕开、<code>r2c2:4→r4c2:4</code> 小弧。</li>
+      <li><b>闭环</b>：新增 <code>linkarc</code> 几何断言——旧版线上 3/4 红（直线、到候选中心距离 0）→ 新版全绿；全量 29 loops / 509 断言通过；证据图 <code>artifacts/link-vertical/</code>（旧版直线穿「2」/「3/6/9」→ 新版绕弧）。</li>
+      <li><b>重扫发现并记录</b>：默认 <code>ui-check</code> 套件有 14 条过期断言（前面几轮改了行为没同步测试），本轮未新增失败、列出另案对齐（见底部「已知未做/另案」）；双色两次要求按「点空格=选中该格+高亮保持」合并。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>linkarc</code> 旧版 3/4 红 → 新 4/4 绿；<code>check:tools</code> 29/29 loops、509 checks；<code>ui-check --classic</code> 83/83</span><span>PR #43 · 线上 <code>8396a0a6</code></span></div>
+  </article>
+
+  <article class="item" id="r14">
+    <div class="head"><span class="tag g">已上线</span><h3>双色空白点击恢复选中 + 快捷键 QWER / ASDF + 去掉盘面 hover 提示（续十四）</h3><span class="when">2026-12-28 13:29–13:43 反馈 · 线上 <code>8396a0a6</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「“双色”的工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」 · 「工具快捷键设计成 QWER 和 ASDF 因为它们在键盘相同区域，方便按」 · 「鼠标在格子上，hover内容没啥意义，还挡住了盘面，请去掉hover内容」</span></div>
+    <ul class="did">
+      <li><b>双色点空白</b>：在双色工具下点空格/没有候选数的区域，现在会正常<b>选中那一格</b>且<b>高亮保持</b>（sticky）；点已填格=切高亮+选中；棋盘边距保持。链/候选色点空仍是「取消高亮+清选区」（此前规则不变）。</li>
+      <li><b>快捷键改两排</b>：<b>Q 填数 · W 候选 · E 着色 · R 高亮</b> ｜ <b>A 链 · S 候选色 · D 双色 · F ALS</b>；混沌盘的<b>边界 = T</b>（经典盘忽略 T）。页签角标、提示行、aria、帮助、测试同步；B 双值 / N 自动1 / Z 撤销 / X XY / 1–9 不变。</li>
+      <li><b>hover 提示</b>：盘面 SVG 去掉原生 <code>&lt;title&gt;</code>（悬停不再弹 tooltip 挡盘面），无障碍 <code>aria-label</code> 保留。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>toolkeys</code> 7 断言、<code>hlsw</code> 115 断言（双色空白 + 无 <code>&lt;title&gt;</code>）；旧版 Before/After 对比 <code>artifacts/r14-ux/r14-ux-before-after.png</code></span><span>PR #43 · 线上 <code>8396a0a6</code></span></div>
+  </article>
+
+  <h2 id="r13"><span class="bar"></span>2026-12-28 下午 · 续十三（Mac Cmd+click）</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>Mac Command+左键 一次性多选判定修复（续十三）</h3><span class="when">2026-12-28 13:12–13:13 反馈 · 线上 <code>81c52fac</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「mac 的 command + 鼠标左键，触发一次性多选，但是经常会选不上，这个判定bug还没修好吗？为什么闭环测试测不出来」</span></div>
+    <ul class="did">
+      <li><b>根因</b>：判定看 pointerup 时 Cmd 是否还按着——Mac 上先松 Cmd 再松鼠标（很常见）就被当成普通点击，选不上。改为按下时按着 Cmd 即算修饰点击，不再读 pointerup。</li>
+      <li><b>闭环修复</b>：新增 <code>cmdclick</code> 12 断言（真实 Cmd 按下/先松 Cmd/Shift 矩形/Cmd+Shift/长按等），旧版线上 5/12 红 → 新版 12/12 绿；证据图 <code>artifacts/cmdclick-mac/</code>。</li>
+      <li>顺带核对：Shift+click 矩形、Ctrl/Cmd/Shift 纯选格不切高亮、不改「多选」按钮状态。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>cmdclick</code> 12/12；线上复测 12/12；<code>probe-cmdclick</code> live-after 与本地一致</span><span>PR #42 · 线上 <code>81c52fac</code></span></div>
+  </article>
+
+  <h2 id="r12"><span class="bar"></span>2026-12-28 凌晨–上午 · 续十二 ~ 续十</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十二 + 补：/test/ 逻辑工具简化聚合（9 组 18 工具）+ 自动1 清掉高亮候选后蓝底退场</h3><span class="when">2026-12-28 01:34–01:56 反馈 · PR #41</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页面里的那几个逻辑工具，那个那组，应该推到正式网页吧？我直接正式网页测了」 · 「起重机、摩天轮这些，其实都可以简化…」 · 「高亮的数字是 4，我选了一个候选数框把 4 去掉之后，框还选中但背景淡蓝没掉」</span></div>
+    <ul class="did"><li>把 /test/ 的技巧工具合并成 9 组 18 个聚合工具（三剑鱼/数对/带鳍鱼/唯一矩形等按类聚合，共覆盖 32 技巧）+ 正式网页可直接测；自动1 因删候选而清理掉高亮数字时，该格淡蓝底同步退场。</li></ul>
+    <div class="meta"><span>验证：<code>testdev</code> 30 断言；旧/新闭环对照；PR #41</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十一：快捷按钮开启态 = 浅蓝底 + 蓝字（两态，hover 不变）</h3><span class="when">2026-12-28 00:16 反馈 · PR #39</span></div>
+    <div class="say"><b>你说：</b><span class="q">「双值格啊、自动填一格啊这些…开启的状态不对，开启状态我希望按钮的背景是浅蓝色」</span></div>
+    <ul class="did"><li>双值 / 自动1 / 撤销 / 多选 / 重做等快捷按钮的开启态统一成浅蓝底+蓝字，hover 不改变开启态；关掉回到普通态。</li></ul>
+    <div class="meta"><span>验证：<code>quick2</code> 14、<code>toolkeys</code>、实拍对比</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十 + 补：删高亮候选后蓝底退场 + 快捷行两态 + 自动1 填入不切高亮</h3><span class="when">2026-12-27 23:12–23:42 反馈 · PR #38</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我在删除候选数的时候…删去之后这个格子就没有高亮数字了，那这个格子的浅蓝底是不是应该消失？」 · 「自动填一填入的候选数不切换高亮数字」</span></div>
+    <ul class="did"><li>删掉高亮数字的候选后，该格浅蓝高亮底立即退场；快捷按钮行只有两态；自动1 填入（裸单/区块唯一位置）不再切走当前高亮数字。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code>、<code>a1hl</code>、<code>auto1</code>、实拍</span></div>
+  </article>
+
+  <h2 id="r9"><span class="bar"></span>2026-12-27 晚 · 续九 ~ 续四</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续九（修正续八）：高亮背景恢复（已填同数字格 + 候选含该数字的格）+ 选中的双值格只留一种蓝</h3><span class="when">2026-12-27 21:16–21:18 反馈 · PR #37</span></div>
+    <div class="say"><b>你说：</b><span class="q">「不对不对，就是有相同高亮的话，还是那个格子，包括候选数是包含对应高亮数字的那个格子也要。背景蓝色你知道吗？现在没了」</span></div>
+    <ul class="did"><li>恢复高亮浅蓝底（已填同数字格 + 候选含高亮数字的格）；选中的双值格不再叠两种蓝，只留一种。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code> 矩阵、<code>hlclick</code>、实拍</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续七 / 续八：点「立即刷新」有加载反馈（加载态 + 内联启动页 + 已更新确认）；双值格候选格不铺浅蓝高亮底</h3><span class="when">2026-12-27 19:37–19:44 反馈 · PR #36</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我点了立即更新按钮呢，应该有个UI说“正在加载中”…」 · 「双值这个格的那个三种状态应该就两种啊」</span></div>
+    <ul class="did"><li>点「立即刷新」立即显示加载态，新页面内联启动页直到就绪，更新完成后有确认条；双值格候选格不再铺高亮浅蓝底（后由续九统一）。</li></ul>
+    <div class="meta"><span>验证：<code>update</code> 18 断言、真浏览器刷新流程</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续六：选中统一一种蓝（选中/未选中两态）+ 多选下点已填格直接选中 + 双色点空保持高亮</h3><span class="when">2026-12-27 18:08–18:23 反馈 · PR #35</span></div>
+    <div class="say"><b>你说：</b><span class="q">「选中它是一个状态，然后鼠标点到其他地方去呢，又是一个颜色…刚点它的时候它不是蓝色」 · 「双色区域里点到了一个空的无法填色的区域，高亮被取消掉，不在我的预期内」</span></div>
+    <ul class="did"><li>选中只剩一种蓝（不再选中/未选中两色）；多选开启时点已填格直接选中；双色点空保持高亮（续十四再补上选中该格）。</li></ul>
+    <div class="meta"><span>验证：<code>hlclick</code> 65、<code>hlsw</code>、<code>multi</code>、<code>two</code></span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续五：首页右上角 GitHub 仓库图标 + 测试开发页 <code>/test/</code>（地址链路 + 技巧工具模块）</h3><span class="when">2026-12-27 17:41–17:48 反馈 · PR #34</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个 GitHub 的仓库链接…右上角有一个 GitHub 的 icon」 · 测试开发页/技巧工具</span></div>
+    <ul class="did"><li>顶栏右上角 GitHub 图标；<code>/test/</code> 测试开发页（地址链路、候选多选、技巧检测/应用模块，后续续十二聚合）。</li></ul>
+    <div class="meta"><span>验证：<code>testdev</code>、<code>test-chain</code>、测试页截图</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续四：选中格不再画同宫 / 同行 / 同列灰底（只留选中框 + 同数字高亮）</h3><span class="when">2026-12-27 17:32 反馈 · PR #33</span></div>
+    <div class="say"><b>你说：</b><span class="q">「已选中区块的同工、同行、同列呢，有点灰色的感觉…整个画面就会很乱，因为我更关注的是同数字的区块…可以去掉？」</span></div>
+    <ul class="did"><li>去掉 peer 灰底；保留选中框、合并外轮廓、同数字高亮；新增 <code>peer</code> 6 断言。</li></ul>
+    <div class="meta"><span>验证：<code>peer</code> 6 断言、<code>hlclick</code> 同步</span></div>
+  </article>
+
+  <h2 id="r3"><span class="bar"></span>2026-12-27 晚 · 续三 ~ 续一（交互顺序与重做）</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续三：重复点同数字已填/预置格不再忽亮忽灭（锚点规则）+ 续二：手机粗手指点已填/给定格高亮修复 + 重做=时间轴末尾「重启」环节</h3><span class="when">2026-12-27 12:10–12:51 反馈 · PR #31 / #32</span></div>
+    <div class="say"><b>你说：</b><span class="q">「电脑、Pad、手机可能都有这样的问题bug」 · 「我点已经填的或者预设的数字，还是高亮切换不了呢…手机手指头粗」 · 「重做应该是在当前的步骤线后面最后加一个重启的环节…不需要再点一次确认」</span></div>
+    <ul class="did">
+      <li>同数字已填格：点另一同数字格保持高亮（不再忽亮忽灭），再点同一格才取消；真实触摸/鼠标探针覆盖三端。</li>
+      <li>手机粗手指：真实 CDP 触摸修好已填/给定格的高亮切换；重做改为单次点击，在时间轴末尾追加「重启」节点并回到题目最初（前面步骤保留、可回看/撤销，草稿保留）。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>hlclick</code>、<code>quick2</code>、<code>redo</code> 14 断言、真实触摸</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>点选优先（取消长按多选 / 抖动死区，参考 sudoku.coach）+ 图标 v6.1</h3><span class="when">2026-12-27 11:03 反馈 · PR #30</span></div>
+    <div class="say"><b>你说：</b><span class="q">「手啊、鼠标啊总会抖一下…稍微有一点偏移就认为是多选，但其实又没有多选，又没有切换高亮」 · 「选那个格子去候选数也很难选中，要按好久」 · 「不要随你感觉写…参考网上的数独网站」</span></div>
+    <ul class="did"><li>点选优先：普通点击=选格/高亮；多选只走「多选」按钮、Ctrl/Cmd+click、Shift+矩形、长按（仅触摸且为慢按进入）；去掉抖动误判；普通点击后高亮/选中即时生效。</li></ul>
+    <div class="meta"><span>验证：<code>hlclick</code> 65、<code>cmdclick</code>（后续）、<code>multi</code>、<code>peer</code>；图标小尺寸实拍</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>UI v4「纸墨清朗」+ 图标 v6「卡通棋盘」；高亮切换交互修复（全工具点已填格 toggle；链/候选色点空取消；ALS 已填格切高亮）</h3><span class="when">2026-12-27 白天 · PR #28 / #29</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我经常要点很多很多下才能换回去…在候选数/链/双色这些工具下，我点已填好的格子、或点空没有候选数的区域，其实是想切换高亮；很多这种交互你都得加上例行化的监测」</span></div>
+    <ul class="did"><li>高亮切换全工具一致 + 例行化 <code>hlsw</code> 真实鼠标矩阵（后续扩到 115 断言，含每日监测）；UI v4 暖纸/墨线/唯一钴蓝；图标 v6 卡通棋盘。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code> 115 断言矩阵、真实鼠标</span></div>
+  </article>
+
+  <h2 id="early"><span class="bar"></span>2026-12-26 ~ 更早（基础打磨）</h2>
+  <article class="item">
+    <div class="head"><span class="tag o">已上线</span><h3>2026-12-26：产品实测 QA 11 项 / 版本检测 + 新版本已就绪提示 / 工具操作闭环检测 / 导出记录·导出状态 / 触控 Phase 0 / 图标 v2–v5 / 10 道硬核题 + 10 道奇趣题</h3><span class="when">PR #10–#27（合并记录）</span></div>
+    <ul class="did">
+      <li><b>QA 11 项</b>（PR #27）：横屏棋盘、更新条、弹窗焦点/Esc、导出可编辑、导入错误上限、回看反馈、触控、短视口、320 顶栏等；新增 <code>qa</code> 19 断言。</li>
+      <li><b>版本检测</b>（PR #26）：旧页面检测到新版本弹「新版本已就绪」卡片，可稍后或立即刷新。</li>
+      <li><b>工具闭环检测</b>（PR #23 起）：真实浏览器里跑用户动作→可见结果→导出/撤销/刷新一致性；如今 31 条闭环 537 断言，部署 CI 每次跑。</li>
+      <li><b>导出记录 / 导出状态</b>（PR #19）：把当前盘面+标注+时间轴（或状态+求分析）导出成文本/JSON/MD 发给助手，取代早期 Issue 方式。</li>
+      <li><b>触控 Phase 0</b>（PR #13）、<b>图标 v2–v5</b>（PR #14/#21/#22/#24/#25）、<b>10 道硬核题 Nx46–Nx55 + 双色颜色对先选中</b>（PR #11）、<b>10 道奇趣题 Nx36–Nx45 + UR1 修复</b>（PR #10）。</li>
+    </ul>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag o">已上线</span><h3>2026-12-20 ~ 12-24：编辑器与玩法基础</h3><span class="when">开发记录见 README</span></div>
+    <ul class="did">
+      <li>可编辑聊天卡片 + 右侧栏「数独」同款编辑器（当前盘自动跟随）；经典盘（Mefr）+ 混沌盘（MaEw/Nx 系列，含 30 道内置题）。</li>
+      <li>填数（假设）/ 候选 / 着色 / 高亮 / 链（强/弱/自动、分组超X链、隐藏、撤销）/ 候选色 / 双值（自动白框）/ 双色（4 对色觉友好配色、强关系网络）/ ALS XY-Wing 构建器 / 自动1（裸单 + 经典区块唯一位置，并入触发任务）/ 双值自动跟随 / 统一时间轴与撤销 / 重做 / 回看灰色未来节点 / 导出导入 / 草稿持久化 / 深色主题。</li>
+      <li>本轮起可对照：每一轮的用户原话与验证数字都记在 <a href="https://github.com/penglingwei/sudoku-board-dsh/blob/main/README.md" target="_blank" rel="noopener noreferrer">README 开发记录</a> 与 PR 里。</li>
+    </ul>
+  </article>
+
+  <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
+  <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">另案 · 内部测试</span>默认 <code>ui-check</code> 套件 14 条过期断言（不影响线上页面）</h3>
+    <p>续四取消长按多选后，<code>edit</code>/<code>sidebar</code> 用例还在测旧的「长按拖选」；续九「着色底候选字 = 主字色」后，<code>glyphs</code>/<code>dark</code> 用例还期望旧灰/旧暗色；续十二「重做保留草稿」后，<code>edit</code> 还期望草稿被清空。</p>
+    <p class="why">现状：<code>ui-check --classic</code> 83/83 全绿；默认（MaEw）套件这 14 条为旧断言（本轮没有新增失败，键盘/提示/角标断言全过）。已在 13:57 全线程重扫时列出，另行单独对齐（不改线上行为）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">P1 待做</span>链端点帽 / 同格短链可见比例（12-27 09:42 链遮挡重绘的剩余项）</h3>
+    <p>已做：所有链带轻弧、绕开候选数字不穿字、不盖数字、端点圆点 3.4 + 起点空心环 + 假底板把线从数字边缘切开。未做：同格短链的可见比例目标（当前同格弱链可见约 23%）、盘边起止的端点帽。</p>
+    <p class="why">记录在 <code>docs/annotation-visual-spec.md</code> §13（OCC-02/03）；属于「视觉 polish」，不影响逻辑/操作。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">已知限制</span>极密格竖链的兜底</h3>
+    <p>现在优先用候选间缝隙的小弧；如果 4 档安全距离 × 对称/斜向弧都找不到不碰数字的路径（例如 7 行跨度的 <code>r1c2:3→r8c2:3</code>），仍会退回原路径（可能贴到候选方框）。Nx25 的典型 3 条竖链已全部绕弧。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">设计如此</span>混沌盘的「自动1」只做裸单，不做区块唯一位置</h3>
+    <p>混沌区域可能不完整，无法可靠判定隐藏单；经典盘才有区块唯一位置（行/列/宫）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">P1 / P2 待做</span>选格专注/净盘（LAY）、移动端整理（MOB）等</h3>
+    <p>目前「高亮 + 选区」已能按需要淡出干扰；更彻底的「专注模式/净盘」和移动端布局整理仍在 <code>docs/annotation-visual-spec.md</code> §13 路线里，尚未动工。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">已知限制</span>部署 Prompt 只是文字指引（不代你 fork/部署）；工具只留 5 键；ALS 仍手动</h3>
+    <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
+    <p class="why">数对/数链/鱼/翼按家族聚合：一次应用家族内命中的全部技巧（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中；选 7 格三剑鱼按最大覆盖只判三剑鱼。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">现有设计</span>网页与右侧栏各自保存本机进度，不自动互通</h3>
+    <p>网页用浏览器 localStorage；右侧栏用 Host 当前盘（current-card/sidebar）。两边都能用「导出记录/导出状态」或 tag 快照带过去，但不做跨入口自动同步。</p>
+  </div>
+
+  <footer>
+    <span>更新日志随每次改动一起更新；漏了什么、哪条不是你要的，直接在对话里点名，我补进本页。</span>
+    <span><a href="./">← 回到数独</a> · <a href="https://github.com/penglingwei/sudoku-board-dsh" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+  </footer>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById('live-ver');
+    if (!el || !window.fetch) return;
+    fetch('./version.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (v) {
+      if (v && v.version) el.textContent = '线上版本 ' + String(v.version).slice(0, 10);
+    }).catch(function () { el.textContent = '线上版本见首页'; });
+  })();
+</script>
+</body>
+</html>

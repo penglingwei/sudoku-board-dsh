@@ -29,4 +29,6 @@
 
 ## 线上验证（合并后回填）
 
-<LIVE_SECTION>
+- PR #48 合并 `7ca5d5684564`；deploy run `52303107425` 成功；线上 `version.json` = `7ca5d5684564`（2026-12-28 21:26 UTC+8 起）。线上 `--only toolkeys,quickkeys,testdev,v1tools,deployprompt`：**toolkeys 13 / quickkeys 19 / testdev 35 / v1tools 19 全过；deployprompt 14/15**——唯一失败是「同一条状态提示连续触发时旧 4.6s 定时器提前清掉」的时序竞态（线上 4 次复测 2 红），根因与修复随续二十一上线并加 2 条确定性回归（见续二十一）。线上 `probe-r20` 复测读数见 `artifacts/r20-tools-layout/live-after/` 与 `artifacts/tool-loop/r20-live-loops.json`。
+
+**线上复测读数**：见 `artifacts/r20-tools-layout/live-after/results.json`（与本地 After 一致：V1 tabs 8 个 工具最后 F、timer row=right/tbTop 之上、sel fill=none + outline 3.2、未选点鱼 need-selection pat=0、V2 选显性数对命中 strategy=显性数对 famTag=数对 pat=0、双色四对、V2 subset 显性数对）；线上 `tool-loop --only toolkeys,quickkeys,testdev,v1tools,deployprompt` 原始输出见 `artifacts/tool-loop/r20-live-loops.json`。

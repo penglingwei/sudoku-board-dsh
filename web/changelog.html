@@ -84,12 +84,14 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-28 深夜（续十九）</span>
-      <span class="chip g">33 条工具闭环 · 570 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-28 深夜（续二十一）</span>
+      <span class="chip g">33 条工具闭环 · 585 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r19">续十九（最新）</a>
+      <a href="#r21">续二十一（最新）· 手机顶栏/选中高亮/功能键</a>
+      <a href="#r20">续二十 · 页签/计时器/选中/工具判定</a>
+      <a href="#r19">续十九 · 部署 Prompt/5 键</a>
       <a href="#r18">续十八 · /v2/ 与计时器</a>
       <a href="#r17">续十七 · 快捷键/双色/链</a>
       <a href="#r16">续十六 · 链弧度/日志</a>
@@ -104,11 +106,52 @@
     </nav>
   </section>
 
-  <h2 id="r19"><span class="bar"></span>2026-12-28 深夜 · 续十九</h2>
+  <h2 id="r21"><span class="bar"></span>2026-12-28 深夜 · 续二十一</h2>
+  <p class="note">这一批对应 21:30（手机端棋盘上面 icon/计时/选关卡/一排按钮太杂乱，按排版原理重新重构）、21:34–21:36（selected 不能盖住「高亮」本身的淡蓝——会把淡蓝格变成白底）、21:36（「工具」里的按钮文字还是很大）几条反馈。</p>
+
+  <article class="item latest" id="c21">
+    <div class="head"><span class="tag cur">本次更新</span><h3>手机顶栏单行重构 + Selected 不再盖住高亮淡蓝 + 手机功能键 13px + 状态定时器竞态修复</h3><span class="when">2026-12-28 21:30–21:36 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「手机端就是棋盘上面这一堆元素（icon 计时 选关卡等等），看起来就很杂乱 不精致，违反排版原理，你看看怎么样重新重构设计一下」 · 「selected 背景不淡蓝色，但是不要影响“高亮”本身淡蓝色」 · 「现在会盖住牙」「盖住 selected 会把本来淡蓝色的变成白色背景，你查查bug」 · 「另外“工具”里的按钮文字怎么还是很大」</span></div>
+    <ul class="did">
+      <li><b>Selected 不再盖住高亮淡蓝</b>（21:34–21:36）：选中的格如果本身就是高亮格，现在<b>保留高亮自己的浅蓝底</b>（<code>rgba(11,79,189,.14)</code>）+ 蓝框；选中普通格仍是白底 + 蓝框；选中只等于「加蓝框」，不再把高亮格涂白。点已填 r1c4(4)：Before 选中后 r1c4 tint=<code>none</code>、pale14=2 → After r1c4=<code>.14</code>、pale14=3（全部高亮格）；无 <code>.24</code> 选中底；选中高亮候选格的候选底板也补同色 <code>.14</code>（不出现白块）。手机 390 同场景一致。</li>
+      <li><b>手机（≤599）顶栏收成一行</b>（21:30）：棋盘上方不再分「品牌+计时吊在左下 / 右侧 44px 选关行 + 4 按钮 + GitHub 行」三截；现在<b>一行 44px</b>：<code>[图标 数独][⏱ 计时 暂停] … [● 关卡胶囊][随机][⋯ 更多]</code>。计时与品牌同一行；选关胶囊显示当前难度（如 <code>宗师⑤</code>，title/aria 仍带 Nx25 等），随机/更多 36×36；≤339 窄屏收成图标+计时+关卡+随机+更多（隐藏「数独」文字）。<b>棋盘上移</b>：390×844 棋盘顶 116→<b>62</b>（-54px）；320×568 116→62；无横向溢出。</li>
+      <li><b>「更多」底部面板</b>：桌面 7 个动作（使用说明与快捷键 / 导出记录 / 导出状态 / 导入题目 / 复制部署 Prompt / 更新日志 / GitHub 仓库）在手机上全部收进「更多」（7 项 × 54px 贴底 sheet；打开时页面 inert + 焦点进面板；点说明→说明弹层；点复制部署 Prompt→复制+状态提示；Esc/点遮罩关闭）。桌面/平板（≥600）按钮原样保留。</li>
+      <li><b>手机 /v2/ 更紧凑</b>：手机隐藏品牌「v2 预览」小徽标（桌面仍显示）；地址链路从「地址链路/未设链路 + 输入框」两行（49px）收成<b>一行 33px</b>（输入框 + 载入；有链路芯片时行内横滑）；390×844 棋盘顶 175→<b>101</b>（-74px）；320 同样 101。</li>
+      <li><b>手机功能键 13px/650</b>（21:36「工具里的按钮文字怎么还是很大」）：手机通用选项按钮原来跟数字键一样 17px/700/46px，工具 6 键挤成 6 列、「清空所选」被裁切；现在<b>功能键</b>（工具 5 键+清空所选、高亮 XY/清除、候选 全标/清空/只删、各页清除）统一 <b>13px/650</b>，工具页 <b>3 列 × 2 行、42px 高</b>（小图标 12px），<b>数字键 1–9 保持 17px 大键</b>；「清空所选」完整不截断（sw==cw==109）。</li>
+      <li><b>顺带修：状态提示 4.6s 自动清除的定时器竞态</b>（R20 线上复测唯一失败项）：同一条「已复制部署 Prompt：…」连续两次触发时，旧定时器会把第二次提示提前清掉；改为每次 <code>setStatus</code> 重置计时（<code>statusSeq</code>）。线上 deployprompt 从 14/15（偶发）→ 17/17 全过（新增 2 条确定性回归 + 手机「更多」面板复制路径）。</li>
+      <li><b>验证</b>：本地全量 <b>33 loops / 593 断言 / 0 失败</b>（续二十 585 → +8：<code>toolkeys</code> 13、<code>qa</code> 23、<code>testdev</code> 35、<code>v1tools</code> 21、<code>deployprompt</code> 17、<code>hlsw</code> 116；<code>quick2</code> 14 / <code>hlclick</code> 65 / <code>peer</code> 6 全过）；web/plugin <code>npm test</code> 全过；<code>ui-check --classic</code> 83/83。</li>
+      <li><b>证据</b>：<code>artifacts/r21-mobile-header/before-after.png</code>（Before=线上续二十 <code>7ca5d568</code>、After=续二十一；6 段 A–F：选中高亮、390 顶栏/更多面板、/v2/、功能键字号、320、状态定时器）+ <code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>。</li>
+      <li><b>限制 / 后续</b>：本次只改手机（≤599）顶栏与功能键字号，平板/桌面布局不变；「更多」是底部 sheet；<code>/v2/</code> 有链路芯片时链路行内横滑。<b>下一批（续二十二）</b>：新增「剩余」工具（宫剩余/行列剩余/group 剩余）、所有工具默认多选格+多选候选数并放宽「多选了也要能识别」（21:43–21:58 反馈，含 Nx55 Y-Wing 选 3 格不识别）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 593 checks / 0 failed</b>（toolkeys 13 · qa 23 · testdev 35 · v1tools 21 · deployprompt 17 · hlsw 116）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r21-mobile-header/before-after.png</code></span><span>上线：线上 `e22c9efd53` · PR #49 · run `52311536281`</span></div>
+  </article>
+
+  <h2 id="r20"><span class="bar"></span>2026-12-28 深夜 · 续二十</h2>
+  <p class="note">这一批对应 20:14（去掉 ALS 一级页签，工具放到 ALS 位置、快捷键还是 F）、20:16（电脑端计时器放右边工具栏上面，手机端卡在图标下面）、20:22（Selected 只留蓝边框，不要淡蓝底）、20:29（工具要先选候选数，只判断所选组合能不能用鱼/翼/链/数对；不要把整盘圈一堆蓝框、还去不掉）、20:40（ALS 一级按钮去掉——工具里的二级键已经有了；工具按钮位置也改到 ALS 的位置）、20:51（工具键和别的按钮风格不一、字大一圈）、20:52–20:59（双色四对重新配色）、20:55（识别出的细粒度技巧要在 UI / 历史里显示出来）几条反馈。</p>
+
+  <article class="item" id="c20">
+    <div class="head"><span class="tag done">已上线</span><h3>去掉 ALS 一级页签 + 工具页签到 ALS 位置（F）+ 计时器右栏上方/手机图标下 + Selected 只蓝框 + 工具先选候选再判定</h3><span class="when">2026-12-28 20:14–20:59 反馈 · 已上线 `7ca5d568`（21:26）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页里 “ALS” 去掉，然后 “工具”放到 “ALS”的位置，快捷键还是F」 · 「“电脑端”的时间放到右边的工具栏上面，“手机端”…时间是不是可以卡在“图标”下面」 · 「请你把 Selected 的UI改一下， 只是边框变蓝，背景不需要淡蓝色。淡蓝色是用在其他地方的」 · 「“工具”的逻辑是，先选候选数。我点“鱼” 一下子蓝框框好多格子圈出来，没必要。就是判断用户选的候选数组合能不能使用“鱼”等工具，现在的方案太主动了。而且这个“蓝框框”还去不掉，UI不好」 · 「ALS这个一级按钮去掉，因为工具里的二级按钮有了这个了。工具按钮的位置也改到ALS这个位置」 · 「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈」 · 「双色四对：第一对很好；深绿跟亮绿一对；紫微微深一点别太深、粉亮一点（一暗一亮）；中国红那个配对色跟白色很像，看不出来」 · 「按钮识别出来的细粒度策略（X-Wings、Y-Wings…）能在 UI 或历史操作里头展现出来」</span></div>
+    <ul class="did">
+      <li><b>页签：ALS 一级页签去掉，工具挪到 ALS 的位置（最后、F）</b>：正式页与 <code>/v2/</code> 现在都是 <b>8 页签</b>：<code>填数(Q) 候选(W) 着色(E) 高亮(R) 链(A) 候选色(S) 双色(D) 工具(F)</code>（混沌盘仍多一个 <code>边界 T</code>）；<b>G 退役</b>。<b>ALS 不再是一级页签</b>——它就是「工具」页签里的第 5 个键（数对 / 数链 / 翼 / 鱼 / ALS）：点它进入 ALS 构建/查看（工具页签保持按下），ALS 里再按 <code>F</code> 或点「工具」页签回 5 键；取消构建/无记号也回工具页签。DSH 聊天卡/右侧栏不变（不传 <code>logicTools</code>：仍 8 页签，<code>F</code> = ALS）。</li>
+      <li><b>计时器位置</b>：<b>电脑端</b>（≥960px）放到<b>右栏工具条上方</b>——右栏顶部一条与工具栏同宽的小行、计时胶囊靠右，仍在右侧面板内滚动；<b>手机端</b>卡在<b>左上角图标下面</b>：600–959 在品牌列里（图标/「数独」正下方，紧凑版不显示「计时中」），≤599 绝对定位在图标下方的空位（不新增行、不挤右侧按钮；390×844 顶栏仍 94px、快捷行 bottom 775、8 页签 5+3 两行）；320×568 按钮仍 34px 不溢出。棋盘上方不再放计时器：<code>/v2/</code> 只剩地址链路条（44px），正式页没有 board-bar → 1280×900 棋盘从 786 放大到 <b>830px</b>（仍单屏不溢出）；暂停/继续/每题用时保存/暂停持久/选关卡片用时都不变。</li>
+      <li><b>Selected 只蓝边框</b>：选中的格不再铺淡蓝底（去掉 <code>rgba(11,79,189,.24)</code> 整格填充），只留<b>蓝色边框</b>（合并外轮廓 3.2px；暗色主题用亮蓝）；选中高亮数字的格自身也不叠淡蓝（保持白底/原底色 + 蓝框）。<b>淡蓝底继续留给高亮</b>：未选中的同数字高亮格/双候选格仍有浅蓝底（<code>.14</code>）。多选/连续选中仍是「一个合并蓝框」。</li>
+      <li><b>工具：先选候选数，再点工具；只判所选组合</b>：<b>不选候选</b>就点 数对/数链/翼/鱼 → 不再整盘查找，只出结果卡「<b>先选候选数</b>：在盘面点候选数字（可多选），再点「X」判断所选组合（不选不查找）」，不改盘、不补候选、不写时间轴、不圈格。有选择时<b>严格按所选候选组合判定</b>：<b>数对</b>=显/隐数对两格（所选两格正好是那对，数字属于该数组）；<b>鱼</b>=整条鱼（如三剑鱼 7 个候选格全选；只选 2 格不会替你补成整条鱼）；<b>数链</b>=只点起点+终点（同数字）即可，单端点/错数字/多选无关格 → 未命中；<b>翼</b>=两翼端点（1 格/无关格 → 未命中）。未命中只答「未命中：所选候选组合不构成「X」（盘面不变）」，<b>不再提示盘面其它位置</b>。命中后只应用该模式的删/填（不再自动补全缺失候选），<b>pattern 格蓝/紫框整层去掉</b>（不再满盘圈格，也就不用「去掉」；命中后清空所选候选框）。ALS 键仍直接进构建器。</li>
+      <li><b>工具键统一风格</b>（20:51 你：「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈」）：不再单独用蓝渐变/蓝边/加大字距/额外阴影；<b>数对/数链/翼/鱼/ALS + 清空所选</b> 回到和面板里其它选项按钮同一套样式（同字号 13px、字重 600、高 46、圆角 10、白底、发丝边、字距 normal、同 hover），只保留标签前的小线性图标（跟随文字色、略淡）；清空所选也不再单独染灰。断言：<code>toolkeys</code> 逐项比对 6 个工具键与高亮页 XY/清除的计算样式。</li>
+      <li><b>双色 4 对配色重调</b>（20:52–20:59 你：「第一对很好」「深绿跟亮绿一对」「紫微微深一点、别太深；粉亮一点，一暗一亮」「中国红那个配对色跟白色很像，看不出来」）：① <b>夜航蓝/亮黄</b> 不变（#123F9E / #FFE066）；② <b>深绿/亮绿</b>（#0A5544 / #86F58E，亮绿替代亮粉）；③ <b>紫/亮粉</b>（#6B24C9 / #FFB8DC：微微深的紫、不接近深蓝；亮粉更亮，一暗一亮）；④ <b>中国红/晴空蓝</b>（#991B1B / #7DD3FC：晴空蓝从近白 #C7E8FF 调成明显天蓝，中国红加深保对比）。仍守 A 深底白字 / B 浅底深字；A/B 对比 4.83–7.22:1、A 白字 7.72–9.42:1、B 深字 9.86–12.61:1、ΔE 72–135；id/token 不变（旧 twoNets 兼容）。</li>
+      <li><b>识别出的细粒度技巧摆到明面</b>（20:55 你：「按钮识别出来对应的什么细粒度的策略，在 UI 里或者历史操作里头展现出来」）：命中的<b>结果卡主标题直接显示细粒度技巧</b>（如 <code>显性数对</code> / <code>X链、摩天楼</code> / <code>XY链</code> / <code>XY-Wing</code> / <code>三剑鱼</code> / <code>带鳍 X翼…</code>），按钮家族名（数对/数链/翼/鱼）降为小圆角副标签；同一次命中多个全部列出；<b>时间轴</b> <code>逻辑工具：数对（显性数对） → 删 …</code>、<b>导出记录「逻辑工具记录」</b> 也带技巧名（分析删数不用猜）；结果卡下方仍逐条 why 解释。</li>
+      <li><b>验证</b>：本地全量闭环 <b>33 loops / 585 断言 / 0 失败</b>（<code>toolkeys</code> 13：8 页签/角标/按键/G 失效/F=工具/ALS 经工具键/Selected 只蓝框 + 高亮淡蓝仍在/工具键与 XY·清除同款样式；<code>testdev</code> 35：8 页签/计时器右栏/未选 need-selection/显性+隐性数对命中与撤销/错组合 miss 不提示别处/Nx36 7 候选三剑鱼/只选 2 鱼格 miss/手机计时器在图标下/结果卡 strategy+famTag；<code>v1tools</code> 19：未选 need-selection/单端点/错数字 miss/端点命中 X链·摩天楼/XY链/翼 XY-Wing/4 键逐个/ALS 经工具键/手机；<code>two</code> 14：4 对新配色标签+8 个色块 rgb；<code>hlsw</code> 更新选中涂色断言：选中 rect 透明+蓝边、无 .24 底、.14 仍在未选中高亮格；<code>qa</code> 19、<code>quick2</code> 14、<code>als</code> 8、<code>hlclick</code> 65、<code>deployprompt</code> 15 全过）；<code>web npm test</code>（<code>logic-tools</code> 新增 strict 段：need-selection、显/隐数对、鱼满格/部分/错数字 miss、链/翼端点与错数字 miss、hints；<code>annotation-spec</code> CVD-01 自动验新配色）；plugin 12 套件（<code>run.mjs</code> 选中只蓝框 + 新配色断言、<code>classic.test.mjs</code> 双色网 B 框 #86F58E）；<code>ui-check --classic</code> 83/83（选中只蓝框、双色新 hex、ALS 反馈文案）。</li>
+      <li><b>证据</b>：<code>artifacts/r20-tools-layout/before-after.png</code>（Before=线上续十九 <code>517c9a5bd56f</code>：9 页签 工具 G/ALS F、计时器在棋盘上方、选中淡蓝底、点鱼整盘命中并圈 7 格；After=续二十：8 页签 工具最后 F、计时器右栏上方/手机图标下、选中只蓝框、未选点鱼只出 need-selection、选显性数对两格命中删 8 且无 pattern 框）；<code>before/</code>、<code>after/</code>、<code>live-after/</code>、<code>probe-r20.mjs</code>；<code>artifacts/tool-loop/r20-*</code>。</li>
+      <li><b>限制</b>：工具只判所选候选组合——没有整盘查找了（先把候选全标或手动点候选再选）；鱼要求把整条鱼（带鳍时含鳍格）候选都选上；数链要求所选候选同数字，翼按所选格（两翼端点）；ALS 仍手工 A/B/C 构建；DSH 聊天卡/侧栏保留 ALS 一级页签（F）与旧键位（仅网页改了 F/G）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 585 checks / 0 failed</b>（v1tools 19 · testdev 35 · toolkeys 12 · hlsw 115）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r20-tools-layout/before-after.png</code></span><span>线上 `7ca5d568` · PR #48 · run `52303107425`（deployprompt 14/15 → 定时器竞态，续二十一修复）</span></div>
+  </article>
+
+  <h2 id="r19"><span class="bar"></span>2026-12-28 深夜 · 续十九（已上线）</h2>
   <p class="note">这一批对应 18:56（一键复制部署 Prompt）、19:02（正式页也要工具页签；ALS 算一个工具）、19:06–19:16（工具太多 → 只留 5 个主键；数链点起点终点就能查；工具写进历史记录；多做例行测试；设计美学）几条反馈。</p>
 
-  <article class="item latest" id="c19">
-    <div class="head"><span class="tag cur">本次更新</span><h3>一键复制部署 Prompt + 正式页也有工具页签 + 工具键精简成 5 个（数对 / 数链 / 翼 / 鱼 / ALS）</h3><span class="when">2026-12-28 18:56–19:16 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c19">
+    <div class="head"><span class="tag done">已上线</span><h3>一键复制部署 Prompt + 正式页也有工具页签 + 工具键精简成 5 个（数对 / 数链 / 翼 / 鱼 / ALS）</h3><span class="when">2026-12-28 18:56–19:16 反馈 · 已上线（PR #47 / 8a3ea3970cf4）</span></div>
     <div class="say"><b>你说：</b><span class="q">「加一个按钮，一键复制 prompt，给别人的 AI Agent 把项目拉到本地 / 部署成他们自己的 GitHub Pages」 · 「V1 测试页里头的那个技能工具在哪啊？我看到的最后一个还是 ALS 嘞」 · 「ALS 也能算是一个，比如说 XWings、XYWings 这种的某一个选项」 · 「工具下面分了很多栏，是因为工具太多了…就数链、ALS、数对这仨吧」「『鱼』这个工具，不管带不带鱼鳍，都包含在这个按键里」「都不用『更多』，你就是这几个键。之前其他工具是放数字啊、颜色啊，咱们就放这几个子工具」「我都点到那个对应的数字的起点跟终点了，那其实数列基本上都能查出来」「这些工具都在历史记录里，以后分析删数的时候用了哪些工具，其实就不用猜了」「设计美学，数独里的抖音」</span></div>
     <ul class="did">
       <li><b>一键「复制部署 Prompt」</b>：写了一段 27 行 / 1855 字的部署 Prompt（给 AI 编程 Agent）：<code>gh auth status</code> → <code>OWNER=$(gh api user --jq .login)</code> → <code>gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only</code> → 开 Actions 写权限 → <code>gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main</code> → 配 <code>pages</code>（<code>source[branch]=gh-pages</code>、<code>source[path]=/</code>，已有则 PATCH）→ 等 <code>pages.status=built</code> 验证 <code>/</code> 与 <code>/v2/</code>；附本地备选 <code>git clone … &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; python3 -m http.server -d dist 8080</code>；明确不改原仓库、不提交密钥、私有仓库 Pages 限制、报告还差哪步。三处入口：<b>顶栏「复制部署 Prompt」</b>（≥1040×560，GitHub 图标左侧）、<b>说明弹层 / 说明 details</b> 里的只读 Prompt 文本框 + 复制键 + 地址提示、<b>页脚</b>「复制部署 Prompt」（&lt;1040 显示）。复制成功：按钮变绿「已复制 ✓」+ 状态提示，2.2s 自动复原；剪贴板不可用：提示「复制失败：已打开『说明』——请手动全选复制…」并自动打开说明滚到 Prompt 区。</li>
@@ -308,6 +351,11 @@
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
   <div class="gap">
+    <h3><span class="state">下一批 · 续二十二</span>「剩余」工具 + 所有工具默认多选格/多选候选数 + 宽容匹配（含 Y-Wing 多选格识别）</h3>
+    <p>21:43–21:58 你提的：① 新增「剩余」工具，把宫剩余（例：r7c9、r9c9 的 1 同宫同列 → 排 c9 其它 1）、行列剩余、group 剩余都收进去；② 所有工具默认支持多选格 + 多选候选数（选格更顺手，也保留选候选）；③ 选多了（多选格/多选候选）也要能认出模式（如 Nx55 的 r5c5/r5c7/r4c8 这组 Y-Wing 选 3 格应识别）。</p>
+    <p class="why">当前状态：R20/R21 严格按所选候选判定——「翼」只认选中的两翼端点候选，选 3 格（只选格）会被拦成「先选候选数」，这就是 Nx55 Y-Wing 没识别的原因（已单独回你：Y-Wing 成立，枢轴 r5c7、两翼 r5c5/r4c8，删 r4c4:4 与 r5c9:4；更简单的下一步是宫 5 隐性数对 {3,9}）。续二十二会同时改：宽容匹配（选区是模式超集也认）+ 工具页默认多选格/候选 + 「剩余」家族。</p>
+  </div>
+  <div class="gap">
     <h3><span class="state">另案 · 内部测试</span>默认 <code>ui-check</code> 套件 14 条过期断言（不影响线上页面）</h3>
     <p>续四取消长按多选后，<code>edit</code>/<code>sidebar</code> 用例还在测旧的「长按拖选」；续九「着色底候选字 = 主字色」后，<code>glyphs</code>/<code>dark</code> 用例还期望旧灰/旧暗色；续十二「重做保留草稿」后，<code>edit</code> 还期望草稿被清空。</p>
     <p class="why">现状：<code>ui-check --classic</code> 83/83 全绿；默认（MaEw）套件这 14 条为旧断言（本轮没有新增失败，键盘/提示/角标断言全过）。已在 13:57 全线程重扫时列出，另行单独对齐（不改线上行为）。</p>
@@ -331,8 +379,8 @@
   </div>
   <div class="gap">
     <h3><span class="state">已知限制</span>部署 Prompt 只是文字指引（不代你 fork/部署）；工具只留 5 键；ALS 仍手动</h3>
-    <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
-    <p class="why">数对/数链/鱼/翼按家族聚合：一次应用家族内命中的全部技巧（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中；选 7 格三剑鱼按最大覆盖只判三剑鱼。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
+    <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；续二十起 ALS 不再是一级页签（工具页签第 5 键），工具只按所选候选组合判定（不选不查找、不整盘扫描、不画 pattern 圈格、不自动补缺失候选）；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
+    <p class="why">数对/数链/鱼/翼按家族聚合：所选组合命中哪种技巧就应用哪种（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中（同数字）；鱼要把整条鱼/带鳍的候选都选上；翼选两翼端点。没有整盘查找/自动补全。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
   </div>
   <div class="gap">
     <h3><span class="state">现有设计</span>网页与右侧栏各自保存本机进度，不自动互通</h3>

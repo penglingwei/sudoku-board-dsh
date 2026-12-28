@@ -1,0 +1,65 @@
+[PASS] toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步 — 13 checks, 0 failed (29222ms)
+[PASS] quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七） — 19 checks, 0 failed (21557ms)
+[FAIL] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 18 checks, 0 failed, FATAL: Error: waitFor timeout: v2 page mounted — !!document.querySelector('figure [data-sb-option="family:subsets"]') && !!document.querySelector('fi |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async gotoV2 (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:2619:5) (55953ms)
+       FATAL Error: waitFor timeout: v2 page mounted — !!document.querySelector('figure [data-sb-option="family:subsets"]') && !!document.querySelector('fi |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async gotoV2 (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:2619:5)
+[FAIL] v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下 — 21 checks, 0 failed, FATAL: Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5) (103794ms)
+       FATAL Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5)
+[FAIL] deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出 — 0 checks, 0 failed, FATAL: Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5) (31010ms)
+       FATAL Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5)
+
+FAIL: 2/5 loops, 71 checks, 3 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T14:17:02.393Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步",
+      "ok": true,
+      "ms": 29222,
+      "checks": 13,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+      "ok": true,
+      "ms": 21557,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步",
+      "ok": false,
+      "ms": 55953,
+      "checks": 18,
+      "failed": 0,
+      "errors": [],
+      "fatal": "Error: waitFor timeout: v2 page mounted — !!document.querySelector('figure [data-sb-option=\"family:subsets\"]') && !!document.querySelector('fi |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async gotoV2 (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:2619:5)"
+    },
+    {
+      "name": "v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下",
+      "ok": false,
+      "ms": 103794,
+      "checks": 21,
+      "failed": 0,
+      "errors": [],
+      "fatal": "Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell=\"r1c1\"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5)"
+    },
+    {
+      "name": "deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出",
+      "ok": false,
+      "ms": 31010,
+      "checks": 0,
+      "failed": 0,
+      "errors": [],
+      "fatal": "Error: waitFor timeout: board mounted — !!document.querySelector('figure svg[data-sb-svg] [data-cell=\"r1c1\"]') |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async Page.waitBoard (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:201:5)"
+    }
+  ],
+  "passed": 2,
+  "failed": 3,
+  "checks": 71,
+  "failedChecks": 3,
+  "finishedAt": "2026-12-28T14:21:10.669Z",
+  "ok": false
+}
