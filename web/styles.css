@@ -2401,3 +2401,136 @@ body[data-ds-dark-theme] .controls .btn.deploy-prompt-open[data-web-deploy-copie
 .footer-deploy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 body[data-ds-dark-theme] .footer-deploy-btn { color: #9db9ff; }
 body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
+
+/* ============================================================================
+   续二十一（2026-12-28 21:30 用户）：手机顶栏重构 + 「更多」面板 + 手机功能键字号统一
+   - 手机（≤599）棋盘上方只留一行：品牌图标+数独+计时胶囊 | 关卡胶囊 + 随机 + 更多(⋯)。
+     说明/更新日志/导出记录/导出状态/导入题目/复制部署 Prompt/GitHub 全部收进「更多」底部面板。
+   - 计时器与品牌同一行（不再吊在图标下方与按钮错位）；/v2/ 地址链路收成一行可横滑。
+   - 手机功能键（工具 5 键+清空所选、高亮 XY/清除、候选 全标/清空/只删、各页清除）统一 13px/650，
+     不再跟数字键一样 17px（用户 21:36：「工具里的按钮文字怎么还是很大」）；数字键保持 17px。
+   ============================================================================ */
+.mob-only { display: none !important; }
+/* 「更多」底部面板（手机） */
+.more-backdrop { align-items: flex-end; justify-content: center; padding: 0; }
+.modal.more-menu {
+  width: 100%; max-width: 480px; margin: 0;
+  padding: 0 0 max(10px, env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  max-height: 88dvh; overflow-y: auto;
+  animation: moreSheetIn .18s ease-out both;
+}
+.more-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 12px 6px 18px; }
+.more-head h2 { margin: 1px 0 0; font-size: 17px; line-height: 1.2; }
+.more-head .picker-eyebrow { margin: 0; }
+.more-list { display: flex; flex-direction: column; padding: 2px 8px; }
+.more-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 54px; padding: 7px 10px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink);
+  text-align: left; text-decoration: none; font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.more-item:hover, .more-item:active { background: var(--surface-soft); }
+.more-item:disabled { opacity: .38; cursor: default; }
+.more-item-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.more-item-label { font-size: 14px; font-weight: 650; line-height: 1.35; }
+.more-item-sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.more-item-arrow { font-size: 16px; color: var(--muted); flex: 0 0 auto; }
+.more-foot { margin: 4px 18px 2px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+@keyframes moreSheetIn { from { transform: translateY(16px); opacity: .35; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .modal.more-menu { animation: none; } }
+
+@media (max-width: 599px) {
+  /* mobile top bar: ONE quiet row — brand · timer | level · random · more */
+  .app-header { flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 8px; min-height: 44px; }
+  .brand-col { position: static; flex-direction: row; align-items: center; align-self: center; gap: 5px; flex: 0 0 auto; min-width: 0; }
+  .brand { gap: 5px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 23%; }
+  .brand h1 { font-size: 16px; letter-spacing: .02em; }
+  .brand .v2-badge { display: none; }
+  .brand-timer { position: static; display: inline-flex; align-items: center; }
+  .brand-timer .timer-bar { gap: 2px; padding: 2px 3px 2px 6px; height: 30px; box-shadow: none; }
+  .brand-timer .timer-icon { font-size: 10px; }
+  .brand-timer .timer-bar .timer-value { min-width: 27px; font-size: 11px; letter-spacing: 0; }
+  .brand-timer .timer-bar .timer-toggle { height: 26px !important; padding: 0 5px !important; font-size: 10px !important; }
+  .controls { flex: 1 1 auto; width: auto; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
+  .controls > .btn:not(.mob-only), .controls > .gh-link, .controls > .changelog-link { display: none !important; }
+  .app-header > .mob-only {
+    display: inline-flex !important; align-items: center; justify-content: center;
+    width: 36px; height: 36px; min-width: 36px; padding: 0 !important; flex: 0 0 auto;
+    border-radius: 10px; color: var(--ink);
+  }
+  .level-trigger { flex: 0 1 auto; width: auto; min-width: 0; max-width: 124px; height: 36px; padding: 0 3px 0 8px; border-radius: 10px; gap: 4px; }
+  .level-trigger-title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .level-trigger-meta { display: none; }
+  .level-trigger-dot { width: 7px; height: 7px; flex: 0 0 7px; }
+  .level-trigger-chevron { width: 6px; height: 6px; margin-left: 1px; flex: 0 0 6px; }
+
+  /* /v2/ chain bar: one quiet horizontally-scrollable row (was label row + input row) */
+  .board-bar { min-height: 0; margin: 0 0 6px; }
+  .chain-bar { flex-wrap: nowrap; overflow-x: auto; gap: 4px; padding-bottom: 1px; scrollbar-width: none; -ms-overflow-style: none; }
+  .chain-bar::-webkit-scrollbar { display: none; }
+  .chain-label, .chain-empty { display: none; }
+  .chain-chips { flex-wrap: nowrap; flex: 0 0 auto; }
+  .chain-chip { flex: 0 0 auto; height: 32px; padding: 0 8px; font-size: 11px; }
+  .chain-nav { flex: 0 0 auto; }
+  .chain-nav .btn-mini { height: 32px !important; padding: 0 7px !important; font-size: 11px !important; }
+  .chain-form { flex: 1 0 auto; margin-left: 0; width: auto; min-width: 122px; }
+  .chain-input { height: 32px; flex: 1 1 auto; min-width: 0; }
+  .chain-form .btn-mini { height: 32px !important; padding: 0 8px !important; font-size: 11px !important; }
+
+  /* function keys are quiet labels, not keypad-sized: same 13px/650 as 链/ALS/双色 */
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option],
+  .board-host [data-sb-options][data-sb-options-mode="highlight"] > button[data-sb-option="highlight:xy"],
+  .board-host [data-sb-options][data-sb-options-mode="highlight"] > button[data-sb-option="highlight:clear"],
+  .board-host [data-sb-options][data-sb-options-mode="candidate"] > button[data-sb-option="candidate:fillAll"],
+  .board-host [data-sb-options][data-sb-options-mode="candidate"] > button[data-sb-option="candidate:clear"],
+  .board-host [data-sb-options][data-sb-options-mode="candidate"] > button[data-sb-option="candidate:deleteOnly"],
+  .board-host [data-sb-options][data-sb-options-mode="digit"] > button[data-sb-option="digit:clear"],
+  .board-host [data-sb-options][data-sb-options-mode="color"] > button[data-sb-option="color:clear"],
+  .board-host [data-sb-options][data-sb-options-mode="candcolor"] > button[data-sb-option="candcolor:clear"] {
+    font-size: 13px !important;
+    font-weight: 650 !important;
+    letter-spacing: normal !important;
+  }
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option] .sb-tool-ico { width: 12px; height: 12px; }
+}
+@media (max-width: 359px) {
+  .brand h1 { font-size: 15px; }
+  .app-header { gap: 4px; }
+  .app-header > .mob-only { width: 34px; height: 34px; min-width: 34px; }
+  .level-trigger { height: 34px; padding: 0 2px 0 6px; }
+  .brand-timer .timer-bar { padding: 2px 2px 2px 5px; }
+  .brand-timer .timer-bar .timer-toggle { padding: 0 4px !important; }
+  .brand-timer .timer-bar .timer-value { min-width: 25px; font-size: 10.5px; }
+}
+
+@media (max-width: 339px) {
+  .brand h1 { display: none; }
+  .controls { gap: 3px; }
+  .app-header { gap: 4px; }
+  .level-trigger { padding: 0 2px 0 6px; gap: 3px; }
+}
+
+/* 续二十一 补充：≤959 工具 5 键保持 3 列 × 2 行（42px 行高，13px 文案，不再 6 个挤一行被裁切）；
+   「更多」面板自身不显示焦点描边（它是底部面板，不是按钮）。 */
+.modal.more-menu:focus, .modal.more-menu:focus-visible { outline: none; }
+@media (max-width: 959px) {
+  .board-host [data-sb-options][data-sb-options-mode="tools"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-auto-rows: 42px !important;
+  }
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option] {
+    grid-column: auto !important;
+    height: 42px !important;
+    padding: 0 6px !important;
+  }
+}
+@media (max-width: 339px) {
+  .level-trigger { padding: 0 2px 0 5px; gap: 2px; }
+  .level-trigger-title { font-size: 11.5px; }
+  .level-trigger-dot { width: 6px; height: 6px; flex-basis: 6px; }
+  .level-trigger-chevron { width: 5px; height: 5px; flex-basis: 5px; margin-left: 0; }
+}

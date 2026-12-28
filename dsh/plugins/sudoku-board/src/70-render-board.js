@@ -183,12 +183,14 @@
       // 包括候选数是包含对应高亮数字的那个格子也要…背景蓝色/浅灰色现在没了」), so an unselected
       // highlighted candidate cell's unboxed fake plates add the SAME highlightFill shade as the
       // cell behind them (plate + shade == cell tint → no extra square).
-      // 续二十 (2026-12-28 20:22 user: 「Selected 的UI…只是边框变蓝，背景不需要淡蓝色。淡蓝色
-      // 是用在其他地方的」): selection is now a BLUE BORDER ONLY (no pale-blue wash), so a
-      // selected cell keeps its plain background. A selected cell still gets NO highlight shade
-      // (pale blue belongs to unselected highlighted cells): `cellTinted` skips selected cells,
-      // so a selected highlighted / 双值 candidate cell keeps plain white plates + the blue border.
-      const cellTinted = (hlXYCell || hlMask !== 0) && !selected
+      // 续二十 (2026-12-28 20:22 user): selection is a BLUE BORDER ONLY (no pale-blue wash).
+      // 续二十一 (2026-12-28 21:34–21:36 user: 「selected 背景不淡蓝色，但是不要影响“高亮”本身
+      // 淡蓝色」「盖住 selected 会把本来淡蓝色的变成白色背景」): selection must NOT repaint the
+      // cell white — a selected cell keeps whatever background it already had. So a selected
+      // highlighted / 双值 candidate cell keeps its pale highlight tint on both the cell and the
+      // unboxed candidate plates (`cellTinted` no longer skips selected cells); the blue border
+      // is drawn on top. Selected plain cells stay plain.
+      const cellTinted = hlXYCell || hlMask !== 0
       const cellFill = baseInfo.cellFills[entry.pos.r * 9 + entry.pos.c]
       for (let k = 0; k < entry.digits.length; k += 1) {
         const digit = entry.digits[k]
@@ -410,9 +412,9 @@
         // 不要你这个」→ 续八 had dropped the candidate-cell pale background to chase "两种状态";
         // the real extra state was the darker candidate plate inside a SELECTED highlighted 双值格
         // (see buildBoardCandidateMaskCell's `selected` guard). Candidate cells keep the pale
-        // background again; a selected cell gets NO pale wash (续二十: selection = blue border
-        // only), because highlightTints paints fill:none for selected cells and the candidate
-        // plates add no shade when selected. Unselected highlighted = 浅蓝, selected = 白底+蓝框.
+        // background again. 续二十一 (21:34–21:36): the highlight tint is painted for selected
+        // cells too — selection only adds the blue border and never turns a highlighted cell
+        // white (the pale blue is the highlight's own background, independent of selection).
         // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
         if (hlDigit) {
           for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
@@ -455,14 +457,10 @@
         }
         return out
       })
-      // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」:
-      // selected cells must read as border-only — the same-digit/XY highlight tint is NOT
-      // painted under a selected cell (its ring + accent glyphs still mark the highlight), so a
-      // selected cell always keeps its plain background + the blue selection border (续二十).
-      // 续九: candidate cells containing the highlighted digit are back in hlTintList (pale
-      // fill when unselected); when selected their tint node stays but with fill:'none', matching
-      // the selected value cells — so selected highlighted = plain background + blue border,
-      // unselected highlighted = pale blue tint.
+      // 2026-12-27 晚（续六）→ 续二十一 (2026-12-28 21:34–21:36 user): the same-digit / XY
+      // highlight tint is painted for EVERY highlighted cell, selected or not — selection only
+      // adds the blue border on top and never repaints the cell white ("selected 会把本来淡蓝色
+      // 的变成白色背景" was the bug). Selected plain cells have no tint node, so they stay plain.
       const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
@@ -470,7 +468,7 @@
           out.push(h('path', {
             key: 'hl:' + item.cell, 'data-sb-highlight': item.asValue ? 'value' : 'candidate', 'data-sb-highlight-cell': item.cell, 'data-sb-highlight-digit': String(hlDigit),
             d: 'M' + (x0 + item.c * CELL) + ' ' + (y0 + item.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: selectedSet.has(item.cell) ? 'none' : theme.highlightFill, stroke: 'none',
+            fill: theme.highlightFill, stroke: 'none',
           }))
         }
         for (let i = 0; i < hlXYCellsOrder.length; i += 1) {
@@ -480,7 +478,7 @@
           out.push(h('path', {
             key: 'hlxy:' + key, 'data-sb-highlight': 'xy', 'data-sb-highlight-cell': key, 'data-sb-highlight-xy': 'true',
             d: 'M' + (x0 + pos.c * CELL) + ' ' + (y0 + pos.r * CELL) + 'h' + CELL + 'v' + CELL + 'h' + (-CELL) + 'Z',
-            fill: selectedSet.has(key) ? 'none' : theme.highlightFill, stroke: 'none',
+            fill: theme.highlightFill, stroke: 'none',
           }))
         }
         return out
@@ -1238,7 +1236,8 @@
       // 续二十 (2026-12-28 20:22 user): Selected UI = blue border only, NO pale-blue background
       // (light blue is reserved for highlight / other places). The per-cell rects stay in the DOM
       // (data-sb-selection-cell is the selection contract) but are transparent; the merged
-      // outline path paints the blue border (accent, 3.2px).
+      // outline path paints the blue border (accent, 3.2px) ON TOP of the cell's own background
+      // (plain or highlight pale blue — highlightTints already painted the pale blue).
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {

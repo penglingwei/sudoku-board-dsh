@@ -1,0 +1,2021 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "at": "2026-12-28T13:48:27.105Z",
+  "dHl": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 1280,
+    "vh": 900,
+    "scrollW": 1280,
+    "hdr": {
+      "t": 12,
+      "b": 48,
+      "l": 20,
+      "r": 1260,
+      "w": 1240,
+      "h": 36
+    },
+    "brand": {
+      "t": 14,
+      "b": 46,
+      "l": 20,
+      "r": 100,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 223,
+      "b": 259,
+      "l": 1059,
+      "r": 1224,
+      "w": 165,
+      "h": 36,
+      "row": "right"
+    },
+    "level": {
+      "t": 13,
+      "b": 47,
+      "l": 110,
+      "r": 342,
+      "w": 232,
+      "h": 34
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": true
+      },
+      {
+        "c": "help-open",
+        "vis": true
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": true
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": false,
+    "board": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871,
+      "w": 830,
+      "h": 830
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "kind": "value",
+        "digit": "4"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)",
+        "kind": "value",
+        "digit": "4"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)",
+        "kind": "value",
+        "digit": "4"
+      }
+    ],
+    "wash24": 0,
+    "pale14": 2,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 904,
+        "y": 364
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1013,
+        "y": 364
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1121,
+        "y": 364
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "700",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 904,
+        "y": 416
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1013,
+        "y": 416
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1121,
+        "y": 416
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 904,
+        "y": 468
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1013,
+        "y": 468
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 103,
+        "sw": 101,
+        "cw": 101,
+        "x": 1121,
+        "y": 468
+      },
+      {
+        "t": "XY",
+        "fs": "13px",
+        "fw": "600",
+        "h": 46,
+        "w": 157,
+        "sw": 155,
+        "cw": 155,
+        "x": 904,
+        "y": 520
+      },
+      {
+        "t": "清除",
+        "fs": "13px",
+        "fw": "600",
+        "h": 46,
+        "w": 157,
+        "sw": 155,
+        "cw": 155,
+        "x": 1067,
+        "y": 520
+      }
+    ],
+    "optRows": 4,
+    "optCols": 4,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m390V1": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 390,
+    "vh": 844,
+    "scrollW": 390,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 92,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 102,
+      "r": 378,
+      "w": 276,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 116,
+      "b": 482,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 23,
+        "y": 503
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 81,
+        "y": 503
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 503
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 503
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 503
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 315,
+        "y": 503
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 23,
+        "y": 555
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 81,
+        "y": 555
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 555
+      },
+      {
+        "t": "XY",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 555
+      },
+      {
+        "t": "清除",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 555
+      }
+    ],
+    "optRows": 2,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m390Hl": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 390,
+    "vh": 844,
+    "scrollW": 390,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 92,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 102,
+      "r": 378,
+      "w": 276,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 116,
+      "b": 482,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none",
+        "kind": "value",
+        "digit": "4"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)",
+        "kind": "value",
+        "digit": "4"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)",
+        "kind": "value",
+        "digit": "4"
+      }
+    ],
+    "wash24": 0,
+    "pale14": 2,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 23,
+        "y": 503
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 81,
+        "y": 503
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 503
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "700",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 503
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 503
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 315,
+        "y": 503
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 23,
+        "y": 555
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 81,
+        "y": 555
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 555
+      },
+      {
+        "t": "XY",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 555
+      },
+      {
+        "t": "清除",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 555
+      }
+    ],
+    "optRows": 2,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m390More": null,
+  "m390V2": {
+    "path": "/sudoku-board-dsh/v2/",
+    "vw": 390,
+    "vh": 844,
+    "scrollW": 390,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 155,
+      "w": 143,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 165,
+      "r": 378,
+      "w": 213,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 175,
+      "b": 541,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "bar": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 49
+    },
+    "chain": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 49
+    },
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "tools",
+    "opts": [
+      {
+        "t": "数对",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 51,
+        "cw": 50,
+        "x": 23,
+        "y": 562
+      },
+      {
+        "t": "数链",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 51,
+        "cw": 50,
+        "x": 81,
+        "y": 562
+      },
+      {
+        "t": "翼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 562
+      },
+      {
+        "t": "鱼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 562
+      },
+      {
+        "t": "ALS",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 562
+      },
+      {
+        "t": "清空所选",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 68,
+        "cw": 50,
+        "x": 315,
+        "y": 562
+      }
+    ],
+    "optRows": 1,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "tools*"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m390V2Tools": {
+    "path": "/sudoku-board-dsh/v2/",
+    "vw": 390,
+    "vh": 844,
+    "scrollW": 390,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 155,
+      "w": 143,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 165,
+      "r": 378,
+      "w": 213,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 175,
+      "b": 541,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "bar": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 49
+    },
+    "chain": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 49
+    },
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "tools",
+    "opts": [
+      {
+        "t": "数对",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 51,
+        "cw": 50,
+        "x": 23,
+        "y": 562
+      },
+      {
+        "t": "数链",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 51,
+        "cw": 50,
+        "x": 81,
+        "y": 562
+      },
+      {
+        "t": "翼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 140,
+        "y": 562
+      },
+      {
+        "t": "鱼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 198,
+        "y": 562
+      },
+      {
+        "t": "ALS",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 50,
+        "cw": 50,
+        "x": 256,
+        "y": 562
+      },
+      {
+        "t": "清空所选",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 52,
+        "sw": 68,
+        "cw": 50,
+        "x": 315,
+        "y": 562
+      }
+    ],
+    "optRows": 1,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "tools*"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m360V1": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 360,
+    "vh": 800,
+    "scrollW": 360,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 348,
+      "w": 336,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 92,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 102,
+      "r": 348,
+      "w": 246,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 116,
+      "b": 452,
+      "l": 12,
+      "r": 348,
+      "w": 336,
+      "h": 336
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 23,
+        "y": 473
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 76,
+        "y": 473
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 130,
+        "y": 473
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 183,
+        "y": 473
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 236,
+        "y": 473
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 290,
+        "y": 473
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 23,
+        "y": 525
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 76,
+        "y": 525
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 130,
+        "y": 525
+      },
+      {
+        "t": "XY",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 183,
+        "y": 525
+      },
+      {
+        "t": "清除",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 47,
+        "sw": 45,
+        "cw": 45,
+        "x": 236,
+        "y": 525
+      }
+    ],
+    "optRows": 2,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m320V1": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 320,
+    "vh": 568,
+    "scrollW": 320,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 92,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 102,
+      "r": 308,
+      "w": 206,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 116,
+      "b": 412,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 296
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 23,
+        "y": 433
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 70,
+        "y": 433
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 116,
+        "y": 433
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 163,
+        "y": 433
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 210,
+        "y": 433
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 256,
+        "y": 433
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 23,
+        "y": 485
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 70,
+        "y": 485
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 116,
+        "y": 485
+      },
+      {
+        "t": "XY",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 163,
+        "y": 485
+      },
+      {
+        "t": "清除",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 210,
+        "y": 485
+      }
+    ],
+    "optRows": 2,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "m320V2": {
+    "path": "/sudoku-board-dsh/v2/",
+    "vw": 320,
+    "vh": 568,
+    "scrollW": 320,
+    "hdr": {
+      "t": 10,
+      "b": 104,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 94
+    },
+    "brand": {
+      "t": 41,
+      "b": 73,
+      "l": 12,
+      "r": 155,
+      "w": 143,
+      "h": 32
+    },
+    "timer": {
+      "t": 75,
+      "b": 103,
+      "l": 12,
+      "r": 96,
+      "w": 84,
+      "h": 28,
+      "row": "brand"
+    },
+    "level": {
+      "t": 10,
+      "b": 54,
+      "l": 165,
+      "r": 308,
+      "w": 143,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": false
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 175,
+      "b": 471,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 296
+    },
+    "bar": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 49
+    },
+    "chain": {
+      "t": 116,
+      "b": 165,
+      "l": 12,
+      "r": 308,
+      "w": 296,
+      "h": 49
+    },
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "tools",
+    "opts": [
+      {
+        "t": "数对",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 45,
+        "cw": 39,
+        "x": 23,
+        "y": 492
+      },
+      {
+        "t": "数链",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 45,
+        "cw": 39,
+        "x": 70,
+        "y": 492
+      },
+      {
+        "t": "翼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 116,
+        "y": 492
+      },
+      {
+        "t": "鱼",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 39,
+        "cw": 39,
+        "x": 163,
+        "y": 492
+      },
+      {
+        "t": "ALS",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 44,
+        "cw": 39,
+        "x": 210,
+        "y": 492
+      },
+      {
+        "t": "清空所选",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 41,
+        "sw": 62,
+        "cw": 39,
+        "x": 256,
+        "y": 492
+      }
+    ],
+    "optRows": 1,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "tools*"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "t768V1": {
+    "path": "/sudoku-board-dsh/",
+    "vw": 768,
+    "vh": 1024,
+    "scrollW": 768,
+    "hdr": {
+      "t": 10,
+      "b": 76,
+      "l": 12,
+      "r": 756,
+      "w": 744,
+      "h": 66
+    },
+    "brand": {
+      "t": 10,
+      "b": 42,
+      "l": 12,
+      "r": 92,
+      "w": 80,
+      "h": 32
+    },
+    "timer": {
+      "t": 46,
+      "b": 76,
+      "l": 12,
+      "r": 117,
+      "w": 105,
+      "h": 30,
+      "row": "brand"
+    },
+    "level": {
+      "t": 21,
+      "b": 65,
+      "l": 127,
+      "r": 314,
+      "w": 187,
+      "h": 44
+    },
+    "levelText": "宗师③Nx25·24给定",
+    "rnd": null,
+    "more": null,
+    "hiddenBtns": [
+      {
+        "c": "changelog-link",
+        "vis": true
+      },
+      {
+        "c": "help-open",
+        "vis": false
+      },
+      {
+        "c": "export-open",
+        "vis": true
+      },
+      {
+        "c": "state-export-open",
+        "vis": true
+      },
+      {
+        "c": "import-open",
+        "vis": false
+      },
+      {
+        "c": "deploy-prompt-open",
+        "vis": false
+      },
+      {
+        "c": "gh-link",
+        "vis": true
+      }
+    ],
+    "timerInHeader": true,
+    "board": {
+      "t": 88,
+      "b": 762,
+      "l": 47,
+      "r": 721,
+      "w": 674,
+      "h": 674
+    },
+    "bar": null,
+    "chain": null,
+    "moreOpen": false,
+    "moreRect": null,
+    "moreItems": [],
+    "moreFocused": false,
+    "hdrInert": false,
+    "sel": [],
+    "outline": null,
+    "hl": [],
+    "wash24": 0,
+    "pale14": 0,
+    "optMode": "highlight",
+    "opts": [
+      {
+        "t": "1",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 23,
+        "y": 783
+      },
+      {
+        "t": "2",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 144,
+        "y": 783
+      },
+      {
+        "t": "3",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 266,
+        "y": 783
+      },
+      {
+        "t": "4",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 387,
+        "y": 783
+      },
+      {
+        "t": "5",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 508,
+        "y": 783
+      },
+      {
+        "t": "6",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 630,
+        "y": 783
+      },
+      {
+        "t": "7",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 23,
+        "y": 835
+      },
+      {
+        "t": "8",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 144,
+        "y": 835
+      },
+      {
+        "t": "9",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 266,
+        "y": 835
+      },
+      {
+        "t": "XY",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 387,
+        "y": 835
+      },
+      {
+        "t": "清除",
+        "fs": "17px",
+        "fw": "600",
+        "h": 46,
+        "w": 115,
+        "sw": 113,
+        "cw": 113,
+        "x": 508,
+        "y": 835
+      }
+    ],
+    "optRows": 2,
+    "optCols": 6,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "tools"
+    ],
+    "values": 24,
+    "cands": 0
+  },
+  "ok": true
+}
