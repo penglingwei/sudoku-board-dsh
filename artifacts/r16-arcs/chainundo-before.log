@@ -1,0 +1,6 @@
+1.after2links {"links":["r1c2:2-r3c2:2","r1c2:6-r4c2:6"],"blocks":["全标候选","链 弱 r1c2:2 — r3c2:2","链 弱 r1c2:6 — r4c2:6"],"feedback":"弱链 r1c2:6 — r4c2:6（自动判为；继续点候选可延长）","c8":false}
+2.afterCandAdd {"links":["r1c2:2-r3c2:2","r1c2:6-r4c2:6"],"blocks":["链 弱 r1c2:2 — r3c2:2","链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1"],"feedback":"弱链 r1c2:6 — r4c2:6（自动判为；继续点候选可延长）","c8":true}
+3.chainUndo1 {"links":["r1c2:2-r3c2:2","r1c2:6-r4c2:6"],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销：候选 +8 r1c1"],"feedback":"已撤销：候选 +8 r1c1（已记入时间轴）","c8":false}
+4.chainUndo2 {"links":["r1c2:2-r3c2:2"],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销 ×2"],"feedback":"已撤销：链 弱 r1c2:6 — r4c2:6（已记入时间轴）","c8":false}
+5.chainUndo3 {"links":[],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销 ×3"],"feedback":"已撤销：链 弱 r1c2:2 — r3c2:2（已记入时间轴）","c8":false}
+6.sharedZ {"links":[],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销 ×4"],"feedback":"已撤销：全标候选（已记入时间轴）","c8":false}

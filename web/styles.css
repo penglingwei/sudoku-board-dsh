@@ -2093,6 +2093,24 @@ body[data-ds-dark-theme] .board-host [data-sb-toolbar-info] > button[aria-presse
 /* modal chrome: lighter cards that follow the warm paper palette */
 .modal-card, .picker-card { border-radius: 18px !important; }
 
+/* 更新日志 link (2026-12-28 晚 · 续十六): same pill language as the GitHub icon; hidden on phones
+   (<=599px) so the 4 short action buttons keep the 320px header rule; the page below the board,
+   the help modal and the changelog page itself stay reachable on every width. */
+.controls .changelog-link {
+  flex: 0 0 auto; height: 38px; padding: 0 12px; border-radius: 11px; font-size: 12.5px; font-weight: 750;
+  letter-spacing: .01em; color: var(--ink); background: var(--surface); border: 1px solid var(--border-strong);
+  text-decoration: none; box-shadow: 0 1px 2px rgba(16, 24, 40, .04); transition: border-color .15s, color .15s, background .15s;
+}
+.controls .changelog-link:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); text-decoration: none; }
+.controls .changelog-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-ds-dark-theme] .controls .changelog-link { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+body[data-ds-dark-theme] .controls .changelog-link:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 959px) { .controls .changelog-link { height: 44px; padding: 0 11px; font-size: 12px; } }
+@media (max-width: 599px) { .controls .changelog-link { display: none; } }
+.save-hint.changelog-hint { margin-top: -2px; }
+.save-hint.changelog-hint a, .help-changelog a { font-weight: 750; }
+.help-changelog { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+
 /* GitHub repo link — standard top-right icon (2026-12-27 晚（续五）) */
 .controls .gh-link {
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;

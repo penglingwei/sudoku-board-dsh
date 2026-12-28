@@ -1061,12 +1061,45 @@ loop('link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤�
   check('refresh: stateId still base', reloadEx.stateId === baseId, JSON.stringify({ base: baseId, got: reloadEx.stateId }))
 })
 
-loop('linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8）', async (p, { check }) => {
+loop('linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字）', async (p, { check }) => {
+  const auditLinks = async () => p.eval(`(() => {
+    const svg = document.querySelector('figure svg[data-sb-svg]');
+    const cands = {};
+    [...svg.querySelectorAll('text[data-sb-candidate]')].forEach((e) => { const b = e.getBBox(); cands[e.getAttribute('data-sb-candidate')] = { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    const segMin = (pts, c) => { let m = 1e9; for (let i = 1; i < pts.length; i += 1) { const [ax, ay] = pts[i - 1]; const [bx, by] = pts[i]; const dx = bx - ax, dy = by - ay; const l2 = dx * dx + dy * dy; let t = l2 > 0 ? ((c.x - ax) * dx + (c.y - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(c.x - (ax + dx * t), c.y - (ay + dy * t))); } return m; };
+    const paths = [...svg.querySelectorAll('[data-sb-link]')].map((e) => { const len = e.getTotalLength(); const pts = []; for (let t = 0; t <= 1.0001; t += 0.01) { const pt = e.getPointAtLength(len * t); pts.push([pt.x, pt.y]); } return { key: e.getAttribute('data-sb-link'), shape: e.getAttribute('data-sb-link-shape'), avoid: e.getAttribute('data-sb-link-avoid'), d: e.getAttribute('d'), pts }; });
+    return paths.map((p) => {
+      const [aId, bId] = p.key.split('-');
+      const a = cands[aId] || { x: p.pts[0][0], y: p.pts[0][1] };
+      const b = cands[bId] || { x: p.pts[p.pts.length - 1][0], y: p.pts[p.pts.length - 1][1] };
+      const dx = b.x - a.x, dy = b.y - a.y, ln = Math.hypot(dx, dy) || 1;
+      let bulge = 0;
+      for (const [px, py] of p.pts) { const dd = Math.abs((px - a.x) * (-dy / ln) + (py - a.y) * (dx / ln)); if (dd > bulge) bulge = dd; }
+      let min = 1e9, minId = ''; const hits = [];
+      for (const id of Object.keys(cands)) { if (p.key.includes(id)) continue; const c = cands[id]; const dd = segMin(p.pts, c); if (dd < min) { min = dd; minId = id; } if (dd < 8.0) hits.push([id, Math.round(dd * 10) / 10]); }
+      return { key: p.key, shape: p.shape, avoid: p.avoid, d: p.d, bulge: Math.round(bulge * 10) / 10, min: Math.round(min * 10) / 10, minId, hits };
+    });
+  })()`)
+  // ---- 横链：干净弦 → 轻微默认弧（约 6px，不绕行）----
+  await p.fresh()
+  await p.tab('candidate'); await sleep(140)
+  await p.cell('r1c1'); await p.key('1'); await sleep(180)
+  await p.cell('r1c3'); await p.key('1'); await sleep(180)
+  await p.tab('link'); await sleep(160)
+  await p.cand('r1c1', 1); await p.cand('r1c3', 1); await sleep(300); await p.escape(); await sleep(160)
+  const hClear = await auditLinks()
+  check('横链（干净弦）：shape=arc、无 avoid、轻微弧高 5–11（约 6px）、Q 曲线、不碰候选（续十六：横着也要一点弧度）', hClear.length === 1 && hClear[0].shape === 'arc' && hClear[0].avoid === null && hClear[0].bulge >= 5 && hClear[0].bulge <= 11 && /^M[-\d.]+ [-\d.]+Q/.test(hClear[0].d) && hClear[0].hits.length === 0, JSON.stringify(hClear))
+  // ---- 横链：中间 r1c2:1 挡住 → 自适应绕弧（still 小弧）----
+  await p.tab('candidate'); await sleep(140)
+  await p.cell('r1c2'); await p.key('1'); await sleep(220)
+  await p.tab('link'); await sleep(180)
+  const hBlocked = await auditLinks()
+  check('横链被中间 r1c2:1 挡住：自动绕弧（arc+avoid=true）、弧高 ≤16、到 r1c2:1 ≥9（不穿数字）', hBlocked.length === 1 && hBlocked[0].shape === 'arc' && hBlocked[0].avoid === 'true' && /^M[-\d.]+ [-\d.]+Q/.test(hBlocked[0].d) && hBlocked[0].bulge > 6 && hBlocked[0].bulge <= 16 && hBlocked[0].min >= 9 && hBlocked[0].hits.length === 0, JSON.stringify(hBlocked))
+  // ---- 竖链：同列 3 对（r1c2:2→r3c2:2、r1c2:6→r4c2:6、r2c2:4→r4c2:4）----
   await p.fresh()
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
   const base = (await p.exportState()).state
   await p.tab('link'); await sleep(160)
-  // 3 条同列竖链：r1c2:2→r3c2:2（穿过 r2c2:2）、r1c2:6→r4c2:6（穿过 r1c2:9/r2c2:3/r2c2:6…）、r2c2:4→r4c2:4（穿过 r3c2:4）
   const pairs = [['r1c2', 2, 'r3c2'], ['r1c2', 6, 'r4c2'], ['r2c2', 4, 'r4c2']]
   for (const [fc, fd, tc] of pairs) {
     await p.cand(fc, fd); await p.cand(tc, fd); await sleep(220); await p.escape(); await sleep(140)
@@ -1076,17 +1109,40 @@ loop('linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时
   const d = await p.dom()
   const nodes = (rec.rec.history || {}).nodes || []
   check('3 条同列竖链已建立（DOM/export 各 3 条；标注不改 stateId；时间轴 全标 + 3 个链节点）', d.links.length === 3 && (ex.links || []).length === 3 && ex.stateId === base.stateId && nodes.filter((n) => /^链 /.test(n)).length === 3 && nodes.slice(-3).every((n) => /^链 /.test(n)) && d.history.steps === 4, JSON.stringify({ dom: d.links.length, ex: (ex.links || []).length, steps: d.history.steps, nodes }))
-  const audit = await p.eval(`(() => {
-    const svg = document.querySelector('figure svg[data-sb-svg]');
-    const cands = [...svg.querySelectorAll('text[data-sb-candidate]')].map((e) => { const b = e.getBBox(); return { id: e.getAttribute('data-sb-candidate'), x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
-    const paths = [...svg.querySelectorAll('[data-sb-link]')].map((e) => { const len = e.getTotalLength(); const pts = []; for (let t = 0; t <= 1.0001; t += 0.01) { const pt = e.getPointAtLength(len * t); pts.push([pt.x, pt.y]); } return { key: e.getAttribute('data-sb-link'), shape: e.getAttribute('data-sb-link-shape'), avoid: e.getAttribute('data-sb-link-avoid'), d: e.getAttribute('d'), pts }; });
-    const minD = (pts, c) => { let m = 1e9; for (let i = 1; i < pts.length; i += 1) { const [ax, ay] = pts[i - 1]; const [bx, by] = pts[i]; const dx = bx - ax, dy = by - ay; const l2 = dx * dx + dy * dy; let t = l2 > 0 ? ((c.x - ax) * dx + (c.y - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(c.x - (ax + dx * t), c.y - (ay + dy * t))); } return m; };
-    return paths.map((p) => { let min = 1e9; let minId = ''; const hits = []; for (const c of cands) { if (p.key.includes(c.id)) continue; const dd = minD(p.pts, c); if (dd < min) { min = dd; minId = c.id; } if (dd < 8.0) hits.push([c.id, Math.round(dd * 10) / 10]); } return { key: p.key, shape: p.shape, avoid: p.avoid, d: p.d, hits, min: Math.round(min * 10) / 10, minId }; });
-  })()`)
+  const audit = await auditLinks()
   check('竖链全部绕弧（shape=arc / avoid=true / d 为 Q 曲线；旧版 r1c2:2→r3c2:2、r1c2:6→r4c2:6 为直线 L）', audit.length === 3 && audit.every((a) => a.shape === 'arc' && a.avoid === 'true' && /^M[-\d.]+ [-\d.]+Q/.test(a.d)), JSON.stringify(audit.map((a) => ({ k: a.key, s: a.shape, av: a.avoid }))))
   check('弧线不穿过任何不相关候选数字：到全部非端点候选中心的最近距离 ≥ 8（旧版穿心 = 0，hits 命中）', audit.every((a) => a.hits.length === 0 && a.min >= 8), JSON.stringify(audit.map((a) => ({ k: a.key, min: a.min, id: a.minId, hits: a.hits }))))
   const v2 = audit.find((a) => /r1c2:2-r3c2:2/.test(a.key))
   check('r1c2:2→r3c2:2 绕开正中间的 r2c2:2：最近距离 ≥ 9.5（旧版 0 = 直线穿心）', !!v2 && v2.min >= 9.5 && v2.hits.length === 0, JSON.stringify(v2 && { min: v2.min, minId: v2.minId, hits: v2.hits }))
+  const v3 = audit.find((a) => /r1c2:6-r4c2:6/.test(a.key)); const v5 = audit.find((a) => /r2c2:4-r4c2:4/.test(a.key))
+  check('弧高自适应（最小弯曲，续十六）：V3 r1c2:6→r4c2:6 弧高 ≤22（R15 大弧 34）；V2/V5 ≤12（约 10）', !!v3 && !!v5 && v3.bulge <= 22 && v2.bulge <= 12 && v5.bulge <= 12, JSON.stringify({ v2: v2 && v2.bulge, v3: v3 && v3.bulge, v5: v5 && v5.bulge }))
+})
+
+loop('chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作', async (p, { check }) => {
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  await p.tab('link'); await sleep(160)
+  await p.cand('r1c2', 2); await p.cand('r3c2', 2); await sleep(240)
+  await p.cand('r1c2', 6); await p.cand('r4c2', 6); await sleep(280)
+  // 非链编辑：候选 +8 r1c1（不影响链端点）
+  await p.tab('candidate'); await sleep(140)
+  await p.cell('r1c1'); await p.key('8'); await sleep(240)
+  await p.tab('link'); await sleep(180)
+  const s1 = await p.dom(); let ex = (await p.exportState()).state
+  await p.opt('link:undo'); await sleep(260)
+  const s2 = await p.dom(); ex = (await p.exportState()).state
+  check('链撤销 #1（链后夹了候选 +8 r1c1）：只撤最后一条链 r1c2:6→r4c2:6、保留候选 +8；记「撤销链：链 弱 r1c2:6 — r4c2:6」', s2.links.length === 1 && s2.links[0].from === 'r1c2:2' && s2.links[0].to === 'r3c2:2' && Boolean(ex.candidates && ex.candidates.r1c1 && ex.candidates.r1c1.includes(8)) && s2.history.blocks.some((b) => /^撤销链：链 弱 r1c2:6 — r4c2:6$/.test(b.label)) && /已撤销链：链 弱 r1c2:6 — r4c2:6（保留之后的其它操作/.test(s2.note || ''), JSON.stringify({ before: s1.links.length, after: s2.links.map((l) => l.from + '-' + l.to), cand: ex.candidates && ex.candidates.r1c1, blocks: s2.history.blocks.map((b) => b.label), note: s2.note }))
+  await p.opt('link:undo'); await sleep(260)
+  const s3 = await p.dom(); ex = (await p.exportState()).state
+  check('链撤销 #2：只撤第一条链 → links 空、候选 +8 仍保留；记「撤销链：链 弱 r1c2:2 — r3c2:2」', s3.links.length === 0 && Boolean(ex.candidates && ex.candidates.r1c1 && ex.candidates.r1c1.includes(8)) && s3.history.blocks.some((b) => /^撤销链：链 弱 r1c2:2 — r3c2:2$/.test(b.label)), JSON.stringify({ links: s3.links.length, cand: ex.candidates && ex.candidates.r1c1, blocks: s3.history.blocks.map((b) => b.label) }))
+  const stepsBefore = s3.history.steps
+  await p.opt('link:undo'); await sleep(240)
+  const s4 = await p.dom(); ex = (await p.exportState()).state
+  check('链撤销 #3（已无链可撤）：提示「没有可撤销的链操作」，不误撤候选 +8、不新增时间轴节点', s4.links.length === 0 && /没有可撤销的链操作/.test(s4.note || '') && s4.history.steps === stepsBefore && Boolean(ex.candidates && ex.candidates.r1c1 && ex.candidates.r1c1.includes(8)), JSON.stringify({ links: s4.links.length, steps: s4.history.steps, before: stepsBefore, note: s4.note, cand: ex.candidates && ex.candidates.r1c1 }))
+  // 统一撤销 Z 仍可回退「撤销链」节点（恢复第一条链），候选仍在
+  await p.key('z'); await sleep(280)
+  const s5 = await p.dom(); ex = (await p.exportState()).state
+  check('统一撤销 Z：回退「撤销链：链 弱 r1c2:2 — r3c2:2」→ 第一条链恢复、候选 +8 仍在', s5.links.length === 1 && s5.links[0].from === 'r1c2:2' && s5.links[0].to === 'r3c2:2' && Boolean(ex.candidates && ex.candidates.r1c1 && ex.candidates.r1c1.includes(8)) && /已撤销：撤销链：/.test(s5.note || ''), JSON.stringify({ links: s5.links.map((l) => l.from + '-' + l.to), cand: ex.candidates && ex.candidates.r1c1, note: s5.note }))
 })
 
 loop('candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变', async (p, { check }) => {

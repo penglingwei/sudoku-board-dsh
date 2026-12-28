@@ -1265,15 +1265,16 @@ assert.equal(weakNodes.length, 2, 'two weak links')
 assert.equal(strongNodes.length, 2, 'two strong links (bivalue + conjugate)')
 assert.ok(weakNodes.every((n) => n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.linkWeak), 'weak links are dashed orange')
 assert.ok(strongNodes.every((n) => !n.props.strokeDasharray && n.props.stroke === LIGHT_THEME.accent), 'strong links are solid blue')
-// auto shape: same-cell links arc away from the cell centre; cross-cell links stay
-// straight UNLESS an unrelated candidate sits on the chord, in which case they are
-// re-routed as an avoiding arc. Here r1c1:2 lies on the r1c1:1→r1c2:1 chord (both cells
-// in row 1, digit 1 slot), so that weak cross-cell link becomes an avoiding arc; the
-// r2c1:2→r2c2:2 conjugate link has no candidate on its chord and stays straight.
+// auto shape (续十六 2026-12-28: 「横着和竖着的链都要有一点弧度」): ALL links are gentle
+// arcs — same-cell links bow outward (16..24); cross-cell links get a small default bow
+// (6..10px; 6 here) on the roomier side, and only a chord blocked by an unrelated
+// candidate is re-routed (avoid) with the smallest clean bow. In this fixture r1c1:2 sits
+// on the r1c1:1→r1c2:1 chord, so that weak link is an avoiding arc; the r2c1:2→r2c2:2
+// conjugate link and the r1c1:2→r2c1:2 weak link have clear chords → gentle default arcs.
 const arcNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'arc')
 const lineNodes = linkNodes.filter((n) => n.props['data-sb-link-shape'] === 'line')
-assert.equal(arcNodes.length, 2, 'two arcs: same-cell bivalue link + obstacle-avoiding weak cross-cell link')
-assert.equal(lineNodes.length, 2, 'two straight cross-cell links with a clear chord')
+assert.equal(arcNodes.length, 4, 'all four links are arcs now (no straight cross-cell link)')
+assert.equal(lineNodes.length, 0, 'no straight L links remain')
 const sameCellArcNode = arcNodes.find((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c1:2')
 const avoidArcNode = arcNodes.find((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c2:1')
 assert.ok(sameCellArcNode && avoidArcNode, 'same-cell arc + avoiding arc both present')
@@ -1283,9 +1284,25 @@ assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(sameCellArcNode.pr
 assert.ok(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/.test(avoidArcNode.props.d), 'avoiding arc also uses Q, got ' + JSON.stringify(avoidArcNode.props.d))
 const arcQ = /Q([\d.]+) ([\d.]+)/.exec(sameCellArcNode.props.d)
 assert.ok(arcQ && Number(arcQ[2]) < 20, 'same-cell r1c1:1–r1c1:2 arc bows upward (away from the cell centre, control y < candidate y), got ' + JSON.stringify(arcQ && arcQ[0]))
-assert.ok(lineNodes.every((n) => /^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/.test(n.props.d)), 'straight links keep the M…L… path')
-assert.ok(lineNodes.some((n) => n.props['data-sb-link'] === 'r2c1:2-r2c2:2' && n.props['data-sb-link-avoid'] === undefined), 'clear r2c1:2–r2c2:2 conjugate link stays straight')
-assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:2-r2c1:2' && n.props['data-sb-link-shape'] === 'line'), 'weak cross-cell link r1c1:2–r2c1:2 stays straight (clear chord)')
+// gentle default arcs for clear cross-cell links: control offset = 2*bulge = 12 → bulge 6
+const gentleBulge = (node, ax, ay, bx, by) => {
+  const m = /^M([\d.]+) ([\d.]+)Q([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)$/.exec(node.props.d)
+  if (!m) return NaN
+  const [, , , cx, cy] = m.map(Number)
+  const mx = (ax + bx) / 2
+  const my = (ay + by) / 2
+  return Math.hypot(cx - mx, cy - my) / 2
+}
+const clearConj = arcNodes.find((n) => n.props['data-sb-link'] === 'r2c1:2-r2c2:2')
+const clearWeak = arcNodes.find((n) => n.props['data-sb-link'] === 'r1c1:2-r2c1:2')
+assert.ok(clearConj && clearWeak, 'clear cross-cell links present')
+assert.equal(clearConj.props['data-sb-link-avoid'], undefined, 'clear r2c1:2–r2c2:2 conjugate link is a default gentle arc (not avoid)')
+assert.equal(clearWeak.props['data-sb-link-avoid'], undefined, 'clear r1c1:2–r2c1:2 weak link is a default gentle arc (not avoid)')
+const bConj = gentleBulge(clearConj, 41, 82.33, 103, 82.33)
+const bWeak = gentleBulge(clearWeak, 41, 20.33, 41, 82.33)
+assert.ok(bConj >= 5 && bConj <= 11, 'clear conjugate link gets a slight bow 5..11px, got ' + bConj.toFixed(2))
+assert.ok(bWeak >= 5 && bWeak <= 11, 'clear weak link gets a slight bow 5..11px, got ' + bWeak.toFixed(2))
+assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:2-r2c1:2' && n.props['data-sb-link-shape'] === 'arc'), 'weak cross-cell link r1c1:2–r2c1:2 is now an arc too')
 // same-cell links are ALWAYS arcs, even when the two candidates are far apart (diagonal 1↔9 would cross the centre candidate 5 otherwise)
 const farLinkModel = parseSpec(JSON.stringify({ title: 'far link probe', candidates: { r1c1: [1, 9] } }))
 const farLinkEd = createEditorState(farLinkModel)
@@ -1295,7 +1312,7 @@ const farSvg = walk(renderBoardSvg(editorToModel(farLinkModel, farLinkRes.editor
 const farLinkNode = farSvg.find((n) => has(n, 'data-sb-link'))
 assert.equal(farLinkNode.props['data-sb-link-shape'], 'arc', 'far same-cell link (1↔9) is still an arc (not a straight line through the centre)')
 assert.ok(/Q/.test(farLinkNode.props.d), 'far same-cell arc uses Q')
-// a short cross-cell link (if ever created) would also arc; long cross-cell stays straight (see lineNodes above)
+// no straight cross-cell links remain (see arcNodes above): every link is an arc
 assert.ok(strongNodes.some((n) => n.props['data-sb-link-from'] === 'r1c1:1' && n.props['data-sb-link-to'] === 'r1c1:2'), 'bivalue same-cell strong link endpoints carried in data attrs')
 assert.ok(weakNodes.some((n) => n.props['data-sb-link'] === 'r1c1:1-r1c2:1'), 'link key carries endpoint candidate ids')
 assert.equal(linkSvg.filter((n) => has(n, 'data-sb-link-dot')).length, 8, 'two endpoint dots per link')

@@ -908,6 +908,8 @@ function App() {
           h('span', { className: 'level-trigger-chevron', 'aria-hidden': 'true' }),
         ),
         h('button', { type: 'button', className: 'btn btn-ghost', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
+        // 更新日志 link (2026-12-28 14:27 user: 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」)
+        h('a', { className: 'btn btn-ghost changelog-link', 'data-web-changelog-link': '', href: 'changelog.html', target: '_blank', rel: 'noopener', title: '更新日志：每次更新改了什么、验证与上线版本、已知未做/另案' }, '更新日志'),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
         h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
@@ -925,6 +927,7 @@ function App() {
         ? h('div', { className: 'board-host', 'data-web-board-host': '' }, board)
         : board,
       h('p', { className: 'save-hint' }, '进度自动保存在本机浏览器（localStorage）；换题不丢，刷新可继续；每题可用工具条里的「重做」= 在时间轴末尾追加一个「重启」环节并回到题目最初（前面的步骤保留，可回看/撤销）。'),
+      h('p', { className: 'save-hint changelog-hint' }, '每次更新改了什么、有没有漏（含已知未做/另案）：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-hint': '', title: '更新日志：按时间倒序记录用户需求、改动、验证、上线版本与已知未做清单' }, '更新日志 →')),
       h('details', { className: 'help' },
         h('summary', null, '使用说明 · 导入 sudoku.coach 题面 · 快捷键'),
         h('div', { className: 'help-body' }, helpParagraphs()),
@@ -1080,7 +1083,9 @@ function App() {
           h('h2', { id: 'help-title' }, '使用说明 · 快捷键'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setHelpOpen(false) }, '×'),
         ),
-        h('div', { className: 'help-body help-modal-body' }, helpParagraphs()),
+        h('div', { className: 'help-body help-modal-body' }, helpParagraphs(),
+          h('p', { className: 'help-changelog' }, '每次更新改了什么、是不是你需要的、有没有漏：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-help': '' }, '打开更新日志 →')),
+        ),
         h('div', { className: 'modal-actions' },
           h('button', { type: 'button', className: 'btn btn-primary', onClick: () => setHelpOpen(false) }, '知道了'),
         ),

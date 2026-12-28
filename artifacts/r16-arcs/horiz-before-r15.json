@@ -1,0 +1,26 @@
+{
+ "clearArc": [
+  {
+   "key": "r1c1:1-r1c3:1",
+   "shape": "line",
+   "avoid": null,
+   "d": "M20.33 20.33L144.33 20.33",
+   "bulge": 0,
+   "min": 1000000000,
+   "minId": "",
+   "hits": []
+  }
+ ],
+ "blockedArc": [
+  {
+   "key": "r1c1:1-r1c3:1",
+   "shape": "arc",
+   "avoid": "true",
+   "d": "M20.33 20.33Q82.33 44.33 144.33 20.33",
+   "bulge": 12,
+   "min": 12,
+   "minId": "r1c2:1",
+   "hits": []
+  }
+ ]
+}

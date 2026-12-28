@@ -534,13 +534,23 @@ assert.equal(linkNodesC.filter((node) => node.props['data-sb-link-kind'] === 'st
 assert.ok(linkNodesC.filter((node) => node.props['data-sb-link-kind'] === 'strong').every((node) => node.props.strokeDasharray === undefined))
 assert.ok(linkNodesC.find((node) => node.props['data-sb-link-kind'] === 'weak').props.strokeDasharray)
 assert.ok(linkNodesC.some((node) => node.props['data-sb-link-from'] === 'r2c2:4' && node.props['data-sb-link-to'] === 'r2c2:3' && node.props['data-sb-link-kind'] === 'strong'), 'classic bivalue same-cell strong link drawn with different digits')
-// auto shape: the same-cell r2c2:4–r2c2:3 link is an arc; both cross-cell links stay straight
+// auto shape (续十六: 「横着和竖着的链都要有一点弧度」): same-cell link bows outward; both
+// cross-cell links are gentle default arcs too (no straight L); their chords are clear so
+// they are NOT routed (avoid undefined) and keep a small 6px bulge.
 const sameCellLinkC = linkNodesC.find((node) => node.props['data-sb-link-from'] === 'r2c2:4' && node.props['data-sb-link-to'] === 'r2c2:3')
 assert.equal(sameCellLinkC.props['data-sb-link-shape'], 'arc', 'classic same-cell bivalue link is drawn as an arc')
 assert.ok(/Q/.test(sameCellLinkC.props.d), 'classic same-cell arc uses a quadratic Bézier path')
 const crossLinksC = linkNodesC.filter((node) => node.props['data-sb-link-from'] !== 'r2c2:4' || node.props['data-sb-link-to'] !== 'r2c2:3')
 assert.equal(crossLinksC.length, 2)
-assert.ok(crossLinksC.every((node) => node.props['data-sb-link-shape'] === 'line' && /L/.test(node.props.d)), 'classic cross-cell links stay straight')
+assert.ok(crossLinksC.every((node) => node.props['data-sb-link-shape'] === 'arc' && /Q/.test(node.props.d) && !/L/.test(node.props.d)), 'classic cross-cell links are gentle arcs now (no straight L)')
+assert.ok(crossLinksC.every((node) => node.props['data-sb-link-avoid'] === undefined), 'both classic cross-cell chords are clear → gentle default arcs, not avoiding arcs')
+for (const node of crossLinksC) {
+  const m = /^M([\d.]+) ([\d.]+)Q([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)$/.exec(node.props.d)
+  assert.ok(m, 'gentle cross-cell arc parses as M…Q…: ' + node.props.d)
+  const [, ax, ay, cx, cy, bx, by] = m.map(Number)
+  const bulge = Math.hypot(cx - (ax + bx) / 2, cy - (ay + by) / 2) / 2
+  assert.ok(bulge >= 5 && bulge <= 11, 'clear cross-cell link ' + node.props['data-sb-link'] + ' keeps a slight 5..11px bow, got ' + bulge.toFixed(2))
+}
 assert.equal(linkSvgC.filter((node) => node.props && node.props['data-sb-link-source']).length, 1)
 // z-order: chain lines + endpoint dots render UNDER placed/candidate digits (numbers stay
 // readable); the hollow source ring stays above candidate digits to frame the source.
@@ -1937,7 +1947,8 @@ assert.equal(out.puzzle, 'Mefr')
   assert.equal(gLink.props['data-sb-link-grouped'], 'true')
   assert.equal(gLink.props['data-sb-link-from-group'], 'true')
   assert.equal(gLink.props['data-sb-link-from-candidates'], 'r1c4:3,r1c5:3')
-  assert.equal(gLink.props['data-sb-link-shape'], 'line')
+  assert.equal(gLink.props['data-sb-link-shape'], 'arc', 'grouped link is a gentle arc too (续十六: all links arc)')
+  assert.ok(/Q/.test(gLink.props.d) && !/L/.test(gLink.props.d), 'grouped link uses a quadratic Bézier path')
   assert.equal(gSvg.filter((n) => n.props && n.props['data-sb-link-dot']).length, 2, 'two endpoint dots (one at the group centroid)')
   const gFrames = gSvg.filter((n) => n.props && n.props['data-sb-link-group'])
   assert.equal(gFrames.length, 2, 'one frame per group (linked group also serving as source, plus the 1-cell draft preview)')

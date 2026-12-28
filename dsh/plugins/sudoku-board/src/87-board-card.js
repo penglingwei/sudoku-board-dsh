@@ -1451,11 +1451,13 @@
         commitHistory(Object.assign({}, cur, { links: [] }), '清除全部链')
         showFeedback('已清除全部链（「撤销」可恢复）' + (hadGroup ? '；分组/链起点已取消' : ''), true)
       }
-      // 链 tool 撤销 (option `link:undo` + numeric key 6): uses the SAME unified history
-      // as the shared info-row 撤销/Z. If a grouped draft/source is pending, cancel it
-      // first (no history node). Otherwise if the last effective operation is a chain
-      // edit (`链 …` / `清除全部链`), undo it (recorded as 撤销：…); then cancel a pending
-      // source; otherwise fall back to the shared undo.
+      // 链 tool 撤销 (option `link:undo` + numeric key 6): 统一历史里的「链」撤销。
+      // 2026-12-28 14:20 user: 「“链”的撤销，现在不是撤销上一个链，这个超出预期了」——
+      // 之前若最后一步是填数/候选等非链操作，链撤销会走统一撤销把它撤掉；现在链撤销只回退
+      // 「链」：若最后一步是链编辑（`链 …` / `清除全部链`）仍走统一撤销（记 `撤销：…`）；
+      // 若中间夹了别的操作，则只把 links 恢复到最近一次链操作之前（保留之后的填数/候选等
+      // 编辑，失效的旧链端点按 pruneEditorAnnotations 剪掉），并在时间轴记一条
+      // `撤销链：<链路标签>`（普通 edit 节点；信息行撤销/Z 仍可继续撤回全部操作）。
       const handleLinkUndo = () => {
         if (linkGrouped || groupDraft) {
           setLinkGrouped(false)
@@ -1466,16 +1468,46 @@
         const stack = historyEffectiveStack(historyRef.current)
         const top = stack[stack.length - 1]
         const topLabel = String(top && top.label || '')
-        const topIsLink = /^链 /.test(topLabel) || topLabel === '清除全部链'
-        if (stack.length > 1 && topIsLink) { handleUndo(); return }
+        const isChainLabel = (label) => /^链 /.test(label) || label === '清除全部链'
+        if (stack.length > 1 && isChainLabel(topLabel)) { handleUndo(); return }
         if (linkFrom) {
           const wasGroup = isGroupLinkEndpoint(linkFrom)
           setLinkFrom(null)
           showFeedback(wasGroup ? '已取消分组链起点' : '已取消链起点', true, Boolean(pin))
           return
         }
-        if (stack.length > 1) { handleUndo(); return }
-        showFeedback('没有可撤销的链操作（先连链或清除链）', true, Boolean(pin))
+        const cur = editorRef.current || editor
+        const linkKey = (l) => { const a = linkEndpointId(l.from); const b = linkEndpointId(l.to); return (a < b ? a + '|' + b : b + '|' + a) + ':' + String(l.kind || '') }
+        const linkSet = (links) => new Set((links || []).map(linkKey))
+        const sameSet = (x, y) => x.size === y.size && [...x].every((k) => y.has(k))
+        const subset = (x, y) => [...x].every((k) => y.has(k))
+        // Chain states: links at 开始, then after each chain edit in the effective stack.
+        const chainStates = [{ links: (stack[0] && stack[0].state && stack[0].state.links) || [], label: '开始' }]
+        for (let i = 1; i < stack.length; i += 1) {
+          const label = String(stack[i] && stack[i].label || '')
+          if (isChainLabel(label)) chainStates.push({ links: (stack[i].state && stack[i].state.links) || [], label })
+        }
+        const curSet = linkSet(cur.links)
+        let j = -1
+        for (let k = chainStates.length - 1; k >= 0; k -= 1) { if (sameSet(linkSet(chainStates[k].links), curSet)) { j = k; break } }
+        if (j === -1) {
+          for (let k = 1; k < chainStates.length; k += 1) { if (subset(curSet, linkSet(chainStates[k].links))) { j = k; break } }
+        }
+        let next = null
+        let undoneLabel = ''
+        for (let jj = j; jj >= 1; jj -= 1) {
+          const target = chainStates[jj - 1]
+          let cand = Object.assign({}, cur, { links: cloneLinks(target.links || []) })
+          if (typeof pruneEditorAnnotations === 'function') cand = pruneEditorAnnotations(cand)
+          if (sameSet(linkSet(cand.links), curSet)) continue
+          next = cand
+          undoneLabel = chainStates[jj].label
+          break
+        }
+        if (!next) { showFeedback('没有可撤销的链操作（先连链或清除链）', true, Boolean(pin)); return }
+        setLinkFrom(null)
+        commitHistory(next, '撤销链：' + undoneLabel)
+        showFeedback('已撤销链：' + undoneLabel + '（保留之后的其它操作；已记入时间轴）', true, Boolean(pin))
       }
       // 隐藏/显示全部链: view-only — links stay in the editor/snapshot (not part of stateId),
       // rendering simply omits lines + source ring. Hiding also clears pending source/draft.
