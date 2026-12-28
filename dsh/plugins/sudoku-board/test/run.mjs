@@ -497,7 +497,7 @@ assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[0].props
 assert.equal(Object.prototype.hasOwnProperty.call(noSelToolbar.children[1].props, 'data-sb-tabs'), true, 'function tabs row sits below the options row')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-tool']).length, 8, 'eight tool tabs: 填数/候选/颜色/边界/高亮/链/候选色/双色')
 assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'T', 'R', 'A', 'S', 'D'], 'MaEw tool tabs carry shortcut key badges Q/W/E/T/R/A/S/D (QWER+ASDF; T=边界)')
-assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-quick-key']).map((n) => n.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'MaEw quick toggles carry key badges B (双值) / N (自动1) / Z (撤销)')
+assert.deepEqual(walk(noSelToolbar).filter((n) => n.props['data-sb-quick-key']).map((n) => n.props['data-sb-quick-key']).sort(), ['B', 'C', 'V', 'X', 'Z'], 'MaEw quick keys (续十七): Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做')
 assert.equal(walk(noSelToolbar).filter((n) => n.props['data-sb-option']).length, 10, 'digit keypad is shown even without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => n.props['data-sb-option'] === 'digit:clear').props.disabled, true, 'clear is disabled without a selected cell')
 assert.equal(walk(noSelToolbar).find((n) => has(n, 'data-sb-tool-hint')), undefined, 'no 点盘面选一格 hint replaces the keypad')
@@ -635,7 +635,7 @@ spyNodes.filter((n) => n.props['data-sb-option']).forEach((n) => n.props.onClick
 assert.deepEqual(optCalls.map((a) => a.type + ':' + (a.side || '')), ['border:up', 'border:right', 'border:down', 'border:left'])
 const resetNode = spyNodes.find((n) => has(n, 'data-sb-reset'))
 assert.equal(resetNode.props.disabled, false, '重做 enabled while edited')
-assert.equal(flattenText(resetNode), '重做', '重做 label is always 重做 — no 再点一次重做 armed label')
+assert.equal(flattenText(resetNode), '重做B', '重做 label is always 重做 + B key badge — no 再点一次重做 armed label')
 assert.match(resetNode.props.title, /重启/, '重做 title explains the appended 重启 node')
 assert.match(resetNode.props.title, /时间轴/, '重做 title says 重启 is appended to the timeline')
 assert.match(resetNode.props.title, /题目最初/, '重做 title says it returns to 题目最初')
@@ -868,7 +868,7 @@ for (const [layout, modes] of [[false, ['digit', 'candidate', 'highlight', 'link
     assert.ok(ti >= 0 && ai >= 0 && mi >= 0, '双值 + 自动1 + 多选 all rendered in ' + (layout ? 'sidebar info row' : 'card tabs row') + ' (' + m + ')')
     assert.equal(ai, ti + 1, '自动1 sits immediately after 双值 (' + m + ', ' + (layout ? 'sidebar' : 'card') + ')')
     assert.equal(mi, ai + 1, '多选 sits immediately after 自动1 (' + m + ', ' + (layout ? 'sidebar' : 'card') + ')')
-    assert.equal(row.children[ai].props['aria-keyshortcuts'], 'N', '自动1 carries shortcut N')
+    assert.equal(row.children[ai].props['aria-keyshortcuts'], 'C', '自动1 carries shortcut C')
     assert.equal(kids[ti].props['aria-pressed'], true, '双值 pressed state propagates in ' + m)
   }
 }
@@ -1135,6 +1135,11 @@ assert.deepEqual(presetBtns.map((n) => [n.props['data-sb-two-preset'], n.props['
   ['red-sky', '', false, 'false', 'false'],
 ], 'pair buttons: pressed=shown (both started pairs on), active marks the pair selected for candidate taps, unset pairs off')
 assert.equal(twoBar.find((n) => n.props['data-sb-two-preset'] === 'navy-yellow').children[1].children[0], 'r1c1:1', 'shown preset start label shows the candidate start')
+// 续十七: selected pair uses the active (blue) background token; shown-but-unselected pair only gets the secondary chip border/text
+assert.ok(String(presetBtns[0].props.style.background).includes('--sb-active-bg'), 'selected pair paints the active blue background')
+assert.ok(String(presetBtns[1].props.style.border).includes('--sb-chip-border') && String(presetBtns[1].props.style.color).includes('--sb-chip-text'), 'shown-but-unselected pair gets the secondary chip border + text')
+assert.ok(String(presetBtns[1].props.style.background).includes('--sb-control-bg'), 'shown-but-unselected pair keeps the neutral tile background')
+assert.ok(String(presetBtns[0].props.style.boxShadow || '') === '' && String(presetBtns[1].props.style.boxShadow || '').includes('--sb-chip-border'), 'selected pair has no inset ring; used pair gets a subtle inset chip ring')
 assert.equal(twoBar.find((n) => n.props['data-sb-two-preset'] === 'plum-green').children[1].children[0], '未设起点', 'preset without start shows 未设起点')
 assert.ok(/双色 · 夜航蓝\/亮黄/.test(flattenText(twoBar)) && /起点 r1c1:1/.test(flattenText(twoBar)) && /夜航蓝 3 \/ 亮黄 3/.test(flattenText(twoBar)) && /再点该颜色对才隐藏/.test(flattenText(twoBar)) && /点其它颜色对先选中它/.test(flattenText(twoBar)), '双色 note names the active pair, start candidate, A/B names+counts and the select-first/hide-when-selected rule, got ' + JSON.stringify(flattenText(twoBar)))
 assert.ok(/数字键 1–4 选颜色对/.test(flattenText(twoBar)) && /1 夜航蓝\/亮黄 2 深松绿\/亮粉 3 梅紫\/嫩绿 4 中国红\/晴空蓝/.test(flattenText(twoBar)), '双色 note advertises 4 numeric shortcuts with the new pair labels, got ' + JSON.stringify(flattenText(twoBar)))

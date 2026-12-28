@@ -1,0 +1,16 @@
+
+> sudoku-board@0.4.0 test
+> node test/build.test.mjs && node test/run.mjs && node test/host.test.mjs && node test/backtrack.test.mjs && node test/classic.test.mjs && node test/vibe.test.mjs && node test/techniques.test.mjs && node test/fastthink.test.mjs && node test/store.test.mjs && node test/assume.test.mjs && node test/lint.test.mjs && node test/host-sync.test.mjs
+
+sudoku-board build: 17 src modules → single client.js (up to date, deterministic, parses) OK
+sudoku-board client: parse, editor (fill/candidate/color/border), snapshots (+live), 3 tag refs, toolbar/meta trees, sidebar tab registration, border geometry, error fallbacks OK
+sudoku-board host: snapshot route, state dir, tool, guide, validation, tag-cells/store OK
+sudoku-board host: backtrack validation / selection / restore / dryRun / route OK
+sudoku-board classic: Mefr givens/boxes/editor/snapshot/Host validation/backtrack/puzzle-scope OK
+sudoku-board vibe: selection quote helpers + reference/live routes + apply ops/validation/new card hash parity/undo + guide OK
+sudoku-board techniques: catalog (EN/中文 names), detectors, match/ops, BUG+1, coloring, chains OK
+sudoku-board fast-think: planner + llm/stream interception + local apply/card/inert/fallback + commands/tool OK
+sudoku-board store: cleanup / key-state retention / pointer compaction / logs & sessions OK
+sudoku-board assume: 假设/试数 reducer, 矛盾检测, 撤销/撤销假设 append-only 记录, snapshot/parse/render/toolbar OK
+sudoku-board lint: H card clean; canonical/border/fill/candidate/sum/frame/regions/CLI checks OK
+sudoku-board host-sync: conditional GET (ETag/304/tiny) + atomic/deduped writes + single live channel + idle cleanup + GET /sidebar OK

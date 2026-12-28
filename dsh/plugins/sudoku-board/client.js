@@ -5373,13 +5373,13 @@ window.__ModuleLoader__.load({
       // pill); earlier steps stay in the timeline (look-back / gray future; 撤销 records
       // `撤销：重启`).
       const reset = h('button', {
-        key: 'reset', type: 'button', 'data-sb-reset': '', disabled: !canReset, onClick: onReset,
-        title: canReset ? '重做：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）' : '当前已在题目最初盘面，无需重做',
+        key: 'reset', type: 'button', 'data-sb-reset': '', 'aria-keyshortcuts': 'B', disabled: !canReset, onClick: onReset,
+        title: canReset ? '重做（快捷键 B）：在时间轴末尾追加「重启」并回到题目最初（清空本次填数/候选/着色/链/候选色/双色/ALS/边界；经典盘回到只有给定；前面的步骤保留在时间轴，可回看；撤销会记录「撤销：重启」）' : '当前已在题目最初盘面，无需重做（快捷键 B）',
         style: Object.assign({}, PILL, sidebar
-          ? { height: rowInfo + 'px', padding: large ? '0 12px' : '0 8px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
-          : { padding: '3px 8px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
+          ? { position: 'relative', height: rowInfo + 'px', padding: large ? '0 13px 0 7px' : '0 9px 0 4px', fontSize: large ? '12px' : '11px', fontWeight: 600, lineHeight: 1, flex: '0 0 auto', cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 }
+          : { position: 'relative', padding: '3px 10px 3px 5px', fontSize: '11px', fontWeight: 600, lineHeight: 1.5, cursor: canReset ? 'pointer' : 'default', opacity: canReset ? 1 : 0.45 },
         { border: '1px solid var(--sb-reset-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-muted)' }),
-      }, '重做')
+      }, '重做', keyBadge('B', 'data-sb-quick-key'))
 
       const optionBase = Object.assign({}, PILL, sidebar
         ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, maxWidth: large ? '52px' : 'none', height: rowOption + 'px', padding: 0, borderRadius: large ? '9px' : '10px', fontSize: large ? '13px' : '16px', fontWeight: 700, lineHeight: 1, textAlign: 'center', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', border: '1px solid var(--sb-control-border)', overflow: 'hidden' }
@@ -5511,7 +5511,7 @@ window.__ModuleLoader__.load({
           ? (biLocalAuto
             ? '候选色：双值格自动白色背景方框已开（随盘面自动更新；' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」关闭自动并移除白框'
             : '候选色：双值格白色背景方框已开（' + String(candColorCount) + ' 个候选色；已有其它候选色保留未覆盖）；再点「双值」取消白框')
-          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 B）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
+          : '候选色：当前 ' + (CAND_COLOR_CN[candBrush] || candBrush) + '；点候选数着色（背景色小方框），同色再点取消；点色块换色；双值=多选旁「双值」按钮（自动白框，不覆盖已有其它候选色，快捷键 X）；双色=「双色」页签（多组预设颜色对+候选数起点；网内覆盖、网外保留）') + clearScope + twoSuffix
         note += '；数字键 1–9 选色、0 清除'
       } else if (mode === 'two') {
         // Dedicated 双色 tool: 4 preset colour pairs; each pair has a SELECTED state
@@ -5538,8 +5538,8 @@ window.__ModuleLoader__.load({
               : start ? '已隐藏，起点 ' + start + ' 保留；点此重新显示并选中，再点候选可换起点'
                 : '未设起点；点此选中，再点盘面候选数设为起点')
           const style = sidebar
-            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : 'var(--sb-control-text)', border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : 'var(--sb-control-border)'), opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            ? { flex: large ? '1 1 0' : '0 0 auto', width: large ? undefined : '100%', minWidth: 0, height: rowOption + 'px', padding: '2px 5px', borderRadius: large ? '9px' : '10px', fontSize: large ? '12px' : '11px', fontWeight: 700, lineHeight: 1.15, textAlign: 'center', background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : (on ? 'var(--sb-chip-text)' : 'var(--sb-control-text)'), border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : (on ? 'var(--sb-chip-border)' : 'var(--sb-control-border)')), boxShadow: !selected && on ? 'inset 0 0 0 1px var(--sb-chip-border)' : undefined, opacity: on || selected ? 1 : 0.72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px', overflow: 'hidden', boxSizing: 'border-box', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+            : { minWidth: '86px', padding: '4px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 650, lineHeight: 1.2, background: selected ? 'var(--sb-active-bg)' : 'var(--sb-control-bg)', color: selected ? 'var(--sb-active-text)' : (on ? 'var(--sb-chip-text)' : 'var(--sb-control-text)'), border: '1px solid ' + (selected ? 'var(--sb-active-bg)' : (on ? 'var(--sb-chip-border)' : 'var(--sb-control-border)')), boxShadow: !selected && on ? 'inset 0 0 0 1px var(--sb-chip-border)' : undefined, opacity: on || selected ? 1 : 0.72, display: 'inline-flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
           const swatch = (color) => {
             const info = twoColorInfo(color)
             const fill = info ? info.fill : fillForTheme(SOFT[color], dark)
@@ -5627,13 +5627,13 @@ window.__ModuleLoader__.load({
           const d = i + 1
           return option(String(d), 'highlight:' + d, highlightDigit === d, false, () => onHighlight(d), '高亮数字 ' + d + ' 的所有填数与候选（数字键 ' + d + '；再点取消）')
         })
-        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格；快捷键 X）；再点取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'))
-        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0), '清除高亮与选区（数字键 0 / 退格；快捷键 X 开关 XY）'))
+        options.push(option('XY', 'highlight:xy', highlightDigit === 'xy', false, () => onHighlight('xy'), '高亮候选数只剩两个的格子（XY / 双候选格；快捷键 Y）；再点取消；双值格白框在 多选旁「双值」按钮（快捷键 X）'))
+        options.push(clearButton('清除', 'highlight:clear', highlightDigit === 0, () => onHighlight(0), '清除高亮与选区（数字键 0 / 退格；高亮页签内快捷键 Y 开关 XY）'))
         note = highlightDigit === 'xy'
           ? 'XY：高亮所有候选数只剩两个的格子（XY）；再点 XY 或清除取消；点已填数字格会切到该数字高亮（双值格白框在 多选旁「双值」按钮 / B）'
           : highlightDigit
             ? '高亮数字 ' + String(highlightDigit) + '：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮'
-            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 B）'
+            : '高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）'
         note += '；数字键 1–9 同点数字、X=XY、0/退格=清除'
       } else if (mode === 'border') {
         options = [['up', '上'], ['right', '右'], ['down', '下'], ['left', '左']].map(([side, label], bi) => {
@@ -5653,13 +5653,13 @@ window.__ModuleLoader__.load({
       }
 
       const multiBtn = h('button', {
-        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-pressed': multiOn, title: '多选：开启后点格勾选/取消，按住拖动逐格加选（不再拉矩形）；Escape 退出',
+        key: 'multi', type: 'button', 'data-sb-multi-toggle': '', 'aria-keyshortcuts': 'V', 'aria-pressed': multiOn, title: '多选（快捷键 V）：开启后点格勾选/取消，按住拖动逐格加选（不再拉矩形）；Escape 退出',
         onClick: onMultiToggle,
         style: Object.assign({}, PILL, {
-          height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 12px' : '0 8px') : '3px 8px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
+          position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
           border: '1px solid ' + (multiOn ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: multiOn ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: multiOn ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
-      }, '多选')
+      }, '多选', keyBadge('V', 'data-sb-quick-key'))
       // Shared 撤销 button: ONE undo for every tool (all edits go to the unified history).
       // Takes the old 假设 button's spot immediately before 双值 in the info/tabs row; key Z.
       const undoBtn = h('button', {
@@ -5675,29 +5675,29 @@ window.__ModuleLoader__.load({
       // 双值 quick toggle lives next to 多选 in the info/tabs row (always visible, any tool);
       // K options are now 9 swatches + 双色 + 清除 = 11 (compact 6×2 grid / large 1 row unchanged).
       const biLocalBtn = h('button', {
-        key: 'bilocal', type: 'button', 'data-sb-bilocal-toggle': '', 'data-sb-bilocal-auto': biLocalAuto ? 'true' : 'false', 'aria-keyshortcuts': 'B',
+        key: 'bilocal', type: 'button', 'data-sb-bilocal-toggle': '', 'data-sb-bilocal-auto': biLocalAuto ? 'true' : 'false', 'aria-keyshortcuts': 'X',
         'aria-pressed': Boolean(biLocalActive),
-        title: '双值格自动白框（快捷键 B）：同一数字在行/列/宫恰 2 格候选 → 未着色的候选加白色背景方框；随盘面自动更新；已有其它候选色保留不覆盖；再点关闭自动并移除白框',
+        title: '双值格自动白框（快捷键 X）：同一数字在行/列/宫恰 2 格候选 → 未着色的候选加白色背景方框；随盘面自动更新；已有其它候选色保留不覆盖；再点关闭自动并移除白框',
         onClick: onBiLocalColor,
         style: Object.assign({}, PILL, {
           position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
           border: '1px solid ' + (biLocalActive ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: biLocalActive ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: biLocalActive ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
-      }, '双值', keyBadge('B', 'data-sb-quick-key'))
+      }, '双值', keyBadge('X', 'data-sb-quick-key'))
       // 自动1 quick toggle: sits right after 双值 (before 多选). While on, a cell whose
       // remaining candidates are exactly 1 digit is filled automatically, and on classic
       // a digit with only ONE legal marked position left in a box/row/column (hidden
       // single) is filled too (cascading; conflict notes are skipped).
       const autoSingleBtn = h('button', {
-        key: 'autosingle', type: 'button', 'data-sb-autosingle-toggle': '', 'data-sb-autosingle': autoSingle ? 'true' : 'false', 'aria-keyshortcuts': 'N',
+        key: 'autosingle', type: 'button', 'data-sb-autosingle-toggle': '', 'data-sb-autosingle': autoSingle ? 'true' : 'false', 'aria-keyshortcuts': 'C',
         'aria-pressed': autoSingle,
-        title: '自动1（快捷键 N）：格子只剩 1 个候选 → 自动填入；经典盘同一宫/行/列里某数字只剩 1 个可填位置（区块唯一位置）→ 也自动填入；连续推导到稳定；以当前候选标记为准（可先全标候选）；与已填数字冲突的旧候选跳过；自动清同行/列/宫/同色组该数字候选；再点关闭',
+        title: '自动1（快捷键 C）：格子只剩 1 个候选 → 自动填入；经典盘同一宫/行/列里某数字只剩 1 个可填位置（区块唯一位置）→ 也自动填入；连续推导到稳定；以当前候选标记为准（可先全标候选）；与已填数字冲突的旧候选跳过；自动清同行/列/宫/同色组该数字候选；再点关闭',
         onClick: onAutoSingleToggle,
         style: Object.assign({}, PILL, {
           position: 'relative', height: sidebar ? rowInfo + 'px' : undefined, padding: sidebar ? (large ? '0 13px 0 7px' : '0 9px 0 4px') : '3px 10px 3px 5px', fontSize: sidebar ? (large ? '12px' : '11px') : '11px', fontWeight: 600, lineHeight: sidebar ? 1 : 1.5, flex: '0 0 auto', cursor: 'pointer',
           border: '1px solid ' + (autoSingle ? 'var(--sb-chip-border)' : 'var(--sb-toolbar-border)'), background: autoSingle ? 'var(--sb-chip-bg)' : 'var(--sb-control-bg)', color: autoSingle ? 'var(--sb-chip-text)' : 'var(--sb-chip-text)',
         }),
-      }, '自动1', keyBadge('N', 'data-sb-quick-key'))
+      }, '自动1', keyBadge('C', 'data-sb-quick-key'))
       // 双色 has its own toolbar tab (T); the info row carries 双值 + 自动1 + 多选 + 重做.
       // QA 2026-12-27: the shared highlight stays on when an empty cell is selected in
       // 填数/候选 mode, but the digit buttons then mean fill/candidate (no pressed state) —
@@ -5714,7 +5714,7 @@ window.__ModuleLoader__.load({
       // it once for BOTH layouts.
       // 续十四 (2026-12-28 下午 user: 「工具快捷键设计成 QWER 和 ASDF 因为它们在键盘相同区域，方便按」):
       // Q/W/E/R = 填数/候选/着色·颜色/高亮 · A/S/D/F = 链/候选色/双色/ALS · T = 边界（混沌）. 
-      const hint = '快捷键 Q/W/E/R/A/S/D/F 切工具' + (classic ? '' : ' · T 边界') + ' · B 双值 · N 自动1 · Z 撤销' + (selected ? ' · 1–9 等同点选数字' : '')
+      const hint = '快捷键 Q/W/E/R/A/S/D/F 切工具' + (classic ? '' : ' · T 边界') + ' · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
         const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
@@ -6637,7 +6637,6 @@ window.__ModuleLoader__.load({
         while (kept.length > HISTORY_MAX + 1) kept.shift()
         h.entries = kept
         h.current = kept.length - 1
-        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         setHistoryVersion((v) => v + 1)
@@ -6709,7 +6708,6 @@ window.__ModuleLoader__.load({
         if (canMerge) {
           cur.state = historyStateOf(plan.editor)
           cur.label = autoSingleMergedLabel(curLabel, plan.filled)
-          syncSelectionAfterEditorChange(plan.editor, editorRef.current)
           editorRef.current = plan.editor
           setEditor(plan.editor)
           setHistoryVersion((value) => value + 1)
@@ -6984,30 +6982,12 @@ window.__ModuleLoader__.load({
         setMultiMode(multi)
         return next
       }
-      // 2026-12-28 morning (续十二 补, user: 高亮的数字是 4，选中含候选 4 的格，4 被去掉后格仍选中、
-      // 蓝底没退): yesterday's 蓝底退场 only ran inside runAction for EXPLICIT candidate deletions
-      // (1–9 / 清空). Candidate marks can also lose the highlighted digit as a SIDE EFFECT — 自动1
-      // fills a peer 4, filling a cell auto-cleans peer candidates, 全标候选 recomputes, a timeline
-      // restore changes the board — leaving the selected cell empty, without the highlighted digit,
-      // yet still selected (blue selectionFill). Apply the SAME rule after EVERY editor change:
-      // a selected cell that HAD the highlighted digit as a candidate, no longer has it, and is
-      // NOT filled (a filled cell keeps its selection — explicit fill / 自动1 fill) drops out of
-      // the selection. Cells that still contain the highlighted digit, cells that never had it,
-      // and every change while 高亮 is off keep their selection. Anchor moves to the last
-      // remaining cell; 多选 button state is preserved.
-      const syncSelectionAfterEditorChange = (next, prev) => {
-        const hl = highlightDigitRef.current
-        if (!(hl >= 1 && hl <= 9) || !next || !prev || next === prev) return
-        const sel = selectedCellsRef.current
-        if (!sel || !sel.length) return
-        const hadHl = (c) => Array.isArray(prev.candidates[c]) && prev.candidates[c].indexOf(hl) >= 0
-        const hasHl = (c) => Array.isArray(next.candidates[c]) && next.candidates[c].indexOf(hl) >= 0
-        const filled = (c) => Boolean(next.values && Object.prototype.hasOwnProperty.call(next.values, c))
-        const lost = sel.filter((c) => hadHl(c) && !hasHl(c) && !filled(c))
-        if (!lost.length) return
-        const remain = sel.filter((c) => lost.indexOf(c) < 0)
-        setSelectionState(remain, { anchor: remain.length ? remain[remain.length - 1] : null, multi: multiModeRef.current })
-      }
+      // 续十七 (2026-12-28 17:17 user): 「删除候选数，不要触发当前选中格子的 unfocus」.
+      // 旧规则（续十/续十二 补）在删掉高亮数字候选后把该格从选区里去掉（为了“蓝底退场”）；
+      // 现在改为：删候选/自动清候选/全标/撤销都不再动选区——选中格保持选中与工具条；
+      // 高亮底只作用于未选中的同数字候选格（hlTintList 按当前候选重算），候选删掉后自然退场；
+      // 选中格保持“选中蓝”（续六：选中就是选中，只有选中/未选中两态）。
+      // 选区只由显式选择动作 / Escape / 高亮切换（多选时）改变。
       // 高亮数切换 → 多选取消 (Phase 0, 2026-12-26): the old rule cleared ANY 2+ box on a
       // highlight switch. Now only the explicit 多选 mode's boxes are cancelled (多选 ON:
       // H/XY, clicking a filled cell, filling a digit… clear the boxes while the 多选
@@ -7465,28 +7445,14 @@ window.__ModuleLoader__.load({
         } else { next = [cell]; anchor = cell; multi = false }
         const clickedEntry = displayModel.values.get(cell)
         const glyphTool = mode === 'link' || mode === 'two' || mode === 'candcolor'
-        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs. A plain click on an
-        // empty cell / no-candidate area is a "blank" gesture: for 链/候选色, when a 高亮 is
-        // active it cancels the 高亮 and the incidental selection so the board goes back to
-        // clean (the old code left 高亮 stuck and only selected the empty cell — users had to
-        // hunt for 高亮 清除). 双色 is different (2026-12-27 晚（续六）user: 「在双色区域如果点到了
-        // 一个空的无法填色的区域的话，那个高亮会被取消掉，这个不在我的预期内」+ 2026-12-28 下午
-        // user: 「双色工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」):
-        // a blank click in 双色 is a NORMAL cell selection — it selects the clicked cell (and
-        // clicking a filled cell still switches 高亮 + selects) while the active 高亮 stays
-        // sticky (never cancelled). So 双色 is excluded from the cancel branch and falls
-        // through to the normal selection path below. Multi-select, Ctrl/Cmd/Shift and
-        // multi-drag stay pure selection gestures and never clear the highlight here.
-        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0 && mode !== 'two') {
-          setHighlightDigit(0)
-          highlightCellRef.current = null
-          clearSelection({ keepMulti: true })
-          setFocused(true)
-          focusRoot()
-          if (pin) { setPinEditing(true); clearPinFeedback() }
-          showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
-          return
-        }
+        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs; a click on the blank
+        // part of a cell is a NORMAL cell selection (2026-12-28 17:35–17:37 user: 双色 selected
+        // pair must show blue; 链 blank click should select the cell and keep the highlight,
+        // not cancel it). All three glyph tools now share ONE rule: blank cell click selects
+        // that cell (blue) and keeps the active 高亮 sticky; clicking a filled cell still
+        // switches/toggles 高亮; only candidate-glyph clicks do the tool action. (Old rule
+        // from PR #28 / 12-27 daytime cancelled 高亮 + cleared selection for 链/候选色; 双色
+        // was fixed in 续六 + 续十四, 链/候选色 were left inconsistent until now.)
         // Pure modifier selection must not let the auto-highlight effect switch 高亮:
         // record the post-click signature before the selection state commits.
         if (pureModifier) {
@@ -7545,7 +7511,7 @@ window.__ModuleLoader__.load({
           if (turningOff) {
             if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
           } else if (mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
-            showFeedback('已高亮数字 ' + d + (mode === 'two' ? '（可点候选数字；点空不取消高亮）' : (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）')), true, Boolean(pin))
+            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；可点候选数字，点空不取消高亮）' : '（再点该格取消）'), true, Boolean(pin))
           }
         }
         setFocused(true)
@@ -7553,23 +7519,15 @@ window.__ModuleLoader__.load({
         if (pin) { setPinEditing(true); clearPinFeedback() }
         // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the
         // user for plain clicks that did not switch/cancel a highlight.
-        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：点候选数字连链（先点起点，再点终点）；点格子空白只是选中该格、不清高亮', false, Boolean(pin))
       }
 
-      // Board blank-area click (glyph tools): a click on the board surface that is not a
-      // cell or a candidate glyph cancels the active 高亮, so "point at empty space to go
-      // back" works even outside cells. Multi-select / cell clicks are ignored here.
+      // Board blank-area click (glyph tools): clicking the board margin (outside all cells /
+      // candidate glyphs) is a no-op for 链 / 双色 / 候选色 — it keeps the active 高亮 and the
+      // current selection (2026-12-28 17:35–17:37 user: blank clicks must not wipe 高亮; 双色
+      // already kept it since 续六/续十四, 链/候选色 now match).
       const handleBoardBlankClick = (event) => {
-        if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
-        // 双色: blank board margin keeps the 高亮 too (see selectCell blank branch).
-        if (mode === 'two') return
-        const t = event && event.target
-        if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
-        if (highlightDigitRef.current === 0) return
-        setHighlightDigit(0)
-        highlightCellRef.current = null
-        clearSelection({ keepMulti: true })
-        showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
+        return
       }
 
       // ---- Phase 0 touch/stylus selection gestures (2026-12-26) -------------------
@@ -8390,7 +8348,6 @@ window.__ModuleLoader__.load({
       // 撤销 ×N groups cleanly.
       const applyHistoryState = (next) => {
         skipAutoSingleRef.current = true
-        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         if (next.als && next.als.length) setAlsBuild(null)
@@ -8473,9 +8430,8 @@ window.__ModuleLoader__.load({
         const next = pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), cur))
         if (next === cur) return
         setLinkFrom(null)
-        // 续十二 补: the 蓝底退场 rule now lives in syncSelectionAfterEditorChange (called from
-        // commitHistory / auto1 / history restore) so it covers explicit candidate deletions
-        // AND candidate marks lost as a side effect (自动1 fills, fill auto-clean, 全标, undo).
+        // 续十七: deleting candidates (explicit or as a side effect) no longer drops the
+        // selected cell from the selection (no unfocus; kept through commitHistory/auto1/undo).
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) {
@@ -8541,13 +8497,18 @@ window.__ModuleLoader__.load({
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
         if (modeKey && !(isClassic && modeKey === 'border') && !(modeKey === 'als' && !isClassic && alsNotationCount === 0)) { changeMode(modeKey); kill(event); return }
-        if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
-        if (key.toLowerCase() === 'n') { handleAutoSingleToggle(); kill(event); return }
-        if (key.toLowerCase() === 'z') { handleUndo(); kill(event); return }
+        // 续十七 (2026-12-28 晚 user): 「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」
+        // → Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做；XY 高亮从 X 让位到 Y（高亮页签内）。
+        const k = key.toLowerCase()
+        if (k === 'z') { handleUndo(); kill(event); return }
+        if (k === 'x') { handleBiLocalColor(); kill(event); return }
+        if (k === 'c') { handleAutoSingleToggle(); kill(event); return }
+        if (k === 'v') { handleMultiToggle(); kill(event); return }
+        if (k === 'b') { if (canReset) { handleReset(); kill(event) } return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
-          if (key.toLowerCase() === 'x') { handleHighlight('xy'); kill(event); return }
+          if (k === 'y') { handleHighlight('xy'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
           if (clearKey) { handleHighlight(0); kill(event); return }
           return

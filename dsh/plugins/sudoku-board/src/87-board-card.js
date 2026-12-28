@@ -119,7 +119,6 @@
         while (kept.length > HISTORY_MAX + 1) kept.shift()
         h.entries = kept
         h.current = kept.length - 1
-        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         setHistoryVersion((v) => v + 1)
@@ -191,7 +190,6 @@
         if (canMerge) {
           cur.state = historyStateOf(plan.editor)
           cur.label = autoSingleMergedLabel(curLabel, plan.filled)
-          syncSelectionAfterEditorChange(plan.editor, editorRef.current)
           editorRef.current = plan.editor
           setEditor(plan.editor)
           setHistoryVersion((value) => value + 1)
@@ -466,30 +464,12 @@
         setMultiMode(multi)
         return next
       }
-      // 2026-12-28 morning (续十二 补, user: 高亮的数字是 4，选中含候选 4 的格，4 被去掉后格仍选中、
-      // 蓝底没退): yesterday's 蓝底退场 only ran inside runAction for EXPLICIT candidate deletions
-      // (1–9 / 清空). Candidate marks can also lose the highlighted digit as a SIDE EFFECT — 自动1
-      // fills a peer 4, filling a cell auto-cleans peer candidates, 全标候选 recomputes, a timeline
-      // restore changes the board — leaving the selected cell empty, without the highlighted digit,
-      // yet still selected (blue selectionFill). Apply the SAME rule after EVERY editor change:
-      // a selected cell that HAD the highlighted digit as a candidate, no longer has it, and is
-      // NOT filled (a filled cell keeps its selection — explicit fill / 自动1 fill) drops out of
-      // the selection. Cells that still contain the highlighted digit, cells that never had it,
-      // and every change while 高亮 is off keep their selection. Anchor moves to the last
-      // remaining cell; 多选 button state is preserved.
-      const syncSelectionAfterEditorChange = (next, prev) => {
-        const hl = highlightDigitRef.current
-        if (!(hl >= 1 && hl <= 9) || !next || !prev || next === prev) return
-        const sel = selectedCellsRef.current
-        if (!sel || !sel.length) return
-        const hadHl = (c) => Array.isArray(prev.candidates[c]) && prev.candidates[c].indexOf(hl) >= 0
-        const hasHl = (c) => Array.isArray(next.candidates[c]) && next.candidates[c].indexOf(hl) >= 0
-        const filled = (c) => Boolean(next.values && Object.prototype.hasOwnProperty.call(next.values, c))
-        const lost = sel.filter((c) => hadHl(c) && !hasHl(c) && !filled(c))
-        if (!lost.length) return
-        const remain = sel.filter((c) => lost.indexOf(c) < 0)
-        setSelectionState(remain, { anchor: remain.length ? remain[remain.length - 1] : null, multi: multiModeRef.current })
-      }
+      // 续十七 (2026-12-28 17:17 user): 「删除候选数，不要触发当前选中格子的 unfocus」.
+      // 旧规则（续十/续十二 补）在删掉高亮数字候选后把该格从选区里去掉（为了“蓝底退场”）；
+      // 现在改为：删候选/自动清候选/全标/撤销都不再动选区——选中格保持选中与工具条；
+      // 高亮底只作用于未选中的同数字候选格（hlTintList 按当前候选重算），候选删掉后自然退场；
+      // 选中格保持“选中蓝”（续六：选中就是选中，只有选中/未选中两态）。
+      // 选区只由显式选择动作 / Escape / 高亮切换（多选时）改变。
       // 高亮数切换 → 多选取消 (Phase 0, 2026-12-26): the old rule cleared ANY 2+ box on a
       // highlight switch. Now only the explicit 多选 mode's boxes are cancelled (多选 ON:
       // H/XY, clicking a filled cell, filling a digit… clear the boxes while the 多选
@@ -947,28 +927,14 @@
         } else { next = [cell]; anchor = cell; multi = false }
         const clickedEntry = displayModel.values.get(cell)
         const glyphTool = mode === 'link' || mode === 'two' || mode === 'candcolor'
-        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs. A plain click on an
-        // empty cell / no-candidate area is a "blank" gesture: for 链/候选色, when a 高亮 is
-        // active it cancels the 高亮 and the incidental selection so the board goes back to
-        // clean (the old code left 高亮 stuck and only selected the empty cell — users had to
-        // hunt for 高亮 清除). 双色 is different (2026-12-27 晚（续六）user: 「在双色区域如果点到了
-        // 一个空的无法填色的区域的话，那个高亮会被取消掉，这个不在我的预期内」+ 2026-12-28 下午
-        // user: 「双色工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」):
-        // a blank click in 双色 is a NORMAL cell selection — it selects the clicked cell (and
-        // clicking a filled cell still switches 高亮 + selects) while the active 高亮 stays
-        // sticky (never cancelled). So 双色 is excluded from the cancel branch and falls
-        // through to the normal selection path below. Multi-select, Ctrl/Cmd/Shift and
-        // multi-drag stay pure selection gestures and never clear the highlight here.
-        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0 && mode !== 'two') {
-          setHighlightDigit(0)
-          highlightCellRef.current = null
-          clearSelection({ keepMulti: true })
-          setFocused(true)
-          focusRoot()
-          if (pin) { setPinEditing(true); clearPinFeedback() }
-          showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
-          return
-        }
+        // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs; a click on the blank
+        // part of a cell is a NORMAL cell selection (2026-12-28 17:35–17:37 user: 双色 selected
+        // pair must show blue; 链 blank click should select the cell and keep the highlight,
+        // not cancel it). All three glyph tools now share ONE rule: blank cell click selects
+        // that cell (blue) and keeps the active 高亮 sticky; clicking a filled cell still
+        // switches/toggles 高亮; only candidate-glyph clicks do the tool action. (Old rule
+        // from PR #28 / 12-27 daytime cancelled 高亮 + cleared selection for 链/候选色; 双色
+        // was fixed in 续六 + 续十四, 链/候选色 were left inconsistent until now.)
         // Pure modifier selection must not let the auto-highlight effect switch 高亮:
         // record the post-click signature before the selection state commits.
         if (pureModifier) {
@@ -1027,7 +993,7 @@
           if (turningOff) {
             if (mode !== 'highlight') showFeedback('已取消高亮（再点该格可重新高亮）', true, Boolean(pin))
           } else if (mode !== 'highlight' && mode !== 'digit' && mode !== 'candidate') {
-            showFeedback('已高亮数字 ' + d + (mode === 'two' ? '（可点候选数字；点空不取消高亮）' : (glyphTool ? '（再点该格取消；点空白区也可取消）' : '（再点该格取消）')), true, Boolean(pin))
+            showFeedback('已高亮数字 ' + d + (glyphTool ? '（再点该格取消；可点候选数字，点空不取消高亮）' : '（再点该格取消）'), true, Boolean(pin))
           }
         }
         setFocused(true)
@@ -1035,23 +1001,15 @@
         if (pin) { setPinEditing(true); clearPinFeedback() }
         // 链 mode works on candidate glyphs (hit targets), not cell backgrounds; nudge the
         // user for plain clicks that did not switch/cancel a highlight.
-        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：请直接点候选数字（先点起点，再点终点）；不是点格子空白', false, Boolean(pin))
+        if (mode === 'link' && !clickedEntry && !native.shiftKey && !native.ctrlKey && !native.metaKey && !wasMulti) showFeedback('链：点候选数字连链（先点起点，再点终点）；点格子空白只是选中该格、不清高亮', false, Boolean(pin))
       }
 
-      // Board blank-area click (glyph tools): a click on the board surface that is not a
-      // cell or a candidate glyph cancels the active 高亮, so "point at empty space to go
-      // back" works even outside cells. Multi-select / cell clicks are ignored here.
+      // Board blank-area click (glyph tools): clicking the board margin (outside all cells /
+      // candidate glyphs) is a no-op for 链 / 双色 / 候选色 — it keeps the active 高亮 and the
+      // current selection (2026-12-28 17:35–17:37 user: blank clicks must not wipe 高亮; 双色
+      // already kept it since 续六/续十四, 链/候选色 now match).
       const handleBoardBlankClick = (event) => {
-        if (!(mode === 'link' || mode === 'two' || mode === 'candcolor')) return
-        // 双色: blank board margin keeps the 高亮 too (see selectCell blank branch).
-        if (mode === 'two') return
-        const t = event && event.target
-        if (typeof t.closest === 'function' && (t.closest('[data-cell]') || t.closest('[data-sb-candidate-hit]'))) return
-        if (highlightDigitRef.current === 0) return
-        setHighlightDigit(0)
-        highlightCellRef.current = null
-        clearSelection({ keepMulti: true })
-        showFeedback('已取消高亮（点已填格可再切回；点候选数字继续本工具）', true, Boolean(pin))
+        return
       }
 
       // ---- Phase 0 touch/stylus selection gestures (2026-12-26) -------------------
@@ -1872,7 +1830,6 @@
       // 撤销 ×N groups cleanly.
       const applyHistoryState = (next) => {
         skipAutoSingleRef.current = true
-        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         if (next.als && next.als.length) setAlsBuild(null)
@@ -1955,9 +1912,8 @@
         const next = pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), cur))
         if (next === cur) return
         setLinkFrom(null)
-        // 续十二 补: the 蓝底退场 rule now lives in syncSelectionAfterEditorChange (called from
-        // commitHistory / auto1 / history restore) so it covers explicit candidate deletions
-        // AND candidate marks lost as a side effect (自动1 fills, fill auto-clean, 全标, undo).
+        // 续十七: deleting candidates (explicit or as a side effect) no longer drops the
+        // selected cell from the selection (no unfocus; kept through commitHistory/auto1/undo).
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) {
@@ -2023,13 +1979,18 @@
         if (!(pin ? pinEditing : showToolbar)) return
         const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
         if (modeKey && !(isClassic && modeKey === 'border') && !(modeKey === 'als' && !isClassic && alsNotationCount === 0)) { changeMode(modeKey); kill(event); return }
-        if (key.toLowerCase() === 'b') { handleBiLocalColor(); kill(event); return }
-        if (key.toLowerCase() === 'n') { handleAutoSingleToggle(); kill(event); return }
-        if (key.toLowerCase() === 'z') { handleUndo(); kill(event); return }
+        // 续十七 (2026-12-28 晚 user): 「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」
+        // → Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做；XY 高亮从 X 让位到 Y（高亮页签内）。
+        const k = key.toLowerCase()
+        if (k === 'z') { handleUndo(); kill(event); return }
+        if (k === 'x') { handleBiLocalColor(); kill(event); return }
+        if (k === 'c') { handleAutoSingleToggle(); kill(event); return }
+        if (k === 'v') { handleMultiToggle(); kill(event); return }
+        if (k === 'b') { if (canReset) { handleReset(); kill(event) } return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
         if (mode === 'highlight') {
-          if (key.toLowerCase() === 'x') { handleHighlight('xy'); kill(event); return }
+          if (k === 'y') { handleHighlight('xy'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
           if (clearKey) { handleHighlight(0); kill(event); return }
           return
