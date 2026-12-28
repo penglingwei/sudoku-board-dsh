@@ -140,7 +140,7 @@ await build({
   logLevel: 'silent',
 })
 const devBundle = readFileSync(join(testOut, 'dev.js'), 'utf8')
-for (const need of ['data-dev-board', 'data-dev-tech', 'swordfish', 'y-wing', 'x-chain']) {
+for (const need of ['data-dev-board', 'data-dev-tech', 'data-dev-tech-kind', 'data-dev-result-matched', 'single-chain', 'swordfish', 'y-wing', 'x-chain']) {
   if (!devBundle.includes(need)) throw new Error('build self-check failed: test/dev.js missing ' + need)
 }
 // GitHub Pages 404 fallback: /test/<地址...> deep links → /test/?addresses=<地址...>

@@ -1,16 +1,17 @@
 /**
- * 数独 · 测试开发页（/test/）— 2026-12-27 晚（续五）
+ * 数独 · 测试开发页（/test/）— 2026-12-27 晚（续五）；2026-12-28 凌晨（续十二）简化聚合工具组
  *
- * 测试链路：地址（Nx36/Nx34/Nx25…，斜杠分隔）→ 载入盘面（全标候选）→ 候选多选 → 点技巧按钮
- * → 用 lib/techniques.mjs 的检测器按所选候选框校验（未选＝整盘）→ 命中即触发删数/填数
- * （应用 + 红线 ghost + 命中说明）→ 可撤销 / 重载 / 复制测试记录。
+ * 测试链路：地址（Nx36/Nx34/Nx25…，斜杠分隔）→ 载入盘面（全标候选）→ 候选多选 → 点工具按钮
+ * → 用 lib/logic-tools.mjs（聚合）+ lib/techniques.mjs 的检测器按所选候选框校验（未选＝整盘）→
+ * 命中即触发删数/填数（应用 + 红线 ghost + 命中说明 + 命中技巧）→ 可撤销 / 重载 / 复制测试记录。
  *
- * 工具模块默认就是「候选多选」：点候选框＝选中/取消（不选格）；多选后点三剑鱼 / XY-Wing / X链…
+ * 工具模块默认就是「候选多选」：点候选框＝选中/取消（不选格）；交互统一为选候选数。
+ * 续十二简化聚合：工具从 32 个按钮 → 9 组 18 个（覆盖全部 32 个已实现技巧），聚合按钮自动判断
+ * 实际命中的技巧（如 单数链 → X链 / 摩天楼；数对 → 显性数对 / 隐性数对），结果里写清命中哪个。
  * 本页只读内置题库 + 本地纯函数技巧引擎，不写主站保存状态、不触发任何网络请求。
  */
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
-import { TECHNIQUES, getTechnique } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
-import { detectTechnique } from '../../dsh/plugins/sudoku-board/lib/techniques.mjs'
+import { LOGIC_TOOL_GROUPS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { DEFAULT_TEST_CHAIN, parseTestAddressTokens, parseTestChainFromUrl } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
 
 const ALL_CELLS = []
@@ -45,66 +46,34 @@ const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) =>
 
 /* ------------------------------------------------------------------ techniques UI */
 
-const TECH_GROUPS = [
-  ['fish', '鱼（三剑鱼 / X翼 / 水母）'],
-  ['wings', '翼（XY-Wing / W-Wing / XYZ-Wing）'],
-  ['chains', '链（X链 / XY链）'],
-  ['single-digit', '单数结构（摩天楼 / 双线风筝 / 起重机）'],
-  ['subsets', '数组（数对 / 三数组 / 四数组）'],
-  ['intersections', '区块排除法'],
-  ['coloring', '染色'],
-  ['uniqueness', '唯一性（唯一矩形 / BUG+1）'],
-  ['finned-fish', '带鳍鱼'],
-  ['singles', '单数 / 余数'],
-]
-const TECH_LABELS = {
-  'swordfish': '三剑鱼',
-  'x-wing': 'X翼（二阶鱼）',
-  'jellyfish': '水母（四阶鱼）',
-  'finned-x-wing': '带鳍 X翼',
-  'finned-swordfish': '带鳍三剑鱼',
-  'finned-jellyfish': '带鳍水母',
-  'y-wing': 'XY-Wing',
-  'xyz-wing': 'XYZ-Wing',
-  'w-wing': 'W-Wing',
-  'x-chain': 'X链',
-  'xy-chain': 'XY链',
-  'skyscraper': '摩天楼',
-  'two-string-kite': '双线风筝',
-  'crane': '起重机',
-  'simple-coloring': '简单着色',
-  'unique-rectangle': '唯一矩形',
-  'unique-rectangle-1': '唯一矩形 1',
-  'unique-rectangle-2': '唯一矩形 2',
-  'bug-plus-one': 'BUG+1',
-  'locked-candidate': '区块排除法',
+/* ------------------------------------------------------------------ logic tool palette (aggregated, 续十二) */
+
+const ALL_TOOLS = []
+for (const group of LOGIC_TOOL_GROUPS) for (const tool of group.tools) ALL_TOOLS.push(Object.assign({ group: group.id, groupLabel: group.label }, tool))
+const TOOL_BY_ID = new Map(ALL_TOOLS.map((t) => [t.id, t]))
+const TOOL_COUNT = ALL_TOOLS.length
+const AGG_TOOL_COUNT = ALL_TOOLS.filter((t) => t.aggregate).length
+/** 32 implemented sudoku.coach techniques (detectors) are covered by the 18 aggregated tools. */
+const SUPPORTED_TECH_COUNT = 32
+
+/** 「单数链 → X链、摩天楼」/「三剑鱼」 — headline for a tool + its result. */
+const toolHeadline = (tool, res) => {
+  if (tool && tool.aggregate && res) {
+    const names = Array.isArray(res.matchedNames) ? res.matchedNames : []
+    if (names.length) return tool.label + ' → ' + names.join('、')
+  }
+  return tool ? tool.label : ''
 }
-const techLabel = (t) => TECH_LABELS[t.id] || t.zh
-const techButtons = (() => {
-  const supported = TECHNIQUES.filter((t) => t.supported !== false)
-  const byGroup = new Map()
-  for (const t of supported) {
-    if (!byGroup.has(t.group)) byGroup.set(t.group, [])
-    byGroup.get(t.group).push(t)
-  }
-  const groups = []
-  for (const [g, label] of TECH_GROUPS) {
-    if (byGroup.has(g)) { groups.push([g, label, byGroup.get(g)]); byGroup.delete(g) }
-  }
-  for (const [g, list] of byGroup) groups.push([g, g, list])
-  return groups
-})()
-const SUPPORTED_TECH_COUNT = techButtons.reduce((n, [, , list]) => n + list.length, 0)
 
 /* ------------------------------------------------------------------ page state */
 
 const PRESETS = [
   { id: 'Nx36', hint: '三剑鱼' },
   { id: 'Nx34', hint: 'XY-Wing' },
-  { id: 'Nx25', hint: 'X链' },
+  { id: 'Nx25', hint: '单数链' },
   { id: 'Nx49', hint: 'W-Wing' },
-  { id: 'Nx53', hint: '剑鱼/X翼' },
-  { id: 'Nx55', hint: 'X翼/X链' },
+  { id: 'Nx53', hint: '三剑鱼/X翼' },
+  { id: 'Nx55', hint: 'X翼/单数链' },
 ]
 
 const state = {
@@ -274,9 +243,32 @@ function clearSelection() {
   render()
 }
 
-function applyHit(ctx, res, techId, selKeys) {
-  const entry = getTechnique(techId)
-  const label = techLabel(entry)
+/** Per-technique "why" rows shown in the result panel (name + explanation). */
+function resultWhys(res) {
+  return ((res && res.techniqueMatches) || []).map((m) => ({
+    techniqueId: m.techniqueId,
+    name: (m.names || []).join(' / ') || m.zh || m.techniqueId,
+    explanation: m.explanation || '',
+  })).filter((w) => w.explanation)
+}
+
+/** Common result/log metadata for one tool + its combined result. */
+function resultMeta(tool, res) {
+  const single = (res.techniqueMatches || [])[0]
+  return {
+    toolId: tool.id,
+    label: tool.label,
+    group: tool.group,
+    aggregate: Boolean(tool.aggregate),
+    en: tool.aggregate ? '' : ((single && single.en) || ''),
+    matchedNames: (res.matchedNames || []).slice(),
+    matchedIds: (res.matchedIds || []).slice(),
+    headline: toolHeadline(tool, res),
+  }
+}
+
+function applyHit(ctx, res, tool, selKeys) {
+  const meta = resultMeta(tool, res)
   const histories = {
     values: cloneValues(ctx.values), candidates: cloneCands(ctx.candidates),
     ghosts: [...ctx.ghosts], pattern: [...ctx.pattern],
@@ -303,27 +295,26 @@ function applyHit(ctx, res, techId, selKeys) {
     }
     appliedPl.push({ cell: p.cell, digit: p.digit })
   }
+  // A cell that gets filled is no longer a candidate-elimination target: report only
+  // eliminations that survive on empty cells (ghosts on filled cells were removed above).
+  const placedCells = new Set(appliedPl.map((p) => p.cell))
+  const finalElims = appliedElims.filter((e) => !placedCells.has(e.cell))
   const pat = new Set(res.patternCells || [])
   for (const p of appliedPl) pat.add(p.cell)
   ctx.pattern = pat
   ctx.selection.clear()
   const wholeBoard = !selKeys.length
-  const explanations = (res.matches || []).map((m) => m.explanation).filter(Boolean)
-  const elimText = appliedElims.map((e) => e.cell + ':' + e.digit).join('、')
+  const elimText = finalElims.map((e) => e.cell + ':' + e.digit).join('、')
   const placeText = appliedPl.map((p) => p.cell + '=' + p.digit).join('、')
-  let text = (wholeBoard ? '整盘查找命中（未选候选框）' : '命中') + '：' + label
+  let text = (wholeBoard ? '整盘查找命中（未选候选框）' : '命中') + '：' + meta.headline
   if (elimText) text += '，删 ' + elimText
   if (placeText) text += '，填 ' + placeText
   text += '（已应用）。'
-  if (explanations.length) text += (explanations.length > 1 ? '共 ' + explanations.length + ' 处：' : '') + explanations.join('；')
-  const result = {
-    status: 'hit', techId, label, en: entry.en, text,
-    eliminations: appliedElims, placements: appliedPl, patternCells: [...pat],
-  }
-  const logEntry = {
-    addr: ctx.id, techId, label, en: entry.en, sel: selKeys.slice(), status: 'hit',
-    eliminations: appliedElims, placements: appliedPl, patternCells: [...pat], undo: false,
-  }
+  const result = Object.assign({ status: 'hit', text, eliminations: finalElims, placements: appliedPl, patternCells: [...pat], whys: resultWhys(res) }, meta)
+  const logEntry = Object.assign({
+    addr: ctx.id, sel: selKeys.slice(), status: 'hit',
+    eliminations: finalElims, placements: appliedPl, patternCells: [...pat], undo: false,
+  }, meta)
   ctx.history.push(Object.assign(histories, { logEntry }))
   state.log.push(logEntry)
   ctx.result = result
@@ -332,75 +323,62 @@ function applyHit(ctx, res, techId, selKeys) {
   render()
 }
 
-function runTechnique(techId) {
-  const entry = getTechnique(techId)
-  if (!entry) return
+function runTechnique(toolId) {
+  const tool = TOOL_BY_ID.get(toolId)
+  if (!tool) return
   const ctx = activeCtx()
-  const label = techLabel(entry)
   const selKeys = [...ctx.selection].sort(byCellDigit)
   const selCells = uniqCellsRowMajor(selKeys)
   let res
   try {
-    res = detectTechnique(
+    res = runLogicTool(
       { variant: 'classic', values: cloneValues(ctx.values), candidates: cloneCands(ctx.candidates) },
-      techId,
+      toolId,
       selCells.length ? { selection: selCells, includeInert: true } : { includeInert: false },
     )
   } catch (err) {
-    ctx.result = { status: 'error', techId, label, en: entry.en, text: '未能运行：' + String(err && err.message ? err.message : err), eliminations: [], placements: [] }
+    ctx.result = { status: 'error', toolId: tool.id, label: tool.label, aggregate: Boolean(tool.aggregate), en: '', matchedNames: [], matchedIds: [], headline: tool.label, text: '未能运行：' + String(err && err.message ? err.message : err), eliminations: [], placements: [], patternCells: [], whys: [] }
     render()
     return
   }
-  if (!res || res.supported === false) {
-    ctx.result = { status: 'error', techId, label, en: entry.en, text: '暂不可用：' + label + (res && res.reason ? '（' + res.reason + '）' : '（暂无检测器）'), eliminations: [], placements: [] }
+  if (!res || res.status === 'error') {
+    ctx.result = { status: 'error', toolId: tool.id, label: tool.label, aggregate: Boolean(tool.aggregate), en: '', matchedNames: [], matchedIds: [], headline: tool.label, text: '暂不可用：' + tool.label + (res && res.reason ? '（' + res.reason + '）' : '（暂无检测器）'), eliminations: [], placements: [], patternCells: [], whys: [] }
     render()
     return
   }
-  const elims = res.eliminations || []
-  const placements = res.placements || []
-  const explanations = (res.matches || []).map((m) => m.explanation).filter(Boolean)
-
-  if (res.matched && (elims.length || placements.length)) {
-    applyHit(ctx, res, techId, selKeys)
-    return
-  }
-  if (res.matched) {
-    // 成立但无可删/可填（inert）：不改盘面
+  const meta = resultMeta(tool, res)
+  const whys = resultWhys(res)
+  if (res.status === 'hit') { applyHit(ctx, res, tool, selKeys); return }
+  const logBase = Object.assign({ addr: ctx.id, sel: selKeys.slice(), eliminations: [], placements: [], undo: false }, meta)
+  if (res.status === 'inert') {
+    // 成立但无可删/可填（inert）：不改盘面；模式格高亮，结果写清命中的技巧
     ctx.pattern = new Set(res.patternCells || [])
-    ctx.result = {
-      status: 'inert', techId, label, en: entry.en,
-      text: '成立但无可删/可填：' + label + ' 在' + (selKeys.length ? '所选候选框' : '整盘') + '上成立，但没有可删的候选或可填的格（盘面不变）。' + (explanations.length ? explanations.join('；') : ''),
-      eliminations: [], placements: [], patternCells: res.patternCells || [],
-    }
-    state.log.push({ addr: ctx.id, techId, label, en: entry.en, sel: selKeys.slice(), status: 'inert', eliminations: [], placements: [], patternCells: res.patternCells || [], undo: false })
+    ctx.result = Object.assign({ status: 'inert', text: '成立但无可删/可填：' + meta.headline + ' 在' + (selKeys.length ? '所选候选框' : '整盘') + '上成立，但没有可删的候选或可填的格（盘面不变）。', eliminations: [], placements: [], patternCells: res.patternCells || [], whys }, meta)
+    state.log.push(Object.assign({}, logBase, { status: 'inert', patternCells: res.patternCells || [] }))
     render()
     return
   }
-  if (res.selectionMatched === false) {
+  if (res.status === 'elsewhere') {
     const fe = res.foundElsewhere || []
-    const listed = fe.slice(0, 2).map((m) => {
+    const listed = fe.slice(0, 3).map((m) => {
       const e = (m.eliminations || []).map((x) => x.cell + ':' + x.digit).join('、')
       const p = (m.placements || []).map((x) => x.cell + '=' + x.digit).join('、')
-      return m.patternCells.join('+') + (e ? '（删 ' + e + '）' : '') + (p ? '（填 ' + p + '）' : '')
+      const nm = tool.aggregate && (m.names || []).length ? m.names.join(' / ') + '：' : ''
+      return nm + (m.patternCells || []).join('+') + (e ? '（删 ' + e + '）' : '') + (p ? '（填 ' + p + '）' : '')
     }).join('；')
+    const feNames = []
+    for (const m of fe) for (const nm of (m.names || [])) if (!feNames.includes(nm)) feNames.push(nm)
+    const shown = tool.aggregate && feNames.length ? tool.label + '（' + feNames.join('、') + '）' : tool.label
     ctx.pattern = new Set(fe.length ? fe[0].patternCells : [])
-    ctx.result = {
-      status: 'elsewhere', techId, label, en: entry.en,
-      text: '未在所选：所选 ' + selKeys.length + ' 个候选框不构成「' + label + '」的模式；该技巧在别处存在' + (fe.length ? '（' + listed + (fe.length > 2 ? ' 等 ' + fe.length + ' 处' : '') + '）' : '') + '。未删数；清空选择后再点「' + label + '」＝整盘查找。',
-      eliminations: [], placements: [], patternCells: fe.length ? fe[0].patternCells : [],
-    }
-    state.log.push({ addr: ctx.id, techId, label, en: entry.en, sel: selKeys.slice(), status: 'elsewhere', eliminations: [], placements: [], patternCells: [], undo: false })
+    ctx.result = Object.assign({ status: 'elsewhere', text: '未在所选：所选 ' + selKeys.length + ' 个候选框不构成「' + shown + '」的模式；该技巧在别处存在' + (fe.length ? '（' + listed + (fe.length > 3 ? ' 等 ' + fe.length + ' 处' : '') + '）' : '') + '。未删数；清空选择后再点「' + tool.label + '」＝整盘查找。', eliminations: [], placements: [], patternCells: fe.length ? fe[0].patternCells : [], whys: [] }, meta)
+    state.log.push(Object.assign({}, logBase, { status: 'elsewhere', patternCells: [] }))
     render()
     return
   }
   // 未命中
   ctx.pattern = new Set()
-  ctx.result = {
-    status: 'miss', techId, label, en: entry.en,
-    text: '未命中：当前盘面' + (selKeys.length ? ' / 所选候选框' : '') + '上没有「' + label + '」的可删/可填项' + (res.reason ? '（' + res.reason + '）' : '') + '。未改盘面。',
-    eliminations: [], placements: [],
-  }
-  state.log.push({ addr: ctx.id, techId, label, en: entry.en, sel: selKeys.slice(), status: 'miss', eliminations: [], placements: [], patternCells: [], undo: false })
+  ctx.result = Object.assign({ status: 'miss', text: '未命中：当前盘面' + (selKeys.length ? ' / 所选候选框' : '') + '上没有「' + tool.label + '」的可删/可填项' + (res.reason ? '（' + res.reason + '）' : '') + '。未改盘面。', eliminations: [], placements: [], patternCells: [], whys: [] }, meta)
+  state.log.push(Object.assign({}, logBase, { status: 'miss', patternCells: [] }))
   render()
 }
 
@@ -421,7 +399,13 @@ function undoLast() {
     const p = (entry.placements || []).map((x) => x.cell + '=' + x.digit).join('、')
     if (e) bits.push('删 ' + e)
     if (p) bits.push('填 ' + p)
-    ctx.result = { status: 'undo', techId: entry.techId, label: entry.label, en: entry.en, text: '已撤销：' + entry.label + (bits.length ? '（' + bits.join('，') + '）' : '') + '。盘面与候选已恢复（记录保留并标「已撤销」）。', eliminations: [], placements: [] }
+    ctx.result = {
+      status: 'undo', toolId: entry.toolId || entry.techId, label: entry.label, aggregate: Boolean(entry.aggregate),
+      en: entry.en || '', matchedNames: entry.matchedNames || [], matchedIds: entry.matchedIds || [],
+      headline: entry.headline || entry.label,
+      text: '已撤销：' + (entry.headline || entry.label) + (bits.length ? '（' + bits.join('，') + '）' : '') + '。盘面与候选已恢复（记录保留并标「已撤销」）。',
+      eliminations: [], placements: [], whys: [],
+    }
   } else {
     ctx.result = null
   }
@@ -449,13 +433,15 @@ function buildReport() {
   lines.push('构建：' + state.version)
   lines.push('链路：' + state.chainIds.join(' / '))
   lines.push('')
-  if (!state.log.length) lines.push('（暂无记录：多选候选框 → 点技巧按钮）')
+  if (!state.log.length) lines.push('（暂无记录：多选候选框 → 点工具按钮）')
   state.log.forEach((e, i) => {
     const bits = []
     if ((e.eliminations || []).length) bits.push('删 ' + e.eliminations.map((x) => x.cell + ':' + x.digit).join('、'))
     if ((e.placements || []).length) bits.push('填 ' + e.placements.map((x) => x.cell + '=' + x.digit).join('、'))
     const sel = e.sel.length ? '选 ' + e.sel.length + ' 个候选框（' + e.sel.join(' ') + '）' : '未选候选框（整盘）'
-    lines.push('#' + (i + 1) + ' [' + e.addr + '] ' + e.label + '（' + e.en + '）← ' + sel + ' → ' + statusBadge(e.status) + (bits.length ? '：' + bits.join('，') : '') + (e.undone ? '（已撤销）' : ''))
+    const head = e.aggregate ? (e.headline || e.label) : e.label
+    const meta = e.aggregate ? '' : (e.en ? '（' + e.en + '）' : '')
+    lines.push('#' + (i + 1) + ' [' + e.addr + '] ' + head + meta + ' ← ' + sel + ' → ' + statusBadge(e.status) + (bits.length ? '：' + bits.join('，') : '') + (e.undone ? '（已撤销）' : ''))
   })
   return lines.join('\n')
 }
@@ -549,28 +535,49 @@ function renderSelection() {
 function renderResult() {
   const ctx = activeCtx()
   const r = ctx && ctx.result
-  if (!r) { el.result.hidden = true; el.result.innerHTML = ''; el.result.removeAttribute('data-dev-result-status'); el.result.removeAttribute('data-dev-result-tech'); return }
+  const attrs = ['data-dev-result-status', 'data-dev-result-tech', 'data-dev-result-matched', 'data-dev-result-headline', 'data-dev-result-kind']
+  if (!r) {
+    el.result.hidden = true
+    el.result.innerHTML = ''
+    for (const a of attrs) el.result.removeAttribute(a)
+    return
+  }
   el.result.hidden = false
   el.result.setAttribute('data-dev-result-status', r.status)
-  if (r.techId) el.result.setAttribute('data-dev-result-tech', r.techId); else el.result.removeAttribute('data-dev-result-tech')
+  if (r.toolId || r.techId) el.result.setAttribute('data-dev-result-tech', r.toolId || r.techId); else el.result.removeAttribute('data-dev-result-tech')
+  el.result.setAttribute('data-dev-result-kind', r.aggregate ? 'aggregate' : 'single')
+  el.result.setAttribute('data-dev-result-headline', r.headline || r.label || '')
+  el.result.setAttribute('data-dev-result-matched', (r.matchedIds || []).join(','))
+  const names = r.matchedNames || []
+  // Aggregate result: 单数链 + → + matched technique chips (X链 / 摩天楼). Single tools just show the label + EN.
+  const matchedChips = r.aggregate && names.length && (r.status === 'hit' || r.status === 'inert')
+    ? '<span class="result-arrow" aria-hidden="true">→</span>' + names.map((n) => '<span class="res-tech" data-dev-result-matched-tech="' + escapeHtml(n) + '">' + escapeHtml(n) + '</span>').join('')
+    : ''
   const chips = []
   for (const e of r.eliminations || []) chips.push('<span class="res-chip elim" data-dev-result-elim="' + e.cell + ':' + e.digit + '">删 ' + e.cell + ':' + e.digit + '</span>')
   for (const p of r.placements || []) chips.push('<span class="res-chip place" data-dev-result-place="' + p.cell + '=' + p.digit + '">填 ' + p.cell + '=' + p.digit + '</span>')
-  el.result.innerHTML = '<div class="result-head"><span class="result-badge">' + escapeHtml(statusBadge(r.status)) + '</span><span class="result-tech">' + escapeHtml(r.label || '') + '</span>' + (r.en ? '<span class="result-en">' + escapeHtml(r.en) + '</span>' : '') + '</div><div class="result-text" data-dev-result-text>' + escapeHtml(r.text || '') + '</div>' + (chips.length ? '<div class="result-chips">' + chips.join('') + '</div>' : '')
+  const whys = (r.whys || []).map((w) => '<div class="result-why" data-dev-result-why="' + escapeHtml(w.techniqueId) + '"><span class="why-name">' + escapeHtml(w.name) + '</span><span class="why-text">' + escapeHtml(w.explanation) + '</span></div>').join('')
+  el.result.innerHTML = '<div class="result-head"><span class="result-badge">' + escapeHtml(statusBadge(r.status)) + '</span>'
+    + '<span class="result-tech">' + escapeHtml(r.label || '') + '</span>' + matchedChips
+    + (r.en ? '<span class="result-en">' + escapeHtml(r.en) + '</span>' : '') + '</div>'
+    + '<div class="result-text" data-dev-result-text>' + escapeHtml(r.text || '') + '</div>'
+    + (chips.length ? '<div class="result-chips">' + chips.join('') + '</div>' : '')
+    + (whys ? '<div class="result-whys" data-dev-result-whys><div class="result-whys-head">命中说明<span class="why-count">' + String((r.whys || []).length) + ' 条</span></div>' + whys + '</div>' : '')
 }
 
 function renderLog() {
   const entries = state.log
   el.logCount.textContent = entries.length + ' 步'
   if (!entries.length) {
-    el.log.innerHTML = '<li class="log-empty" data-dev-log-empty>还没有记录：多选候选框 → 点技巧按钮（命中即删数/填数；未选候选框＝整盘查找）。</li>'
+    el.log.innerHTML = '<li class="log-empty" data-dev-log-empty>还没有记录：多选候选框 → 点工具按钮（命中即删数/填数；未选候选框＝整盘查找）。</li>'
   } else {
     el.log.innerHTML = entries.map((e, i) => {
       const bits = []
       if ((e.eliminations || []).length) bits.push('<span class="log-elim">删 ' + escapeHtml(e.eliminations.map((x) => x.cell + ':' + x.digit).join('、')) + '</span>')
       if ((e.placements || []).length) bits.push('<span class="log-place">填 ' + escapeHtml(e.placements.map((x) => x.cell + '=' + x.digit).join('、')) + '</span>')
       const sel = e.sel.length ? '选 ' + e.sel.length + ' 个候选框' : '整盘'
-      return '<li class="log-entry' + (e.undone ? ' is-undone' : '') + '" data-dev-log-entry data-dev-log-status="' + e.status + '" data-dev-log-addr="' + escapeHtml(e.addr) + '" data-dev-log-tech="' + escapeHtml(e.techId) + '"><span class="log-n">#' + (i + 1) + '</span><span class="log-addr">' + escapeHtml(e.addr) + '</span><span class="log-tech">' + escapeHtml(e.label) + '</span><span class="log-res">' + escapeHtml(statusBadge(e.status)) + '</span>' + bits.join(' ') + '<span class="log-sel">' + escapeHtml(sel) + '</span>' + (e.undone ? '<span class="log-undone-tag">已撤销</span>' : '') + '</li>'
+      const tech = e.aggregate ? (e.headline || e.label) : e.label
+      return '<li class="log-entry' + (e.undone ? ' is-undone' : '') + '" data-dev-log-entry data-dev-log-status="' + e.status + '" data-dev-log-addr="' + escapeHtml(e.addr) + '" data-dev-log-tech="' + escapeHtml(e.toolId || e.techId) + '" data-dev-log-label="' + escapeHtml(e.label) + '" data-dev-log-matched="' + escapeHtml((e.matchedIds || []).join(',')) + '" data-dev-log-kind="' + (e.aggregate ? 'aggregate' : 'single') + '"><span class="log-n">#' + (i + 1) + '</span><span class="log-addr">' + escapeHtml(e.addr) + '</span><span class="log-tech">' + escapeHtml(tech) + '</span><span class="log-res">' + escapeHtml(statusBadge(e.status)) + '</span>' + bits.join(' ') + '<span class="log-sel">' + escapeHtml(sel) + '</span>' + (e.undone ? '<span class="log-undone-tag">已撤销</span>' : '') + '</li>'
     }).join('')
   }
   el.reportBox.hidden = !state.showReport
@@ -594,10 +601,17 @@ function render() {
 /* ------------------------------------------------------------------ init */
 
 function initTechGroups() {
-  el.techGroups.innerHTML = techButtons.map(([, label, list]) => '<section class="tech-group" data-dev-tech-group><h3 class="tech-group-title">' + escapeHtml(label) + '</h3><div class="tech-btns">' + list.map((t) => {
-    const primary = ['swordfish', 'y-wing', 'x-chain', 'x-wing', 'jellyfish', 'skyscraper', 'w-wing'].includes(t.id)
-    return '<button type="button" class="tech-btn' + (primary ? ' is-primary' : '') + '" data-dev-tech="' + escapeHtml(t.id) + '" data-dev-tech-zh="' + escapeHtml(t.zh) + '" title="' + escapeHtml(t.en + ' · ' + t.zh + (t.summary ? ' — ' + t.summary : '')) + '">' + escapeHtml(techLabel(t)) + '</button>'
-  }).join('') + '</div></section>').join('')
+  el.techGroups.innerHTML = LOGIC_TOOL_GROUPS.map((group) => {
+    const btns = group.tools.map((tool) => {
+      const agg = Boolean(tool.aggregate)
+      const tip = (tool.hint || tool.label) + (agg ? '（聚合工具：自动判断实际命中的技巧，结果会写清）' : '') + '；多选候选框后点击＝按所选校验，未选＝整盘查找。'
+      return '<button type="button" class="tech-btn' + (agg ? ' is-agg' : '') + '" data-dev-tech="' + escapeHtml(tool.id) + '" data-dev-tech-label="' + escapeHtml(tool.label) + '" data-dev-tech-group="' + escapeHtml(group.id) + '" data-dev-tech-kind="' + (agg ? 'aggregate' : 'single') + '" data-dev-tech-techniques="' + escapeHtml(tool.techniques.join(',')) + '" title="' + escapeHtml(tip) + '">'
+        + '<span class="tech-btn-label">' + escapeHtml(tool.label) + (agg ? '<span class="tech-agg-tag" aria-hidden="true">聚合</span>' : '') + '</span>'
+        + (tool.sub ? '<span class="tech-btn-sub">' + escapeHtml(tool.sub) + '</span>' : '')
+        + '</button>'
+    }).join('')
+    return '<section class="tech-group" data-dev-tech-group="' + escapeHtml(group.id) + '"><div class="tech-group-head"><h3 class="tech-group-title">' + escapeHtml(group.label) + '</h3>' + (group.hint ? '<span class="tech-group-hint">' + escapeHtml(group.hint) + '</span>' : '') + '</div><div class="tech-btns">' + btns + '</div></section>'
+  }).join('')
 }
 
 function init() {
@@ -605,7 +619,11 @@ function init() {
   state.version = (metaVersion && metaVersion.getAttribute('content')) || 'dev'
   if (el.version) el.version.textContent = state.version
   const footerCount = $('[data-dev-tech-count]')
-  if (footerCount) footerCount.textContent = String(SUPPORTED_TECH_COUNT)
+  if (footerCount) footerCount.textContent = String(TOOL_COUNT)
+  const footerAgg = $('[data-dev-agg-count]')
+  if (footerAgg) footerAgg.textContent = String(AGG_TOOL_COUNT)
+  const footerCovered = $('[data-dev-covered-count]')
+  if (footerCovered) footerCovered.textContent = String(SUPPORTED_TECH_COUNT)
 
   initTechGroups()
   el.board.addEventListener('click', (ev) => {

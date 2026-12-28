@@ -1,0 +1,405 @@
+// 简化聚合逻辑工具（lib/logic-tools.mjs）单测：2026-12-28 凌晨（续十二）。
+// 覆盖：9 组 18 个工具的调色板结构/覆盖全部 32 个已实现技巧；聚合语义（单数链 / 数对 / 带鳍鱼 /
+// 唯一矩形）；selection-authoritative（未在所选 / 整盘）；inert（成立但无可删/可填）；实际盘面校验。
+import assert from 'node:assert/strict'
+import { BUILTIN_PUZZLES } from '../src/puzzles.js'
+import { TECHNIQUES } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
+import {
+  LOGIC_TOOL_GROUPS, allLogicTools, getLogicTool, logicToolTechniqueIds, logicToolHeadline, TECH_SHORT, runLogicTool,
+} from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
+
+const ALL_CELLS = []
+for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) ALL_CELLS.push('r' + r + 'c' + c)
+const PEERS = (() => {
+  const out = {}
+  for (const cell of ALL_CELLS) {
+    const r = +cell[1], c = +cell[3]
+    const set = new Set()
+    for (let i = 1; i <= 9; i += 1) { set.add('r' + r + 'c' + i); set.add('r' + i + 'c' + c) }
+    const br = Math.floor((r - 1) / 3) * 3 + 1, bc = Math.floor((c - 1) / 3) * 3 + 1
+    for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) set.add('r' + (br + i) + 'c' + (bc + j))
+    set.delete(cell)
+    out[cell] = [...set]
+  }
+  return out
+})()
+const PUZZLE = new Map(BUILTIN_PUZZLES.map((p) => [p.id, p]))
+/** Full legal candidate marks from the givens (what /test/ loads). */
+function fullState(id) {
+  const puzzle = PUZZLE.get(id)
+  assert.ok(puzzle, 'unknown built-in puzzle ' + id)
+  const values = Object.assign({}, puzzle.givens)
+  const candidates = {}
+  for (const cell of ALL_CELLS) {
+    if (values[cell]) continue
+    const used = new Set()
+    for (const q of PEERS[cell]) if (values[q]) used.add(values[q])
+    candidates[cell] = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !used.has(d))
+  }
+  return { variant: 'classic', values, candidates }
+}
+const keysOf = (elims) => elims.map((e) => e.cell + ':' + e.digit)
+const placesOf = (places) => places.map((p) => p.cell + '=' + p.digit)
+const sortedKeys = (elims) => keysOf(elims).slice().sort()
+const setEq = (a, b) => JSON.stringify(a.slice().sort()) === JSON.stringify(b.slice().sort())
+
+/* ---------------------------------------------------------------- palette structure */
+
+assert.equal(LOGIC_TOOL_GROUPS.length, 9, '9 groups')
+assert.deepEqual(LOGIC_TOOL_GROUPS.map((g) => g.id), ['singles', 'subsets', 'intersections', 'fish', 'finned-fish', 'wings', 'chains', 'coloring', 'uniqueness'])
+assert.deepEqual(LOGIC_TOOL_GROUPS.map((g) => g.label), ['单数', '数对', '区块', '鱼', '带鳍鱼', '翼', '链', '染色', '唯一性'])
+const tools = allLogicTools()
+assert.equal(tools.length, 18, '18 tools')
+assert.equal(new Set(tools.map((t) => t.id)).size, 18, 'tool ids unique')
+assert.equal(tools.filter((t) => t.aggregate).length, 6, '6 aggregate tools')
+assert.equal(tools.filter((t) => !t.aggregate).length, 12, '12 single-technique tools')
+for (const tool of tools) {
+  assert.ok(tool.label && tool.sub && tool.hint, tool.id + ' has label/sub/hint')
+  assert.ok(Array.isArray(tool.techniques) && tool.techniques.length >= 1, tool.id + ' lists techniques')
+  if (tool.aggregate) assert.ok(tool.techniques.length > 1 || tool.id === 'unique-rectangle', tool.id + ' aggregate merges >1 detector')
+  for (const techId of tool.techniques) {
+    const entry = TECHNIQUES.find((t) => t.id === techId)
+    assert.ok(entry, tool.id + ' -> unknown technique ' + techId)
+    assert.notEqual(entry.supported, false, tool.id + ' -> unsupported technique ' + techId)
+  }
+  assert.ok(getLogicTool(tool.id) === tool || getLogicTool(tool.id).techniques.join() === tool.techniques.join(), 'getLogicTool resolves ' + tool.id)
+}
+assert.equal(getLogicTool('nope'), undefined)
+
+// User's simplification requirements (2026-12-28 01:41-01:45):
+// - 起重机/摩天楼/双线风筝 are single-digit chains → ONE 单数链 button (X链 merged in as well).
+assert.deepEqual(getLogicTool('single-chain').techniques, ['x-chain', 'skyscraper', 'two-string-kite', 'crane'])
+assert.equal(getLogicTool('single-chain').label, '单数链')
+assert.equal(getLogicTool('single-chain').aggregate, true)
+// - 数对: no 显性/隐性 button names — 数对 / 三数对 / 四数对, the tool decides hidden vs naked.
+assert.deepEqual(getLogicTool('pair').techniques, ['naked-pair', 'hidden-pair'])
+assert.deepEqual(getLogicTool('triple').techniques, ['naked-triple', 'hidden-triple'])
+assert.deepEqual(getLogicTool('quad').techniques, ['naked-quad', 'hidden-quad'])
+for (const id of ['pair', 'triple', 'quad']) {
+  assert.ok(!/显性|隐性/.test(getLogicTool(id).label), id + ' label must not say 显性/隐性')
+}
+// - 带鳍鱼 / 唯一矩形 aggregated.
+assert.deepEqual(getLogicTool('finned').techniques, ['finned-x-wing', 'finned-swordfish', 'finned-jellyfish'])
+assert.deepEqual(getLogicTool('unique-rectangle').techniques, ['unique-rectangle'])
+
+// Coverage: the 18 tools cover ALL 32 implemented sudoku.coach techniques.
+// 26 explicit technique ids + 6 derived-aliases:
+//   hidden-single covers hidden-single-box / hidden-single-line / last-digit;
+//   hidden-pair+hidden-triple+hidden-quad cover hidden-groups;
+//   generic unique-rectangle covers unique-rectangle-1 / unique-rectangle-2.
+const explicit = logicToolTechniqueIds()
+assert.equal(explicit.length, 26, '26 explicit detector ids')
+const derived = {
+  'hidden-single': ['hidden-single-box', 'hidden-single-line', 'last-digit'],
+  'hidden-pair': ['hidden-groups'],
+  'unique-rectangle': ['unique-rectangle-1', 'unique-rectangle-2'],
+}
+const covered = new Set(explicit)
+for (const [base, extra] of Object.entries(derived)) {
+  if (covered.has(base)) for (const id of extra) covered.add(id)
+}
+const supportedIds = TECHNIQUES.filter((t) => t.supported !== false).map((t) => t.id)
+assert.equal(supportedIds.length, 32, '32 supported catalog techniques')
+assert.deepEqual([...covered].sort(), supportedIds.slice().sort(), '18 tools cover all 32 supported techniques')
+for (const id of explicit) assert.ok(supportedIds.includes(id), 'explicit id is a supported technique: ' + id)
+
+/* ---------------------------------------------------------------- 三剑鱼 / selection-authoritative */
+
+{
+  const st = fullState('Nx36')
+  const sel = ['r1c1', 'r1c2', 'r1c5', 'r2c2', 'r2c5', 'r9c1', 'r9c2']
+  const r = runLogicTool(st, 'swordfish', { selection: sel })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.aggregate, false)
+  assert.equal(r.toolId, 'swordfish')
+  assert.deepEqual(r.matchedIds, ['swordfish'])
+  assert.deepEqual(r.matchedNames, ['三剑鱼'])
+  assert.equal(r.headline, undefined) // headline comes from logicToolHeadline()
+  assert.equal(logicToolHeadline(r), '三剑鱼')
+  assert.deepEqual(keysOf(r.eliminations), ['r9c4:4'])
+  assert.deepEqual(placesOf(r.placements), [])
+  assert.deepEqual(r.patternCells, sel)
+  assert.equal(r.techniqueMatches.length, 1)
+  assert.equal(r.techniqueMatches[0].techniqueId, 'swordfish')
+  assert.equal(r.techniqueMatches[0].names[0], '三剑鱼')
+  assert.ok(/剑鱼/.test(r.techniqueMatches[0].explanation))
+  assert.equal(r.inert, false)
+  assert.equal(r.wholeBoard, false)
+}
+{
+  // Wrong selection → 未在所选 (selection authoritatively rejects the elsewhere pattern).
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'swordfish', { selection: ['r5c5'] })
+  assert.equal(r.status, 'elsewhere')
+  assert.equal(r.matched, false)
+  assert.deepEqual(r.eliminations, [])
+  assert.deepEqual(r.matchedIds, [])
+  assert.equal(r.foundElsewhere.length, 1)
+  assert.equal(r.foundElsewhere[0].techniqueId, 'swordfish')
+  assert.deepEqual(r.foundElsewhere[0].eliminations, [{ cell: 'r9c4', digit: 4 }])
+  assert.deepEqual(r.foundElsewhere[0].patternCells, ['r1c1', 'r1c2', 'r1c5', 'r2c2', 'r2c5', 'r9c1', 'r9c2'])
+  assert.equal(logicToolHeadline(r), '三剑鱼')
+}
+{
+  // No selection → whole-board lookup.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'swordfish', {})
+  assert.equal(r.status, 'hit')
+  assert.equal(r.wholeBoard, true)
+  assert.deepEqual(keysOf(r.eliminations), ['r9c4:4'])
+}
+
+/* ---------------------------------------------------------------- 单数链: X链/摩天楼/双线风筝/起重机 one button */
+
+{
+  // Nx25 preset (X链 / 摩天楼): selected 4 candidates of digit 9 → both detectors hit, union = 2 elims.
+  const st = fullState('Nx25')
+  const sel = ['r3c1', 'r3c2', 'r6c2', 'r6c3']
+  const r = runLogicTool(st, 'single-chain', { selection: sel })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.aggregate, true)
+  assert.deepEqual(r.matchedIds, ['x-chain', 'skyscraper'])
+  assert.deepEqual(r.matchedNames, ['X链', '摩天楼'])
+  assert.equal(logicToolHeadline(r), '单数链 → X链、摩天楼')
+  assert.deepEqual(keysOf(r.eliminations), ['r1c3:9', 'r4c1:9'], 'union dedupes the shared eliminations')
+  assert.deepEqual(r.patternCells, ['r3c1', 'r3c2', 'r6c2', 'r6c3'])
+  assert.equal(r.techniqueMatches.length, 2)
+  assert.ok(r.explanation.includes('X链') || r.explanation.includes('三链'))
+  assert.ok(r.explanation.includes('摩天楼'))
+}
+{
+  // Nx34 whole-board: all four single-digit chain techniques hit; union = X链's 5 elims (others are subsets).
+  const st = fullState('Nx34')
+  const r = runLogicTool(st, 'single-chain', {})
+  assert.equal(r.status, 'hit')
+  assert.equal(r.wholeBoard, true)
+  assert.deepEqual(r.matchedIds, ['x-chain', 'skyscraper', 'two-string-kite', 'crane'])
+  assert.deepEqual(r.matchedNames, ['X链', '摩天楼', '双线风筝', '起重机'])
+  assert.equal(logicToolHeadline(r), '单数链 → X链、摩天楼、双线风筝、起重机')
+  assert.deepEqual(sortedKeys(r.eliminations), ['r4c6:4', 'r5c2:5', 'r5c6:4', 'r6c6:4', 'r8c2:3'])
+}
+{
+  // Nx36 whole-board: X链 + 起重机 hit; union = r3c7:2, r4c1:2.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'single-chain', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['x-chain', 'crane'])
+  assert.deepEqual(r.matchedNames, ['X链', '起重机'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r3c7:2', 'r4c1:2'])
+  assert.equal(logicToolHeadline(r), '单数链 → X链、起重机')
+}
+
+/* ---------------------------------------------------------------- 数对 / 三数对 / 四数对: hidden+naked auto */
+
+{
+  // Nx34 whole-board: BOTH naked pair and hidden pair exist → both hit, names listed, elims unioned.
+  const st = fullState('Nx34')
+  const r = runLogicTool(st, 'pair', {})
+  assert.equal(r.status, 'hit')
+  assert.equal(r.aggregate, true)
+  assert.deepEqual(r.matchedIds, ['naked-pair', 'hidden-pair'])
+  assert.deepEqual(r.matchedNames, ['显性数对', '隐性数对'])
+  assert.equal(logicToolHeadline(r), '数对 → 显性数对、隐性数对')
+  const expected = ['r2c2:9', 'r2c7:1', 'r2c7:9', 'r2c9:1', 'r2c9:9', 'r1c2:6', 'r1c2:8', 'r1c2:9', 'r3c2:6', 'r3c2:8', 'r3c2:9']
+  assert.deepEqual(keysOf(r.eliminations), expected, 'naked pair elims first, then hidden pair elims (deduped, order preserved)')
+  assert.deepEqual(r.patternCells, ['r2c1', 'r2c5', 'r1c2', 'r3c2'])
+  assert.equal(r.techniqueMatches.length, 2)
+}
+{
+  // Nx36 whole-board: only hidden pair exists → the tool automatically reports/uses 隐性数对.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'pair', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['hidden-pair'])
+  assert.deepEqual(r.matchedNames, ['隐性数对'])
+  assert.equal(logicToolHeadline(r), '数对 → 隐性数对')
+  assert.ok(sortedKeys(r.eliminations).includes('r3c8:7'))
+  assert.ok(sortedKeys(r.eliminations).includes('r9c8:6'))
+}
+{
+  // 三数对: Nx36 has both naked triple and hidden triple.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'triple', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['naked-triple', 'hidden-triple'])
+  assert.deepEqual(r.matchedNames, ['显性三数组', '隐性三数组'])
+  assert.equal(logicToolHeadline(r), '三数对 → 显性三数组、隐性三数组')
+  assert.ok(sortedKeys(r.eliminations).includes('r5c7:7'))
+  assert.ok(sortedKeys(r.eliminations).includes('r2c6:3'))
+}
+{
+  // 四数对: Nx36 has both naked quad and hidden quad.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'quad', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['naked-quad', 'hidden-quad'])
+  assert.deepEqual(r.matchedNames, ['显性四数组', '隐性四数组'])
+  assert.equal(logicToolHeadline(r), '四数对 → 显性四数组、隐性四数组')
+  assert.ok(sortedKeys(r.eliminations).includes('r4c2:7'))
+  assert.ok(sortedKeys(r.eliminations).includes('r2c7:2'))
+}
+
+/* ---------------------------------------------------------------- 带鳍鱼 / 唯一矩形 aggregation */
+
+{
+  // 带鳍鱼: Nx36 whole-board → finned X-Wing + finned Swordfish; union = r6c5:1, r4c1:2.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'finned', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['finned-x-wing', 'finned-swordfish'])
+  assert.deepEqual(r.matchedNames, ['带鳍 X翼', '带鳍三剑鱼'])
+  assert.equal(logicToolHeadline(r), '带鳍鱼 → 带鳍 X翼、带鳍三剑鱼')
+  assert.deepEqual(sortedKeys(r.eliminations), ['r4c1:2', 'r6c5:1'])
+}
+{
+  // 带鳍鱼: Nx25 whole-board → all three finned detectors hit; union = 5 elims.
+  const st = fullState('Nx25')
+  const r = runLogicTool(st, 'finned', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['finned-x-wing', 'finned-swordfish', 'finned-jellyfish'])
+  assert.deepEqual(r.matchedNames, ['带鳍 X翼', '带鳍三剑鱼', '带鳍水母'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c2:9', 'r1c3:9', 'r4c1:9', 'r4c2:9', 'r7c2:4'])
+}
+{
+  // 唯一矩形: generic detector covers type 1 and type 2; the tool lists which type hit.
+  const ur1 = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2], r1c4: [1, 2], r3c1: [1, 2], r3c4: [1, 2, 3] } }
+  const r1 = runLogicTool(ur1, 'unique-rectangle', { autoCandidates: 'none' })
+  assert.equal(r1.status, 'hit')
+  assert.deepEqual(r1.matchedIds, ['unique-rectangle'])
+  assert.deepEqual(r1.matchedNames, ['唯一矩形 1'])
+  assert.equal(logicToolHeadline(r1), '唯一矩形 → 唯一矩形 1')
+  assert.deepEqual(keysOf(r1.eliminations), ['r3c4:1', 'r3c4:2'])
+  const ur2 = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2, 3], r1c4: [1, 2, 3], r3c1: [1, 2], r3c4: [1, 2], r1c7: [3] } }
+  const r2 = runLogicTool(ur2, 'unique-rectangle', { autoCandidates: 'none' })
+  assert.equal(r2.status, 'hit')
+  assert.deepEqual(r2.matchedNames, ['唯一矩形 2'])
+  assert.equal(logicToolHeadline(r2), '唯一矩形 → 唯一矩形 2')
+  assert.deepEqual(keysOf(r2.eliminations), ['r1c7:3'])
+}
+
+/* ---------------------------------------------------------------- single-tech tools: 排除法 / 唯一余数 / 区块 / 染色 / 链 / 翼 */
+
+{
+  // 排除法 (hidden-single): Nx25 initial board has 9 hidden singles → placements only.
+  const st = fullState('Nx25')
+  const r = runLogicTool(st, 'hidden-single', {})
+  assert.equal(r.status, 'hit')
+  assert.equal(r.aggregate, false)
+  assert.deepEqual(r.matchedNames, ['排除法'])
+  assert.equal(r.eliminations.length, 0)
+  assert.equal(r.placements.length, 9)
+  assert.ok(placesOf(r.placements).includes('r1c7=8'))
+  assert.ok(placesOf(r.placements).includes('r2c8=4'))
+  assert.ok(/排除法/.test(r.techniqueMatches[0].explanation))
+  assert.equal(r.techniqueMatches[0].en, 'Hidden Single')
+}
+{
+  // 唯一余数 (naked-single): Nx25 → fill r3c4=6.
+  const st = fullState('Nx25')
+  const r = runLogicTool(st, 'naked-single', {})
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['唯一余数'])
+  assert.deepEqual(placesOf(r.placements), ['r3c4=6'])
+  assert.equal(r.eliminations.length, 0)
+}
+{
+  // Nx34 XY-Wing selection → 删 r3c2:8, r3c3:8 (single-tech tool speaks with its own label).
+  const st = fullState('Nx34')
+  const r = runLogicTool(st, 'y-wing', { selection: ['r2c5', 'r2c2', 'r3c4'] })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedIds, ['y-wing'])
+  assert.deepEqual(r.matchedNames, ['XY-Wing'])
+  assert.equal(logicToolHeadline(r), 'XY-Wing')
+  assert.deepEqual(keysOf(r.eliminations), ['r3c2:8', 'r3c3:8'])
+  assert.equal(r.techniqueMatches[0].en, 'Y-Wing')
+}
+{
+  // Nx49 W-Wing selection → 4 eliminations.
+  const st = fullState('Nx49')
+  const r = runLogicTool(st, 'w-wing', { selection: ['r1c2', 'r9c1', 'r6c1', 'r6c2'] })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['W-Wing'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c1:4', 'r3c1:4', 'r7c2:4', 'r9c2:4'])
+}
+{
+  // 区块排除法 / 简单着色 / XY链 still reachable as direct tools.
+  const st = fullState('Nx25')
+  const locked = runLogicTool(st, 'locked-candidate', {})
+  assert.equal(locked.status, 'hit')
+  assert.deepEqual(locked.matchedNames, ['区块排除法'])
+  assert.equal(locked.eliminations.length, 11)
+  const coloring = runLogicTool(st, 'simple-coloring', {})
+  assert.equal(coloring.status, 'hit')
+  assert.deepEqual(coloring.matchedNames, ['简单着色'])
+  assert.deepEqual(sortedKeys(coloring.eliminations), ['r4c1:9', 'r4c2:9', 'r5c5:8', 'r6c4:8'])
+  const xy = runLogicTool(st, 'xy-chain', {})
+  assert.equal(xy.status, 'hit')
+  assert.deepEqual(xy.matchedNames, ['XY链'])
+  assert.equal(xy.eliminations.length, 8)
+  const xwing = runLogicTool(fullState('Nx55'), 'x-wing', {})
+  assert.equal(xwing.status, 'hit')
+  assert.deepEqual(xwing.matchedNames, ['X翼（二阶鱼）'])
+}
+
+/* ---------------------------------------------------------------- inert (成立但无可删/可填) & elsewhere for aggregates */
+
+{
+  // Synthetic closed naked pair: r1c1/r1c2 = [1,2], every other candidate in the row/box excludes 1,2
+  // → the pair holds but there is NOTHING to eliminate (inert). includeInert surfaces it.
+  const st = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2], r1c2: [1, 2], r1c3: [3, 4, 5, 6, 7, 8, 9] } }
+  const r = runLogicTool(st, 'pair', { includeInert: true, autoCandidates: 'none' })
+  assert.equal(r.status, 'inert')
+  assert.equal(r.matched, true)
+  assert.equal(r.inert, true)
+  assert.deepEqual(r.eliminations, [])
+  assert.deepEqual(r.placements, [])
+  // Both naked pair and hidden pair are closed here (digits 1,2 appear only in r1c1/r1c2 too).
+  assert.deepEqual(r.matchedIds, ['naked-pair', 'hidden-pair'])
+  assert.deepEqual(r.matchedNames, ['显性数对', '隐性数对'])
+  assert.equal(logicToolHeadline(r), '数对 → 显性数对、隐性数对')
+  assert.ok(r.patternCells.includes('r1c1') && r.patternCells.includes('r1c2'))
+  assert.equal(r.wholeBoard, true)
+  // Without includeInert and no selection, an inert-only pattern is not reported (same as detectTechnique).
+  const hidden = runLogicTool(st, 'pair', { autoCandidates: 'none' })
+  assert.equal(hidden.status, 'miss')
+  assert.equal(hidden.matched, false)
+}
+{
+  // Same closed pair, but the selection is elsewhere → 未在所选 (matched=false, found elsewhere).
+  const st = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2], r1c2: [1, 2], r1c3: [3, 4, 5, 6, 7, 8, 9], r5c5: [3, 4, 5, 6, 7, 8, 9] } }
+  const r = runLogicTool(st, 'pair', { selection: ['r5c5'], includeInert: true, autoCandidates: 'none' })
+  assert.equal(r.status, 'elsewhere')
+  assert.equal(r.matched, false)
+  assert.deepEqual(r.eliminations, [])
+  assert.ok(r.foundElsewhere.length >= 1, 'foundElsewhere lists the elsewhere pattern')
+  assert.ok(r.foundElsewhere.every((f) => f.techniqueId === 'naked-pair' || f.techniqueId === 'hidden-pair'))
+  assert.ok(r.foundElsewhere.some((f) => f.techniqueId === 'naked-pair' && f.patternCells.includes('r1c1') && f.patternCells.includes('r1c2')))
+  assert.equal(logicToolHeadline(r), '数对')
+}
+
+/* ---------------------------------------------------------------- misc: unknown tool / empty result / TECH_SHORT sanity */
+
+{
+  const bad = runLogicTool(fullState('Nx36'), 'not-a-tool', {})
+  assert.equal(bad.ok, false)
+  assert.equal(bad.status, 'error')
+  assert.equal(bad.matched, false)
+  assert.deepEqual(bad.eliminations, [])
+  assert.deepEqual(bad.matchedNames, [])
+}
+{
+  // A tool with no matching pattern on the board → miss; no crash, empty arrays.
+  const st = fullState('Nx36')
+  const r = runLogicTool(st, 'bug-plus-one', {})
+  assert.equal(r.status, 'miss')
+  assert.equal(r.matched, false)
+  assert.deepEqual(r.eliminations, [])
+  assert.deepEqual(r.placements, [])
+  assert.deepEqual(r.matchedNames, ['BUG+1'])
+  assert.equal(logicToolHeadline(r), 'BUG+1')
+}
+for (const name of ['X链', '摩天楼', '双线风筝', '起重机', '显性数对', '隐性数对', '带鳍三剑鱼']) {
+  assert.ok(Object.values(TECH_SHORT).includes(name), 'TECH_SHORT has ' + name)
+}
+
+console.log('web logic-tools: 9 groups / 18 aggregated tools / 32 techniques covered / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere OK')

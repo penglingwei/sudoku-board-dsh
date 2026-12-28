@@ -6537,6 +6537,7 @@ window.__ModuleLoader__.load({
         while (kept.length > HISTORY_MAX + 1) kept.shift()
         h.entries = kept
         h.current = kept.length - 1
+        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         setHistoryVersion((v) => v + 1)
@@ -6608,6 +6609,7 @@ window.__ModuleLoader__.load({
         if (canMerge) {
           cur.state = historyStateOf(plan.editor)
           cur.label = autoSingleMergedLabel(curLabel, plan.filled)
+          syncSelectionAfterEditorChange(plan.editor, editorRef.current)
           editorRef.current = plan.editor
           setEditor(plan.editor)
           setHistoryVersion((value) => value + 1)
@@ -6881,6 +6883,30 @@ window.__ModuleLoader__.load({
         setSelectedCells(next)
         setMultiMode(multi)
         return next
+      }
+      // 2026-12-28 morning (续十二 补, user: 高亮的数字是 4，选中含候选 4 的格，4 被去掉后格仍选中、
+      // 蓝底没退): yesterday's 蓝底退场 only ran inside runAction for EXPLICIT candidate deletions
+      // (1–9 / 清空). Candidate marks can also lose the highlighted digit as a SIDE EFFECT — 自动1
+      // fills a peer 4, filling a cell auto-cleans peer candidates, 全标候选 recomputes, a timeline
+      // restore changes the board — leaving the selected cell empty, without the highlighted digit,
+      // yet still selected (blue selectionFill). Apply the SAME rule after EVERY editor change:
+      // a selected cell that HAD the highlighted digit as a candidate, no longer has it, and is
+      // NOT filled (a filled cell keeps its selection — explicit fill / 自动1 fill) drops out of
+      // the selection. Cells that still contain the highlighted digit, cells that never had it,
+      // and every change while 高亮 is off keep their selection. Anchor moves to the last
+      // remaining cell; 多选 button state is preserved.
+      const syncSelectionAfterEditorChange = (next, prev) => {
+        const hl = highlightDigitRef.current
+        if (!(hl >= 1 && hl <= 9) || !next || !prev || next === prev) return
+        const sel = selectedCellsRef.current
+        if (!sel || !sel.length) return
+        const hadHl = (c) => Array.isArray(prev.candidates[c]) && prev.candidates[c].indexOf(hl) >= 0
+        const hasHl = (c) => Array.isArray(next.candidates[c]) && next.candidates[c].indexOf(hl) >= 0
+        const filled = (c) => Boolean(next.values && Object.prototype.hasOwnProperty.call(next.values, c))
+        const lost = sel.filter((c) => hadHl(c) && !hasHl(c) && !filled(c))
+        if (!lost.length) return
+        const remain = sel.filter((c) => lost.indexOf(c) < 0)
+        setSelectionState(remain, { anchor: remain.length ? remain[remain.length - 1] : null, multi: multiModeRef.current })
       }
       // 高亮数切换 → 多选取消 (Phase 0, 2026-12-26): the old rule cleared ANY 2+ box on a
       // highlight switch. Now only the explicit 多选 mode's boxes are cancelled (多选 ON:
@@ -8208,6 +8234,7 @@ window.__ModuleLoader__.load({
       // 撤销 ×N groups cleanly.
       const applyHistoryState = (next) => {
         skipAutoSingleRef.current = true
+        syncSelectionAfterEditorChange(next, editorRef.current)
         editorRef.current = next
         setEditor(next)
         if (next.als && next.als.length) setAlsBuild(null)
@@ -8290,23 +8317,9 @@ window.__ModuleLoader__.load({
         const next = pruneEditorAnnotations(cells.reduce((ed, cell) => applyEditorAction(ed, Object.assign({}, action, { cell })), cur))
         if (next === cur) return
         setLinkFrom(null)
-        // 2026-12-27 late night (user): when a candidate deletion removes the CURRENTLY
-        // HIGHLIGHTED digit from a selected cell, the cell no longer holds the highlighted
-        // digit, so its blue (selected/highlight) background is not needed — drop that cell
-        // from the selection and it returns to its plain look. Cells that still contain the
-        // highlighted digit (e.g. a mixed toggle where some cells gained it) or whose
-        // highlighted digit was not touched keep their selection; deletions of other digits
-        // and any deletion while 高亮 is off leave the selection untouched.
-        const hlNow = highlightDigitRef.current
-        if (hlNow >= 1 && hlNow <= 9 && (action.type === 'candidate' || action.type === 'clearCandidates')) {
-          const hadHl = (c) => Array.isArray(cur.candidates[c]) && cur.candidates[c].indexOf(hlNow) >= 0
-          const hasHl = (c) => Array.isArray(next.candidates[c]) && next.candidates[c].indexOf(hlNow) >= 0
-          const lostHl = cells.filter((c) => hadHl(c) && !hasHl(c))
-          if (lostHl.length) {
-            const remain = selectedCellsRef.current.filter((c) => lostHl.indexOf(c) < 0)
-            setSelectionState(remain, { anchor: remain.length ? remain[remain.length - 1] : null, multi: multiModeRef.current })
-          }
-        }
+        // 续十二 补: the 蓝底退场 rule now lives in syncSelectionAfterEditorChange (called from
+        // commitHistory / auto1 / history restore) so it covers explicit candidate deletions
+        // AND candidate marks lost as a side effect (自动1 fills, fill auto-clean, 全标, undo).
         if (action.type === 'fill') {
           const filledDigit = Number(action.digit)
           if (Number.isInteger(filledDigit) && filledDigit >= 1 && filledDigit <= 9) {

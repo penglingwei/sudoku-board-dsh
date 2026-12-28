@@ -1,0 +1,588 @@
+{
+  "tag": "after",
+  "mode": "new",
+  "base": "http://127.0.0.1:8802/",
+  "steps": {
+    "initial": {
+      "addr": "Nx36",
+      "cand": 223,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": null,
+      "ghosts": [],
+      "pattern": 0,
+      "log": [],
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "selected7": {
+      "addr": "Nx36",
+      "cand": 223,
+      "sel": 7,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": null,
+      "ghosts": [],
+      "pattern": 0,
+      "log": [],
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "swordfish": {
+      "addr": "Nx36",
+      "cand": 222,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": {
+        "status": "hit",
+        "kind": "single",
+        "tech": "swordfish",
+        "headline": "三剑鱼",
+        "matched": "swordfish",
+        "chips": [],
+        "whys": [
+          "swordfish"
+        ],
+        "text": "命中：三剑鱼，删 r9c4:4（已应用）。",
+        "elims": [
+          "r9c4:4"
+        ],
+        "places": []
+      },
+      "ghosts": [
+        "r9c4:4"
+      ],
+      "pattern": 7,
+      "log": [
+        {
+          "tech": "swordfish",
+          "label": "三剑鱼",
+          "matched": "swordfish",
+          "text": "#1Nx36三剑鱼命中删 r9c4:4选 7 个候选框"
+        }
+      ],
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "singleChain": {
+      "addr": "Nx25",
+      "cand": 229,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": {
+        "status": "hit",
+        "kind": "aggregate",
+        "tech": "single-chain",
+        "headline": "单数链 → X链、摩天楼",
+        "matched": "x-chain,skyscraper",
+        "chips": [
+          "X链",
+          "摩天楼"
+        ],
+        "whys": [
+          "x-chain",
+          "skyscraper"
+        ],
+        "text": "命中：单数链 → X链、摩天楼，删 r1c3:9、r4c1:9（已应用）。",
+        "elims": [
+          "r1c3:9",
+          "r4c1:9"
+        ],
+        "places": []
+      },
+      "ghosts": [
+        "r1c3:9",
+        "r4c1:9"
+      ],
+      "pattern": 4,
+      "log": [
+        {
+          "tech": "swordfish",
+          "label": "三剑鱼",
+          "matched": "swordfish",
+          "text": "#1Nx36三剑鱼命中删 r9c4:4选 7 个候选框"
+        },
+        {
+          "tech": "single-chain",
+          "label": "单数链",
+          "matched": "x-chain,skyscraper",
+          "text": "#2Nx25单数链 → X链、摩天楼命中删 r1c3:9、r4c1:9选 4 个候选框"
+        }
+      ],
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "pair": {
+      "addr": "Nx34",
+      "cand": 221,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": {
+        "status": "hit",
+        "kind": "aggregate",
+        "tech": "pair",
+        "headline": "数对 → 显性数对、隐性数对",
+        "matched": "naked-pair,hidden-pair",
+        "chips": [
+          "显性数对",
+          "隐性数对"
+        ],
+        "whys": [
+          "naked-pair",
+          "hidden-pair"
+        ],
+        "text": "整盘查找命中（未选候选框）：数对 → 显性数对、隐性数对，删 r2c2:9、r2c7:1、r2c7:9、r2c9:1、r2c9:9、r1c2:6、r1c2:8、r1c2:9、r3c2:6、r3c2:8、r3c2:9（已应用）。",
+        "elims": [
+          "r2c2:9",
+          "r2c7:1",
+          "r2c7:9",
+          "r2c9:1",
+          "r2c9:9",
+          "r1c2:6",
+          "r1c2:8",
+          "r1c2:9",
+          "r3c2:6",
+          "r3c2:8",
+          "r3c2:9"
+        ],
+        "places": []
+      },
+      "ghosts": [
+        "r1c2:6",
+        "r1c2:8",
+        "r1c2:9",
+        "r2c2:9",
+        "r2c7:1",
+        "r2c7:9",
+        "r2c9:1",
+        "r2c9:9",
+        "r3c2:6",
+        "r3c2:8",
+        "r3c2:9"
+      ],
+      "pattern": 4,
+      "log": [
+        {
+          "tech": "swordfish",
+          "label": "三剑鱼",
+          "matched": "swordfish",
+          "text": "#1Nx36三剑鱼命中删 r9c4:4选 7 个候选框"
+        },
+        {
+          "tech": "single-chain",
+          "label": "单数链",
+          "matched": "x-chain,skyscraper",
+          "text": "#2Nx25单数链 → X链、摩天楼命中删 r1c3:9、r4c1:9选 4 个候选框"
+        },
+        {
+          "tech": "pair",
+          "label": "数对",
+          "matched": "naked-pair,hidden-pair",
+          "text": "#3Nx34数对 → 显性数对、隐性数对命中删 r2c2:9、r2c7:1、r2c7:9、r2c9:1、r2c9:9、r1c2:6、r1c2:8、r1c2:9、r3c2:6、r3c2:8、r3c2:9整盘"
+        }
+      ],
+      "scrollW": 1280,
+      "vw": 1280
+    },
+    "mobileInitial": {
+      "addr": "Nx34",
+      "cand": 232,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": null,
+      "ghosts": [],
+      "pattern": 0,
+      "log": [],
+      "scrollW": 390,
+      "vw": 390
+    },
+    "mobileSelected": {
+      "addr": "Nx34",
+      "cand": 232,
+      "sel": 3,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": null,
+      "ghosts": [],
+      "pattern": 0,
+      "log": [],
+      "scrollW": 390,
+      "vw": 390
+    },
+    "mobileHit": {
+      "addr": "Nx34",
+      "cand": 230,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": {
+        "status": "hit",
+        "kind": "single",
+        "tech": "y-wing",
+        "headline": "XY-Wing",
+        "matched": "y-wing",
+        "chips": [],
+        "whys": [
+          "y-wing"
+        ],
+        "text": "命中：XY-Wing，删 r3c2:8、r3c3:8（已应用）。",
+        "elims": [
+          "r3c2:8",
+          "r3c3:8"
+        ],
+        "places": []
+      },
+      "ghosts": [
+        "r3c2:8",
+        "r3c3:8"
+      ],
+      "pattern": 3,
+      "log": [
+        {
+          "tech": "y-wing",
+          "label": "XY-Wing",
+          "matched": "y-wing",
+          "text": "#1Nx34XY-Wing命中删 r3c2:8、r3c3:8选 3 个候选框"
+        }
+      ],
+      "scrollW": 390,
+      "vw": 390
+    },
+    "darkSingleChain": {
+      "addr": "Nx25",
+      "cand": 229,
+      "sel": 0,
+      "techCount": 18,
+      "groupCount": 9,
+      "aggCount": 6,
+      "groupTitles": [
+        "单数",
+        "数对",
+        "区块",
+        "鱼",
+        "带鳍鱼",
+        "翼",
+        "链",
+        "染色",
+        "唯一性"
+      ],
+      "techLabels": [
+        "排除法",
+        "唯一余数",
+        "数对",
+        "三数对",
+        "四数对",
+        "区块排除法",
+        "X翼（二阶鱼）",
+        "三剑鱼",
+        "水母（四阶鱼）",
+        "带鳍鱼",
+        "XY-Wing",
+        "XYZ-Wing",
+        "W-Wing",
+        "单数链",
+        "XY链",
+        "简单着色",
+        "唯一矩形",
+        "BUG+1"
+      ],
+      "result": {
+        "status": "hit",
+        "kind": "aggregate",
+        "tech": "single-chain",
+        "headline": "单数链 → X链、摩天楼",
+        "matched": "x-chain,skyscraper",
+        "chips": [
+          "X链",
+          "摩天楼"
+        ],
+        "whys": [
+          "x-chain",
+          "skyscraper"
+        ],
+        "text": "命中：单数链 → X链、摩天楼，删 r1c3:9、r4c1:9（已应用）。",
+        "elims": [
+          "r1c3:9",
+          "r4c1:9"
+        ],
+        "places": []
+      },
+      "ghosts": [
+        "r1c3:9",
+        "r4c1:9"
+      ],
+      "pattern": 4,
+      "log": [
+        {
+          "tech": "single-chain",
+          "label": "单数链",
+          "matched": "x-chain,skyscraper",
+          "text": "#1Nx25单数链 → X链、摩天楼命中删 r1c3:9、r4c1:9选 4 个候选框"
+        }
+      ],
+      "scrollW": 1280,
+      "vw": 1280
+    }
+  }
+}

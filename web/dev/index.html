@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>数独 · 测试开发页（技巧工具模块 + 地址链路）</title>
-  <meta name="description" content="数独测试开发页：地址链路（/test/Nx36/Nx34/Nx25）+ 技巧工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 等按钮 → 删数/填数）。">
+  <meta name="description" content="数独测试开发页：地址链路（/test/Nx36/Nx34/Nx25）+ 简化聚合工具模块（候选多选 → 9 组 18 个工具：单数链 / 数对 / 三剑鱼 / XY-Wing / 带鳍鱼 … → 删数/填数；聚合工具自动判断命中哪个）。">
   <meta name="sb-version" content="dev">
   <meta name="theme-color" content="#f2f5f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
@@ -41,7 +41,7 @@
       </div>
     </header>
 
-    <p class="dev-lead">测试链路：按地址加载盘面 → 候选多选 → 点技巧按钮触发该技巧的删数（必要时填数）。主站不受影响；本页只用于测试/开发技巧链路。</p>
+    <p class="dev-lead">测试链路：按地址加载盘面 → 候选多选 → 点工具按钮触发删数（必要时填数）。工具已简化聚合：9 组 18 个按钮（覆盖 32 个已实现技巧），聚合工具自动判断命中哪个。主站不受影响；本页只用于测试/开发技巧链路。</p>
 
     <section class="chain-card" aria-label="测试链路地址">
       <div class="chain-row">
@@ -77,7 +77,7 @@
           <button type="button" class="btn" data-dev-undo>撤销</button>
           <button type="button" class="btn" data-dev-reset>重载本题</button>
           <button type="button" class="btn" data-dev-copy>复制测试记录</button>
-          <span class="board-tip">工具模块默认<strong>候选多选</strong>：点候选框＝选中/取消（可多选），再点右侧技巧按钮。</span>
+          <span class="board-tip">工具模块默认<strong>候选多选</strong>：点候选框＝选中/取消（可多选，不是选格），再点右侧工具按钮；未选＝整盘查找。</span>
         </div>
       </section>
 
@@ -86,7 +86,7 @@
           <h2>工具模块</h2>
           <span class="pill" data-dev-mode-pill>候选多选 · 开</span>
         </div>
-        <div class="tools-hint">切到/进入本工具模块默认就是候选多选（不是选格）：多选几个候选框 → 点一个标准技巧按钮 → 按该技巧校验并触发删数/填数。未选候选框时点按钮＝整盘查找。</div>
+        <div class="tools-hint">交互统一：<strong>选候选数</strong>（点候选框＝选中/取消，不是选格）→ 点工具按钮；未选＝整盘查找。带 <span class="agg-pill">聚合</span> 的按钮自动判断实际命中的技巧（如 单数链 → X链、摩天楼），结果显示在下方。</div>
         <div class="sel-bar">
           <div class="sel-chips" data-dev-sel-chips></div>
           <button type="button" class="btn btn-small" data-dev-sel-clear>清空选择</button>
@@ -110,7 +110,7 @@
 
     <footer class="dev-footer">
       <span>数独 · 测试开发页 · 构建 <code data-dev-version>dev</code></span>
-      <span>工具：三剑鱼 / XY-Wing / X链 / X翼 / 水母 / 摩天楼 / W-Wing / 唯一矩形 等 <strong data-dev-tech-count>32</strong> 种已实现检测器（sudoku.coach 目录）</span>
+      <span>工具：简化聚合 <strong data-dev-tech-count>18</strong> 个（9 组，其中 <strong data-dev-agg-count>6</strong> 个聚合）· 覆盖 <strong data-dev-covered-count>32</strong> 个已实现技巧（sudoku.coach 目录）</span>
     </footer>
   </div>
   <script src="./dev.js?v=dev"></script>
