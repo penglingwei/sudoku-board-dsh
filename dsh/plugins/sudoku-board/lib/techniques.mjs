@@ -498,6 +498,12 @@ function detectLockedCandidate(board) {
   for (const box of BOX_UNITS) {
     for (const d of ALL_DIGITS) {
       const cells = box.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+      if (cells.length === 1) {
+        // 宫剩余（单格）：数字 d 在第 b 宫只剩 1 个位置 → 直接填（hidden single in box）
+        out.push({ digit: d, kind: 'box-remainder', patternCells: cells.slice(), units: [{ kind: 'box', index: box.index }], placements: [{ cell: cells[0], digit: d }], eliminations: [],
+          explanation: `宫剩余（单格）：第 ${box.index} 宫的数字 ${d} 只剩 ${cells[0]} 一个位置 → 填 ${d}。` })
+        continue
+      }
       if (cells.length < 2) continue
       const rows = new Set(cells.map(R))
       const cols = new Set(cells.map(C))
@@ -519,6 +525,12 @@ function detectLockedCandidate(board) {
   for (const line of [...ROW_UNITS, ...COL_UNITS]) {
     for (const d of ALL_DIGITS) {
       const cells = line.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+      if (cells.length === 1) {
+        // 行列剩余（单格）：数字 d 在行/列只剩 1 个位置 → 直接填
+        out.push({ digit: d, kind: 'line-remainder', patternCells: cells.slice(), units: [{ kind: line.kind, index: line.index }], placements: [{ cell: cells[0], digit: d }], eliminations: [],
+          explanation: `行列剩余（单格）：${fmtUnit(line)}的数字 ${d} 只剩 ${cells[0]} 一个位置 → 填 ${d}。` })
+        continue
+      }
       if (cells.length < 2) continue
       const boxes = new Set(cells.map(B))
       if (boxes.size !== 1) continue
@@ -529,6 +541,252 @@ function detectLockedCandidate(board) {
     }
   }
   return out
+}
+
+/* ------------------------------------------------------- 续二十二：剩余 / X环 */
+// 用户 2026-12-28 21:43：「加一个『剩余』工具，各种剩余、包括 group 剩余，都在这个工具下。比如
+// r7c9 和 r9c9 的 1 是同一宫同一列，所以能排除其他 c9 的 1。」
+// 用户 22:09：「r4c4 的 3 和 9 以及它们的染色组成环了，但是点数链没有识别出来」→ 数链加 X环（偶环/
+// 奇环；有删数报删数，无删数报「成环无可排除」inert）。
+// 剩余家族四个细粒度策略：
+//   - 单格剩余 = 某数字在某行/列/宫只剩 1 个位置（复用 hidden-single 检测器）
+//   - 宫剩余   = 某数字在某宫只剩 ≥2 个位置且都在同一行/列（pointing），排该行/列宫外
+//   - 行列剩余 = 某数字在某行/列只剩 ≥2 个位置且都在同一宫（claiming），排该宫行/列外
+//   - group剩余 = 某数字的一组 ≥2 个剩余格同时在 ≥2 个单元里都是完整剩余位置（如 r7c9+r9c9
+//                 既是宫9的1剩余、又是列9的1剩余）→ 同时看见整组的格可排除该数字
+const sameUnitPeer = (a, b) => a !== b && (R(a) === R(b) || C(a) === C(b) || B(a) === B(b))
+
+function candidatesOfDigit(board, d) {
+  const out = []
+  for (const cell of ALL_CELLS) if (!board.values.has(cell) && hasCand(board, cell, d)) out.push(cell)
+  return out
+}
+
+function detectBoxRemainder(board) {
+  const out = []
+  for (const box of BOX_UNITS) {
+    for (const d of ALL_DIGITS) {
+      const cells = box.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+      if (cells.length < 2) continue
+      const rows = new Set(cells.map(R))
+      const cols = new Set(cells.map(C))
+      if (rows.size === 1) {
+        const row = ROW_UNITS[[...rows][0] - 1]
+        const elims = row.cells.filter((c) => !box.cells.includes(c) && !board.values.has(c) && hasCand(board, c, d)).map((c) => ({ cell: c, digit: d }))
+        if (!elims.length) continue
+        out.push({ digit: d, kind: 'box-remainder', patternCells: cells.slice(), units: [{ kind: 'box', index: box.index }, { kind: 'row', index: row.index }], placements: [], eliminations: dedupeElims(elims),
+          explanation: `宫剩余：第 ${box.index} 宫的数字 ${d} 只剩 ${cells.join('、')}（都在第 ${row.index} 行）→ 第 ${row.index} 行其它格的 ${d} 可排除：${elimText(elims)}。` })
+      }
+      if (cols.size === 1) {
+        const col = COL_UNITS[[...cols][0] - 1]
+        const elims = col.cells.filter((c) => !box.cells.includes(c) && !board.values.has(c) && hasCand(board, c, d)).map((c) => ({ cell: c, digit: d }))
+        if (!elims.length) continue
+        out.push({ digit: d, kind: 'box-remainder', patternCells: cells.slice(), units: [{ kind: 'box', index: box.index }, { kind: 'col', index: col.index }], placements: [], eliminations: dedupeElims(elims),
+          explanation: `宫剩余：第 ${box.index} 宫的数字 ${d} 只剩 ${cells.join('、')}（都在第 ${col.index} 列）→ 第 ${col.index} 列其它格的 ${d} 可排除：${elimText(elims)}。` })
+      }
+    }
+  }
+  return out
+}
+
+function detectLineRemainder(board) {
+  const out = []
+  for (const line of [...ROW_UNITS, ...COL_UNITS]) {
+    for (const d of ALL_DIGITS) {
+      const cells = line.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+      if (cells.length < 2) continue
+      const boxes = new Set(cells.map(B))
+      if (boxes.size !== 1) continue
+      const box = BOX_UNITS[[...boxes][0] - 1]
+      const elims = box.cells.filter((c) => !line.cells.includes(c) && !board.values.has(c) && hasCand(board, c, d)).map((c) => ({ cell: c, digit: d }))
+      if (!elims.length) continue
+      out.push({ digit: d, kind: 'line-remainder', patternCells: cells.slice(), units: [{ kind: line.kind, index: line.index }, { kind: 'box', index: box.index }], placements: [], eliminations: dedupeElims(elims),
+        explanation: `行列剩余：${fmtUnit(line)}的数字 ${d} 只剩 ${cells.join('、')}（都在第 ${box.index} 宫）→ 第 ${box.index} 宫其它格的 ${d} 可排除：${elimText(elims)}。` })
+    }
+  }
+  return out
+}
+
+function detectGroupRemainder(board) {
+  // group剩余：某数字在一个单元（宫 / 行 / 列）里的剩余位置是一组 ≥2 格（group）；把该数字从
+  // 「同时看见整组所有格」的候选里排除。例：r7c9、r9c9 的 1 是第 9 宫的剩余组且同在第 9 列
+  // → 其它 c9 的 1（所有看见整组的格）都能排除。
+  const out = []
+  const seen = new Set()
+  for (const d of ALL_DIGITS) {
+    for (const unit of UNITS) {
+      const cells = unit.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+      if (cells.length < 2) continue
+      const elims = []
+      for (const c of ALL_CELLS) {
+        if (cells.includes(c) || board.values.has(c) || !hasCand(board, c, d)) continue
+        if (cells.every((p) => sameUnitPeer(c, p))) elims.push({ cell: c, digit: d })
+      }
+      if (!elims.length) continue
+      const key = d + '|' + cells.slice().sort().join(',') + '|' + eliminationsSignature(elims)
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ digit: d, kind: 'group-remainder', patternCells: cells.slice(), units: [{ kind: unit.kind, index: unit.index }], placements: [], eliminations: dedupeElims(elims),
+        explanation: `group剩余：${fmtUnit(unit)}的数字 ${d} 的剩余位置是一组 ${cells.join('、')} → 同时看见整组的格可排除 ${d}：${elimText(elims)}。` })
+    }
+  }
+  return out
+}
+
+function detectXCycle(board) {
+  const out = []
+  for (const d of ALL_DIGITS) {
+    const cells = candidatesOfDigit(board, d)
+    const adj = new Map(cells.map((c) => [c, new Set()]))
+    const edge = (a, b) => { if (a === b) return; adj.get(a).add(b); adj.get(b).add(a) }
+    for (const unit of UNITS) {
+      const u = unit.cells.filter((c) => cells.includes(c))
+      if (u.length === 2) edge(u[0], u[1])
+    }
+    const seen = new Set()
+    for (const start of cells) {
+      if (seen.has(start)) continue
+      const comp = []
+      const stack = [start]
+      const color = new Map([[start, 0]])
+      seen.add(start)
+      let odd = false
+      while (stack.length) {
+        const u = stack.pop()
+        comp.push(u)
+        for (const v of adj.get(u)) {
+          if (!color.has(v)) { color.set(v, 1 - color.get(u)); seen.add(v); stack.push(v) }
+          else if (color.get(v) === color.get(u)) odd = true
+        }
+      }
+      const edges = comp.reduce((n, u) => n + adj.get(u).size, 0) / 2
+      if (comp.length < 3 || edges < comp.length) continue // a ring needs a cycle (E ≥ V)
+      if (odd) {
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], odd: true,
+          explanation: `X环（奇环）：数字 ${d} 的强链在 ${comp.join('、')} 成奇环（同色相冲）→ 这些候选不能同时成立（检查候选是否过期）；本工具不自动删数。` })
+        continue
+      }
+      const A = comp.filter((c) => color.get(c) === 0)
+      const B = comp.filter((c) => color.get(c) === 1)
+      const elims = []
+      for (const c of cells) {
+        if (color.has(c)) continue
+        const seesA = A.some((a) => sameUnitPeer(c, a))
+        const seesB = B.some((b) => sameUnitPeer(c, b))
+        if (seesA && seesB) elims.push({ cell: c, digit: d })
+      }
+      const ringTxt = comp.join('、')
+      if (elims.length) {
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: dedupeElims(elims),
+          explanation: `X环（偶环）：数字 ${d} 的强链环 ${ringTxt}（A=${A.join('、')} / B=${B.join('、')}）；同时看见两种颜色的 ${d} 可排除：${elimText(elims)}。` })
+      } else {
+        // inert ring (even, no eliminations): surfaced only with includeInert / selection — the
+        // 数链 tool then says 「成环（偶环）· 无可排除」 instead of falsely claiming nothing exists.
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], inertRing: true,
+          explanation: `X环（偶环）：数字 ${d} 的强链环 ${ringTxt}（${comp.length} 格偶环，A=${A.join('、')} / B=${B.join('、')}）；环上没有同时看见两种颜色的 ${d}，环本身不产生删数（不是矛盾）。` })
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * 续二十二 (22:26 user): 「工具的数链等工具，除了考虑我选的格子，也要考虑我的染色和我画的强弱链」
+ * 强链环（XY环 / 染色环）：把「双值格（同格恰 2 候选，左右互斥）+ 同数字共轭对（强链）」作为
+ * 强关系边，在候选图上找**跨多个数字**的环（单一数字的环由 X环 负责）。用户的双色网/染色与画的
+ * 强链都落在同一张强关系图/候选里，所以环会穿过染色格；染色/链端点还作为选区参与判定。
+ * 偶环：A/B 两色自洽；若某候选同时看见同数字的一枚 A 色与一枚 B 色 → 可删；无 → 成环但无可排除
+ * （inert，不是矛盾）。奇环：同色相冲（检查候选是否过期）。
+ */
+function detectStrongRing(board) {
+  const nodes = []
+  for (const cell of ALL_CELLS) {
+    if (board.values.has(cell)) continue
+    for (const d of cands(board, cell)) nodes.push(cell + ':' + d)
+  }
+  const nodeSet = new Set(nodes)
+  const adj = new Map(nodes.map((n) => [n, new Set()]))
+  const addEdge = (a, b) => {
+    if (!nodeSet.has(a) || !nodeSet.has(b) || a === b) return
+    adj.get(a).add(b); adj.get(b).add(a)
+  }
+  const key = (cell, d) => cell + ':' + d
+  // bivalue cells: exactly two candidates → strong link between them
+  for (const cell of ALL_CELLS) {
+    if (board.values.has(cell)) continue
+    const cs = [...cands(board, cell)]
+    if (cs.length === 2) addEdge(key(cell, cs[0]), key(cell, cs[1]))
+  }
+  // conjugate pairs per unit per digit → strong link
+  for (const digit of ALL_DIGITS) {
+    for (const unit of UNITS) {
+      const u = unit.cells.filter((c) => !board.values.has(c) && hasCand(board, c, digit))
+      if (u.length === 2) addEdge(key(u[0], digit), key(u[1], digit))
+    }
+  }
+  // user-drawn strong links (single-candidate endpoints): valid strong links are already in the
+  // graph above (bivalue / conjugate); count how many of the user's strong links the ring respects.
+  let userStrong = 0
+  for (const lk of (board.userLinks || [])) {
+    if (!lk || lk.kind !== 'strong') continue
+    const a = lk.from && lk.from.cell ? key(lk.from.cell, lk.from.digit) : null
+    const b = lk.to && lk.to.cell ? key(lk.to.cell, lk.to.digit) : null
+    if (a && b && adj.get(a) && adj.get(b) && adj.get(a).has(b)) userStrong += 1
+  }
+  const seen = new Set()
+  const matches = []
+  for (const start of nodes) {
+    if (seen.has(start)) continue
+    const comp = []
+    const stack = [start]
+    const color = new Map([[start, 0]])
+    seen.add(start)
+    let odd = false
+    while (stack.length) {
+      const u = stack.pop()
+      comp.push(u)
+      for (const v of adj.get(u)) {
+        if (!color.has(v)) { color.set(v, 1 - color.get(u)); seen.add(v); stack.push(v) }
+        else if (color.get(v) === color.get(u)) odd = true
+      }
+    }
+    const edges = comp.reduce((n, u) => n + adj.get(u).size, 0) / 2
+    if (comp.length < 4 || edges < comp.length) continue
+    const digits = [...new Set(comp.map((k) => Number(k.split(':')[1])))].sort((a, b) => a - b)
+    if (digits.length < 2) continue // single-digit rings belong to X环
+    const ringCells = [...new Set(comp.map((k) => k.split(':')[0]))].sort()
+    if (ringCells.length < 3) continue // 2-cell same-pair ring = naked pair, 数对 handles it
+    const A = comp.filter((k) => color.get(k) === 0)
+    const B = comp.filter((k) => color.get(k) === 1)
+    const suffix = userStrong ? `（含你画的 ${userStrong} 条有效强链）` : ''
+    if (odd) {
+      matches.push({
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], odd: true, digits,
+        explanation: `强链环（XY环/染色环）：候选 ${comp.join('、')} 的强关系（双值格 + 共轭对${suffix}）成奇环（同色相冲）→ 这些候选不能同时成立（检查候选是否过期）；本工具不自动删数。`,
+      })
+      continue
+    }
+    const elims = []
+    for (const n of nodes) {
+      if (color.has(n)) continue
+      const [c, ds] = n.split(':'); const d = Number(ds)
+      const aCells = A.filter((k) => Number(k.split(':')[1]) === d).map((k) => k.split(':')[0])
+      const bCells = B.filter((k) => Number(k.split(':')[1]) === d).map((k) => k.split(':')[0])
+      if (aCells.some((x) => sameUnitPeer(c, x)) && bCells.some((x) => sameUnitPeer(c, x))) elims.push({ cell: c, digit: d })
+    }
+    if (elims.length) {
+      matches.push({
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: dedupeElims(elims), digits,
+        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；同时看见同数字 A、B 两色的候选可排除：${elimText(elims)}。`,
+      })
+    } else {
+      matches.push({
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
+        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；环上没有同时看见同数字 A、B 两色的候选 → 成环但无可排除（不是矛盾）。`,
+      })
+    }
+  }
+  return matches
 }
 
 /* ------------------------------------------------------------------ fish */
@@ -633,7 +891,9 @@ function detectFinnedFish(board, n) {
               if (!board.values.has(c) && hasCand(board, c, digit)) elims.push({ cell: c, digit })
             }
           }
-          if (!elims.length) continue
+          // 续二十二 (22:18 user「这个4的带鳍二阶鱼没识别出来」)：成鱼但鳍宫∩覆盖线上没有
+          // 该数字候选时，保留为 inert 命中（「成鱼但无可排除」），不再当作没识别。
+          const inert = elims.length === 0
           const pattern = [...new Set([...combo.flatMap((b) => b.cells), ...fins])].sort()
           const key = digit + '|fin|' + orientation + '|' + combo.map((b) => b.index).join(',') + '|' + cover.join(',') + '|' + eliminationsSignature(elims)
           if (seen.has(key)) continue
@@ -641,10 +901,12 @@ function detectFinnedFish(board, n) {
           const baseLabel = orientation === 'row' ? '行' : '列'
           const coverLabel = orientation === 'row' ? '列' : '行'
           matches.push({
-            digit, kind: 'finned-fish-' + n, patternCells: pattern, fins: fins.slice(), finBox: finBox.index,
+            digit, kind: 'finned-fish-' + n, patternCells: pattern, fins: fins.slice(), finBox: finBox.index, inert,
             units: combo.map((b) => ({ kind: b.unit.kind, index: b.index })).concat(cover.map((i) => ({ kind: orientation === 'row' ? 'col' : 'row', index: i })), [{ kind: 'box', index: finBox.index }]),
             placements: [], eliminations: dedupeElims(elims), cover,
-            explanation: `${names[n]}：数字 ${digit} 在第 ${combo.map((b) => b.index).join('、')} ${baseLabel}的候选除第 ${cover.join('、')} ${coverLabel}外，还多出“鳍”${fins.join('、')}（都在第 ${finBox.index} 宫）；若鳍为真则该宫排除 ${digit}，若鳍全假则退化为鱼；因此排除鳍宫∩覆盖线上的 ${digit}：${elimText(elims)}。`,
+            explanation: inert
+              ? `${names[n]}：数字 ${digit} 在第 ${combo.map((b) => b.index).join('、')} ${baseLabel}的候选除第 ${cover.join('、')} ${coverLabel}外，还多出“鳍”${fins.join('、')}（都在第 ${finBox.index} 宫）；但第 ${finBox.index} 宫的${coverLabel}上已没有其它可排除的 ${digit} → 成鱼但无可排除（不是矛盾）。`
+              : `${names[n]}：数字 ${digit} 在第 ${combo.map((b) => b.index).join('、')} ${baseLabel}的候选除第 ${cover.join('、')} ${coverLabel}外，还多出“鳍”${fins.join('、')}（都在第 ${finBox.index} 宫）；若鳍为真则该宫排除 ${digit}，若鳍全假则退化为鱼；因此排除鳍宫∩覆盖线上的 ${digit}：${elimText(elims)}。`,
           })
         }
       }
@@ -1246,6 +1508,11 @@ const DETECTORS = {
   'crane': detectCrane,
   'simple-coloring': detectSimpleColoring,
   'x-chain': detectXChain,
+  'x-cycle': detectXCycle,
+  'box-remainder': detectBoxRemainder,
+  'line-remainder': detectLineRemainder,
+  'group-remainder': detectGroupRemainder,
+  'strong-ring': detectStrongRing,
   'xy-chain': detectXYChain,
   'y-wing': detectYWing,
   'xyz-wing': detectXYZWing,
@@ -1283,6 +1550,7 @@ function finalizeMatch(entry, raw) {
     ...(raw.digits ? { digits: raw.digits } : {}),
     ...(raw.colors ? { colors: raw.colors } : {}),
     ...(raw.chain ? { chain: raw.chain } : {}),
+    ...(raw.ringNodes ? { ringNodes: raw.ringNodes } : {}),
     ...(raw.links ? { links: raw.links } : {}),
     ...(raw.fins ? { fins: raw.fins } : {}),
     ...(raw.finBox ? { finBox: raw.finBox } : {}),
@@ -1375,6 +1643,8 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
   }
   const entry = entries[0]
   const board = coerceState(state, options)
+  // 续二十二: pass the user's drawn links / coloring context to the detectors (强链环 uses them).
+  board.userLinks = (state && state.state && state.state.links) || (state && state.links) || []
   if (board.errors.length) {
     return {
       ...techniqueMeta(entry), supported: Boolean(DETECTORS[entry.detector]), matched: false, count: 0, matches: [],

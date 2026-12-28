@@ -231,6 +231,10 @@
       const [toolSel, setToolSel] = React.useState([])
       const toolSelRef = React.useRef(toolSel)
       toolSelRef.current = toolSel
+      // 续二十二 (21:43 user): 「所有工具…默认开启多选候选数和多选格」— entering the 工具 tab
+      // auto-enables 多选 (so empty-cell clicks toggle a multi-cell selection the tool can use);
+      // if we turned it on ourselves we restore it when leaving 工具.
+      const multiToolAutoRef = React.useRef(false)
       const [toolResult, setToolResult] = React.useState(null)
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
@@ -379,6 +383,14 @@
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
       selectedCellsRef.current = selectedCells
       multiModeRef.current = multiMode
+      // 续二十二: /v2/ opens directly on the 工具 tab → default multi-select cells there too.
+      React.useEffect(() => {
+        if (mode === 'tools' && logicToolsActive && !multiModeRef.current) {
+          multiModeRef.current = true
+          setMultiMode(true)
+          multiToolAutoRef.current = true
+        }
+      }, [])
       if (!selectAnchorRef.current && selectedCells.length) selectAnchorRef.current = selectedCells[selectedCells.length - 1]
       highlightDigitRef.current = highlightDigit
       const [focused, setFocused] = React.useState(false)
@@ -1391,6 +1403,15 @@
         if (isClassic && next === 'border') return
         // Classic always has the ALS tab (builder when empty); chaos only with ALS marks.
         if (next === 'als' && !isClassic && alsNotationCount === 0) return
+        // 续二十二: 工具页默认开启多选格+多选候选数（离开时若仍是我们自动开的就恢复）。
+        if (next === 'tools' && !multiModeRef.current) {
+          multiModeRef.current = true
+          setMultiMode(true)
+          multiToolAutoRef.current = true
+        } else if (mode === 'tools' && next !== 'tools' && multiToolAutoRef.current) {
+          multiToolAutoRef.current = false
+          if (multiModeRef.current) { multiModeRef.current = false; setMultiMode(false) }
+        }
         setMode(next)
         setLinkFrom(null)
         setLinkGrouped(false)
@@ -1835,7 +1856,9 @@
       const handleToolClear = () => {
         toolSelRef.current = []
         setToolSel([])
-        showFeedback('已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
+        // 续二十二: 工具页的选区 = 候选 + 格；「清空所选」/0/Backspace 两者一起清（多选保持）。
+        if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
+        showFeedback('已清空所选（候选/格；先选候选数或格，再点逻辑）', true, Boolean(pin))
       }
       const handleToolRun = (toolId) => {
         if (!logicTools) return
@@ -1849,17 +1872,46 @@
         if (!tool) { const fam = (logicTools.families || []).find((f) => f.id === toolId); if (fam) tool = fam }
         const label = tool ? tool.label : String(toolId || '')
         const selKeys = toolSelRef.current.slice()
+        // 续二十二: 选区 = 选中的格（多选格）+ 选中候选所在的格（多选候选数）；两者可同时用。
         const selCells = []
-        selKeys.forEach((k) => { const c = String(k).split(':')[0]; if (c && selCells.indexOf(c) < 0) selCells.push(c) })
+        const pushCell = (c) => { if (c && cellIndexOf(c) >= 0 && selCells.indexOf(c) < 0) selCells.push(c) }
+        selectedCellsRef.current.forEach((c) => pushCell(String(c).split(':')[0]))
+        selKeys.forEach((k) => pushCell(String(k).split(':')[0]))
         selCells.sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+        // 续二十二 (22:26 user「除了考虑我选的格子，也要考虑我的染色和我画的强弱链」):
+        // annotationCandidates = 双色网（可见的网）染到的候选 + 非白候选色 + 画的链两端候选。
+        // 显式没选格/候选时，拿它们当选区跑逻辑；显式选了时并进去一起考虑。
+        const annKeys = []
+        const addAnn = (k) => {
+          const key = String(k || '')
+          if (/^r[1-9]c[1-9]:[1-9]$/.test(key) && annKeys.indexOf(key) < 0) annKeys.push(key)
+        }
+        const ccNow = cur.candColors || {}
+        Object.keys(ccNow).forEach((cell) => {
+          const map = ccNow[cell] || {}
+          Object.keys(map).forEach((d) => { if (map[d] && map[d] !== 'white') addAnn(cell + ':' + d) })
+        })
+        try {
+          const lr = resolveTwoColorLayers(displayModel, visibleTwoNets, ccNow)
+          ;(lr && lr.layers || []).forEach((layer) => { if (layer && layer.active) (layer.nodes || []).forEach((n) => addAnn(n)) })
+        } catch (err) { /* ignore coloring scan errors */ }
+        ;(cur.links || []).forEach((lk) => {
+          if (!lk) return
+          ;[lk.from, lk.to].forEach((ep) => {
+            if (!ep) return
+            if (Array.isArray(ep.cells)) ep.cells.forEach((c) => addAnn(c + ':' + ep.digit))
+            else if (ep.cell) addAnn(ep.cell + ':' + ep.digit)
+          })
+        })
+        const annCells = annKeys.map((k) => String(k).split(':')[0]).filter((c, i, a) => a.indexOf(c) === i).sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
         // 续二十 (2026-12-28 20:29 user): 「工具的逻辑是，先选候选数…就是判断用户选的候选数组合
         // 能不能使用『鱼』等工具，现在的方案太主动了」— clicking a tool with NO selected
         // candidates does nothing except prompt: no whole-board search, no board change, no
         // pattern frames, no timeline node.
-        if (!selKeys.length) {
-          const msg = '先选候选数：在盘面点候选数字（可多选），再点「' + label + '」判断所选组合（不选不查找）'
+        if (!selKeys.length && !selCells.length && !annKeys.length && !annCells.length) {
+          const msg = '先选候选数或格（或先做双色染色 / 画强弱链）：在盘面点候选数字或选格（可多选），再点「' + label + '」判断所选组合（不选不查找）'
           setToolResult({ status: 'need-selection', toolId, label, matchedNames: [], headline: label, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
-          showFeedback('先选候选数，再点「' + label + '」判定所选组合（不选 = 不查找）', true, Boolean(pin))
+          showFeedback('先选候选数或格（或先染色/画链），再点「' + label + '」判定所选组合（不选 = 不查找）', true, Boolean(pin))
           return
         }
         const values = {}
@@ -1870,7 +1922,7 @@
         try {
           // 续二十: strict candidate-selection mode — judge ONLY the user's selected candidate
           // combination (no whole-board running / no elsewhere hints). ALS stays its own key.
-          res = logicTools.runTool({ variant: 'classic', values, candidates }, toolId, { selection: selCells, selectedCandidates: selKeys, strictSelection: true, includeInert: true })
+          res = logicTools.runTool({ variant: 'classic', values, candidates, links: cur.links || [], twoNets: cur.twoNets || {}, candColors: cur.candColors || {} }, toolId, { selection: selCells, selectedCandidates: selKeys, annotationCandidates: annKeys, annotationCells: annCells, strictSelection: true, includeInert: true })
         } catch (err) {
           res = { status: 'error', reason: String(err && err.message ? err.message : err) }
         }
@@ -1878,7 +1930,7 @@
         const matchedNames = Array.isArray(res && res.matchedNames) ? res.matchedNames : []
         const headline = matchedNames.length ? matchedNames.join('、') : label
         const whys = ((res && res.techniqueMatches) || []).map((m) => ({ name: (m.names || []).join(' / ') || m.zh || m.techniqueId, explanation: m.explanation || '' })).filter((w) => w.explanation)
-        const whereText = '所选候选'
+        const whereText = '所选候选/格'
         const fail = (msg, st) => {
           setToolResult({ status: st || 'miss', toolId, label, matchedNames, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
           showFeedback(msg, false, Boolean(pin))
@@ -1914,14 +1966,17 @@
           if (applied && next !== cur) commitHistory(next, nodeLabel)
           toolSelRef.current = []
           setToolSel([])
-          const text = '命中（所选候选）：' + headline + (parts.length ? '，' + parts.join('，') : '') + '（已应用）'
+          if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
+          const text = '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '') + '（已应用）'
           setToolResult({ status: applied ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: appliedE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
           showFeedback((applied ? '命中：' : '成立但无可应用项：') + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销' : ''), true, Boolean(pin))
           return
         }
         if (status === 'inert') {
-          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可删/可填：' + headline + ' 在' + whereText + '上成立，但没有可删的候选或可填的格（盘面不变）', eliminations: [], placements: [], patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
-          showFeedback('成立但无可删/可填：' + headline + '（盘面不变）', true, Boolean(pin))
+          // 续二十二: X环偶环等「成立但无可排除」把引擎说明带上（例如「成环（偶环）…不是矛盾」）。
+          const why = res && res.explanation ? '（' + String(res.explanation) + '）' : ''
+          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可排除：' + headline + why + whereText + '上成立，但盘面不变（不是矛盾）', eliminations: [], placements: [], patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
+          showFeedback('成立但无可排除：' + headline + '（盘面不变）', true, Boolean(pin))
           return
         }
         if (status === 'elsewhere') {
@@ -1959,7 +2014,10 @@
           })
           toolSelRef.current = next
           setToolSel(next)
-          showFeedback(next.length ? '已选 ' + String(next.length) + ' 个候选：' + next.slice(0, 8).join(' ') + (next.length > 8 ? ' …' : '') + '（再点上面工具判定所选组合）' : '已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
+          const cellN = selectedCellsRef.current.length
+          showFeedback(next.length
+            ? '已选 ' + String(next.length) + ' 个候选' + (cellN ? ' + ' + String(cellN) + ' 格' : '') + '：' + next.slice(0, 8).join(' ') + (next.length > 8 ? ' …' : '') + '（再点上面逻辑判定所选组合）'
+            : (cellN ? '已清空候选选择（仍选 ' + String(cellN) + ' 格；再点逻辑判定所选格）' : '已清空候选选择（先选候选数或格，再点逻辑）'), true, Boolean(pin))
           return
         }
         if (mode !== 'candcolor' && mode !== 'link' && mode !== 'two') return
@@ -1978,6 +2036,7 @@
       }
       const handleMultiToggle = () => {
         const next = !multiModeRef.current
+        multiToolAutoRef.current = false
         multiModeRef.current = next
         setMultiMode(next)
         const pinMode = Boolean(pin)
@@ -2138,13 +2197,16 @@
           // use 0 / 清除 (or re-click the active highlight button) to clear it.
           // 续十八: Escape also clears the v2 candidate multi-select (toolSel).
           const hadToolSel = toolSelRef.current.length > 0
+          const hadCells = selectedCellsRef.current.length > 0
           if (hadToolSel) { toolSelRef.current = []; setToolSel([]) }
-          clearSelection()
+          // 续二十二: 工具页默认多选——Escape 清空候选+格选区，但保留多选模式（继续点格多选）；
+          // 其它页保持「Escape 退出多选」的原语义。
+          clearSelection({ keepMulti: mode === 'tools' })
           setLinkFrom(null)
           setLinkGrouped(false)
           setGroupDraft(null)
           if (pin) setPinEditing(false)
-          if (hadToolSel) showFeedback('已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
+          if (hadToolSel || hadCells) showFeedback(mode === 'tools' ? '已清空所选（候选/格；多选保持开启）' : '已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
@@ -2168,7 +2230,7 @@
           // 续十八 (v2 工具页签): digits only switch the shared 高亮 (never edit the board);
           // 0 / Backspace / Delete clears the candidate multi-select; other tool keys fall through to their tab.
           if (digit) { handleHighlight(digit); kill(event); return }
-          if (clearKey) { if (toolSelRef.current.length) { handleToolClear(); kill(event) } return }
+          if (clearKey) { if (toolSelRef.current.length || selectedCellsRef.current.length) { handleToolClear(); kill(event) } return }
           return
         }
         if (mode === 'highlight') {

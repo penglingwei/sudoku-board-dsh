@@ -52,7 +52,7 @@ const srcDir = join(HERE, 'src')
 const entry = join(srcDir, 'app.js')
 const clientPath = resolve(HERE, '..', 'dsh', 'plugins', 'sudoku-board', 'client.js')
 
-for (const f of [entry, clientPath, join(HERE, 'index.html'), join(HERE, 'styles.css'), join(HERE, 'changelog.html'), join(HERE, 'site.webmanifest'), join(HERE, 'icons', 'apple-touch-icon-180-v8.png'), join(HERE, 'icons', 'apple-touch-icon-167-v8.png'), join(HERE, 'icons', 'apple-touch-icon-152-v8.png'), join(HERE, 'icons', 'apple-touch-icon-120-v8.png'), join(HERE, 'icons', 'icon-192.png'), join(HERE, 'icons', 'icon-512.png'), join(HERE, 'icons', 'icon-maskable-512.png'), join(HERE, 'icons', 'favicon.svg'), join(HERE, 'icons', 'favicon-32.png'), join(HERE, 'icons', 'favicon-16.png')]) {
+for (const f of [entry, clientPath, join(HERE, 'index.html'), join(HERE, 'styles.css'), join(HERE, 'changelog.html'), join(HERE, 'site.webmanifest'), join(HERE, 'icons', 'apple-touch-icon-180-v9.png'), join(HERE, 'icons', 'apple-touch-icon-167-v9.png'), join(HERE, 'icons', 'apple-touch-icon-152-v9.png'), join(HERE, 'icons', 'apple-touch-icon-120-v9.png'), join(HERE, 'icons', 'icon-192.png'), join(HERE, 'icons', 'icon-512.png'), join(HERE, 'icons', 'icon-maskable-512.png'), join(HERE, 'icons', 'favicon.svg'), join(HERE, 'icons', 'favicon-32.png'), join(HERE, 'icons', 'favicon-16.png')]) {
   readFileSync(f) // fail early with a clear ENOENT
 }
 rmSync(outDir, { recursive: true, force: true })
@@ -77,7 +77,7 @@ cpSync(join(HERE, 'icons'), join(outDir, 'icons'), { recursive: true })
 // root-level fallbacks: iOS also probes /apple-touch-icon.png (and the 180x180 / precomposed
 // names for older versions) when a <link> is missed/cached — ship the v6 art there too
 for (const rootName of ['apple-touch-icon.png', 'apple-touch-icon-180x180.png', 'apple-touch-icon-precomposed.png']) {
-  copyFileSync(join(HERE, 'icons', 'apple-touch-icon-180-v8.png'), join(outDir, rootName))
+  copyFileSync(join(HERE, 'icons', 'apple-touch-icon-180-v9.png'), join(outDir, rootName))
 }
 writeFileSync(join(outDir, '.nojekyll'), '')
 const result = await build({
@@ -103,10 +103,10 @@ if (!bundle.includes('__ModuleLoader__') || !bundle.includes('sudoku-board')) {
 }
 // icon / manifest self-check: the Add-to-Home-Screen assets must ship with every build
 const distIndex = readFileSync(join(outDir, 'index.html'), 'utf8')
-for (const need of ['./icons/apple-touch-icon-180-v8.png', './icons/apple-touch-icon-152-v8.png', './icons/favicon.svg?v=8', './site.webmanifest?v=8', './icons/apple-touch-icon-precomposed.png']) {
+for (const need of ['./icons/apple-touch-icon-180-v9.png', './icons/apple-touch-icon-152-v9.png', './icons/favicon.svg?v=9', './site.webmanifest?v=9', './icons/apple-touch-icon-precomposed.png']) {
   if (!distIndex.includes(need)) throw new Error('build self-check failed: index.html missing ' + need)
 }
-for (const need of ['apple-touch-icon-180-v8.png', 'apple-touch-icon-167-v8.png', 'apple-touch-icon-152-v8.png', 'apple-touch-icon-120-v8.png', 'icon-192-v8.png', 'icon-512-v8.png', 'icon-maskable-512-v8.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'apple-touch-icon-180x180.png', 'apple-touch-icon-precomposed.png', 'favicon.svg', 'favicon-32.png', 'favicon-16.png']) {
+for (const need of ['apple-touch-icon-180-v9.png', 'apple-touch-icon-167-v9.png', 'apple-touch-icon-152-v9.png', 'apple-touch-icon-120-v9.png', 'icon-192-v9.png', 'icon-512-v9.png', 'icon-maskable-512-v9.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'apple-touch-icon-180x180.png', 'apple-touch-icon-precomposed.png', 'favicon.svg', 'favicon-32.png', 'favicon-16.png']) {
   readFileSync(join(outDir, 'icons', need))
 }
 JSON.parse(readFileSync(join(outDir, 'site.webmanifest'), 'utf8'))
@@ -143,6 +143,6 @@ writeFileSync(join(outDir, '.build-info.json'), JSON.stringify({
   version: BUILD_VERSION,
   builtAt: new Date().toISOString(),
   node: process.version,
-  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'v2/index.html': bytes('v2/index.html'), 'v2/app.js': bytes('v2/app.js'), 'v2/styles.css': bytes('v2/styles.css'), 'v2/changelog.html': bytes('v2/changelog.html'), '404.html': bytes('404.html'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v8.png': bytes('icons/apple-touch-icon-180-v8.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
+  files: { 'index.html': bytes('index.html'), 'app.js': bytes('app.js'), 'styles.css': bytes('styles.css'), 'v2/index.html': bytes('v2/index.html'), 'v2/app.js': bytes('v2/app.js'), 'v2/styles.css': bytes('v2/styles.css'), 'v2/changelog.html': bytes('v2/changelog.html'), '404.html': bytes('404.html'), 'site.webmanifest': bytes('site.webmanifest'), 'apple-touch-icon-180-v9.png': bytes('icons/apple-touch-icon-180-v9.png'), 'apple-touch-icon.png': bytes('apple-touch-icon.png') },
 }, null, 2) + '\n')
 console.log('web build:', outDir, '| version', BUILD_VERSION, '| app.js', Math.round(bytes('app.js') / 1024), 'KB | styles.css', Math.round(bytes('styles.css') / 1024), 'KB | index.html', bytes('index.html'), 'B | v2/app.js', Math.round(bytes('v2/app.js') / 1024), 'KB | 404.html', bytes('404.html'), 'B')

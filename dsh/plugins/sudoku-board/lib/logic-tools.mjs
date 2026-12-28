@@ -55,12 +55,17 @@ export const TECH_SHORT = {
   'xyz-wing': 'XYZ-Wing',
   'w-wing': 'W-Wing',
   'x-chain': 'X链',
+  'x-cycle': 'X环',
+  'strong-ring': '强链环',
   'skyscraper': '摩天楼',
   'two-string-kite': '双线风筝',
   'crane': '起重机',
   'xy-chain': 'XY链',
   'simple-coloring': '简单着色',
   'locked-candidate': '区块排除法',
+  'box-remainder': '宫剩余',
+  'line-remainder': '行列剩余',
+  'group-remainder': 'group剩余',
   'bug-plus-one': 'BUG+1',
   'unique-rectangle-1': '唯一矩形 1',
   'unique-rectangle-2': '唯一矩形 2',
@@ -128,12 +133,22 @@ export const LOGIC_TOOL_GROUPS = [
     tools: [
       { id: 'single-chain', label: '单数链', sub: 'X链 / 摩天楼 / 双线风筝 / 起重机', techniques: ['x-chain', 'skyscraper', 'two-string-kite', 'crane'], aggregate: true, hint: '单数链：把单数字链技巧合成一键——X链 / 摩天楼 / 双线风筝 / 起重机，工具自动判断命中哪个（都命中都应用）' },
       { id: 'xy-chain', label: 'XY链', sub: 'XY-Chain', techniques: ['xy-chain'], hint: 'XY链（XY-Chain）：双值格首尾相接的链，两端共同可见的候选可删' },
+      { id: 'x-cycle', label: 'X环', sub: '偶环 / 奇环', techniques: ['x-cycle'], hint: 'X环（X-Cycle）：同一数字的强链环——偶环上异色共同可见的候选可删；偶环无可删时报「成环、无可排除」（不是矛盾）；奇环报同色相冲' },
+      { id: 'strong-ring', label: '强链环', sub: 'XY环 / 染色环', techniques: ['strong-ring'], hint: '强链环（XY环/染色环）：双值格 + 共轭对的强关系跨数字成环（含双色网/染色上的闭环）——偶环上同时看见同数字两色的候选可删；无则成环但无可排除；奇环同色相冲' },
     ],
   },
   {
     id: 'coloring', label: '染色', hint: '强链二染色',
     tools: [
       { id: 'simple-coloring', label: '简单着色', sub: 'Simple Coloring', techniques: ['simple-coloring'], hint: '简单着色（Simple Coloring）：同一数字强链二染色，同色相冲→该色全假；异色共同可见→删' },
+    ],
+  },
+  {
+    id: 'remainders', label: '剩余', hint: '宫 / 行列 / group',
+    tools: [
+      { id: 'remainder-box', label: '宫剩余', sub: '宫 → 行/列', techniques: ['box-remainder'], hint: '宫剩余：某数字在一宫只剩 ≥2 个位置且都在同一行/列 → 排除该行/列宫外的该数字' },
+      { id: 'remainder-line', label: '行列剩余', sub: '行/列 → 宫', techniques: ['line-remainder'], hint: '行列剩余：某数字在一行/列只剩 ≥2 个位置且都在同一宫 → 排除该宫其它格的该数字' },
+      { id: 'remainder-group', label: 'group剩余', sub: '同组剩余', techniques: ['group-remainder'], hint: 'group剩余：同一组 ≥2 个剩余格同时在 ≥2 个单元里都是完整剩余位置 → 同时看见整组的格可排除该数字' },
     ],
   },
   {
@@ -161,9 +176,10 @@ export const LOGIC_TOOL_GROUPS = [
  */
 export const LOGIC_FAMILY_TOOLS = [
   { id: 'subsets', label: '数对', hint: '数对：先点选候选数（如显性数对的两格）→ 再点它判断所选组合（显性 / 隐性 数对 · 三数对 · 四数对）', members: ['pair', 'triple', 'quad'] },
-  { id: 'chains', label: '数链', hint: '数链：先点选候选数（只点起点、终点也算）→ 再点它判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链）', members: ['single-chain', 'xy-chain'] },
+  { id: 'chains', label: '数链', hint: '数链：先点选候选数或格（起点+终点、多选、环上格都行）→ 判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链 + X环）', members: ['single-chain', 'xy-chain', 'x-cycle', 'strong-ring'] },
   { id: 'wings', label: '翼', hint: '翼：先点选候选数（如两翼端点）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'w-wing'] },
   { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
+  { id: 'remainders', label: '剩余', hint: '剩余：先点选候选数或格（如一组剩余格 r7c9、r9c9）→ 再点它判断（宫剩余 / 行列剩余 / group剩余）', members: ['remainder-box', 'remainder-line', 'remainder-group'] },
 ]
 
 const GROUP_BY_ID = new Map(LOGIC_TOOL_GROUPS.map((g) => [g.id, g]))
@@ -271,41 +287,75 @@ function joinedExplanation(det) {
 
 /**
  * 续二十 (2026-12-28 20:29 user): 「工具的逻辑是，先选候选数…就是判断用户选的候选数组合能不能
- * 使用『鱼』等工具，现在的方案太主动了」— strict candidate-selection matching.
- * `selectedKeys` are the user's selected candidate keys (`cell:digit`), `selCells` their cells,
- * `family` is subsets | chains | wings | fish (or '' for a single technique).
- * Rule: the selected cells must lie on the pattern, and the selection must BE the pattern:
- *   - 数对 / 鱼: selected cells === pattern cells (all pattern cells selected, nothing else);
- *     鱼 additionally requires every selected digit === the fish digit; 数对 requires every
- *     selected digit ∈ the subset's digit set (naked/hidden).
- *   - 数链: selected cells ⊆ pattern cells, at least 2 (start + end endpoints are enough);
- *     every selected digit === the chain digit (X链/摩天楼/双线风筝/起重机/XY链).
- *   - 翼: selected cells ⊆ pattern cells, at least 2 (e.g. the two wing endpoints); the wing
- *     cells are bivalue by construction, so the cells themselves identify the pattern.
- * Anything else is NOT a match (no whole-board fallback, no "elsewhere" hint).
+ * 使用『鱼』等工具，现在的方案太主动了」 — selection-scoped matching.
+ *
+ * 续二十一/二十二 (21:43–22:17 user): 「所有工具都灵活一点，也支持处理“多选格”…默认开启多选
+ * 候选数和多选格」「只能选开头跟结尾，我如果多选了，它就识别不出来了，是吧？那这个不行…要有一
+ * 点灵活度」「r4c4 的 3 和 9 以及它们的染色组成环了，但是点数链没有识别出来」→ 宽容匹配：
+ *   - selCells = 选中的格（点格/点候选都算）；selDigits = 选中候选的数字集合。
+ *   - 数对：模式格都在所选格内（多选了格不影响）；若选了候选，所选数字至少有一个属于该数组
+ *     （选错数字/只选 1 格不命中）。
+ *   - 鱼：整条鱼（含带鳍的鳍格）都在所选格内；若选了候选，所选数字须含鱼数字。
+ *   - 翼：所选格至少覆盖模式里的 2 格（两翼端点、3 格含枢轴、再多点无关格都认）。
+ *   - 数链（X链/摩天楼/双线风筝/起重机/XY链）：所选格至少覆盖链上 2 格（起点+终点或更多）；
+ *     若选了候选，所选数字须都等于链数字（错数字仍 miss）。
+ *   - 剩余（宫剩余/行列剩余/group剩余）：所选格须覆盖整组剩余格（可多点别的格）；若选了候选，
+ *     所选数字须含该数字。
+ *   - X环：选中的候选（同数字、落在环上）或所选格（都在环上）命中；偶环无删数时返回 inert
+ *     「成环无可排除」（不报 miss / 不当矛盾）；奇环报同色相冲。
+ * 严格模式仍不整盘查找、不提示别处；选得不够（1 格/单端点/只 2 个鱼格）或数字明显不对 → miss。
  */
-function strictInstanceOk(inst, selectedKeys, selCells, family) {
+function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
   if (!pat.length || !selCells.length) return false
-  if (!selCells.every((c) => pat.includes(c))) return false
-  const digits = selectedKeys.map((k) => Number(String(k).split(':')[1])).filter((d) => Number.isInteger(d))
+  const digits = uniq(selectedKeys.map((k) => Number(String(k).split(':')[1])).filter((d) => Number.isInteger(d)))
   const single = inst.digit !== undefined && inst.digit !== null && Number.isFinite(Number(inst.digit))
   const subsetDigits = Array.isArray(inst.digits) ? inst.digits.map(Number) : null
+  const selSet = new Set(selCells)
+  const covers = pat.every((c) => selSet.has(c))
+  const annKeys = Array.isArray(annotationKeys) ? annotationKeys : []
+  const overlap = selCells.filter((c) => pat.includes(c)).length
+  // 续二十二：X环 / 强链环（数链的环）—— 选中的候选落在环上，或所选格都在环上 /
+  // 环格都在所选格内（染色网包含环）即可；偶环无删数时由引擎作为 inert 命中返回。
+  if (inst.kind === 'x-cycle' || inst.kind === 'strong-ring') {
+    const ringNodes = Array.isArray(inst.ringNodes) && inst.ringNodes.length ? inst.ringNodes : null
+    const keyHit = selectedKeys.concat(annKeys).some((k) => {
+      if (ringNodes) return ringNodes.includes(String(k))
+      const parts = String(k).split(':')
+      return pat.includes(parts[0]) && Number(parts[1]) === Number(inst.digit)
+    })
+    const cellsOk = selCells.length > 0 && (selCells.every((c) => pat.includes(c)) || covers)
+    if (inst.kind === 'x-cycle') {
+      const digitsHit = digits.length === 0 || digits.includes(Number(inst.digit))
+      return digitsHit && (keyHit || cellsOk)
+    }
+    return keyHit || cellsOk
+  }
+  // 剩余：整组剩余格都在所选格内（可多点别的格）；数字若选了须对得上。
+  if (family === 'remainders' || inst.kind === 'box-remainder' || inst.kind === 'line-remainder' || inst.kind === 'group-remainder') {
+    if (!covers) return false
+    if (single && digits.length && !digits.includes(Number(inst.digit))) return false
+    return true
+  }
+  // 数对：模式格都被选中（多选格无妨）；选错数字（与数组数字无交集）不命中。
   if (family === 'subsets' || subsetDigits) {
-    if (selCells.length !== pat.length || !pat.every((c) => selCells.includes(c))) return false
-    if (subsetDigits && subsetDigits.length && !digits.every((d) => subsetDigits.includes(d))) return false
+    if (!covers) return false
+    // 选错数字（所选候选里有不属于该数组的数字）不命中；多选格（未选候选）无妨。
+    if (digits.length && subsetDigits && subsetDigits.length && !digits.every((d) => subsetDigits.includes(d))) return false
     return true
   }
+  // 鱼：整条鱼都在所选格内；选了候选时须全是鱼数字（单数字技巧；多选格无妨）。
   if (family === 'fish') {
-    if (selCells.length !== pat.length || !pat.every((c) => selCells.includes(c))) return false
-    if (single && !digits.every((d) => d === Number(inst.digit))) return false
+    if (!covers) return false
+    if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false
     return true
   }
-  // 数链 / 翼: endpoints (or more pattern cells) are enough, at least two cells.
-  if (selCells.length < 2) return false
-  if (family === 'wings') return true
-  if (single && !digits.every((d) => d === Number(inst.digit))) return false
+  // 翼：至少 2 个模式格在所选格内（两翼端点、3 格含枢轴、再多点别的格都认）。
+  if (family === 'wings') return overlap >= 2
+  // 数链（X链/摩天楼/双线风筝/起重机/XY链）：至少 2 个链上格在所选格内；若选了候选须同链数字。
+  if (overlap < 2) return false
+  if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false
   return true
 }
 
@@ -333,23 +383,35 @@ export function runLogicTool(state, toolId, options = {}) {
   }
   let selection = Array.isArray(options.selection) ? options.selection.filter(Boolean) : []
   const selectedCandidates = Array.isArray(options.selectedCandidates) ? options.selectedCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
+  // 续二十二 (22:26 user「除了考虑我选的格子，也要考虑我的染色和我画的强弱链」):
+  // annotationCandidates = 双色网染到的候选 + 非白候选色 + 画的链两端候选（由调用方算好）。
+  // 显式没选时，拿它们当选区（按染色/链分析）；显式选了时与显式选区并起来（都考虑）。
+  const annotationCandidates = Array.isArray(options.annotationCandidates) ? options.annotationCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
+  const annotationCells = Array.isArray(options.annotationCells) ? options.annotationCells.filter((c) => /^r[1-9]c[1-9]$/.test(String(c))) : annotationCandidates.map((k) => String(k).split(':')[0])
   const strictSelection = options.strictSelection === true
   // 续二十 strict tool mode: NO selection → do nothing (no whole-board detection at all).
-  if (strictSelection && !selectedCandidates.length) {
+  // 续二十二: 选区 = 点选的格（多选格）∪ 所选候选所在的格（candidate multi-select 也保留）。
+  if (strictSelection && !selectedCandidates.length && !selection.length && !annotationCandidates.length && !annotationCells.length) {
     return {
       ok: true, toolId: tool.id, toolLabel: tool.label, group: tool.group, groupLabel: tool.groupLabel,
       aggregate: Boolean(tool.aggregate), family: Boolean(tool.family), members: Array.isArray(tool.members) ? tool.members.slice() : null,
       status: 'need-selection', matched: false, inert: false, selection: [], selectedCandidates: [], strictSelection: true, wholeBoard: false,
       eliminations: [], placements: [], patternCells: [], techniqueMatches: [], matchedNames: [], matchedIds: [], foundElsewhere: [],
-      explanation: '', reason: 'select candidates first', warnings: [], errors: [],
+      explanation: '', reason: 'select candidates or cells first', warnings: [], errors: [],
     }
   }
+  // Coverage for the family aggregate prefers the user's EXPLICIT selection when present
+  // (colouring/links then don't out-vote what they clicked); annotation-only uses annotation cells.
+  const explicitSelection = strictSelection
+    ? uniq(selection.concat(selectedCandidates.map((k) => String(k).split(':')[0])))
+    : selection.slice()
   if (strictSelection) {
-    selection = uniq(selectedCandidates.map((k) => String(k).split(':')[0])).sort((a, b) => {
+    selection = uniq(selection.concat(annotationCells, selectedCandidates.map((k) => String(k).split(':')[0]))).sort((a, b) => {
       const ma = /^r([1-9])c([1-9])$/.exec(a) || []; const mb = /^r([1-9])c([1-9])$/.exec(b) || []
       return (Number(ma[1]) - Number(mb[1])) || (Number(ma[2]) - Number(mb[2]))
     })
   }
+  const coverCells = explicitSelection.length ? explicitSelection : selection
   const includeInert = strictSelection ? true : (options.includeInert !== undefined ? Boolean(options.includeInert) : selection.length > 0)
   const baseOpts = selection.length ? { selection, includeInert } : { includeInert }
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
@@ -406,19 +468,25 @@ export function runLogicTool(state, toolId, options = {}) {
   // Family aggregates (数对/数链/翼/鱼): the selected cells are authoritative ACROSS the whole family —
   // keep only the constituents covering the most selected cells (e.g. 7 selected swordfish cells → 三剑鱼,
   // not a 水母/带鳍 X翼 that merely grazes one of them); if nothing touches the selection, report elsewhere.
-  if (selection.length && tool.family && techniqueMatches.length > 0) {
-    const cov = techniqueMatches.map((m) => selection.filter((c) => m.patternCells.includes(c)).length)
+  if (coverCells.length && tool.family && techniqueMatches.length > 0) {
+    const cov = techniqueMatches.map((m) => coverCells.filter((c) => m.patternCells.includes(c)).length)
     const maxCov = Math.max(...cov)
     let keep = []
     if (maxCov > 0) keep = techniqueMatches.filter((_, i) => cov[i] === maxCov)
     else {
-      keep = techniqueMatches.filter((m) => m.eliminations.some((e) => selection.includes(e.cell)) || m.placements.some((p) => selection.includes(p.cell)))
+      keep = techniqueMatches.filter((m) => m.eliminations.some((e) => coverCells.includes(e.cell)) || m.placements.some((p) => coverCells.includes(p.cell)))
       if (!keep.length) {
         for (const m of techniqueMatches) {
           foundElsewhere.push({ techniqueId: m.techniqueId, names: m.names, patternCells: m.patternCells, eliminations: m.eliminations, placements: m.placements, explanation: m.explanation })
         }
         techniqueMatches.length = 0
       }
+    }
+    // Prefer ACTIVE patterns (delete/place) over inert shapes when both tie on the best coverage
+    // (e.g. a 7-cell swordfish + finned inert shapes covering the same selection → 三剑鱼 only).
+    if (!strictSelection && keep.length > 1) {
+      const active = keep.filter((m) => (m.eliminations && m.eliminations.length) || (m.placements && m.placements.length))
+      if (active.length) keep = active
     }
     if (keep.length && keep.length < techniqueMatches.length) techniqueMatches.splice(0, techniqueMatches.length, ...keep)
   }
@@ -429,7 +497,7 @@ export function runLogicTool(state, toolId, options = {}) {
     const strictMatches = []
     for (const m of techniqueMatches) {
       const insts = Array.isArray(m.matches) ? m.matches : []
-      const okInsts = insts.filter((inst) => strictInstanceOk(inst, selectedCandidates, selection, family))
+      const okInsts = insts.filter((inst) => strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates))
       if (!okInsts.length) continue
       strictMatches.push(Object.assign({}, m, {
         eliminations: dedupeElims(okInsts.flatMap((i) => i.eliminations || [])),
@@ -439,8 +507,15 @@ export function runLogicTool(state, toolId, options = {}) {
         matches: okInsts,
       }))
     }
+    // After selection-scoped filtering, prefer ACTIVE (delete/place) matches over inert ties
+    // (e.g. a real 三剑鱼 / XY链 that touches the selection beats an inert 成鱼/环 shape).
+    let strictFinal = strictMatches
+    if (strictFinal.length > 1) {
+      const active = strictFinal.filter((m) => (m.eliminations && m.eliminations.length) || (m.placements && m.placements.length))
+      if (active.length) strictFinal = active
+    }
     techniqueMatches.length = 0
-    techniqueMatches.push(...strictMatches)
+    techniqueMatches.push(...strictFinal)
     foundElsewhere.length = 0
   }
   const matched = techniqueMatches.length > 0
@@ -474,6 +549,9 @@ export function runLogicTool(state, toolId, options = {}) {
     inert,
     selection,
     selectedCandidates: selectedCandidates.slice(),
+    annotationCandidates: annotationCandidates.slice(),
+    annotationCells: annotationCells.slice(),
+    annotationUsed: annotationCandidates.length > 0 || annotationCells.length > 0,
     strictSelection,
     wholeBoard: selection.length === 0,
     eliminations,

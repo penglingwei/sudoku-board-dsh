@@ -1,0 +1,281 @@
+{
+  "generatedAt": "2026-12-28T14:55:37.207Z",
+  "scenarios": [
+    {
+      "id": "ywing-3cells",
+      "title": "Nx55(ac963ba1: Y-wing r5c5/r5c7/r4c8) 只选 3 格 → 翼（应 XY-Wing 删 r4c4:4、r5c9:4）",
+      "before": {
+        "status": "need-selection",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "select candidates first"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "XY-Wing"
+        ],
+        "elim": [
+          "r4c4:4",
+          "r5c9:4"
+        ],
+        "inert": false,
+        "text": "Y翼（XY-Wing）：枢轴 r5c7 [1,9]；两翼 r5c5 [1,4] 与 r4c8 [4,9] 都看见枢轴，公共候选 4；两翼至少一个为 4，排除同时看见两翼的 4：r4c4:4、r5c9:4。"
+      }
+    },
+    {
+      "id": "ywing-3cands",
+      "title": "Nx55(ac963ba1) 点 3 个候选 r5c5:1+r5c7:1+r4c8:4 → 翼",
+      "before": {
+        "status": "hit",
+        "matched": [
+          "XY-Wing"
+        ],
+        "elim": [
+          "r4c4:4",
+          "r5c9:4"
+        ],
+        "inert": false,
+        "text": "Y翼（XY-Wing）：枢轴 r5c7 [1,9]；两翼 r5c5 [1,4] 与 r4c8 [4,9] 都看见枢轴，公共候选 4；两翼至少一个为 4，排除同时看见两翼的 4：r4c4:4、r5c9:4。"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "XY-Wing"
+        ],
+        "elim": [
+          "r4c4:4",
+          "r5c9:4"
+        ],
+        "inert": false,
+        "text": "Y翼（XY-Wing）：枢轴 r5c7 [1,9]；两翼 r5c5 [1,4] 与 r4c8 [4,9] 都看见枢轴，公共候选 4；两翼至少一个为 4，排除同时看见两翼的 4：r4c4:4、r5c9:4。"
+      }
+    },
+    {
+      "id": "ring-d21",
+      "title": "Nx55(d21e5b65) r4c4:3+r4c4:9 → 数链",
+      "before": {
+        "status": "miss",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "selected candidates do not form a 数链 pattern"
+      },
+      "after": {
+        "status": "inert",
+        "matched": [
+          "X环",
+          "强链环"
+        ],
+        "elim": [],
+        "inert": true,
+        "text": "X环（偶环）：数字 3 的强链环 r4c1、r5c2、r5c6、r4c4、r8c4（5 格偶环，A=r4c1、r5c6、r8c4 / B=r5c2、r4c4）；环上没有同时看见两种颜色的 3，环本身不产生删数（不是矛盾）。；X环（偶环）：数字 9 的强链环 r2c4、r4c4、r5c6、r5c7、r"
+      }
+    },
+    {
+      "id": "ring-25",
+      "title": "Nx55(25e10ab2 隐数对后) r4c4:3+r4c4:9 → 数链",
+      "before": {
+        "status": "miss",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "selected candidates do not form a 数链 pattern"
+      },
+      "after": {
+        "status": "inert",
+        "matched": [
+          "X环",
+          "强链环"
+        ],
+        "elim": [],
+        "inert": true,
+        "text": "X环（偶环）：数字 3 的强链环 r4c1、r5c2、r5c6、r4c4、r8c4（5 格偶环，A=r4c1、r5c6、r8c4 / B=r5c2、r4c4）；环上没有同时看见两种颜色的 3，环本身不产生删数（不是矛盾）。；X环（偶环）：数字 9 的强链环 r2c4、r4c4、r5c6、r5c7、r"
+      }
+    },
+    {
+      "id": "colouring-25",
+      "title": "Nx55(25e10ab2) 双色网 2 组、不选格/候选 → 数链（应参考染色）",
+      "before": {
+        "status": "need-selection",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "select candidates first"
+      },
+      "after": {
+        "status": "inert",
+        "matched": [
+          "强链环"
+        ],
+        "elim": [],
+        "inert": true,
+        "text": "强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r2c4、r2c6、r4c1、r4c4、r5c2、r5c5、r5c6、r5c7、r7c6、r8c4；A=r2c4:6、r7c6:6、r2c6:9、r4c4:9、r8c4:3、r4c1:3、r5c2:4、r5c5:1、r5c7:9、r5c6"
+      }
+    },
+    {
+      "id": "finned4-inert",
+      "title": "Nx55(25e10ab2) 4 的带鳍 X翼（行 2/7、覆盖列 5/9、鳍 r7c4+r7c6）→ 鱼（成鱼无删数）",
+      "before": {
+        "status": "miss",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "selected candidates do not form a 鱼 pattern"
+      },
+      "after": {
+        "status": "inert",
+        "matched": [
+          "带鳍 X翼"
+        ],
+        "elim": [],
+        "inert": true,
+        "text": "带鳍/退化X翼（二阶鱼）：数字 4 在第 2、7 行的候选除第 5、9 列外，还多出“鳍”r7c4、r7c6（都在第 8 宫）；但第 8 宫的列上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。"
+      }
+    },
+    {
+      "id": "finned4-cells",
+      "title": "Nx55(25e10ab2) 4 的带鳍 X翼（只选 5 格）→ 鱼",
+      "before": {
+        "status": "need-selection",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "select candidates first"
+      },
+      "after": {
+        "status": "inert",
+        "matched": [
+          "带鳍 X翼"
+        ],
+        "elim": [],
+        "inert": true,
+        "text": "带鳍/退化X翼（二阶鱼）：数字 4 在第 2、7 行的候选除第 5、9 列外，还多出“鳍”r7c4、r7c6（都在第 8 宫）；但第 8 宫的列上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。"
+      }
+    },
+    {
+      "id": "finned5-hit",
+      "title": "Nx55(25e10ab2) 5 的带鳍 X翼（行 2/4、覆盖列 5/9、鳍 r4c7）→ 鱼 删 r6c9:5",
+      "before": {
+        "status": "hit",
+        "matched": [
+          "带鳍 X翼"
+        ],
+        "elim": [
+          "r6c9:5"
+        ],
+        "inert": false,
+        "text": "带鳍/退化X翼（二阶鱼）：数字 5 在第 2、4 行的候选除第 5、9 列外，还多出“鳍”r4c7（都在第 6 宫）；若鳍为真则该宫排除 5，若鳍全假则退化为鱼；因此排除鳍宫∩覆盖线上的 5：r6c9:5。"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "带鳍 X翼"
+        ],
+        "elim": [
+          "r6c9:5"
+        ],
+        "inert": false,
+        "text": "带鳍/退化X翼（二阶鱼）：数字 5 在第 2、4 行的候选除第 5、9 列外，还多出“鳍”r4c7（都在第 6 宫）；若鳍为真则该宫排除 5，若鳍全假则退化为鱼；因此排除鳍宫∩覆盖线上的 5：r6c9:5。"
+      }
+    },
+    {
+      "id": "remainder-box",
+      "title": "Nx25 只选 r4c7,r4c8 两格 → 剩余（宫剩余，应删 r4c1:9,r4c2:9）",
+      "before": {
+        "status": "error",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "unknown logic tool: remainders"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "宫剩余",
+          "group剩余"
+        ],
+        "elim": [
+          "r4c1:9",
+          "r4c2:9"
+        ],
+        "inert": false,
+        "text": "宫剩余：第 6 宫的数字 9 只剩 r4c7、r4c8（都在第 4 行）→ 第 4 行其它格的 9 可排除：r4c1:9、r4c2:9。；group剩余：第 6 宫的数字 9 的剩余位置是一组 r4c7、r4c8 → 同时看见整组的格可排除 9：r4c1:9、r4c2:9。"
+      }
+    },
+    {
+      "id": "remainder-line",
+      "title": "Nx25 只选 r3c1,r3c2 两格 → 剩余（行列剩余，应删 r2c1:4,r2c2:4,r1c1:9,r1c2:9,r1c3:9）",
+      "before": {
+        "status": "error",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "unknown logic tool: remainders"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "行列剩余",
+          "group剩余"
+        ],
+        "elim": [
+          "r2c1:4",
+          "r2c2:4",
+          "r1c1:9",
+          "r1c2:9",
+          "r1c3:9"
+        ],
+        "inert": false,
+        "text": "行列剩余：第 3 行的数字 4 只剩 r3c1、r3c2（都在第 1 宫）→ 第 1 宫其它格的 4 可排除：r2c1:4、r2c2:4。；行列剩余：第 3 行的数字 9 只剩 r3c1、r3c2（都在第 1 宫）→ 第 1 宫其它格的 9 可排除：r1c1:9、r1c2:9、r1c3:9。；gro"
+      }
+    },
+    {
+      "id": "remainder-group",
+      "title": "合成盘：数字 1 在第 9 宫的剩余组是 r7c9+r9c9（同列 9），r2c9 也有 1 → group剩余 删 r2c9:1（同时 宫剩余）",
+      "before": {
+        "status": "error",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "unknown logic tool: remainders"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "宫剩余",
+          "group剩余"
+        ],
+        "elim": [
+          "r2c9:1"
+        ],
+        "inert": false,
+        "text": "宫剩余：第 9 宫的数字 1 只剩 r7c9、r9c9（都在第 9 列）→ 第 9 列其它格的 1 可排除：r2c9:1。；group剩余：第 9 宫的数字 1 的剩余位置是一组 r7c9、r9c9 → 同时看见整组的格可排除 1：r2c9:1。"
+      }
+    },
+    {
+      "id": "ywing-nx34-3cells",
+      "title": "Nx34 只选 3 格 r2c5,r2c2,r3c4 → 翼（应 XY-Wing 删 r3c2:8,r3c3:8）",
+      "before": {
+        "status": "need-selection",
+        "matched": [],
+        "elim": [],
+        "inert": false,
+        "text": "select candidates first"
+      },
+      "after": {
+        "status": "hit",
+        "matched": [
+          "XY-Wing"
+        ],
+        "elim": [
+          "r3c2:8",
+          "r3c3:8"
+        ],
+        "inert": false,
+        "text": "Y翼（XY-Wing）：枢轴 r2c5 [1,9]；两翼 r2c2 [8,9] 与 r3c4 [1,8] 都看见枢轴，公共候选 8；两翼至少一个为 8，排除同时看见两翼的 8：r3c2:8、r3c3:8。"
+      }
+    }
+  ]
+}
