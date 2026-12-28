@@ -34,10 +34,14 @@
       { key: 'l', name: 'lime', hex: SOFT.lime },
     ]
     const DEFAULT_TOOL = 'highlight'
-    /** Tool tabs with their keyboard shortcuts: Q 填数 / W 候选 / E 颜色(经典: 着色) / R 边界 / H 高亮 / L 链 / K 候选色 / T 双色; ALS tab (A) appears only when the board has `als` notation. */
-    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'R'], ['highlight', '高亮', 'H'], ['link', '链', 'L'], ['candcolor', '候选色', 'K'], ['two', '双色', 'T']]
-    const ALS_TOOL_DEF = ['als', 'ALS', 'A']
-    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'border', h: 'highlight', l: 'link', k: 'candcolor', t: 'two', a: 'als' }
+    /** Tool tabs with their keyboard shortcuts — two left-hand rows, same keys on every layout:
+     *  Q W E R = 填数 / 候选 / 着色(颜色) / 高亮,  A S D F = 链 / 候选色 / 双色 / ALS;
+     *  chaos-only 边界 = T (next to R, QWERT row). (2026-12-28 下午 user: 「工具快捷键设计成 QWER 和
+     *  ASDF 因为它们在键盘相同区域，方便按」.) Display order stays 填数/候选/颜色/边界/高亮/链/
+     *  候选色/双色 (+ALS when marks / on classic). */
+    const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'T'], ['highlight', '高亮', 'R'], ['link', '链', 'A'], ['candcolor', '候选色', 'S'], ['two', '双色', 'D']]
+    const ALS_TOOL_DEF = ['als', 'ALS', 'F']
+    const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'highlight', a: 'link', s: 'candcolor', d: 'two', f: 'als', t: 'border' }
     /** Numeric keys inside each tool fire that tool's option buttons by displayed order
      *  (1–9); 0 / Backspace / Delete = the tool's clear/无色 where one exists. Returns a
      *  semantic command (or null); BoardCard's key handler and the UI share this mapping. */

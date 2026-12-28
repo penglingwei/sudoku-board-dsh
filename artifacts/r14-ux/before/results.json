@@ -1,0 +1,316 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "steps": {
+    "two_setup": {
+      "sel": [
+        "r1c4"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "4"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "H",
+          "aria": "H",
+          "text": "高亮H"
+        },
+        {
+          "tool": "link",
+          "key": "L",
+          "aria": "L",
+          "text": "链L"
+        },
+        {
+          "tool": "candcolor",
+          "key": "K",
+          "aria": "K",
+          "text": "候选色K"
+        },
+        {
+          "tool": "two",
+          "key": "T",
+          "aria": "T",
+          "text": "双色T"
+        },
+        {
+          "tool": "als",
+          "key": "A",
+          "aria": "A",
+          "text": "ALSA"
+        }
+      ],
+      "note": "已高亮数字 4（可点候选数字；点空不取消高亮）",
+      "svgTitles": 1,
+      "svgTitleText": "经典 9×9 · 宗师练习 ③",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "two_emptyClick": {
+      "sel": [
+        "r1c4"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "4"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "H",
+          "aria": "H",
+          "text": "高亮H"
+        },
+        {
+          "tool": "link",
+          "key": "L",
+          "aria": "L",
+          "text": "链L"
+        },
+        {
+          "tool": "candcolor",
+          "key": "K",
+          "aria": "K",
+          "text": "候选色K"
+        },
+        {
+          "tool": "two",
+          "key": "T",
+          "aria": "T",
+          "text": "双色T"
+        },
+        {
+          "tool": "als",
+          "key": "A",
+          "aria": "A",
+          "text": "ALSA"
+        }
+      ],
+      "note": "双色：请点候选数字（点空不取消高亮，高亮保持 4；点已填格可切高亮）",
+      "svgTitles": 1,
+      "svgTitleText": "经典 9×9 · 宗师练习 ③",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "two_emptyClick_hl8": {
+      "sel": [
+        "r2c3"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "8"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "H",
+          "aria": "H",
+          "text": "高亮H"
+        },
+        {
+          "tool": "link",
+          "key": "L",
+          "aria": "L",
+          "text": "链L"
+        },
+        {
+          "tool": "candcolor",
+          "key": "K",
+          "aria": "K",
+          "text": "候选色K"
+        },
+        {
+          "tool": "two",
+          "key": "T",
+          "aria": "T",
+          "text": "双色T"
+        },
+        {
+          "tool": "als",
+          "key": "A",
+          "aria": "A",
+          "text": "ALSA"
+        }
+      ],
+      "note": "双色：请点候选数字（点空不取消高亮，高亮保持 8；点已填格可切高亮）",
+      "svgTitles": 1,
+      "svgTitleText": "经典 9×9 · 宗师练习 ③",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "keys_tabs": {
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "H",
+          "aria": "H",
+          "text": "高亮H"
+        },
+        {
+          "tool": "link",
+          "key": "L",
+          "aria": "L",
+          "text": "链L"
+        },
+        {
+          "tool": "candcolor",
+          "key": "K",
+          "aria": "K",
+          "text": "候选色K"
+        },
+        {
+          "tool": "two",
+          "key": "T",
+          "aria": "T",
+          "text": "双色T"
+        },
+        {
+          "tool": "als",
+          "key": "A",
+          "aria": "A",
+          "text": "ALSA"
+        }
+      ],
+      "note": "快捷键 Q/W/E/H/L/K/T/A 切工具 · B 双值 · N 自动1 · Z 撤销"
+    },
+    "keys_pressed": [
+      [
+        "r",
+        "highlight"
+      ],
+      [
+        "a",
+        "als"
+      ],
+      [
+        "s",
+        "als"
+      ],
+      [
+        "d",
+        "als"
+      ],
+      [
+        "f",
+        "als"
+      ],
+      [
+        "h",
+        "highlight"
+      ],
+      [
+        "l",
+        "link"
+      ],
+      [
+        "k",
+        "candcolor"
+      ],
+      [
+        "t",
+        "two"
+      ],
+      [
+        "q",
+        "digit"
+      ],
+      [
+        "w",
+        "candidate"
+      ],
+      [
+        "e",
+        "color"
+      ]
+    ],
+    "hover": {
+      "svgTitles": 1,
+      "svgTitleText": "经典 9×9 · 宗师练习 ③",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    }
+  }
+}

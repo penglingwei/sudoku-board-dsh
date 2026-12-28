@@ -1,0 +1,23 @@
+[PASS] linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8） — 4 checks, 0 failed (6154ms)
+
+PASS: 1/1 loops, 4 checks, 0 failed → http://127.0.0.1:8802/
+{
+  "startedAt": "2026-12-28T06:09:37.051Z",
+  "base": "http://127.0.0.1:8802/",
+  "loops": [
+    {
+      "name": "linkarc 竖链绕弧（续十五）：同列跨格链穿过中间候选时必须绕弧、不穿数字（几何断言到不相关候选中心 ≥ 8）",
+      "ok": true,
+      "ms": 6154,
+      "checks": 4,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 4,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T06:09:45.397Z",
+  "ok": true
+}

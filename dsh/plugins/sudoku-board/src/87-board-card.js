@@ -948,24 +948,18 @@
         const clickedEntry = displayModel.values.get(cell)
         const glyphTool = mode === 'link' || mode === 'two' || mode === 'candcolor'
         // Glyph-only tools (链 / 双色 / 候选色) act on candidate glyphs. A plain click on an
-        // empty cell / no-candidate area is a "blank" gesture: when a 高亮 is active it
-        // cancels the 高亮 and the incidental selection, so the board goes back to clean
-        // (the old code left 高亮 stuck and only selected the empty cell — users had to
-        // hunt for 高亮 清除). Multi-select, Ctrl/Cmd/Shift and multi-drag stay pure
-        // selection gestures and never clear the highlight here.
-        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0) {
-          // 双色 (2026-12-27 晚（续六）user: 「在双色区域如果点到了一个空的无法填色的区域的话，
-          // 那个高亮会被取消掉，这个不在我的预期内」): clicking blank/empty in 双色 keeps the
-          // 高亮 (sticky) and leaves the selection as-is; only 链/候选色 keep the "点空取消高亮"
-          // rule from the earlier highlight-switch fix. Use 清除/0 or a filled-cell toggle to
-          // change the highlight in 双色.
-          if (mode === 'two') {
-            setFocused(true)
-            focusRoot()
-            if (pin) { setPinEditing(true); clearPinFeedback() }
-            showFeedback('双色：请点候选数字（点空不取消高亮，高亮保持 ' + String(highlightDigitRef.current) + '；点已填格可切高亮）', true, Boolean(pin))
-            return
-          }
+        // empty cell / no-candidate area is a "blank" gesture: for 链/候选色, when a 高亮 is
+        // active it cancels the 高亮 and the incidental selection so the board goes back to
+        // clean (the old code left 高亮 stuck and only selected the empty cell — users had to
+        // hunt for 高亮 清除). 双色 is different (2026-12-27 晚（续六）user: 「在双色区域如果点到了
+        // 一个空的无法填色的区域的话，那个高亮会被取消掉，这个不在我的预期内」+ 2026-12-28 下午
+        // user: 「双色工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」):
+        // a blank click in 双色 is a NORMAL cell selection — it selects the clicked cell (and
+        // clicking a filled cell still switches 高亮 + selects) while the active 高亮 stays
+        // sticky (never cancelled). So 双色 is excluded from the cancel branch and falls
+        // through to the normal selection path below. Multi-select, Ctrl/Cmd/Shift and
+        // multi-drag stay pure selection gestures and never clear the highlight here.
+        if (!clickedEntry && !pureModifier && !wasMulti && glyphTool && highlightDigitRef.current !== 0 && mode !== 'two') {
           setHighlightDigit(0)
           highlightCellRef.current = null
           clearSelection({ keepMulti: true })

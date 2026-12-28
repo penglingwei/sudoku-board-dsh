@@ -612,16 +612,16 @@ async function runEditFlow(cdp, { expected, editCell }) {
       const modeKeyQ = readTool();
       await press('e');
       const modeKeyE = readTool();
-      await press('r');
-      const modeKeyR = readTool();
-      await press('h');
-      const modeKeyH = readTool();
-      await press('l');
-      const modeKeyL = readTool();
-      await press('k');
-      const modeKeyK = readTool();
       await press('t');
       const modeKeyT = readTool();
+      await press('r');
+      const modeKeyR = readTool();
+      await press('a');
+      const modeKeyA = readTool();
+      await press('s');
+      const modeKeyS = readTool();
+      await press('d');
+      const modeKeyD = readTool();
       await press('w');
       const modeKeyW = readTool();
       const modeKeysKeptState = { tagUnchanged: txt('[data-sb-tag-value]') === tagBeforeModeKeys, selectionCount: readTool().selectionCount };
@@ -1024,7 +1024,7 @@ async function runEditFlow(cdp, { expected, editCell }) {
       await press('Escape');
       multi.afterEscape2 = selInfo();
 
-      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyR, modeKeyH, modeKeyL, modeKeyK, modeKeyT, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, candOnFilledBefore, candFilledState, candClearFilled, candDigitOnFilled, candClearKey, tag, reset, multi };
+      return { cell, baseline, select, keyTabHints, modeKeyQ, modeKeyE, modeKeyT, modeKeyR, modeKeyA, modeKeyS, modeKeyD, modeKeyW, modeKeysKeptState, modeKeyInInput, keyboardCandidateOn, keyboardCandidateOff, candidate, keyboardFill, fill, color, colorDigitIgnored, border, candOnFilledBefore, candFilledState, candClearFilled, candDigitOnFilled, candClearKey, tag, reset, multi };
     } catch (e) {
       return { error: String(e && e.stack ? e.stack : e) };
     }
@@ -1794,11 +1794,13 @@ async function runPinDesktopTest(cdp, { spec, width }) {
     const keyQ = overlayMode();
     await pressKey('e');
     const keyE = overlayMode();
+    await pressKey('t');
+    const keyT = overlayMode();
     await pressKey('r');
     const keyR = overlayMode();
     await pressKey('w');
     const keyW = overlayMode();
-    const editModeKeys = { q: keyQ, e: keyE, r: keyR, w: keyW };
+    const editModeKeys = { q: keyQ, e: keyE, t: keyT, r: keyR, w: keyW };
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }));
     await sleep(230);
     const editPin2 = document.querySelector('[data-sb-pin]');
@@ -2599,7 +2601,7 @@ async function runClassicChecks({ cdp, outDir }) {
   })()`)
   // Shared highlight state: selecting a filled cell presses the matching 高亮 button
   // (same state as clicking it); selecting an empty cell keeps it (sticky).
-  await pressKey('h'); await sleep2(160)
+  await pressKey('r'); await sleep2(160)
   const autoHlShared = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
     const pressedEl = tb ? tb.querySelector('[data-sb-option^="highlight:"][aria-pressed="true"]') : null;
@@ -2616,7 +2618,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('w'); await sleep2(120)
   await clickCell('r1c2', 'figure'); await sleep2(160)
   const autoHlCleared = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); return { highlights: svg.querySelectorAll('[data-sb-highlight]').length, rings: svg.querySelectorAll('[data-sb-highlight-ring]').length, selected: (document.querySelector('figure [data-sb-selected]') || {}).textContent || '' } })()`)
-  await pressKey('h'); await sleep2(140)
+  await pressKey('r'); await sleep2(140)
   const autoHlClearedShared = await evalAsync(cdp, `(() => {
     const tb = document.querySelector('figure [data-sb-toolbar]');
     return {
@@ -2684,7 +2686,7 @@ async function runClassicChecks({ cdp, outDir }) {
   }
   const tagAfterFill = st ? st.tag : null
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-edit-760.png')))
-  // E opens classic 着色; R stays ignored (no border tab in classic)
+  // E opens classic 着色; T (边界) stays ignored (no border tab in classic)
   await pressKey('e')
   st = await readState('figure')
   {
@@ -2694,11 +2696,11 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, st && st.options.length === 10, '着色 shows 9 swatches + 无色, got ' + String(st && st.options.length))
     add('classic keyboard: E switches to 着色 (9 swatches + 无色)', errs.length === 0, 'active color; 8 tabs; 10 options', errs)
   }
-  await pressKey('r')
+  await pressKey('t')
   st = await readState('figure')
   {
     const errs = []
-    classicAssert(errs, st && st.activeTab.join(',') === 'color', 'R is ignored in classic (stays on 着色), active ' + JSON.stringify(st && st.activeTab))
+    classicAssert(errs, st && st.activeTab.join(',') === 'color', 'T (边界) is ignored in classic (stays on 着色), active ' + JSON.stringify(st && st.activeTab))
     classicAssert(errs, st && st.tabs.length === 8 && !st.tabs.some((t) => t.key === 'border'), '8 tabs, no border tab appears in classic')
     add('classic keyboard: R ignored (no border tab in classic)', errs.length === 0, 'active color; 8 tabs', errs)
   }
@@ -2778,7 +2780,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await pressKey('w')
   await clickCell('r2c1', 'figure')
   await clickSel('[data-sb-option="candidate:4"]', 'figure')
-  await pressKey('h')
+  await pressKey('r')
   await pressKey('4')
   await sleep2(180)
   const hlInfo = await evalAsync(cdp, `(() => {
@@ -2872,7 +2874,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickCell('r3c2', 'figure'); await clickSel('[data-sb-option="candidate:7"]', 'figure')
   await clickCell('r1c4', 'figure'); await clickSel('[data-sb-option="candidate:3"]', 'figure'); await clickSel('[data-sb-option="candidate:6"]', 'figure')
   await sleep2(180)
-  await pressKey('l'); await sleep2(140)
+  await pressKey('a'); await sleep2(140)
   const linkStart = await evalAsync(cdp, `(() => {
     const tb = document.querySelector('figure [data-sb-toolbar]'); const hits = [...document.querySelectorAll('figure [data-sb-candidate-hit]')];
     const clearEl = tb ? tb.querySelector('[data-sb-option="link:clear"]') : null; const kindEl = tb ? tb.querySelector('[data-sb-option="linkkind:strong"]') : null; const undoEl = tb ? tb.querySelector('[data-sb-undo]') : null;
@@ -3013,7 +3015,7 @@ async function runClassicChecks({ cdp, outDir }) {
     add('classic 共享撤销 (统一历史): 链的添加/清除都进同一条历史；0 清除后点信息行「撤销」(Z) → 追加「撤销：清除全部链」并恢复 3 条链/复位隐藏；再撤销 → 追加「撤销：链 强…」回到 2 条链；清除后仍可继续撤销（撤销是可记录操作）', errs.length === 0, 'shared undo Z enabled; undo after 0 → 3 links/6 dots back + 已撤销：清除全部链 已记入时间轴; second undo → 2 links/4 dots + 已撤销：链 强 r3c1:7…; 清除 → 0 links, undo still enabled', errs)
   }
   // 候选色: brush colour → tap candidate glyph; same colour toggles off; 清除 clears
-  await pressKey('k')
+  await pressKey('s')
   await sleep2(120)
   const candColorStart = await evalAsync(cdp, `(() => { const fig = document.querySelector('figure'); const tb = fig.querySelector('[data-sb-toolbar]'); const t = tb ? tb.querySelector('[data-sb-bilocal-toggle]') : null; const a = tb ? tb.querySelector('[data-sb-autosingle-toggle]') : null; const m = tb ? tb.querySelector('[data-sb-multi-toggle]') : null; return { activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, options: tb ? tb.querySelectorAll('[data-sb-option]').length : 0, hits: fig.querySelectorAll('[data-sb-candidate-hit]').length, pressed: (tb ? tb.querySelector('[data-sb-option="candcolor:blue"]') : null)?.getAttribute('aria-pressed') || null, two: Boolean(tb && tb.querySelector('[data-sb-tool="two"]')), bilocal: Boolean(t && a && m && t.parentElement === m.parentElement && t.nextElementSibling === a && a.nextElementSibling === m) } })()`)
   const hitPoint = await evalAsync(cdp, `(() => { const el = document.querySelector('figure [data-sb-candidate-hit="r2c1:4"]'); if (!el) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, topHit: top ? top.getAttribute('data-sb-candidate-hit') : null } })()`)
@@ -3084,12 +3086,12 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(220)
   const biOn = await biRead()
   shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-bilocal-760.png')))
-  await pressKey('h'); await sleep2(160)
+  await pressKey('r'); await sleep2(160)
   await pressKey('4'); await sleep2(200)
   const biWithHl4 = await evalAsync(cdp, `(() => { const svg = document.querySelector('figure svg[data-sb-svg]'); const tb = document.querySelector('figure [data-sb-toolbar]'); return { marks: svg.querySelectorAll('[data-sb-bilocal]').length, boxes: svg.querySelectorAll('[data-sb-bilocal-box]').length, hlValues: svg.querySelectorAll('[data-sb-highlight="value"]').length, hlRings: svg.querySelectorAll('[data-sb-highlight-ring]').length, activeTab: (tb ? tb.querySelector('[data-sb-tool][aria-pressed="true"]') : null)?.getAttribute('data-sb-tool') || null, hl4: (tb ? tb.querySelector('[data-sb-option="highlight:4"]') : null)?.getAttribute('aria-pressed') || null } })()`)
   await pressKey('0'); await sleep2(160)
   await clickSel('[data-cell="r1c4"]', 'figure'); await sleep2(140)
-  await pressKey('k'); await sleep2(160)
+  await pressKey('s'); await sleep2(160)
   const biAfterHl = await biRead()
   await pressKey('b'); await sleep2(180)
   const biKeyOff = await biRead()
@@ -3185,7 +3187,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickCell('r3c2', 'figure'); await sleep2(160)
   await clickSel('[data-sb-option="candidate:7"]', 'figure'); await sleep2(320)
   const autoAfterRestore = await readAutoBi()
-  await pressKey('k'); await sleep2(160)
+  await pressKey('s'); await sleep2(160)
   const autoBackK = await readCand()
   await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(200)
   const autoStopped = await readCand()
@@ -3281,7 +3283,7 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickCand('r1c4:3')
   const twoOne = await twoRead()
   // highlight independence: H+4 stays while switching back to 双色; then H+0 clears only highlight/selection
-  await pressKey('h'); await sleep2(160)
+  await pressKey('r'); await sleep2(160)
   await pressKey('4'); await sleep2(220)
   const twoHl = await twoRead()
   await clickSel('[data-sb-tool="two"]', 'figure'); await sleep2(180)
@@ -3551,7 +3553,7 @@ async function runClassicChecks({ cdp, outDir }) {
     fig().focus();
     await sleep(120);
     // 2) Highlight: H + 4 → blur and outside click keep highlight + toolbar; 0 clears.
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
     await sleep(80);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }));
     await sleep(160);
@@ -3576,7 +3578,7 @@ async function runClassicChecks({ cdp, outDir }) {
     // 5) XY highlight is also sticky: H + X → outside pointerdown keeps XY + toolbar; 0 clears.
     fig().focus();
     await sleep(100);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', code: 'KeyH', bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
     await sleep(80);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true, cancelable: true }));
     await sleep(160);
@@ -3643,7 +3645,7 @@ async function runClassicChecks({ cdp, outDir }) {
   // XY highlight: in 高亮 mode, XY lights unfilled cells whose current candidates are exactly two
   // (here only r1c4:{3,6}); its two candidates use accent. Selecting an empty cell keeps the XY
   // pattern view; clicking a filled cell switches the shared state to that digit; XY toggles back; 0 clears.
-  await pressKey('h'); await sleep2(140)
+  await pressKey('r'); await sleep2(140)
   await clickSel('[data-sb-option="highlight:xy"]', 'figure'); await sleep2(180)
   const xyInfo = await evalAsync(cdp, `(() => {
     const fig = document.querySelector('figure'); const svg = fig.querySelector('svg[data-sb-svg]'); const tb = fig.querySelector('[data-sb-toolbar]');
@@ -3815,7 +3817,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await key('q')
     await key('4')
     const digit4 = await readHlOnly()
-    await key('h')
+    await key('r')
     const digit4HlTab = await readHlOnly()
     await key('q')
     await key('4')
@@ -3823,7 +3825,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await key('w')
     await key('6')
     const cand6 = await readHlOnly()
-    await key('h')
+    await key('r')
     const cand6HlTab = await readHlOnly()
     await key('w')
     await key('6')
@@ -3873,7 +3875,7 @@ async function runClassicChecks({ cdp, outDir }) {
       classicAssert(errs, JSON.stringify(sbState.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']), 'sidebar classic tabs 8 incl ALS, got ' + JSON.stringify(sbState.tabs))
       classicAssert(errs, sbState.hasTagValueNode === false && !/@Mefr#/.test(sbState.metaText), 'sidebar hides @Mefr# tag')
       classicAssert(errs, sbState.toolbarCount === 1 && sbState.toolbarRows.options === 1 && sbState.toolbarRows.tabs === 1 && sbState.toolbarRows.info === 1 && sbState.toolbarRows.note === 1, 'sidebar fixed 4 rows, got ' + JSON.stringify(sbState.toolbarRows))
-      classicAssert(errs, (/快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/.test(sbState.noteText || '') && !/E\/R/.test(sbState.noteText || '')) || /高亮：/.test(sbState.noteText || ''), 'sidebar note shows the default 高亮 tool note (or the Q/W/E/H/L/K/T/A shortcut hint), got ' + JSON.stringify(sbState.noteText))
+      classicAssert(errs, (/快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/.test(sbState.noteText || '') && !/边界/.test(sbState.noteText || '')) || /高亮：/.test(sbState.noteText || ''), 'sidebar note shows the default 高亮 tool note (or the Q/W/E/H/L/K/T/A shortcut hint), got ' + JSON.stringify(sbState.noteText))
       classicAssert(errs, sbState.options.filter((o) => !o.k.endsWith(':clear')).every((o) => !o.disabled), 'digit/candidate options stay enabled without selection (clicks no-op), got ' + JSON.stringify(sbState.options.filter((o) => !o.k.endsWith(':clear') && o.disabled)))
     }
     classicAssert(errs, sbMetrics && sbMetrics.shell.sw <= sbMetrics.shell.w + 1 && sbMetrics.shell.sh <= sbMetrics.shell.h + 1, 'no sidebar overflow ' + JSON.stringify(sbMetrics && sbMetrics.shell))
@@ -4163,7 +4165,7 @@ async function runClassicChecks({ cdp, outDir }) {
     // shared highlight in the pinned overlay: click filled r1c1=5 → H → 高亮 5 pressed + 5s lit
     await evalAsync(cdp, `(() => { const c = document.querySelector('[data-sb-pin] [data-cell="r1c1"]'); if (c) c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); return true })()`)
     await sleep2(180)
-    await pressKey('h')
+    await pressKey('r')
     await sleep2(180)
     const pinHl = await evalAsync(cdp, `(() => {
       const pin = document.querySelector('[data-sb-pin]'); if (!pin) return null;
@@ -4556,7 +4558,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await clickCell('r4c8')
     const open = await probe()
     classicAssert(errs, open && open.toolbar && open.selected && /r4c8/.test(open.selected) && open.tabsCount === 8 && open.activeTab === 'highlight', 'toolbar opens on selecting r4c8: 8 tabs incl. ALS, default highlight, got ' + JSON.stringify(open && { tb: open.toolbar, sel: open.selected, tabs: open.tabs, active: open.activeTab }))
-    classicAssert(errs, open && JSON.stringify(open.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']) && JSON.stringify(open.tabLabels) === JSON.stringify(['填数', '候选', '着色', '高亮', '链', '候选色', '双色', 'ALS']) && JSON.stringify(open.toolKeys) === JSON.stringify(['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A']), 'ALS tab is parallel to 填数/…/双色 and named exactly ALS; key badges top-right Q/W/E/H/L/K/T/A, got ' + JSON.stringify(open && { tabs: open.tabs, labels: open.tabLabels, keys: open.toolKeys }))
+    classicAssert(errs, open && JSON.stringify(open.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als']) && JSON.stringify(open.tabLabels) === JSON.stringify(['填数', '候选', '着色', '高亮', '链', '候选色', '双色', 'ALS']) && JSON.stringify(open.toolKeys) === JSON.stringify(['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F']), 'ALS tab is parallel to 填数/…/双色 and named exactly ALS; key badges top-right Q/W/E/H/L/K/T/A, got ' + JSON.stringify(open && { tabs: open.tabs, labels: open.tabLabels, keys: open.toolKeys }))
     classicAssert(errs, open && open.svgW === initial.svgW && open.svgH === initial.svgH && open.tag === '@Mefr#dca55633' && open.edited === false && open.figureOverflow === 0, 'opening toolbar / selecting a cell does not change board size, tag or edit state')
 
     // click ALS tab → 8 options: 隐藏 + A B C + X Y Z + 目标.
@@ -4568,13 +4570,13 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, als && /点 A\/B\/C/.test(als.note) && /只影响显示/.test(als.note), 'ALS tool note explains A/B/C toggles + view-only, got ' + JSON.stringify(als && als.note))
     classicAssert(errs, als && als.svgW === initial.svgW && als.svgH === initial.svgH && als.tag === '@Mefr#dca55633' && als.edited === false && als.optionsOverflow === 0 && als.figureOverflow === 0 && als.optionsH > 0, 'switching candidate → ALS keeps board size; 8 options fit; tag/edited unchanged, got ' + JSON.stringify(als && { svg: [initial.svgW, als.svgW, initial.svgH, als.svgH], ov: [als.optionsOverflow, als.figureOverflow], h: als.optionsH }))
 
-    // keyboard: W → candidate, A → ALS.
+    // keyboard: W → candidate, F → ALS.
     await pressKey('w')
     const kbW = await probe()
-    await pressKey('a')
+    await pressKey('f')
     const kbA = await probe()
     classicAssert(errs, kbW && kbW.activeTab === 'candidate' && kbW.options.length === 12, 'W switches back to candidate, got ' + JSON.stringify(kbW && { active: kbW.activeTab, n: kbW.options && kbW.options.length }))
-    classicAssert(errs, kbA && kbA.activeTab === 'als' && JSON.stringify(kbA.options) === JSON.stringify(alsOptionKeys), 'A shortcut switches to the ALS tool, got ' + JSON.stringify(kbA && { active: kbA.activeTab, opts: kbA.options }))
+    classicAssert(errs, kbA && kbA.activeTab === 'als' && JSON.stringify(kbA.options) === JSON.stringify(alsOptionKeys), 'F shortcut switches to the ALS tool, got ' + JSON.stringify(kbA && { active: kbA.activeTab, opts: kbA.options }))
 
     // 1) 隐藏: all marks off, legend collapses to compact read-only line, option becomes 显示 pressed true.
     classicAssert(errs, await clickSel('[data-sb-option="als:hide"]', 'figure'), 'clicking 隐藏 finds it')
@@ -4964,16 +4966,16 @@ async function runClassicChecks({ cdp, outDir }) {
     await pressKey('e'); await pressKey('1'); await sleep2(240)
     const n4 = await probe()
     classicAssert(errs, n4.colorPressed === 'true' && n4.bar.current === 4 && n4.bar.currentLabel === '着色 r1c2 蓝', '着色 r1c2 蓝 → 节点 4 (同一历史), got ' + JSON.stringify({ color: n4.colorPressed, bar: n4.bar }))
-    await pressKey('l'); await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c4:6"]', 'figure'); await sleep2(280)
+    await pressKey('a'); await clickSel('[data-sb-candidate-hit="r1c4:3"]', 'figure'); await clickSel('[data-sb-candidate-hit="r1c4:6"]', 'figure'); await sleep2(280)
     const n5 = await probe()
     classicAssert(errs, n5.links === 1 && n5.bar.current === 5 && /^链 强 r1c4:3/.test(n5.bar.currentLabel || ''), '链 强 r1c4:3 — r1c4:6 → 节点 5 (all tools share ONE history), got ' + JSON.stringify({ links: n5.links, bar: n5.bar }))
-    await pressKey('k'); await pressKey('3'); await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(280)
+    await pressKey('s'); await pressKey('3'); await clickSel('[data-sb-candidate-hit="r2c1:4"]', 'figure'); await sleep2(280)
     const n6 = await probe()
     classicAssert(errs, n6.candBoxes >= 1 && n6.bar.current === 6 && /^候选色 r2c1:4/.test(n6.bar.currentLabel || ''), '候选色 r2c1:4 绿 → 节点 6, got ' + JSON.stringify({ boxes: n6.candBoxes, bar: n6.bar }))
-    await pressKey('t'); await pressKey('1'); await clickSel('[data-sb-candidate-hit="r2c5:5"]', 'figure'); await sleep2(320)
+    await pressKey('d'); await pressKey('1'); await clickSel('[data-sb-candidate-hit="r2c5:5"]', 'figure'); await sleep2(320)
     const n7 = await probe()
     classicAssert(errs, n7.blue >= 2 && n7.bar.current === 7 && /^双色：起点 r2c5:5/.test(n7.bar.currentLabel || ''), '双色起点 r2c5:5 → 节点 7, blue net boxes ≥2, got ' + JSON.stringify({ blue: n7.blue, bar: n7.bar }))
-    await pressKey('a'); await pressKey('9'); await sleep2(320)
+    await pressKey('f'); await pressKey('9'); await sleep2(320)
     const n8 = await probe()
     classicAssert(errs, n8.groups === 0 && n8.tabs.includes('als') && n8.activeTab === 'als' && n8.links === 1 && n8.candBoxes >= 1 && n8.bar.count === 9 && n8.bar.steps === 8 && n8.bar.blocks === 9 && n8.bar.current === 8 && n8.bar.currentLabel === '清除 ALS 标注' && n8.bar.expanded === false && n8.bar.hidden === 6 && n8.bar.nodeCount === 3 && JSON.stringify(n8.bar.labels) === JSON.stringify(['候选色 r2c1:4 → 绿色', '双色：起点 r2c5:5（夜航蓝/亮黄）', '清除 ALS 标注']) && n8.bar.older === '更早 6 条 ▾' && n8.bar.title === '时间轴 · 共 8 步' && n8.bar.futureCount === 0, '8 个操作全部进时间轴；默认只显示近期 3 个操作块，其余 6 条折叠为「更早 6 条 ▾」；ALS 清除后经典盘停 ALS 构建器；got ' + JSON.stringify({ bar: n8.bar, g: n8.groups }))
     shots.push(await classicShot(cdp, path.join(outDir, 'classic-mefr-history-760.png')))
@@ -5154,12 +5156,12 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(240)
     await clickCell('r4c8')
     // 高亮 H: 3 toggles the digit-3 highlight like clicking option highlight:3
-    await pressKey('h')
+    await pressKey('r')
     await pressKey('3')
     const hlOn = await probe()
     await pressKey('3')
     const hlOff = await probe()
-    classicAssert(errs, rendered && rendered.ok && hlOn.activeTab === 'highlight' && hlOn.hl3 === 'true' && hlOff.hl3 !== 'true', '高亮 H + 3: digit key toggles highlight:3 (same as clicking it), got ' + JSON.stringify({ on: hlOn && hlOn.hl3, off: hlOff && hlOff.hl3 }))
+    classicAssert(errs, rendered && rendered.ok && hlOn.activeTab === 'highlight' && hlOn.hl3 === 'true' && hlOff.hl3 !== 'true', '高亮 R + 3: digit key toggles highlight:3 (same as clicking it), got ' + JSON.stringify({ on: hlOn && hlOn.hl3, off: hlOff && hlOff.hl3 }))
     // 着色 E: 1..9 pick swatches (b..l), 0 = 无色
     await pressKey('e')
     await pressKey('1')
@@ -5172,25 +5174,25 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, c9.color['color:l'] === 'true' && c9.color['color:b'] !== 'true', '着色 E + 9: selects ninth swatch color:l, got ' + JSON.stringify(c9.color))
     classicAssert(errs, Object.entries(c0.color).filter(([k, v]) => k !== 'color:clear' && v === 'true').length === 0, '着色 E + 0: 无色 clears the fill (no swatch pressed), got ' + JSON.stringify(c0.color))
     // 候选色 K: 3 picks green brush, click r4c8:1 → green box; 0 clears candidate colours
-    await pressKey('k')
+    await pressKey('s')
     await pressKey('3')
     const k3 = await probe()
     await clickSel('[data-sb-candidate-hit="r4c8:1"]', 'figure')
     const kBox = await probe()
     await pressKey('0')
     const k0 = await probe()
-    classicAssert(errs, k3.activeTab === 'candcolor' && k3.candColorPressed === 'true', '候选色 K + 3: selects green brush, got ' + JSON.stringify({ tab: k3.activeTab, green: k3.candColorPressed }))
+    classicAssert(errs, k3.activeTab === 'candcolor' && k3.candColorPressed === 'true', '候选色 S + 3: selects green brush, got ' + JSON.stringify({ tab: k3.activeTab, green: k3.candColorPressed }))
     classicAssert(errs, kBox.candBoxes.includes('r4c8:1:green'), '候选色 K: clicking r4c8:1 with green brush paints a green cand box, got ' + JSON.stringify(kBox.candBoxes))
     classicAssert(errs, k0.candBoxes.length === 0 && /已清除 1 个候选色/.test(k0.fb || ''), '候选色 K + 0: 清除 removes the green cand colour, got ' + JSON.stringify({ boxes: k0.candBoxes, fb: k0.fb }))
     // 链 L: 1/2/3 pick strong/weak/auto, 4 hide/show, 5 undo, 6 clear
-    await pressKey('l')
+    await pressKey('a')
     await pressKey('1')
     const l1 = await probe()
     await pressKey('2')
     const l2 = await probe()
     await pressKey('3')
     const l3 = await probe()
-    classicAssert(errs, l1.activeTab === 'link' && l1.linkKinds['linkkind:strong'] === 'true' && l2.linkKinds['linkkind:weak'] === 'true' && l3.linkKinds['linkkind:auto'] === 'true', '链 L: 1/2/3 select 强链/弱链/自动, got ' + JSON.stringify({ l1: l1.linkKinds, l2: l2.linkKinds, l3: l3.linkKinds }))
+    classicAssert(errs, l1.activeTab === 'link' && l1.linkKinds['linkkind:strong'] === 'true' && l2.linkKinds['linkkind:weak'] === 'true' && l3.linkKinds['linkkind:auto'] === 'true', '链 A: 1/2/3 select 强链/弱链/自动, got ' + JSON.stringify({ l1: l1.linkKinds, l2: l2.linkKinds, l3: l3.linkKinds }))
     await clickSel('[data-sb-candidate-hit="r4c8:1"]', 'figure')
     await clickSel('[data-sb-candidate-hit="r4c8:8"]', 'figure')
     const linkAdded = await probe()
@@ -5210,8 +5212,8 @@ async function runClassicChecks({ cdp, outDir }) {
     const linkCleared2 = await probe()
     classicAssert(errs, linkAdded.links === 1 && linkHidden.links === 0 && linkHidden.linkHide.label === '显示' && linkHidden.linkHide.pressed === 'true' && linkShown.links === 1 && linkShown.linkHide.label === '隐藏', '链 L + 4: hides/shows the link (label 显示 pressed ↔ 隐藏), got ' + JSON.stringify({ added: linkAdded.links, hidden: linkHidden.links, label: linkHidden.linkHide, shown: linkShown.links }))
     classicAssert(errs, linkCleared.links === 0 && /已清除全部链/.test(linkCleared.fb || '') && linkUndo6.links === 1 && /已撤销：清除全部链/.test(linkUndo6.fb || '') && linkClearedAgain.links === 0 && linkRestored.links === 1 && linkCleared2.links === 0, '链 L + 5 清除 clears all links; 数字键 6 = 链 撤销 restores the just-cleared link (records 撤销：清除全部链); 5 clears again; shared Z restores; 5 clears again, got ' + JSON.stringify({ cleared: linkCleared.links, undo6: linkUndo6.links, undo6fb: linkUndo6.fb, again: linkClearedAgain.links, restored: linkRestored.links, again2: linkCleared2.links }))
-    // 双色 T: 1/2/3 pick 夜航蓝/亮黄, 深松绿/亮粉, 梅紫/嫩绿
-    await pressKey('t')
+    // 双色 D: 1/2/3 pick 夜航蓝/亮黄, 深松绿/亮粉, 梅紫/嫩绿
+    await pressKey('d')
     await pressKey('1')
     const t1 = await probe()
     await pressKey('2')
@@ -5219,8 +5221,8 @@ async function runClassicChecks({ cdp, outDir }) {
     await pressKey('3')
     const t3 = await probe()
     classicAssert(errs, t1.activeTab === 'two' && JSON.stringify(t1.twoActive) === JSON.stringify(['navy-yellow']) && JSON.stringify(t2.twoActive) === JSON.stringify(['pine-pink']) && JSON.stringify(t3.twoActive) === JSON.stringify(['plum-green']), '双色 T: 1/2/3 select 夜航蓝亮黄/深松绿亮粉/梅紫嫩绿/中国红晴空蓝 pairs, got ' + JSON.stringify({ t1: t1.twoActive, t2: t2.twoActive, t3: t3.twoActive }))
-    // ALS A: 3 toggles B group, 1 hides/shows all, 9 clears only the ALS notation
-    await pressKey('a')
+    // ALS F: 3 toggles B group, 1 hides/shows all, 9 clears only the ALS notation
+    await pressKey('f')
     await pressKey('3')
     const a3 = await probe()
     await pressKey('3')
@@ -5232,16 +5234,16 @@ async function runClassicChecks({ cdp, outDir }) {
     await pressKey('9')
     await sleep2(140)
     const a9 = await probe()
-    classicAssert(errs, a3.activeTab === 'als' && a3.alsPressed['als:B'] === 'false' && a3.groups === 10 && a3b.groups === 16, 'ALS A + 3: toggles B group (16 → 10 groups → 16), got ' + JSON.stringify({ a3: a3.groups, b: a3.alsPressed['als:B'], back: a3b.groups }))
-    classicAssert(errs, a1.groups === 0 && a1.alsHideLabel === '显示' && a1.alsPressed['als:hide'] === 'true' && a1b.groups === 16 && a1b.alsHideLabel === '隐藏', 'ALS A + 1: 隐藏/显示 all marks (0 groups, 显示 pressed → 16), got ' + JSON.stringify({ hidden: a1.groups, label: a1.alsHideLabel, shown: a1b.groups }))
+    classicAssert(errs, a3.activeTab === 'als' && a3.alsPressed['als:B'] === 'false' && a3.groups === 10 && a3b.groups === 16, 'ALS F + 3: toggles B group (16 → 10 groups → 16), got ' + JSON.stringify({ a3: a3.groups, b: a3.alsPressed['als:B'], back: a3b.groups }))
+    classicAssert(errs, a1.groups === 0 && a1.alsHideLabel === '显示' && a1.alsPressed['als:hide'] === 'true' && a1b.groups === 16 && a1b.alsHideLabel === '隐藏', 'ALS F + 1: 隐藏/显示 all marks (0 groups, 显示 pressed → 16), got ' + JSON.stringify({ hidden: a1.groups, label: a1.alsHideLabel, shown: a1b.groups }))
     classicAssert(errs, a9.groups === 0 && a9.tabs.includes('als') && a9.tabs.length === 8 && a9.activeTab === 'als' && a9.alsPressed['als:group:A'] !== undefined && a9.alsPressed['als:generate'] !== undefined && a9.edited === true, 'ALS A + 9: 清除 removes only ALS notation; classic stays on ALS as builder (8 tabs, 6 builder options), 已改 true, got ' + JSON.stringify({ groups: a9.groups, tabs: a9.tabs, active: a9.activeTab, opts: Object.keys(a9.alsPressed), edited: a9.edited }))
-    // 边界 R (MaEw): 1/2/3/4 toggle 上/右/下/左; 5 is ignored
+    // 边界 T (MaEw): 1/2/3/4 toggle 上/右/下/左; 5 is ignored
     const maewText = fs.readFileSync(path.join(PLUGIN_ROOT, 'examples', 'hint-H.json'), 'utf8')
     await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(maewText) + ', 760)')
     await sleep2(260)
     await clickCell('r5c5')
     const bBase = await probe()
-    await pressKey('r')
+    await pressKey('t')
     await pressKey('1')
     const b1 = await probe()
     await pressKey('1')
@@ -5252,9 +5254,9 @@ async function runClassicChecks({ cdp, outDir }) {
     const b4 = await probe()
     await pressKey('5')
     const b5 = await probe()
-    classicAssert(errs, b1.activeTab === 'border' && b1.borders === bBase.borders + 1 && b1b.borders === bBase.borders, '边界 R + 1: toggles the up edge on/off, got ' + JSON.stringify({ base: bBase.borders, on: b1.borders, off: b1b.borders }))
-    classicAssert(errs, b4.borders === bBase.borders + 3 && b5.borders === b4.borders, '边界 R + 2/3/4: add right/down/left edges; 5 ignored, got ' + JSON.stringify({ four: b4.borders, five: b5.borders }))
-    add('classic 数字键工具响应: 高亮 H(1–9) / 着色 E(1–9, 0 无色) / 候选色 K(1–9, 0 清除) / 链 L(1–3 类型, 4 隐藏, 5 清除) / 双色 T(1–3 颜色对) / ALS A(1 隐藏 3 组 9 清除) / 边界 R(1–4 方向) 都按按钮顺序响应', errs.length === 0, 'highlight:3; color b/l/clear; K green box→clear; link 1/2/3 + hide + clear 5 + undo 6 + shared Z undo; two pair 1/2/3; ALS B off/on, hide/show, 9 clear→builder; border 1 toggles, 2/3/4 add, 5 ignored', errs)
+    classicAssert(errs, b1.activeTab === 'border' && b1.borders === bBase.borders + 1 && b1b.borders === bBase.borders, '边界 T + 1: toggles the up edge on/off, got ' + JSON.stringify({ base: bBase.borders, on: b1.borders, off: b1b.borders }))
+    classicAssert(errs, b4.borders === bBase.borders + 3 && b5.borders === b4.borders, '边界 T + 2/3/4: add right/down/left edges; 5 ignored, got ' + JSON.stringify({ four: b4.borders, five: b5.borders }))
+    add('classic 数字键工具响应: 高亮 R(1–9) / 着色 E(1–9, 0 无色) / 候选色 S(1–9, 0 清除) / 链 A(1–3 类型, 4 隐藏, 5 清除) / 双色 D(1–3 颜色对) / ALS F(1 隐藏 3 组 9 清除) / 边界 T(1–4 方向) 都按按钮顺序响应', errs.length === 0, 'highlight:3; color b/l/clear; K green box→clear; link 1/2/3 + hide + clear 5 + undo 6 + shared Z undo; two pair 1/2/3; ALS B off/on, hide/show, 9 clear→builder; border 1 toggles, 2/3/4 add, 5 ignored', errs)
   }
 
   // ---- 自动1 (auto single): quick toggle after 双值; fills cells with exactly 1 candidate, cascades; N key ----
@@ -5803,7 +5805,7 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, JSON.stringify(ctrlTwo.cells) === JSON.stringify(['r1c1', 'r1c2', 'r5c5']) && ctrlTwo.multiPressed === 'false' && ctrlTwo.hlValues.length === 0, 'Ctrl+click another filled r5c5: still 多选 off / no highlight; got ' + JSON.stringify(ctrlTwo))
     classicAssert(errs, ctrlFour.cells.length === 4 && ctrlFour.multiPressed === 'false' && ctrlFour.hlValues.length === 0 && ctrlFour.selectedMulti === 'true' && ctrlFour.selectedText.includes('已选 4 格'), 'Ctrl+click 4 cells: boxes 4, selected span multi=true, but the 多选 button state is still OFF and no highlight; got ' + JSON.stringify(ctrlFour))
     // Highlight switch via H + 4 (0 → 4): Phase 0 keeps Ctrl pure-selection boxes (多选 off); only 多选 ON boxes cancel on a highlight switch
-    await pressKey('h')
+    await pressKey('r')
     await clickSel('[data-sb-option="highlight:4"]', 'figure')
     await sleep2(220)
     const hlClearedCtrl = await probe()
@@ -5909,7 +5911,7 @@ async function runClassicChecks({ cdp, outDir }) {
       click('r1c2'); await sleep(80);
       for (const c of ['r1c1', 'r5c5', 'r1c3']) { const el = fig().querySelector('[data-cell="' + c + '"]'); if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, ctrlKey: true })); await sleep(90); }
       out.ctrl4 = st();
-      key('h'); await sleep(90); { const el = fig().querySelector('[data-sb-option="highlight:4"]'); if (el) el.click(); } await sleep(200); out.ctrlHl = st();
+      key('r'); await sleep(90); { const el = fig().querySelector('[data-sb-option="highlight:4"]'); if (el) el.click(); } await sleep(200); out.ctrlHl = st();
       // 11) Shift+click rectangle stays a desktop shortcut (pure selection, 多选 OFF)
       key('Escape'); await sleep(100);
       click('r3c1'); await sleep(80);
@@ -6064,7 +6066,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
     await sleep2(260)
     await clickCell('r1c2')
-    await pressKey('l')
+    await pressKey('a')
     await sleep2(180)
     const initial = await probe()
     classicAssert(errs, rendered && rendered.ok && initial.activeTab === 'link' && JSON.stringify(initial.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped']) && initial.undo && initial.undo.label === '撤销' && initial.undo.disabled === true && initial.links === 0 && initial.source === null && initial.sharedUndo && initial.sharedUndo.disabled === true && initial.bar === null, '链 options = 7 incl 撤销 + 分组; 撤销 disabled at start (no chain/source/history); got ' + JSON.stringify(initial))
@@ -6158,7 +6160,7 @@ async function runClassicChecks({ cdp, outDir }) {
     })()`)
     const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
     await sleep2(260)
-    await clickCell('r2c1'); await pressKey('l'); await sleep2(220)
+    await clickCell('r2c1'); await pressKey('a'); await sleep2(220)
     const init = await probe()
     classicAssert(errs, rendered && rendered.ok && init.activeTab === 'link' && JSON.stringify(init.options) === JSON.stringify(['linkkind:strong', 'linkkind:weak', 'linkkind:auto', 'link:hide', 'link:clear', 'link:undo', 'link:grouped']) && init.grouped && init.grouped.label === '分组' && init.grouped.pressed === 'false' && init.grouped.flag === 'false' && init.grouped.draft === '0' && init.links.length === 0 && init.frames.length === 0 && init.rings.length === 0 && init.badges.length === 0 && init.hasHistory === false, '分组 is the 7th chain option (state button, initially off); no group frames/rings/badges yet; got ' + JSON.stringify({ opts: init.options, g: init.grouped, f: init.frames.length }))
     // 1) group→group strong (row-2 four threes split 2+2): 分组 → click two members → 分组 commit source → 分组 → two members → 分组 commit link
@@ -6226,7 +6228,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(JSON.stringify(spec)) + ', 760)')
     await sleep2(260)
     await clickCell('r1c1')
-    await pressKey('l')
+    await pressKey('a')
     await sleep2(180)
     await clickSel('[data-sb-candidate-hit="r1c1:1"]', 'figure')
     await clickSel('[data-sb-candidate-hit="r1c3:1"]', 'figure')

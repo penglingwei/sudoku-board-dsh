@@ -214,8 +214,8 @@ function renderToolbar(selectedCell, mode, ed, extra) {
 }
 let tb = renderToolbar('r1c1', 'digit')
 assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => node.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als'], 'classic shows 填数/候选/着色/高亮/链/候选色/双色/ALS tabs (no border; ALS is always available as the builder)')
-assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => textOf(node)), ['填数Q', '候选W', '着色E', '高亮H', '链L', '候选色K', '双色T', 'ALSA'], 'classic labels colour as 着色 and adds 双色 + ALS; shortcut key badge sits at the top-right of each tab label')
-assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-tool-key']).map((node) => node.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'], 'classic tool tabs carry data-sb-tool-key Q/W/E/H/L/K/T/A')
+assert.deepEqual(tb.filter((node) => hasAttr(node, 'data-sb-tool')).map((node) => textOf(node)), ['填数Q', '候选W', '着色E', '高亮R', '链A', '候选色S', '双色D', 'ALSF'], 'classic labels colour as 着色 and adds 双色 + ALS; shortcut key badge sits at the top-right of each tab label')
+assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-tool-key']).map((node) => node.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'], 'classic tool tabs carry data-sb-tool-key Q/W/E/H/L/K/T/A')
 assert.deepEqual(tb.filter((node) => node.props && node.props['data-sb-quick-key']).map((node) => node.props['data-sb-quick-key']).sort(), ['B', 'N', 'Z'], 'quick toggles carry data-sb-quick-key B (双值) / N (自动1) / Z (撤销)')
 let opts = tb.filter((node) => hasAttr(node, 'data-sb-option'))
 assert.equal(opts.length, 10)
@@ -238,8 +238,8 @@ const sideTb = walk(T.renderEditorToolbar({
   onMode() {}, onAction() {}, onReset() {},
 }))
 const noteText = textOf(sideTb.find((node) => hasAttr(node, 'data-sb-toolbar-note')))
-assert.match(noteText, /快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/)
-assert.equal(/E\/R/.test(noteText), false, 'classic hint advertises 着色 (E)/高亮 (H)/链 (L)/候选色 (K), not the hidden border (R) shortcut')
+assert.match(noteText, /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/)
+assert.equal(/边界|T 边界/.test(noteText), false, 'classic hint advertises Q/W/E/R/A/S/D/F (no chaos-only 边界 T)')
 assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 8)
 // classic 着色: nine free swatches + 无色; colours may be painted on any cell (annotation only)
 const colorTb = renderToolbar('r1c2', 'color')
@@ -682,6 +682,44 @@ assert.ok(ccTbC.find((node) => hasAttr(node, 'data-sb-bilocal-toggle')), 'classi
   }
 }
 
+// ---- 续十五：竖着的链穿过中间候选 → 绕弧，不穿数字 ----
+{
+  const vertSpec = T.parseSpec(JSON.stringify({
+    id: 'MfVert', variant: 'classic', title: 'vertical avoid probe',
+    givens: { r5c5: 9 },
+    candidates: { r1c1: [2], r2c1: [2], r3c1: [2] },
+  }))
+  const vertStart = T.createEditorState(vertSpec)
+  // r1c1:2 → r3c1:2 is a vertical chord straight through the unrelated r2c1:2; digit 2
+  // appears 3× in column 1, so auto picks a weak link.
+  const vertLink = T.addEditorLink(vertStart, vertSpec, { cell: 'r1c1', digit: 2 }, { cell: 'r3c1', digit: 2 })
+  assert.equal(vertLink.kind, 'weak', 'vertical avoid probe link is weak (3 cells with digit 2)')
+  const vertEd = vertLink.editor
+  const vertDisplay = T.editorToModel(vertSpec, vertEd)
+  const vertSvg = walk(T.renderBoardSvg(vertDisplay, { links: vertEd.links, theme: T.LIGHT_THEME }))
+  const vertPath = vertSvg.find((node) => node.props && node.props['data-sb-link'] === 'r1c1:2-r3c1:2')
+  assert.ok(vertPath, 'vertical avoid probe link path rendered')
+  assert.equal(vertPath.props['data-sb-link-shape'], 'arc', 'vertical chord blocked by r2c1:2 → drawn as an arc (no straight line through the middle digit)')
+  assert.equal(vertPath.props['data-sb-link-avoid'], 'true', 'vertical avoiding arc marked data-sb-link-avoid')
+  assert.ok(/Q/.test(vertPath.props.d) && !/L/.test(vertPath.props.d), 'vertical avoiding path is a quadratic Bézier (Q), not a straight L')
+  const vm = /^M([-\d.]+) ([-\d.]+)Q([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)$/.exec(vertPath.props.d)
+  assert.ok(vm, 'vertical avoiding arc d parses as M…Q…: ' + vertPath.props.d)
+  const [vax, vay, vcx, vcy, vbx, vby] = vm.slice(1).map(Number)
+  const vGlyph = {}
+  vertSvg.filter((node) => node.props && node.props['data-sb-candidate']).forEach((node) => { vGlyph[node.props['data-sb-candidate']] = { x: Number(node.props.x), y: Number(node.props.y) } })
+  assert.ok(Math.abs(vax - vGlyph['r1c1:2'].x) < 0.02 && Math.abs(vay - vGlyph['r1c1:2'].y) < 0.02, 'vertical arc starts at endpoint r1c1:2')
+  assert.ok(Math.abs(vbx - vGlyph['r3c1:2'].x) < 0.02 && Math.abs(vby - vGlyph['r3c1:2'].y) < 0.02, 'vertical arc ends at endpoint r3c1:2')
+  let vMin = Infinity
+  for (let i = 0; i <= 240; i += 1) {
+    const t = i / 240
+    const u = 1 - t
+    const qx = u * u * vax + 2 * u * t * vcx + t * t * vbx
+    const qy = u * u * vay + 2 * u * t * vcy + t * t * vby
+    vMin = Math.min(vMin, Math.hypot(vGlyph['r2c1:2'].x - qx, vGlyph['r2c1:2'].y - qy))
+  }
+  assert.ok(vMin > 9.8, 'vertical arc clears the middle candidate r2c1:2 (min distance ' + vMin.toFixed(2) + ' > plate 8 + stroke half 1.6)')
+}
+
 // ---- ALS XY-Wing notation (`als`): A/B/C groups, RC X/Y, Z, target ----------
 const alsFixture = JSON.parse(fs.readFileSync(path.join(pluginDir, 'test', 'fixtures', 'als-xy-wing-mefr.json'), 'utf8'))
 const alsModel = T.parseSpec(JSON.stringify(alsFixture))
@@ -956,10 +994,10 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
   }
   const alsToolbar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers))
   assert.deepEqual(alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).map((n) => n.props['data-sb-tool']), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als'], 'ALS card gets an extra ALS tab after 双色')
-  assert.deepEqual(alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).map((n) => textOf(n)), ['填数Q', '候选W', '着色E', '高亮H', '链L', '候选色K', '双色T', 'ALSA'], 'tab name is exactly ALS (plus its A key badge)')
-  assert.deepEqual(alsToolbar.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'], 'ALS card keys: Q/W/E/H/L/K/T/A')
+  assert.deepEqual(alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).map((n) => textOf(n)), ['填数Q', '候选W', '着色E', '高亮R', '链A', '候选色S', '双色D', 'ALSF'], 'tab name is exactly ALS (plus its A key badge)')
+  assert.deepEqual(alsToolbar.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'], 'ALS card keys: Q/W/E/R/A/S/D/F')
   assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-pressed'], true)
-  assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-keyshortcuts'], 'A')
+  assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-keyshortcuts'], 'F')
   const alsOpts = alsToolbar.filter((n) => hasAttr(n, 'data-sb-option'))
   assert.deepEqual(alsOpts.map((n) => n.props['data-sb-option']), ['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:clear'], 'ALS options: 隐藏/显示 + A B C + X Y Z + 目标 + 清除')
   assert.deepEqual(alsOpts.map((n) => textOf(n)), ['隐藏', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '清除'])
@@ -1006,12 +1044,12 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
     colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
     onMode() {}, onAction() {}, onReset() {},
   }, { alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers)))
-  assert.match(textOf(alsHintTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/H\/L\/K\/T\/A 切工具/, 'ALS card hint advertises A for ALS')
+  assert.match(textOf(alsHintTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/, 'ALS card hint advertises F for ALS')
   // Classic without ALS marks still shows 8 tabs (ALS = builder); its ALS tab renders the
   // builder controls instead of the view toggles.
   const noAlsTb = renderToolbar('r1c2', 'candidate')
   assert.equal(noAlsTb.filter((n) => hasAttr(n, 'data-sb-tool')).length, 8, 'classic always shows 8 tabs incl ALS')
-  assert.deepEqual(noAlsTb.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'H', 'L', 'K', 'T', 'A'])
+  assert.deepEqual(noAlsTb.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'])
   const buildCalls = []
   const buildHandlers = {
     onAlsBuildGroup: (g) => buildCalls.push(['group', g]),
@@ -1576,7 +1614,7 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
   assert.deepEqual([1, 9].map((d) => cmd('highlight', String(d))), [{ type: 'highlight', digit: 1 }, { type: 'highlight', digit: 9 }], '高亮: 1–9 pick digit')
   assert.deepEqual([0, 'Backspace'].map((k) => cmd('highlight', k)), [{ type: 'highlight-clear' }, { type: 'highlight-clear' }], '高亮: 0/Backspace → 清除')
   assert.equal(cmd('digit', '1'), null); assert.equal(cmd('candidate', '1'), null); assert.equal(cmd('assume', '1'), null)
-  assert.deepEqual(['q', 'w', 'e', 'r', 'h', 'l', 'k', 't', 'a'].map((k) => T.TOOL_KEY_MAP[k]), ['digit', 'candidate', 'color', 'border', 'highlight', 'link', 'candcolor', 'two', 'als'])
+  assert.deepEqual(['q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 't'].map((k) => T.TOOL_KEY_MAP[k]), ['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'als', 'border'])
 }
 
 // ---- Host half -------------------------------------------------------------

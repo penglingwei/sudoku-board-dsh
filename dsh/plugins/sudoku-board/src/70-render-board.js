@@ -700,7 +700,7 @@
             const half = colorName
               ? Math.max(12, Math.min(slotW - 3.2, 22)) / 2
               : Math.max(13, Math.min(slotW - 4, 16)) / 2
-            linkObstacles.push({ id: cell + ':' + String(digit), x: pt.x, y: pt.y, r: half + 3.2 })
+            linkObstacles.push({ id: cell + ':' + String(digit), x: pt.x, y: pt.y, r: half + 3.2, half })
           })
         })
       }
@@ -728,7 +728,15 @@
         return pts
       }
       const linkArcInside = (pts) => pts.every((p) => p.x >= linkBoard.l && p.x <= linkBoard.r && p.y >= linkBoard.t && p.y <= linkBoard.b)
-      const linkArcHits = (pts, obstacles) => {
+      // 续十五 (2026-12-28 下午 user: 「竖着的链没有弧度，会穿过数字，有歧义」): clearance tiers.
+      // A vertical / collinear link often has NO clean arc at the full plate clearance (+3.2px
+      // around the 16–22px candidate box) because candidate plates in the same / adjacent
+      // columns are packed tighter than 2*(half+3.2) while the digits themselves are much
+      // smaller. Tiers 1–3 shrink the clearance down to just outside the plate / glyph; the
+      // line never comes closer than 8.2px (uncoloured) / half (coloured) to a candidate
+      // centre, so it still never crosses a digit or its box — it only threads the gap.
+      const LINK_TIER_CLEAR = (o, tier) => tier === 0 ? o.r : tier === 1 ? Math.max(o.half + 1.4, o.r * 0.86) : tier === 2 ? Math.max(o.half + 0.45, o.r * 0.78) : Math.max(8.2, o.half)
+      const linkArcHits = (pts, obstacles, tier = 0) => {
         let minX = Infinity
         let maxX = -Infinity
         let minY = Infinity
@@ -740,9 +748,10 @@
           if (p.y > maxY) maxY = p.y
         }
         for (const o of obstacles) {
-          if (o.x < minX - o.r || o.x > maxX + o.r || o.y < minY - o.r || o.y > maxY + o.r) continue
+          const rr = tier === 0 ? o.r : LINK_TIER_CLEAR(o, tier)
+          if (o.x < minX - rr || o.x > maxX + rr || o.y < minY - rr || o.y > maxY + rr) continue
           for (let i = 1; i < pts.length; i += 1) {
-            if (linkDistSeg(o.x, o.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < o.r) return true
+            if (linkDistSeg(o.x, o.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < rr) return true
           }
         }
         return false
@@ -763,20 +772,72 @@
         }
         return room(1) >= room(-1) ? [1, -1] : [-1, 1]
       }
-      // Find the smallest clean bow D (apex offset; control offset = 2D) on either side.
+      // Find the cleanest bow around the obstacles. Search order / scoring (续十五):
+      //  1) perpendicular-bisector arcs (ctrl = mid + normal*side*2D) at each clearance tier —
+      //     the original symmetric arc; a small symmetric bow wins whenever one exists;
+      //  2) skewed arcs (ctrl += tangent*T) at each tier — lets the bow peak off-centre and
+      //     thread a corridor between packed candidates (or swing round the cluster);
+      //  3) score = bulge (max distance from the chord) + 22*tier + 2*(T?1:0), so the
+      //     shallowest bow at the best clearance wins; nothing is accepted that comes within
+      //     a tier's clearance of an unrelated candidate centre.
+      // Only when every tier & skew fails does the caller fall back to the base straight path.
       const linkFindArc = (a, b, nx, ny, obstacles, startD) => {
         const midX = (a.x + b.x) / 2
         const midY = (a.y + b.y) / 2
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const tx = (b.x - a.x) / len
+        const ty = (b.y - a.y) / len
+        const sideOrder = linkSideOrder(a, b, nx, ny)
+        const chordBulge = (pts) => {
+          let dev = 0
+          for (const p of pts) {
+            const dd = Math.abs((p.x - a.x) * nx + (p.y - a.y) * ny)
+            if (dd > dev) dev = dd
+          }
+          return dev
+        }
         let best = null
-        for (const side of linkSideOrder(a, b, nx, ny)) {
-          for (let D = startD; D <= LINK_ROUTE_MAX_D; D += 1) {
-            const ctrlX = midX + nx * side * 2 * D
-            const ctrlY = midY + ny * side * 2 * D
-            const pts = linkArcPoints(a, b, ctrlX, ctrlY)
-            if (!linkArcInside(pts)) continue
-            if (linkArcHits(pts, obstacles)) continue
-            if (!best || D < best.D) best = { D, side, ctrlX, ctrlY }
-            break
+        let bestScore = Infinity
+        const consider = (tier, D, side, T, ctrlX, ctrlY) => {
+          const pts = linkArcPoints(a, b, ctrlX, ctrlY)
+          if (!linkArcInside(pts)) return null
+          if (linkArcHits(pts, obstacles, tier)) return null
+          return { D, side, T, tier, ctrlX, ctrlY, dev: chordBulge(pts) }
+        }
+        const accept = (r) => {
+          if (!r) return
+          const score = r.dev + r.tier * 22 + (r.T ? 2 : 0)
+          if (score < bestScore) { bestScore = score; best = r }
+        }
+        // 1) perpendicular bisector arcs across all tiers
+        for (let tier = 0; tier < 4; tier += 1) {
+          for (const side of sideOrder) {
+            for (let D = startD; D <= LINK_ROUTE_MAX_D; D += 1) {
+              const r = consider(tier, D, side, 0, midX + nx * side * 2 * D, midY + ny * side * 2 * D)
+              if (r) { accept(r); break }
+            }
+          }
+        }
+        // 2) skewed arcs when the symmetric bow is not already small and clean at a good tier
+        if (!best || bestScore > 42) {
+          const SKEW_T = [24, 48, 72, 96, 120, 144, 168]
+          for (let tier = 0; tier < 4; tier += 1) {
+            let skewBest = null
+            for (const T of SKEW_T) {
+              for (const tSign of [-1, 1]) {
+                const Tt = T * tSign
+                for (const side of sideOrder) {
+                  for (let D = startD; D <= LINK_ROUTE_MAX_D; D += 2) {
+                    const r = consider(tier, D, side, Tt, midX + nx * side * 2 * D + tx * Tt, midY + ny * side * 2 * D + ty * Tt)
+                    if (r && (!skewBest || r.dev < skewBest.dev)) skewBest = r
+                  }
+                }
+                if (skewBest && skewBest.dev <= 10) break
+              }
+              if (skewBest && skewBest.dev <= 10) break
+            }
+            accept(skewBest)
+            if (best && bestScore <= 30) break
           }
         }
         return best
@@ -1182,5 +1243,9 @@
         preserveAspectRatio: fit ? 'xMidYMid meet' : undefined, role: 'img', 'aria-label': label, 'data-sb-svg': '',
         style: { display: 'block', width: '100%', height: fit ? '100%' : 'auto', fontFamily: 'inherit', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' },
         onContextMenu: (event) => { try { event.preventDefault() } catch { /* ignore */ } },
-      }, h('title', { key: 'title' }, label), h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
+      // 续十四 (2026-12-28 下午 user: 「鼠标在格子上，hover内容没啥意义，还挡住了盘面，请去掉hover内容」):
+      // NO <title> child in the board SVG — the native browser tooltip popped up on every cell
+      // hover and covered the grid. `role="img"` + `aria-label={label}` still expose the same
+      // accessible name to screen readers / tests without any pointer hover tooltip.
+      }, h('g', { key: 'cells' }, cells), h('g', { key: 'overlay', pointerEvents: 'none' }, overlay))
     }
