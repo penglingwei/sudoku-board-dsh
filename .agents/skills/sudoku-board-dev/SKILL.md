@@ -599,7 +599,7 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **测试页**：按钮 32→18；`data-dev-tech-kind="aggregate|single"`、`data-dev-tech-label`、`data-dev-tech-techniques`；结果面板 `data-dev-result-{status,kind,tech,matched,headline}` + `[data-dev-result-matched-tech]` chips + `[data-dev-result-why]` 命中说明（可滚动）；记录 `data-dev-log-{tech,label,matched,kind}`；复制报告 `单数链 → X链、摩天楼 ← 选 4 个候选框（…）→ 命中：删 …`；未选＝整盘；未在所选汇总各检测器（`单数链（X链、起重机）`）；inert 保留；`Escape`/清空选择不变。
 - **测试/验证**：`web/test/logic-tools.test.mjs`（结构/32 覆盖/单数链·数对·带鳍鱼·唯一矩形聚合/selection/inert/elsewhere/各盘面）；`testdev` 18→**30 checks**（9 组 18 工具/6 聚合、单数链→X链+摩天楼、数对→显性+隐性 11 删、三数对、带鳍鱼、单数链未在所选、排除法整盘填 5 格+撤销）；`web npm test` 全过；`ui-check --classic` 83/83；plugin `npm test` 12 套件；全量 `check:tools` **26/26 loops，485 checks，0 failed**。
 - **证据**：`artifacts/logic-tools-dev/logic-tools-dev-before-after.png`（Before 线上 `8ae472f1` 旧 32 按钮/10 组；After 本次；A 初始、B 三剑鱼结果、C X链→单数链、D 显性数对→数对、E 手机 390 真触摸、F 深色）；`before/`、`after/`、`live-after/`；`probe-r12-test-page.mjs`（`--mode old|new`，真实鼠标+触摸）。
-- **线上验证**：__LIVE_R12_TOOLS__
+- **线上验证**：（2026-12-28 上午（续十二），PR #41 合并 `0d65f90f` → deploy run `52209294939` 成功 → gh-pages `bb79981a5739`；线上 `meta sb-version` / `version.json` = `0d65f90f1946`）：① 线上 `tool-loop-check --only testdev,candhl`：`testdev` **30/30**、`candhl` **21/21**；② 线上 `probe-r12-test-page.mjs`（`artifacts/logic-tools-dev/live-after/`，真实鼠标 + 手机真触摸）：18 工具 / 9 组 / 6 聚合；三剑鱼 `命中：三剑鱼，删 r9c4:4`；单数链 `命中：单数链 → X链、摩天楼，删 r1c3:9、r4c1:9`（chips ['X链', '摩天楼']）；数对 `整盘查找命中（未选候选框）：数对 → 显性数对、隐性数对，删 r2c2:9、r2c7:1、r2c7:9、r2c9:1、r…`（11 删）；手机 390 真触摸 XY-Wing 删 r3c2:8/r3c3:8（scrollW=390）；深色单数链；③ 对比图 `logic-tools-dev-before-after.png`（Before 线上 `8ae472f1` / After 本次）；线上日志 `artifacts/tool-loop/live-v41-testdev-candhl-*.json|log`。
 
 ### O. 自动1/自动清理等侧效应清掉高亮候选 → 选中格蓝底退场（续十二 补，2026-12-28 上午）
 
@@ -610,4 +610,4 @@ node lint.mjs examples/hint-H.json ../../../.browser/current-board-card.json --v
 - **结果**：自动1 后 r2c1 → `sel=[]`、无选区蓝底/蓝框、r2c8=4、自动1 仍 ON；撤销后候选 4 回来、选区仍空、r2c1 因含高亮 4 得浅蓝高亮底（普通未选高亮格）。
 - **测试**：`candhl` 17→**21 checks**（+ 自动1 侧效应退场 + 撤销；原 17 项全过）；`a1hl` 8、`auto1` 11、`candidate` 20、`multi` 10、`timeline` 10、`qa` 19、`ui-check --classic` 83/83、plugin `npm test` 12 套件、web `npm test` 全过。
 - **证据**：`artifacts/hl-auto1-drop/hl-auto1-drop-before-after.png`（Before 线上 `8ae472f1` / After 本次；A 自动1 前、B 自动1 后、C 撤销 + 状态表）；`before/`、`after/`、`live-after/`；`probe-r12-hlauto1.mjs`。
-- **线上验证**：__LIVE_R12_HL__
+- **线上验证**：（同一 PR #41 / 同一线上构建 `0d65f90f1946`）：线上 `probe-r12-hlauto1.mjs`（`artifacts/hl-auto1-drop/live-after/`，真实鼠标）：自动1 后 `sel=[]`、r2c1 无选区蓝底（`selFills=[]`）、r2c1 候选 `['r2c1:6', 'r2c1:7']`、r2c8=`4`、自动1 `true`（Before 线上 `8ae472f1`：`sel=['r2c1']`、选区蓝底 `rgba(11,79,189,.24)` 仍在）；撤销自动1 后候选 `['r2c1:4', 'r2c1:6', 'r2c1:7']` 回来、选区仍空 `[]`、r2c1 高亮底 `[{'kind': 'candidate', 'fill': 'rgba(11,79,189,.14)'}]`；线上 `--only candhl` 21/21；对比图 `hl-auto1-drop-before-after.png`。

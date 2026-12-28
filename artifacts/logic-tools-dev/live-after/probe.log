@@ -1,0 +1,61 @@
+{
+ "tag": "live",
+ "mode": "new",
+ "keys": [
+  "initial",
+  "selected7",
+  "swordfish",
+  "singleChain",
+  "pair",
+  "mobileInitial",
+  "mobileSelected",
+  "mobileHit",
+  "darkSingleChain"
+ ],
+ "initial": {
+  "tech": 18,
+  "groups": 9,
+  "titles": [
+   "单数",
+   "数对",
+   "区块",
+   "鱼",
+   "带鳍鱼",
+   "翼",
+   "链",
+   "染色",
+   "唯一性"
+  ],
+  "agg": 6
+ },
+ "swordfish": "命中：三剑鱼，删 r9c4:4（已应用）。",
+ "singleChain": {
+  "status": "hit",
+  "kind": "aggregate",
+  "tech": "single-chain",
+  "headline": "单数链 → X链、摩天楼",
+  "matched": "x-chain,skyscraper",
+  "chips": [
+   "X链",
+   "摩天楼"
+  ],
+  "whys": [
+   "x-chain",
+   "skyscraper"
+  ],
+  "text": "命中：单数链 → X链、摩天楼，删 r1c3:9、r4c1:9（已应用）。",
+  "elims": [
+   "r1c3:9",
+   "r4c1:9"
+  ],
+  "places": []
+ },
+ "pair": "整盘查找命中（未选候选框）：数对 → 显性数对、隐性数对，删 r2c2:9、r2c7:1、r2c7:9、r2c9:1、r2c9:9、r1c2:6、r1c2:8、r1c2:9、r3c2:6、r3c2:8、r3c2:9（已应用）。",
+ "mobile": {
+  "status": "hit",
+  "text": "命中：XY-Wing，删 r3c2:8、r3c3:8（已应用）。",
+  "scrollW": 390,
+  "vw": 390
+ }
+}
+LIVE_TEST_EXIT=0

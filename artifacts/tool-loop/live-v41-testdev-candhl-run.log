@@ -1,0 +1,4 @@
+[PASS] candhl 删高亮候选后蓝底退场：单格/多选/清空/只删删掉高亮数字候选→该格自动取消选中（无蓝底）；删非高亮数字或高亮关闭时选区保留；撤销恢复候选与高亮底 — 21 checks, 0 failed (18571ms)
+[PASS] testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具模块（候选多选 → 三剑鱼 / XY-Wing / X链 / W-Wing → 删数）+ 撤销/整盘/未在所选/复制/重载 + 手机真触摸；首页右上角 GitHub 仓库链接 — 30 checks, 0 failed (36956ms)
+
+PASS: 2/2 loops, 51 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
