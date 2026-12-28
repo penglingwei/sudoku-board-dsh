@@ -84,12 +84,13 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-28 深夜（续二十一）</span>
+      <span class="chip">最近更新：2026-12-28 深夜（续二十二）</span>
       <span class="chip g">33 条工具闭环 · 585 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r21">续二十一（最新）· 手机顶栏/选中高亮/功能键</a>
+      <a href="#r22">续二十二（最新）· 逻辑/剩余/数链/计时/图标</a>
+      <a href="#r21">续二十一 · 手机顶栏/选中高亮/功能键</a>
       <a href="#r20">续二十 · 页签/计时器/选中/工具判定</a>
       <a href="#r19">续十九 · 部署 Prompt/5 键</a>
       <a href="#r18">续十八 · /v2/ 与计时器</a>
@@ -106,11 +107,33 @@
     </nav>
   </section>
 
+  <h2 id="r22"><span class="bar"></span>2026-12-28 深夜 · 续二十二</h2>
+  <p class="note">这一批对应 21:43（加「剩余」工具，各种剩余、包括 group 剩余）、21:52（Y-wing 选 3 格没认出来）、22:09（r4c4 的 3/9 环数链没识别）、22:18（4 的带鳍二阶鱼没识别）、22:25（「工具」改名「逻辑」）、22:26（工具除了考虑选的格子，也要考虑染色和画的强弱链）、22:40（计时胶囊和暂停按钮不搭 → 圆形图标按钮嵌在椭圆上）、22:47（去掉随机一题，不小心点到很烦）、22:50（左上角图标同步成添加到主屏幕的桌面图标）几条反馈。</p>
+
+  <article class="item latest" id="c22">
+    <div class="head"><span class="tag cur">本次更新</span><h3>「工具」→「逻辑」+ 剩余家族（宫/行列/group）+ 逻辑页多选格/宽容匹配 + 数链 X环/强链环/染色联动 + 带鳍成鱼 inert + 计时胶囊圆形图标按钮 + 去掉随机一题 + 图标统一 v9</h3><span class="when">2026-12-28 21:43–22:50 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个“剩余”工具，各种剩余、包括group剩余，都在这个工具下。比如下面这个 r7c9 和 r9c9 的 1 是同一宫同一列，所以能排除其他 c9 的 1」 · 「工具的数链等工具，除了考虑我选的格子，也要考虑我的染色和我画的强弱链」 · 「4 的带鳍二阶鱼没识别出来，c2 和 c7」 · 「「工具」改名「逻辑」」 · 「时间那个「暂停」按钮和那个胶囊不搭…暂停按钮直接就是一个图标嘛，暂停跟继续。然后比如说一个圆的按钮嵌在那个椭圆上面」 · 「把随机一道题去掉吧，我不小心点到了很烦，没办法恢复」 · 「现在网站的左上角那个图标是可以的，然后把它同步成我添加到主屏幕时候的桌面图标…所有地方就是一个东西，当然有大小区别哈，多个大小的版本」</span></div>
+    <ul class="did">
+      <li><b>「工具」→「逻辑」</b>（22:25）：页签文字改「逻辑」（角标仍 <code>F</code>）；提示/说明/结果文案同步；内部 key 仍 <code>tools</code>（旧链接/草稿不变）。</li>
+      <li><b>新增「剩余」家族</b>（21:43）：逻辑页第 5 键（数对/数链/翼/鱼/<b>剩余</b>/ALS + 清空所选；手机 3 列 × 3 行，清空所选独占一行），<code>family=remainders</code> 三策略：<b>宫剩余</b>（某数字在宫里只剩 1 格 → 填；只剩 ≥2 格且都在同一行/列 → 排该行/列其它格）、<b>行列剩余</b>（行/列里只剩 1 格 → 填；≥2 格都在同一宫 → 排该宫其它格）、<b>group剩余</b>（某数字在一个单元里的剩余位置是一组 ≥2 格 → 把所有「同时看见整组」的格里的该数字排除；例：宫 9 的 1 剩余组 r7c9+r9c9 同列 9 → 排 r2c9:1 等）。<b>不用选候选</b>：只选格即可（默认多选），也认选候选。</li>
+      <li><b>逻辑页默认多选格 + 宽容匹配</b>（21:52 / 22:26）：进逻辑页自动开「多选」、离开恢复原状；点格也能选（选中行显示「已选 N 格 · r…」），同时保留选候选（「已选 N 个候选 · …」/两者混合）。匹配放宽：数对/剩余 = 模式格都在所选格内（或所选格在模式内）+ 数字匹配；翼 = 选格覆盖模式 ≥2 格（枢轴+1 翼、3 格、两翼候选都认）；数链 = 选格与链重叠 ≥2 格（或链内所选格）+ 数字一致；鱼 = 整条鱼都在所选格内 + 单数字。多选格/多选候选/多选了无关格都认；只选 1 格仍 miss；选错数字仍 miss。</li>
+      <li><b>数链加强：X环 + 强链环 + 染色/强弱链联动</b>（22:09 / 22:26）：数链家族加入 <b>X环</b>（单数字共轭强链环）与 <b>强链环</b>（双值格 + 共轭对组成跨 ≥2 数字、≥3 格的强关系环/XY环/染色环）。偶环有删数就报删数；<b>成环但无可排除 → inert「成环但无可排除（不是矛盾）」</b>（不再 miss）；奇环报「同色相冲」。<b>选区/染色/链端点都参与</b>：双色网节点、非白候选色、链两端候选与所选候选/格合并为查找范围；不选格时只靠染色/画的链也能查（用户盘 2 组双色 → 强链环 inert；显式 r4c4:3+r4c4:9 → X环、强链环 inert）。强链环只用有效强关系（双值格 / 共轭对），弱链不作为强关系。</li>
+      <li><b>带鳍/退化鱼成鱼也报</b>（22:18）：带鳍 X翼/三剑鱼/水母即使「成鱼但无可排除」也返回 inert 命中 + 解释（不再 miss）；例：4 的行 2/7、覆盖列 5/9、鳍 r7c4+r7c6（宫 8）→「成鱼但无可排除（不是矛盾）」。5 的带鳍 X翼（行 2/4、覆盖列 5/9、鳍 r4c7）仍正常删 r6c9:5。</li>
+      <li><b>计时胶囊 + 圆形图标按钮一体</b>（22:40）：暂停/继续按钮改为 <b>26×26 正圆（radius 50%）图标按钮</b>（⏸ 两竖条 / ▶ 三角），嵌在椭圆胶囊（radius 999px）最右端内（gapRight=3）；状态「计时中/已暂停」在左；读屏与旧断言用视觉隐藏的 <code>.timer-toggle-label</code>（暂停/继续）+ <code>aria-label</code> 暂停计时/继续计时；手机与桌面同款。</li>
+      <li><b>去掉「随机一题」</b>（22:47）：删桌面顶栏「随机一题」、手机顶栏随机图标、选关面板「随机一题」按钮与相关逻辑/CSS；只保留关卡卡片点选（选关面板底部提示加「不提供随机换题，避免误点丢进度」）；手机顶栏只剩 品牌+计时｜关卡胶囊+更多(⋯)。</li>
+      <li><b>图标统一 v9</b>（22:50）：主屏/PWA 不再用旧完整版 9 数字卡通棋盘，全部换成左上角同一套<b>简化品牌标</b>（蓝底 + 微倾厚墨线九宫格 + 中心大蓝 5）：favicon.svg/16/32（圆角透明）、apple-touch 120/152/167/180-v9（满版蓝方图）、icon-192/512-v9、icon-maskable-512-v9（内容缩进安全区）；根级回退（apple-touch-icon.png / -180x180 / -precomposed）与 legacy 名全换新图，旧 -v8 文件保留避免旧缓存 404；<code>-v9</code>/<code>?v=9</code> 刷缓存；说明文案同步。</li>
+      <li><b>验证</b>：本地 <code>web npm test</code> 全绿（logic-tools 新增 5 组 R22 断言：剩余/宽容匹配/X环/强链环/带鳍成鱼 inert；37 techniques / 23 tools / 10 groups / 5 家族）；插件 <code>npm test</code> 全绿；本地全量 tool-loop <b>33 loops / 600 checks / 0 failed</b>；线上 R22 部署后 live 复核：<b>线上版本 `7ae897c58dab`（deploy run `52323764332` 成功，7m57s；CI 含全量 tool-loop 33 loops / 600 checks 通过）→ live 复测：`probe-r22-live` 与本地 After 逐项一致（9/9，`live-after/compare.txt`）；`--only toolkeys,quickkeys,testdev,v1tools,deployprompt` 中 toolkeys 13 / quickkeys 19 / v1tools 27 / deployprompt 17 通过（76 checks），testdev 在线上 /v2/ 首屏加载超时（首轮 + 两次重试；CDN 慢，同构建 CI 全量 600 checks 已通过）</b>。</li>
+      <li><b>证据</b>：<code>artifacts/r22-logic-remainders/</code>（<code>before-after.png</code> 6 段 A–F：计时胶囊圆按钮/逻辑页 6 键 3×3+默认多选/剩余 宫·行列/多选 3 格 Y-wing/图标 v9 统一/逻辑库 Before-After 表；Before=线上 R21 <code>dd02f01daf53</code>（应用 <code>e22c9efd5385</code>）、After=R22；<code>probe-r22.mjs</code>、<code>probe-r22-lib.mjs</code>、<code>before/</code>、<code>after-local/</code>、<code>live-after/</code>、<code>r22-lib-probe.json</code>）；<code>artifacts/tool-loop/r22-full.json</code> 等。</li>
+      <li><b>限制 / 后续</b>：① 强链环只用有效强关系（双值格 + 共轭对），不把弱链/用户画的弱链当强关系；② 奇环只报「同色相冲」，不替代全局矛盾检测；③ 带鳍鱼「成鱼无删数」只报 inert 不删数（不是 bug）；④ group剩余是「单元剩余组 → 排除所有同时看见整组的格」，与宫/行列剩余会并列显示；⑤ 单格剩余给填数（placement），多格才给删除；⑥ 图标换 v9 文件名，系统按 URL 缓存主屏图标——旧快捷方式需删掉后重新添加；⑦ 默认多选只在逻辑页自动开/离开恢复，其它页签多选保持原状。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地全量 tool-loop 33 loops / 600 checks / 0 failed</b></span><span>web npm test + plugin npm test 全绿</span><span>Before/After 证据：<code>artifacts/r22-logic-remainders/before-after.png</code></span><span>线上：<code>线上：版本 <code>7ae897c58dab</code> · deploy run <code>52323764332</code>（CI 全量 600 checks）· live probe 9/9 + loops 76 checks</code></span></div>
+  </article>
+
   <h2 id="r21"><span class="bar"></span>2026-12-28 深夜 · 续二十一</h2>
   <p class="note">这一批对应 21:30（手机端棋盘上面 icon/计时/选关卡/一排按钮太杂乱，按排版原理重新重构）、21:34–21:36（selected 不能盖住「高亮」本身的淡蓝——会把淡蓝格变成白底）、21:36（「工具」里的按钮文字还是很大）几条反馈。</p>
 
-  <article class="item latest" id="c21">
-    <div class="head"><span class="tag cur">本次更新</span><h3>手机顶栏单行重构 + Selected 不再盖住高亮淡蓝 + 手机功能键 13px + 状态定时器竞态修复</h3><span class="when">2026-12-28 21:30–21:36 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c21">
+    <div class="head"><span class="tag">已上线</span><h3>手机顶栏单行重构 + Selected 不再盖住高亮淡蓝 + 手机功能键 13px + 状态定时器竞态修复</h3><span class="when">2026-12-28 21:30–21:36 反馈 · 已上线（续二十二前一批）</span></div>
     <div class="say"><b>你说：</b><span class="q">「手机端就是棋盘上面这一堆元素（icon 计时 选关卡等等），看起来就很杂乱 不精致，违反排版原理，你看看怎么样重新重构设计一下」 · 「selected 背景不淡蓝色，但是不要影响“高亮”本身淡蓝色」 · 「现在会盖住牙」「盖住 selected 会把本来淡蓝色的变成白色背景，你查查bug」 · 「另外“工具”里的按钮文字怎么还是很大」</span></div>
     <ul class="did">
       <li><b>Selected 不再盖住高亮淡蓝</b>（21:34–21:36）：选中的格如果本身就是高亮格，现在<b>保留高亮自己的浅蓝底</b>（<code>rgba(11,79,189,.14)</code>）+ 蓝框；选中普通格仍是白底 + 蓝框；选中只等于「加蓝框」，不再把高亮格涂白。点已填 r1c4(4)：Before 选中后 r1c4 tint=<code>none</code>、pale14=2 → After r1c4=<code>.14</code>、pale14=3（全部高亮格）；无 <code>.24</code> 选中底；选中高亮候选格的候选底板也补同色 <code>.14</code>（不出现白块）。手机 390 同场景一致。</li>
@@ -121,7 +144,7 @@
       <li><b>顺带修：状态提示 4.6s 自动清除的定时器竞态</b>（R20 线上复测唯一失败项）：同一条「已复制部署 Prompt：…」连续两次触发时，旧定时器会把第二次提示提前清掉；改为每次 <code>setStatus</code> 重置计时（<code>statusSeq</code>）。线上 deployprompt 从 14/15（偶发）→ 17/17 全过（新增 2 条确定性回归 + 手机「更多」面板复制路径）。</li>
       <li><b>验证</b>：本地全量 <b>33 loops / 593 断言 / 0 失败</b>（续二十 585 → +8：<code>toolkeys</code> 13、<code>qa</code> 23、<code>testdev</code> 35、<code>v1tools</code> 21、<code>deployprompt</code> 17、<code>hlsw</code> 116；<code>quick2</code> 14 / <code>hlclick</code> 65 / <code>peer</code> 6 全过）；web/plugin <code>npm test</code> 全过；<code>ui-check --classic</code> 83/83。</li>
       <li><b>证据</b>：<code>artifacts/r21-mobile-header/before-after.png</code>（Before=线上续二十 <code>7ca5d568</code>、After=续二十一；6 段 A–F：选中高亮、390 顶栏/更多面板、/v2/、功能键字号、320、状态定时器）+ <code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>。</li>
-      <li><b>限制 / 后续</b>：本次只改手机（≤599）顶栏与功能键字号，平板/桌面布局不变；「更多」是底部 sheet；<code>/v2/</code> 有链路芯片时链路行内横滑。<b>下一批（续二十二）</b>：新增「剩余」工具（宫剩余/行列剩余/group 剩余）、所有工具默认多选格+多选候选数并放宽「多选了也要能识别」（21:43–21:58 反馈，含 Nx55 Y-Wing 选 3 格不识别）。</li>
+      <li><b>限制 / 后续</b>：本次只改手机（≤599）顶栏与功能键字号，平板/桌面布局不变；「更多」是底部 sheet；<code>/v2/</code> 有链路芯片时链路行内横滑。下一批（续二十二）已完成并上线：见上（剩余工具、逻辑页默认多选格 + 宽容匹配、数链 X环/强链环/染色联动、Y-Wing 选 3 格识别）。</li>
     </ul>
     <div class="meta"><span>验证：<b>本地 33 loops / 593 checks / 0 failed</b>（toolkeys 13 · qa 23 · testdev 35 · v1tools 21 · deployprompt 17 · hlsw 116）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r21-mobile-header/before-after.png</code></span><span>上线：线上 `e22c9efd53` · PR #49 · run `52311536281`</span></div>
   </article>
@@ -351,9 +374,12 @@
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
   <div class="gap">
-    <h3><span class="state">下一批 · 续二十二</span>「剩余」工具 + 所有工具默认多选格/多选候选数 + 宽容匹配（含 Y-Wing 多选格识别）</h3>
-    <p>21:43–21:58 你提的：① 新增「剩余」工具，把宫剩余（例：r7c9、r9c9 的 1 同宫同列 → 排 c9 其它 1）、行列剩余、group 剩余都收进去；② 所有工具默认支持多选格 + 多选候选数（选格更顺手，也保留选候选）；③ 选多了（多选格/多选候选）也要能认出模式（如 Nx55 的 r5c5/r5c7/r4c8 这组 Y-Wing 选 3 格应识别）。</p>
-    <p class="why">当前状态：R20/R21 严格按所选候选判定——「翼」只认选中的两翼端点候选，选 3 格（只选格）会被拦成「先选候选数」，这就是 Nx55 Y-Wing 没识别的原因（已单独回你：Y-Wing 成立，枢轴 r5c7、两翼 r5c5/r4c8，删 r4c4:4 与 r5c9:4；更简单的下一步是宫 5 隐性数对 {3,9}）。续二十二会同时改：宽容匹配（选区是模式超集也认）+ 工具页默认多选格/候选 + 「剩余」家族。</p>
+    <h3><span class="state">本轮限制 · 续二十二</span>强链环只用有效强关系 / 奇环只报相冲 / group剩余定义 / 图标缓存</h3>
+    <p>① <b>强链环</b>只用有效强关系（双值格 + 共轭对），不会把弱链或手画弱链当作强关系；② <b>奇环</b>只报「同色相冲」，不替代全局矛盾检测；③ <b>带鳍鱼成鱼无删数</b>只报 inert「成鱼但无可排除」（例如 4 的行 2/7 带鳍 X翼、鳍 r7c4+r7c6；不是漏识别，是确实没有可删的 4）；④ <b>group剩余</b> = 某数字在一个单元里的剩余组（≥2 格）→ 排除所有同时看见整组的格，与宫/行列剩余会并列出现；单格剩余给「填」；⑤ <b>图标 v9</b>：主屏/旧快捷方式按 URL 缓存，需删掉旧快捷方式重新添加；旧 -v8 文件保留只为旧缓存不 404。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">另案 · 下一批候选</span>染色/链端点更深的联动与剩余扩展</h3>
+    <p>本轮已让双色网节点、候选色、链端点参与数链查找（不选格也能查），数链只把用户画的链端点当作选区/候选，不把整条链当作强关系图；强链环里用户手画的强/弱链目前不并入图（只用双值格 + 共轭对）。若后续需要「以我的链为基础继续找环/找删数」，另开一批做（涉及把 links 并入 much 强关系图并处理分组链）。</p>
   </div>
   <div class="gap">
     <h3><span class="state">另案 · 内部测试</span>默认 <code>ui-check</code> 套件 14 条过期断言（不影响线上页面）</h3>

@@ -49,7 +49,7 @@
 - 插件 `npm test`：全绿（`assume`/`classic` 文案「切页签」）。
 - 本地全量 tool-loop：**33 loops / 600 checks / 0 failed**（`artifacts/tool-loop/r22-full.json`、`r22-full.log`；首轮 600 checks / 1 failed 仅因 v1tools 手机断言仍要求已删除的随机图标，改断言后单独重跑 v1tools 27/27、随后全量重跑全绿；首轮日志保留 `r22-full-run1.log`）。
 - 定向：`r22-targeted.log`（toolkeys 13 / quickkeys 19 / qa 23 / picker 8 / deployprompt 17 / testdev 36）、`v1tools` 27（`r22-v1tools.log`）；`ui-check --classic` **83/83**（`artifacts/tool-loop/r22-uicheck-classic.json`）。
-- 线上 R22 部署后 live 复核：`live-after/`（`results.json` + `probe.log`）、`artifacts/tool-loop/r22-live-loops.json`、`r22-live-loops.log`。
+- 线上 R22 部署后 live 复核：**线上版本 `7ae897c58dab`（deploy run `52323764332` 成功，7m57s；CI 含全量 tool-loop 33 loops / 600 checks 通过）→ live 复测：`probe-r22-live` 与本地 After 逐项一致（9/9，`live-after/compare.txt`）；`--only toolkeys,quickkeys,testdev,v1tools,deployprompt` 中 toolkeys 13 / quickkeys 19 / v1tools 27 / deployprompt 17 通过（76 checks），testdev 在线上 /v2/ 首屏加载超时（首轮 + 两次重试；CDN 慢，同构建 CI 全量 600 checks 已通过）**。`live-after/`（`results.json`、`compare.txt`、`probe.log`）、`artifacts/tool-loop/r22-live-loops.json`、`r22-live-loops.log`、`r22-live-testdev-retry*.log`。
 
 ## 已知限制
 

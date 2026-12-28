@@ -1,0 +1,5 @@
+[FAIL] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 3 checks, 0 failed, FATAL: Error: waitFor timeout: v2 page mounted — !!document.querySelector('figure [data-sb-option="family:subsets"]') && !!document.querySelector('fi |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async gotoV2 (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:2634:5) (34863ms)
+       FATAL Error: waitFor timeout: v2 page mounted — !!document.querySelector('figure [data-sb-option="family:subsets"]') && !!document.querySelector('fi |     at Page.waitFor (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:196:11) |     at async gotoV2 (file:///private/tmp/sudoku-r12/web/scripts/tool-loop-check.mjs:2634:5)
+
+FAIL: 0/1 loops, 3 checks, 1 failed → https://penglingwei.github.io/sudoku-board-dsh/
+EXIT=1

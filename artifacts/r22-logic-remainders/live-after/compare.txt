@@ -1,0 +1,9 @@
+PASS mobile timer toggle 26×26 circle
+PASS paused icon=path / aria 继续计时
+PASS no random (mobile/desktop/picker)
+PASS mobile tabs 逻辑F / 6 fams / 7 opts / 3×3 / multi on
+PASS desktop remainder 宫剩余+group剩余 → r4c1:9,r4c2:9
+PASS desktop remainder 行列剩余+group剩余 → 5 elims
+PASS desktop Y-wing 3 cells → XY-Wing r3c2:8,r3c3:8
+PASS icons v9: brand/apple/manifest; apple 180 PNG 180×180; icon-512 512×512
+PASS matches local After readings (timer/tabs/fams/yw elim)

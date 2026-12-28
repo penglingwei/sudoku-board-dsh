@@ -1,0 +1,66 @@
+{
+ "rnd": false,
+ "tabsText": [
+  "填数Q",
+  "候选W",
+  "着色E",
+  "高亮R",
+  "链A",
+  "候选色S",
+  "双色D",
+  "逻辑F"
+ ],
+ "toggle": {
+  "w": 26,
+  "h": 26,
+  "radius": "50%",
+  "inside": true,
+  "gapRight": 3,
+  "svg": true,
+  "svgKids": "rect,rect",
+  "labelW": 1,
+  "labelText": "暂停",
+  "aria": "暂停计时",
+  "title": "暂停计时（暂停期间不计时；再点继续接着累计）"
+ },
+ "fams": [
+  "subsets",
+  "chains",
+  "wings",
+  "fish",
+  "remainders",
+  "als"
+ ],
+ "layout": [
+  3,
+  3
+ ],
+ "multi": "true",
+ "box": {
+  "status": "hit",
+  "label": "剩余",
+  "matched": "宫剩余、group剩余",
+  "elim": "r4c1:9 r4c2:9",
+  "text": "命中 宫剩余、group剩余 剩余 已记入时间轴 · 可撤销 命中（所选候选/格）：宫剩余、group剩余，删 r4c1:9、r4c2:9（已应用） · 宫剩余：宫剩余：第 6 宫的数字 9 只剩 r4c7、r4c8（都在第 4 行）→ 第 4 行其它格的 9 可排除：r4c1:9、r4c2:9。 · group剩余：group剩余：第 6 宫的数字 9 的剩余位置是一组 r4c7、r4c8 → 同时看见整组的格可排除 9：r4c1:9"
+ },
+ "line": {
+  "status": "hit",
+  "label": "剩余",
+  "matched": "行列剩余、group剩余",
+  "elim": "r2c1:4 r2c2:4 r1c1:9 r1c2:9 r1c3:9",
+  "text": "命中 行列剩余、group剩余 剩余 已记入时间轴 · 可撤销 命中（所选候选/格）：行列剩余、group剩余，删 r2c1:4、r2c2:4、r1c1:9、r1c2:9、r1c3:9（已应用） · 行列剩余：行列剩余：第 3 行的数字 4 只剩 r3c1、r3c2（都在第 1 宫）→ 第 1 宫其它格的 4 可排除：r2c1:4、r2c2:4。；行列剩余：第 3 行的数字 9 只剩 r3c1、r3c2（都在第 1 宫）→ 第 1 宫其"
+ },
+ "ywing": {
+  "sel": "已选 3 格 · r2c5 r2c2 r3c4",
+  "multi": "true",
+  "result": {
+   "status": "hit",
+   "label": "翼",
+   "matched": "XY-Wing",
+   "elim": "r3c2:8 r3c3:8",
+   "text": "命中 XY-Wing 翼 已记入时间轴 · 可撤销 命中（所选候选/格）：XY-Wing，删 r3c2:8、r3c3:8（已应用） · XY-Wing：Y翼（XY-Wing）：枢轴 r2c5 [1,9]；两翼 r2c2 [8,9] 与 r3c4 [1,8] 都看见枢轴，公共候选 8；两翼至少一个为 8，排除同时看见两翼的 8：r3c2:8、r3c3:8。"
+  },
+  "selAfter": "未选候选（先选候选数或格，再点逻辑）"
+ }
+}
+EXIT=0
