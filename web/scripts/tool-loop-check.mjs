@@ -216,7 +216,7 @@ class Page {
     await sleep(180)
   }
   /** Click at the center of a selector (real mouse events). Returns false when missing/disabled. */
-  async click(sel, { modifiers = 0, at = 'center', root = null, js = false, allowDisabled = false, inset = 3 } = {}) {
+  async click(sel, { modifiers = 0, releaseModifiers = null, holdMs = 25, to = null, toModifiers = null, at = 'center', root = null, js = false, allowDisabled = false, inset = 3 } = {}) {
     const info = await this.eval(`(() => {
       const root = ${root ? 'document.querySelector(' + JSON.stringify(root) + ')' : 'null'} || document;
       const el = root.querySelector(${JSON.stringify(sel)});
@@ -242,11 +242,27 @@ class Page {
       const hit = await this.eval(`(() => { const el = document.elementFromPoint(${x}, ${y}); if (!el) return 'none'; return el.tagName + ' ' + [...el.attributes].map((a) => a.name + '=' + a.value).slice(0, 4).join(' ') })()`)
       console.error('[click]', sel, JSON.stringify({ x: Math.round(x), y: Math.round(y), hit }))
     }
+    // Optional release target: press on `sel`, drag/release on another selector (`to`).
+    // Optional separate release modifiers: simulates the macOS Cmd keyup landing a few ms
+    // BEFORE the mouseup (press metaKey=4, release metaKey=0) — the real-hardware race that
+    // the old modifier judgment (read off pointerup) got wrong.
+    let rx = x
+    let ry = y
+    if (to) {
+      const t = await this.eval(`(() => { const el = document.querySelector(${JSON.stringify(to)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`)
+      if (!t) throw new Error('click: missing release target ' + to)
+      rx = t.x; ry = t.y
+    }
+    const relMod = releaseModifiers === null ? modifiers : releaseModifiers
     const base = { x, y, button: 'left', buttons: 1, clickCount: 1, modifiers }
     await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', modifiers })
     await this.cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mousePressed' }, base))
-    await sleep(25)
-    await this.cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mouseReleased' }, base, { buttons: 0 }))
+    await sleep(holdMs)
+    if (to) {
+      await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rx, y: ry, button: 'left', buttons: 1, modifiers: toModifiers === null ? modifiers : toModifiers })
+      await sleep(25)
+    }
+    await this.cdp.send('Input.dispatchMouseEvent', Object.assign({ type: 'mouseReleased' }, base, { x: rx, y: ry, buttons: 0, modifiers: relMod }))
     await sleep(110)
     return true
   }
@@ -1229,6 +1245,77 @@ loop('multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮�
   await p.escape(); await sleep(120)
   const esc = await p.dom()
   check('Escape: clears selection + drops persisted UI state (多选 off)', esc.selection.length === 0 && esc.multi === false && !esc.draftKeys.some((k) => k.startsWith('sudoku-board:edit-ui:v1:')), JSON.stringify({ sel: esc.selection, multi: esc.multi, draft: esc.draftKeys }))
+})
+
+loop('cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点', async (p, { check }) => {
+  const hlDigits = (d) => [...new Set(d.hl.values.concat(d.hl.candidates).map((x) => x.split(':')[1]))].sort().join(',')
+  const sameSet = (a, b) => JSON.stringify((a || []).slice().sort()) === JSON.stringify((b || []).slice().sort())
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  const base = (await p.exportState()).state
+  let d = await p.dom()
+  check('setup: Nx25 全标候选、r1c4=4 / r2c3=8 已填、无选区/无高亮', d.values.r1c4 === 4 && d.values.r2c3 === 8 && d.selection.length === 0 && d.hl.values.length === 0 && d.hl.candidates.length === 0, JSON.stringify({ v14: d.values.r1c4, v23: d.values.r2c3, sel: d.selection }))
+
+  // (1) 按住 Cmd（真实 Meta=4，不是 Ctrl=2）连续点 3 格：纯选择、多选按钮保持 OFF、高亮不变
+  await p.cell('r1c1', { modifiers: 4 }); await p.cell('r1c2', { modifiers: 4 }); await p.cell('r1c3', { modifiers: 4 }); await sleep(160)
+  d = await p.dom()
+  check('Cmd+click（Meta 按住）：3 格入选、多选按钮保持 OFF、无高亮', sameSet(d.selection, ['r1c1', 'r1c2', 'r1c3']) && d.multi === false && hlDigits(d) === '', JSON.stringify({ sel: d.selection, multi: d.multi, hl: hlDigits(d) }))
+  const ex = (await p.exportState()).state
+  check('Cmd+click: 不编辑盘面（stateId 不变）+ export view selectedCells/multiMode=false', ex.stateId === base.stateId && sameSet((ex.view || {}).selectedCells, ['r1c1', 'r1c2', 'r1c3']) && (ex.view || {}).multiMode === false, JSON.stringify({ same: ex.stateId === base.stateId, view: ex.view }))
+
+  // (2) 续十三核心：Cmd 比鼠标左键早几毫秒松开（pointerdown 带 Cmd / pointerup 不带）——仍按修饰点击判定
+  await p.escape(); await sleep(160)
+  await p.cell('r1c1', { modifiers: 4, releaseModifiers: 0 })
+  await p.cell('r1c2', { modifiers: 4, releaseModifiers: 0 })
+  await p.cell('r1c3', { modifiers: 4, releaseModifiers: 0 }); await sleep(180)
+  d = await p.dom()
+  check('Cmd 早于鼠标左键松开（press meta=4 / release meta=0）：3 格全部入选（旧版只剩最后一格）、多选 OFF、无高亮', sameSet(d.selection, ['r1c1', 'r1c2', 'r1c3']) && d.multi === false && hlDigits(d) === '', JSON.stringify({ sel: d.selection, multi: d.multi }))
+
+  // (3) 抖动场景：先按住 Cmd 点 r1c1，再点 r1c2 时提前松 Cmd → r1c1 不能被替换丢选
+  await p.escape(); await sleep(160)
+  await p.cell('r1c1', { modifiers: 4 })
+  await p.cell('r1c2', { modifiers: 4, releaseModifiers: 0, holdMs: 70 }); await sleep(160)
+  d = await p.dom()
+  check('Cmd 抖动（r1c1 后点 r1c2 时提前松 Cmd）：选区 [r1c1,r1c2]（旧版 r1c1 被替换丢选）', sameSet(d.selection, ['r1c1', 'r1c2']) && d.multi === false, JSON.stringify({ sel: d.selection }))
+
+  // (4) 已填格：高亮 4 + 选中 r1c4；Cmd+click 已填 8（r2c3）且提前松 Cmd → 加选、高亮仍 4（旧版切 8 且清掉 r1c4）
+  await p.escape(); await sleep(160)
+  await p.cell('r1c4'); await sleep(160)
+  d = await p.dom()
+  check('setup: 普通点已填 4（r1c4）→ 高亮 4、选中 [r1c4]', sameSet(d.selection, ['r1c4']) && hlDigits(d) === '4', JSON.stringify({ sel: d.selection, hl: hlDigits(d) }))
+  await p.cell('r2c3', { modifiers: 4, releaseModifiers: 0 }); await sleep(180)
+  d = await p.dom()
+  check('高亮 4 时 Cmd+click 已填 8（提前松 Cmd）：加选 r2c3、高亮仍 4（不切 8、不清选区）', sameSet(d.selection, ['r1c4', 'r2c3']) && hlDigits(d) === '4', JSON.stringify({ sel: d.selection, hl: hlDigits(d) }))
+
+  // (5) 取消选中：已选 r1c1；Cmd+click 同格且提前松 Cmd → 退选（旧版仍保持选中）
+  await p.escape(); await p.escape(); await sleep(200)
+  await p.cell('r1c1', { modifiers: 4 }); await sleep(140)
+  await p.cell('r1c1', { modifiers: 4, releaseModifiers: 0 }); await sleep(180)
+  d = await p.dom()
+  check('Cmd+click 已选格取消选中（提前松 Cmd）：选区清空', d.selection.length === 0 && d.multi === false, JSON.stringify({ sel: d.selection }))
+
+  // (6) 按下后才按 Cmd（press meta=0 / release meta=4）仍按修饰点击（原生 click 兜底）
+  await p.escape(); await sleep(160)
+  await p.cell('r1c1'); await sleep(120)
+  await p.cell('r1c2', { modifiers: 0, releaseModifiers: 4 }); await sleep(180)
+  d = await p.dom()
+  check('按下后才按 Cmd（press meta=0 / release meta=4）：加选 r1c2，r1c1 保留', sameSet(d.selection, ['r1c1', 'r1c2']), JSON.stringify({ sel: d.selection }))
+
+  // (7) 跨格按下/松开（Cmd 按住）：按下格入选；紧接着的普通点击不能被残留的尾随 click 保护吞掉
+  await p.escape(); await sleep(160)
+  await p.cell('r1c1', { modifiers: 4, to: '[data-cell="r1c2"]' }); await sleep(120)
+  d = await p.dom()
+  check('Cmd+click 跨格（按 r1c1 / 松 r1c2）：按下的格 r1c1 入选', sameSet(d.selection, ['r1c1']), JSON.stringify({ sel: d.selection }))
+  await p.cell('r1c3'); await sleep(160)
+  d = await p.dom()
+  check('跨格 Cmd+click 后紧跟普通点 r1c3：普通点生效、选区 [r1c3]（旧版被残留保护吞掉仍停在 r1c1）', sameSet(d.selection, ['r1c3']), JSON.stringify({ sel: d.selection }))
+
+  // (8) 快速连续 Cmd+click（hold 10ms）4 格（含已填格 r1c4）
+  await p.escape(); await sleep(160)
+  for (const cell of ['r1c1', 'r1c2', 'r1c3', 'r1c4']) await p.cell(cell, { modifiers: 4, holdMs: 10 })
+  await sleep(160)
+  d = await p.dom()
+  check('快速连续 Cmd+click 4 格（hold 10ms，含已填 4）：4 格全入选、多选 OFF', sameSet(d.selection, ['r1c1', 'r1c2', 'r1c3', 'r1c4']) && d.multi === false, JSON.stringify({ sel: d.selection, multi: d.multi }))
 })
 
 loop('timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用', async (p, { check }) => {

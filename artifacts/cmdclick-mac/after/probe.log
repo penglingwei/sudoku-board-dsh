@@ -1,0 +1,89 @@
+{
+ "tag": "after",
+ "base": "http://127.0.0.1:8802/",
+ "steps": {
+  "A_before": {
+   "sel": [
+    "r1c4"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [
+    "4"
+   ],
+   "selText": "r1c4 · 给定 4"
+  },
+  "A_after": {
+   "sel": [
+    "r1c4",
+    "r2c3"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)",
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [
+    "4"
+   ],
+   "selText": "已选 2 格 · r2c3"
+  },
+  "B_after": {
+   "sel": [
+    "r2c1",
+    "r2c2",
+    "r2c8"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)",
+    "rgba(11,79,189,.24)",
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "已选 3 格 · r2c8"
+  },
+  "C_mid": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  },
+  "C_after": {
+   "sel": [],
+   "selFills": [],
+   "multi": "false",
+   "hl": [],
+   "selText": "未选格"
+  },
+  "D_mid": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  },
+  "D_after": {
+   "sel": [
+    "r1c3"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c3 · 候选 2 3 6 7 9"
+  }
+ }
+}

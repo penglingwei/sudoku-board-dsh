@@ -1,0 +1,87 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "steps": {
+  "A_before": {
+   "sel": [
+    "r1c4"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [
+    "4"
+   ],
+   "selText": "r1c4 · 给定 4"
+  },
+  "A_after": {
+   "sel": [
+    "r2c3"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [
+    "8"
+   ],
+   "selText": "r2c3 · 给定 8"
+  },
+  "B_after": {
+   "sel": [
+    "r2c8"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r2c8 · 候选 2 3 4 5 6"
+  },
+  "C_mid": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  },
+  "C_after": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  },
+  "D_mid": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  },
+  "D_after": {
+   "sel": [
+    "r1c1"
+   ],
+   "selFills": [
+    "rgba(11,79,189,.24)"
+   ],
+   "multi": "false",
+   "hl": [],
+   "selText": "r1c1 · 候选 6 7 9"
+  }
+ }
+}
