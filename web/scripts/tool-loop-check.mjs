@@ -809,6 +809,23 @@ loop('candhl 删高亮候选后蓝底退场：单格/多选/清空/只删删掉�
   d = await p.dom()
   check('高亮关闭时删 7：候选 7 删除但选区保留 [r8c3]（无高亮可失）', !d.candidates.includes('r8c3:7') && d.selection.join() === 'r8c3', JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r8c3:')) }))
   await p.escape(); await sleep(150)
+
+  // (7) 续十二 补（2026-12-28 上午用户）：高亮 4、选中含候选 4 的 r2c1 → 开自动1（自动填 r2c8=4 并自动清 r2c1 的候选 4）
+  //     → r2c1 失去高亮 4：即使不是手动点 4 删除，也要自动取消选中（选区 []、无蓝底/蓝框/高亮底）；其它仍含 4 的格保持高亮。
+  await p.fresh()
+  await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(780)
+  await p.cell('r1c4'); await sleep(220) // 已填 4 → 高亮 4
+  d = await p.dom()
+  check('自动1 侧效应 setup: 高亮 4 已开（r2c1/r2c2/r2c8 的候选 4 在高亮候选里）', d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':4')) && d.hl.candidates.includes('r2c1:4') && d.hl.candidates.includes('r2c8:4'), JSON.stringify({ v: d.hl.values, c: d.hl.candidates.length }))
+  await p.cell('r2c1'); await sleep(240)
+  d = await p.dom()
+  check('自动1 侧效应 setup: 选中含候选 4 的 r2c1、高亮候选含 r2c1:4、r2c8 尚未填', d.selection.join() === 'r2c1' && d.candidates.includes('r2c1:4') && d.hl.candidates.includes('r2c1:4') && d.values.r2c8 === undefined, JSON.stringify({ sel: d.selection, c: d.candidates.filter((x) => x.startsWith('r2c1:')), v8: d.values.r2c8 }))
+  await p.quick('auto1'); await sleep(820)
+  d = await p.dom(); ex = (await p.exportState()).state
+  check('高亮 4 时开自动1：r2c8 自动填 4、r2c1 的候选 4 被自动清理 → r2c1 自动取消选中（选区 []、无蓝底/蓝框）；r2c1 不再有高亮底，自动1 仍 ON', Number(ex.values.r2c8) === 4 && !(ex.candidates.r2c1 || []).includes(4) && d.selection.length === 0 && d.selectionOutlines === 0 && !d.hl.candidates.includes('r2c1') && d.auto1 === true && !d.multi, JSON.stringify({ v8: ex.values.r2c8, c1: ex.candidates.r2c1, sel: d.selection, outlines: d.selectionOutlines, hlR2c1: d.hl.candidates.includes('r2c1'), auto1: d.auto1 }))
+  await p.quick('undo'); await sleep(420)
+  d = await p.dom(); ex = (await p.exportState()).state
+  check('撤销自动1：r2c1 的候选 4 回来、r2c8 回空；选区保持空（撤销恢复的是普通未选高亮格）；高亮仍 4', (ex.candidates.r2c1 || []).includes(4) && ex.values.r2c8 === undefined && d.selection.length === 0 && d.candidates.includes('r2c1:4') && d.hl.candidates.includes('r2c1:4') && d.hl.values.every((x) => x.endsWith(':4')), JSON.stringify({ c1: ex.candidates.r2c1, sel: d.selection, hl: d.hl.candidates.includes('r2c1:4') }))
 })
 
 loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭', async (p, { check }) => {
@@ -2215,10 +2232,18 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
       resultHidden: res ? res.hidden : true,
       resultStatus: res ? res.getAttribute('data-dev-result-status') : null,
       resultTech: res ? res.getAttribute('data-dev-result-tech') : null,
-      resultText: res ? res.textContent : '',
+      resultKind: res ? res.getAttribute('data-dev-result-kind') : null,
+      resultMatched: res ? res.getAttribute('data-dev-result-matched') : null,
+      resultHeadline: res ? res.getAttribute('data-dev-result-headline') : null,
+      resultChips: qa('[data-dev-result-matched-tech]').map((e) => e.textContent),
+      resultWhys: qa('[data-dev-result-why]').map((e) => e.getAttribute('data-dev-result-why')),
+      resultWhysText: qa('[data-dev-result-why]').map((e) => e.textContent).join('；'),
+      resultText: q('[data-dev-result-text]') ? q('[data-dev-result-text]').textContent : (res ? res.textContent : ''),
+      ghostText: res ? res.textContent : '',
       ghosts: qa('[data-dev-ghost]').map((e) => e.getAttribute('data-dev-ghost')),
+      placed: qa('[data-dev-placed]').map((e) => e.getAttribute('data-dev-value')),
       pattern: qa('.dev-cell.is-pattern').length,
-      log: qa('[data-dev-log-entry]').map((e) => ({ status: e.getAttribute('data-dev-log-status'), addr: e.getAttribute('data-dev-log-addr'), tech: e.getAttribute('data-dev-log-tech'), undone: e.classList.contains('is-undone'), text: e.textContent })),
+      log: qa('[data-dev-log-entry]').map((e) => ({ status: e.getAttribute('data-dev-log-status'), addr: e.getAttribute('data-dev-log-addr'), tech: e.getAttribute('data-dev-log-tech'), label: e.getAttribute('data-dev-log-label'), matched: e.getAttribute('data-dev-log-matched'), kind: e.getAttribute('data-dev-log-kind'), undone: e.classList.contains('is-undone'), text: e.textContent })),
       logEmpty: !!q('[data-dev-log-empty]'),
       logCount: (q('[data-dev-log-count]') || {}).textContent || '',
       notice: q('[data-dev-notice]') && !q('[data-dev-notice]').hidden ? q('[data-dev-notice]').textContent : '',
@@ -2229,6 +2254,11 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
       reportText: q('[data-dev-report-text]') ? q('[data-dev-report-text]').value : '',
       gh: gh ? { href: gh.getAttribute('href'), target: gh.getAttribute('target'), rel: gh.getAttribute('rel'), label: gh.getAttribute('aria-label') } : null,
       techCount: qa('[data-dev-tech]').length,
+      groupCount: qa('.tech-group[data-dev-tech-group]').length,
+      groupTitles: qa('.tech-group .tech-group-title').map((e) => e.textContent),
+      aggCount: qa('[data-dev-tech-kind="aggregate"]').length,
+      singleCount: qa('[data-dev-tech-kind="single"]').length,
+      techLabels: qa('[data-dev-tech]').map((e) => e.getAttribute('data-dev-tech-label')),
       pill: (q('[data-dev-mode-pill]') || {}).textContent || '',
       mainBoard: !!q('figure svg[data-sb-svg]'),
       search: location.search,
@@ -2247,7 +2277,7 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
   await gotoDev('addresses=' + encodeURIComponent('Nx36/Nx34/Nx25'))
   let d = await dev()
   const techIds = await p.eval(`[...document.querySelectorAll('[data-dev-tech]')].map(e=>e.getAttribute('data-dev-tech'))`)
-  check('测试开发页 /test/?addresses=Nx36/Nx34/Nx25：标题含「测试开发页」；链路 3 节点（Nx36 当前）；盘面 81 格 / 给定 24 / 候选 223；工具 32 个（三剑鱼 swordfish / XY-Wing y-wing / X链 x-chain）；「候选多选 · 开」；页内 GitHub 图标；无横向溢出', /测试开发页/.test(d.title) && d.addrs.length === 3 && d.addrs[0].id === 'Nx36' && d.addrs[0].active && d.addrs[1].id === 'Nx34' && d.addrs[2].id === 'Nx25' && d.boardAddr === 'Nx36' && d.cells === 81 && d.givenCount === 24 && d.candCount === 223 && d.cands === 223 && d.techCount === 32 && ['swordfish', 'y-wing', 'x-chain'].every((t) => techIds.includes(t)) && /候选多选/.test(d.pill) && !!d.gh && d.gh.href === 'https://github.com/penglingwei/sudoku-board-dsh' && d.gh.target === '_blank' && !d.mainBoard && d.scrollW <= d.vw, JSON.stringify({ title: d.title, addrs: d.addrs, board: d.boardAddr, cells: d.cells, given: d.givenCount, cand: d.candCount, techs: d.techCount, pill: d.pill, gh: d.gh, scrollW: d.scrollW, vw: d.vw }))
+  check('测试开发页 /test/?addresses=Nx36/Nx34/Nx25：标题含「测试开发页」；链路 3 节点（Nx36 当前）；盘面 81 格 / 给定 24 / 候选 223；简化聚合工具 18 个 / 9 组（6 聚合：单数链 single-chain / 数对 pair / 带鳍鱼 finned / 三剑鱼 swordfish / XY-Wing y-wing / 唯一矩形 unique-rectangle；旧 x-chain / skyscraper / naked-pair 不再是独立按钮）；「候选多选 · 开」；页内 GitHub 图标；无横向溢出', /测试开发页/.test(d.title) && d.addrs.length === 3 && d.addrs[0].id === 'Nx36' && d.addrs[0].active && d.addrs[1].id === 'Nx34' && d.addrs[2].id === 'Nx25' && d.boardAddr === 'Nx36' && d.cells === 81 && d.givenCount === 24 && d.candCount === 223 && d.cands === 223 && d.techCount === 18 && d.groupCount === 9 && d.aggCount === 6 && d.singleCount === 12 && d.groupTitles.join('/') === '单数/数对/区块/鱼/带鳍鱼/翼/链/染色/唯一性' && ['swordfish', 'y-wing', 'single-chain', 'pair', 'finned', 'unique-rectangle'].every((t) => techIds.includes(t)) && ['x-chain', 'skyscraper', 'naked-pair', 'finned-x-wing', 'unique-rectangle-1'].every((t) => !techIds.includes(t)) && /候选多选/.test(d.pill) && !!d.gh && d.gh.href === 'https://github.com/penglingwei/sudoku-board-dsh' && d.gh.target === '_blank' && !d.mainBoard && d.scrollW <= d.vw, JSON.stringify({ title: d.title, addrs: d.addrs, board: d.boardAddr, cells: d.cells, given: d.givenCount, cand: d.candCount, techs: d.techCount, groups: d.groupTitles, agg: d.aggCount, pill: d.pill, scrollW: d.scrollW, vw: d.vw }))
 
   // ---------- Nx36: multi-select 7 candidate boxes (default multi-select in the tool module) → 三剑鱼 → 删 r9c4:4 ----------
   await selCands(['r1c1:4', 'r1c2:4', 'r1c5:4', 'r2c2:4', 'r2c5:4', 'r9c1:4', 'r9c2:4'])
@@ -2256,7 +2286,7 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
 
   await p.click('[data-dev-tech="swordfish"]'); await sleep(420)
   d = await dev()
-  check('点「三剑鱼」→ 命中并触发删数：删 r9c4:4（ghost 红线 + 候选 222 + 候选框 r9c4:4 消失）；结果 命中/已应用 + 说明；模式 7 格高亮；选择清空；记录 #1 Nx36 三剑鱼 · 删 r9c4:4；链路 Nx36「已测 1 · 删 1」；撤销可用', d.resultHidden === false && d.resultStatus === 'hit' && d.resultTech === 'swordfish' && /命中/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r9c4:4') && /剑鱼（三阶鱼）/.test(d.resultText) && d.ghosts.length === 1 && d.ghosts[0] === 'r9c4:4' && d.candCount === 222 && d.cands === 222 && (await p.eval(`!document.querySelector('[data-dev-cand="r9c4:4"]')`)) && d.pattern === 7 && d.selCount === 0 && d.log.length === 1 && d.log[0].status === 'hit' && d.log[0].addr === 'Nx36' && d.log[0].tech === 'swordfish' && d.log[0].text.includes('r9c4:4') && d.addrs[0].meta.includes('已测 1') && d.addrs[0].meta.includes('删 1') && d.undoDisabled === false, JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, sel: d.selCount, log: d.log, meta: d.addrs[0].meta, undo: d.undoDisabled }))
+  check('点「三剑鱼」→ 命中并触发删数：删 r9c4:4（ghost 红线 + 候选 222 + 候选框 r9c4:4 消失）；结果 命中 + 已应用 + 命中说明 1 条（剑鱼（三阶鱼）…）；单技巧 kind=single；模式 7 格高亮；选择清空；记录 #1 Nx36 三剑鱼 · 删 r9c4:4（matched=swordfish）；链路 Nx36「已测 1 · 删 1」；撤销可用', d.resultHidden === false && d.resultStatus === 'hit' && d.resultTech === 'swordfish' && d.resultKind === 'single' && d.resultMatched === 'swordfish' && d.resultHeadline === '三剑鱼' && /命中/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r9c4:4') && d.resultWhys.length === 1 && d.resultWhys[0] === 'swordfish' && /剑鱼（三阶鱼）/.test(d.resultWhysText) && d.ghosts.length === 1 && d.ghosts[0] === 'r9c4:4' && d.candCount === 222 && d.cands === 222 && (await p.eval(`!document.querySelector('[data-dev-cand="r9c4:4"]')`)) && d.pattern === 7 && d.selCount === 0 && d.log.length === 1 && d.log[0].status === 'hit' && d.log[0].addr === 'Nx36' && d.log[0].tech === 'swordfish' && d.log[0].label === '三剑鱼' && d.log[0].matched === 'swordfish' && d.log[0].text.includes('r9c4:4') && d.addrs[0].meta.includes('已测 1') && d.addrs[0].meta.includes('删 1') && d.undoDisabled === false, JSON.stringify({ status: d.resultStatus, tech: d.resultTech, kind: d.resultKind, matched: d.resultMatched, headline: d.resultHeadline, text: d.resultText.slice(0, 150), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, sel: d.selCount, log: d.log, meta: d.addrs[0].meta, undo: d.undoDisabled }))
 
   // ---------- undo ----------
   await p.click('[data-dev-undo]'); await sleep(360)
@@ -2276,21 +2306,21 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
   await selCands(['r2c5:9', 'r2c2:8', 'r3c4:8'])
   await p.click('[data-dev-tech="y-wing"]'); await sleep(420)
   d = await dev()
-  check('Nx34 多选 3 个候选框（枢轴 r2c5:9 + 两翼 r2c2:8 / r3c4:8）→ 点「XY-Wing」→ 命中：删 r3c2:8、r3c3:8（2 ghost；候选 230）；结果含 XY-Wing/Y翼 + 已应用；记录 Nx34 y-wing；Nx34「已测 1 · 删 2」；Nx36 记录不变', d.resultStatus === 'hit' && d.resultTech === 'y-wing' && /命中/.test(d.resultText) && /XY-Wing|Y翼/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r3c2:8') && d.resultText.includes('r3c3:8') && d.ghosts.length === 2 && d.ghosts.includes('r3c2:8') && d.ghosts.includes('r3c3:8') && d.candCount === 230 && d.log.length === 3 && d.log[2].addr === 'Nx34' && d.log[2].tech === 'y-wing' && d.log[2].status === 'hit' && d.addrs[1].meta.includes('已测 1') && d.addrs[1].meta.includes('删 2') && d.addrs[0].meta.includes('已测 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, log: d.log.slice(-2), addrs: d.addrs }))
+  check('Nx34 多选 3 个候选框（枢轴 r2c5:9 + 两翼 r2c2:8 / r3c4:8）→ 点「XY-Wing」→ 命中：删 r3c2:8、r3c3:8（2 ghost；候选 230）；结果 命中：XY-Wing + 已应用 + 说明（Y翼（XY-Wing）…）；kind=single / matched=y-wing；记录 Nx34 y-wing；Nx34「已测 1 · 删 2」；Nx36 记录不变', d.resultStatus === 'hit' && d.resultTech === 'y-wing' && d.resultKind === 'single' && d.resultMatched === 'y-wing' && d.resultHeadline === 'XY-Wing' && /命中/.test(d.resultText) && /XY-Wing/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r3c2:8') && d.resultText.includes('r3c3:8') && d.resultWhys.join() === 'y-wing' && /Y翼（XY-Wing）/.test(d.resultWhysText) && d.ghosts.length === 2 && d.ghosts.includes('r3c2:8') && d.ghosts.includes('r3c3:8') && d.candCount === 230 && d.log.length === 3 && d.log[2].addr === 'Nx34' && d.log[2].tech === 'y-wing' && d.log[2].matched === 'y-wing' && d.log[2].status === 'hit' && d.addrs[1].meta.includes('已测 1') && d.addrs[1].meta.includes('删 2') && d.addrs[0].meta.includes('已测 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, kind: d.resultKind, matched: d.resultMatched, text: d.resultText.slice(0, 150), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, log: d.log.slice(-2), addrs: d.addrs }))
 
   // ---------- chain → Nx25: X-Chain ----------
   await p.click('[data-dev-addr="Nx25"]'); await sleep(360)
   await selCands(['r3c1:9', 'r3c2:9', 'r6c2:9', 'r6c3:9'])
-  await p.click('[data-dev-tech="x-chain"]'); await sleep(420)
+  await p.click('[data-dev-tech="single-chain"]'); await sleep(420)
   d = await dev()
-  check('Nx25 多选 4 个候选框（数字 9 链 r3c1→r3c2→r6c2→r6c3）→ 点「X链」→ 命中：删 r1c3:9、r4c1:9（2 ghost；候选 229）；结果含 X链/三链 + 已应用；记录 Nx25 x-chain；Nx25「已测 1 · 删 2」', d.boardAddr === 'Nx25' && d.resultStatus === 'hit' && d.resultTech === 'x-chain' && /命中/.test(d.resultText) && /X链|三链/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r1c3:9') && d.resultText.includes('r4c1:9') && d.ghosts.includes('r1c3:9') && d.ghosts.includes('r4c1:9') && d.candCount === 229 && d.log.length === 4 && d.log[3].addr === 'Nx25' && d.log[3].tech === 'x-chain' && d.addrs[2].meta.includes('已测 1') && d.addrs[2].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, text: d.resultText.slice(0, 150), ghosts: d.ghosts, cand: d.candCount, meta: d.addrs[2].meta }))
+  check('Nx25 多选 4 个候选框（数字 9 链 r3c1→r3c2→r6c2→r6c3）→ 点「单数链」→ 聚合自动判断命中 X链+摩天楼：删 r1c3:9、r4c1:9（2 ghost；候选 229）；结果 kind=aggregate / headline=单数链 → X链、摩天楼 / 匹配 chips X链+摩天楼 / 命中说明 2 条；记录 matched=x-chain,skyscraper；Nx25「已测 1 · 删 2」', d.boardAddr === 'Nx25' && d.resultStatus === 'hit' && d.resultTech === 'single-chain' && d.resultKind === 'aggregate' && d.resultMatched === 'x-chain,skyscraper' && d.resultHeadline === '单数链 → X链、摩天楼' && d.resultChips.join('/') === 'X链/摩天楼' && /命中：单数链 → X链、摩天楼/.test(d.resultText) && /已应用/.test(d.resultText) && d.resultText.includes('r1c3:9') && d.resultText.includes('r4c1:9') && d.resultWhys.join() === 'x-chain,skyscraper' && /摩天楼/.test(d.resultWhysText) && d.ghosts.includes('r1c3:9') && d.ghosts.includes('r4c1:9') && d.candCount === 229 && d.log.length === 4 && d.log[3].addr === 'Nx25' && d.log[3].tech === 'single-chain' && d.log[3].label === '单数链' && d.log[3].matched === 'x-chain,skyscraper' && d.log[3].text.includes('单数链 → X链、摩天楼') && d.addrs[2].meta.includes('已测 1') && d.addrs[2].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, tech: d.resultTech, kind: d.resultKind, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 170), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, log: d.log.slice(-1), meta: d.addrs[2].meta }))
 
   // ---------- selection-authoritative: wrong selection → 未在所选 (no change, found elsewhere) ----------
   await p.click('[data-dev-addr="Nx36"]'); await sleep(360)
   await selCands(['r5c5:1'])
   await p.click('[data-dev-tech="swordfish"]'); await sleep(420)
   d = await dev()
-  check('所选不构成模式（Nx36 只选 r5c5:1）→ 点「三剑鱼」：未在所选（该技巧在别处存在），盘面不变（候选 223、无 ghost、不新增删数）；记录 elsewhere；选择保留 1 个', d.resultStatus === 'elsewhere' && /未在所选/.test(d.resultText) && /别处/.test(d.resultText) && /清空选择/.test(d.resultText) && d.candCount === 223 && d.ghosts.length === 0 && d.selCount === 1 && d.log.length === 5 && d.log[4].status === 'elsewhere' && d.log[4].addr === 'Nx36' && d.undoDisabled === true, JSON.stringify({ status: d.resultStatus, text: d.resultText.slice(0, 160), cand: d.candCount, ghosts: d.ghosts, sel: d.selCount, log: d.log.slice(-1), undo: d.undoDisabled }))
+  check('所选不构成模式（Nx36 只选 r5c5:1）→ 点「三剑鱼」：未在所选（该技巧在别处存在），盘面不变（候选 223、无 ghost、不新增删数）；结果 kind=single / matched 空；记录 elsewhere；选择保留 1 个', d.resultStatus === 'elsewhere' && d.resultKind === 'single' && d.resultMatched === '' && /未在所选/.test(d.resultText) && /别处/.test(d.resultText) && /清空选择/.test(d.resultText) && d.resultText.includes('r9c4:4') && d.candCount === 223 && d.ghosts.length === 0 && d.selCount === 1 && d.log.length === 5 && d.log[4].status === 'elsewhere' && d.log[4].addr === 'Nx36' && d.undoDisabled === true, JSON.stringify({ status: d.resultStatus, kind: d.resultKind, text: d.resultText.slice(0, 160), cand: d.candCount, ghosts: d.ghosts, sel: d.selCount, log: d.log.slice(-1), undo: d.undoDisabled }))
   await p.click('[data-dev-sel-clear]'); await sleep(240)
   d = await dev()
   check('「清空选择」：已选 0、chips 0、结果收起；enough（随后可整盘查找）', d.selCount === 0 && d.selChips.length === 0 && d.resultHidden === true && d.candCount === 223, JSON.stringify({ sel: d.selCount, chips: d.selChips, resultHidden: d.resultHidden }))
@@ -2298,7 +2328,7 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
   // ---------- copy test log ----------
   await p.click('[data-dev-copy]'); await sleep(360)
   d = await dev()
-  check('「复制测试记录」：生成可复制文本（含 链路 Nx36 / Nx34 / Nx25、三剑鱼、r9c4:4、XY-Wing、r3c2:8、X链、r1c3:9、已撤销、未在所选）；提示已生成/已复制', d.reportVisible === true && /测试链路记录/.test(d.reportText) && d.reportText.includes('Nx36 / Nx34 / Nx25') && d.reportText.includes('三剑鱼') && d.reportText.includes('r9c4:4') && d.reportText.includes('XY-Wing') && d.reportText.includes('r3c2:8') && d.reportText.includes('X链') && d.reportText.includes('r1c3:9') && d.reportText.includes('已撤销') && d.reportText.includes('未在所选') && /已生成测试记录/.test(d.notice), JSON.stringify({ visible: d.reportVisible, notice: d.notice, head: d.reportText.split('\n').slice(0, 8) }))
+  check('「复制测试记录」：生成可复制文本（含 链路 Nx36 / Nx34 / Nx25、三剑鱼（Swordfish）、r9c4:4、XY-Wing、r3c2:8、单数链 → X链、摩天楼、r1c3:9、已撤销、未在所选）；提示已生成/已复制', d.reportVisible === true && /测试链路记录/.test(d.reportText) && d.reportText.includes('Nx36 / Nx34 / Nx25') && d.reportText.includes('三剑鱼（Swordfish）') && d.reportText.includes('r9c4:4') && d.reportText.includes('XY-Wing') && d.reportText.includes('r3c2:8') && d.reportText.includes('单数链 → X链、摩天楼') && d.reportText.includes('r1c3:9') && d.reportText.includes('已撤销') && d.reportText.includes('未在所选') && /已生成测试记录/.test(d.notice), JSON.stringify({ visible: d.reportVisible, notice: d.notice, head: d.reportText.split('\n').slice(0, 9) }))
 
   // ---------- address input: /Nx49/Nx53 → W-Wing → reset ----------
   await p.setInputValue('[data-dev-address-input]', '/Nx49/Nx53'); await sleep(120)
@@ -2325,6 +2355,72 @@ loop('testdev 测试开发页（/test/）：地址链路 Nx36/Nx34/Nx25 + 工具
   await p.click('[data-dev-prev]'); await sleep(360)
   let n2 = await dev()
   check('链路「下一题/上一题」：Nx49 → Nx53（给定 24 / 候选 230）→ 回 Nx49；边界按钮禁用状态正确', n1.boardAddr === 'Nx53' && n1.candCount === 230 && n1.addrs[1].active && n2.boardAddr === 'Nx49' && n2.addrs[0].active && n2.prevDisabled === true && n2.nextDisabled === false, JSON.stringify({ next: { addr: n1.boardAddr, cand: n1.candCount }, prev: { addr: n2.boardAddr, prevDisabled: n2.prevDisabled, nextDisabled: n2.nextDisabled } }))
+
+  // ---------- 续十二: 简化聚合工具组（新链路）— 9 组 18 工具 / 聚合自动判断命中技巧 / 整盘 + 未在所选 / 排除法填数 ----------
+  await sleep(200)
+  await gotoDev('addresses=' + encodeURIComponent('Nx36/Nx34/Nx25'))
+  d = await dev()
+  const techIds2 = await p.eval(`[...document.querySelectorAll('[data-dev-tech]')].map(e=>e.getAttribute('data-dev-tech'))`)
+  check('续十二 简化聚合工具组：9 组 18 个工具（12 单技巧 + 6 聚合）；组名 单数/数对/区块/鱼/带鳍鱼/翼/链/染色/唯一性；聚合按钮 单数链/数对/三数对/四数对/带鳍鱼/唯一矩形（旧 x-chain、skyscraper、naked-pair、finned-x-wing、unique-rectangle-1 不再单独出现）；按钮带「聚合」小标签', d.techCount === 18 && d.groupCount === 9 && d.aggCount === 6 && d.singleCount === 12 && d.groupTitles.join('/') === '单数/数对/区块/鱼/带鳍鱼/翼/链/染色/唯一性' && ['swordfish', 'y-wing', 'single-chain', 'pair', 'finned', 'unique-rectangle'].every((t) => techIds2.includes(t)) && ['x-chain', 'skyscraper', 'naked-pair', 'finned-x-wing', 'unique-rectangle-1'].every((t) => !techIds2.includes(t)) && (await p.eval(`[...document.querySelectorAll('[data-dev-tech-kind="aggregate"]')].every((b) => !!b.querySelector('.tech-agg-tag'))`)), JSON.stringify({ tech: d.techCount, groups: d.groupTitles, agg: d.aggCount, single: d.singleCount }))
+
+  // 数对 (Nx36 whole-board): only hidden pair exists → tool auto-picks 隐性数对, applies 11 eliminations.
+  await p.click('[data-dev-tech="pair"]'); await sleep(420)
+  d = await dev()
+  const pairElims = ['r3c8:7', 'r9c8:6', 'r9c8:7', 'r3c1:3', 'r3c1:7', 'r3c1:8', 'r3c1:9', 'r3c3:3', 'r3c3:7', 'r3c3:8', 'r3c3:9']
+  check('Nx36 未选候选框点「数对」＝整盘：工具自动判断命中「隐性数对」；删 11 个（r3c8:7、r9c8:6…）；结果 kind=aggregate / headline=数对 → 隐性数对 / 匹配 chip 隐性数对 / 命中说明 1 条；ghost 11 / 候选 212 / 模式 4 格；记录 matched=hidden-pair；Nx36「已测 1 · 删 11」', d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultTech === 'pair' && d.resultMatched === 'hidden-pair' && d.resultHeadline === '数对 → 隐性数对' && d.resultChips.join('/') === '隐性数对' && /整盘查找命中/.test(d.resultText) && /整盘查找命中（未选候选框）：数对 → 隐性数对/.test(d.resultText) && pairElims.every((k) => d.resultText.includes(k)) && /已应用/.test(d.resultText) && d.resultWhys.join() === 'hidden-pair' && /隐性数对/.test(d.resultWhysText) && d.ghosts.length === 11 && pairElims.every((k) => d.ghosts.includes(k)) && d.candCount === 212 && d.pattern === 4 && d.selCount === 0 && d.log.length === 1 && d.log[0].tech === 'pair' && d.log[0].label === '数对' && d.log[0].matched === 'hidden-pair' && d.log[0].kind === 'aggregate' && d.log[0].text.includes('数对 → 隐性数对') && d.addrs[0].meta.includes('已测 1') && d.addrs[0].meta.includes('删 11'), JSON.stringify({ status: d.resultStatus, kind: d.resultKind, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 150), whys: d.resultWhys, ghosts: d.ghosts.length, cand: d.candCount, pattern: d.pattern, log: d.log.slice(-1), meta: d.addrs[0].meta }))
+  await p.click('[data-dev-undo]'); await sleep(360)
+  d = await dev()
+  check('数对命中后撤销：ghost 清空、候选回 223、模式清空；结果 已撤销（含 数对 → 隐性数对）；记录保留并标「已撤销」；撤销禁用', d.ghosts.length === 0 && d.candCount === 223 && d.pattern === 0 && d.resultStatus === 'undo' && /已撤销：数对 → 隐性数对/.test(d.resultText) && d.log.length === 1 && d.log[0].undone === true && d.undoDisabled === true, JSON.stringify({ ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, status: d.resultStatus, text: d.resultText.slice(0, 80), log: d.log }))
+
+  // 三数对 (Nx36 whole-board): both naked triple and hidden triple hold → both named, elims unioned.
+  await p.click('[data-dev-tech="triple"]'); await sleep(420)
+  d = await dev()
+  const tripleElims = ['r5c7:7', 'r5c7:8', 'r2c6:3', 'r3c8:7', 'r9c8:7', 'r4c8:7', 'r3c8:3', 'r3c7:2', 'r3c7:3']
+  check('Nx36 整盘点「三数对」：显性三数组 + 隐性三数组都命中 → headline=三数对 → 显性三数组、隐性三数组 / chips 显性三数组+隐性三数组 / 删 9 个（r5c7:7、r2c6:3…）/ ghost 9 / 候选 214 / 模式 10 格 / 命中说明 2 条；记录 matched=naked-triple,hidden-triple', d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultTech === 'triple' && d.resultMatched === 'naked-triple,hidden-triple' && d.resultHeadline === '三数对 → 显性三数组、隐性三数组' && d.resultChips.join('/') === '显性三数组/隐性三数组' && d.resultText.includes('三数对 → 显性三数组、隐性三数组') && tripleElims.every((k) => d.resultText.includes(k)) && d.resultWhys.join('/') === 'naked-triple/hidden-triple' && d.ghosts.length === 9 && tripleElims.every((k) => d.ghosts.includes(k)) && d.candCount === 214 && d.pattern === 10 && d.log.length === 2 && d.log[1].tech === 'triple' && d.log[1].matched === 'naked-triple,hidden-triple' && d.addrs[0].meta.includes('已测 2') && d.addrs[0].meta.includes('删 9'), JSON.stringify({ status: d.resultStatus, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 150), whys: d.resultWhys, ghosts: d.ghosts.length, cand: d.candCount, pattern: d.pattern, meta: d.addrs[0].meta }))
+  await p.click('[data-dev-undo]'); await sleep(320)
+
+  // 带鳍鱼 (Nx36 whole-board): finned X-Wing + finned Swordfish → one button, names listed, elims unioned.
+  await p.click('[data-dev-tech="finned"]'); await sleep(420)
+  d = await dev()
+  check('Nx36 整盘点「带鳍鱼」：带鳍 X翼 + 带鳍三剑鱼都命中 → headline=带鳍鱼 → 带鳍 X翼、带鳍三剑鱼 / chips 2 个 / 删 r6c5:1、r4c1:2（2 ghost；候选 221）/ 模式 12 格 / 命中说明 2 条；记录 matched=finned-x-wing,finned-swordfish', d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultTech === 'finned' && d.resultMatched === 'finned-x-wing,finned-swordfish' && d.resultHeadline === '带鳍鱼 → 带鳍 X翼、带鳍三剑鱼' && d.resultChips.join('/') === '带鳍 X翼/带鳍三剑鱼' && d.resultText.includes('带鳍鱼 → 带鳍 X翼、带鳍三剑鱼') && d.resultText.includes('r6c5:1') && d.resultText.includes('r4c1:2') && d.resultWhys.join('/') === 'finned-x-wing/finned-swordfish' && d.ghosts.length === 2 && d.ghosts.includes('r6c5:1') && d.ghosts.includes('r4c1:2') && d.candCount === 221 && d.pattern === 12 && d.log.length === 3 && d.log[2].tech === 'finned' && d.log[2].matched === 'finned-x-wing,finned-swordfish' && d.addrs[0].meta.includes('已测 3') && d.addrs[0].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 150), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, meta: d.addrs[0].meta }))
+  await p.click('[data-dev-undo]'); await sleep(320)
+
+  // 单数链 aggregate 未在所选: only r5c5:1 selected → names the aggregate + found-elsewhere patterns, no change.
+  await selCands(['r5c5:1'])
+  await p.click('[data-dev-tech="single-chain"]'); await sleep(420)
+  d = await dev()
+  check('Nx36 只选 r5c5:1 → 点「单数链」：未在所选（聚合名称 单数链（X链、起重机）+ 别处位置/删数），盘面不变（候选 223、无 ghost）；结果 kind=aggregate / matched 空 / headline=单数链；记录 elsewhere；选择保留 1', d.resultStatus === 'elsewhere' && d.resultKind === 'aggregate' && d.resultTech === 'single-chain' && d.resultMatched === '' && d.resultHeadline === '单数链' && /未在所选/.test(d.resultText) && /单数链（X链、起重机）/.test(d.resultText) && /别处/.test(d.resultText) && /清空选择/.test(d.resultText) && /r3c7:2/.test(d.resultText) && d.candCount === 223 && d.ghosts.length === 0 && d.selCount === 1 && d.resultWhys.length === 0 && d.log.length === 4 && d.log[3].status === 'elsewhere' && d.log[3].tech === 'single-chain' && d.log[3].matched === '' && d.addrs[0].meta.includes('已测 4'), JSON.stringify({ status: d.resultStatus, kind: d.resultKind, matched: d.resultMatched, headline: d.resultHeadline, text: d.resultText.slice(0, 200), cand: d.candCount, ghosts: d.ghosts, sel: d.selCount, log: d.log.slice(-1) }))
+  await p.click('[data-dev-sel-clear]'); await sleep(260)
+  d = await dev()
+  check('聚合未在所选后「清空选择」：已选 0、chips 0、结果收起；随后整盘点「单数链」→ 命中 X链+起重机', d.selCount === 0 && d.selChips.length === 0 && d.resultHidden === true && d.candCount === 223, JSON.stringify({ sel: d.selCount, resultHidden: d.resultHidden }))
+
+  // 单数链 whole-board on Nx36: X链 + 起重机 (auto-detected; each named in result + log).
+  await p.click('[data-dev-tech="single-chain"]'); await sleep(420)
+  d = await dev()
+  check('Nx36 整盘点「单数链」：自动判断命中 X链 + 起重机 → headline=单数链 → X链、起重机 / chips 2 个 / 删 r3c7:2、r4c1:2（2 ghost；候选 221）/ 模式 8 格 / 命中说明 2 条；记录 matched=x-chain,crane、label=单数链；Nx36「已测 5 · 删 2」', d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultTech === 'single-chain' && d.resultMatched === 'x-chain,crane' && d.resultHeadline === '单数链 → X链、起重机' && d.resultChips.join('/') === 'X链/起重机' && /整盘查找命中/.test(d.resultText) && /整盘查找命中（未选候选框）：单数链 → X链、起重机/.test(d.resultText) && d.resultText.includes('r3c7:2') && d.resultText.includes('r4c1:2') && d.resultWhys.join('/') === 'x-chain/crane' && d.ghosts.length === 2 && d.ghosts.includes('r3c7:2') && d.ghosts.includes('r4c1:2') && d.candCount === 221 && d.pattern === 8 && d.log.length === 5 && d.log[4].tech === 'single-chain' && d.log[4].label === '单数链' && d.log[4].matched === 'x-chain,crane' && d.log[4].text.includes('单数链 → X链、起重机') && d.addrs[0].meta.includes('已测 5') && d.addrs[0].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 170), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, meta: d.addrs[0].meta }))
+  await p.click('[data-dev-undo]'); await sleep(340)
+
+  // 排除法 (hidden single) whole-board: fills 5 cells on Nx36 in one node (placements path + auto clean peers).
+  await p.click('[data-dev-tech="hidden-single"]'); await sleep(460)
+  d = await dev()
+  const placedWanted = ['r4c2=5', 'r4c6=2', 'r5c7=4', 'r6c2=1', 'r7c4=4']
+  const candAfterHS = d.candCount
+  check('Nx36 整盘点「排除法」：自动填 5 格（r5c7=4、r7c4=4、r6c2=1、r4c2=5、r4c6=2）→ 填数路径 + 自动清同行/列/宫候选（候选数减少）；结果 命中：排除法，填 … / 无 ghost / 模式含 5 格；记录 tech=hidden-single（single）含 填 r5c7=4；撤销可用', d.resultStatus === 'hit' && d.resultKind === 'single' && d.resultTech === 'hidden-single' && d.resultMatched === 'hidden-single' && d.resultHeadline === '排除法' && d.resultChips.length === 0 && /整盘查找命中/.test(d.resultText) && /整盘查找命中（未选候选框）：排除法/.test(d.resultText) && /填 r5c7=4、r7c4=4、r6c2=1、r4c2=5、r4c6=2（已应用）/.test(d.resultText) && d.resultWhys.join() === 'hidden-single' && d.resultWhysText.includes('排除法') && d.ghosts.length === 0 && d.placed.length === 5 && placedWanted.every((p) => d.placed.includes(p.split('=')[0])) && d.candCount < 223 && d.candCount === candAfterHS && d.pattern === 5 && d.log.length === 6 && d.log[5].tech === 'hidden-single' && d.log[5].kind === 'single' && d.log[5].text.includes('填 r5c7=4') && d.undoDisabled === false, JSON.stringify({ status: d.resultStatus, kind: d.resultKind, text: d.resultText.slice(0, 160), whys: d.resultWhys, placed: d.placed, cand: d.candCount, pattern: d.pattern, log: d.log.slice(-1) }))
+  await p.click('[data-dev-undo]'); await sleep(360)
+  d = await dev()
+  check('排除法填数后撤销：5 格填数清空、候选回 223、ghost/模式清空；记录保留并标「已撤销」；结果 已撤销：排除法（填 …）', d.placed.length === 0 && d.candCount === 223 && d.ghosts.length === 0 && d.pattern === 0 && d.resultStatus === 'undo' && /已撤销：排除法（填 r5c7=4/.test(d.resultText) && d.log.length === 6 && d.log[5].undone === true, JSON.stringify({ placed: d.placed, cand: d.candCount, text: d.resultText.slice(0, 90), log: d.log.slice(-1) }))
+
+  // 单数链 whole-board on Nx34: all four single-digit chain detectors hit → 4 names, 5 elims.
+  await p.click('[data-dev-addr="Nx34"]'); await sleep(360)
+  await p.click('[data-dev-tech="single-chain"]'); await sleep(460)
+  d = await dev()
+  check('Nx34 整盘点「单数链」：X链 + 摩天楼 + 双线风筝 + 起重机 4 个都命中 → headline=单数链 → X链、摩天楼、双线风筝、起重机 / chips 4 个 / 删 r8c2:3、r4c6:4、r5c6:4、r6c6:4、r5c2:5（5 ghost；候选 227）/ 命中说明 4 条；Nx34「已测 1 · 删 5」', d.boardAddr === 'Nx34' && d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultTech === 'single-chain' && d.resultMatched === 'x-chain,skyscraper,two-string-kite,crane' && d.resultHeadline === '单数链 → X链、摩天楼、双线风筝、起重机' && d.resultChips.join('/') === 'X链/摩天楼/双线风筝/起重机' && d.resultText.includes('单数链 → X链、摩天楼、双线风筝、起重机') && ['r8c2:3', 'r4c6:4', 'r5c6:4', 'r6c6:4', 'r5c2:5'].every((k) => d.resultText.includes(k)) && d.resultWhys.length === 4 && d.ghosts.length === 5 && d.candCount === 227 && d.pattern === 18 && d.log[d.log.length - 1].tech === 'single-chain' && d.log[d.log.length - 1].matched === 'x-chain,skyscraper,two-string-kite,crane' && d.addrs[1].meta.includes('已测 1') && d.addrs[1].meta.includes('删 5'), JSON.stringify({ status: d.resultStatus, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 190), whys: d.resultWhys, ghosts: d.ghosts.length, cand: d.candCount, pattern: d.pattern, meta: d.addrs[1].meta }))
+
+  // 单数链 whole-board on Nx25: X链 + 摩天楼 (2 names, same 2 elims) — no selection needed for the aggregate.
+  await p.click('[data-dev-addr="Nx25"]'); await sleep(360)
+  await p.click('[data-dev-tech="single-chain"]'); await sleep(460)
+  d = await dev()
+  check('Nx25 整盘点「单数链」：自动判断命中 X链 + 摩天楼 → headline=单数链 → X链、摩天楼 / chips 2 个 / 删 r1c3:9、r4c1:9（2 ghost；候选 229）/ 命中说明 2 条；Nx25「已测 1 · 删 2」', d.boardAddr === 'Nx25' && d.resultStatus === 'hit' && d.resultKind === 'aggregate' && d.resultMatched === 'x-chain,skyscraper' && d.resultHeadline === '单数链 → X链、摩天楼' && d.resultChips.join('/') === 'X链/摩天楼' && d.resultText.includes('单数链 → X链、摩天楼') && d.resultText.includes('r1c3:9') && d.resultText.includes('r4c1:9') && d.resultWhys.join('/') === 'x-chain/skyscraper' && d.ghosts.length === 2 && d.candCount === 229 && d.pattern === 4 && d.log[d.log.length - 1].matched === 'x-chain,skyscraper' && d.addrs[2].meta.includes('已测 1') && d.addrs[2].meta.includes('删 2'), JSON.stringify({ status: d.resultStatus, matched: d.resultMatched, headline: d.resultHeadline, chips: d.resultChips, text: d.resultText.slice(0, 160), whys: d.resultWhys, ghosts: d.ghosts, cand: d.candCount, pattern: d.pattern, meta: d.addrs[2].meta }))
 
   // ---------- phone 390×844 real touch: Nx34 XY-Wing ----------
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })

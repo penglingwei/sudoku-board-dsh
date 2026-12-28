@@ -1,0 +1,82 @@
+{
+  "tag": "after",
+  "base": "http://127.0.0.1:8802/",
+  "steps": {
+    "beforeAuto1": {
+      "sel": [
+        "r2c1"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "r2c1Fill": "#ffffff",
+      "r2c1Cands": [
+        "r2c1:4",
+        "r2c1:6",
+        "r2c1:7"
+      ],
+      "r2c1Hl": [
+        {
+          "kind": "candidate",
+          "fill": "none"
+        }
+      ],
+      "r2c1Plate": [
+        "#ffffff",
+        "#ffffff",
+        "#ffffff"
+      ],
+      "r2c8": "",
+      "hlDigits": [
+        "4"
+      ],
+      "auto1": "false"
+    },
+    "afterAuto1": {
+      "sel": [],
+      "selFills": [],
+      "r2c1Fill": "#ffffff",
+      "r2c1Cands": [
+        "r2c1:6",
+        "r2c1:7"
+      ],
+      "r2c1Hl": [],
+      "r2c1Plate": [
+        "#ffffff",
+        "#ffffff"
+      ],
+      "r2c8": "4",
+      "hlDigits": [
+        "4"
+      ],
+      "auto1": "true"
+    },
+    "afterUndo": {
+      "sel": [],
+      "selFills": [],
+      "r2c1Fill": "#ffffff",
+      "r2c1Cands": [
+        "r2c1:4",
+        "r2c1:6",
+        "r2c1:7"
+      ],
+      "r2c1Hl": [
+        {
+          "kind": "candidate",
+          "fill": "rgba(11,79,189,.14)"
+        }
+      ],
+      "r2c1Plate": [
+        "#ffffff",
+        "#ffffff",
+        "#ffffff"
+      ],
+      "r2c8": "",
+      "hlDigits": [
+        "4"
+      ],
+      "auto1": "true"
+    }
+  },
+  "shots": {}
+}
