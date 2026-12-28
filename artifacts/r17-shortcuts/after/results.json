@@ -1,0 +1,266 @@
+{
+  "tag": "after",
+  "base": "http://127.0.0.1:8802/",
+  "at": "2026-12-28T09:34:05.848Z",
+  "info": {
+    "buttons": [
+      {
+        "name": "撤销",
+        "text": "撤销Z",
+        "aria": "Z",
+        "key": "Z",
+        "x": 904,
+        "w": 59
+      },
+      {
+        "name": "双值",
+        "text": "双值X",
+        "aria": "X",
+        "key": "X",
+        "x": 969,
+        "w": 59
+      },
+      {
+        "name": "自动1",
+        "text": "自动1C",
+        "aria": "C",
+        "key": "C",
+        "x": 1034,
+        "w": 59
+      },
+      {
+        "name": "多选",
+        "text": "多选V",
+        "aria": "V",
+        "key": "V",
+        "x": 1100,
+        "w": 59
+      },
+      {
+        "name": "重做",
+        "text": "重做B",
+        "aria": "B",
+        "key": "B",
+        "x": 1165,
+        "w": 59
+      }
+    ],
+    "hint": "快捷键 Q/W/E/R/A/S/D/F 切工具 · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做",
+    "toolbar": true
+  },
+  "preDel": {
+    "selection": [
+      "r1c1"
+    ],
+    "outlines": 1,
+    "selFills": 1,
+    "hl": [
+      "r1c1:7",
+      "r1c3:7",
+      "r1c5:7",
+      "r2c1:7",
+      "r2c4:7",
+      "r2c5:7",
+      "r3c8:7",
+      "r4c6:7",
+      "r5c2:7",
+      "r6c9:7",
+      "r7c3:7",
+      "r7c5:7",
+      "r7c7:7",
+      "r7c9:7",
+      "r8c3:7",
+      "r8c4:7",
+      "r8c7:7",
+      "r9c1:7",
+      "r9c3:7",
+      "r9c4:7",
+      "r9c5:7",
+      "r9c7:7",
+      "r9c9:7"
+    ],
+    "hlR1c1_7": true,
+    "hlOther7": 22,
+    "candsR1c1": [
+      "r1c1:6",
+      "r1c1:7",
+      "r1c1:9"
+    ],
+    "r1c1_7": true,
+    "toolbar": true,
+    "selectedText": "r1c1 · 候选 6 7 9",
+    "note": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "feedback": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销"
+  },
+  "del": {
+    "selection": [
+      "r1c1"
+    ],
+    "outlines": 1,
+    "selFills": 1,
+    "hl": [
+      "r1c3:7",
+      "r1c5:7",
+      "r2c1:7",
+      "r2c4:7",
+      "r2c5:7",
+      "r3c8:7",
+      "r4c6:7",
+      "r5c2:7",
+      "r6c9:7",
+      "r7c3:7",
+      "r7c5:7",
+      "r7c7:7",
+      "r7c9:7",
+      "r8c3:7",
+      "r8c4:7",
+      "r8c7:7",
+      "r9c1:7",
+      "r9c3:7",
+      "r9c4:7",
+      "r9c5:7",
+      "r9c7:7",
+      "r9c9:7"
+    ],
+    "hlR1c1_7": false,
+    "hlOther7": 22,
+    "candsR1c1": [
+      "r1c1:9"
+    ],
+    "r1c1_7": false,
+    "toolbar": true,
+    "selectedText": "r1c1 · 候选 9",
+    "note": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "feedback": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销"
+  },
+  "keys": [
+    {
+      "key": "x",
+      "mode": "highlight",
+      "before": {
+        "bilocal": "false",
+        "xy": 0,
+        "pressed": [
+          "tool:highlight"
+        ]
+      },
+      "after1": {
+        "bilocal": "true",
+        "boxes": 19,
+        "xy": 0,
+        "pressed": [
+          "tool:highlight"
+        ]
+      },
+      "after2": {
+        "bilocal": "false",
+        "xy": 0,
+        "pressed": [
+          "tool:highlight"
+        ]
+      }
+    },
+    {
+      "key": "y",
+      "mode": "highlight",
+      "before": {
+        "bilocal": "false",
+        "xy": 0,
+        "pressed": [
+          "tool:highlight"
+        ]
+      },
+      "after1": {
+        "bilocal": "false",
+        "xy": 2,
+        "pressed": [
+          "highlight:xy",
+          "tool:highlight"
+        ]
+      },
+      "after2": {
+        "xy": 0,
+        "pressed": [
+          "tool:highlight"
+        ]
+      }
+    },
+    {
+      "key": "n",
+      "mode": "candidate",
+      "before": {
+        "auto1": "false"
+      },
+      "after1": {
+        "auto1": "false",
+        "values": 24
+      },
+      "after2": {
+        "auto1": "false"
+      }
+    },
+    {
+      "key": "c",
+      "mode": "candidate",
+      "before": {
+        "auto1": "false"
+      },
+      "after1": {
+        "auto1": "true",
+        "values": 42
+      },
+      "after2": {
+        "auto1": "false"
+      }
+    },
+    {
+      "key": "v",
+      "mode": "candidate",
+      "before": {
+        "multi": "false"
+      },
+      "after1": {
+        "multi": "true"
+      },
+      "after2": {
+        "multi": "false"
+      }
+    },
+    {
+      "key": "b",
+      "mode": "candidate",
+      "before": {
+        "bilocal": "false",
+        "values": 24,
+        "candidates": 231,
+        "blocks": [
+          "开始",
+          "全标候选"
+        ],
+        "resetDisabled": false
+      },
+      "after1": {
+        "bilocal": "false",
+        "values": 24,
+        "givens": 24,
+        "candidates": 0,
+        "blocks": [
+          "开始",
+          "全标候选",
+          "重启"
+        ],
+        "resetDisabled": true
+      },
+      "after2": {
+        "bilocal": "false",
+        "values": 24,
+        "blocks": [
+          "开始",
+          "全标候选",
+          "重启"
+        ],
+        "resetDisabled": true
+      }
+    }
+  ]
+}

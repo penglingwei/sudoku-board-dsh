@@ -3093,9 +3093,9 @@ async function runClassicChecks({ cdp, outDir }) {
   await clickSel('[data-cell="r1c4"]', 'figure'); await sleep2(140)
   await pressKey('s'); await sleep2(160)
   const biAfterHl = await biRead()
-  await pressKey('b'); await sleep2(180)
+  await pressKey('x'); await sleep2(180)
   const biKeyOff = await biRead()
-  await pressKey('b'); await sleep2(180)
+  await pressKey('x'); await sleep2(180)
   const biKeyOn = await biRead()
   await clickSel('[data-sb-bilocal-toggle]', 'figure'); await sleep2(180)
   const biOff = await biRead()
@@ -3110,10 +3110,10 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, /双值格/.test(biOn.note || '') && /白色背景方框/.test(biOn.note || ''), '候选色 note explains 双值格 white background boxes, got ' + JSON.stringify(biOn.note))
     classicAssert(errs, biWithHl4.activeTab === 'highlight' && biWithHl4.hl4 === 'true' && biWithHl4.hlValues === 4 && biWithHl4.hlRings === 4 && biWithHl4.marks === biExpected.length && biWithHl4.boxes === biExpected.length, '高亮 4 tints its 4 values while the white boxes stay (independent from 高亮), got ' + JSON.stringify(biWithHl4))
     classicAssert(errs, biAfterHl.activeTab === 'candcolor' && biAfterHl.pressed === 'true' && JSON.stringify(biAfterHl.marks.map((m) => m.id)) === JSON.stringify(biExpected) && biAfterHl.clearDisabled === true, 'after 高亮 4 → 0, back in 候选色 K the white boxes are still there and 双值 pressed; 清除 stays disabled (only whites), got ' + JSON.stringify({ tab: biAfterHl.activeTab, pressed: biAfterHl.pressed, marks: biAfterHl.marks.length, clear: biAfterHl.clearDisabled }))
-    classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks.length === 0 && biKeyOff.boxes.length === 0 && biKeyOff.colored === 0 && biKeyOff.clearDisabled === true, 'B toggles 双值 off (removes only white candidate colours; no other colours remain), got ' + JSON.stringify(biKeyOff))
-    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks.length === biExpected.length && biKeyOn.boxes.length === biExpected.length && biKeyOn.clearDisabled === true, 'B toggles 双值 back on (all bi-local candidates white-boxed); K 清除 stays disabled (whites only), got ' + JSON.stringify({ pressed: biKeyOn.pressed, marks: biKeyOn.marks.length, boxes: biKeyOn.boxes.length, clear: biKeyOn.clearDisabled }))
+    classicAssert(errs, biKeyOff.pressed === 'false' && biKeyOff.marks.length === 0 && biKeyOff.boxes.length === 0 && biKeyOff.colored === 0 && biKeyOff.clearDisabled === true, 'X toggles 双值 off (removes only white candidate colours; no other colours remain), got ' + JSON.stringify(biKeyOff))
+    classicAssert(errs, biKeyOn.pressed === 'true' && biKeyOn.marks.length === biExpected.length && biKeyOn.boxes.length === biExpected.length && biKeyOn.clearDisabled === true, 'X toggles 双值 back on (all bi-local candidates white-boxed); K 清除 stays disabled (whites only), got ' + JSON.stringify({ pressed: biKeyOn.pressed, marks: biKeyOn.marks.length, boxes: biKeyOn.boxes.length, clear: biKeyOn.clearDisabled }))
     classicAssert(errs, biOff.pressed === 'false' && biOff.marks.length === 0 && biOff.boxes.length === 0 && biOff.colored === 0 && biOff.highlights === 0, 'clicking 双值 again removes the white boxes (annotation off), got ' + JSON.stringify({ pressed: biOff.pressed, marks: biOff.marks.length }))
-    add('classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / B），与高亮独立；再点取消', errs.length === 0, biExpected.length + ' bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; B off/on; second click off; no tint nodes', errs)
+    add('classic 双值格（候选色）: 同一数字在行/列/宫恰 2 格候选 → 候选色 white：只给这些候选数字加白色背景方框；属于候选色标注（K → 双值 / X，续十七），与高亮独立；再点取消', errs.length === 0, biExpected.length + ' bi-local candidates white-boxed in 候选色 K; independent from 高亮 4; X off/on; second click off; no tint nodes', errs)
   }
   // 双值 must NOT overwrite candidates that already have another candidate colour:
   // paint the first bi-local candidate blue, click 双值 → only the remaining (uncoloured)
@@ -3476,7 +3476,7 @@ async function runClassicChecks({ cdp, outDir }) {
   const multiOff = await evalAsync(cdp, `(() => { const b = document.querySelector('figure [data-sb-multi-toggle]'); return { pressed: b ? b.getAttribute('aria-pressed') : null } })()`)
   {
     const errs = []
-    classicAssert(errs, multiOn.pressed === 'true' && multiOn.label === '多选', '多选 toggle on, got ' + JSON.stringify(multiOn))
+    classicAssert(errs, multiOn.pressed === 'true' && /^多选(V)?$/.test(multiOn.label), '多选 toggle on, got ' + JSON.stringify(multiOn))
     classicAssert(errs, JSON.stringify(multiSel.cells) === JSON.stringify(['r2c1', 'r2c2']) && String(multiSel.count || '').includes('2 格'), 'tapping two cells in 多选 selects both, got ' + JSON.stringify(multiSel))
     classicAssert(errs, multiPaint.r2c1 === '#89d4ac' && multiPaint.r2c2 === '#89d4ac', '着色 swatch paints BOTH selected cells, got ' + JSON.stringify(multiPaint))
     classicAssert(errs, JSON.stringify(dragSel.cells) === JSON.stringify(['r1c1', 'r1c3', 'r2c1', 'r2c2']), 'drag r1c1→r1c3 in 多选 paints r1c1 + r1c3 into the existing selection (path, no rectangle; r1c2 NOT selected), got ' + JSON.stringify(dragSel))
@@ -3575,12 +3575,12 @@ async function runClassicChecks({ cdp, outDir }) {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', code: 'Digit0', bubbles: true, cancelable: true }));
     await sleep(160);
     out.afterClear = state();
-    // 5) XY highlight is also sticky: H + X → outside pointerdown keeps XY + toolbar; 0 clears.
+    // 5) XY highlight is also sticky: R + Y (续十七; XY moved X → Y) → outside pointerdown keeps XY + toolbar; 0 clears.
     fig().focus();
     await sleep(100);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', code: 'KeyR', bubbles: true, cancelable: true }));
     await sleep(80);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', code: 'KeyY', bubbles: true, cancelable: true }));
     await sleep(160);
     out.xyBefore = state();
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 95, pointerType: 'mouse', button: 0 }));
@@ -3617,10 +3617,10 @@ async function runClassicChecks({ cdp, outDir }) {
     classicAssert(errs, fpState('autoBefore').pressedHl === 'highlight:5' && isFive(fpState('autoBefore')) && fpState('autoBefore').selectedCells.join(',') === 'r1c1', 'selecting filled r1c1=5 auto-highlights 3 fives, got ' + JSON.stringify(fp.autoBefore))
     classicAssert(errs, fpState('autoAfterOutside').pressedHl === 'highlight:5' && isFive(fpState('autoAfterOutside')) && fpState('autoAfterOutside').toolbar === 1 && fpState('autoAfterOutside').selectedCells.join(',') === 'r1c1', 'auto highlight 5 + r1c1 selection + toolbar survive an outside click, got ' + JSON.stringify(fp.autoAfterOutside))
     classicAssert(errs, fpState('afterClear').hlValues.length === 0 && fpState('afterClear').hlRings === 0 && fpState('afterClear').pressedHl === null && fpState('afterClear').selectedCells.length === 0 && fpState('afterClear').toolbar === 0, '0 clears highlight + selection and lets the toolbar collapse, got ' + JSON.stringify(fp.afterClear))
-    classicAssert(errs, fpState('xyBefore').pressedHl === 'highlight:xy' && JSON.stringify(fpState('xyBefore').xyCells) === JSON.stringify(['r1c4']) && fpState('xyBefore').xyRings === 1, 'H+X highlights the bivalue cell r1c4 with an XY ring, got ' + JSON.stringify(fp.xyBefore))
+    classicAssert(errs, fpState('xyBefore').pressedHl === 'highlight:xy' && JSON.stringify(fpState('xyBefore').xyCells) === JSON.stringify(['r1c4']) && fpState('xyBefore').xyRings === 1, 'R+Y highlights the bivalue cell r1c4 with an XY ring, got ' + JSON.stringify(fp.xyBefore))
     classicAssert(errs, fpState('xyAfterOutside').pressedHl === 'highlight:xy' && JSON.stringify(fpState('xyAfterOutside').xyCells) === JSON.stringify(['r1c4']) && fpState('xyAfterOutside').xyRings === 1 && fpState('xyAfterOutside').toolbar === 1, 'XY highlight + toolbar survive an outside click, got ' + JSON.stringify(fp.xyAfterOutside))
     classicAssert(errs, fpState('xyCleared').pressedHl === null && fpState('xyCleared').xyCells.length === 0 && fpState('xyCleared').xyRings === 0 && fpState('xyCleared').toolbar === 0, '0 clears XY and lets the toolbar collapse, got ' + JSON.stringify(fp.xyCleared))
-    add('classic 高亮失焦: H+4、选已填 r1c1 自动高亮 5、XY 在 blur / 点外部后保持（高亮+工具条），选区保留；0 才清', errs.length === 0, 'H4: 4 values/4 rings; auto 5: 3 values/3 rings + r1c1; XY: r1c4 + ring; all survive outside; 0 clears', errs)
+    add('classic 高亮失焦: H+4、选已填 r1c1 自动高亮 5、XY 在 blur / 点外部后保持（高亮+工具条），选区保留；0 才清', errs.length === 0, 'R4: 4 values/4 rings; auto 5: 3 values/3 rings + r1c1; XY: r1c4 + ring; all survive outside; 0 clears', errs)
   }
 
   // auto-clean: filling r3c3=7 removes candidate 7 from its row/box peers (r3c1:7, r3c2:7)
@@ -3777,11 +3777,11 @@ async function runClassicChecks({ cdp, outDir }) {
     };
   })()`)
   const preReset = await resetInfo()
-  classicAssert(errsReset, preReset.label === '重做' && preReset.disabled === false && /重启/.test(preReset.title) && /题目最初/.test(preReset.title) && preReset.bar === true && preReset.steps > 0, '重做 button present (label 重做, enabled, title explains the 重启 timeline node + 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
+  classicAssert(errsReset, /^重做(B)?$/.test(preReset.label) && preReset.disabled === false && /重启/.test(preReset.title) && /题目最初/.test(preReset.title) && preReset.bar === true && preReset.steps > 0, '重做 button present (label 重做, enabled, title explains the 重启 timeline node + 题目最初; timeline visible before reset); got ' + JSON.stringify(preReset))
   classicAssert(errsReset, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
   await sleep2(320)
   const postReset = await resetInfo()
-  classicAssert(errsReset, postReset.label === '重做' && postReset.disabled === true && postReset.bar === true && postReset.values === 23 && postReset.steps === preReset.steps + 1 && /已重做/.test(postReset.feedback) && /重启/.test(postReset.feedback) && !/再点一次/.test(postReset.feedback) && postReset.lastBlock && postReset.lastBlock.label === '重启' && postReset.lastBlock.kind === 'restart' && postReset.lastBlock.current === true && postReset.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0), 'single 重做 click immediately restores 题目最初 (23 givens) + appends the 重启 block at the timeline END (current, kind restart; earlier steps kept; label stays 重做; no 再点一次 confirm; draft keeps the timeline); got ' + JSON.stringify(postReset))
+  classicAssert(errsReset, /^重做(B)?$/.test(postReset.label) && postReset.disabled === true && postReset.bar === true && postReset.values === 23 && postReset.steps === preReset.steps + 1 && /已重做/.test(postReset.feedback) && /重启/.test(postReset.feedback) && !/再点一次/.test(postReset.feedback) && postReset.lastBlock && postReset.lastBlock.label === '重启' && postReset.lastBlock.kind === 'restart' && postReset.lastBlock.current === true && postReset.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0), 'single 重做 click immediately restores 题目最初 (23 givens) + appends the 重启 block at the timeline END (current, kind restart; earlier steps kept; label stays 重做; no 再点一次 confirm; draft keeps the timeline); got ' + JSON.stringify(postReset))
   st = await readState('figure')
   {
     const errs = []
@@ -5290,7 +5290,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await clickCell('r4c8')
     await clickCell('r1c4')
     const before = await probe()
-    classicAssert(errs, rendered && rendered.ok && before.r1c4c === '3,6' && before.auto && before.auto.state === 'false' && before.auto.pressed === 'false' && before.auto.key === 'N' && before.auto.shortcuts === 'N', '自动1 initial: r1c4 has 2 candidates, toggle off with N key badge; got ' + JSON.stringify({ c: before.r1c4c, auto: before.auto }))
+    classicAssert(errs, rendered && rendered.ok && before.r1c4c === '3,6' && before.auto && before.auto.state === 'false' && before.auto.pressed === 'false' && before.auto.key === 'C' && before.auto.shortcuts === 'C', '自动1 initial: r1c4 has 2 candidates, toggle off with N key badge; got ' + JSON.stringify({ c: before.r1c4c, auto: before.auto }))
     classicAssert(errs, before.afterBi && before.beforeMulti, '自动1 sits immediately after 双值 and before 多选')
     // leave r1c4 with a single candidate 6 while 自动1 is OFF → no fill
     await pressKey('w'); await sleep2(120) // default 高亮 → 候选
@@ -5298,8 +5298,8 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(200)
     const oneCand = await probe()
     classicAssert(errs, oneCand.r1c4c === '6' && oneCand.r1c4 === null && oneCand.auto.state === 'false', '自动1 off: a single-candidate cell is NOT auto-filled, got ' + JSON.stringify({ c: oneCand.r1c4c, v: oneCand.r1c4 }))
-    // N turns it on → fills r1c4=6 immediately
-    await pressKey('n')
+    // C turns it on → fills r1c4=6 immediately
+    await pressKey('c')
     await sleep2(360)
     const on = await probe()
     classicAssert(errs, on.auto.pressed === 'true' && on.auto.state === 'true' && on.r1c4 === '6' && on.r1c4c === '' && on.values === 31 && on.edited === true && /自动1 已开启/.test(on.fb) && /r1c4=6/.test(on.fb), '自动1 on (N): fills r1c4=6 at once, feedback names it; edited true, got ' + JSON.stringify({ auto: on.auto, r1c4: on.r1c4, c: on.r1c4c, v: on.values, fb: on.fb }))
@@ -5309,17 +5309,17 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(420)
     const reactive = await probe()
     classicAssert(errs, reactive.r2c5 === '9' && reactive.r2c5c === '' && reactive.values > 31 && /自动1：填入/.test(reactive.fb) && /r2c5=9/.test(reactive.fb), '自动1 reactive: removing candidate 5 from r2c5 auto-fills r2c5=9 and cascades, got ' + JSON.stringify({ r2c5: reactive.r2c5, c: reactive.r2c5c, v: reactive.values, fb: reactive.fb }))
-    // N turns it OFF → a single candidate stays unfilled
-    await pressKey('n')
+    // C turns it OFF → a single candidate stays unfilled
+    await pressKey('c')
     await sleep2(200)
     const off = await probe()
     await clickCell('r4c6')
     await clickSel('[data-sb-option="candidate:1"]', 'figure')
     await sleep2(260)
     const offSingle = await probe()
-    classicAssert(errs, off.auto.pressed === 'false' && /已关闭自动1/.test(off.fb) && offSingle.r4c6 === null && offSingle.r4c6c === '7', '自动1 off (N): single-candidate r4c6 [7] is left alone, got ' + JSON.stringify({ auto: off.auto, r4c6: offSingle.r4c6, c: offSingle.r4c6c }))
-    // N on again → fills r4c6=7
-    await pressKey('n')
+    classicAssert(errs, off.auto.pressed === 'false' && /已关闭自动1/.test(off.fb) && offSingle.r4c6 === null && offSingle.r4c6c === '7', '自动1 off (C): single-candidate r4c6 [7] is left alone, got ' + JSON.stringify({ auto: off.auto, r4c6: offSingle.r4c6, c: offSingle.r4c6c }))
+    // C on again → fills r4c6=7
+    await pressKey('c')
     await sleep2(360)
     const refill = await probe()
     classicAssert(errs, refill.auto.pressed === 'true' && refill.r4c6 === '7' && refill.r4c6c === '' && /自动1 已开启：填入/.test(refill.fb) && /r4c6=7/.test(refill.fb), '自动1 on again: fills r4c6=7 (and any other singles that accumulated), got ' + JSON.stringify({ auto: refill.auto, r4c6: refill.r4c6, fb: refill.fb }))
@@ -5330,7 +5330,7 @@ async function runClassicChecks({ cdp, outDir }) {
     let reset0 = await probe()
     if (!reset0.auto) { await clickCell('r4c8'); await sleep2(180); reset0 = await probe() }
     classicAssert(errs, reset0.auto && reset0.auto.state === 'false' && reset0.auto.pressed === 'false' && reset0.r1c4 === null && reset0.r1c4c === '' && reset0.r2c5 === null && reset0.r4c6 === null && reset0.values === 23 && reset0.edited === false && reset0.tag === '@Mefr#f66219f4' && /已重做/.test(reset0.fb || '') && /重启/.test(reset0.fb || ''), '重做 = 题目最初: 自动1 off, 23 givens only, 0 candidates (r1c4 candidates gone), edited false, bare tag @Mefr#f66219f4; got ' + JSON.stringify({ auto: reset0.auto, r1c4: [reset0.r1c4, reset0.r1c4c], v: reset0.values, edited: reset0.edited, tag: reset0.tag, fb: reset0.fb }))
-    add('classic 自动1: 双值旁「自动1」按钮(快捷键 N) — 单元格剩余候选恰 1 个就自动填入，连续推导；关掉不填；重做 = 题目最初（自动1 熄灭、只剩 23 给定/0 候选）；不动假设', errs.length === 0, 'toggle after 双值 before 多选 (N badge); off leaves single r1c4 [6]; N on → r1c4=6; remove cand 5 from r2c5 → auto r2c5=9 + cascade; N off leaves r4c6 [7]; N on → r4c6=7; reset → 23 givens, 0 candidates, off, @Mefr#f66219f4', errs)
+    add('classic 自动1: 双值旁「自动1」按钮(快捷键 C) — 单元格剩余候选恰 1 个就自动填入，连续推导；关掉不填；重做 = 题目最初（自动1 熄灭、只剩 23 给定/0 候选）；不动假设', errs.length === 0, 'toggle after 双值 before 多选 (C badge); off leaves single r1c4 [6]; C on → r1c4=6; remove cand 5 from r2c5 → auto r2c5=9 + cascade; N off leaves r4c6 [7]; N on → r4c6=7; reset → 23 givens, 0 candidates, off, @Mefr#f66219f4', errs)
   }
 
   // ---- 自动1 hidden singles: digits with only ONE legal marked position left in a box / row / column are filled too ----
@@ -5376,7 +5376,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const before = await probe()
     classicAssert(errs, rendered && rendered.ok && before.auto && before.auto.state === 'false' && before.values === 0 && before.candidates === 14 && before.bar === null && before.red === 0, 'hidden-single card: 7 cells × 2 candidate marks = 14 marks, no values, 自动1 off, no red; got ' + JSON.stringify({ v: before.values, c: before.candidates, auto: before.auto, bar: before.bar }))
     // N turns auto1 on: row hidden r1c1=9, col hidden r1c2=7, box hidden r5c5=1 + naked cascade → 7 fills
-    await pressKey('n'); await sleep2(420)
+    await pressKey('c'); await sleep2(420)
     const on = await probe()
     classicAssert(errs, on.auto.state === 'true' && on.auto.pressed === 'true' && on.values === 7 && on.candidates === 0 && on.red === 0 && on.v.r1c1 === '9' && on.v.r1c2 === '7' && on.v.r1c3 === '8' && on.v.r5c5 === '1' && on.v.r5c8 === '2' && on.v.r8c5 === '2' && on.v.r8c8 === '1' && on.v.r2c2 === null && /自动1 已开启/.test(on.fb) && /r1c1=9/.test(on.fb) && /含 3 个区块唯一位置/.test(on.fb) && /同一宫\/行\/列只剩 1 格可填/.test(on.fb) && on.edited === true, '自动1 on: row-hidden r1c1=9, col-hidden r1c2=7, box-hidden r5c5=1 (+ naked r1c3=8/r5c8=2/r8c5=2/r8c8=1 = 7 fills), feedback notes 3 个区块唯一位置; got ' + JSON.stringify({ v: on.v, values: on.values, c: on.candidates, fb: on.fb }))
     classicAssert(errs, on.bar && on.bar.count === 2 && on.bar.current === 1 && on.bar.labels.length === 2 && /^自动1：填入 r1c1=9、r1c2=7、r1c3=8、r5c5=1 等共 7 格（含 3 个区块唯一位置/.test(on.bar.currentLabel || '') && on.undoDisabled === false, 'the auto1 batch (naked + hidden) is ONE timeline node; label notes 区块唯一位置; got ' + JSON.stringify(on.bar))
@@ -5424,7 +5424,7 @@ async function runClassicChecks({ cdp, outDir }) {
     const rendered = await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760)')
     await sleep2(260)
     await clickCell('r1c1')
-    await pressKey('n'); await sleep2(320)
+    await pressKey('c'); await sleep2(320)
     const armed = await probe()
     classicAssert(errs, rendered && rendered.ok && armed.auto && armed.auto.state === 'true' && armed.values === 0 && armed.candidates === 8 && armed.bar === null && /自动1 已开启：当前没有可自动填入的格/.test(armed.fb), 'auto1 on, no singles/hidden yet: nothing filled, 8 candidate marks, no history node; got ' + JSON.stringify({ auto: armed.auto, v: armed.values, c: armed.candidates, bar: armed.bar, fb: armed.fb }))
     // manual fill r1c1=1 while auto1 is on → auto1 fills r1c2=2 as a CONSEQUENCE of the fill
@@ -5436,7 +5436,7 @@ async function runClassicChecks({ cdp, outDir }) {
     await pressKey('z'); await sleep2(420)
     const undone = await probe()
     classicAssert(errs, undone.values === 0 && undone.candidates === 8 && undone.v.r1c1 === null && undone.v.r1c2 === null && undone.auto.state === 'true' && undone.red === 0 && undone.bar && undone.bar.count === 3 && undone.bar.current === 2 && JSON.stringify(undone.bar.labels) === JSON.stringify(['开始', '填 r1c1=1（自动1 1 格）', '撤销：填 r1c1=1（自动1 1 格）']) && undone.bar.currentLabel === '撤销：填 r1c1=1（自动1 1 格）' && undone.undoDisabled === true && /已撤销：填 r1c1=1（自动1 1 格）/.test(undone.fb) && /已记入时间轴/.test(undone.fb), 'ONE Z 撤销 undoes fill+auto1 together and records 撤销：填 r1c1=1（自动1 1 格）; 8 candidates restored, auto1 stays on without immediate refill, undo disabled (back to start); got ' + JSON.stringify({ bar: undone.bar, v: undone.v, c: undone.candidates, undo: undone.undoDisabled, fb: undone.fb }))
-    add('classic 自动1 并入触发任务: 自动1 因某次手动操作触发时，其结果并入该操作的同一时间轴节点（如 填 r1c1=1（自动1 1 格）），不再单独多一个「自动1」块；一次撤销回退整步（填 + 自动1）；显式按 N 开启触发的自动1 仍单独成节点（见区块唯一位置用例）；旧记录不改写', errs.length === 0, '2×2 [1,2] board: auto1 on → nothing filled; fill r1c1=1 → auto1 r1c2=2 merged into ONE node 填 r1c1=1（自动1 1 格） (count 2/steps 1); feedback 已并入；Z once → 撤销：填 r1c1=1（自动1 1 格）, 8 candidates restored, undo disabled; no separate 自动1 node', errs)
+    add('classic 自动1 并入触发任务: 自动1 因某次手动操作触发时，其结果并入该操作的同一时间轴节点（如 填 r1c1=1（自动1 1 格）），不再单独多一个「自动1」块；一次撤销回退整步（填 + 自动1）；显式按 C 开启触发的自动1 仍单独成节点（见区块唯一位置用例）；旧记录不改写', errs.length === 0, '2×2 [1,2] board: auto1 on → nothing filled; fill r1c1=1 → auto1 r1c2=2 merged into ONE node 填 r1c1=1（自动1 1 格） (count 2/steps 1); feedback 已并入；Z once → 撤销：填 r1c1=1（自动1 1 格）, 8 candidates restored, undo disabled; no separate 自动1 node', errs)
   }
 
   // ---- 双值/双色 reactivity: fills (填数) and assumption fills update white boxes + strong nets ----
@@ -5988,13 +5988,13 @@ async function runClassicChecks({ cdp, outDir }) {
     await sleep2(260)
     await clickCell('r4c1'); await sleep2(160)
     const base = await probe()
-    classicAssert(errs, rendered && rendered.ok && base.tag === '@MfRestart#1e89f7dc' && base.values === 5 && base.r1c2 === '2' && base.r3c1 === '4' && base.cands.length === 3 && base.candGreen === 1 && base.edited === false && base.reset && base.reset.label === '重做' && base.reset.disabled === false && /题目最初/.test(base.reset.title) && base.bar === false && base.steps === 0, 'snapshot-base card starts at 5 values (3 givens + 2 source fills) + 3 candidates + 1 candColor; 重做 enabled despite edited=false (base != 题目最初); got ' + JSON.stringify(base))
+    classicAssert(errs, rendered && rendered.ok && base.tag === '@MfRestart#1e89f7dc' && base.values === 5 && base.r1c2 === '2' && base.r3c1 === '4' && base.cands.length === 3 && base.candGreen === 1 && base.edited === false && base.reset && /^重做(B)?$/.test(base.reset.label) && base.reset.disabled === false && /题目最初/.test(base.reset.title) && base.bar === false && base.steps === 0, 'snapshot-base card starts at 5 values (3 givens + 2 source fills) + 3 candidates + 1 candColor; 重做 enabled despite edited=false (base != 题目最初); got ' + JSON.stringify(base))
     // 重做 (2026-12-27 late): ONE click strips the snapshot to bare givens AND appends a 重启
     // node at the timeline end (开始 → 重启; 重启 current); no armed/confirm state.
     classicAssert(errs, await clickSel('[data-sb-reset]', 'figure'), '重做 click (single click, no confirm)')
     await sleep2(440)
     const restarted = await openToolbar()
-    classicAssert(errs, restarted.values === 3 && restarted.r1c1 === '5' && restarted.r1c2 === null && restarted.r3c1 === null && restarted.cands.length === 0 && restarted.candBoxes === 0 && restarted.candGreen === 0 && restarted.tag === '@MfRestart#3e69ce72' && restarted.edited === false && restarted.reset && restarted.reset.label === '重做' && restarted.reset.disabled === true && restarted.bar === true && restarted.steps === 1 && restarted.blocks.length === 2 && restarted.blocks[0].label === '开始' && restarted.blocks[1].label === '重启' && restarted.blocks[1].kind === 'restart' && restarted.blocks[1].current === true && restarted.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0) && /已重做/.test(restarted.fb) && /重启/.test(restarted.fb) && restarted.figureOverflow === 0 && restarted.bodyOverflow === 0, 'single 重做 click on snapshot base = 题目最初: only 3 givens, 0 candidates/candColors, tag @MfRestart#3e69ce72 (not base 1e89f7dc), edited=false, 重做 disabled; timeline 开始→重启 (重启 current, steps=1); draft keeps the timeline; got ' + JSON.stringify(restarted))
+    classicAssert(errs, restarted.values === 3 && restarted.r1c1 === '5' && restarted.r1c2 === null && restarted.r3c1 === null && restarted.cands.length === 0 && restarted.candBoxes === 0 && restarted.candGreen === 0 && restarted.tag === '@MfRestart#3e69ce72' && restarted.edited === false && restarted.reset && /^重做(B)?$/.test(restarted.reset.label) && restarted.reset.disabled === true && restarted.bar === true && restarted.steps === 1 && restarted.blocks.length === 2 && restarted.blocks[0].label === '开始' && restarted.blocks[1].label === '重启' && restarted.blocks[1].kind === 'restart' && restarted.blocks[1].current === true && restarted.draft.some((k) => k.indexOf('sudoku-board:edit:v1:') === 0) && /已重做/.test(restarted.fb) && /重启/.test(restarted.fb) && restarted.figureOverflow === 0 && restarted.bodyOverflow === 0, 'single 重做 click on snapshot base = 题目最初: only 3 givens, 0 candidates/candColors, tag @MfRestart#3e69ce72 (not base 1e89f7dc), edited=false, 重做 disabled; timeline 开始→重启 (重启 current, steps=1); draft keeps the timeline; got ' + JSON.stringify(restarted))
     // refresh (keepStorage): the clean 题目最初 state persists instead of reverting to the snapshot base.
     await evalAsync(cdp, 'window.__renderCard(' + JSON.stringify(text) + ', 760, { keepStorage: true })')
     await sleep2(300)
