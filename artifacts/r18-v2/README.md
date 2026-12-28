@@ -48,7 +48,8 @@ node probe-r18.mjs https://penglingwei.github.io/sudoku-board-dsh/ before-dir be
 node probe-r18.mjs http://127.0.0.1:8802/ after-dir after
 ```
 
-## 线上验证（合并后回填）
+## 线上验证（已回填）
 
-- 合并 PR 后由 GitHub Actions `deploy-web.yml` 部署 GitHub Pages；`version.json` = 合并 sha。
-- 线上 `--only testdev`（+ docs 后 `quickkeys` 抽查）与 `probe-r18.mjs` 的 After 复测见 `artifacts/tool-loop/live-r18-loops.*`、`live-after/`。
+- PR #46 合并 `4093866ffb2ab965877d37186981eead7ab30677`；deploy run `52276794015` 成功；线上 `version.json` = `4093866ffb2ab965877d37186981eead7ab30677`（2026-12-28 约 18:41 上线（live version `4093866ffb2a`））。线上 `--only testdev,quickkeys`：**48 checks / 0 failed**（quickkeys 19、testdev 29，`artifacts/tool-loop/live-r18-loops.json`）；线上 `probe-r18`（`/` 计时器 + `/v2/` 工具/链路/三剑鱼/下一题）复测见 `artifacts/r18-v2/live-after/`。
+
+**线上复测读数**：见 `artifacts/r18-v2/live-after/results.json`（线上 After：`/` 计时器 t0→t1→暂停→继续；`/v2/` 工具面板 18 工具/9 组、整盘 数对 status=hit、Nx36 选 7 候选→三剑鱼删 r9c4:4（r9c4_4=false、候选 222）、链路下一题 Nx34）与 `artifacts/tool-loop/live-r18-loops.json`。

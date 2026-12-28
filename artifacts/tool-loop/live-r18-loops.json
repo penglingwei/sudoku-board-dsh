@@ -1,0 +1,32 @@
+[PASS] quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七） — 19 checks, 0 failed (12353ms)
+[PASS] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；18 工具/9 组；整盘 数对命中（补全候选+删数+时间轴+撤销）；候选多选 + Nx36 三剑鱼删 r9c4:4；未命中/不在所选不改盘；计时而暂停/继续/记录/暂停持久；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 29 checks, 0 failed (42529ms)
+
+PASS: 2/2 loops, 48 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T10:41:50.232Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+      "ok": true,
+      "ms": 12353,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；18 工具/9 组；整盘 数对命中（补全候选+删数+时间轴+撤销）；候选多选 + Nx36 三剑鱼删 r9c4:4；未命中/不在所选不改盘；计时而暂停/继续/记录/暂停持久；地址链路 chips/上一题/下一题/输入载入/URL 同步",
+      "ok": true,
+      "ms": 42529,
+      "checks": 29,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 2,
+  "failed": 0,
+  "checks": 48,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T10:42:47.886Z",
+  "ok": true
+}
