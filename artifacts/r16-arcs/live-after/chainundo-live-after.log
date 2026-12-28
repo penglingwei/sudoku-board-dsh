@@ -1,0 +1,7 @@
+1.after2links {"links":["r1c2:2-r3c2:2","r1c2:6-r4c2:6"],"blocks":["全标候选","链 弱 r1c2:2 — r3c2:2","链 弱 r1c2:6 — r4c2:6"],"feedback":"弱链 r1c2:6 — r4c2:6（自动判为；继续点候选可延长）","c8":false}
+2.afterCandAdd {"links":["r1c2:2-r3c2:2","r1c2:6-r4c2:6"],"blocks":["链 弱 r1c2:2 — r3c2:2","链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1"],"feedback":"弱链 r1c2:6 — r4c2:6（自动判为；继续点候选可延长）","c8":true}
+3.chainUndo1 {"links":["r1c2:2-r3c2:2"],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销链：链 弱 r1c2:6 — r4c2:6"],"feedback":"已撤销链：链 弱 r1c2:6 — r4c2:6（保留之后的其它操作；已记入时间轴）","c8":true}
+4.chainUndo2 {"links":[],"blocks":["候选 +8 r1c1","撤销链：链 弱 r1c2:6 — r4c2:6","撤销链：链 弱 r1c2:2 — r3c2:2"],"feedback":"已撤销链：链 弱 r1c2:2 — r3c2:2（保留之后的其它操作；已记入时间轴）","c8":true}
+5.chainUndo3 {"links":[],"blocks":["候选 +8 r1c1","撤销链：链 弱 r1c2:6 — r4c2:6","撤销链：链 弱 r1c2:2 — r3c2:2"],"feedback":"没有可撤销的链操作（先连链或清除链）","c8":true}
+6.sharedZ {"links":["r1c2:2-r3c2:2"],"blocks":["撤销链：链 弱 r1c2:6 — r4c2:6","撤销链：链 弱 r1c2:2 — r3c2:2","撤销：撤销链：链 弱 r1c2:2 — r3c2:2"],"feedback":"已撤销：撤销链：链 弱 r1c2:2 — r3c2:2（已记入时间轴）","c8":true}
+CHAIN_EXIT=0

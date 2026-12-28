@@ -1,0 +1,6 @@
+TOP {"link":{"text":"更新日志","href":"changelog.html","target":"_blank","visible":true},"hint":{"text":"更新日志 →","href":"changelog.html"},"help":true,"btns":["随机一题","更新日志","说明","导出记录","导出状态","导入题目"]}
+HELP {"open":true,"link":{"text":"打开更新日志 →","href":"changelog.html"}}
+CL {"title":"更新日志 · 数独看板","h1":"更新日志","ver":"线上版本 9a0ca0dc90","items":17,"gaps":6,"back":"./","scrollW":1280,"iw":1280}
+CL narrow 360 {"sw":360,"iw":360,"items":17}
+NARROW_BOARD {"btns":["随机","记录","状态","导入"],"topLinkVisible":false,"hintVisible":true,"sw":360,"iw":360}
+CHANGELOG_EXIT=0

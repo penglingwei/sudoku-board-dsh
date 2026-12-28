@@ -1,0 +1,316 @@
+{
+  "tag": "live",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "steps": {
+    "two_setup": {
+      "sel": [
+        "r1c4"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "4"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "R",
+          "aria": "R",
+          "text": "高亮R"
+        },
+        {
+          "tool": "link",
+          "key": "A",
+          "aria": "A",
+          "text": "链A"
+        },
+        {
+          "tool": "candcolor",
+          "key": "S",
+          "aria": "S",
+          "text": "候选色S"
+        },
+        {
+          "tool": "two",
+          "key": "D",
+          "aria": "D",
+          "text": "双色D"
+        },
+        {
+          "tool": "als",
+          "key": "F",
+          "aria": "F",
+          "text": "ALSF"
+        }
+      ],
+      "note": "已高亮数字 4（可点候选数字；点空不取消高亮）",
+      "svgTitles": 0,
+      "svgTitleText": "",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "two_emptyClick": {
+      "sel": [
+        "r2c1"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "4"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "R",
+          "aria": "R",
+          "text": "高亮R"
+        },
+        {
+          "tool": "link",
+          "key": "A",
+          "aria": "A",
+          "text": "链A"
+        },
+        {
+          "tool": "candcolor",
+          "key": "S",
+          "aria": "S",
+          "text": "候选色S"
+        },
+        {
+          "tool": "two",
+          "key": "D",
+          "aria": "D",
+          "text": "双色D"
+        },
+        {
+          "tool": "als",
+          "key": "F",
+          "aria": "F",
+          "text": "ALSF"
+        }
+      ],
+      "note": "已高亮数字 4（可点候选数字；点空不取消高亮）",
+      "svgTitles": 0,
+      "svgTitleText": "",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "two_emptyClick_hl8": {
+      "sel": [
+        "r2c1"
+      ],
+      "selFills": [
+        "rgba(11,79,189,.24)"
+      ],
+      "hl": [
+        "8"
+      ],
+      "activeTab": "two",
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "R",
+          "aria": "R",
+          "text": "高亮R"
+        },
+        {
+          "tool": "link",
+          "key": "A",
+          "aria": "A",
+          "text": "链A"
+        },
+        {
+          "tool": "candcolor",
+          "key": "S",
+          "aria": "S",
+          "text": "候选色S"
+        },
+        {
+          "tool": "two",
+          "key": "D",
+          "aria": "D",
+          "text": "双色D"
+        },
+        {
+          "tool": "als",
+          "key": "F",
+          "aria": "F",
+          "text": "ALSF"
+        }
+      ],
+      "note": "已高亮数字 8（可点候选数字；点空不取消高亮）",
+      "svgTitles": 0,
+      "svgTitleText": "",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    },
+    "keys_tabs": {
+      "tabs": [
+        {
+          "tool": "digit",
+          "key": "Q",
+          "aria": "Q",
+          "text": "填数Q"
+        },
+        {
+          "tool": "candidate",
+          "key": "W",
+          "aria": "W",
+          "text": "候选W"
+        },
+        {
+          "tool": "color",
+          "key": "E",
+          "aria": "E",
+          "text": "着色E"
+        },
+        {
+          "tool": "highlight",
+          "key": "R",
+          "aria": "R",
+          "text": "高亮R"
+        },
+        {
+          "tool": "link",
+          "key": "A",
+          "aria": "A",
+          "text": "链A"
+        },
+        {
+          "tool": "candcolor",
+          "key": "S",
+          "aria": "S",
+          "text": "候选色S"
+        },
+        {
+          "tool": "two",
+          "key": "D",
+          "aria": "D",
+          "text": "双色D"
+        },
+        {
+          "tool": "als",
+          "key": "F",
+          "aria": "F",
+          "text": "ALSF"
+        }
+      ],
+      "note": "快捷键 Q/W/E/R/A/S/D/F 切工具 · B 双值 · N 自动1 · Z 撤销"
+    },
+    "keys_pressed": [
+      [
+        "r",
+        "highlight"
+      ],
+      [
+        "a",
+        "link"
+      ],
+      [
+        "s",
+        "candcolor"
+      ],
+      [
+        "d",
+        "two"
+      ],
+      [
+        "f",
+        "als"
+      ],
+      [
+        "h",
+        "als"
+      ],
+      [
+        "l",
+        "als"
+      ],
+      [
+        "k",
+        "als"
+      ],
+      [
+        "t",
+        "als"
+      ],
+      [
+        "q",
+        "digit"
+      ],
+      [
+        "w",
+        "candidate"
+      ],
+      [
+        "e",
+        "color"
+      ]
+    ],
+    "hover": {
+      "svgTitles": 0,
+      "svgTitleText": "",
+      "svgAria": "经典 9×9 · 宗师练习 ③",
+      "cellTitleAttr": null
+    }
+  }
+}

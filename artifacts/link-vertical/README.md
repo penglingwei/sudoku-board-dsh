@@ -10,3 +10,7 @@
 - **闭环**：新增 web `linkarc` 4 checks（3 条竖链全 arc/avoid/Q；路径到全部非端点候选中心 ≥8；`r1c2:2→r3c2:2` 到 `r2c2:2` ≥9.5；3 链/节点/stateId）；**旧版线上 3/4 红**（`old-live-linkarc-red.log`：前两条 line、hits 穿心 0）→ 新版本地 4/4 绿（`new-local-linkarc-green.log`）；`classic.test.mjs` 增 `MfVert`（`Q`、到 r2c1:2 > 9.8）。全量 `check:tools` **29/29 loops，509 checks，0 failed**。
 - **证据**：`link-vertical-before-after.png`（A 放大 2×：`lb-zoom.png`/`la-zoom.png`；B 全盘 `before.png`/`after.png` + 状态表 + 根因/修复/闭环/审计）；`live-after/`（部署后线上复拍）；`probe-linkvert2.mjs`（真实鼠标；Nx25 → 候选 → 全标 → 链工具点 3 对同列候选 → 截图 + 路径/候选距离审计）。
 - **审计（13:57 全线程重扫）**：默认 `ui-check` 套件 14 条旧断言（续四取消长按多选 → `edit`/`sidebar` 仍测长按拖选；续九着色底候选字主字色 → `glyphs`/`dark` 仍期望旧灰/旧深色；续十二重做保留草稿 → `edit` 仍期望 `draftKept=false`）→ 本轮未新增失败（键盘/提示/角标断言全过），另案对齐；`ui-check --classic` 83/83。双色 18:21 + 13:29 要求合并为「空格=选中+高亮保持；已填格=切高亮+选中；边距保持」。
+
+## 线上复拍
+- `live-after/`：R15 线上（`8396a0a6`）`probe-linkvert2.mjs` 复拍：`r1c2:2→r3c2:2` 小弧、`r1c2:6→r4c2:6` 大弧（R15 版）、`r2c2:4→r4c2:4` 小弧，全部 arc+avoid、不穿数字（同 `probe-linkvert3.mjs` 的 3 条竖链结果）。
+- R16 把大弧再压小（`r1c2:6→r4c2:6` 34→18、`r1c1:9→r4c1:9` 32→18）见 `artifacts/r16-arcs/`；R16 线上复拍 `artifacts/r16-arcs/live-after/`。

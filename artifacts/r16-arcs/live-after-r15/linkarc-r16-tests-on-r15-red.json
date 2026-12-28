@@ -1,0 +1,28 @@
+[FAIL] linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字） — 7 checks, 2 failed (12125ms)
+       ✗ 横链（干净弦）：shape=arc、无 avoid、轻微弧高 5–11（约 6px）、Q 曲线、不碰候选（续十六：横着也要一点弧度） — [{"key":"r1c1:1-r1c3:1","shape":"line","avoid":null,"d":"M20.33 20.33L144.33 20.33","bulge":0,"min":1000000000,"minId":"","hits":[]}]
+       ✗ 弧高自适应（最小弯曲，续十六）：V3 r1c2:6→r4c2:6 弧高 ≤22（R15 大弧 34）；V2/V5 ≤12（约 10） — {"v2":10,"v3":34,"v5":10}
+
+FAIL: 0/1 loops, 7 checks, 2 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T06:45:47.200Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字）",
+      "ok": false,
+      "ms": 12125,
+      "checks": 7,
+      "failed": 2,
+      "errors": [
+        "横链（干净弦）：shape=arc、无 avoid、轻微弧高 5–11（约 6px）、Q 曲线、不碰候选（续十六：横着也要一点弧度） — [{\"key\":\"r1c1:1-r1c3:1\",\"shape\":\"line\",\"avoid\":null,\"d\":\"M20.33 20.33L144.33 20.33\",\"bulge\":0,\"min\":1000000000,\"minId\":\"\",\"hits\":[]}]",
+        "弧高自适应（最小弯曲，续十六）：V3 r1c2:6→r4c2:6 弧高 ≤22（R15 大弧 34）；V2/V5 ≤12（约 10） — {\"v2\":10,\"v3\":34,\"v5\":10}"
+      ]
+    }
+  ],
+  "passed": 0,
+  "failed": 1,
+  "checks": 7,
+  "failedChecks": 2,
+  "finishedAt": "2026-12-28T06:46:01.941Z",
+  "ok": false
+}

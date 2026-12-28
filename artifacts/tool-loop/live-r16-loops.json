@@ -1,0 +1,59 @@
+[PASS] linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字） — 7 checks, 0 failed (13550ms)
+[PASS] chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作 — 4 checks, 0 failed (9609ms)
+[PASS] cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点 — 12 checks, 0 failed (12427ms)
+[PASS] toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步 — 7 checks, 0 failed (6826ms)
+[PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色取消高亮+清选区；双色保持高亮+选中该格）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴 — 115 checks, 0 failed (99621ms)
+
+PASS: 5/5 loops, 145 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T06:54:55.982Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字）",
+      "ok": true,
+      "ms": 13550,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作",
+      "ok": true,
+      "ms": 9609,
+      "checks": 4,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点",
+      "ok": true,
+      "ms": 12427,
+      "checks": 12,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步",
+      "ok": true,
+      "ms": 6826,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色取消高亮+清选区；双色保持高亮+选中该格）、空白边距取消（链/候选色）或保持（双色）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴",
+      "ok": true,
+      "ms": 99621,
+      "checks": 115,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 5,
+  "failed": 0,
+  "checks": 145,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T06:57:21.357Z",
+  "ok": true
+}
