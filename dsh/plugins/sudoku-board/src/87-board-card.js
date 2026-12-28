@@ -9,6 +9,10 @@
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const webPanel = Boolean(props && props.webPanel === true)
+      // 续十八 (v2 /v2/ page): optional logic-tools pack { groups, runTool } from lib/logic-tools.mjs;
+      // classic-only. Only the standalone /v2/ shell passes it; DSH cards/sidebar never do.
+      const logicTools = props && props.logicTools && typeof props.logicTools.runTool === 'function' && Array.isArray(props.logicTools.groups) ? props.logicTools : null
+      const logicToolsActive = Boolean(logicTools) && base.variant === 'classic'
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -212,7 +216,14 @@
           saveLinksHidden(false)
         }
       }, [linkCountForHide])
-      const [mode, setMode] = React.useState(DEFAULT_TOOL)
+      const [mode, setMode] = React.useState(() => (logicToolsActive ? 'tools' : DEFAULT_TOOL))
+      // 续十八 (v2 逻辑工具): candidate multi-select (cell:digit keys, transient view state) +
+      // last tool result/pattern marks. Never persisted, never in stateId/history snapshots.
+      const [toolSel, setToolSel] = React.useState([])
+      const toolSelRef = React.useRef(toolSel)
+      toolSelRef.current = toolSel
+      const [toolResult, setToolResult] = React.useState(null)
+      const [toolPattern, setToolPattern] = React.useState([])
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
       const [twoPair, setTwoPair] = React.useState(TWO_COLOR_PRESETS[0].id)
@@ -374,6 +385,17 @@
       const zoomRef = React.useRef(pinZoom)
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
+      // 续十八 (v2 逻辑工具): drop selected candidates that disappeared (filled / removed / undo look-back).
+      React.useEffect(() => {
+        if (!toolSelRef.current.length) return
+        const kept = toolSelRef.current.filter((k) => {
+          const parts = String(k).split(':')
+          const cell = parts[0]
+          const d = Number(parts[1])
+          return Boolean(cell) && Number.isInteger(d) && displayModel.values.get(cell) === undefined && (displayModel.candidates.get(cell) || []).indexOf(d) >= 0
+        })
+        if (kept.length !== toolSelRef.current.length) { toolSelRef.current = kept; setToolSel(kept) }
+      }, [displayModel])
       // ONE shared highlight state (`highlightDigit`, 0 = off). Selecting a filled
       // cell sets it to that cell's digit — exactly like clicking the matching 高亮
       // digit button — so the 高亮 buttons (and the pinned overlay) read/write the
@@ -1356,7 +1378,8 @@
       }
 
       const changeMode = (next) => {
-        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als') return
+        if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als' && next !== 'tools') return
+        if (next === 'tools' && !logicToolsActive) return
         if (isClassic && next === 'border') return
         // Classic always has the ALS tab (builder when empty); chaos only with ALS marks.
         if (next === 'als' && !isClassic && alsNotationCount === 0) return
@@ -1793,7 +1816,159 @@
           + (movedFrom ? '；原 ' + movedFrom + ' 起点已移除（同一强关系网只保留一个颜色对）' : '')
           + '（盘面变化自动重算；再点同候选取消该网；点颜色对可隐藏）' + conflictNote, plan.conflicts.length === 0)
       }
+      // ---- 续十八 (v2 /v2/ 逻辑工具) ----------------------------------------------------
+      // Candidate multi-select + run a logic tool: the selected candidates are the tool's
+      // `selection` (cell list); with none selected the tool searches the WHOLE board.
+      // On a hit we apply, in ONE unified-history node: (a) materialize missing candidates
+      // for empty cells the detector auto-filled (autoCandidates:'missing' — same rule as
+      // the detector, preserving existing marks), (b) remove the eliminations, (c) place the
+      // fills (fill auto-cleans peers), (d) prune stale links/colours/twoNets/ALS. The
+      // result panel shows which technique hit and why; pattern cells get a violet outline.
+      const handleToolClear = () => {
+        toolSelRef.current = []
+        setToolSel([])
+        setToolPattern([])
+        showFeedback('已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
+      }
+      const handleToolRun = (toolId) => {
+        if (!logicTools) return
+        const cur = editorRef.current
+        let tool = null
+        for (const g of (logicTools.groups || [])) {
+          const hit = (g.tools || []).find((t) => t.id === toolId)
+          if (hit) { tool = hit; break }
+        }
+        const label = tool ? tool.label : String(toolId || '')
+        const selKeys = toolSelRef.current.slice()
+        const selCells = []
+        selKeys.forEach((k) => { const c = String(k).split(':')[0]; if (c && selCells.indexOf(c) < 0) selCells.push(c) })
+        selCells.sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+        const values = {}
+        Object.keys(cur.values || {}).forEach((c) => { values[c] = Number(cur.values[c]) })
+        const candidates = {}
+        Object.keys(cur.candidates || {}).forEach((c) => { if (Array.isArray(cur.candidates[c]) && cur.candidates[c].length) candidates[c] = cur.candidates[c].slice() })
+        let res = null
+        try {
+          res = logicTools.runTool({ variant: 'classic', values, candidates }, toolId, selCells.length ? { selection: selCells, includeInert: true } : { includeInert: false })
+        } catch (err) {
+          res = { status: 'error', reason: String(err && err.message ? err.message : err) }
+        }
+        const status = res && res.status ? res.status : 'error'
+        const matchedNames = Array.isArray(res && res.matchedNames) ? res.matchedNames : []
+        const headline = matchedNames.length ? matchedNames.join('、') : label
+        const whys = ((res && res.techniqueMatches) || []).map((m) => ({ name: (m.names || []).join(' / ') || m.zh || m.techniqueId, explanation: m.explanation || '' })).filter((w) => w.explanation)
+        const whereText = selCells.length ? '所选候选' : '整盘'
+        const fail = (msg, st) => {
+          setToolPattern([])
+          setToolResult({ status: st || 'miss', toolId, label, matchedNames, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
+          showFeedback(msg, false, Boolean(pin))
+        }
+        if (status === 'hit') {
+          let next = cur
+          let filledMissing = 0
+          // (a) materialize the missing candidates the detector auto-filled (empty cells with
+          // no candidate marks only — existing marks/user candidates are never overwritten).
+          const emptyCells = []
+          for (let i = 0; i < 81; i += 1) { const cell = cellKey(Math.floor(i / 9), i % 9); if (next.values[cell] === undefined && !(Array.isArray(next.candidates[cell]) && next.candidates[cell].length)) emptyCells.push(cell) }
+          {
+            const rowUsed = Array.from({ length: 9 }, () => new Set())
+            const colUsed = Array.from({ length: 9 }, () => new Set())
+            const boxUsed = Array.from({ length: 9 }, () => new Set())
+            Object.keys(next.values).forEach((c) => {
+              const m = /^r([1-9])c([1-9])$/.exec(c)
+              if (!m) return
+              const r = Number(m[1]) - 1; const col = Number(m[2]) - 1; const d = Number(next.values[c])
+              if (d >= 1 && d <= 9) { rowUsed[r].add(d); colUsed[col].add(d); boxUsed[Math.floor(r / 3) * 3 + Math.floor(col / 3)].add(d) }
+            })
+            emptyCells.forEach((cell) => {
+              const m = /^r([1-9])c([1-9])$/.exec(cell)
+              if (!m) return
+              const r = Number(m[1]) - 1; const col = Number(m[2]) - 1; const bi = Math.floor(r / 3) * 3 + Math.floor(col / 3)
+              const legal = []
+              for (let d = 1; d <= 9; d += 1) if (!rowUsed[r].has(d) && !colUsed[col].has(d) && !boxUsed[bi].has(d)) legal.push(d)
+              if (!legal.length) return
+              filledMissing += 1
+              legal.forEach((d) => { next = applyEditorAction(next, { type: 'candidate', cell, digit: d }) })
+            })
+            // (b) eliminations: removeOnly never adds / never converts a fill
+            const appliedE = []
+            ;(res.eliminations || []).forEach((e) => {
+              const before = next
+              next = applyEditorAction(next, { type: 'candidate', cell: e.cell, digit: Number(e.digit), removeOnly: true })
+              if (next !== before) appliedE.push({ cell: e.cell, digit: Number(e.digit) })
+            })
+            // (c) placements: fill + auto-clean peers
+            const appliedP = []
+            ;(res.placements || []).forEach((pl) => {
+              if (next.values[pl.cell] !== undefined) return
+              const before = next
+              next = applyEditorAction(next, { type: 'fill', cell: pl.cell, digit: Number(pl.digit) })
+              if (next !== before) appliedP.push({ cell: pl.cell, digit: Number(pl.digit) })
+            })
+            if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
+            const elimTxt = appliedE.map((e) => e.cell + ':' + String(e.digit)).join('、')
+            const placeTxt = appliedP.map((pl) => pl.cell + '=' + String(pl.digit)).join('、')
+            const applied = appliedE.length > 0 || appliedP.length > 0
+            const parts = []
+            if (elimTxt) parts.push('删 ' + elimTxt)
+            if (placeTxt) parts.push('填 ' + placeTxt)
+            const nodeLabel = '逻辑工具：' + label + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
+            if (applied && next !== cur) commitHistory(next, nodeLabel)
+            toolSelRef.current = []
+            setToolSel([])
+            setToolPattern(Array.isArray(res.patternCells) ? res.patternCells.slice() : [])
+            const text = (selCells.length ? '命中（所选候选）' : '整盘查找命中') + '：' + headline + (parts.length ? '，' + parts.join('，') : '') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '') + '（已应用）'
+            setToolResult({ status: applied ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: appliedE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
+            showFeedback((applied ? '命中：' : '成立但无可应用项：') + headline + (parts.length ? '，' + parts.join('，') : '') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '') + (applied ? '；已记入时间轴，可撤销' : ''), true, Boolean(pin))
+            return
+          }
+        }
+        if (status === 'inert') {
+          const pat = Array.isArray(res.patternCells) ? res.patternCells.slice() : []
+          setToolPattern(pat)
+          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可删/可填：' + headline + ' 在' + whereText + '上成立，但没有可删的候选或可填的格（盘面不变）', eliminations: [], placements: [], patternCells: pat, whys })
+          showFeedback('成立但无可删/可填：' + headline + '（盘面不变）', true, Boolean(pin))
+          return
+        }
+        if (status === 'elsewhere') {
+          const fe = Array.isArray(res.foundElsewhere) ? res.foundElsewhere : []
+          const names = []
+          fe.forEach((f) => { (f.names || []).forEach((n) => { if (names.indexOf(n) < 0) names.push(n) }) })
+          const samples = fe.slice(0, 3).map((f) => ((f.names || []).join('/') || label) + (f.patternCells && f.patternCells.length ? '（' + f.patternCells.slice(0, 4).join(' ') + '）' : '')).join('；')
+          const msg = '未在所选候选上命中「' + label + '」' + (names.length ? '；盘面其它位置有：' + names.join('、') + (samples ? '（' + samples + '）' : '') : '') + '（盘面不变）'
+          setToolPattern([])
+          setToolResult({ status: 'elsewhere', toolId, label, matchedNames: names, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
+          showFeedback(msg, false, Boolean(pin))
+          return
+        }
+        if (status === 'error') {
+          const reason = String((res && (res.reason || (res.errors && res.errors[0]))) || '未知错误')
+          fail('未能运行：' + label + '（' + reason + '）', 'error')
+          return
+        }
+        fail('未命中：' + label + ' 在当前' + whereText + '中没有找到可用模式（盘面不变）', 'miss')
+      }
       const handleCandidateTap = (cell, digit, event) => {
+        if (logicToolsActive && mode === 'tools') {
+          if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+          const d = Number(digit)
+          if (!Number.isInteger(d) || d < 1 || d > 9) return
+          const curEd = editorRef.current
+          if (curEd.values[cell] !== undefined) return
+          if ((curEd.candidates[cell] || []).indexOf(d) < 0) return
+          const key = cell + ':' + String(d)
+          const cur = toolSelRef.current
+          const at = cur.indexOf(key)
+          const next = at >= 0 ? cur.filter((k) => k !== key) : cur.concat([key])
+          next.sort((a, b) => {
+            const pa = a.split(':'); const pb = b.split(':')
+            return (cellIndexOf(pa[0]) - cellIndexOf(pb[0])) || (Number(pa[1]) - Number(pb[1]))
+          })
+          toolSelRef.current = next
+          setToolSel(next)
+          showFeedback(next.length ? '已选 ' + String(next.length) + ' 个候选：' + next.slice(0, 8).join(' ') + (next.length > 8 ? ' …' : '') + '（不选 = 整盘查找）' : '已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
+          return
+        }
         if (mode !== 'candcolor' && mode !== 'link' && mode !== 'two') return
         if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
         const d = Number(digit)
@@ -1965,14 +2140,18 @@
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
-        if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || linkGrouped || groupDraft || multiModeRef.current)) {
+        if (key === 'Escape' && (selectedCellsRef.current.length || linkFrom || linkGrouped || groupDraft || multiModeRef.current || toolSelRef.current.length)) {
           // Escape exits selection/multi (explicit), but keeps the sticky highlight;
           // use 0 / 清除 (or re-click the active highlight button) to clear it.
+          // 续十八: Escape also clears the v2 candidate multi-select (toolSel).
+          const hadToolSel = toolSelRef.current.length > 0
+          if (hadToolSel) { toolSelRef.current = []; setToolSel([]); setToolPattern([]) }
           clearSelection()
           setLinkFrom(null)
           setLinkGrouped(false)
           setGroupDraft(null)
           if (pin) setPinEditing(false)
+          if (hadToolSel) showFeedback('已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
@@ -1982,6 +2161,7 @@
         // 续十七 (2026-12-28 晚 user): 「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」
         // → Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做；XY 高亮从 X 让位到 Y（高亮页签内）。
         const k = key.toLowerCase()
+        if (k === 'g' && logicToolsActive) { changeMode('tools'); kill(event); return }
         if (k === 'z') { handleUndo(); kill(event); return }
         if (k === 'x') { handleBiLocalColor(); kill(event); return }
         if (k === 'c') { handleAutoSingleToggle(); kill(event); return }
@@ -1989,6 +2169,13 @@
         if (k === 'b') { if (canReset) { handleReset(); kill(event) } return }
         const digit = /^[1-9]$/.test(key) ? Number(key) : 0
         const clearKey = key === 'Backspace' || key === 'Delete' || key === '0'
+        if (mode === 'tools') {
+          // 续十八 (v2 工具页签): digits only switch the shared 高亮 (never edit the board);
+          // 0 / Backspace / Delete clears the candidate multi-select; other tool keys fall through to their tab.
+          if (digit) { handleHighlight(digit); kill(event); return }
+          if (clearKey) { if (toolSelRef.current.length) { handleToolClear(); kill(event) } return }
+          return
+        }
         if (mode === 'highlight') {
           if (k === 'y') { handleHighlight('xy'); kill(event); return }
           if (digit) { handleHighlight(digit); kill(event); return }
@@ -2297,8 +2484,9 @@
       // Stable candidate-hit dispatchers (read the latest handleCandidateTap through a ref)
       // so cached candidate hit elements / memoized board layers never rebuild just
       // because a fresh closure was created on each render.
-      const cardHitEnabled = (candColorMode || linkMode || twoMode) && showToolbar
-      const pinHitEnabled = candColorMode || linkMode || twoMode
+      const toolsMode = mode === 'tools'
+      const cardHitEnabled = (candColorMode || linkMode || twoMode || toolsMode) && showToolbar
+      const pinHitEnabled = candColorMode || linkMode || twoMode || toolsMode
       const candTapRef = React.useRef(null)
       candTapRef.current = { fn: handleCandidateTap, card: cardHitEnabled, pin: pinHitEnabled }
       const cardCandHit = React.useCallback((cell, digit, event) => { const cur = candTapRef.current; if (cur && cur.card && typeof cur.fn === 'function') cur.fn(cell, digit, event) }, [])
@@ -2324,11 +2512,12 @@
         selectedCells: effectiveSelection, highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets,
         linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
         alsLayers, assumeView, alsDraft: alsDraftRender,
+        toolCands: toolsMode ? toolSel : null, toolPattern: toolsMode ? toolPattern : null,
         onSelectCandidate: cardHitEnabled ? cardCandHit : null,
         touchAction: 'none', fit: sidebarMode, theme, dark,
         onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
         cache: boardSvgCacheRef.current,
-      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive])
+      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive, toolsMode, toolSel, toolPattern])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         onClick: handleBoardBlankClick,
@@ -2347,6 +2536,7 @@
         biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
         alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
+        logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
         undoDisabled: !historyDerived.canUndo, sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }
       const tbActionsRef = React.useRef(null)
@@ -2357,6 +2547,7 @@
         onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
         onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
         onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
+        onToolClear: handleToolClear, onToolRun: handleToolRun,
       }
       const tbActions = React.useMemo(() => {
         const out = {}
@@ -2406,8 +2597,11 @@
       // Web layout: the board stage shows ONLY the board (puzzle identity lives in the
       // page's app bar / picker), so the board is optically centred with symmetric padding.
       const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, board) : null
+      const logicToolsPanel = webPanel && logicToolsActive
+        ? h(LogicToolsPanel, { groups: logicTools.groups, selectedCount: toolSel.length, result: toolResult, busy: false, onRun: handleToolRun })
+        : null
       const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
-        toolbar, alsLegend, legend, notes, historyBar) : null
+        toolbar, logicToolsPanel, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

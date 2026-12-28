@@ -1,0 +1,77 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "at": "2026-12-28T10:18:50.632Z",
+  "official": {
+    "title": "数独 · Sudoku Board",
+    "path": "/sudoku-board-dsh/",
+    "search": "?t=1798453130634",
+    "timer": null,
+    "boardRect": {
+      "t": 59,
+      "b": 889,
+      "l": 41,
+      "r": 871
+    },
+    "oldDev": false,
+    "oldDevTech": 0,
+    "oldDevAddr": 0,
+    "v2badge": false,
+    "logicPanel": false,
+    "logicTools": 0,
+    "logicGroups": 0,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "chain": {
+      "chips": [],
+      "input": false
+    },
+    "pickerId": "Nx25",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [
+      "开始"
+    ],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "oldTest": {
+    "title": "数独 · 测试开发页（技巧工具模块 + 地址链路）",
+    "path": "/sudoku-board-dsh/test/",
+    "search": "?addresses=Nx36%2FNx34%2FNx25",
+    "timer": null,
+    "boardRect": null,
+    "oldDev": true,
+    "oldDevTech": 18,
+    "oldDevAddr": 3,
+    "v2badge": false,
+    "logicPanel": false,
+    "logicTools": 0,
+    "logicGroups": 0,
+    "tabs": [],
+    "chain": {
+      "chips": [],
+      "input": false
+    },
+    "pickerId": "",
+    "result": null,
+    "toolPat": 0,
+    "cands": 0,
+    "r9c4_4": false,
+    "blocks": [],
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  }
+}

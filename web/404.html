@@ -17,24 +17,26 @@
 <body>
   <div class="box">
     <h1>页面不存在</h1>
-    <p>这个地址没有对应页面。数独主站在下面；测试开发页是 <code>/test/</code>（地址链路：<code>/test/Nx36/Nx34/Nx25</code>）。</p>
+    <p>这个地址没有对应页面。数独主站在下面；版本预览页（正式页 + 逻辑工具）是 <code>/v2/</code>（地址链路：<code>/v2/Nx36/Nx34/Nx25</code>）。</p>
     <a id="home" href="./">返回数独</a>
   </div>
   <script>
-    // GitHub Pages 404 fallback (2026-12-27 晚（续五）):
-    //   /sudoku-board-dsh/test/Nx36/Nx34/Nx25 → /sudoku-board-dsh/test/?addresses=Nx36%2FNx34%2FNx25
+    // GitHub Pages 404 fallback (2026-12-28 晚（续十八）):
+    //   /sudoku-board-dsh/v2/Nx36/Nx34/Nx25 → /sudoku-board-dsh/v2/?addresses=Nx36%2FNx34%2FNx25
+    //   legacy /sudoku-board-dsh/test/... → /sudoku-board-dsh/v2/?addresses=... (test 字段已退役)
     // Anything else gets this small 404 card with a root-aware home link.
     (function () {
       var segs = location.pathname.split('/').filter(Boolean);
-      var i = segs.findIndex(function (s) { return s.toLowerCase() === 'test'; });
+      var i = segs.findIndex(function (s) { var l = s.toLowerCase(); return l === 'v2' || l === 'test'; });
       if (i >= 0 && segs.length > i + 1) {
-        var prefix = '/' + segs.slice(0, i + 1).join('/');
+        var base = '/' + segs.slice(0, i).join('/') + (i > 0 ? '/' : '') + 'v2/';
         var rest = segs.slice(i + 1).map(function (s) { try { return decodeURIComponent(s) } catch (e) { return s } }).join('/');
-        location.replace(location.origin + prefix + '/?addresses=' + encodeURIComponent(rest));
+        location.replace(location.origin + base + '?addresses=' + encodeURIComponent(rest));
         return;
       }
       var root = '/' + (segs[0] || '') + '/';
-      document.getElementById('home').setAttribute('href', segs.length ? root : './');
+      var home = document.getElementById('home');
+      home.setAttribute('href', segs.length ? (segs[0] === 'v2' ? root + 'v2/' : root) : './');
     })();
   </script>
 </body>
