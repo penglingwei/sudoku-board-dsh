@@ -84,12 +84,13 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-28 深夜（续十八）</span>
-      <span class="chip g">31 条工具闭环 · 537 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-28 深夜（续十九）</span>
+      <span class="chip g">33 条工具闭环 · 570 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r18">续十八（最新）</a>
+      <a href="#r19">续十九（最新）</a>
+      <a href="#r18">续十八 · /v2/ 与计时器</a>
       <a href="#r17">续十七 · 快捷键/双色/链</a>
       <a href="#r16">续十六 · 链弧度/日志</a>
       <a href="#r15">续十五 · 竖链绕弧</a>
@@ -103,11 +104,34 @@
     </nav>
   </section>
 
+  <h2 id="r19"><span class="bar"></span>2026-12-28 深夜 · 续十九</h2>
+  <p class="note">这一批对应 18:56（一键复制部署 Prompt）、19:02（正式页也要工具页签；ALS 算一个工具）、19:06–19:16（工具太多 → 只留 5 个主键；数链点起点终点就能查；工具写进历史记录；多做例行测试；设计美学）几条反馈。</p>
+
+  <article class="item latest" id="c19">
+    <div class="head"><span class="tag cur">本次更新</span><h3>一键复制部署 Prompt + 正式页也有工具页签 + 工具键精简成 5 个（数对 / 数链 / 翼 / 鱼 / ALS）</h3><span class="when">2026-12-28 18:56–19:16 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个按钮，一键复制 prompt，给别人的 AI Agent 把项目拉到本地 / 部署成他们自己的 GitHub Pages」 · 「V1 测试页里头的那个技能工具在哪啊？我看到的最后一个还是 ALS 嘞」 · 「ALS 也能算是一个，比如说 XWings、XYWings 这种的某一个选项」 · 「工具下面分了很多栏，是因为工具太多了…就数链、ALS、数对这仨吧」「『鱼』这个工具，不管带不带鱼鳍，都包含在这个按键里」「都不用『更多』，你就是这几个键。之前其他工具是放数字啊、颜色啊，咱们就放这几个子工具」「我都点到那个对应的数字的起点跟终点了，那其实数列基本上都能查出来」「这些工具都在历史记录里，以后分析删数的时候用了哪些工具，其实就不用猜了」「设计美学，数独里的抖音」</span></div>
+    <ul class="did">
+      <li><b>一键「复制部署 Prompt」</b>：写了一段 27 行 / 1855 字的部署 Prompt（给 AI 编程 Agent）：<code>gh auth status</code> → <code>OWNER=$(gh api user --jq .login)</code> → <code>gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only</code> → 开 Actions 写权限 → <code>gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main</code> → 配 <code>pages</code>（<code>source[branch]=gh-pages</code>、<code>source[path]=/</code>，已有则 PATCH）→ 等 <code>pages.status=built</code> 验证 <code>/</code> 与 <code>/v2/</code>；附本地备选 <code>git clone … &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; python3 -m http.server -d dist 8080</code>；明确不改原仓库、不提交密钥、私有仓库 Pages 限制、报告还差哪步。三处入口：<b>顶栏「复制部署 Prompt」</b>（≥1040×560，GitHub 图标左侧）、<b>说明弹层 / 说明 details</b> 里的只读 Prompt 文本框 + 复制键 + 地址提示、<b>页脚</b>「复制部署 Prompt」（&lt;1040 显示）。复制成功：按钮变绿「已复制 ✓」+ 状态提示，2.2s 自动复原；剪贴板不可用：提示「复制失败：已打开『说明』——请手动全选复制…」并自动打开说明滚到 Prompt 区。</li>
+      <li><b>正式页 <code>/</code> 也有「工具」页签</b>：之前只在 <code>/v2/</code> 预览；现在两页都有 9 页签（工具 + 填数/候选/着色/高亮/链/候选色/双色/ALS）。正式页默认仍是<b>高亮</b>，<code>/v2/</code> 默认工具；DSH 聊天卡/右侧栏不传 <code>logicTools</code> → 行为不变（8 页签）。</li>
+      <li><b>工具键只剩 5 个主键</b>：<b>数对 / 数链 / 翼 / 鱼 / ALS</b>（+ 清空所选），排在原来数字键的 <b>3 列 × 2 行</b>位置（同款圆角 + 线性小图标 + 浅蓝纸墨渐变；清空所选是中性幽灵键）。<b>不再有 9 组 18 按钮面板，也没有「更多」</b>；旧细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1…）不再显示在网页（lib 保留作家族成员/兼容）。</li>
+      <li><b>点一下 = 自动判断整个家族</b>：<b>数对</b> = 显/隐 数对 · 三数对 · 四数对；<b>数链</b> = 同数链（X链/摩天楼/双线风筝/起重机）+ 异数链（XY链）；<b>翼</b> = XY-Wing / XYZ-Wing / W-Wing；<b>鱼</b> = X翼 / 三剑鱼 / 水母 + 带鳍（退化）鱼（带不带鳍都算鱼）；<b>ALS</b> = 切到 ALS 页签（构建器 / 查看清除）。命中哪些一并列出并一起应用，一次撤销整步回退。</li>
+      <li><b>数链只点起点 + 终点就能查</b>：在工具页签点选两个端点候选（起点、终点）再点「数链」，自动判出对应链——Nx25 同数链（X链/摩天楼）、Nx34 异数链（XY链）；选 7 格三剑鱼按家族内最大覆盖只判三剑鱼（不误带只擦到 1 格的水母/带鳍鱼）；选错格 → 「未在所选候选上命中」只解释不改盘。</li>
+      <li><b>结果回执卡</b>：运行后在工具条下方出现一张带「命中/未命中」徽标 + 键名 + 具体技巧 + 删/填清单 + 逐条 why + 「已记入时间轴 · 可撤销」的回执；不再有常驻大面板。</li>
+      <li><b>工具写进历史 / 导出记录</b>：时间轴节点写明「键 + 判定的技巧 + 删/填」，如 <code>逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9…</code>；导出记录新增「<b>逻辑工具记录</b>」段（每步：工具 + 技巧 + 删/填；撤销行单列），以后把过程记录贴给助手，用了什么技巧不用猜。</li>
+      <li><b>手机页签 5 列</b>：正式页多出第 9 个页签后，390×844 会把快捷行顶到更新条下；360–959px 页签改 5 列两行（5+4，与续十八 8 页签两行同高）；&lt;360 保持 4 列。更新条在屏时快捷行仍让位（<code>qBottom=775</code> / toast <code>top=774</code>）。</li>
+      <li><b>修复</b>：复制失败的说明弹层自动滚到部署 Prompt 区（否则部署区在长说明下面看不到）；页签 9 个后窄屏布局回归（<code>qa</code>/<code>quick2</code>）一并修好。</li>
+      <li><b>验证</b>：本地全量闭环 <b>33 loops / 570 断言 / 0 失败</b>（新增 <code>v1tools</code> 17：正式页 5 键/数链整盘/同数链端点/异数链端点/翼端点/4 键逐个例行跑/ALS 切页签/手机 390；<code>deployprompt</code> 15：顶栏+弹层+页脚复制/Prompt 内容/2.2s 复原/盘面不动/<code>/v2/</code>/1024/768/390/失败回退；<code>testdev</code> 更新 30：5 键、鱼选 7 格只出三剑鱼、ALS 切页签；<code>toolkeys</code> 更新 9 页签 + G）；<code>web npm test</code>（deploy-prompt / logic-tools 家族与端点链 / export-docs 逻辑工具记录 / 视觉规范 29）；plugin <code>npm test</code> 12 套件；<code>ui-check --classic</code> 83/83。</li>
+      <li><b>证据</b>：<code>artifacts/r19-deploy-prompt/before-after.png</code>（Before = 线上续十八 <code>5314c752</code>：正式页无工具/无部署按钮、<code>/v2/</code> 9 组 18 按钮面板；After = 续十九：5 键 + 数链回执 + 部署 Prompt 三处入口 + 手机页脚）；<code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>；探针 <code>probe-r19.mjs</code>；本地与线上闭环 JSON 在 <code>artifacts/tool-loop/r19-*</code>。</li>
+      <li><b>限制</b>：部署 Prompt 只是给 AI Agent 的文字指引（不替你在网页里自动 fork/部署——需要你自己的 GitHub 授权；不同 Agent/账号环境可能还要按提示补一步）；ALS 仍是手动选 A/B/C 三组后自动补全 X/Y/Z/目标（未做 ALS 自动检测）；「数对」一次应用家族内全部命中（显/隐数对、三/四数对）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 570 checks / 0 failed</b>（v1tools 17 · deployprompt 15 · testdev 30）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r19-deploy-prompt/before-after.png</code></span><span>线上 `8a3ea3970c` · PR #47 · run `52288226858`</span></div>
+  </article>
+
   <h2 id="r18"><span class="bar"></span>2026-12-28 深夜 · 续十八</h2>
   <p class="note">这一批对应 17:16（测试页改成正式页同款 + 数对等工具、路径用版本号）与 18:05（加计时器，可暂停）两条反馈。</p>
 
-  <article class="item latest" id="c18">
-    <div class="head"><span class="tag cur">本次更新</span><h3>测试页改成 /v2/ 版本预览页：正式页同款 + 逻辑工具 + 地址链路 + 计时器（可暂停）</h3><span class="when">2026-12-28 17:16 / 18:05 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c18">
+    <div class="head"><span class="tag done">已上线</span><h3>测试页改成 /v2/ 版本预览页：正式页同款 + 逻辑工具 + 地址链路 + 计时器（可暂停）</h3><span class="when">2026-12-28 17:16 / 18:05 反馈 · 线上 5314c752</span></div>
     <div class="say"><b>你说：</b><span class="q">「测试页应该和正式页基本一样，然后多了数对之类的工具，路径应该是版本号，而不是 test 这个字段」 · 「加上时间记录，时间可以暂停」</span></div>
     <ul class="did">
       <li><b>路径改成版本号 <code>/v2/</code></b>：旧的 <code>/test/</code> 开发页退役（不再构建）；<code>/v2/</code> 就是正式页同一套页面（顶栏、选关、导入导出、更新日志、棋盘、工具条、时间轴全部一样）。旧链接 <code>/test/Nx36/...</code> 会自动跳到 <code>/v2/Nx36/...</code>；聊天命令 <code>/sudoku-test</code> 的链接也改成 <code>/v2/</code>。</li>
@@ -306,9 +330,9 @@
     <p>目前「高亮 + 选区」已能按需要淡出干扰；更彻底的「专注模式/净盘」和移动端布局整理仍在 <code>docs/annotation-visual-spec.md</code> §13 路线里，尚未动工。</p>
   </div>
   <div class="gap">
-    <h3><span class="state">已知限制</span>逻辑工具只在 <code>/v2/</code> 版本预览页；计时器只有累计用时</h3>
-    <p>正式页 <code>/</code> 还没有「工具」页签（先在 <code>/v2/</code> 预览，观察后再决定并入）；<code>/v2/</code> 逻辑工具命中时改为「紫框 + 结果清单」，未做旧 <code>/test/</code> 的 ghost 红线；整盘查找命中会补全无标记空格的候选（与检测器同规则，不覆盖已有候选）。</p>
-    <p class="why">计时器只记录每题累计用时：没有单题清零/重置用时按钮，没有历史最佳/多次记录，也没有「做完自动停表」或倒计时/限时模式。</p>
+    <h3><span class="state">已知限制</span>部署 Prompt 只是文字指引（不代你 fork/部署）；工具只留 5 键；ALS 仍手动</h3>
+    <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
+    <p class="why">数对/数链/鱼/翼按家族聚合：一次应用家族内命中的全部技巧（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中；选 7 格三剑鱼按最大覆盖只判三剑鱼。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
   </div>
   <div class="gap">
     <h3><span class="state">现有设计</span>网页与右侧栏各自保存本机进度，不自动互通</h3>

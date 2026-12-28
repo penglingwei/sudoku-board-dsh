@@ -1,0 +1,59 @@
+[PASS] toolkeys 工具快捷键 G/QWER + ASDF（经典）：G 工具/Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步 — 7 checks, 0 failed (12083ms)
+[PASS] quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七） — 19 checks, 0 failed (20323ms)
+[PASS] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；18 工具/9 组；整盘 数对命中（补全候选+删数+时间轴+撤销）；候选多选 + Nx36 三剑鱼删 r9c4:4；未命中/不在所选不改盘；计时而暂停/继续/记录/暂停持久；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 30 checks, 0 failed (73482ms)
+[PASS] v1tools 正式页 / 工具键（续十九）：5 个键 数对/数链/翼/鱼/ALS 排在数字键位置（3 列两行）+ 清空所选；默认高亮；数链整盘命中/撤销；只点起点+终点 → 同数链/异数链；翼端点；5 键逐个跑都有结果卡；ALS 切页签；手机 390 不溢出 — 17 checks, 0 failed (47992ms)
+[PASS] deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出 — 15 checks, 0 failed (65022ms)
+
+PASS: 5/5 loops, 88 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+{
+  "startedAt": "2026-12-28T11:55:34.308Z",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "loops": [
+    {
+      "name": "toolkeys 工具快捷键 G/QWER + ASDF（经典）：G 工具/Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F ALS；旧 H/L/K/T 失效；角标/aria/提示同步",
+      "ok": true,
+      "ms": 12083,
+      "checks": 7,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+      "ok": true,
+      "ms": 20323,
+      "checks": 19,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；18 工具/9 组；整盘 数对命中（补全候选+删数+时间轴+撤销）；候选多选 + Nx36 三剑鱼删 r9c4:4；未命中/不在所选不改盘；计时而暂停/继续/记录/暂停持久；地址链路 chips/上一题/下一题/输入载入/URL 同步",
+      "ok": true,
+      "ms": 73482,
+      "checks": 30,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "v1tools 正式页 / 工具键（续十九）：5 个键 数对/数链/翼/鱼/ALS 排在数字键位置（3 列两行）+ 清空所选；默认高亮；数链整盘命中/撤销；只点起点+终点 → 同数链/异数链；翼端点；5 键逐个跑都有结果卡；ALS 切页签；手机 390 不溢出",
+      "ok": true,
+      "ms": 47992,
+      "checks": 17,
+      "failed": 0,
+      "errors": []
+    },
+    {
+      "name": "deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出",
+      "ok": true,
+      "ms": 65022,
+      "checks": 15,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 5,
+  "failed": 0,
+  "checks": 88,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-28T11:59:22.220Z",
+  "ok": true
+}

@@ -41,6 +41,8 @@
 - `dsh/plugins/sudoku-board`：`npm test` 12 套件通过（`artifacts/tool-loop/r19-plugin-test.log`）；`ui-check --classic` 83/83（`artifacts/tool-loop/r19-uicheck-classic.json`）。
 - `web npm test`：deploy-prompt / logic-tools（含 4 家族 + 端点链）/ export-docs（逻辑工具记录）/ 视觉规范 29 项通过（`artifacts/tool-loop/r19-web-test.log`）。
 
-## 线上验证（合并后回填）
+## 线上验证（已回填）
 
-<LIVE_SECTION>
+- PR #47 合并 `8a3ea3970cf4504d068147fdd80ff79943bf23cc`；deploy run `52288226858` 成功；线上 `version.json` = `8a3ea3970cf4504d068147fdd80ff79943bf23cc`（2026-12-28 19:59）。线上 `--only deployprompt,v1tools,testdev,toolkeys,quickkeys`：**88 checks / 0 failed**（toolkeys 7、quickkeys 19、testdev 30、v1tools 17、deployprompt 15，`artifacts/tool-loop/live-r19-loops.json`）；线上 `probe-r19`（正式页 5 键 + 数链回执 + 部署 Prompt 顶栏/说明/页脚/复制态/失败回退 + `/v2/` 5 键）复测见 `artifacts/r19-deploy-prompt/live-after/`。
+
+**线上复测读数**：见 `artifacts/r19-deploy-prompt/live-after/results.json`（线上 After：顶栏复制 1855 字 Prompt → 已复制 ✓ → 2.2s 复原、盘面 24/`开始` 不动；说明弹层部署区 1855 字 + 复制；正式页 `tools*` 5 键、数链 hit `X链、摩天楼、XY链` 删 10 个；`/v2/` 5 键；1024/768/390 响应式；失败回退）与 `artifacts/tool-loop/live-r19-loops.*`。
