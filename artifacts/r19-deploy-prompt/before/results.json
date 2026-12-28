@@ -1,0 +1,315 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "at": "2026-12-28T11:25:23.610Z",
+  "desktop": {
+    "path": "/sudoku-board-dsh/",
+    "modalOpen": false,
+    "top": null,
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": null,
+    "help": null,
+    "helpBtn": null,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "helpModal": {
+    "path": "/sudoku-board-dsh/",
+    "modalOpen": true,
+    "top": null,
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": null,
+    "help": null,
+    "helpBtn": null,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v2": {
+    "path": "/sudoku-board-dsh/v2/",
+    "modalOpen": false,
+    "top": null,
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": null,
+    "help": null,
+    "helpBtn": null,
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "清空所选"
+    ],
+    "fams": [],
+    "groups": [
+      "singles=2",
+      "subsets=3",
+      "intersections=1",
+      "fish=3",
+      "finned-fish=1",
+      "wings=3",
+      "chains=2",
+      "coloring=1",
+      "uniqueness=2"
+    ],
+    "tools": [
+      "hidden-single",
+      "naked-single",
+      "pair",
+      "triple",
+      "quad",
+      "locked-candidate",
+      "x-wing",
+      "swordfish",
+      "jellyfish",
+      "finned",
+      "y-wing",
+      "xyz-wing",
+      "w-wing",
+      "single-chain",
+      "xy-chain",
+      "simple-coloring",
+      "unique-rectangle",
+      "bug-plus-one"
+    ],
+    "panel": true,
+    "resultCard": false,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "逻辑工具：点盘面候选数字多选（不选 = 整盘查找）→ 点工具；每次应用记入时间轴，可撤销；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "mobile": {
+    "path": "/sudoku-board-dsh/",
+    "modalOpen": false,
+    "top": null,
+    "gh": {
+      "w": 44,
+      "h": 44,
+      "x": 334,
+      "y": 60,
+      "vis": true
+    },
+    "footer": null,
+    "help": null,
+    "helpBtn": null,
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 390,
+    "vw": 390,
+    "board": {
+      "t": 162,
+      "b": 528,
+      "r": 378
+    }
+  }
+}

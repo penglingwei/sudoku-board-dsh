@@ -13,6 +13,10 @@
       // classic-only. Only the standalone /v2/ shell passes it; DSH cards/sidebar never do.
       const logicTools = props && props.logicTools && typeof props.logicTools.runTool === 'function' && Array.isArray(props.logicTools.groups) ? props.logicTools : null
       const logicToolsActive = Boolean(logicTools) && base.variant === 'classic'
+      // 续十九 (2026-12-28 19:02 user: 「V1测试页里头的那个技能工具在哪啊？我看到的最后一个还是ALS嘞」):
+      // the tools tab + panel now live on the formal page too; only /v2/ opens with tools as the default
+      // tab (defaultTools:true), the formal page keeps its default 高亮 tab.
+      const logicToolsDefault = Boolean(logicTools) && logicTools.defaultTools === true
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -216,7 +220,7 @@
           saveLinksHidden(false)
         }
       }, [linkCountForHide])
-      const [mode, setMode] = React.useState(() => (logicToolsActive ? 'tools' : DEFAULT_TOOL))
+      const [mode, setMode] = React.useState(() => (logicToolsActive && logicToolsDefault ? 'tools' : DEFAULT_TOOL))
       // 续十八 (v2 逻辑工具): candidate multi-select (cell:digit keys, transient view state) +
       // last tool result/pattern marks. Never persisted, never in stateId/history snapshots.
       const [toolSel, setToolSel] = React.useState([])
@@ -1838,6 +1842,8 @@
           const hit = (g.tools || []).find((t) => t.id === toolId)
           if (hit) { tool = hit; break }
         }
+        // 续十九: 主面板 5 键里 数对/数链/翼/鱼 是家族聚合（subsets/chains/wings/fish），不再是单个细项。
+        if (!tool) { const fam = (logicTools.families || []).find((f) => f.id === toolId); if (fam) tool = fam }
         const label = tool ? tool.label : String(toolId || '')
         const selKeys = toolSelRef.current.slice()
         const selCells = []
@@ -1912,7 +1918,8 @@
             const parts = []
             if (elimTxt) parts.push('删 ' + elimTxt)
             if (placeTxt) parts.push('填 ' + placeTxt)
-            const nodeLabel = '逻辑工具：' + label + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
+            const nameTxt = matchedNames.length && matchedNames.join('、') !== label ? '（' + matchedNames.join('、') + '）' : ''
+            const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
             if (applied && next !== cur) commitHistory(next, nodeLabel)
             toolSelRef.current = []
             setToolSel([])
@@ -2537,6 +2544,7 @@
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
         alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
         logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
+        toolFamilies: logicTools && Array.isArray(logicTools.families) ? logicTools.families : [],
         undoDisabled: !historyDerived.canUndo, sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }
       const tbActionsRef = React.useRef(null)
@@ -2547,7 +2555,7 @@
         onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
         onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
         onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
-        onToolClear: handleToolClear, onToolRun: handleToolRun,
+        onToolClear: handleToolClear, onToolRun: handleToolRun, onToolAls: () => changeMode('als'),
       }
       const tbActions = React.useMemo(() => {
         const out = {}
@@ -2597,11 +2605,11 @@
       // Web layout: the board stage shows ONLY the board (puzzle identity lives in the
       // page's app bar / picker), so the board is optically centred with symmetric padding.
       const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, board) : null
-      const logicToolsPanel = webPanel && logicToolsActive
-        ? h(LogicToolsPanel, { groups: logicTools.groups, selectedCount: toolSel.length, result: toolResult, busy: false, onRun: handleToolRun })
+      const logicResult = webPanel && logicToolsActive && toolResult
+        ? h(LogicResultView, { result: toolResult })
         : null
       const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
-        toolbar, logicToolsPanel, alsLegend, legend, notes, historyBar) : null
+        toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

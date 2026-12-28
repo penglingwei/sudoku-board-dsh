@@ -254,6 +254,24 @@ export function buildRecordDoc(input) {
     parts.push(...steps.map((s) => s.n + '. ' + s.label + (s.future ? '（未来）' : '')))
     parts.push('')
   }
+  // 续十九 (2026-12-28 晚 19:14 user): 「这些工具都在历史记录里，以后再分析删数的时候用了哪些工具，其实就不用猜了」
+  // — logic-tool steps carry the button + the auto-detected technique names in their history label; list them
+  // explicitly so a helper reading the exported record never has to guess which technique removed what.
+  const toolSteps = []
+  for (const s of steps) {
+    const m = /^逻辑工具：(.+?)(?:（([^）]+)）)? → (.+)$/.exec(s.label)
+    if (m) toolSteps.push({ step: s.n, tool: m[1], names: (m[2] || '').split('、').filter(Boolean), effect: m[3], future: s.future })
+    else if (/^撤销：逻辑工具：/.test(s.label)) toolSteps.push({ step: s.n, undo: true, raw: s.label, future: s.future })
+  }
+  if (toolSteps.length) {
+    parts.push('**逻辑工具记录**（每次点工具都自动记下「哪个键 + 判定了哪些技巧 + 删/填了什么」；分析删数时不用猜）')
+    parts.push('')
+    for (const t of toolSteps) {
+      if (t.undo) parts.push('- 步骤 ' + t.step + '：' + t.raw + (t.future ? '（未来）' : ''))
+      else parts.push('- 步骤 ' + t.step + '：工具 ' + t.tool + (t.names.length ? ' · 技巧 ' + t.names.join('、') : '') + ' → ' + t.effect + (t.future ? '（未来）' : ''))
+    }
+    parts.push('')
+  }
   parts.push('**回放 JSON**（盘面 + 候选 + 标注 + 时间轴；可交给助手分析/校验）')
   parts.push('')
   parts.push('```json')

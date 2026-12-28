@@ -1,0 +1,2173 @@
+{
+  "tag": "after",
+  "base": "http://127.0.0.1:8802/",
+  "at": "2026-12-28T11:38:51.590Z",
+  "v1Before": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v1Copied": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 79,
+      "h": 34,
+      "x": 1135,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "已复制 ✓",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "prompt": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+  "v1Reverted": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "helpModal": {
+    "path": "/",
+    "modalOpen": true,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 560,
+      "h": 285,
+      "x": 358,
+      "y": 397,
+      "vis": true,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 129,
+      "h": 36,
+      "x": 371,
+      "y": 634,
+      "vis": true
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "helpCopied": {
+    "path": "/",
+    "modalOpen": true,
+    "top": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 79,
+      "h": 34,
+      "x": 1135,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "已复制 ✓",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 560,
+      "h": 285,
+      "x": 358,
+      "y": 397,
+      "vis": true,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 82,
+      "h": 36,
+      "x": 371,
+      "y": 634,
+      "vis": true
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v1Tools": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v1Chains": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": true,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "命中：X链、摩天楼、XY链，删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "数链",
+      "matched": "X链、摩天楼、XY链",
+      "elim": "r1c3:9 r4c1:9 r1c6:5 r2c6:5 r5c6:5 r7c6:5 r1c6:6 r2c6:6 r5c6:6 r7c6:6",
+      "text": "整盘查找命中：X链、摩天楼、XY链，删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）"
+    ],
+    "values": 24,
+    "cands": 221,
+    "pat": 6,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v1Subsets": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": true,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "命中：显性数对、隐性数对、显性三数组、显性四数组、隐性四数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "数对",
+      "matched": "显性数对、隐性数对、显性三数组、显性四数组、隐性四数组",
+      "elim": "r1c6:5 r1c6:6 r2c6:5 r2c6:6 r5c6:5 r5c6:6 r7c6:5 r7c6:6 r3c1:6 r3c2:2 r3c2:3 r3c2:6 r6c2:5 r6c2:6 r6c3:6 r6c9:5 r6c9:6 r8c3:3 r8c3:6 r8c4:5 r8c4:6 r8c7:3 r8c7:5 r8c7:6 r4c5:5 r4c5:6 r5c5:5 r5c5:6 r5c5:8 r8c4:7 r8c7:7 r1c7:2 r1c7:3 r1c7:5 r1c7:6 r2c8:2 r2c8:3 r2c8:5 r2c8:6 r3c5:6 r3c7:6",
+      "text": "整盘查找命中：显性数对、隐性数对、显性三数组、显性四数组、隐性四数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）",
+      "撤销：逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）",
+      "逻辑工具：数对（显性数对、隐性数对、显性三数组、显性四数组、隐性四数组） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）"
+    ],
+    "values": 24,
+    "cands": 190,
+    "pat": 14,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v1Als": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als*"
+    ],
+    "mode": "als",
+    "opts": [
+      "als:group:A",
+      "als:group:B",
+      "als:group:C",
+      "als:generate:dis",
+      "als:clearDraft:dis",
+      "als:cancelBuild"
+    ],
+    "optLabels": [
+      "A 组",
+      "B 组",
+      "C 组",
+      "生成",
+      "清空",
+      "取消"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": true,
+    "selectedText": "ALS 构建 · 当前 A 组 · A 0 格 / B 0 格 / C 0 格",
+    "note": "已撤销：逻辑工具：数对（显性数对、隐性数对、显性三数组、显性四数组、隐性四数组） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）（已记入时间轴）",
+    "result": {
+      "status": "hit",
+      "label": "数对",
+      "matched": "显性数对、隐性数对、显性三数组、显性四数组、隐性四数组",
+      "elim": "r1c6:5 r1c6:6 r2c6:5 r2c6:6 r5c6:5 r5c6:6 r7c6:5 r7c6:6 r3c1:6 r3c2:2 r3c2:3 r3c2:6 r6c2:5 r6c2:6 r6c3:6 r6c9:5 r6c9:6 r8c3:3 r8c3:6 r8c4:5 r8c4:6 r8c7:3 r8c7:5 r8c7:6 r4c5:5 r4c5:6 r5c5:5 r5c5:6 r5c5:8 r8c4:7 r8c7:7 r1c7:2 r1c7:3 r1c7:5 r1c7:6 r2c8:2 r2c8:3 r2c8:5 r2c8:6 r3c5:6 r3c7:6",
+      "text": "整盘查找命中：显性数对、隐性数对、显性三数组、显性四数组、隐性四数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "撤销：逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9、r4c1:9、r1c6:5、r2c6:5、r5c6:5、r7c6:5、r1c6:6、r2c6:6、r5c6:6、r7c6:6（补全缺失候选 57 格）",
+      "逻辑工具：数对（显性数对、隐性数对、显性三数组、显性四数组、隐性四数组） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）",
+      "撤销：逻辑工具：数对（显性数对、隐性数对、显性三数组、显性四数组、隐性四数组） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r3c1:6、r3c2:2、r3c2:3、r3c2:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8、r8c4:7、r8c7:7、r1c7:2、r1c7:3、r1c7:5、r1c7:6、r2c8:2、r2c8:3、r2c8:5、r2c8:6、r3c5:6、r3c7:6（补全缺失候选 57 格）"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v2Tools": {
+    "path": "/v2/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "v2Copied": {
+    "path": "/v2/",
+    "modalOpen": false,
+    "top": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 79,
+      "h": 34,
+      "x": 1135,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "已复制 ✓",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "已复制 ✓",
+      "copied": "true",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools*",
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选候选（整盘查找）",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [
+      "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+    ],
+    "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  },
+  "w1024": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 966,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 1024,
+    "vw": 1024,
+    "board": {
+      "t": 123,
+      "b": 739,
+      "r": 636
+    },
+    "helpCopied": {
+      "path": "/",
+      "modalOpen": true,
+      "top": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "gh": {
+        "w": 38,
+        "h": 38,
+        "x": 966,
+        "y": 11,
+        "vis": true
+      },
+      "footer": {
+        "text": "已复制 ✓",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "help": {
+        "w": 560,
+        "h": 285,
+        "x": 230,
+        "y": 265,
+        "vis": true,
+        "taLen": 1855,
+        "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+      },
+      "helpBtn": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 82,
+        "h": 36,
+        "x": 243,
+        "y": 502,
+        "vis": true
+      },
+      "tabs": [
+        "tools",
+        "digit",
+        "candidate",
+        "color",
+        "highlight*",
+        "link",
+        "candcolor",
+        "two",
+        "als"
+      ],
+      "mode": "highlight",
+      "opts": [
+        "highlight:1",
+        "highlight:2",
+        "highlight:3",
+        "highlight:4",
+        "highlight:5",
+        "highlight:6",
+        "highlight:7",
+        "highlight:8",
+        "highlight:9",
+        "highlight:xy",
+        "highlight:clear:dis"
+      ],
+      "optLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "XY",
+        "清除"
+      ],
+      "fams": [],
+      "groups": [],
+      "tools": [],
+      "panel": false,
+      "resultCard": false,
+      "selectedText": "未选格",
+      "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+      "result": null,
+      "blocks": [
+        "开始"
+      ],
+      "values": 24,
+      "cands": 0,
+      "pat": 0,
+      "copied": [
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+      ],
+      "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+      "scrollW": 1024,
+      "vw": 1024,
+      "board": {
+        "t": 123,
+        "b": 739,
+        "r": 636
+      }
+    }
+  },
+  "w768": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "gh": {
+      "w": 44,
+      "h": 44,
+      "x": 712,
+      "y": -1530,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 88,
+      "h": 17,
+      "x": 73,
+      "y": 861,
+      "vis": true
+    },
+    "help": {
+      "w": 718,
+      "h": 264,
+      "x": 25,
+      "y": 450,
+      "vis": true,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 129,
+      "h": 36,
+      "x": 38,
+      "y": 667,
+      "vis": true
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 768,
+    "vw": 768,
+    "board": {
+      "t": -1428,
+      "b": -878,
+      "r": 659
+    },
+    "helpCopied": {
+      "path": "/",
+      "modalOpen": false,
+      "top": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "gh": {
+        "w": 44,
+        "h": 44,
+        "x": 712,
+        "y": -1530,
+        "vis": true
+      },
+      "footer": {
+        "text": "已复制 ✓",
+        "w": 46,
+        "h": 17,
+        "x": 73,
+        "y": 861,
+        "vis": true
+      },
+      "help": {
+        "w": 718,
+        "h": 264,
+        "x": 25,
+        "y": 450,
+        "vis": true,
+        "taLen": 1855,
+        "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+      },
+      "helpBtn": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 82,
+        "h": 36,
+        "x": 38,
+        "y": 667,
+        "vis": true
+      },
+      "tabs": [
+        "tools",
+        "digit",
+        "candidate",
+        "color",
+        "highlight*",
+        "link",
+        "candcolor",
+        "two",
+        "als"
+      ],
+      "mode": "highlight",
+      "opts": [
+        "highlight:1",
+        "highlight:2",
+        "highlight:3",
+        "highlight:4",
+        "highlight:5",
+        "highlight:6",
+        "highlight:7",
+        "highlight:8",
+        "highlight:9",
+        "highlight:xy",
+        "highlight:clear:dis"
+      ],
+      "optLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "XY",
+        "清除"
+      ],
+      "fams": [],
+      "groups": [],
+      "tools": [],
+      "panel": false,
+      "resultCard": false,
+      "selectedText": "未选格",
+      "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+      "result": null,
+      "blocks": [
+        "开始"
+      ],
+      "values": 24,
+      "cands": 0,
+      "pat": 0,
+      "copied": [
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+      ],
+      "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+      "scrollW": 768,
+      "vw": 768,
+      "board": {
+        "t": -1428,
+        "b": -878,
+        "r": 659
+      }
+    },
+    "footerCopied": {
+      "path": "/",
+      "modalOpen": false,
+      "top": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "gh": {
+        "w": 44,
+        "h": 44,
+        "x": 712,
+        "y": -1530,
+        "vis": true
+      },
+      "footer": {
+        "text": "已复制 ✓",
+        "w": 46,
+        "h": 17,
+        "x": 73,
+        "y": 861,
+        "vis": true
+      },
+      "help": {
+        "w": 718,
+        "h": 264,
+        "x": 25,
+        "y": 450,
+        "vis": true,
+        "taLen": 1855,
+        "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+      },
+      "helpBtn": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 82,
+        "h": 36,
+        "x": 38,
+        "y": 667,
+        "vis": true
+      },
+      "tabs": [
+        "tools",
+        "digit",
+        "candidate",
+        "color",
+        "highlight*",
+        "link",
+        "candcolor",
+        "two",
+        "als"
+      ],
+      "mode": "highlight",
+      "opts": [
+        "highlight:1",
+        "highlight:2",
+        "highlight:3",
+        "highlight:4",
+        "highlight:5",
+        "highlight:6",
+        "highlight:7",
+        "highlight:8",
+        "highlight:9",
+        "highlight:xy",
+        "highlight:clear:dis"
+      ],
+      "optLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "XY",
+        "清除"
+      ],
+      "fams": [],
+      "groups": [],
+      "tools": [],
+      "panel": false,
+      "resultCard": false,
+      "selectedText": "未选格",
+      "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+      "result": null,
+      "blocks": [
+        "开始"
+      ],
+      "values": 24,
+      "cands": 0,
+      "pat": 0,
+      "copied": [
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+      ],
+      "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+      "scrollW": 768,
+      "vw": 768,
+      "board": {
+        "t": -1428,
+        "b": -878,
+        "r": 659
+      }
+    }
+  },
+  "w390": {
+    "path": "/",
+    "modalOpen": false,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "gh": {
+      "w": 44,
+      "h": 44,
+      "x": 334,
+      "y": 60,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 88,
+      "h": 17,
+      "x": 73,
+      "y": 1117,
+      "vis": true
+    },
+    "help": {
+      "w": 340,
+      "h": 384,
+      "x": 25,
+      "y": 2578,
+      "vis": true,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 129,
+      "h": 36,
+      "x": 38,
+      "y": 2856,
+      "vis": true
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "",
+    "scrollW": 390,
+    "vw": 390,
+    "board": {
+      "t": 162,
+      "b": 528,
+      "r": 378
+    },
+    "footerCopied": {
+      "path": "/",
+      "modalOpen": false,
+      "top": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "gh": {
+        "w": 44,
+        "h": 44,
+        "x": 334,
+        "y": -252,
+        "vis": true
+      },
+      "footer": {
+        "text": "已复制 ✓",
+        "w": 46,
+        "h": 17,
+        "x": 73,
+        "y": 805,
+        "vis": true
+      },
+      "help": {
+        "w": 340,
+        "h": 356,
+        "x": 25,
+        "y": 2266,
+        "vis": true,
+        "taLen": 1855,
+        "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+      },
+      "helpBtn": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 82,
+        "h": 36,
+        "x": 38,
+        "y": 2559,
+        "vis": true
+      },
+      "tabs": [
+        "tools",
+        "digit",
+        "candidate",
+        "color",
+        "highlight*",
+        "link",
+        "candcolor",
+        "two",
+        "als"
+      ],
+      "mode": "highlight",
+      "opts": [
+        "highlight:1",
+        "highlight:2",
+        "highlight:3",
+        "highlight:4",
+        "highlight:5",
+        "highlight:6",
+        "highlight:7",
+        "highlight:8",
+        "highlight:9",
+        "highlight:xy",
+        "highlight:clear:dis"
+      ],
+      "optLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "XY",
+        "清除"
+      ],
+      "fams": [],
+      "groups": [],
+      "tools": [],
+      "panel": false,
+      "resultCard": false,
+      "selectedText": "未选格",
+      "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+      "result": null,
+      "blocks": [
+        "开始"
+      ],
+      "values": 24,
+      "cands": 0,
+      "pat": 0,
+      "copied": [
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+      ],
+      "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+      "scrollW": 390,
+      "vw": 390,
+      "board": {
+        "t": -150,
+        "b": 216,
+        "r": 378
+      }
+    },
+    "helpCopied": {
+      "path": "/",
+      "modalOpen": false,
+      "top": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 0,
+        "h": 0,
+        "x": 0,
+        "y": 0,
+        "vis": false
+      },
+      "gh": {
+        "w": 44,
+        "h": 44,
+        "x": 334,
+        "y": -2255,
+        "vis": true
+      },
+      "footer": {
+        "text": "已复制 ✓",
+        "w": 46,
+        "h": 17,
+        "x": 73,
+        "y": 806,
+        "vis": true
+      },
+      "help": {
+        "w": 340,
+        "h": 356,
+        "x": 25,
+        "y": 263,
+        "vis": true,
+        "taLen": 1855,
+        "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+      },
+      "helpBtn": {
+        "text": "已复制 ✓",
+        "copied": "true",
+        "w": 82,
+        "h": 36,
+        "x": 38,
+        "y": 556,
+        "vis": true
+      },
+      "tabs": [
+        "tools",
+        "digit",
+        "candidate",
+        "color",
+        "highlight*",
+        "link",
+        "candcolor",
+        "two",
+        "als"
+      ],
+      "mode": "highlight",
+      "opts": [
+        "highlight:1",
+        "highlight:2",
+        "highlight:3",
+        "highlight:4",
+        "highlight:5",
+        "highlight:6",
+        "highlight:7",
+        "highlight:8",
+        "highlight:9",
+        "highlight:xy",
+        "highlight:clear:dis"
+      ],
+      "optLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "XY",
+        "清除"
+      ],
+      "fams": [],
+      "groups": [],
+      "tools": [],
+      "panel": false,
+      "resultCard": false,
+      "selectedText": "未选格",
+      "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+      "result": null,
+      "blocks": [
+        "开始"
+      ],
+      "values": 24,
+      "cands": 0,
+      "pat": 0,
+      "copied": [
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。",
+        "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 GitHub Pages（或先在本机跑起来），让我能在自己的页面上玩数独。不要修改原仓库，也不要提交任何密钥。\n\n项目：https://github.com/penglingwei/sudoku-board-dsh（公开仓库；纯静态页，构建只需要 Node 22+，没有后端/数据库/环境变量）\n目标页面：https://<我的GitHub用户名>.github.io/sudoku-board-dsh/ （仓库改名后，地址里的仓库名跟着变）\n\n先运行 `gh auth status` 确认已登录；没登录就停下来告诉我先执行 `gh auth login`。然后按顺序做（能自动就自动）：\n1. 记下我的用户名：OWNER=$(gh api user --jq .login)\n2. Fork 到我的账号并克隆到本地（默认分支 main）：gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only\n3. 在我 fork 的 sudoku-board-dsh 仓库里启用 Actions 并允许工作流写权限（部署脚本要用 GITHUB_TOKEN 推 gh-pages 分支）：\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions -F enabled=true\n   gh api -X PUT repos/$OWNER/sudoku-board-dsh/actions/permissions/workflow -F default_workflow_permissions=write\n4. 手动触发部署工作流并等它成功（它会把 web/dist 发布到 gh-pages 分支）：\n   gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main\n   gh run list --repo $OWNER/sudoku-board-dsh --workflow deploy-web.yml --limit 1\n   如果提示工作流被禁用，先运行 `gh workflow enable deploy-web.yml --repo $OWNER/sudoku-board-dsh` 再重试；也可以用 `gh run watch` 等它跑完。\n5. 启用 GitHub Pages，源选 gh-pages 分支的 / 目录：\n   gh api -X POST repos/$OWNER/sudoku-board-dsh/pages -f 'source[branch]=gh-pages' -f 'source[path]=/'\n   若提示 Pages 已存在，改用 `gh api -X PATCH` 带同样的字段。\n6. 等 Pages 构建完成（`gh api repos/$OWNER/sudoku-board-dsh/pages --jq .status` 变成 built），打开并验证 https://$OWNER.github.io/sudoku-board-dsh/ 和 https://$OWNER.github.io/sudoku-board-dsh/v2/ 都能进、能下数独，然后把最终地址发给我。\n\n如果我只想先在本地玩（不部署 GitHub Pages）：\n   git clone https://github.com/penglingwei/sudoku-board-dsh.git && cd sudoku-board-dsh/web\n   npm ci && npm run build\n   python3 -m http.server -d dist 8080\n   然后打开 http://localhost:8080/ （/v2/ 也有）并告诉我本地地址。\n\n注意：只在「我自己的 fork」里操作，不要直接改原仓库；遇到登录/权限/Pages 套餐限制（比如私有仓库不能开 Pages，或账号没开 Pages）就停下来告诉我需要做什么；完成后把「我的 GitHub Pages 地址（或本地地址）」和「还差哪一步」讲清楚。"
+      ],
+      "status": "已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。",
+      "scrollW": 390,
+      "vw": 390,
+      "board": {
+        "t": -2153,
+        "b": -1787,
+        "r": 378
+      }
+    }
+  },
+  "failed": {
+    "path": "/",
+    "modalOpen": true,
+    "top": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 126,
+      "h": 34,
+      "x": 1088,
+      "y": 13,
+      "vis": true
+    },
+    "gh": {
+      "w": 38,
+      "h": 38,
+      "x": 1222,
+      "y": 11,
+      "vis": true
+    },
+    "footer": {
+      "text": "复制部署 Prompt",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0,
+      "vis": false
+    },
+    "help": {
+      "w": 560,
+      "h": 285,
+      "x": 358,
+      "y": 397,
+      "vis": true,
+      "taLen": 1855,
+      "taHead": "你是一个 AI 编程 Agent。请帮我把开源项目「数独看板」部署到我自己的 G"
+    },
+    "helpBtn": {
+      "text": "复制部署 Prompt",
+      "copied": "false",
+      "w": 129,
+      "h": 36,
+      "x": 371,
+      "y": 634,
+      "vis": true
+    },
+    "tabs": [
+      "tools",
+      "digit",
+      "candidate",
+      "color",
+      "highlight*",
+      "link",
+      "candcolor",
+      "two",
+      "als"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "groups": [],
+    "tools": [],
+    "panel": false,
+    "resultCard": false,
+    "selectedText": "未选格",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "values": 24,
+    "cands": 0,
+    "pat": 0,
+    "copied": [],
+    "status": "复制失败：已打开「说明」——请手动全选复制上面的部署 Prompt（或长按文字框选择）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "board": {
+      "t": 104,
+      "b": 890,
+      "r": 849
+    }
+  }
+}

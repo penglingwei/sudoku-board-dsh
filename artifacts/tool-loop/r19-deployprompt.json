@@ -1,0 +1,19 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loops": [
+    {
+      "name": "deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出",
+      "ok": true,
+      "ms": 19935,
+      "checks": 15,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 15,
+  "failedChecks": 0,
+  "ok": true,
+  "finishedAt": "2026-12-28T11:42:44.087Z"
+}

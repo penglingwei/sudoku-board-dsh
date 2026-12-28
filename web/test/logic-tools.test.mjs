@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
 import { TECHNIQUES } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
 import {
-  LOGIC_TOOL_GROUPS, allLogicTools, getLogicTool, logicToolTechniqueIds, logicToolHeadline, TECH_SHORT, runLogicTool,
+  LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, allLogicTools, getLogicTool, getLogicFamily, isLogicFamily, logicToolTechniqueIds, logicToolHeadline, TECH_SHORT, runLogicTool,
 } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 
 const ALL_CELLS = []
@@ -402,4 +402,104 @@ for (const name of ['X链', '摩天楼', '双线风筝', '起重机', '显性数
   assert.ok(Object.values(TECH_SHORT).includes(name), 'TECH_SHORT has ' + name)
 }
 
-console.log('web logic-tools: 9 groups / 18 aggregated tools / 32 techniques covered / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere OK')
+// ===== 续十九（2026-12-28 晚 19:06–19:10）: 主面板只有 4 个家族键（数对/数链/翼/鱼）+ ALS（手动） =====
+// 数对 = 数对/三数对/四数对；数链 = 同数链 + 异数链；翼 = XY/XYZ/W；鱼 = X翼/三剑鱼/水母 + 带鳍（退化）鱼。
+assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.id), ['subsets', 'chains', 'wings', 'fish'])
+assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.label), ['数对', '数链', '翼', '鱼'])
+for (const f of LOGIC_FAMILY_TOOLS) {
+  assert.ok(f.hint && f.hint.length > 8, f.id + ' has a hint')
+  assert.ok(getLogicFamily(f.id), 'getLogicFamily ' + f.id)
+  assert.equal(isLogicFamily(f.id), true)
+  assert.equal(isLogicFamily(f.members[0]), false, 'granular ids are not families: ' + f.members[0])
+}
+assert.equal(getLogicFamily('nope'), undefined)
+// family member coverage: every detector in a family is reachable through the granular tools too
+for (const f of LOGIC_FAMILY_TOOLS) {
+  for (const mid of f.members) assert.ok(getLogicTool(mid), f.id + ' member ' + mid)
+}
+
+// 数对家族：Nx25 整盘 = 显性/隐性数对 + 显性三数组 + 显性/隐性四数组（一次点完，union 去重）
+{
+  const r = runLogicTool(fullState('Nx25'), 'subsets', { includeInert: false })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.family, true)
+  assert.equal(r.aggregate, true)
+  assert.equal(r.toolLabel, '数对')
+  assert.equal(r.members.length, 3)
+  for (const name of ['显性数对', '隐性数对', '显性三数组', '显性四数组']) assert.ok(r.matchedNames.includes(name), 'subsets Nx25 missing ' + name + ': ' + r.matchedNames.join(','))
+  assert.ok(r.eliminations.length >= 30, 'subsets union eliminations: ' + r.eliminations.length)
+  assert.ok(r.eliminations.some((e) => e.cell === 'r1c6' && e.digit === 5), 'pair elimination kept')
+  assert.ok(r.patternCells.length >= 10, 'pattern cells union')
+  assert.equal(logicToolHeadline(r), '数对 → ' + r.matchedNames.join('、'))
+}
+
+// 数链家族 = 同数链 + 异数链：Nx25 整盘两类都命中（X链/摩天楼 + XY链），elim 同时包含两类
+{
+  const r = runLogicTool(fullState('Nx25'), 'chains', { includeInert: false })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.family, true)
+  assert.equal(r.toolLabel, '数链')
+  assert.ok(r.matchedNames.includes('X链') && r.matchedNames.includes('摩天楼'), 'single-digit chain names: ' + r.matchedNames.join(','))
+  assert.ok(r.matchedNames.includes('XY链'), 'xy-chain name: ' + r.matchedNames.join(','))
+  const keys = keysOf(r.eliminations)
+  for (const k of ['r1c3:9', 'r4c1:9', 'r1c6:5', 'r7c6:6']) assert.ok(keys.includes(k), 'chains elim ' + k + ' missing')
+}
+
+// 数链「只点起点 + 终点」：选同数链两端（Nx25: r3c1 + r6c3）→ 只命中同数链（X链/摩天楼），不误带 XY链
+{
+  const r = runLogicTool(fullState('Nx25'), 'chains', { selection: ['r3c1', 'r6c3'], includeInert: true })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.selection.join(','), 'r3c1,r6c3')
+  assert.ok(r.matchedNames.includes('X链'), 'endpoint selection hits X链: ' + r.matchedNames.join(','))
+  assert.ok(!r.matchedNames.includes('XY链'), 'endpoint selection should not pick the unrelated XY链: ' + r.matchedNames.join(','))
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
+  assert.ok(r.patternCells.includes('r3c1') && r.patternCells.includes('r6c3'), 'both endpoints covered by the chain')
+}
+// 数链「只点起点 + 终点」：异数链两端（Nx34: r2c1 + r3c4）→ 只命中 XY链
+{
+  const r = runLogicTool(fullState('Nx34'), 'chains', { selection: ['r2c1', 'r3c4'], includeInert: true })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['XY链'])
+  const keys = keysOf(r.eliminations)
+  for (const k of ['r2c7:1', 'r2c9:1', 'r2c2:9', 'r3c2:8', 'r3c3:8']) assert.ok(keys.includes(k), 'xy-chain elim ' + k + ' missing: ' + keys.join(','))
+}
+// 数链：选一个无关格 → 未在所选（不整盘乱应用）
+{
+  const r = runLogicTool(fullState('Nx25'), 'chains', { selection: ['r9c9'], includeInert: true })
+  assert.equal(r.status, 'elsewhere')
+  assert.equal(r.matched, false)
+  assert.ok(r.foundElsewhere.length >= 1)
+}
+
+// 翼家族：Nx34 整盘 = XY-Wing；选枢轴+翼端点（r2c5 + r3c4）也能命中
+{
+  const whole = runLogicTool(fullState('Nx34'), 'wings', { includeInert: false })
+  assert.equal(whole.status, 'hit')
+  assert.equal(whole.toolLabel, '翼')
+  assert.ok(whole.matchedNames.includes('XY-Wing'), 'wings Nx34: ' + whole.matchedNames.join(','))
+  const picked = runLogicTool(fullState('Nx34'), 'wings', { selection: ['r2c5', 'r3c4'], includeInert: true })
+  assert.equal(picked.status, 'hit')
+  assert.deepEqual(picked.matchedNames, ['XY-Wing'])
+  assert.ok(picked.eliminations.length >= 2)
+}
+
+// 鱼家族：带不带鱼鳍都算鱼 —— Nx25 整盘只命中带鳍鱼（finned X翼/三剑鱼/水母），Nx36 整盘同时含普通鱼与带鳍鱼
+{
+  const n25 = runLogicTool(fullState('Nx25'), 'fish', { includeInert: false })
+  assert.equal(n25.status, 'hit')
+  assert.equal(n25.toolLabel, '鱼')
+  assert.ok(n25.matchedNames.some((n) => /^带鳍/.test(n)), 'Nx25 fish uses finned: ' + n25.matchedNames.join(','))
+  assert.ok(n25.eliminations.length >= 3)
+  const n36 = runLogicTool(fullState('Nx36'), 'fish', { includeInert: false })
+  assert.equal(n36.status, 'hit')
+  for (const name of ['X翼（二阶鱼）', '三剑鱼', '水母（四阶鱼）', '带鳍 X翼']) assert.ok(n36.matchedNames.includes(name), 'Nx36 fish missing ' + name + ': ' + n36.matchedNames.join(','))
+  // selected 7 swordfish cells → fish family picks 三剑鱼 only (max coverage wins)
+  const sel = ['r1c1', 'r1c2', 'r1c5', 'r2c2', 'r2c5', 'r9c1', 'r9c2']
+  const picked = runLogicTool(fullState('Nx36'), 'fish', { selection: sel, includeInert: true })
+  assert.equal(picked.status, 'hit')
+  assert.deepEqual(picked.matchedNames, ['三剑鱼'])
+  assert.deepEqual(sortedKeys(picked.eliminations), ['r9c4:4'])
+  assert.ok(picked.patternCells.length >= 7)
+}
+
+console.log('web logic-tools: 9 groups / 18 aggregated tools / 32 techniques covered / 4 family keys (数对·数链·翼·鱼) / endpoint-only chains / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere OK')

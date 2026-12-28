@@ -5280,6 +5280,10 @@ window.__ModuleLoader__.load({
       const toolSelCount = Number(props.toolSelCount) || 0
       const toolSelList = Array.isArray(props.toolSel) ? props.toolSel : []
       const onToolClear = typeof props.onToolClear === 'function' ? props.onToolClear : () => {}
+      // 续十九: 工具页签的 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS）排在数字键位置；家族聚合来自 lib.
+      const toolFamilies = Array.isArray(props.toolFamilies) ? props.toolFamilies : []
+      const onToolRun = typeof props.onToolRun === 'function' ? props.onToolRun : () => {}
+      const onToolAls = typeof props.onToolAls === 'function' ? props.onToolAls : () => {}
       const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
@@ -5446,9 +5450,25 @@ window.__ModuleLoader__.load({
       let options = null
       let note = ''
       if (mode === 'tools') {
-        // 续十八 (v2 /v2/): 工具页签 — candidate multi-select (board hits) + logic tools panel.
-        options = [clearButton('清空所选', 'tool:clear', toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）')]
-        note = '逻辑工具：点盘面候选数字多选（不选 = 整盘查找）→ 点工具；每次应用记入时间轴，可撤销；Escape 清空所选'
+        // 续十九 (19:06–19:11 user): 工具键就放在数字键的位置 —— 数对 / 数链 / 翼 / 鱼 / ALS (+清空所选)，
+        // 3 列 × 2 行同款网格；点一下跑该家族全部检测器（自动判断具体技巧），不再有 9 组 18 按钮面板。
+        const toolIcon = (kind) => {
+          const svgProps = { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': 'true', focusable: 'false', className: 'sb-tool-ico', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
+          if (kind === 'subsets') return h('svg', svgProps, h('circle', { key: 'a', cx: 4.2, cy: 8, r: 2 }), h('circle', { key: 'b', cx: 11.8, cy: 8, r: 2 }), h('path', { key: 'l', d: 'M6.2 8h3.6' }))
+          if (kind === 'chains') return h('svg', svgProps, h('path', { key: 'p1', d: 'M6.2 9.8l3.6-3.6' }), h('path', { key: 'p2', d: 'M7.3 5.4l1-1a2.2 2.2 0 0 1 3.2 3.2l-1 1' }), h('path', { key: 'p3', d: 'M8.7 10.6l-1 1a2.2 2.2 0 0 1-3.2-3.2l1-1' }))
+          if (kind === 'wings') return h('svg', svgProps, h('path', { key: 'p1', d: 'M2.5 11.6c3.2-.6 6.2-2.7 9.4-7.2' }), h('path', { key: 'p2', d: 'M6.2 11.2c2-.5 3.7-1.7 5.2-3.6' }), h('path', { key: 'p3', d: 'M9.6 11.1c1-.4 1.8-1 2.5-1.7' }))
+          if (kind === 'fish') return h('svg', svgProps, h('path', { key: 'body', d: 'M2.5 8c1.7-2.6 5.5-2.9 7.9-.8L13.6 5v6l-3.2-2.2C8 10.9 4.2 10.6 2.5 8z' }), h('circle', { key: 'eye', cx: 5.3, cy: 7.4, r: 0.75, fill: 'currentColor', stroke: 'none' }))
+          if (kind === 'als') return h('svg', svgProps, h('path', { key: 'tri', d: 'M4 10.6L8 5l4 5.6' }), h('circle', { key: 'a', cx: 4, cy: 10.8, r: 1.6 }), h('circle', { key: 'b', cx: 8, cy: 5, r: 1.6 }), h('circle', { key: 'c', cx: 12, cy: 10.8, r: 1.6 }))
+          return h('svg', svgProps, h('path', { key: 'x', d: 'M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' }))
+        }
+        const toolOpt = (label, kind, key, onClick, title, family) => option(
+          h('span', { className: 'sb-tool-opt' }, toolIcon(kind), h('span', { key: 'l' }, label)),
+          key, false, false, onClick, title, family ? { 'data-sb-logic-family': family } : undefined
+        )
+        options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
+        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：切到 ALS 页签，指定 A/B/C 三组即可自动补全 X/Y/Z/目标；已有 ALS 标注可查看/清除（也算一个逻辑工具）', 'als'))
+        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）'))
+        note = '点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
@@ -5763,7 +5783,7 @@ window.__ModuleLoader__.load({
       const hint = '快捷键 Q/W/E/R/A/S/D/F 切工具' + (classic ? '' : ' · T 边界') + ' · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
-        const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
+        const optionCols = options ? (mode === 'tools' ? 3 : (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5)) : 0
         const optionRow = h('div', {
           key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols), 'data-sb-options-mode': mode,
           style: large
@@ -5794,67 +5814,59 @@ window.__ModuleLoader__.load({
       return h('div', Object.assign({}, toolbarProps, { style: toolbarBox }), optionsRow, tabsRow, (note !== '' || (highlightCue && options)) && options ? h('div', { key: 'note', 'data-sb-toolbar-note': '', style: { marginTop: '5px', fontSize: '11px', color: TEXT_SECONDARY, lineHeight: 1.4 } }, noteRowText) : null)
     }
 
-    /* ===== src/76-logic-tools.js — 逻辑工具面板（v2 网页专用）：9 组 18 个聚合工具 + 结果说明 ===== */
-    // 2026-12-28 晚（续十八）用户：「测试页应该和正式页基本一样，然后多了数对之类的工具，路径应该是
-    // 版本号」。v2 网页（/v2/）复用正式页 App/BoardCard，只额外传入 logicTools = { groups, runTool }；
-    // 工具页签（快捷键 G）里点盘面候选数字多选（不选 = 整盘查找），点面板工具即由 lib/logic-tools.mjs
-    // 的 runLogicTool 判定；命中即在同一条统一历史节点里补全缺失候选 + 删候选/填数，并显示命中说明。
+    /* ===== src/76-logic-tools.js — 逻辑工具（续十八→续十九）：工具键定义 + 结果卡片 ===== */
+    // 2026-12-28 晚（续十八→续十九）用户：
+    //   「工具现在下面分了很多栏，是因为工具太多了…就数链、ALS、数对这仨吧…『鱼』这个工具，不管带不带
+    //     鱼鳍，都包含在这个按键里」（19:06–19:09）
+    //   「都不用『更多』，你就是这几个键。之前其他工具是放数字啊、颜色啊，咱们就放这几个子工具」（19:10）
+    //   「怎么爽怎么来…手工标注那些都是无聊的东西」（19:11）
+    // ⇒ 网页的工具页签只剩 5 个主键：数对 / 数链 / 翼 / 鱼 / ALS（+ 清空所选），排在原来数字键的 3 列
+    //   网格里（75-render-ui.js 的 options 区）；不再有下面的 9 组 18 按钮面板、也没有「更多」。
+    //   点一下 = 跑该家族的全部检测器（lib/logic-tools.mjs 的 LOGIC_FAMILY_TOOLS：数对/数链/翼/鱼，
+    //   自动判断命中哪一种并一起应用）；ALS = 切到 ALS 页签（构建器 / 查看清除）。
+    //   运行后只在工具条下方显示一张结果卡片（LogicResultView：命中/未命中 + 具体技巧 + 说明 + 可撤销）。
     const LOGIC_TOOL_DEF = ['tools', '工具', 'G']
 
-    /** Compact panel under the toolbar (webRight) — 9 group rows × 18 tool buttons + last result. */
-    function LogicToolsPanel(props) {
-      const groups = Array.isArray(props.groups) ? props.groups : []
-      const selCount = Number(props.selectedCount) || 0
-      const result = props.result && typeof props.result === 'object' ? props.result : null
-      const busy = Boolean(props.busy)
-      const onRun = typeof props.onRun === 'function' ? props.onRun : () => {}
-      const muted = 'var(--sb-muted)'
-      const btnBase = {
-        appearance: 'none', WebkitAppearance: 'none', border: '1px solid var(--sb-control-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)',
-        borderRadius: '8px', padding: '4px 5px', fontSize: '11px', fontWeight: 650, lineHeight: 1.2, cursor: 'pointer', fontFamily: 'inherit',
-        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: '1 1 0', minWidth: 0, textAlign: 'center',
-      }
-      const status = result ? String(result.status || '') : ''
-      const resultStyle = status === 'hit'
-        ? { background: 'var(--sb-chip-bg)', border: '1px solid var(--sb-chip-border)', color: 'var(--sb-control-text)' }
-        : status === 'miss' || status === 'elsewhere' || status === 'error'
-          ? { background: 'rgba(178,58,48,.08)', border: '1px solid rgba(178,58,48,.28)', color: 'var(--sb-feedback-err)' }
-          : { background: 'var(--sb-toolbar-bg)', border: '1px solid var(--sb-toolbar-border)', color: 'var(--sb-control-text)' }
-      const whys = result && Array.isArray(result.whys) ? result.whys : []
+    /** Compact result card under the toolbar — only rendered after a tool run. */
+    function LogicResultView(props) {
+      const result = props && props.result && typeof props.result === 'object' ? props.result : null
+      if (!result) return null
+      const status = String(result.status || '')
+      const hit = status === 'hit'
+      const bad = status === 'miss' || status === 'elsewhere' || status === 'error'
+      const whys = Array.isArray(result.whys) ? result.whys : []
+      const names = Array.isArray(result.matchedNames) ? result.matchedNames : []
+      const accent = hit ? '#177a4c' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
+      const tint = hit ? 'rgba(23,122,76,.07)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
+      const border = hit ? 'rgba(23,122,76,.30)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
+      const pill = hit ? '命中' : status === 'inert' ? '成立' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
       return h('div', {
-        key: 'logic-tools', className: 'sb-logic-panel', 'data-sb-logic-tools': '', 'data-sb-logic-sel-count': String(selCount),
-        style: { marginTop: '8px', padding: '10px 10px 9px', borderRadius: '14px', border: '1px solid var(--sb-toolbar-border)', background: 'var(--sb-control-bg)', color: 'var(--sb-control-text)', display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px', lineHeight: 1.35, flex: '0 0 auto', minWidth: 0 },
-      },
-        h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' } },
-          h('span', { key: 't', style: { fontWeight: 800, fontSize: '12px', letterSpacing: '.02em' } }, '逻辑工具'),
-          h('span', {
-            key: 's', 'data-sb-tool-sel-count': '',
-            style: { fontSize: '10px', fontWeight: 700, padding: '1px 7px', borderRadius: '999px', whiteSpace: 'nowrap', color: selCount ? 'var(--sb-chip-text)' : muted, background: selCount ? 'var(--sb-chip-bg)' : 'transparent', border: '1px solid ' + (selCount ? 'var(--sb-chip-border)' : 'transparent') },
-          }, selCount ? '已选 ' + String(selCount) + ' 个候选' : '整盘查找（未选候选）')
-        ),
-        h('div', { key: 'hint', style: { fontSize: '10px', color: muted, lineHeight: 1.45 } }, '先在盘面点候选数字多选（不选 = 整盘查找）→ 点工具即应用；每次应用记入时间轴，可撤销。'),
-        h('div', { key: 'groups', style: { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' } },
-          groups.map((group) => h('div', { key: 'g:' + group.id, 'data-sb-logic-group': group.id, style: { display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 } },
-            h('span', { key: 'gl', title: group.hint || group.label, style: { flex: '0 0 38px', fontSize: '10px', fontWeight: 750, color: muted, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, group.label),
-            h('div', { key: 'gt', style: { flex: '1 1 auto', display: 'flex', flexWrap: 'wrap', gap: '4px', minWidth: 0 } },
-              (group.tools || []).map((tool) => h('button', {
-                key: 't:' + tool.id, type: 'button', className: 'sb-logic-tool', 'data-sb-logic-tool': tool.id, 'data-sb-logic-tool-group': group.id, 'data-sb-logic-tool-label': tool.label,
-                title: tool.hint || tool.label, 'aria-label': (tool.hint || tool.label), disabled: busy, onClick: () => onRun(tool.id), style: btnBase,
-              }, String(tool.label || '').replace(/（[^）]*）/g, '')))
-            )
-          ))
-        ),
-        result ? h('div', {
-          key: 'result', className: 'sb-logic-result', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
-          'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': (result.matchedNames || []).join('、'),
-          'data-sb-tool-elim': (result.eliminations || []).map((e) => e.cell + ':' + e.digit).join(' '), 'data-sb-tool-place': (result.placements || []).map((p) => p.cell + '=' + p.digit).join(' '),
-          'data-sb-tool-pattern': (result.patternCells || []).join(' '),
-          style: Object.assign({ marginTop: '2px', padding: '6px 8px', borderRadius: '9px', fontSize: '10.5px', lineHeight: 1.5, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }, resultStyle),
+        key: 'logic-result', className: 'sb-logic-result-card', 'data-sb-logic-result': '', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
+        'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': names.join('、'),
+        'data-sb-tool-elim': (result.eliminations || []).map((e) => e.cell + ':' + e.digit).join(' '),
+        'data-sb-tool-place': (result.placements || []).map((p) => p.cell + '=' + p.digit).join(' '),
+        'data-sb-tool-pattern': (result.patternCells || []).join(' '),
+        role: 'status', 'aria-live': 'polite',
+        style: {
+          marginTop: '8px', padding: '9px 10px 8px', borderRadius: '14px', border: '1px solid ' + border, borderLeft: '3px solid ' + accent,
+          background: tint, color: 'var(--sb-control-text)', display: 'flex', flexDirection: 'column', gap: '4px',
+          boxShadow: '0 6px 16px -12px rgba(15,23,42,.5)',
         },
-          h('div', { key: 'tx', style: { fontWeight: status === 'hit' ? 750 : 650 } }, result.text || ''),
-          whys.length ? h('div', { key: 'whys', style: { marginTop: '3px', color: muted, fontSize: '10px', lineHeight: 1.45 } },
-            whys.map((w, i) => h('div', { key: 'w:' + i }, '· ' + w.name + '：' + w.explanation))) : null
-        ) : null
+      },
+        h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+          h('span', {
+            key: 'pill', 'data-sb-tool-status-pill': '',
+            style: { fontSize: '9.5px', fontWeight: 800, letterSpacing: '.05em', padding: '1px 6px', borderRadius: '999px', color: '#fff', background: accent, flex: '0 0 auto' },
+          }, pill),
+          h('span', { key: 'label', style: { fontSize: '11.5px', fontWeight: 800, letterSpacing: '.02em' } }, String(result.label || '')),
+          names.length && names.join('、') !== result.label
+            ? h('span', { key: 'names', 'data-sb-tool-names': '', style: { fontSize: '10.5px', fontWeight: 700, color: accent } }, names.join('、'))
+            : null,
+          hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '已记入时间轴 · 可撤销') : null,
+        ),
+        h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
+        whys.length ? h('div', { key: 'whys', style: { marginTop: '1px', color: 'var(--sb-muted)', fontSize: '10px', lineHeight: 1.5 } },
+          whys.map((w, i) => h('div', { key: 'w:' + i, 'data-sb-tool-why': '' }, '· ' + w.name + '：' + w.explanation))) : null
       )
     }
 
@@ -6641,6 +6653,10 @@ window.__ModuleLoader__.load({
       // classic-only. Only the standalone /v2/ shell passes it; DSH cards/sidebar never do.
       const logicTools = props && props.logicTools && typeof props.logicTools.runTool === 'function' && Array.isArray(props.logicTools.groups) ? props.logicTools : null
       const logicToolsActive = Boolean(logicTools) && base.variant === 'classic'
+      // 续十九 (2026-12-28 19:02 user: 「V1测试页里头的那个技能工具在哪啊？我看到的最后一个还是ALS嘞」):
+      // the tools tab + panel now live on the formal page too; only /v2/ opens with tools as the default
+      // tab (defaultTools:true), the formal page keeps its default 高亮 tab.
+      const logicToolsDefault = Boolean(logicTools) && logicTools.defaultTools === true
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -6844,7 +6860,7 @@ window.__ModuleLoader__.load({
           saveLinksHidden(false)
         }
       }, [linkCountForHide])
-      const [mode, setMode] = React.useState(() => (logicToolsActive ? 'tools' : DEFAULT_TOOL))
+      const [mode, setMode] = React.useState(() => (logicToolsActive && logicToolsDefault ? 'tools' : DEFAULT_TOOL))
       // 续十八 (v2 逻辑工具): candidate multi-select (cell:digit keys, transient view state) +
       // last tool result/pattern marks. Never persisted, never in stateId/history snapshots.
       const [toolSel, setToolSel] = React.useState([])
@@ -8466,6 +8482,8 @@ window.__ModuleLoader__.load({
           const hit = (g.tools || []).find((t) => t.id === toolId)
           if (hit) { tool = hit; break }
         }
+        // 续十九: 主面板 5 键里 数对/数链/翼/鱼 是家族聚合（subsets/chains/wings/fish），不再是单个细项。
+        if (!tool) { const fam = (logicTools.families || []).find((f) => f.id === toolId); if (fam) tool = fam }
         const label = tool ? tool.label : String(toolId || '')
         const selKeys = toolSelRef.current.slice()
         const selCells = []
@@ -8540,7 +8558,8 @@ window.__ModuleLoader__.load({
             const parts = []
             if (elimTxt) parts.push('删 ' + elimTxt)
             if (placeTxt) parts.push('填 ' + placeTxt)
-            const nodeLabel = '逻辑工具：' + label + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
+            const nameTxt = matchedNames.length && matchedNames.join('、') !== label ? '（' + matchedNames.join('、') + '）' : ''
+            const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
             if (applied && next !== cur) commitHistory(next, nodeLabel)
             toolSelRef.current = []
             setToolSel([])
@@ -9165,6 +9184,7 @@ window.__ModuleLoader__.load({
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
         alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
         logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
+        toolFamilies: logicTools && Array.isArray(logicTools.families) ? logicTools.families : [],
         undoDisabled: !historyDerived.canUndo, sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }
       const tbActionsRef = React.useRef(null)
@@ -9175,7 +9195,7 @@ window.__ModuleLoader__.load({
         onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
         onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
         onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
-        onToolClear: handleToolClear, onToolRun: handleToolRun,
+        onToolClear: handleToolClear, onToolRun: handleToolRun, onToolAls: () => changeMode('als'),
       }
       const tbActions = React.useMemo(() => {
         const out = {}
@@ -9225,11 +9245,11 @@ window.__ModuleLoader__.load({
       // Web layout: the board stage shows ONLY the board (puzzle identity lives in the
       // page's app bar / picker), so the board is optically centred with symmetric padding.
       const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, board) : null
-      const logicToolsPanel = webPanel && logicToolsActive
-        ? h(LogicToolsPanel, { groups: logicTools.groups, selectedCount: toolSel.length, result: toolResult, busy: false, onRun: handleToolRun })
+      const logicResult = webPanel && logicToolsActive && toolResult
+        ? h(LogicResultView, { result: toolResult })
         : null
       const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
-        toolbar, logicToolsPanel, alsLegend, legend, notes, historyBar) : null
+        toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

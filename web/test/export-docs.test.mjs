@@ -330,4 +330,29 @@ assert.ok(STATE_ASK.includes('我可能漏看的技巧'))
   assert.equal(JSON.parse(st.stateJsonMin).format, 'sudoku-board/web-state@1')
 }
 
-console.log('PASS: export-docs.test — record doc / state export / candidates / annotations / custom / full snapshot')
+// 续十九（2026-12-28 晚 19:14 user）: logic-tool steps carry 工具 + 自动判定的技巧 + 删/填 in the history label;
+// the exported record lists them in a dedicated 逻辑工具记录 section so analysis never has to guess.
+{
+  const toolEntries = [
+    { label: '开始', kind: 'start' },
+    { label: '填 r4c1=2', kind: 'edit' },
+    { label: '逻辑工具：数链（X链、摩天楼） → 删 r1c3:9、r4c1:9', kind: 'edit' },
+    { label: '逻辑工具：数对（显性数对、隐性数对） → 删 r1c6:5（补全缺失候选 57 格）', kind: 'edit' },
+    { label: '撤销：逻辑工具：数对（显性数对、隐性数对） → 删 r1c6:5（补全缺失候选 57 格）', kind: 'undo', of: '逻辑工具：数对（显性数对、隐性数对） → 删 r1c6:5（补全缺失候选 57 格）' },
+    { label: '逻辑工具：鱼（三剑鱼） → 删 r9c4:4', kind: 'edit' },
+  ]
+  const toolHistory = { nodes: toolEntries.map((e) => e.label), current: 5 }
+  const r = buildRecordDoc({ ...baseInput, entries: toolEntries, current: 5, snapshot: { ...snap, history: toolHistory } })
+  assert.ok(r.markdown.includes('**逻辑工具记录**（每次点工具都自动记下「哪个键 + 判定了哪些技巧 + 删/填了什么」；分析删数时不用猜）'), 'logic-tool section header')
+  assert.ok(r.markdown.includes('- 步骤 2：工具 数链 · 技巧 X链、摩天楼 → 删 r1c3:9、r4c1:9'), 'chains line')
+  assert.ok(r.markdown.includes('- 步骤 3：工具 数对 · 技巧 显性数对、隐性数对 → 删 r1c6:5（补全缺失候选 57 格）'), 'subsets line')
+  assert.ok(r.markdown.includes('- 步骤 4：撤销：逻辑工具：数对（显性数对、隐性数对） → 删 r1c6:5（补全缺失候选 57 格）'), 'undo line')
+  assert.ok(r.markdown.includes('- 步骤 5：工具 鱼 · 技巧 三剑鱼 → 删 r9c4:4'), 'fish line')
+  const tl = JSON.parse(r.replayJson).timeline.entries
+  assert.equal(tl.length, 5)
+  assert.ok(tl.some((e) => /^逻辑工具：数链（X链、摩天楼）/.test(e.label)), 'replay JSON keeps the tool+technique label')
+  assert.deepEqual(JSON.parse(r.replayJson).history.nodes, toolHistory.nodes)
+  assert.ok(!recordOf().markdown.includes('**逻辑工具记录**'), 'no logic-tool steps → no section')
+}
+
+console.log('PASS: export-docs.test — record doc / state export / candidates / annotations / custom / full snapshot / 逻辑工具记录')

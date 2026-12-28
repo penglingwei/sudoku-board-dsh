@@ -161,6 +161,10 @@
       const toolSelCount = Number(props.toolSelCount) || 0
       const toolSelList = Array.isArray(props.toolSel) ? props.toolSel : []
       const onToolClear = typeof props.onToolClear === 'function' ? props.onToolClear : () => {}
+      // 续十九: 工具页签的 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS）排在数字键位置；家族聚合来自 lib.
+      const toolFamilies = Array.isArray(props.toolFamilies) ? props.toolFamilies : []
+      const onToolRun = typeof props.onToolRun === 'function' ? props.onToolRun : () => {}
+      const onToolAls = typeof props.onToolAls === 'function' ? props.onToolAls : () => {}
       const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
       const onHighlight = typeof props.onHighlight === 'function' ? props.onHighlight : () => {}
       const linkKind = props.linkKind === 'strong' || props.linkKind === 'weak' ? props.linkKind : 'auto'
@@ -327,9 +331,25 @@
       let options = null
       let note = ''
       if (mode === 'tools') {
-        // 续十八 (v2 /v2/): 工具页签 — candidate multi-select (board hits) + logic tools panel.
-        options = [clearButton('清空所选', 'tool:clear', toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）')]
-        note = '逻辑工具：点盘面候选数字多选（不选 = 整盘查找）→ 点工具；每次应用记入时间轴，可撤销；Escape 清空所选'
+        // 续十九 (19:06–19:11 user): 工具键就放在数字键的位置 —— 数对 / 数链 / 翼 / 鱼 / ALS (+清空所选)，
+        // 3 列 × 2 行同款网格；点一下跑该家族全部检测器（自动判断具体技巧），不再有 9 组 18 按钮面板。
+        const toolIcon = (kind) => {
+          const svgProps = { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': 'true', focusable: 'false', className: 'sb-tool-ico', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
+          if (kind === 'subsets') return h('svg', svgProps, h('circle', { key: 'a', cx: 4.2, cy: 8, r: 2 }), h('circle', { key: 'b', cx: 11.8, cy: 8, r: 2 }), h('path', { key: 'l', d: 'M6.2 8h3.6' }))
+          if (kind === 'chains') return h('svg', svgProps, h('path', { key: 'p1', d: 'M6.2 9.8l3.6-3.6' }), h('path', { key: 'p2', d: 'M7.3 5.4l1-1a2.2 2.2 0 0 1 3.2 3.2l-1 1' }), h('path', { key: 'p3', d: 'M8.7 10.6l-1 1a2.2 2.2 0 0 1-3.2-3.2l1-1' }))
+          if (kind === 'wings') return h('svg', svgProps, h('path', { key: 'p1', d: 'M2.5 11.6c3.2-.6 6.2-2.7 9.4-7.2' }), h('path', { key: 'p2', d: 'M6.2 11.2c2-.5 3.7-1.7 5.2-3.6' }), h('path', { key: 'p3', d: 'M9.6 11.1c1-.4 1.8-1 2.5-1.7' }))
+          if (kind === 'fish') return h('svg', svgProps, h('path', { key: 'body', d: 'M2.5 8c1.7-2.6 5.5-2.9 7.9-.8L13.6 5v6l-3.2-2.2C8 10.9 4.2 10.6 2.5 8z' }), h('circle', { key: 'eye', cx: 5.3, cy: 7.4, r: 0.75, fill: 'currentColor', stroke: 'none' }))
+          if (kind === 'als') return h('svg', svgProps, h('path', { key: 'tri', d: 'M4 10.6L8 5l4 5.6' }), h('circle', { key: 'a', cx: 4, cy: 10.8, r: 1.6 }), h('circle', { key: 'b', cx: 8, cy: 5, r: 1.6 }), h('circle', { key: 'c', cx: 12, cy: 10.8, r: 1.6 }))
+          return h('svg', svgProps, h('path', { key: 'x', d: 'M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8' }))
+        }
+        const toolOpt = (label, kind, key, onClick, title, family) => option(
+          h('span', { className: 'sb-tool-opt' }, toolIcon(kind), h('span', { key: 'l' }, label)),
+          key, false, false, onClick, title, family ? { 'data-sb-logic-family': family } : undefined
+        )
+        options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
+        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：切到 ALS 页签，指定 A/B/C 三组即可自动补全 X/Y/Z/目标；已有 ALS 标注可查看/清除（也算一个逻辑工具）', 'als'))
+        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）'))
+        note = '点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
@@ -644,7 +664,7 @@
       const hint = '快捷键 Q/W/E/R/A/S/D/F 切工具' + (classic ? '' : ' · T 边界') + ' · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做' + (selected ? ' · 1–9 等同点选数字' : '')
       const toolbarProps = { key: 'toolbar', 'data-sb-toolbar': '', role: 'toolbar', 'aria-label': '盘面编辑工具' }
       if (sidebar) {
-        const optionCols = options ? (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5) : 0
+        const optionCols = options ? (mode === 'tools' ? 3 : (options.length <= 4 ? 2 : options.length > 10 ? 6 : 5)) : 0
         const optionRow = h('div', {
           key: 'options', 'data-sb-options': '', 'data-sb-options-cols': String(optionCols), 'data-sb-options-mode': mode,
           style: large

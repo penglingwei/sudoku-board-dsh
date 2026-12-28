@@ -2284,44 +2284,65 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
   white-space: nowrap;
 }
 
-/* Logic tools panel (v2): same card language as the inspector; hover/active on tool buttons. */
-.board-host .sb-logic-panel {
-  border-radius: 20px !important;
+/* ===== 续十九：工具页签 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS + 清空所选）—— 数字键同款 3 列 × 2 行 ===== */
+/* 沿用数字键的 3 列网格（[data-sb-options] > button 默认 span 2），给工具键一点「纸墨 + 微蓝」的质感：
+   浅蓝渐变底、蓝色线性小图标、悬停轻抬；清空所选是中性幽灵键；点下去出结果回执卡片。 */
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button {
+  grid-column: span 2 !important;
+  height: 46px !important;
+  padding: 0 6px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: .02em !important;
+  border-radius: 11px !important;
+}
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] {
+  background: linear-gradient(180deg, #fbfdff 0%, #f1f6fd 100%) !important;
+  border-color: #cfdcf0 !important;
+  color: #1b2b45 !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .85) inset, 0 3px 8px -6px rgba(27, 70, 181, .45);
+}
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family]:hover:not(:disabled) {
+  filter: none !important;
+  background: linear-gradient(180deg, #ffffff 0%, #e9f1fd 100%) !important;
+  border-color: #7f9fe0 !important;
+  color: #153a86 !important;
+  box-shadow: 0 8px 16px -10px rgba(27, 70, 181, .55);
+  transform: translateY(-1px);
+}
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] .sb-tool-ico { color: #1b46b5; opacity: 1; }
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
   background: var(--surface) !important;
   border-color: var(--border) !important;
-  box-shadow: var(--shadow-card) !important;
-}
-.board-host .sb-logic-tool {
-  background: var(--surface) !important;
-  border-color: rgba(27, 35, 48, .13) !important;
-  color: var(--ink) !important;
-  box-shadow: 0 1px 1px rgba(27, 35, 48, .03);
-  transition: background .12s ease, border-color .12s ease, color .12s ease;
-}
-.board-host .sb-logic-tool:hover:not(:disabled) {
-  background: var(--accent-soft) !important;
-  border-color: rgba(27, 70, 181, .34) !important;
-  color: var(--accent) !important;
-}
-.board-host .sb-logic-tool:active:not(:disabled) { transform: translateY(1px); }
-body[data-ds-dark-theme] .board-host .sb-logic-tool {
-  background: var(--surface) !important;
-  border-color: rgba(226, 232, 240, .14) !important;
-  color: var(--ink) !important;
-}
-body[data-ds-dark-theme] .board-host .sb-logic-tool:hover:not(:disabled) {
-  background: #1a2a45 !important;
-  border-color: rgba(127, 169, 255, .42) !important;
-  color: #b9d2ff !important;
-}
-/* tools tab: one full-width "清空所选" button (grid is 6 cols in the options area) */
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button {
-  grid-column: span 6 !important;
-  height: 40px !important;
-  font-size: 13px !important;
+  color: var(--muted) !important;
   font-weight: 650 !important;
-  border-radius: 10px !important;
+  box-shadow: none;
 }
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] .sb-tool-ico { color: var(--muted); opacity: .75; }
+body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] {
+  background: linear-gradient(180deg, #1b2740 0%, #162238 100%) !important;
+  border-color: rgba(127, 169, 255, .32) !important;
+  color: #dbe7ff !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 4px 10px -8px rgba(0, 0, 0, .7);
+}
+body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family]:hover:not(:disabled) {
+  filter: none !important;
+  background: linear-gradient(180deg, #223354 0%, #1b2d4c 100%) !important;
+  border-color: rgba(127, 169, 255, .55) !important;
+  color: #fff !important;
+}
+body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] .sb-tool-ico { color: #9db9ff; opacity: 1; }
+body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
+  background: var(--surface) !important;
+  border-color: rgba(226, 232, 240, .16) !important;
+  color: var(--muted) !important;
+}
+.sb-tool-opt { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.sb-tool-opt .sb-tool-ico { flex: 0 0 auto; opacity: .9; }
+/* result receipt under the toolbar (only after a run) — soft tinted card with a tiny pop-in */
+.board-host .sb-logic-result-card { animation: sbResultIn .18s ease-out both; }
+@keyframes sbResultIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .board-host .sb-logic-result-card { animation: none; } }
 @media (max-width: 719px) {
   .chain-form { margin-left: 0; width: 100%; }
   .chain-input { flex: 1 1 auto; width: auto; min-width: 0; }
@@ -2334,3 +2355,66 @@ body[data-ds-dark-theme] .board-host .sb-logic-tool:hover:not(:disabled) {
 @media (max-width: 959px) {
   body:has([data-web-update-toast]) .board-bar { display: none; }
 }
+
+/* 续十九: 正式页也多了「工具」页签（9 个页签）。≤959px 原来 4 列 × N 行：8 个页签正好两行，
+   加第 9 个会变三行 → 390×844 上把快捷操作行顶到更新条下面（qa P1）。360–959px 用 5 列两行
+   （5+4），与 R18 的 8 页签两行同高；<360px 保持 4 列避免「候选色」挤爆。 */
+@media (min-width: 360px) and (max-width: 959px) {
+  .board-host [data-sb-tabs] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+}
+
+/* ===== 续十九（2026-12-28 晚 18:56）：一键「复制部署 Prompt」 ============================ */
+/* Help section (desktop 说明 modal + mobile 使用说明 details): explanation + readonly prompt + copy. */
+.help-deploy {
+  margin: 12px 0 10px;
+  padding: 10px 12px 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.help-deploy-lead { margin: 0 0 8px !important; font-size: 12.5px; line-height: 1.65; color: var(--ink); }
+.help-deploy-lead b { font-weight: 750; }
+.deploy-prompt-text {
+  display: block;
+  width: 100%;
+  height: 148px;
+  min-height: 110px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre;
+  overflow: auto;
+}
+.deploy-prompt-text:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.deploy-prompt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 8px; }
+.deploy-prompt-actions .btn { flex: 0 0 auto; height: 36px; padding: 0 14px; font-size: 12.5px; }
+.deploy-prompt-actions .btn[data-web-deploy-copied="true"] { background: #177a4c; border-color: #177a4c; }
+.deploy-prompt-hint { font-size: 11px; line-height: 1.5; color: var(--muted); flex: 1 1 180px; min-width: 0; }
+body[data-ds-dark-theme] .help-deploy { background: rgba(148, 180, 230, .07); }
+
+/* Topbar deploy button: only when the header has room (>=1040px); smaller screens use 说明 / footer. */
+.deploy-prompt-open { display: none !important; }
+@media (min-width: 1040px) and (min-height: 560px) {
+  .deploy-prompt-open { display: inline-flex !important; }
+}
+.controls .btn.deploy-prompt-open[data-web-deploy-copied="true"] { background: #177a4c !important; border-color: #177a4c !important; color: #fff !important; }
+body[data-ds-dark-theme] .controls .btn.deploy-prompt-open[data-web-deploy-copied="true"] { background: #1f9d63 !important; border-color: #1f9d63 !important; color: #fff !important; }
+
+/* Footer deploy link (mobile/tablet; the footer is hidden on desktop). */
+.footer-deploy { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.footer-deploy-btn {
+  appearance: none; background: none; border: none; padding: 0; margin: 0;
+  font: inherit; color: var(--accent); cursor: pointer; font-weight: 650;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.footer-deploy-btn:hover { color: var(--ink); }
+.footer-deploy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+body[data-ds-dark-theme] .footer-deploy-btn { color: #9db9ff; }
+body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
