@@ -980,7 +980,6 @@ body[data-ds-dark-theme] .level-card.is-selected {
   background: var(--surface);
 }
 .picker-foot-hint { font-size: 11px; line-height: 1.45; color: var(--muted); }
-.picker-random { flex: 0 0 auto; height: 32px !important; padding: 0 12px !important; font-size: 11.5px !important; border-radius: 9px !important; }
 
 /* ============================================================================
    Desktop (>=960px wide, >=560px tall): centred workspace
@@ -1387,7 +1386,8 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .brand-timer .timer-state { display: none; }
   .brand-timer .timer-bar { gap: 4px; padding: 2px 4px 2px 8px; box-shadow: none; }
   .brand-timer .timer-bar .timer-value { min-width: 36px; font-size: 11.5px; }
-  .brand-timer .timer-bar .timer-toggle { height: 24px !important; padding: 0 7px !important; font-size: 10.5px !important; }
+  .brand-timer .timer-bar { padding-right: 2px; }
+  .brand-timer .timer-bar .timer-toggle { width: 24px !important; height: 24px !important; min-width: 24px !important; }
   .controls { flex: 1 1 auto; width: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .level-trigger { flex: 1 1 150px; width: auto; min-width: 0; height: 44px; padding: 0 8px 0 10px; border-radius: 12px; }
   .level-trigger-title { font-size: 12.5px; }
@@ -1825,7 +1825,6 @@ body[data-ds-dark-theme] .sb-update-check { box-shadow: 0 4px 10px rgba(0, 0, 0,
 @media (pointer: coarse), (max-width: 959px) {
   .modal-close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 22px; border-radius: 10px; }
   .picker-chip { min-height: 44px; padding: 0 13px; }
-  .picker-random { height: 44px !important; min-height: 44px; padding: 0 14px !important; font-size: 12.5px !important; }
   .picker-foot .btn, .modal-actions .btn { height: 44px; min-height: 44px; padding: 0 13px; font-size: 13px; }
   .export-option { padding: 3px 0; }
 }
@@ -2202,6 +2201,25 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 }
 
 /* ===== 续十八（2026-12-28 晚）：/v2/ 版本预览 + 逻辑工具 + 地址链路 + 计时器 ================ */
+/* 续二十二 (22:40 user): timer pill + circular icon toggle in ONE piece — the pause/play button is a
+   round button embedded at the right end of the oval timer pill (icon only; no rounded-rect text
+   button). Applies on desktop (right column) and mobile (header) alike. */
+.timer-toggle {
+  display: inline-flex !important; align-items: center; justify-content: center;
+  width: 26px !important; height: 26px !important; min-width: 26px !important; padding: 0 !important;
+  margin-left: 1px; border-radius: 50% !important; border: 0 !important;
+  background: var(--accent) !important; color: #fff !important;
+  box-shadow: 0 2px 6px rgba(27, 70, 181, .30) !important;
+  flex: 0 0 auto; position: relative; line-height: 1; cursor: pointer;
+  transition: transform .12s ease, background .12s ease, box-shadow .12s ease;
+}
+.timer-toggle svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+.timer-toggle:hover { background: var(--accent-strong, var(--accent)) !important; box-shadow: 0 3px 9px rgba(27, 70, 181, .38) !important; }
+.timer-toggle:active { transform: scale(.93); }
+.timer-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.timer-toggle-label { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.timer-bar.is-paused .timer-toggle { background: var(--accent) !important; border: 0 !important; color: #fff !important; opacity: .88; }
+
 /* 续二十: board bar above the board — address chain only (/v2/). Timer: desktop → right column
    above the toolbar (.web-timer-row); mobile → under the brand mark (.brand-timer). */
 .board-bar {
@@ -2218,7 +2236,7 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 5px 3px 10px;
+  padding: 3px 4px 3px 10px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2230,15 +2248,7 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 .timer-bar.is-paused { background: var(--surface-soft); color: var(--muted); }
 .timer-icon { font-size: 12px; opacity: .78; line-height: 1; }
 .timer-value { font-variant-numeric: tabular-nums; font-weight: 750; letter-spacing: .02em; min-width: 42px; }
-.timer-toggle {
-  height: 26px !important;
-  padding: 0 10px !important;
-  font-size: 11.5px !important;
-  border-radius: 999px !important;
-  font-weight: 650 !important;
-}
-.timer-bar.is-paused .timer-toggle { background: var(--accent-soft) !important; border-color: rgba(27, 70, 181, .34) !important; color: var(--accent) !important; }
-.timer-state { font-size: 10.5px; color: var(--muted); padding-right: 4px; white-space: nowrap; }
+.timer-state { font-size: 10.5px; color: var(--muted); padding: 0 1px 0 0; white-space: nowrap; }
 
 /* v2 address chain: chips (Nx36 三剑鱼 · Nx36 · 当前) + prev/next + load form. */
 .chain-bar {
@@ -2275,7 +2285,7 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 }
 .chain-empty { color: var(--muted); font-size: 11px; }
 .chain-nav { display: inline-flex; gap: 4px; }
-.chain-form { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.chain-form { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 0 auto; }
 .chain-input {
   height: 28px;
   width: 138px;
@@ -2404,7 +2414,7 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
 
 /* ============================================================================
    续二十一（2026-12-28 21:30 用户）：手机顶栏重构 + 「更多」面板 + 手机功能键字号统一
-   - 手机（≤599）棋盘上方只留一行：品牌图标+数独+计时胶囊 | 关卡胶囊 + 随机 + 更多(⋯)。
+   - 手机（≤599）棋盘上方只留一行：品牌图标+数独+计时胶囊 | 关卡胶囊 + 更多(⋯)（续二十二去掉随机图标）。
      说明/更新日志/导出记录/导出状态/导入题目/复制部署 Prompt/GitHub 全部收进「更多」底部面板。
    - 计时器与品牌同一行（不再吊在图标下方与按钮错位）；/v2/ 地址链路收成一行可横滑。
    - 手机功能键（工具 5 键+清空所选、高亮 XY/清除、候选 全标/清空/只删、各页清除）统一 13px/650，
@@ -2443,7 +2453,7 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .modal.more-menu { animation: none; } }
 
 @media (max-width: 599px) {
-  /* mobile top bar: ONE quiet row — brand · timer | level · random · more */
+  /* mobile top bar: ONE quiet row — brand · timer | level · more (random removed in 续二十二) */
   .app-header { flex-wrap: nowrap; align-items: center; gap: 6px; margin-bottom: 8px; min-height: 44px; }
   .brand-col { position: static; flex-direction: row; align-items: center; align-self: center; gap: 5px; flex: 0 0 auto; min-width: 0; }
   .brand { gap: 5px; }
@@ -2454,7 +2464,8 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
   .brand-timer .timer-bar { gap: 2px; padding: 2px 3px 2px 6px; height: 30px; box-shadow: none; }
   .brand-timer .timer-icon { font-size: 10px; }
   .brand-timer .timer-bar .timer-value { min-width: 27px; font-size: 11px; letter-spacing: 0; }
-  .brand-timer .timer-bar .timer-toggle { height: 26px !important; padding: 0 5px !important; font-size: 10px !important; }
+  .brand-timer .timer-bar { padding-right: 2px; }
+  .brand-timer .timer-bar .timer-toggle { width: 26px !important; height: 26px !important; min-width: 26px !important; padding: 0 !important; }
   .controls { flex: 1 1 auto; width: auto; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
   .controls > .btn:not(.mob-only), .controls > .gh-link, .controls > .changelog-link { display: none !important; }
   .app-header > .mob-only {
@@ -2533,4 +2544,15 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
   .level-trigger-title { font-size: 11.5px; }
   .level-trigger-dot { width: 6px; height: 6px; flex-basis: 6px; }
   .level-trigger-chevron { width: 5px; height: 5px; flex-basis: 5px; margin-left: 0; }
+}
+
+/* 续二十二：新增「剩余」工具 → 工具页 7 键（数对/数链/翼/鱼/剩余/ALS + 清空所选）。
+   3 列布局：前 6 键 2 行、清空所选独占第 3 行（全宽）；手机同款 3 列 × 3 行 42px。 */
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
+  grid-column: 1 / -1 !important;
+}
+@media (max-width: 959px) {
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
+    height: 42px !important;
+  }
 }

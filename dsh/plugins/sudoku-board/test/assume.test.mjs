@@ -387,7 +387,7 @@ const makeToolbar = (editor, mode, assumeMode, selected, extra) => T.renderEdito
   let opts = tb.filter((n) => hasAttr(n, 'data-sb-option')).map((n) => n.props['data-sb-option'])
   assert.deepEqual(opts, ['digit:1', 'digit:2', 'digit:3', 'digit:4', 'digit:5', 'digit:6', 'digit:7', 'digit:8', 'digit:9', 'digit:clear'], '填数 options: 1–9 + 清除 (10)')
   const sideTb = walk(makeToolbar(fresh(), 'digit', false, null, { sidebarLayout: true }))
-  assert.match(textOf(sideTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具 · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做/)
+  assert.match(textOf(sideTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切页签 · Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做/)
   // undoDisabled drives the shared undo button (timeline start → disabled)
   const undoOff = walk(makeToolbar(fresh(), 'digit', false, null, { undoDisabled: true }))
   assert.equal(undoOff.find((n) => hasAttr(n, 'data-sb-undo')).props.disabled, true, 'shared 撤销 disabled at timeline start')

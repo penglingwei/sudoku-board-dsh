@@ -218,12 +218,12 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
     h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。需要逐步骤复核时可勾选「附带每步完整状态」。'),
     h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
-    h('p', { key: 'p-keys' }, '工具栏（左手两排）：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'R'), ' 高亮 · ', h('kbd', null, 'A'), ' 链 · ', h('kbd', null, 'S'), ' 候选色 · ', h('kbd', null, 'D'), ' 双色 · ', h('kbd', null, 'F'), ' 工具（页签在最后：数对 / 数链 / 翼 / 鱼 / ALS；ALS 点工具页签里的「ALS」键进构建/查看，G 不再用）；', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'X'), ' 双值 · ', h('kbd', null, 'C'), ' 自动1 · ', h('kbd', null, 'V'), ' 多选 · ', h('kbd', null, 'B'), ' 重做 · ', h('kbd', null, 'Esc'), ' 取消选区/多选；高亮页签内 ', h('kbd', null, 'Y'), ' 开关 XY 高亮。双色：点候选数字设/取消起点；点非候选数区域＝正常选中该格（已填格切高亮），高亮保持不取消；点棋盘边距保持。'),
+    h('p', { key: 'p-keys' }, '工具条（左手两排）：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'R'), ' 高亮 · ', h('kbd', null, 'A'), ' 链 · ', h('kbd', null, 'S'), ' 候选色 · ', h('kbd', null, 'D'), ' 双色 · ', h('kbd', null, 'F'), ' 逻辑（页签在最后：数对 / 数链 / 翼 / 鱼 / 剩余 / ALS；ALS 点逻辑页签里的「ALS」键进构建/查看，G 不再用）；', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'X'), ' 双值 · ', h('kbd', null, 'C'), ' 自动1 · ', h('kbd', null, 'V'), ' 多选 · ', h('kbd', null, 'B'), ' 重做 · ', h('kbd', null, 'Esc'), ' 取消选区/多选；高亮页签内 ', h('kbd', null, 'Y'), ' 开关 XY 高亮。双色：点候选数字设/取消起点；点非候选数区域＝正常选中该格（已填格切高亮），高亮保持不取消；点棋盘边距保持。'),
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
-    h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（主屏图标是「卡通棋盘」完整版——蓝底上一块微倾的厚墨线圆角九宫格、白格粗体数字、中心蓝 5；网页左上角是同一幅的小尺寸简化版——去掉小数字、只留厚墨线九宫格 + 大蓝 5，32px 下也清晰）。图标文件已换新名字（-v8）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
+    h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕。主屏图标与网页左上角的品牌标是同一套（续二十二统一）：蓝底 + 微倾的厚墨线九宫格 + 中心大蓝 5；只按尺寸出多个版本（favicon 16/32、主屏 120/152/167/180、PWA 192/512、Android maskable 512；主屏/PWA 为满版蓝底方图，favicon 为圆角透明）。图标文件已换新名字（-v9）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
     h('p', { key: 'p-timer' }, '计时：电脑端在右边工具栏上方、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
-    IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「工具」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 5 个逻辑工具键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、ALS = 构建/查看）：先在盘面点候选数字多选（不选 = 整盘查找），点工具即命中删数/填数并记入时间轴（可撤销）；数链只点起点+终点也能查；点棋盘空白只选格、高亮保持。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空候选选择。') : null,
+    IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「逻辑」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 6 个逻辑键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链+X环、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、剩余 = 宫剩余/行列剩余/group剩余、ALS = 构建/查看）：逻辑页默认多选——点候选数字或点空格多选都行（不选 = 整盘不查，先选再判定），选多了/只选格也能识别；命中删数/填数并记入时间轴（可撤销）；成环/成鱼但无可排除时会说「成立但无可排除」而不是未命中。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空所选（保留多选）。') : null,
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
     h('div', { key: 'p-deploy', className: 'help-deploy', 'data-web-deploy-help': '' },
@@ -257,7 +257,7 @@ function UpdateNotice({ version, phase, onDismiss, onRefresh }) {
     'aria-label': loading ? '正在加载新版本，请稍候' : '新版本已就绪，可以刷新页面',
   },
     h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
-      h('img', { src: './icons/favicon.svg?v=8', alt: '', width: 40, height: 40, draggable: false }),
+      h('img', { src: './icons/favicon.svg?v=9', alt: '', width: 40, height: 40, draggable: false }),
       loading
         ? h('span', { className: 'sb-update-spark sb-update-spinner', 'data-web-update-spinner': '' })
         : h('span', { className: 'sb-update-spark' }, '✦'),
@@ -298,7 +298,7 @@ function UpdateDone({ version, onClose }) {
     onClick: onClose,
   },
     h('div', { className: 'sb-update-icon', 'aria-hidden': 'true' },
-      h('img', { src: './icons/favicon.svg?v=8', alt: '', width: 40, height: 40, draggable: false }),
+      h('img', { src: './icons/favicon.svg?v=9', alt: '', width: 40, height: 40, draggable: false }),
       h('span', { className: 'sb-update-spark sb-update-check' }, '✓'),
     ),
     h('div', { className: 'sb-update-copy' },
@@ -359,7 +359,7 @@ function App() {
   const [stateExportError, setStateExportError] = React.useState('')
   const [pickerOpen, setPickerOpen] = React.useState(false)
   // 续二十一: phones put secondary actions (说明/更新日志/导出/导入/部署 Prompt/GitHub) in a
-  // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + random + more.
+  // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + more (no random: 续二十二 removed it — accidental taps lost progress).
   const [moreOpen, setMoreOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
@@ -736,13 +736,6 @@ function App() {
     }
     setPickerOpen(false)
   }
-  const randomPuzzle = () => {
-    const pool = ALL_PUZZLES.filter((p) => p.id !== active.id)
-    const pick = pool[Math.floor(Math.random() * pool.length)] || ALL_PUZZLES[0]
-    setActiveId(pick.id)
-    setStatus('随机换题：' + puzzleLabel(pick))
-  }
-
   /** Shared live record assembly (snapshot + timeline + view) for all exports. */
   const currentRecordData = React.useCallback(() => {
     const live = liveStateRef.current
@@ -1011,12 +1004,20 @@ function App() {
   },
     h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, '⏱'),
     h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
-    h('button', {
-      type: 'button', className: 'btn btn-ghost btn-mini timer-toggle', 'data-web-timer-toggle': '',
-      'aria-pressed': timerPaused ? 'true' : 'false', onClick: toggleTimerPause,
-      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
-    }, timerPaused ? '继续' : '暂停'),
     h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerPaused ? '已暂停' : '计时中'),
+    // 续二十二 (22:40 user): 计时胶囊 + 圆形图标按钮一体 —— 暂停/继续只显示图标（⏸ / ▶），
+    // 圆形按钮嵌在椭圆胶囊右端；隐藏的 .timer-toggle-label 保留「暂停/继续」文本给读屏与既有断言。
+    h('button', {
+      type: 'button', className: 'timer-toggle', 'data-web-timer-toggle': '',
+      'aria-pressed': timerPaused ? 'true' : 'false', 'aria-label': timerPaused ? '继续计时' : '暂停计时',
+      onClick: toggleTimerPause,
+      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
+    },
+      timerPaused
+        ? h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: 'M5 3.2v9.6c0 .7.8 1.1 1.4.7l7-4.8c.5-.4.5-1.1 0-1.4l-7-4.8C5.8 2.1 5 2.5 5 3.2z' }))
+        : h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('rect', { x: '4', y: '3', width: '3', height: '10', rx: '1' }), h('rect', { x: '9', y: '3', width: '3', height: '10', rx: '1' })),
+      h('span', { key: 'lb', className: 'timer-toggle-label' }, timerPaused ? '继续' : '暂停'),
+    ),
   )
   const timerDesktop = h('div', { key: 'web-timer-row', className: 'web-timer-row', 'data-web-timer-row': 'right' }, timerNode)
   const timerMobile = h('div', { key: 'brand-timer', className: 'brand-timer', 'data-web-timer-row': 'brand' }, timerNode)
@@ -1204,7 +1205,7 @@ function App() {
     h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
       h('div', { className: 'brand-col', 'data-web-brand-col': '' },
         h('div', { className: 'brand' },
-          h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=8', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
+          h('img', { className: 'brand-mark', src: './icons/favicon.svg?v=9', alt: '', 'aria-hidden': 'true', width: 32, height: 32, draggable: false }),
           h('h1', null, '数独'),
           IS_V2 ? h('span', { className: 'v2-badge', 'data-web-v2-badge': '', title: 'v2 版本预览：正式页 + 逻辑工具（数对/鱼/翼/链…）+ 地址链路' }, 'v2 预览') : null,
         ),
@@ -1227,7 +1228,6 @@ function App() {
           h('span', { className: 'level-trigger-meta' }, active.id + ' · ' + String(active.givensCount) + ' 给定'),
           h('span', { className: 'level-trigger-chevron', 'aria-hidden': 'true' }),
         ),
-        h('button', { type: 'button', className: 'btn btn-ghost', 'data-web-random': '', onClick: randomPuzzle, title: '随机换一道内置题' }, h('span', { className: 'btn-full' }, '随机一题'), h('span', { className: 'btn-short' }, '随机')),
         // 更新日志 link (2026-12-28 14:27 user: 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」)
         h('a', { className: 'btn btn-ghost changelog-link', 'data-web-changelog-link': '', href: 'changelog.html', target: '_blank', rel: 'noopener', title: '更新日志：每次更新改了什么、验证与上线版本、已知未做/另案' }, '更新日志'),
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
@@ -1249,10 +1249,6 @@ function App() {
       // 续二十一 (2026-12-28 21:30 user: 手机端棋盘上面 icon/计时/选关卡/按钮 太杂乱): phones keep
       // only brand + timer + level picker + these two compact buttons in the top bar; every other
       // action lives in the 「更多」 sheet below. Hidden on desktop/tablet.
-      h('button', {
-        type: 'button', className: 'btn btn-ghost mob-only mob-random', 'data-web-random-mobile': '', 'aria-label': '随机一题', title: '随机换一道内置题', onClick: randomPuzzle,
-      }, h('svg', { viewBox: '0 0 16 16', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
-        h('path', { key: 'a', d: 'M2 4.2h8.6l-2-2M14 11.8H5.4l2 2' }), h('path', { key: 'b', d: 'M13.2 6.8a3.6 3.6 0 0 0-6.4-1.9M2.8 9.2a3.6 3.6 0 0 0 6.4 1.9' }))),
       h('button', {
         type: 'button', className: 'btn btn-ghost mob-only mob-more', 'data-web-more-open': '', 'aria-label': '更多操作', 'aria-haspopup': 'dialog', 'aria-expanded': moreOpen ? 'true' : 'false', title: '更多：说明 / 更新日志 / 导出 / 导入 / 部署 Prompt / GitHub', onClick: () => setMoreOpen(true),
       }, h('svg', { viewBox: '0 0 16 16', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false' }, h('circle', { key: 'a', cx: 3, cy: 8, r: 1.35, fill: 'currentColor' }), h('circle', { key: 'b', cx: 8, cy: 8, r: 1.35, fill: 'currentColor' }), h('circle', { key: 'c', cx: 13, cy: 8, r: 1.35, fill: 'currentColor' }))),
@@ -1412,13 +1408,7 @@ function App() {
           ),
         ),
         h('div', { className: 'picker-foot' },
-          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢'),
-          h('button', {
-            type: 'button',
-            className: 'btn btn-ghost picker-random',
-            'data-web-picker-random': '',
-            onClick: () => { randomPuzzle(); setPickerOpen(false) },
-          }, '随机一题'),
+          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度）'),
         ),
       ),
     ) : null,

@@ -238,7 +238,7 @@ const sideTb = walk(T.renderEditorToolbar({
   onMode() {}, onAction() {}, onReset() {},
 }))
 const noteText = textOf(sideTb.find((node) => hasAttr(node, 'data-sb-toolbar-note')))
-assert.match(noteText, /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/)
+assert.match(noteText, /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切页签/)
 assert.equal(/边界|T 边界/.test(noteText), false, 'classic hint advertises Q/W/E/R/A/S/D/F (no chaos-only 边界 T)')
 assert.equal(sideTb.filter((node) => hasAttr(node, 'data-sb-tool')).length, 8)
 // classic 着色: nine free swatches + 无色; colours may be painted on any cell (annotation only)
@@ -1054,7 +1054,7 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
     colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
     onMode() {}, onAction() {}, onReset() {},
   }, { alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers)))
-  assert.match(textOf(alsHintTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切工具/, 'ALS card hint advertises F for ALS')
+  assert.match(textOf(alsHintTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /快捷键 Q\/W\/E\/R\/A\/S\/D\/F 切页签/, 'ALS card hint advertises F for ALS')
   // Classic without ALS marks still shows 8 tabs (ALS = builder); its ALS tab renders the
   // builder controls instead of the view toggles.
   const noAlsTb = renderToolbar('r1c2', 'candidate')

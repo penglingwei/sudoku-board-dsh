@@ -11,7 +11,7 @@
     //   运行后只在工具条下方显示一张结果卡片（LogicResultView：命中/未命中 + 具体技巧 + 说明 + 可撤销）。
     // 续二十 (2026-12-28 20:14 user): 「测试页里 "ALS" 去掉，然后 "工具"放到 "ALS"的位置，快捷键还是F」
     //   ⇒ 工具页签排到最后（原 ALS 的位置），快捷键 F；ALS 不再是独立页签（仍在工具页签里点开）。
-    const LOGIC_TOOL_DEF = ['tools', '工具', 'F']
+    const LOGIC_TOOL_DEF = ['tools', '逻辑', 'F']
 
     /** Compact result card under the toolbar — only rendered after a tool run. */
     function LogicResultView(props) {

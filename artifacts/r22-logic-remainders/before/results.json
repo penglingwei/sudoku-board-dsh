@@ -1,0 +1,275 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "generatedAt": "2026-12-28T15:01:37.848Z",
+  "mobileTop": {
+    "hdr": {
+      "l": 12,
+      "t": 10,
+      "r": 378,
+      "b": 54,
+      "w": 366,
+      "h": 44
+    },
+    "board": {
+      "l": 12,
+      "t": 101,
+      "r": 378,
+      "b": 467,
+      "w": 366,
+      "h": 366
+    },
+    "more": {
+      "l": 342,
+      "t": 14,
+      "r": 378,
+      "b": 50,
+      "w": 36,
+      "h": 36
+    },
+    "rnd": true,
+    "timer": {
+      "bar": {
+        "l": 83,
+        "t": 17,
+        "r": 172,
+        "b": 47,
+        "w": 89,
+        "h": 30
+      },
+      "barRadius": "999px",
+      "paused": false,
+      "text": "⏱00:01暂停计时中",
+      "toggle": {
+        "w": 32,
+        "h": 26,
+        "radius": "8px",
+        "inside": true,
+        "gapRight": 4,
+        "svg": false,
+        "svgKids": "",
+        "labelW": -1,
+        "labelText": "暂停",
+        "aria": null,
+        "title": "暂停计时（暂停期间不计时；再点继续接着累计）"
+      }
+    },
+    "sel": "未选候选（先选候选数，再点工具）",
+    "tabs": [
+      "digit",
+      "candidate",
+      "color",
+      "highlight",
+      "link",
+      "candcolor",
+      "two",
+      "tools*"
+    ],
+    "tabsText": [
+      "填数Q",
+      "候选W",
+      "着色E",
+      "高亮R",
+      "链A",
+      "候选色S",
+      "双色D",
+      "工具F"
+    ]
+  },
+  "mobilePaused": {
+    "paused": true,
+    "toggle": {
+      "w": 32,
+      "h": 26,
+      "radius": "8px",
+      "inside": true,
+      "gapRight": 4,
+      "svg": false,
+      "svgKids": "",
+      "labelW": -1,
+      "labelText": "继续",
+      "aria": null,
+      "title": "继续计时（暂停期间不计时）"
+    },
+    "text": "⏱00:01继续已暂停",
+    "timerBar": {
+      "l": 83,
+      "t": 17,
+      "r": 172,
+      "b": 47,
+      "w": 89,
+      "h": 30
+    }
+  },
+  "mobileTools": {
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "famLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS"
+    ],
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLayout": {
+      "rows": 2,
+      "cols": 3,
+      "rects": [
+        {
+          "t": "数对",
+          "x": 23,
+          "y": 488,
+          "w": 111,
+          "h": 42
+        },
+        {
+          "t": "数链",
+          "x": 140,
+          "y": 488,
+          "w": 111,
+          "h": 42
+        },
+        {
+          "t": "翼",
+          "x": 256,
+          "y": 488,
+          "w": 111,
+          "h": 42
+        },
+        {
+          "t": "鱼",
+          "x": 23,
+          "y": 536,
+          "w": 111,
+          "h": 42
+        },
+        {
+          "t": "ALS",
+          "x": 140,
+          "y": 536,
+          "w": 111,
+          "h": 42
+        },
+        {
+          "t": "清空所选",
+          "x": 256,
+          "y": 536,
+          "w": 111,
+          "h": 42
+        }
+      ]
+    },
+    "multi": "false",
+    "sel": "未选候选（先选候选数，再点工具）",
+    "note": "先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选"
+  },
+  "icons": {
+    "apple": [
+      {
+        "sizes": null,
+        "href": "./icons/apple-touch-icon-180-v8.png"
+      },
+      {
+        "sizes": "180x180",
+        "href": "./icons/apple-touch-icon-180-v8.png"
+      },
+      {
+        "sizes": "167x167",
+        "href": "./icons/apple-touch-icon-167-v8.png"
+      },
+      {
+        "sizes": "152x152",
+        "href": "./icons/apple-touch-icon-152-v8.png"
+      },
+      {
+        "sizes": "120x120",
+        "href": "./icons/apple-touch-icon-120-v8.png"
+      }
+    ],
+    "icons": [
+      {
+        "sizes": null,
+        "href": "./icons/favicon.svg?v=8"
+      },
+      {
+        "sizes": "32x32",
+        "href": "./icons/favicon-32.png?v=8"
+      },
+      {
+        "sizes": "16x16",
+        "href": "./icons/favicon-16.png?v=8"
+      }
+    ],
+    "manifest": "./site.webmanifest?v=8",
+    "brand": "./icons/favicon.svg?v=8",
+    "manifestJson": [
+      "./icons/icon-192-v8.png?v=8 192x192 any",
+      "./icons/icon-512-v8.png?v=8 512x512 any",
+      "./icons/icon-maskable-512-v8.png?v=8 512x512 maskable",
+      "./icons/apple-touch-icon-180-v8.png?v=8 180x180 any"
+    ]
+  },
+  "iconProbe": [
+    {
+      "u": "./icons/favicon.svg",
+      "ok": true,
+      "bytes": 2343,
+      "type": "image/svg+xml",
+      "dims": null
+    },
+    {
+      "u": "./icons/apple-touch-icon-180-v9.png",
+      "ok": false,
+      "status": 404
+    },
+    {
+      "u": "./icons/apple-touch-icon-180-v8.png",
+      "ok": true,
+      "bytes": 28986,
+      "type": "image/png",
+      "dims": {
+        "w": 180,
+        "h": 180
+      }
+    },
+    {
+      "u": "./icons/icon-512-v9.png",
+      "ok": false,
+      "status": 404
+    },
+    {
+      "u": "./icons/icon-maskable-512-v9.png",
+      "ok": false,
+      "status": 404
+    }
+  ],
+  "desktopRemainder": {
+    "sel": "未选候选（先选候选数，再点工具）",
+    "beforeHasRemainders": false
+  },
+  "desktopYwing": {
+    "sel": "未选候选（先选候选数，再点工具）",
+    "multi": "false",
+    "result": {
+      "status": "need-selection",
+      "label": "翼",
+      "matched": "",
+      "elim": "",
+      "text": "先选候选 翼 先选候选数：在盘面点候选数字（可多选），再点「翼」判断所选组合（不选不查找）"
+    },
+    "selAfter": "未选候选（先选候选数，再点工具）"
+  }
+}
