@@ -924,9 +924,9 @@ const strongModel = parseSpec(JSON.stringify({
 const strongSpecRaw = { id: 'StT', title: '强关系双色测试', candidates: { r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 4], r3c3: [7, 8], r4c4: [5, 6, 9], r4c5: [5], r6c6: [1, 2, 3] } }
 assert.deepEqual(TWO_COLOR_PRESETS.map((p) => [p.id, p.a, p.b, p.aHex, p.bHex, p.aInk, p.bInk, p.label]), [
   ['navy-yellow', 'navy', 'yellow', '#123F9E', '#FFE066', '#ffffff', '#16202c', '夜航蓝/亮黄'],
-  ['pine-pink', 'pine', 'pink', '#0A5544', '#FFC7DE', '#ffffff', '#16202c', '深松绿/亮粉'],
-  ['plum-green', 'plum', 'green', '#6B1D5E', '#A8F0B8', '#ffffff', '#16202c', '梅紫/嫩绿'],
-  ['red-sky', 'red', 'sky', '#B91C1C', '#C7E8FF', '#ffffff', '#16202c', '中国红/晴空蓝'],
+  ['pine-pink', 'pine', 'pink', '#0A5544', '#86F58E', '#ffffff', '#16202c', '深绿/亮绿'],
+  ['plum-green', 'plum', 'green', '#6B24C9', '#FFB8DC', '#ffffff', '#16202c', '紫/亮粉'],
+  ['red-sky', 'red', 'sky', '#991B1B', '#7DD3FC', '#ffffff', '#16202c', '中国红/晴空蓝'],
 ], 'four high-contrast preset pairs: A deep fill + white ink, B light fill + dark ink')
 assert.equal(twoColorInfo('navy').fill, '#123F9E', 'A token navy maps to the deep navy fill')
 assert.equal(twoColorInfo('yellow').ink, '#16202c', 'B token yellow maps to dark ink')
@@ -940,7 +940,7 @@ assert.deepEqual(normalizeTwoNets({ 'blue-orange': 'r1c1:1', 'green-magenta': 'b
 assert.deepEqual(normalizeTwoNets({ 'green-purple': 'r4c4:5', 'magenta-lime': 'r9c9:1' }), { 'pine-pink': 'r4c4:5', 'plum-green': 'r9c9:1' }, 'legacy preset ids (green-purple / magenta-lime) migrate to the new presets with their starts preserved')
 assert.deepEqual(normalizeTwoNets({ 'blue-orange': 'r1c1:1', 'navy-yellow': 'r2c1:2' }), { 'navy-yellow': 'r2c1:2' }, 'canonical id wins when both canonical and legacy ids exist')
 assert.deepEqual(normalizeTwoNets(null), {}, 'normalizeTwoNets handles null')
-assert.equal(twoPresetById('green-magenta').label, '深松绿/亮粉', 'twoPresetById resolves a legacy id to its new preset')
+assert.equal(twoPresetById('green-magenta').label, '深绿/亮绿', 'twoPresetById resolves a legacy id to its new preset')
 assert.equal(twoPresetById('nope').id, 'navy-yellow', 'unknown preset id falls back to the first pair')
 // candidate-start plan: root = start candidate (colour A); only its component; isolated/missing start → empty
 const planR1 = strongTwoColorPlan(strongModel, 'r1c1:1', TWO_COLOR_PRESETS[0])
@@ -1012,7 +1012,7 @@ assert.equal(strongBBox && strongBBox.props.fill, '#FFE066', 'B side of network 
 assert.equal(strongBBox && strongBBox.props['data-sb-cand-box-color'], 'yellow', 'overridden white box now reports yellow')
 assert.equal(strongSvg.find((n) => n.props['data-sb-bilocal-box'] === 'r1c1:2'), undefined, 'white 双值 box is hidden inside a 双色 network')
 assert.equal(strongPineBox && strongPineBox.props.fill, '#0A5544', 'network 2 A side gets the deep pine fill')
-assert.equal(strongPinkBox && strongPinkBox.props.fill, '#FFC7DE', 'network 2 B side gets the light pink fill')
+assert.equal(strongPinkBox && strongPinkBox.props.fill, '#86F58E', 'network 2 B side gets the bright green fill')
 assert.equal(strongPinkBox && strongPinkBox.props['data-sb-two-net'], 'pine-pink', 'network 2 box tagged pine-pink')
 assert.equal(strongRedBox && strongRedBox.props.fill, T.SOFT.red, 'manual red box outside networks stays on the K palette')
 assert.equal(strongRedBox && strongRedBox.props['data-sb-two-net'], undefined, 'manual box is not tagged as a network')
@@ -1026,7 +1026,7 @@ assert.equal(strongSvg.find((n) => n.props['data-sb-candidate'] === 'r4c4:6').pr
 const strongDark = walk(renderBoardSvg(strongModel, { candColors: strongBaseCols, twoNets: strongNets, theme: DARK_THEME }))
 assert.equal(strongDark.find((n) => n.props['data-sb-cand-box'] === 'r4c4:5').props.fill, '#0A5544', 'dark theme keeps the same custom deep fill for A (not SOFT_DARK)')
 assert.equal(strongDark.find((n) => n.props['data-sb-candidate'] === 'r4c4:5').props.fill, '#ffffff', 'dark theme A glyph uses white ink')
-assert.equal(strongDark.find((n) => n.props['data-sb-cand-box'] === 'r4c5:5').props.fill, '#FFC7DE', 'dark theme keeps the same custom light fill for B')
+assert.equal(strongDark.find((n) => n.props['data-sb-cand-box'] === 'r4c5:5').props.fill, '#86F58E', 'dark theme keeps the same custom bright-green fill for B')
 assert.equal(strongDark.find((n) => n.props['data-sb-candidate'] === 'r4c5:5').props.fill, '#16202c', 'dark theme B glyph keeps dark ink (fill is light)')
 const strongHl = walk(renderBoardSvg(strongModel, { candColors: strongBaseCols, twoNets: strongNets, highlightDigit: 1, theme: LIGHT_THEME }))
 assert.equal(strongHl.find((n) => n.props['data-sb-cand-box'] === 'r1c1:1').props.fill, '#123F9E', '高亮 does not change the network box fill')
@@ -1142,7 +1142,7 @@ assert.ok(String(presetBtns[1].props.style.background).includes('--sb-control-bg
 assert.ok(String(presetBtns[0].props.style.boxShadow || '') === '' && String(presetBtns[1].props.style.boxShadow || '').includes('--sb-chip-border'), 'selected pair has no inset ring; used pair gets a subtle inset chip ring')
 assert.equal(twoBar.find((n) => n.props['data-sb-two-preset'] === 'plum-green').children[1].children[0], '未设起点', 'preset without start shows 未设起点')
 assert.ok(/双色 · 夜航蓝\/亮黄/.test(flattenText(twoBar)) && /起点 r1c1:1/.test(flattenText(twoBar)) && /夜航蓝 3 \/ 亮黄 3/.test(flattenText(twoBar)) && /再点该颜色对才隐藏/.test(flattenText(twoBar)) && /点其它颜色对先选中它/.test(flattenText(twoBar)), '双色 note names the active pair, start candidate, A/B names+counts and the select-first/hide-when-selected rule, got ' + JSON.stringify(flattenText(twoBar)))
-assert.ok(/数字键 1–4 选颜色对/.test(flattenText(twoBar)) && /1 夜航蓝\/亮黄 2 深松绿\/亮粉 3 梅紫\/嫩绿 4 中国红\/晴空蓝/.test(flattenText(twoBar)), '双色 note advertises 4 numeric shortcuts with the new pair labels, got ' + JSON.stringify(flattenText(twoBar)))
+assert.ok(/数字键 1–4 选颜色对/.test(flattenText(twoBar)) && /1 夜航蓝\/亮黄 2 深绿\/亮绿 3 紫\/亮粉 4 中国红\/晴空蓝/.test(flattenText(twoBar)), '双色 note advertises 4 numeric shortcuts with the new pair labels, got ' + JSON.stringify(flattenText(twoBar)))
 twoBar.find((n) => n.props['data-sb-two-preset'] === 'pine-pink').props.onClick()
 assert.deepEqual(twoCalls, ['pair:pine-pink'], 'clicking a pair calls onTwoPair (toggle handler); no clear callback exists')
 // hidden pair: start preserved, pressed=false, "已隐藏 · start" label, note counts hidden pairs
@@ -1156,7 +1156,7 @@ assert.equal(twoBarHidden.find((n) => n.props['data-sb-two-preset'] === 'navy-ye
 assert.ok(/已隐藏 1 个颜色对/.test(flattenText(twoBarHidden)) && /点颜色对显示并选中/.test(flattenText(twoBarHidden)), 'note mentions the hidden pair can be shown and selected again, got ' + JSON.stringify(flattenText(twoBarHidden)))
 // selecting an unset pair → its own prompt; no active pair → generic toggle hint
 const twoBarEmpty = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'two', twoPair: 'plum-green', twoLayers: resolveTwoColorLayers(strongModel, {}, {}).layers, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
-assert.ok(/双色 · 梅紫\/嫩绿：未设起点/.test(flattenText(twoBarEmpty)) && /点盘面候选数/.test(flattenText(twoBarEmpty)) && /设起点后再点该颜色对可隐藏/.test(flattenText(twoBarEmpty)), 'selecting an unset pair prompts for a candidate start, got ' + JSON.stringify(flattenText(twoBarEmpty)))
+assert.ok(/双色 · 紫\/亮粉：未设起点/.test(flattenText(twoBarEmpty)) && /点盘面候选数/.test(flattenText(twoBarEmpty)) && /设起点后再点该颜色对可隐藏/.test(flattenText(twoBarEmpty)), 'selecting an unset pair prompts for a candidate start, got ' + JSON.stringify(flattenText(twoBarEmpty)))
 assert.equal(twoBarEmpty.find((n) => n.props['data-sb-two-preset'] === 'plum-green').props['data-sb-two-active'], 'true', 'unset pair selected via data-sb-two-active')
 const twoBarNoActive = walk(renderEditorToolbar({ editor: strongModel, selected: null, mode: 'two', twoPair: '', twoLayers: strongResolved.layers, twoOverlapCount: 0, twoHidden: ['navy-yellow'], onTwoPair: () => {}, onMode: () => {}, onAction: () => {}, onReset: () => {}, colorOptions: model.colorOptions }))
 assert.ok(/4 个预设颜色对/.test(flattenText(twoBarNoActive)) && /点未选中的颜色对先选中它/.test(flattenText(twoBarNoActive)) && /再点已选中且显示中的颜色对才隐藏/.test(flattenText(twoBarNoActive)) && /再点同候选取消该网/.test(flattenText(twoBarNoActive)), 'with no active pair the note explains the select-first + hide-when-selected + cancel workflow, got ' + JSON.stringify(flattenText(twoBarNoActive)))
@@ -1708,6 +1708,14 @@ assert.equal(parseGrid('........./........./........./........./........./......
   assert.equal(peerNodes.filter((n) => 'data-sb-peer' in n.props).length, 0, 'classic r4c4: no peer tint (row 8 + col 8 + box 8 − overlaps grey removed)')
   const out1 = peerNodes.find((n) => 'data-sb-selection-outline' in n.props)
   assert.equal((out1.props.d.match(/M/g) || []).length, 4, 'single cell outline = 4 boundary runs')
+  // 续二十 (2026-12-28 20:22 user): 「Selected 的UI…只是边框变蓝，背景不需要淡蓝色」— the per-cell
+  // selection rect is now transparent (contract/selector only); the blue border is the outline path.
+  const selRect0 = byKey(peerNodes, 'selection')[0]
+  assert.equal(selRect0.props.fill, 'none', 'selected cell rect: no pale-blue background (border-only)')
+  assert.equal(selRect0.props.stroke, 'none', 'selected cell rect: outline path paints the border, not the rect')
+  assert.equal(out1.props.stroke, LIGHT_THEME.accent, 'selection border is the accent blue')
+  assert.equal(out1.props.strokeWidth, 3.2, 'selection border width 3.2')
+  assert.equal(out1.props.fill, 'none', 'selection outline is stroke-only')
   const adjSvg = renderBoardSvg(classicModel, { selectedCells: ['r1c1', 'r1c2'], onSelectCell: () => {} })
   const adjNodes = walk(adjSvg)
   assert.equal(byKey(adjNodes, 'selection').length, 2)

@@ -119,6 +119,9 @@ body {
   margin: 0 0 10px;
 }
 .brand { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 0 0 auto; }
+/* 续二十: header brand column — desktop = brand row only; mobile = brand + timer stacked under it. */
+.brand-col { display: flex; align-items: center; min-width: 0; flex: 0 0 auto; }
+.brand-timer { display: flex; align-items: center; }
 /* Brand mark = the same 「蓝白九宫 / Paper Grid」 artwork as the app icon / favicon
    (icons/favicon.svg?v=6): rounded blue tile + 3×3 white sudoku board, transparent corners. */
 .brand-mark {
@@ -997,9 +1000,9 @@ body[data-ds-dark-theme] .level-card.is-selected {
     --tools-w: 350px;
     --col-gap: 18px;
     --content-w: min(1240px, 100vw - 40px);
-    /* 续十八: the board bar above the board (timer + /v2/ chain) takes 42px; shrink the stage so
-       the board + bar never overlap and the desktop page still never scrolls. */
-    --bar-h: 44px;
+    /* 续二十: 计时器搬到右栏工具栏上方；棋盘上方只剩 /v2/ 的地址链路条（V2 才占 42px）。
+       V1 没有地址链路 → --bar-h 0，棋盘 stage 变大；V2 仍留 44px 给链路条。 */
+    --bar-h: 0px;
     --workspace-h: calc(100dvh - (var(--pad-y) * 2) - var(--header-h) - var(--header-gap) - var(--bar-h));
     --stage: min(var(--workspace-h), calc(var(--content-w) - var(--tools-w) - var(--col-gap)));
     height: 100vh;
@@ -1010,6 +1013,7 @@ body[data-ds-dark-theme] .level-card.is-selected {
     overflow: hidden;
     padding: var(--pad-y) var(--pad-x);
   }
+  .app.has-chain-bar { --bar-h: 44px; }
 
   /* app bar: one quiet row */
   .app-header {
@@ -1052,6 +1056,8 @@ body[data-ds-dark-theme] .level-card.is-selected {
     flex-direction: column;
   }
   .board-bar { max-width: none; margin: 0 0 8px; }
+  /* 续二十: desktop timer — right column, above the toolbar (aligned to the column's right edge). */
+  .web-timer-row { display: flex; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 36px; }
   /* 续十八: with the logic-tools panel the right inspector can be taller than the stage;
      scroll it inside the stage (the page itself still never scrolls on desktop). */
   .board-host [data-sb-web-right] {
@@ -1376,6 +1382,12 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .brand { flex: 0 0 auto; gap: 7px; }
   .brand-mark { width: 32px; height: 32px; border-radius: 23%; }
   .brand h1 { font-size: 18px; }
+  /* 续二十: mobile/tablet timer — stacked right under the brand mark; compact (no 计时中 text). */
+  .brand-col { flex-direction: column; align-items: flex-start; align-self: center; gap: 4px; min-width: 0; }
+  .brand-timer .timer-state { display: none; }
+  .brand-timer .timer-bar { gap: 4px; padding: 2px 4px 2px 8px; box-shadow: none; }
+  .brand-timer .timer-bar .timer-value { min-width: 36px; font-size: 11.5px; }
+  .brand-timer .timer-bar .timer-toggle { height: 24px !important; padding: 0 7px !important; font-size: 10.5px !important; }
   .controls { flex: 1 1 auto; width: auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .level-trigger { flex: 1 1 150px; width: auto; min-width: 0; height: 44px; padding: 0 8px 0 10px; border-radius: 12px; }
   .level-trigger-title { font-size: 12.5px; }
@@ -1490,6 +1502,14 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .board-host [data-sb-toolbar-info] > button { width: auto !important; min-width: 58px !important; padding: 0 10px !important; }
 }
 @media (max-width: 599px) {
+  /* 续二十: phones — the timer sits in the empty corner under the logo (absolute, out of flow):
+     brand column keeps its width, header height does not grow, buttons are not squeezed. */
+  .brand-col { position: relative; }
+  .brand-timer { position: absolute; top: calc(100% + 2px); left: 0; }
+  .brand-timer .timer-bar { gap: 2px; padding: 2px 2px 2px 5px; font-size: 10.5px; }
+  .brand-timer .timer-bar .timer-icon { font-size: 10px; }
+  .brand-timer .timer-bar .timer-value { min-width: 28px; font-size: 10.5px; letter-spacing: 0; }
+  .brand-timer .timer-bar .timer-toggle { height: 22px !important; padding: 0 4px !important; font-size: 10px !important; }
   /* phones: picker on its own row, then the three action buttons in one equal row */
   .controls { flex-wrap: wrap; justify-content: stretch; }
   .level-trigger { flex: 1 1 100%; }
@@ -2182,7 +2202,8 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 }
 
 /* ===== 续十八（2026-12-28 晚）：/v2/ 版本预览 + 逻辑工具 + 地址链路 + 计时器 ================ */
-/* Board bar above the board (both pages): per-puzzle timer (left) + address chain (v2 only). */
+/* 续二十: board bar above the board — address chain only (/v2/). Timer: desktop → right column
+   above the toolbar (.web-timer-row); mobile → under the brand mark (.brand-timer). */
 .board-bar {
   width: 100%;
   max-width: 780px;
@@ -2191,7 +2212,7 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  min-height: 34px;
+  min-height: 36px;
 }
 .timer-bar {
   display: inline-flex;
@@ -2284,61 +2305,23 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
   white-space: nowrap;
 }
 
-/* ===== 续十九：工具页签 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS + 清空所选）—— 数字键同款 3 列 × 2 行 ===== */
-/* 沿用数字键的 3 列网格（[data-sb-options] > button 默认 span 2），给工具键一点「纸墨 + 微蓝」的质感：
-   浅蓝渐变底、蓝色线性小图标、悬停轻抬；清空所选是中性幽灵键；点下去出结果回执卡片。 */
+/* ===== 续十九/续二十：工具页签 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS + 清空所选）=====
+   续二十 (20:51 用户): 「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈…为什么没有遵循统一风格」
+   ⇒ 工具键彻底回归统一选项按钮样式：同字号/字重/圆角/高度/底色/边框/悬停（通用规则见上），
+   不再用蓝渐变/蓝边/蓝字/加大字距/额外阴影；只保留标签前的小线性图标（跟随文字色、略淡），
+   网格仍是 3 列 × 2 行（同数字键）。清空所选也和其它清除/功能键同款（不再单独染灰）。 */
 .board-host [data-sb-options][data-sb-options-mode="tools"] > button {
   grid-column: span 2 !important;
-  height: 46px !important;
-  padding: 0 6px !important;
+  padding: 0 4px !important;
   font-size: 13px !important;
-  font-weight: 700 !important;
-  letter-spacing: .02em !important;
-  border-radius: 11px !important;
+  letter-spacing: normal !important;
 }
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] {
-  background: linear-gradient(180deg, #fbfdff 0%, #f1f6fd 100%) !important;
-  border-color: #cfdcf0 !important;
-  color: #1b2b45 !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .85) inset, 0 3px 8px -6px rgba(27, 70, 181, .45);
-}
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family]:hover:not(:disabled) {
-  filter: none !important;
-  background: linear-gradient(180deg, #ffffff 0%, #e9f1fd 100%) !important;
-  border-color: #7f9fe0 !important;
-  color: #153a86 !important;
-  box-shadow: 0 8px 16px -10px rgba(27, 70, 181, .55);
-  transform: translateY(-1px);
-}
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] .sb-tool-ico { color: #1b46b5; opacity: 1; }
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
-  background: var(--surface) !important;
-  border-color: var(--border) !important;
-  color: var(--muted) !important;
-  font-weight: 650 !important;
-  box-shadow: none;
-}
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] .sb-tool-ico { color: var(--muted); opacity: .75; }
-body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] {
-  background: linear-gradient(180deg, #1b2740 0%, #162238 100%) !important;
-  border-color: rgba(127, 169, 255, .32) !important;
-  color: #dbe7ff !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 4px 10px -8px rgba(0, 0, 0, .7);
-}
-body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family]:hover:not(:disabled) {
-  filter: none !important;
-  background: linear-gradient(180deg, #223354 0%, #1b2d4c 100%) !important;
-  border-color: rgba(127, 169, 255, .55) !important;
-  color: #fff !important;
-}
-body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-logic-family] .sb-tool-ico { color: #9db9ff; opacity: 1; }
-body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
-  background: var(--surface) !important;
-  border-color: rgba(226, 232, 240, .16) !important;
-  color: var(--muted) !important;
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button .sb-tool-ico {
+  color: currentColor;
+  opacity: .62;
 }
 .sb-tool-opt { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; white-space: nowrap; }
-.sb-tool-opt .sb-tool-ico { flex: 0 0 auto; opacity: .9; }
+.sb-tool-opt .sb-tool-ico { flex: 0 0 auto; }
 /* result receipt under the toolbar (only after a run) — soft tinted card with a tiny pop-in */
 .board-host .sb-logic-result-card { animation: sbResultIn .18s ease-out both; }
 @keyframes sbResultIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }

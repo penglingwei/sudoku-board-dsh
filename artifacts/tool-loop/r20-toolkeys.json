@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步",
+    "ok": true,
+    "ms": 9045,
+    "checks": 13,
+    "failed": 0,
+    "errors": []
+  }
+}

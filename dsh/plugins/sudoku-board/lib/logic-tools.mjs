@@ -160,10 +160,10 @@ export const LOGIC_TOOL_GROUPS = [
  * 数链只选起点 / 终点候选也能查：selection 覆盖 pattern 的首尾格即命中（preferMatches 按覆盖数取最佳）。
  */
 export const LOGIC_FAMILY_TOOLS = [
-  { id: 'subsets', label: '数对', hint: '数对：显性 / 隐性 数对 · 三数对 · 四数对（自动判断命中哪种，一起应用）', members: ['pair', 'triple', 'quad'] },
-  { id: 'chains', label: '数链', hint: '数链：同数链（X链 / 摩天楼 / 双线风筝 / 起重机）+ 异数链（XY链）自动判断；只选起点、终点候选也能查', members: ['single-chain', 'xy-chain'] },
-  { id: 'wings', label: '翼', hint: '翼：XY-Wing / XYZ-Wing / W-Wing 自动判断', members: ['y-wing', 'xyz-wing', 'w-wing'] },
-  { id: 'fish', label: '鱼', hint: '鱼：X翼 / 三剑鱼 / 水母，带鳍（退化）鱼也算鱼——自动判断，不用分几阶、带不带鳍', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
+  { id: 'subsets', label: '数对', hint: '数对：先点选候选数（如显性数对的两格）→ 再点它判断所选组合（显性 / 隐性 数对 · 三数对 · 四数对）', members: ['pair', 'triple', 'quad'] },
+  { id: 'chains', label: '数链', hint: '数链：先点选候选数（只点起点、终点也算）→ 再点它判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链）', members: ['single-chain', 'xy-chain'] },
+  { id: 'wings', label: '翼', hint: '翼：先点选候选数（如两翼端点）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'w-wing'] },
+  { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
 ]
 
 const GROUP_BY_ID = new Map(LOGIC_TOOL_GROUPS.map((g) => [g.id, g]))
@@ -270,6 +270,46 @@ function joinedExplanation(det) {
 }
 
 /**
+ * 续二十 (2026-12-28 20:29 user): 「工具的逻辑是，先选候选数…就是判断用户选的候选数组合能不能
+ * 使用『鱼』等工具，现在的方案太主动了」— strict candidate-selection matching.
+ * `selectedKeys` are the user's selected candidate keys (`cell:digit`), `selCells` their cells,
+ * `family` is subsets | chains | wings | fish (or '' for a single technique).
+ * Rule: the selected cells must lie on the pattern, and the selection must BE the pattern:
+ *   - 数对 / 鱼: selected cells === pattern cells (all pattern cells selected, nothing else);
+ *     鱼 additionally requires every selected digit === the fish digit; 数对 requires every
+ *     selected digit ∈ the subset's digit set (naked/hidden).
+ *   - 数链: selected cells ⊆ pattern cells, at least 2 (start + end endpoints are enough);
+ *     every selected digit === the chain digit (X链/摩天楼/双线风筝/起重机/XY链).
+ *   - 翼: selected cells ⊆ pattern cells, at least 2 (e.g. the two wing endpoints); the wing
+ *     cells are bivalue by construction, so the cells themselves identify the pattern.
+ * Anything else is NOT a match (no whole-board fallback, no "elsewhere" hint).
+ */
+function strictInstanceOk(inst, selectedKeys, selCells, family) {
+  if (!inst || !Array.isArray(inst.patternCells)) return false
+  const pat = uniq(inst.patternCells)
+  if (!pat.length || !selCells.length) return false
+  if (!selCells.every((c) => pat.includes(c))) return false
+  const digits = selectedKeys.map((k) => Number(String(k).split(':')[1])).filter((d) => Number.isInteger(d))
+  const single = inst.digit !== undefined && inst.digit !== null && Number.isFinite(Number(inst.digit))
+  const subsetDigits = Array.isArray(inst.digits) ? inst.digits.map(Number) : null
+  if (family === 'subsets' || subsetDigits) {
+    if (selCells.length !== pat.length || !pat.every((c) => selCells.includes(c))) return false
+    if (subsetDigits && subsetDigits.length && !digits.every((d) => subsetDigits.includes(d))) return false
+    return true
+  }
+  if (family === 'fish') {
+    if (selCells.length !== pat.length || !pat.every((c) => selCells.includes(c))) return false
+    if (single && !digits.every((d) => d === Number(inst.digit))) return false
+    return true
+  }
+  // 数链 / 翼: endpoints (or more pattern cells) are enough, at least two cells.
+  if (selCells.length < 2) return false
+  if (family === 'wings') return true
+  if (single && !digits.every((d) => d === Number(inst.digit))) return false
+  return true
+}
+
+/**
  * Run one aggregated logic tool on a classic state.
  *
  * @param {{variant?:string, values:object, candidates:object}} state
@@ -291,8 +331,26 @@ export function runLogicTool(state, toolId, options = {}) {
       explanation: '', reason: 'unknown logic tool: ' + String(toolId || ''), warnings: [], errors: ['unknown logic tool'],
     }
   }
-  const selection = Array.isArray(options.selection) ? options.selection.filter(Boolean) : []
-  const includeInert = options.includeInert !== undefined ? Boolean(options.includeInert) : selection.length > 0
+  let selection = Array.isArray(options.selection) ? options.selection.filter(Boolean) : []
+  const selectedCandidates = Array.isArray(options.selectedCandidates) ? options.selectedCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
+  const strictSelection = options.strictSelection === true
+  // 续二十 strict tool mode: NO selection → do nothing (no whole-board detection at all).
+  if (strictSelection && !selectedCandidates.length) {
+    return {
+      ok: true, toolId: tool.id, toolLabel: tool.label, group: tool.group, groupLabel: tool.groupLabel,
+      aggregate: Boolean(tool.aggregate), family: Boolean(tool.family), members: Array.isArray(tool.members) ? tool.members.slice() : null,
+      status: 'need-selection', matched: false, inert: false, selection: [], selectedCandidates: [], strictSelection: true, wholeBoard: false,
+      eliminations: [], placements: [], patternCells: [], techniqueMatches: [], matchedNames: [], matchedIds: [], foundElsewhere: [],
+      explanation: '', reason: 'select candidates first', warnings: [], errors: [],
+    }
+  }
+  if (strictSelection) {
+    selection = uniq(selectedCandidates.map((k) => String(k).split(':')[0])).sort((a, b) => {
+      const ma = /^r([1-9])c([1-9])$/.exec(a) || []; const mb = /^r([1-9])c([1-9])$/.exec(b) || []
+      return (Number(ma[1]) - Number(mb[1])) || (Number(ma[2]) - Number(mb[2]))
+    })
+  }
+  const includeInert = strictSelection ? true : (options.includeInert !== undefined ? Boolean(options.includeInert) : selection.length > 0)
   const baseOpts = selection.length ? { selection, includeInert } : { includeInert }
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
@@ -364,6 +422,27 @@ export function runLogicTool(state, toolId, options = {}) {
     }
     if (keep.length && keep.length < techniqueMatches.length) techniqueMatches.splice(0, techniqueMatches.length, ...keep)
   }
+  // 续二十 strict candidate-selection mode: filter down to instances that match the user's
+  // selected candidate combination exactly (see strictInstanceOk); drop any "elsewhere" hints.
+  if (strictSelection) {
+    const family = tool.family ? tool.id : (tool.group || '')
+    const strictMatches = []
+    for (const m of techniqueMatches) {
+      const insts = Array.isArray(m.matches) ? m.matches : []
+      const okInsts = insts.filter((inst) => strictInstanceOk(inst, selectedCandidates, selection, family))
+      if (!okInsts.length) continue
+      strictMatches.push(Object.assign({}, m, {
+        eliminations: dedupeElims(okInsts.flatMap((i) => i.eliminations || [])),
+        placements: dedupePlacements(okInsts.flatMap((i) => i.placements || [])),
+        patternCells: uniq(okInsts.flatMap((i) => i.patternCells || [])),
+        explanation: uniq(okInsts.map((i) => i.explanation || '').filter(Boolean)).join('；'),
+        matches: okInsts,
+      }))
+    }
+    techniqueMatches.length = 0
+    techniqueMatches.push(...strictMatches)
+    foundElsewhere.length = 0
+  }
   const matched = techniqueMatches.length > 0
   const eliminations = dedupeElims(techniqueMatches.flatMap((m) => m.eliminations))
   const placements = dedupePlacements(techniqueMatches.flatMap((m) => m.placements))
@@ -379,7 +458,7 @@ export function runLogicTool(state, toolId, options = {}) {
   if (errors.length && !matched && !foundElsewhere.length) status = 'error'
   const explanation = techniqueMatches.map((m) => m.explanation).filter(Boolean).join('；')
   const reason = status === 'miss'
-    ? 'no matching pattern on the current candidates' + (selection.length ? ' / selected candidates' : '')
+    ? (strictSelection ? 'selected candidates do not form a ' + String(tool.label || tool.id) + ' pattern' : 'no matching pattern on the current candidates' + (selection.length ? ' / selected candidates' : ''))
     : ''
   return {
     ok: status !== 'error',
@@ -394,6 +473,8 @@ export function runLogicTool(state, toolId, options = {}) {
     matched,
     inert,
     selection,
+    selectedCandidates: selectedCandidates.slice(),
+    strictSelection,
     wholeBoard: selection.length === 0,
     eliminations,
     placements,

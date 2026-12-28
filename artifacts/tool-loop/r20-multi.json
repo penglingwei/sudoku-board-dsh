@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
+    "ok": true,
+    "ms": 4993,
+    "checks": 10,
+    "failed": 0,
+    "errors": []
+  }
+}

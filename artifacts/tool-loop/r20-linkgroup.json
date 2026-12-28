@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
+    "ok": true,
+    "ms": 8729,
+    "checks": 10,
+    "failed": 0,
+    "errors": []
+  }
+}

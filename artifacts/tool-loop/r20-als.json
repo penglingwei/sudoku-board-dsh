@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
+    "ok": true,
+    "ms": 14060,
+    "checks": 8,
+    "failed": 0,
+    "errors": []
+  }
+}

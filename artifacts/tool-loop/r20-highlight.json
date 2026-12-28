@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
+    "ok": true,
+    "ms": 4842,
+    "checks": 7,
+    "failed": 0,
+    "errors": []
+  }
+}

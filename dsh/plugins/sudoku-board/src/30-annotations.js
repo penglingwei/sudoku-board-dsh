@@ -1003,6 +1003,16 @@
      * (yellow vs orange no longer sit at the same lightness, and the old ice-cyan/sky-blue
      * light pair was replaced by light green vs sky blue).
      *
+     * 续二十 (2026-12-28 20:52–20:53 user): 4 pairs re-tuned on user feedback —
+     *   ① 夜航蓝/亮黄 unchanged ("第一对很好");
+     *   ② 深绿/亮绿 (was 深松绿/亮粉; 亮绿 is bright and easy to read);
+     *   ③ 紫/亮粉 (a slightly deep violet — not too dark, stays apart from navy — + a bright/vivid
+     *      pink; was 梅紫/嫩绿; user follow-up 20:59: 紫比浅紫略深、别太深，粉要亮一点);
+     *   ④ 中国红/晴空蓝 — B was #C7E8FF and looked almost white ("跟白色很像…看不出来"),
+     *      so it is now a clearly visible sky blue #7DD3FC and A deepens to #991B1B to keep
+     *      the pair contrast ≥ 4.5. A/B tokens stay `pine/pink`, `plum/green`, `red/sky`
+     *      and ids stay `pine-pink/plum-green/red-sky` (stable keys + legacy aliases).
+     *
      * `a`/`b` are also the derived overlay colour tokens stored in `resolveTwoColorLayers`
      * (`navy`, `yellow`, …); `aHex`/`bHex` are the actual candidate-box fills in BOTH
      * themes and `aInk`/`bInk` the digit inks. Candidate-colour K's nine soft palette
@@ -1015,9 +1025,9 @@
      */
     const TWO_COLOR_PRESETS = [
       { id: 'navy-yellow', a: 'navy', b: 'yellow', aHex: '#123F9E', bHex: '#FFE066', aInk: '#ffffff', bInk: '#16202c', aName: '夜航蓝', bName: '亮黄', label: '夜航蓝/亮黄' },
-      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#FFC7DE', aInk: '#ffffff', bInk: '#16202c', aName: '深松绿', bName: '亮粉', label: '深松绿/亮粉' },
-      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B1D5E', bHex: '#A8F0B8', aInk: '#ffffff', bInk: '#16202c', aName: '梅紫', bName: '嫩绿', label: '梅紫/嫩绿' },
-      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#B91C1C', bHex: '#C7E8FF', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
+      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#86F58E', aInk: '#ffffff', bInk: '#16202c', aName: '深绿', bName: '亮绿', label: '深绿/亮绿' },
+      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B24C9', bHex: '#FFB8DC', aInk: '#ffffff', bInk: '#16202c', aName: '紫', bName: '亮粉', label: '紫/亮粉' },
+      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#991B1B', bHex: '#7DD3FC', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
     ]
     const TWO_PRESET_ALIASES = {
       'blue-orange': 'navy-yellow',

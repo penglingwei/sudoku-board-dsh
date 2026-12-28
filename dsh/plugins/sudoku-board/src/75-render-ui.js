@@ -267,7 +267,7 @@
       if (logicTools && mode === 'tools') {
         selectedText = toolSelCount
           ? '已选 ' + String(toolSelCount) + ' 个候选 · ' + toolSelList.join(' ') + (toolSelCount > toolSelList.length ? ' …' : '')
-          : '未选候选（整盘查找）'
+          : '未选候选（先选候选数，再点工具）'
       } else if (alsBuildOn) {
         const status = ALS_GROUP_IDS.map((gid) => {
           const info = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
@@ -283,16 +283,19 @@
       const baseToolDefs = classic
         ? TOOL_SHORTCUTS.filter(([key]) => key !== 'border').map(([key, label, shortcut]) => [key, key === 'color' ? '着色' : label, shortcut])
         : TOOL_SHORTCUTS
-      // `ALS` is a first-class tool tab parallel to 填数/…/双色, but only exists on a board
-      // that actually carries `als` notation (plain boards don't get a dead empty tool).
-      // Classic always exposes the ALS tab: with marks it is the view/clear tool, without marks it is the ALS builder. Chaos keeps the tab conditional on marks.
-      const toolDefs = (logicTools ? [LOGIC_TOOL_DEF] : []).concat(baseToolDefs).concat((alsCount > 0 || classic) ? [ALS_TOOL_DEF] : [])
+      // 续二十 (2026-12-28 20:14 user): 「测试页里 "ALS" 去掉，然后 "工具"放到 "ALS"的位置，快捷键还是F」
+      // ⇒ on the standalone web pages (logicTools) there is NO separate ALS tab: the 工具 tab sits
+      // at the old ALS slot (last, F) and ALS is the 5th key inside 工具 (clicking it enters ALS
+      // build/view; the 工具 tab stays pressed via tabActive). DSH cards/sidebar (no logicTools)
+      // keep the classic ALS tab at F. Chaos web keeps its 边界(T)+高亮(R) + 工具(F); 9 tabs.
+      const toolDefs = logicTools ? baseToolDefs.concat([LOGIC_TOOL_DEF]) : baseToolDefs.concat((alsCount > 0 || classic) ? [ALS_TOOL_DEF] : [])
+      const tabActive = (key) => mode === key || (key === 'tools' && mode === 'als')
       const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
-        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
+        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': tabActive(key),
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
       }, { style: Object.assign({}, PILL, sidebar
         ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
-        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
+        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(tabActive(key))) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
 
       // 重做 (2026-12-27 late, user): single click — appends a `重启` node at the end of the
       // timeline and returns the board to 题目最初. No two-step confirm / armed state:
@@ -347,9 +350,9 @@
           key, false, false, onClick, title, family ? { 'data-sb-logic-family': family } : undefined
         )
         options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
-        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：切到 ALS 页签，指定 A/B/C 三组即可自动补全 X/Y/Z/目标；已有 ALS 标注可查看/清除（也算一个逻辑工具）', 'als'))
-        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）'))
-        note = '点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选'
+        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：点它进入 ALS 构建（指定 A/B/C 三组即可自动补全 X/Y/Z/目标）；已有 ALS 标注时在此查看/显隐/清除；再点「工具」页签（F）回 5 个工具键', 'als'))
+        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（先选候选数，再点工具；数字键 0 / 退格、Escape 也可清空）'))
+        note = '先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
@@ -560,7 +563,7 @@
           option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
             (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
           ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
-          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 页签变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
+          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
         ]
         note = alsHiddenAll
           ? 'ALS：标记已隐藏（全部层关闭，盘面只剩候选）；点「显示」恢复全部；「清除」删 ALS 标注（不动其它）；显隐只影响显示、不改盘/快照/stateId'

@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:8802/",
+  "loop": {
+    "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
+    "ok": true,
+    "ms": 11173,
+    "checks": 20,
+    "failed": 0,
+    "errors": []
+  }
+}

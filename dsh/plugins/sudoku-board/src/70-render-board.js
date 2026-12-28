@@ -183,11 +183,11 @@
       // 包括候选数是包含对应高亮数字的那个格子也要…背景蓝色/浅灰色现在没了」), so an unselected
       // highlighted candidate cell's unboxed fake plates add the SAME highlightFill shade as the
       // cell behind them (plate + shade == cell tint → no extra square).
-      // A SELECTED cell gets neither: the selection rect (.24) is painted on top of the whole
-      // cell, so a pale shade under it would blend into a darker plate (old rgb(178,199,234) vs
-      // cell rgb(197,213,239)) — the extra "third state" on a selected 双值格. Without the shade
-      // the white plate under the same .24 wash equals the cell background → the selected
-      // 双值格 is ONE uniform blue; only two states remain: unselected 浅灰 / selected 蓝.
+      // 续二十 (2026-12-28 20:22 user: 「Selected 的UI…只是边框变蓝，背景不需要淡蓝色。淡蓝色
+      // 是用在其他地方的」): selection is now a BLUE BORDER ONLY (no pale-blue wash), so a
+      // selected cell keeps its plain background. A selected cell still gets NO highlight shade
+      // (pale blue belongs to unselected highlighted cells): `cellTinted` skips selected cells,
+      // so a selected highlighted / 双值 candidate cell keeps plain white plates + the blue border.
       const cellTinted = (hlXYCell || hlMask !== 0) && !selected
       const cellFill = baseInfo.cellFills[entry.pos.r * 9 + entry.pos.c]
       for (let k = 0; k < entry.digits.length; k += 1) {
@@ -410,9 +410,9 @@
         // 不要你这个」→ 续八 had dropped the candidate-cell pale background to chase "两种状态";
         // the real extra state was the darker candidate plate inside a SELECTED highlighted 双值格
         // (see buildBoardCandidateMaskCell's `selected` guard). Candidate cells keep the pale
-        // background again; a selected cell stays ONE uniform selection blue (.24) because
-        // highlightTints paints fill:none for selected cells and the candidate plates add no
-        // shade when selected. Unselected highlighted = 浅灰, selected = 蓝 → two states.
+        // background again; a selected cell gets NO pale wash (续二十: selection = blue border
+        // only), because highlightTints paints fill:none for selected cells and the candidate
+        // plates add no shade when selected. Unselected highlighted = 浅蓝, selected = 白底+蓝框.
         // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
         if (hlDigit) {
           for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
@@ -456,12 +456,13 @@
         return out
       })
       // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」:
-      // selected cells must read as ONE blue state — the same-digit/XY highlight tint is
-      // NOT painted under a selected cell (its ring + accent glyphs still mark the highlight),
-      // so a selected cell is always exactly selectionFill (no .13 vs .14 vs .24 vs .35 mixing).
+      // selected cells must read as border-only — the same-digit/XY highlight tint is NOT
+      // painted under a selected cell (its ring + accent glyphs still mark the highlight), so a
+      // selected cell always keeps its plain background + the blue selection border (续二十).
       // 续九: candidate cells containing the highlighted digit are back in hlTintList (pale
       // fill when unselected); when selected their tint node stays but with fill:'none', matching
-      // the selected value cells — so selected = one blue, unselected highlighted = pale grey.
+      // the selected value cells — so selected highlighted = plain background + blue border,
+      // unselected highlighted = pale blue tint.
       const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
@@ -1234,6 +1235,10 @@
       // made the whole board feel cluttered; they focus on the SAME-DIGIT highlight
       // instead. No [data-sb-peer] rects are drawn any more; the selection rects, merged
       // outline and highlight tints (same-digit / XY) are unchanged. `theme.peerFill` is gone.
+      // 续二十 (2026-12-28 20:22 user): Selected UI = blue border only, NO pale-blue background
+      // (light blue is reserved for highlight / other places). The per-cell rects stay in the DOM
+      // (data-sb-selection-cell is the selection contract) but are transparent; the merged
+      // outline path paints the blue border (accent, 3.2px).
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {
@@ -1242,29 +1247,18 @@
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? theme.selectionActiveFill : theme.selectionFill, stroke: 'none' }))
+        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: 'none', stroke: 'none' }))
       })
         const outline = selectionOutlinePath(selectedList, x0, y0)
         if (outline) out.push(h('path', { key: 'selOutline', 'data-sb-selection-outline': '', d: outline, fill: 'none', stroke: theme.accent, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { pointerEvents: 'none' } }))
         return out
       })
-      // 续十八 (v2 /v2/ 逻辑工具): transient view-only marks — selected candidate plates
-      // (candidate multi-select for a logic tool) and the last hit's pattern cells.
-      // Never persisted / never in stateId; pointerEvents none (overlay group is none).
-      const toolOut = cacheGet('toolLayer', [model, opts.toolCands, opts.toolPattern, theme, dark], () => {
+      // 续十八→续二十: transient view-only marks — only the selected candidate plates
+      // (candidate multi-select for a logic tool). 续二十 (2026-12-28 20:29 user): the old
+      // pattern-cell frames (「蓝框框好多格子圈出来…还去不掉」) are GONE — the tool judges the
+      // selected combination and never circles pattern cells. Never persisted / never in stateId.
+      const toolOut = cacheGet('toolLayer', [model, opts.toolCands, theme, dark], () => {
         const out = []
-        const pat = Array.isArray(opts.toolPattern) ? opts.toolPattern : []
-        pat.forEach((cell) => {
-          const pos = cellXY(cell)
-          if (!pos) return
-          const gx = x0 + pos.c * CELL
-          const gy = y0 + pos.r * CELL
-          out.push(h('path', {
-            key: 'toolpat:' + cell, 'data-sb-tool-pattern-cell': cell,
-            d: alsRoundRect(gx + 2.2, gy + 2.2, CELL - 4.4, CELL - 4.4, 8),
-            fill: dark ? 'rgba(167,139,250,.14)' : 'rgba(124,58,237,.08)', stroke: dark ? '#c4b5fd' : '#7c3aed', strokeWidth: 2.4, strokeLinejoin: 'round',
-          }))
-        })
         const selKeys = Array.isArray(opts.toolCands) ? opts.toolCands : []
         selKeys.forEach((key) => {
           const parts = String(key).split(':')

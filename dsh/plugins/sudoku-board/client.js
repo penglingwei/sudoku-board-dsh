@@ -57,7 +57,8 @@ window.__ModuleLoader__.load({
      *  Q W E R = 填数 / 候选 / 着色(颜色) / 高亮,  A S D F = 链 / 候选色 / 双色 / ALS;
      *  chaos-only 边界 = T (next to R, QWERT row). (2026-12-28 下午 user: 「工具快捷键设计成 QWER 和
      *  ASDF 因为它们在键盘相同区域，方便按」.) Display order stays 填数/候选/颜色/边界/高亮/链/
-     *  候选色/双色 (+ALS when marks / on classic). */
+     *  候选色/双色 + 最后一个 F except on the standalone web pages (V1//v2/) the last F tab is
+     *  「工具」(5 logic tools incl. ALS); DSH cards/sidebar keep ALS as the F tab. */
     const TOOL_SHORTCUTS = [['digit', '填数', 'Q'], ['candidate', '候选', 'W'], ['color', '颜色', 'E'], ['border', '边界', 'T'], ['highlight', '高亮', 'R'], ['link', '链', 'A'], ['candcolor', '候选色', 'S'], ['two', '双色', 'D']]
     const ALS_TOOL_DEF = ['als', 'ALS', 'F']
     const TOOL_KEY_MAP = { q: 'digit', w: 'candidate', e: 'color', r: 'highlight', a: 'link', s: 'candcolor', d: 'two', f: 'als', t: 'border' }
@@ -294,16 +295,14 @@ window.__ModuleLoader__.load({
       dark: false, blank: '#ffffff', boardBg: '#ffffff', boardBorder: 'rgba(22,34,54,.12)',
       grid: '#bcc7d4', box: '#7f93a8', outline: '#1a2330', digit: '#16202c', candidate: '#445063',
       clue: '#4f5d6f', clueHot: '#0b4fbd', secondClue: '#5e6b7d',
-      accent: '#0b4fbd', newStroke: '#ffffff', selectionFill: 'rgba(11,79,189,.24)',
-      selectionActiveFill: 'rgba(11,79,189,.24)',
+      accent: '#0b4fbd', newStroke: '#ffffff',
       highlightFill: 'rgba(11,79,189,.14)', linkWeak: '#a85a0f',
     }
     const DARK_THEME = {
       dark: true, blank: '#121922', boardBg: '#0f151d', boardBorder: 'rgba(190,205,225,.20)',
       grid: '#334253', box: '#6f8299', outline: '#d9e1ea', digit: '#f1f5fa', candidate: '#c2ccda',
       clue: '#b3bfd0', clueHot: '#8cc2ff', secondClue: '#98a6b9',
-      accent: '#86c1ff', newStroke: '#0f151d', selectionFill: 'rgba(134,193,255,.32)',
-      selectionActiveFill: 'rgba(134,193,255,.32)',
+      accent: '#86c1ff', newStroke: '#0f151d',
       highlightFill: 'rgba(134,193,255,.18)', linkWeak: '#ffc46b',
     }
     const SOFT_DARK_BY_LIGHT = {}
@@ -1859,6 +1858,16 @@ window.__ModuleLoader__.load({
      * (yellow vs orange no longer sit at the same lightness, and the old ice-cyan/sky-blue
      * light pair was replaced by light green vs sky blue).
      *
+     * 续二十 (2026-12-28 20:52–20:53 user): 4 pairs re-tuned on user feedback —
+     *   ① 夜航蓝/亮黄 unchanged ("第一对很好");
+     *   ② 深绿/亮绿 (was 深松绿/亮粉; 亮绿 is bright and easy to read);
+     *   ③ 紫/亮粉 (a slightly deep violet — not too dark, stays apart from navy — + a bright/vivid
+     *      pink; was 梅紫/嫩绿; user follow-up 20:59: 紫比浅紫略深、别太深，粉要亮一点);
+     *   ④ 中国红/晴空蓝 — B was #C7E8FF and looked almost white ("跟白色很像…看不出来"),
+     *      so it is now a clearly visible sky blue #7DD3FC and A deepens to #991B1B to keep
+     *      the pair contrast ≥ 4.5. A/B tokens stay `pine/pink`, `plum/green`, `red/sky`
+     *      and ids stay `pine-pink/plum-green/red-sky` (stable keys + legacy aliases).
+     *
      * `a`/`b` are also the derived overlay colour tokens stored in `resolveTwoColorLayers`
      * (`navy`, `yellow`, …); `aHex`/`bHex` are the actual candidate-box fills in BOTH
      * themes and `aInk`/`bInk` the digit inks. Candidate-colour K's nine soft palette
@@ -1871,9 +1880,9 @@ window.__ModuleLoader__.load({
      */
     const TWO_COLOR_PRESETS = [
       { id: 'navy-yellow', a: 'navy', b: 'yellow', aHex: '#123F9E', bHex: '#FFE066', aInk: '#ffffff', bInk: '#16202c', aName: '夜航蓝', bName: '亮黄', label: '夜航蓝/亮黄' },
-      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#FFC7DE', aInk: '#ffffff', bInk: '#16202c', aName: '深松绿', bName: '亮粉', label: '深松绿/亮粉' },
-      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B1D5E', bHex: '#A8F0B8', aInk: '#ffffff', bInk: '#16202c', aName: '梅紫', bName: '嫩绿', label: '梅紫/嫩绿' },
-      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#B91C1C', bHex: '#C7E8FF', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
+      { id: 'pine-pink', a: 'pine', b: 'pink', aHex: '#0A5544', bHex: '#86F58E', aInk: '#ffffff', bInk: '#16202c', aName: '深绿', bName: '亮绿', label: '深绿/亮绿' },
+      { id: 'plum-green', a: 'plum', b: 'green', aHex: '#6B24C9', bHex: '#FFB8DC', aInk: '#ffffff', bInk: '#16202c', aName: '紫', bName: '亮粉', label: '紫/亮粉' },
+      { id: 'red-sky', a: 'red', b: 'sky', aHex: '#991B1B', bHex: '#7DD3FC', aInk: '#ffffff', bInk: '#16202c', aName: '中国红', bName: '晴空蓝', label: '中国红/晴空蓝' },
     ]
     const TWO_PRESET_ALIASES = {
       'blue-orange': 'navy-yellow',
@@ -3987,11 +3996,11 @@ window.__ModuleLoader__.load({
       // 包括候选数是包含对应高亮数字的那个格子也要…背景蓝色/浅灰色现在没了」), so an unselected
       // highlighted candidate cell's unboxed fake plates add the SAME highlightFill shade as the
       // cell behind them (plate + shade == cell tint → no extra square).
-      // A SELECTED cell gets neither: the selection rect (.24) is painted on top of the whole
-      // cell, so a pale shade under it would blend into a darker plate (old rgb(178,199,234) vs
-      // cell rgb(197,213,239)) — the extra "third state" on a selected 双值格. Without the shade
-      // the white plate under the same .24 wash equals the cell background → the selected
-      // 双值格 is ONE uniform blue; only two states remain: unselected 浅灰 / selected 蓝.
+      // 续二十 (2026-12-28 20:22 user: 「Selected 的UI…只是边框变蓝，背景不需要淡蓝色。淡蓝色
+      // 是用在其他地方的」): selection is now a BLUE BORDER ONLY (no pale-blue wash), so a
+      // selected cell keeps its plain background. A selected cell still gets NO highlight shade
+      // (pale blue belongs to unselected highlighted cells): `cellTinted` skips selected cells,
+      // so a selected highlighted / 双值 candidate cell keeps plain white plates + the blue border.
       const cellTinted = (hlXYCell || hlMask !== 0) && !selected
       const cellFill = baseInfo.cellFills[entry.pos.r * 9 + entry.pos.c]
       for (let k = 0; k < entry.digits.length; k += 1) {
@@ -4214,9 +4223,9 @@ window.__ModuleLoader__.load({
         // 不要你这个」→ 续八 had dropped the candidate-cell pale background to chase "两种状态";
         // the real extra state was the darker candidate plate inside a SELECTED highlighted 双值格
         // (see buildBoardCandidateMaskCell's `selected` guard). Candidate cells keep the pale
-        // background again; a selected cell stays ONE uniform selection blue (.24) because
-        // highlightTints paints fill:none for selected cells and the candidate plates add no
-        // shade when selected. Unselected highlighted = 浅灰, selected = 蓝 → two states.
+        // background again; a selected cell gets NO pale wash (续二十: selection = blue border
+        // only), because highlightTints paints fill:none for selected cells and the candidate
+        // plates add no shade when selected. Unselected highlighted = 浅蓝, selected = 白底+蓝框.
         // (Paths, not <rect>, so the 81-fill / frame / outline rect accounting stays intact.)
         if (hlDigit) {
           for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
@@ -4260,12 +4269,13 @@ window.__ModuleLoader__.load({
         return out
       })
       // 2026-12-27 晚（续六）user: 「选中就是选中，没选中就是没选中」「闪黑一下…深黑的状态」:
-      // selected cells must read as ONE blue state — the same-digit/XY highlight tint is
-      // NOT painted under a selected cell (its ring + accent glyphs still mark the highlight),
-      // so a selected cell is always exactly selectionFill (no .13 vs .14 vs .24 vs .35 mixing).
+      // selected cells must read as border-only — the same-digit/XY highlight tint is NOT
+      // painted under a selected cell (its ring + accent glyphs still mark the highlight), so a
+      // selected cell always keeps its plain background + the blue selection border (续二十).
       // 续九: candidate cells containing the highlighted digit are back in hlTintList (pale
       // fill when unselected); when selected their tint node stays but with fill:'none', matching
-      // the selected value cells — so selected = one blue, unselected highlighted = pale grey.
+      // the selected value cells — so selected highlighted = plain background + blue border,
+      // unselected highlighted = pale blue tint.
       const highlightTints = cacheGet('highlightTints', [model, hlInfo, theme, selectedList], () => {
         const out = []
         for (let i = 0; i < hlTintList.length; i += 1) {
@@ -5038,6 +5048,10 @@ window.__ModuleLoader__.load({
       // made the whole board feel cluttered; they focus on the SAME-DIGIT highlight
       // instead. No [data-sb-peer] rects are drawn any more; the selection rects, merged
       // outline and highlight tints (same-digit / XY) are unchanged. `theme.peerFill` is gone.
+      // 续二十 (2026-12-28 20:22 user): Selected UI = blue border only, NO pale-blue background
+      // (light blue is reserved for highlight / other places). The per-cell rects stay in the DOM
+      // (data-sb-selection-cell is the selection contract) but are transparent; the merged
+      // outline path paints the blue border (accent, 3.2px).
       const selection = cacheGet('selection', [model, theme, selectedList], () => {
         const out = []
       selectedList.forEach((cell, i) => {
@@ -5046,29 +5060,18 @@ window.__ModuleLoader__.load({
         const r = Math.floor(idx / 9)
         const c = idx % 9
         const primary = i === selectedList.length - 1
-        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: primary ? theme.selectionActiveFill : theme.selectionFill, stroke: 'none' }))
+        out.push(h('rect', { key: 'selection:' + cell, 'data-sb-selection': '', 'data-sb-selection-cell': cell, 'data-sb-selection-primary': primary ? '' : undefined, x: x0 + c * CELL + 1.5, y: y0 + r * CELL + 1.5, width: CELL - 3, height: CELL - 3, rx: 5, fill: 'none', stroke: 'none' }))
       })
         const outline = selectionOutlinePath(selectedList, x0, y0)
         if (outline) out.push(h('path', { key: 'selOutline', 'data-sb-selection-outline': '', d: outline, fill: 'none', stroke: theme.accent, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', style: { pointerEvents: 'none' } }))
         return out
       })
-      // 续十八 (v2 /v2/ 逻辑工具): transient view-only marks — selected candidate plates
-      // (candidate multi-select for a logic tool) and the last hit's pattern cells.
-      // Never persisted / never in stateId; pointerEvents none (overlay group is none).
-      const toolOut = cacheGet('toolLayer', [model, opts.toolCands, opts.toolPattern, theme, dark], () => {
+      // 续十八→续二十: transient view-only marks — only the selected candidate plates
+      // (candidate multi-select for a logic tool). 续二十 (2026-12-28 20:29 user): the old
+      // pattern-cell frames (「蓝框框好多格子圈出来…还去不掉」) are GONE — the tool judges the
+      // selected combination and never circles pattern cells. Never persisted / never in stateId.
+      const toolOut = cacheGet('toolLayer', [model, opts.toolCands, theme, dark], () => {
         const out = []
-        const pat = Array.isArray(opts.toolPattern) ? opts.toolPattern : []
-        pat.forEach((cell) => {
-          const pos = cellXY(cell)
-          if (!pos) return
-          const gx = x0 + pos.c * CELL
-          const gy = y0 + pos.r * CELL
-          out.push(h('path', {
-            key: 'toolpat:' + cell, 'data-sb-tool-pattern-cell': cell,
-            d: alsRoundRect(gx + 2.2, gy + 2.2, CELL - 4.4, CELL - 4.4, 8),
-            fill: dark ? 'rgba(167,139,250,.14)' : 'rgba(124,58,237,.08)', stroke: dark ? '#c4b5fd' : '#7c3aed', strokeWidth: 2.4, strokeLinejoin: 'round',
-          }))
-        })
         const selKeys = Array.isArray(opts.toolCands) ? opts.toolCands : []
         selKeys.forEach((key) => {
           const parts = String(key).split(':')
@@ -5386,7 +5389,7 @@ window.__ModuleLoader__.load({
       if (logicTools && mode === 'tools') {
         selectedText = toolSelCount
           ? '已选 ' + String(toolSelCount) + ' 个候选 · ' + toolSelList.join(' ') + (toolSelCount > toolSelList.length ? ' …' : '')
-          : '未选候选（整盘查找）'
+          : '未选候选（先选候选数，再点工具）'
       } else if (alsBuildOn) {
         const status = ALS_GROUP_IDS.map((gid) => {
           const info = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
@@ -5402,16 +5405,19 @@ window.__ModuleLoader__.load({
       const baseToolDefs = classic
         ? TOOL_SHORTCUTS.filter(([key]) => key !== 'border').map(([key, label, shortcut]) => [key, key === 'color' ? '着色' : label, shortcut])
         : TOOL_SHORTCUTS
-      // `ALS` is a first-class tool tab parallel to 填数/…/双色, but only exists on a board
-      // that actually carries `als` notation (plain boards don't get a dead empty tool).
-      // Classic always exposes the ALS tab: with marks it is the view/clear tool, without marks it is the ALS builder. Chaos keeps the tab conditional on marks.
-      const toolDefs = (logicTools ? [LOGIC_TOOL_DEF] : []).concat(baseToolDefs).concat((alsCount > 0 || classic) ? [ALS_TOOL_DEF] : [])
+      // 续二十 (2026-12-28 20:14 user): 「测试页里 "ALS" 去掉，然后 "工具"放到 "ALS"的位置，快捷键还是F」
+      // ⇒ on the standalone web pages (logicTools) there is NO separate ALS tab: the 工具 tab sits
+      // at the old ALS slot (last, F) and ALS is the 5th key inside 工具 (clicking it enters ALS
+      // build/view; the 工具 tab stays pressed via tabActive). DSH cards/sidebar (no logicTools)
+      // keep the classic ALS tab at F. Chaos web keeps its 边界(T)+高亮(R) + 工具(F); 9 tabs.
+      const toolDefs = logicTools ? baseToolDefs.concat([LOGIC_TOOL_DEF]) : baseToolDefs.concat((alsCount > 0 || classic) ? [ALS_TOOL_DEF] : [])
+      const tabActive = (key) => mode === key || (key === 'tools' && mode === 'als')
       const tabs = toolDefs.map(([key, label, shortcut]) => h('button', Object.assign({
-        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': mode === key,
+        key: 'tab:' + key, type: 'button', 'data-sb-tool': key, 'aria-pressed': tabActive(key),
         'aria-keyshortcuts': shortcut, title: label + '（快捷键 ' + shortcut + '）', onClick: () => onMode(key),
       }, { style: Object.assign({}, PILL, sidebar
         ? { position: 'relative', height: rowTabs + 'px', padding: large ? '0 15px 0 10px' : '0 9px 0 4px', fontSize: large ? '13px' : '11.5px', lineHeight: 1, flex: '0 0 auto' }
-        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(mode === key)) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
+        : { position: 'relative', padding: '3px 11px 3px 6px', fontSize: '11.5px', lineHeight: 1.5 }, isOn(tabActive(key))) }), label, keyBadge(shortcut, 'data-sb-tool-key')))
 
       // 重做 (2026-12-27 late, user): single click — appends a `重启` node at the end of the
       // timeline and returns the board to 题目最初. No two-step confirm / armed state:
@@ -5466,9 +5472,9 @@ window.__ModuleLoader__.load({
           key, false, false, onClick, title, family ? { 'data-sb-logic-family': family } : undefined
         )
         options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
-        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：切到 ALS 页签，指定 A/B/C 三组即可自动补全 X/Y/Z/目标；已有 ALS 标注可查看/清除（也算一个逻辑工具）', 'als'))
-        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（不选 = 整盘查找；数字键 0 / 退格、Escape 也可清空）'))
-        note = '点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选'
+        options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：点它进入 ALS 构建（指定 A/B/C 三组即可自动补全 X/Y/Z/目标）；已有 ALS 标注时在此查看/显隐/清除；再点「工具」页签（F）回 5 个工具键', 'als'))
+        options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0, onToolClear, '清空已选候选（先选候选数，再点工具；数字键 0 / 退格、Escape 也可清空）'))
+        note = '先点盘面候选数字多选，再点上面工具判断所选组合；数链只点起点 + 终点也能查；ALS 点「ALS」进构建/查看；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
@@ -5679,7 +5685,7 @@ window.__ModuleLoader__.load({
           option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
             (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
           ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
-          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 页签变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
+          clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
         ]
         note = alsHiddenAll
           ? 'ALS：标记已隐藏（全部层关闭，盘面只剩候选）；点「显示」恢复全部；「清除」删 ALS 标注（不动其它）；显隐只影响显示、不改盘/快照/stateId'
@@ -5823,9 +5829,11 @@ window.__ModuleLoader__.load({
     // ⇒ 网页的工具页签只剩 5 个主键：数对 / 数链 / 翼 / 鱼 / ALS（+ 清空所选），排在原来数字键的 3 列
     //   网格里（75-render-ui.js 的 options 区）；不再有下面的 9 组 18 按钮面板、也没有「更多」。
     //   点一下 = 跑该家族的全部检测器（lib/logic-tools.mjs 的 LOGIC_FAMILY_TOOLS：数对/数链/翼/鱼，
-    //   自动判断命中哪一种并一起应用）；ALS = 切到 ALS 页签（构建器 / 查看清除）。
+    //   自动判断命中哪一种并一起应用）；ALS = 进入 ALS 构建 / 查看清除（ALS 是工具页签里的第 5 个键）。
     //   运行后只在工具条下方显示一张结果卡片（LogicResultView：命中/未命中 + 具体技巧 + 说明 + 可撤销）。
-    const LOGIC_TOOL_DEF = ['tools', '工具', 'G']
+    // 续二十 (2026-12-28 20:14 user): 「测试页里 "ALS" 去掉，然后 "工具"放到 "ALS"的位置，快捷键还是F」
+    //   ⇒ 工具页签排到最后（原 ALS 的位置），快捷键 F；ALS 不再是独立页签（仍在工具页签里点开）。
+    const LOGIC_TOOL_DEF = ['tools', '工具', 'F']
 
     /** Compact result card under the toolbar — only rendered after a tool run. */
     function LogicResultView(props) {
@@ -5836,10 +5844,15 @@ window.__ModuleLoader__.load({
       const bad = status === 'miss' || status === 'elsewhere' || status === 'error'
       const whys = Array.isArray(result.whys) ? result.whys : []
       const names = Array.isArray(result.matchedNames) ? result.matchedNames : []
+      // 续二十 (20:55 user): the aggregated button recognises the fine-grained technique(s)
+      // (显性/隐性数对, X链, 摩天楼, XY-Wing, 三剑鱼, 带鳍 X翼 …) — show THAT as the primary
+      // title of the result card; the family/button name (数对/数链/翼/鱼) becomes a small tag.
+      const strategy = names.join('、')
+      const family = String(result.label || '')
       const accent = hit ? '#177a4c' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
       const tint = hit ? 'rgba(23,122,76,.07)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
       const border = hit ? 'rgba(23,122,76,.30)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
-      const pill = hit ? '命中' : status === 'inert' ? '成立' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
+      const pill = hit ? '命中' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
       return h('div', {
         key: 'logic-result', className: 'sb-logic-result-card', 'data-sb-logic-result': '', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
         'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': names.join('、'),
@@ -5858,10 +5871,15 @@ window.__ModuleLoader__.load({
             key: 'pill', 'data-sb-tool-status-pill': '',
             style: { fontSize: '9.5px', fontWeight: 800, letterSpacing: '.05em', padding: '1px 6px', borderRadius: '999px', color: '#fff', background: accent, flex: '0 0 auto' },
           }, pill),
-          h('span', { key: 'label', style: { fontSize: '11.5px', fontWeight: 800, letterSpacing: '.02em' } }, String(result.label || '')),
-          names.length && names.join('、') !== result.label
-            ? h('span', { key: 'names', 'data-sb-tool-names': '', style: { fontSize: '10.5px', fontWeight: 700, color: accent } }, names.join('、'))
+          strategy
+            ? h('span', { key: 'strategy', 'data-sb-tool-strategy': '', 'data-sb-tool-names': '', style: { fontSize: '12.5px', fontWeight: 800, letterSpacing: '.01em', color: hit ? '#0f5d38' : accent } }, strategy)
             : null,
+          family && family !== strategy
+            ? h('span', {
+              key: 'family', 'data-sb-tool-family': '', title: '按钮：' + family,
+              style: { fontSize: '10px', fontWeight: 700, color: 'var(--sb-muted)', border: '1px solid var(--sb-toolbar-border)', borderRadius: '999px', padding: '0 6px', lineHeight: '1.65', flex: '0 0 auto' },
+            }, family)
+            : (!strategy ? h('span', { key: 'label', style: { fontSize: '11.5px', fontWeight: 800, letterSpacing: '.02em' } }, family) : null),
           hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '已记入时间轴 · 可撤销') : null,
         ),
         h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
@@ -6657,6 +6675,11 @@ window.__ModuleLoader__.load({
       // the tools tab + panel now live on the formal page too; only /v2/ opens with tools as the default
       // tab (defaultTools:true), the formal page keeps its default 高亮 tab.
       const logicToolsDefault = Boolean(logicTools) && logicTools.defaultTools === true
+      // 续二十 (2026-12-28 20:14 user): on the web pages the ALS tab is gone and 工具 sits at the
+      // old ALS slot (F); ALS is a key inside 工具 (mode 'als', 工具 tab stays pressed). So any
+      // fallback out of ALS on web returns to 工具, and F maps to 工具 (DSH keeps F = ALS).
+      const fallbackMode = logicToolsActive ? 'tools' : DEFAULT_TOOL
+      const webRightHeader = webPanel ? (props.webRightHeader || null) : null
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -6867,7 +6890,6 @@ window.__ModuleLoader__.load({
       const toolSelRef = React.useRef(toolSel)
       toolSelRef.current = toolSel
       const [toolResult, setToolResult] = React.useState(null)
-      const [toolPattern, setToolPattern] = React.useState([])
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
       const [twoPair, setTwoPair] = React.useState(TWO_COLOR_PRESETS[0].id)
@@ -6965,7 +6987,7 @@ window.__ModuleLoader__.load({
         setAlsBuild(null)
         setLinkFrom(null)
         clearSelection()
-        if (mode === 'als' && alsNotationCount === 0) setMode(DEFAULT_TOOL)
+        if (mode === 'als' && alsNotationCount === 0) setMode(fallbackMode)
         showFeedback('已取消 ALS 构建', true, Boolean(pin))
       }
       const handleAlsBuildGenerate = () => {
@@ -6999,8 +7021,8 @@ window.__ModuleLoader__.load({
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '清除 ALS 标注')
-        if (mode === 'als' && !isClassic) setMode(DEFAULT_TOOL)
-        showFeedback('已清除 ALS 标注（A/B/C、X/Y、Z、目标/幽灵）；候选色/链/双色/填数未动；' + (isClassic ? 'ALS 页签已变为构建器，可直接重选 A/B/C 三组重新生成；' : '') + '可用「撤销」或「重做」还原', true, Boolean(pin))
+        if (mode === 'als' && !isClassic) setMode(fallbackMode)
+        showFeedback('已清除 ALS 标注（A/B/C、X/Y、Z、目标/幽灵）；候选色/链/双色/填数未动；' + (isClassic ? 'ALS 已变为构建器，可直接重选 A/B/C 三组重新生成；' : '') + '可用「撤销」或「重做」还原', true, Boolean(pin))
       }
       const initialUiState = (() => {
         const loadedUi = loadedDraftRef.current && loadedDraftRef.current.ui
@@ -8044,7 +8066,7 @@ window.__ModuleLoader__.load({
       // On chaos, if the ALS notation disappears while the ALS tool is active, fall back to
       // the default tool. On classic the tab stays and becomes the builder (mode remains als).
       React.useEffect(() => {
-        if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(DEFAULT_TOOL)
+        if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(fallbackMode)
       }, [mode, alsNotationCount, isClassic])
       const handleHighlight = (digit) => {
         skipMultiCancelOnHighlightRef.current = false
@@ -8471,8 +8493,7 @@ window.__ModuleLoader__.load({
       const handleToolClear = () => {
         toolSelRef.current = []
         setToolSel([])
-        setToolPattern([])
-        showFeedback('已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
+        showFeedback('已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
       }
       const handleToolRun = (toolId) => {
         if (!logicTools) return
@@ -8489,13 +8510,25 @@ window.__ModuleLoader__.load({
         const selCells = []
         selKeys.forEach((k) => { const c = String(k).split(':')[0]; if (c && selCells.indexOf(c) < 0) selCells.push(c) })
         selCells.sort((a, b) => cellIndexOf(a) - cellIndexOf(b))
+        // 续二十 (2026-12-28 20:29 user): 「工具的逻辑是，先选候选数…就是判断用户选的候选数组合
+        // 能不能使用『鱼』等工具，现在的方案太主动了」— clicking a tool with NO selected
+        // candidates does nothing except prompt: no whole-board search, no board change, no
+        // pattern frames, no timeline node.
+        if (!selKeys.length) {
+          const msg = '先选候选数：在盘面点候选数字（可多选），再点「' + label + '」判断所选组合（不选不查找）'
+          setToolResult({ status: 'need-selection', toolId, label, matchedNames: [], headline: label, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
+          showFeedback('先选候选数，再点「' + label + '」判定所选组合（不选 = 不查找）', true, Boolean(pin))
+          return
+        }
         const values = {}
         Object.keys(cur.values || {}).forEach((c) => { values[c] = Number(cur.values[c]) })
         const candidates = {}
         Object.keys(cur.candidates || {}).forEach((c) => { if (Array.isArray(cur.candidates[c]) && cur.candidates[c].length) candidates[c] = cur.candidates[c].slice() })
         let res = null
         try {
-          res = logicTools.runTool({ variant: 'classic', values, candidates }, toolId, selCells.length ? { selection: selCells, includeInert: true } : { includeInert: false })
+          // 续二十: strict candidate-selection mode — judge ONLY the user's selected candidate
+          // combination (no whole-board running / no elsewhere hints). ALS stays its own key.
+          res = logicTools.runTool({ variant: 'classic', values, candidates }, toolId, { selection: selCells, selectedCandidates: selKeys, strictSelection: true, includeInert: true })
         } catch (err) {
           res = { status: 'error', reason: String(err && err.message ? err.message : err) }
         }
@@ -8503,77 +8536,49 @@ window.__ModuleLoader__.load({
         const matchedNames = Array.isArray(res && res.matchedNames) ? res.matchedNames : []
         const headline = matchedNames.length ? matchedNames.join('、') : label
         const whys = ((res && res.techniqueMatches) || []).map((m) => ({ name: (m.names || []).join(' / ') || m.zh || m.techniqueId, explanation: m.explanation || '' })).filter((w) => w.explanation)
-        const whereText = selCells.length ? '所选候选' : '整盘'
+        const whereText = '所选候选'
         const fail = (msg, st) => {
-          setToolPattern([])
           setToolResult({ status: st || 'miss', toolId, label, matchedNames, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
           showFeedback(msg, false, Boolean(pin))
         }
         if (status === 'hit') {
           let next = cur
-          let filledMissing = 0
-          // (a) materialize the missing candidates the detector auto-filled (empty cells with
-          // no candidate marks only — existing marks/user candidates are never overwritten).
-          const emptyCells = []
-          for (let i = 0; i < 81; i += 1) { const cell = cellKey(Math.floor(i / 9), i % 9); if (next.values[cell] === undefined && !(Array.isArray(next.candidates[cell]) && next.candidates[cell].length)) emptyCells.push(cell) }
-          {
-            const rowUsed = Array.from({ length: 9 }, () => new Set())
-            const colUsed = Array.from({ length: 9 }, () => new Set())
-            const boxUsed = Array.from({ length: 9 }, () => new Set())
-            Object.keys(next.values).forEach((c) => {
-              const m = /^r([1-9])c([1-9])$/.exec(c)
-              if (!m) return
-              const r = Number(m[1]) - 1; const col = Number(m[2]) - 1; const d = Number(next.values[c])
-              if (d >= 1 && d <= 9) { rowUsed[r].add(d); colUsed[col].add(d); boxUsed[Math.floor(r / 3) * 3 + Math.floor(col / 3)].add(d) }
-            })
-            emptyCells.forEach((cell) => {
-              const m = /^r([1-9])c([1-9])$/.exec(cell)
-              if (!m) return
-              const r = Number(m[1]) - 1; const col = Number(m[2]) - 1; const bi = Math.floor(r / 3) * 3 + Math.floor(col / 3)
-              const legal = []
-              for (let d = 1; d <= 9; d += 1) if (!rowUsed[r].has(d) && !colUsed[col].has(d) && !boxUsed[bi].has(d)) legal.push(d)
-              if (!legal.length) return
-              filledMissing += 1
-              legal.forEach((d) => { next = applyEditorAction(next, { type: 'candidate', cell, digit: d }) })
-            })
-            // (b) eliminations: removeOnly never adds / never converts a fill
-            const appliedE = []
-            ;(res.eliminations || []).forEach((e) => {
-              const before = next
-              next = applyEditorAction(next, { type: 'candidate', cell: e.cell, digit: Number(e.digit), removeOnly: true })
-              if (next !== before) appliedE.push({ cell: e.cell, digit: Number(e.digit) })
-            })
-            // (c) placements: fill + auto-clean peers
-            const appliedP = []
-            ;(res.placements || []).forEach((pl) => {
-              if (next.values[pl.cell] !== undefined) return
-              const before = next
-              next = applyEditorAction(next, { type: 'fill', cell: pl.cell, digit: Number(pl.digit) })
-              if (next !== before) appliedP.push({ cell: pl.cell, digit: Number(pl.digit) })
-            })
-            if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
-            const elimTxt = appliedE.map((e) => e.cell + ':' + String(e.digit)).join('、')
-            const placeTxt = appliedP.map((pl) => pl.cell + '=' + String(pl.digit)).join('、')
-            const applied = appliedE.length > 0 || appliedP.length > 0
-            const parts = []
-            if (elimTxt) parts.push('删 ' + elimTxt)
-            if (placeTxt) parts.push('填 ' + placeTxt)
-            const nameTxt = matchedNames.length && matchedNames.join('、') !== label ? '（' + matchedNames.join('、') + '）' : ''
-            const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '')
-            if (applied && next !== cur) commitHistory(next, nodeLabel)
-            toolSelRef.current = []
-            setToolSel([])
-            setToolPattern(Array.isArray(res.patternCells) ? res.patternCells.slice() : [])
-            const text = (selCells.length ? '命中（所选候选）' : '整盘查找命中') + '：' + headline + (parts.length ? '，' + parts.join('，') : '') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '') + '（已应用）'
-            setToolResult({ status: applied ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: appliedE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
-            showFeedback((applied ? '命中：' : '成立但无可应用项：') + headline + (parts.length ? '，' + parts.join('，') : '') + (filledMissing ? '（补全缺失候选 ' + String(filledMissing) + ' 格）' : '') + (applied ? '；已记入时间轴，可撤销' : ''), true, Boolean(pin))
-            return
-          }
+          // 续二十: no whole-board auto-fill of missing candidates — only apply the pattern's
+          // eliminations (removeOnly, never adds) and placements to the current marks.
+          // (a) eliminations: removeOnly never adds / never converts a fill
+          const appliedE = []
+          ;(res.eliminations || []).forEach((e) => {
+            const before = next
+            next = applyEditorAction(next, { type: 'candidate', cell: e.cell, digit: Number(e.digit), removeOnly: true })
+            if (next !== before) appliedE.push({ cell: e.cell, digit: Number(e.digit) })
+          })
+          // (b) placements: fill + auto-clean peers
+          const appliedP = []
+          ;(res.placements || []).forEach((pl) => {
+            if (next.values[pl.cell] !== undefined) return
+            const before = next
+            next = applyEditorAction(next, { type: 'fill', cell: pl.cell, digit: Number(pl.digit) })
+            if (next !== before) appliedP.push({ cell: pl.cell, digit: Number(pl.digit) })
+          })
+          if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
+          const elimTxt = appliedE.map((e) => e.cell + ':' + String(e.digit)).join('、')
+          const placeTxt = appliedP.map((pl) => pl.cell + '=' + String(pl.digit)).join('、')
+          const applied = appliedE.length > 0 || appliedP.length > 0
+          const parts = []
+          if (elimTxt) parts.push('删 ' + elimTxt)
+          if (placeTxt) parts.push('填 ' + placeTxt)
+          const nameTxt = matchedNames.length && matchedNames.join('、') !== label ? '（' + matchedNames.join('、') + '）' : ''
+          const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）')
+          if (applied && next !== cur) commitHistory(next, nodeLabel)
+          toolSelRef.current = []
+          setToolSel([])
+          const text = '命中（所选候选）：' + headline + (parts.length ? '，' + parts.join('，') : '') + '（已应用）'
+          setToolResult({ status: applied ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: appliedE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
+          showFeedback((applied ? '命中：' : '成立但无可应用项：') + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销' : ''), true, Boolean(pin))
+          return
         }
         if (status === 'inert') {
-          const pat = Array.isArray(res.patternCells) ? res.patternCells.slice() : []
-          setToolPattern(pat)
-          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可删/可填：' + headline + ' 在' + whereText + '上成立，但没有可删的候选或可填的格（盘面不变）', eliminations: [], placements: [], patternCells: pat, whys })
+          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可删/可填：' + headline + ' 在' + whereText + '上成立，但没有可删的候选或可填的格（盘面不变）', eliminations: [], placements: [], patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
           showFeedback('成立但无可删/可填：' + headline + '（盘面不变）', true, Boolean(pin))
           return
         }
@@ -8583,7 +8588,6 @@ window.__ModuleLoader__.load({
           fe.forEach((f) => { (f.names || []).forEach((n) => { if (names.indexOf(n) < 0) names.push(n) }) })
           const samples = fe.slice(0, 3).map((f) => ((f.names || []).join('/') || label) + (f.patternCells && f.patternCells.length ? '（' + f.patternCells.slice(0, 4).join(' ') + '）' : '')).join('；')
           const msg = '未在所选候选上命中「' + label + '」' + (names.length ? '；盘面其它位置有：' + names.join('、') + (samples ? '（' + samples + '）' : '') : '') + '（盘面不变）'
-          setToolPattern([])
           setToolResult({ status: 'elsewhere', toolId, label, matchedNames: names, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
           showFeedback(msg, false, Boolean(pin))
           return
@@ -8593,7 +8597,7 @@ window.__ModuleLoader__.load({
           fail('未能运行：' + label + '（' + reason + '）', 'error')
           return
         }
-        fail('未命中：' + label + ' 在当前' + whereText + '中没有找到可用模式（盘面不变）', 'miss')
+        fail('未命中：所选候选组合不构成「' + label + '」（' + whereText + '上找不到对应模式，盘面不变）', 'miss')
       }
       const handleCandidateTap = (cell, digit, event) => {
         if (logicToolsActive && mode === 'tools') {
@@ -8613,7 +8617,7 @@ window.__ModuleLoader__.load({
           })
           toolSelRef.current = next
           setToolSel(next)
-          showFeedback(next.length ? '已选 ' + String(next.length) + ' 个候选：' + next.slice(0, 8).join(' ') + (next.length > 8 ? ' …' : '') + '（不选 = 整盘查找）' : '已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
+          showFeedback(next.length ? '已选 ' + String(next.length) + ' 个候选：' + next.slice(0, 8).join(' ') + (next.length > 8 ? ' …' : '') + '（再点上面工具判定所选组合）' : '已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
           return
         }
         if (mode !== 'candcolor' && mode !== 'link' && mode !== 'two') return
@@ -8792,23 +8796,25 @@ window.__ModuleLoader__.load({
           // use 0 / 清除 (or re-click the active highlight button) to clear it.
           // 续十八: Escape also clears the v2 candidate multi-select (toolSel).
           const hadToolSel = toolSelRef.current.length > 0
-          if (hadToolSel) { toolSelRef.current = []; setToolSel([]); setToolPattern([]) }
+          if (hadToolSel) { toolSelRef.current = []; setToolSel([]) }
           clearSelection()
           setLinkFrom(null)
           setLinkGrouped(false)
           setGroupDraft(null)
           if (pin) setPinEditing(false)
-          if (hadToolSel) showFeedback('已清空候选选择（不选 = 整盘查找）', true, Boolean(pin))
+          if (hadToolSel) showFeedback('已清空候选选择（先选候选数，再点工具）', true, Boolean(pin))
           if (event.cancelable) { try { event.preventDefault() } catch { /* ignore */ } }
           return
         }
         if (!(pin ? pinEditing : showToolbar)) return
-        const modeKey = TOOL_KEY_MAP[key.toLowerCase()]
+        // 续二十 (2026-12-28 20:14 user): F = 工具 on the web pages (was G; ALS lost its own tab,
+        // it is the ALS key inside 工具). DSH cards/sidebar keep F = ALS. G is retired.
+        const rawModeKey = TOOL_KEY_MAP[key.toLowerCase()]
+        const modeKey = rawModeKey === 'als' && logicToolsActive ? 'tools' : rawModeKey
         if (modeKey && !(isClassic && modeKey === 'border') && !(modeKey === 'als' && !isClassic && alsNotationCount === 0)) { changeMode(modeKey); kill(event); return }
         // 续十七 (2026-12-28 晚 user): 「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」
         // → Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做；XY 高亮从 X 让位到 Y（高亮页签内）。
         const k = key.toLowerCase()
-        if (k === 'g' && logicToolsActive) { changeMode('tools'); kill(event); return }
         if (k === 'z') { handleUndo(); kill(event); return }
         if (k === 'x') { handleBiLocalColor(); kill(event); return }
         if (k === 'c') { handleAutoSingleToggle(); kill(event); return }
@@ -9159,12 +9165,12 @@ window.__ModuleLoader__.load({
         selectedCells: effectiveSelection, highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets,
         linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
         alsLayers, assumeView, alsDraft: alsDraftRender,
-        toolCands: toolsMode ? toolSel : null, toolPattern: toolsMode ? toolPattern : null,
+        toolCands: toolsMode ? toolSel : null,
         onSelectCandidate: cardHitEnabled ? cardCandHit : null,
         touchAction: 'none', fit: sidebarMode, theme, dark,
         onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
         cache: boardSvgCacheRef.current,
-      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive, toolsMode, toolSel, toolPattern])
+      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive, toolsMode, toolSel])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         onClick: handleBoardBlankClick,
@@ -9248,8 +9254,10 @@ window.__ModuleLoader__.load({
       const logicResult = webPanel && logicToolsActive && toolResult
         ? h(LogicResultView, { result: toolResult })
         : null
+      // 续二十: optional header slot above the toolbar in the right column (the web shell puts
+      // the per-puzzle timer there on desktop; mobile renders it under the brand instead).
       const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
-        toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
+        webRightHeader, toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

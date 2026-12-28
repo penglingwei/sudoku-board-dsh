@@ -1,0 +1,2091 @@
+{
+  "tag": "before",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "at": "2026-12-28T13:04:30.634Z",
+  "dV1": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 242,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 227,
+      "b": 767,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 539
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Sel": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r5c5 · 空",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r5c5",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 242,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 227,
+      "b": 767,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 539
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Hl": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r1c4 · 给定 4",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮数字 4：所有填数=它、或候选含它的格标亮；再点该数字或清除取消；选空格/多选保持高亮；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 251,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 236,
+      "b": 758,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 523
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Two": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two*:D",
+      "als:F"
+    ],
+    "mode": "two",
+    "opts": [
+      "two:pair:navy-yellow",
+      "two:pair:pine-pink",
+      "two:pair:plum-green",
+      "two:pair:red-sky"
+    ],
+    "optLabels": [
+      "夜航蓝/亮黄未设起点",
+      "深松绿/亮粉未设起点",
+      "梅紫/嫩绿未设起点",
+      "中国红/晴空蓝未设起点"
+    ],
+    "fams": [],
+    "selectedText": "r1c4 · 给定 4",
+    "pairs": [
+      {
+        "label": "夜航蓝/亮黄",
+        "sw": [
+          "rgb(18, 63, 158)",
+          "rgb(255, 224, 102)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "深松绿/亮粉",
+        "sw": [
+          "rgb(10, 85, 68)",
+          "rgb(255, 199, 222)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "梅紫/嫩绿",
+        "sw": [
+          "rgb(107, 29, 94)",
+          "rgb(168, 240, 184)"
+        ],
+        "pressed": "false"
+      },
+      {
+        "label": "中国红/晴空蓝",
+        "sw": [
+          "rgb(185, 28, 28)",
+          "rgb(199, 232, 255)"
+        ],
+        "pressed": "false"
+      }
+    ],
+    "strategy": "",
+    "famTag": "",
+    "note": "双色 · 夜航蓝/亮黄：未设起点；点盘面候选数（如 r1c2:4）设为起点（需同格恰 2 候选，或同一数字在行/列/宫恰 2 格候选）；设起点后再点该颜色对可隐藏；点其它颜色对会先选中它；盘面变化自动重算；数字键 1–4 选颜色对（1 夜航蓝/亮黄 2 深松绿/亮粉 3 梅紫/嫩绿 4 中国红/晴空蓝）",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 286,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 271,
+      "b": 723,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 452
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Tools": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 2,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 311,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 296,
+      "b": 698,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 402
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Fish": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "鱼",
+      "matched": "带鳍 X翼、带鳍三剑鱼、带鳍水母",
+      "elim": "r7c2:4 r4c1:9 r4c2:9 r1c2:9 r1c3:9",
+      "text": "整盘查找命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）"
+    ],
+    "toolCands": [],
+    "pat": 19,
+    "values": 24,
+    "cands": 226,
+    "selRects": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 96,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "none"
+      },
+      {
+        "cell": "r2c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r2c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r2c8",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r3c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r3c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c6",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c6",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c5",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV1Als": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als*:F"
+    ],
+    "mode": "als",
+    "opts": [
+      "als:group:A",
+      "als:group:B",
+      "als:group:C",
+      "als:generate:dis",
+      "als:clearDraft:dis",
+      "als:cancelBuild"
+    ],
+    "optLabels": [
+      "A 组",
+      "B 组",
+      "C 组",
+      "生成",
+      "清空",
+      "取消"
+    ],
+    "fams": [],
+    "selectedText": "ALS 构建 · 当前 A 组 · A 0 格 / B 0 格 / C 0 格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "鱼",
+      "matched": "带鳍 X翼、带鳍三剑鱼、带鳍水母",
+      "elim": "r7c2:4 r4c1:9 r4c2:9 r1c2:9 r1c3:9",
+      "text": "整盘查找命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 226,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 97,
+    "hl": [
+      {
+        "cell": "r1c4",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r2c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r2c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r2c8",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r3c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r3c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c2",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r4c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r5c6",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r6c7",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c5",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r7c6",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r8c9",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c1",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c3",
+        "fill": "rgba(11,79,189,.14)"
+      },
+      {
+        "cell": "r9c5",
+        "fill": "rgba(11,79,189,.14)"
+      }
+    ],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 100,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 110,
+        "r": 1260,
+        "w": 1150,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 311,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 296,
+      "b": 698,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 402
+    },
+    "fb": "",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Fish": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "鱼",
+      "matched": "带鳍 X翼、带鳍三剑鱼、带鳍水母",
+      "elim": "r7c2:4 r4c1:9 r4c2:9 r1c2:9 r1c3:9",
+      "text": "整盘查找命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）"
+    ],
+    "toolCands": [],
+    "pat": 19,
+    "values": 24,
+    "cands": 226,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）；已记入时间轴，可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Filled": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate*:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "candidate",
+    "opts": [
+      "candidate:1",
+      "candidate:2",
+      "candidate:3",
+      "candidate:4",
+      "candidate:5",
+      "candidate:6",
+      "candidate:7",
+      "candidate:8",
+      "candidate:9",
+      "candidate:fillAll",
+      "candidate:clear:dis",
+      "candidate:deleteOnly"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "全标",
+      "清空",
+      "只删"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "result": {
+      "status": "hit",
+      "label": "鱼",
+      "matched": "带鳍 X翼、带鳍三剑鱼、带鳍水母",
+      "elim": "r7c2:4 r4c1:9 r4c2:9 r1c2:9 r1c3:9",
+      "text": "整盘查找命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）",
+      "全标候选"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 231,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "已全标候选：57 格 / 231 个候选（已排除同行/列/宫已填数字；覆盖原有候选）；可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Sel": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "已选 2 个候选 · r6c6:5 r8c6:6",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "已选 2 个候选：r6c6:5 r8c6:6（不选 = 整盘查找）",
+    "result": {
+      "status": "hit",
+      "label": "鱼",
+      "matched": "带鳍 X翼、带鳍三剑鱼、带鳍水母",
+      "elim": "r7c2:4 r4c1:9 r4c2:9 r1c2:9 r1c3:9",
+      "text": "整盘查找命中：带鳍 X翼、带鳍三剑鱼、带鳍水母，删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）（已应用）"
+    },
+    "blocks": [
+      "开始",
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）",
+      "全标候选"
+    ],
+    "toolCands": [
+      "r6c6:5",
+      "r8c6:6"
+    ],
+    "pat": 19,
+    "values": 24,
+    "cands": 231,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 2,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "已选 2 个候选：r6c6:5 r8c6:6（不选 = 整盘查找）",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "dV2Subset": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "命中：显性数对、显性三数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8；已记入时间轴，可撤销",
+    "result": {
+      "status": "hit",
+      "label": "数对",
+      "matched": "显性数对、显性三数组",
+      "elim": "r1c6:5 r1c6:6 r2c6:5 r2c6:6 r5c6:5 r5c6:6 r7c6:5 r7c6:6 r6c2:5 r6c2:6 r6c3:6 r6c9:5 r6c9:6 r8c3:3 r8c3:6 r8c4:5 r8c4:6 r8c7:3 r8c7:5 r8c7:6 r4c5:5 r4c5:6 r5c5:5 r5c5:6 r5c5:8",
+      "text": "命中（所选候选）：显性数对、显性三数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8（已应用）"
+    },
+    "blocks": [
+      "逻辑工具：鱼（带鳍 X翼、带鳍三剑鱼、带鳍水母） → 删 r7c2:4、r4c1:9、r4c2:9、r1c2:9、r1c3:9（补全缺失候选 57 格）",
+      "全标候选",
+      "逻辑工具：数对（显性数对、显性三数组） → 删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8"
+    ],
+    "toolCands": [],
+    "pat": 6,
+    "values": 24,
+    "cands": 206,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 250,
+      "y": 60,
+      "r": 415,
+      "b": 96,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 121,
+      "brandRect": {
+        "t": 14,
+        "b": 46,
+        "l": 20,
+        "r": 163,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 11,
+        "b": 49,
+        "l": 173,
+        "r": 1260,
+        "w": 1087,
+        "h": 38
+      },
+      "hdrRect": {
+        "t": 12,
+        "b": 48,
+        "l": 20,
+        "r": 1260,
+        "w": 1240,
+        "h": 36
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 104,
+      "b": 890,
+      "l": 63,
+      "r": 849,
+      "w": 786,
+      "h": 786
+    },
+    "rightRect": {
+      "t": 106,
+      "b": 888,
+      "l": 867,
+      "r": 1217,
+      "w": 350,
+      "h": 782
+    },
+    "fb": "命中：显性数对、显性三数组，删 r1c6:5、r1c6:6、r2c6:5、r2c6:6、r5c6:5、r5c6:6、r7c6:5、r7c6:6、r6c2:5、r6c2:6、r6c3:6、r6c9:5、r6c9:6、r8c3:3、r8c3:6、r8c4:5、r8c4:6、r8c7:3、r8c7:5、r8c7:6、r4c5:5、r4c5:6、r5c5:5、r5c5:6、r5c5:8；已记入时间轴，可撤销",
+    "scrollW": 1280,
+    "vw": 1280,
+    "vh": 900
+  },
+  "mV1": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "r5c5 · 空",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [
+      {
+        "cell": "r5c5",
+        "fill": "rgba(11,79,189,.24)",
+        "stroke": "none"
+      }
+    ],
+    "outline": {
+      "fill": "none",
+      "stroke": "#0b4fbd",
+      "w": "3.2"
+    },
+    "wash24": 1,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 123,
+      "h": 36,
+      "x": 12,
+      "y": 116,
+      "r": 135,
+      "b": 152,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 538,
+      "brandRect": {
+        "t": 41,
+        "b": 73,
+        "l": 12,
+        "r": 92,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 10,
+        "b": 104,
+        "l": 102,
+        "r": 378,
+        "w": 276,
+        "h": 94
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 104,
+        "l": 12,
+        "r": 378,
+        "w": 366,
+        "h": 94
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 162,
+      "b": 528,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "rightRect": {
+      "t": 538,
+      "b": 925,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 387
+    },
+    "fb": "",
+    "scrollW": 390,
+    "vw": 390,
+    "vh": 844
+  },
+  "mV2": {
+    "path": "/sudoku-board-dsh/v2/",
+    "tabs": [
+      "tools*:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "tools",
+    "opts": [
+      "family:subsets",
+      "family:chains",
+      "family:wings",
+      "family:fish",
+      "family:als",
+      "tool:clear:dis"
+    ],
+    "optLabels": [
+      "数对",
+      "数链",
+      "翼",
+      "鱼",
+      "ALS",
+      "清空所选"
+    ],
+    "fams": [
+      "subsets",
+      "chains",
+      "wings",
+      "fish",
+      "als"
+    ],
+    "selectedText": "未选候选（整盘查找）",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "点盘面候选数字多选（不选 = 整盘查找）→ 点上面工具；数链只点起点 + 终点也能查；Escape 清空所选",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 123,
+      "h": 36,
+      "x": 12,
+      "y": 116,
+      "r": 135,
+      "b": 152,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 595,
+      "brandRect": {
+        "t": 41,
+        "b": 73,
+        "l": 12,
+        "r": 155,
+        "w": 143,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 10,
+        "b": 104,
+        "l": 165,
+        "r": 378,
+        "w": 213,
+        "h": 94
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 104,
+        "l": 12,
+        "r": 378,
+        "w": 366,
+        "h": 94
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 219,
+      "b": 585,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 366
+    },
+    "rightRect": {
+      "t": 595,
+      "b": 930,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 335
+    },
+    "fb": "",
+    "scrollW": 390,
+    "vw": 390,
+    "vh": 844
+  },
+  "tV1": {
+    "path": "/sudoku-board-dsh/",
+    "tabs": [
+      "tools:G",
+      "digit:Q",
+      "candidate:W",
+      "color:E",
+      "highlight*:R",
+      "link:A",
+      "candcolor:S",
+      "two:D",
+      "als:F"
+    ],
+    "mode": "highlight",
+    "opts": [
+      "highlight:1",
+      "highlight:2",
+      "highlight:3",
+      "highlight:4",
+      "highlight:5",
+      "highlight:6",
+      "highlight:7",
+      "highlight:8",
+      "highlight:9",
+      "highlight:xy",
+      "highlight:clear:dis"
+    ],
+    "optLabels": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "XY",
+      "清除"
+    ],
+    "fams": [],
+    "selectedText": "未选格",
+    "pairs": [],
+    "strategy": "",
+    "famTag": "",
+    "note": "高亮：点 1–9 高亮该数字；XY 高亮候选只剩两个的格（快捷键 Y）；选空格/多选保持高亮；点已填格 = 点对应数字高亮（共用一个状态）；清除/0 取消；双值格白框在 多选旁「双值」按钮（快捷键 X）；数字键 1–9 同点数字、X=XY、0/退格=清除",
+    "result": null,
+    "blocks": [
+      "开始"
+    ],
+    "toolCands": [],
+    "pat": 0,
+    "values": 24,
+    "cands": 0,
+    "selRects": [],
+    "outline": null,
+    "wash24": 0,
+    "pale14": 0,
+    "hl": [],
+    "timer": {
+      "w": 165,
+      "h": 36,
+      "x": 12,
+      "y": 66,
+      "r": 177,
+      "b": 102,
+      "row": null,
+      "rowRect": null,
+      "inRight": false,
+      "inHeader": false,
+      "tbTop": 796,
+      "brandRect": {
+        "t": 16,
+        "b": 48,
+        "l": 12,
+        "r": 92,
+        "w": 80,
+        "h": 32
+      },
+      "ctrlRect": {
+        "t": 10,
+        "b": 54,
+        "l": 102,
+        "r": 756,
+        "w": 654,
+        "h": 44
+      },
+      "hdrRect": {
+        "t": 10,
+        "b": 54,
+        "l": 12,
+        "r": 756,
+        "w": 744,
+        "h": 44
+      },
+      "barAbsent": false,
+      "paused": false
+    },
+    "board": {
+      "t": 112,
+      "b": 786,
+      "l": 47,
+      "r": 721,
+      "w": 674,
+      "h": 674
+    },
+    "rightRect": {
+      "t": 796,
+      "b": 1177,
+      "l": 12,
+      "r": 756,
+      "w": 744,
+      "h": 381
+    },
+    "fb": "",
+    "scrollW": 768,
+    "vw": 768,
+    "vh": 1024
+  },
+  "ok": true
+}
