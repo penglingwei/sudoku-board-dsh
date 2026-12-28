@@ -12,7 +12,8 @@ import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
-import { LOGIC_TOOL_GROUPS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
+import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
+import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
 import {
   UPDATE_DONE_MS, UPDATE_INITIAL_DELAY_MS, UPDATE_POLL_MS, UPDATE_SLOW_MS, fetchRemoteVersion, normalizeVersion,
@@ -208,7 +209,8 @@ function makeImported(result) {
   }
 }
 
-function helpParagraphs() {
+function helpParagraphs(deploy) {
+  const d = deploy || {}
   return [
     h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
@@ -222,6 +224,21 @@ function helpParagraphs() {
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕（主屏图标是「卡通棋盘」完整版——蓝底上一块微倾的厚墨线圆角九宫格、白格粗体数字、中心蓝 5；网页左上角是同一幅的小尺寸简化版——去掉小数字、只留厚墨线九宫格 + 大蓝 5，32px 下也清晰）。图标文件已换新名字（-v8）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
     h('p', { key: 'p-timer' }, '计时：棋盘上方显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
     IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「工具」页签（G）与右侧 9 组 18 个逻辑工具（数对 / 三数对 / 四数对、X翼 / 三剑鱼 / 水母、带鳍鱼、XY/XYZ/W 翼、单数链 / XY链、简单着色、唯一矩形 / BUG+1…）：先在盘面点候选数字多选（不选 = 整盘查找），再点工具即命中删数/填数并记入时间轴（可撤销）；点棋盘空白只选格、高亮保持。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空候选选择。') : null,
+    // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
+    // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
+    h('div', { key: 'p-deploy', className: 'help-deploy', 'data-web-deploy-help': '' },
+      h('p', { className: 'help-deploy-lead' }, h('b', null, '部署你自己的页面（复制 Prompt 给 AI Agent）：'), '把下面这段 Prompt 复制发给你的 AI 编程 Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到你自己的 GitHub Pages（或先在本地跑起来），不用改代码、不动原仓库。'),
+      h('textarea', {
+        className: 'deploy-prompt-text', 'data-web-deploy-prompt-text': '', 'data-web-deploy-prompt-version': String(DEPLOY_PROMPT_VERSION),
+        readOnly: true, value: d.prompt || '', rows: 10, spellCheck: false, wrap: 'off',
+        'aria-label': '部署 Prompt 文本（可手动全选复制）',
+        onFocus: (e) => { try { e.target.select() } catch { /* ignore */ } },
+      }),
+      h('div', { className: 'deploy-prompt-actions' },
+        h('button', { type: 'button', className: 'btn btn-primary btn-deploy-copy', 'data-web-deploy-prompt-copy': '', 'data-web-deploy-copied': d.copied ? 'true' : 'false', onClick: d.onCopy || noop, title: '复制这段部署 Prompt' }, d.copied ? '已复制 ✓' : '复制部署 Prompt'),
+        h('span', { className: 'deploy-prompt-hint' }, '地址形如 https://<你的GitHub用户名>.github.io/sudoku-board-dsh/；点按钮复制，或点上面文字框手动全选复制（手机长按选择）。'),
+      ),
+    ),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」：点一次即在时间轴末尾追加一个「重启」环节并回到题目最初（前面的步骤保留在时间轴，可回看；点「撤销」会记「撤销：重启」并退回重启前）。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
 }
@@ -316,6 +333,10 @@ function App() {
   const [status, setStatus] = React.useState('')
   const [importOpen, setImportOpen] = React.useState(false)
   const [helpOpen, setHelpOpen] = React.useState(false)
+  // 续十九: one-click copy-deploy-prompt (topbar + help modal/details + footer).
+  const [deployCopied, setDeployCopied] = React.useState(false)
+  const deployPrompt = React.useMemo(() => buildDeployPrompt(), [])
+  const deployTimerRef = React.useRef(null)
   const [importText, setImportText] = React.useState('')
   const [importErrors, setImportErrors] = React.useState([])
   const [exportOpen, setExportOpen] = React.useState(false)
@@ -477,6 +498,7 @@ function App() {
     if (IS_V2 && chainInit.unknown && chainInit.unknown.length) setStatus('忽略了未识别地址：' + chainInit.unknown.join('、') + '（可用 Nx01–Nx65）')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  React.useEffect(() => () => { if (deployTimerRef.current) clearTimeout(deployTimerRef.current) }, [])
   const handleEditorState = React.useCallback((state) => {
     liveStateRef.current = state
     const id = activeIdRef.current
@@ -651,6 +673,25 @@ function App() {
     if (e && e.preventDefault) e.preventDefault()
     const out = await runImport(importText)
     if (!out.ok) setImportErrors(out.errors || ['题面无法识别。'])
+  }
+  const copyDeployPrompt = async () => {
+    const ok = await copyText(deployPrompt)
+    if (ok) {
+      setDeployCopied(true)
+      if (deployTimerRef.current) clearTimeout(deployTimerRef.current)
+      deployTimerRef.current = setTimeout(() => setDeployCopied(false), 2200)
+      setStatus('已复制部署 Prompt：发给你的 AI Agent（Claude Code / Codex / DeepSeek Harness…），它会把这个项目拉到本地并部署到你自己的 GitHub Pages（或先本地运行）。')
+    } else {
+      setStatus('复制失败：已打开「说明」——请手动全选复制上面的部署 Prompt（或长按文字框选择）')
+      setHelpOpen(true)
+      // bring the prompt section into view inside the help modal (it sits below the long help text)
+      setTimeout(() => {
+        try {
+          const el = document.querySelector('[data-web-help-modal] [data-web-deploy-help]')
+          if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' })
+        } catch { /* ignore */ }
+      }, 90)
+    }
   }
   const openPicker = () => {
     try {
@@ -943,7 +984,9 @@ function App() {
       sidebarMode: true,
       webPanel: true,
       largeControls: false,
-      logicTools: IS_V2 ? { groups: LOGIC_TOOL_GROUPS, runTool: runLogicTool } : null,
+      // 续十九 (19:02 user「V1测试页里头的那个技能工具在哪啊」): the tools tab + panel are on the formal page too;
+      // only /v2/ opens with the tools tab as default. ALS is listed in the panel as a tool (jumps to ALS tab).
+      logicTools: { groups: LOGIC_TOOL_GROUPS, families: LOGIC_FAMILY_TOOLS, runTool: runLogicTool, defaultTools: IS_V2 },
       onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},
@@ -1154,6 +1197,12 @@ function App() {
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
         h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, h('span', { className: 'btn-full' }, '导入题目'), h('span', { className: 'btn-short' }, '导入')),
+        // 一键「复制部署 Prompt」（2026-12-28 晚 18:56 user）：把项目交给别人的 AI Agent，部署到他们自己的 GitHub Pages / 本地。
+        h('button', {
+          type: 'button', className: 'btn btn-ghost deploy-prompt-open', 'data-web-deploy-prompt': '', 'data-web-deploy-copied': deployCopied ? 'true' : 'false',
+          onClick: copyDeployPrompt, title: '复制部署 Prompt：发给你的 AI Agent，把这个项目拉到本地并部署到你自己的 GitHub Pages（或本地运行）',
+          'aria-label': '复制部署 Prompt（发给 AI Agent，部署到你自己的 GitHub Pages）',
+        }, deployCopied ? '已复制 ✓' : '复制部署 Prompt'),
         // Standard GitHub repo link at the top-right corner (2026-12-27 晚（续五）user: “加一个 GitHub 的仓库链接…右上角有一个 GitHub 的 icon”).
         h('a', {
           className: 'gh-link', href: 'https://github.com/penglingwei/sudoku-board-dsh', target: '_blank', rel: 'noopener noreferrer',
@@ -1171,12 +1220,16 @@ function App() {
       h('p', { className: 'save-hint changelog-hint' }, '每次更新改了什么、有没有漏（含已知未做/另案）：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-hint': '', title: '更新日志：按时间倒序记录用户需求、改动、验证、上线版本与已知未做清单' }, '更新日志 →')),
       h('details', { className: 'help' },
         h('summary', null, '使用说明 · 导入 sudoku.coach 题面 · 快捷键'),
-        h('div', { className: 'help-body' }, helpParagraphs()),
+        h('div', { className: 'help-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt })),
       ),
     ),
     h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
       h('span', null, 'Sudoku Board · 开源静态页'),
       h('span', null, '内置 40 题 · 支持 sudoku.coach 题面导入' + (IS_V2 ? ' · v2 预览（正式页 + 逻辑工具）' : '')),
+      h('span', { className: 'footer-deploy' }, '自建同款：', h('button', {
+        type: 'button', className: 'footer-deploy-btn', 'data-web-deploy-prompt-footer': '', 'data-web-deploy-copied': deployCopied ? 'true' : 'false',
+        onClick: copyDeployPrompt, title: '复制部署 Prompt：发给你的 AI Agent，部署到你自己的 GitHub Pages（或本地运行）',
+      }, deployCopied ? '已复制 ✓' : '复制部署 Prompt')),
     ),
     pickerOpen ? h('div', {
       className: 'modal-backdrop picker-backdrop', 'data-web-picker-modal': '', 'data-web-modal': '',
@@ -1326,7 +1379,7 @@ function App() {
           h('h2', { id: 'help-title' }, '使用说明 · 快捷键'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setHelpOpen(false) }, '×'),
         ),
-        h('div', { className: 'help-body help-modal-body' }, helpParagraphs(),
+        h('div', { className: 'help-body help-modal-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt }),
           h('p', { className: 'help-changelog' }, '每次更新改了什么、是不是你需要的、有没有漏：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-help': '' }, '打开更新日志 →')),
         ),
         h('div', { className: 'modal-actions' },

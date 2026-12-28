@@ -4,6 +4,8 @@
  * 「起重机、摩天轮这些，其实都可以简化成一个按钮…其实也是链」/「那个数对，你就叫数对，
  * 几数对啊，什么显性隐性啊，都工具判断」).
  *
+ * 续十九: the web UI now shows 4 family keys (数对/数链/翼/鱼 — LOGIC_FAMILY_TOOLS) + ALS;
+ * the 9 groups / 18 granular tools below remain for tests/compat and as family members.
  * 9 groups / 18 aggregate buttons covering every implemented detector (32) in
  * lib/techniques.mjs:
  *   - 单数：排除法 (hidden-single; includes box/line + last-digit cases) / 唯一余数 (naked-single)
@@ -143,15 +145,58 @@ export const LOGIC_TOOL_GROUPS = [
   },
 ]
 
+/**
+ * 续十九（2026-12-28 晚 19:06–19:10 user）:「工具现在下面分了很多栏，是因为工具太多了…就数链、ALS、
+ * 数对这仨吧…包括什么鱼…『鱼』这个工具，不管带不带鱼鳍，都包含在这个按键里」「都不用『更多』，你就是
+ * 这几个键」。
+ *
+ * 主面板改成少数「家族键」（排在工具页签的数字键位置，不再有下面的分组栏）：
+ *   数对 = 数对 / 三数对 / 四数对（显性 + 隐性自动判断）
+ *   数链 = 同数链（X链 / 摩天楼 / 双线风筝 / 起重机）+ 异数链（XY链）
+ *   翼   = XY-Wing / XYZ-Wing / W-Wing
+ *   鱼   = X翼 / 三剑鱼 / 水母 + 带鳍（退化）鱼（带不带鱼鳍都算鱼）
+ * ALS 是手动构建 / 查看（切到 ALS 页签），不走自动检测。
+ * 细项工具（LOGIC_TOOL_GROUPS 的 18 个）保留在 lib 里给测试 / 兼容，网页不再显示。
+ * 数链只选起点 / 终点候选也能查：selection 覆盖 pattern 的首尾格即命中（preferMatches 按覆盖数取最佳）。
+ */
+export const LOGIC_FAMILY_TOOLS = [
+  { id: 'subsets', label: '数对', hint: '数对：显性 / 隐性 数对 · 三数对 · 四数对（自动判断命中哪种，一起应用）', members: ['pair', 'triple', 'quad'] },
+  { id: 'chains', label: '数链', hint: '数链：同数链（X链 / 摩天楼 / 双线风筝 / 起重机）+ 异数链（XY链）自动判断；只选起点、终点候选也能查', members: ['single-chain', 'xy-chain'] },
+  { id: 'wings', label: '翼', hint: '翼：XY-Wing / XYZ-Wing / W-Wing 自动判断', members: ['y-wing', 'xyz-wing', 'w-wing'] },
+  { id: 'fish', label: '鱼', hint: '鱼：X翼 / 三剑鱼 / 水母，带鳍（退化）鱼也算鱼——自动判断，不用分几阶、带不带鳍', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
+]
+
 const GROUP_BY_ID = new Map(LOGIC_TOOL_GROUPS.map((g) => [g.id, g]))
 const TOOL_BY_ID = new Map()
 for (const group of LOGIC_TOOL_GROUPS) {
   for (const tool of group.tools) TOOL_BY_ID.set(tool.id, Object.assign({ group: group.id, groupLabel: group.label }, tool))
 }
+const FAMILY_BY_ID = new Map()
+for (const fam of LOGIC_FAMILY_TOOLS) {
+  const techniques = []
+  const memberLabels = []
+  for (const mid of fam.members) {
+    const t = TOOL_BY_ID.get(mid)
+    if (!t) continue
+    memberLabels.push(t.label)
+    for (const id of t.techniques) if (!techniques.includes(id)) techniques.push(id)
+  }
+  FAMILY_BY_ID.set(fam.id, Object.assign({ group: 'family', groupLabel: '聚合', aggregate: true, family: true }, fam, { techniques, memberLabels }))
+}
 
 /** Resolve one tool by id (undefined when unknown). */
 export function getLogicTool(id) {
   return TOOL_BY_ID.get(String(id || ''))
+}
+
+/** Resolve one family aggregate by id (subsets / chains / wings / fish). */
+export function getLogicFamily(id) {
+  return FAMILY_BY_ID.get(String(id || ''))
+}
+
+/** True when `id` is a family aggregate (数对 / 数链 / 翼 / 鱼). */
+export function isLogicFamily(id) {
+  return FAMILY_BY_ID.has(String(id || ''))
 }
 
 /** All tools flattened (in palette order). */
@@ -237,7 +282,7 @@ function joinedExplanation(det) {
  *   hit | inert | elsewhere | miss | error.
  */
 export function runLogicTool(state, toolId, options = {}) {
-  const tool = getLogicTool(toolId)
+  const tool = getLogicTool(toolId) || getLogicFamily(toolId)
   if (!tool) {
     return {
       ok: false, toolId: String(toolId || ''), toolLabel: '', aggregate: false, status: 'error',
@@ -300,6 +345,25 @@ export function runLogicTool(state, toolId, options = {}) {
       }
     }
   }
+  // Family aggregates (数对/数链/翼/鱼): the selected cells are authoritative ACROSS the whole family —
+  // keep only the constituents covering the most selected cells (e.g. 7 selected swordfish cells → 三剑鱼,
+  // not a 水母/带鳍 X翼 that merely grazes one of them); if nothing touches the selection, report elsewhere.
+  if (selection.length && tool.family && techniqueMatches.length > 0) {
+    const cov = techniqueMatches.map((m) => selection.filter((c) => m.patternCells.includes(c)).length)
+    const maxCov = Math.max(...cov)
+    let keep = []
+    if (maxCov > 0) keep = techniqueMatches.filter((_, i) => cov[i] === maxCov)
+    else {
+      keep = techniqueMatches.filter((m) => m.eliminations.some((e) => selection.includes(e.cell)) || m.placements.some((p) => selection.includes(p.cell)))
+      if (!keep.length) {
+        for (const m of techniqueMatches) {
+          foundElsewhere.push({ techniqueId: m.techniqueId, names: m.names, patternCells: m.patternCells, eliminations: m.eliminations, placements: m.placements, explanation: m.explanation })
+        }
+        techniqueMatches.length = 0
+      }
+    }
+    if (keep.length && keep.length < techniqueMatches.length) techniqueMatches.splice(0, techniqueMatches.length, ...keep)
+  }
   const matched = techniqueMatches.length > 0
   const eliminations = dedupeElims(techniqueMatches.flatMap((m) => m.eliminations))
   const placements = dedupePlacements(techniqueMatches.flatMap((m) => m.placements))
@@ -324,6 +388,8 @@ export function runLogicTool(state, toolId, options = {}) {
     group: tool.group,
     groupLabel: tool.groupLabel,
     aggregate: Boolean(tool.aggregate),
+    family: Boolean(tool.family),
+    members: Array.isArray(tool.members) ? tool.members.slice() : null,
     status,
     matched,
     inert,
