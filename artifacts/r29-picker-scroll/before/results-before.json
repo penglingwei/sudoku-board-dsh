@@ -1,0 +1,127 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "active": "硬核 ⑫Nx57 · 24 给定",
+ "openG": {
+  "id": "Nx57",
+  "scrollTop": 0,
+  "max": 646,
+  "sc": {
+   "t": 228,
+   "b": 768,
+   "h": 540
+  },
+  "sel": {
+   "t": 1056,
+   "b": 1164,
+   "h": 108
+  },
+  "next": {
+   "t": 1174,
+   "b": 1282,
+   "h": 108
+  },
+  "centerDiff": 612,
+  "selVisible": false,
+  "nextVisible": false,
+  "vw": 1280,
+  "vh": 900,
+  "scrollW": 1280
+ },
+ "hardG": {
+  "id": "Nx57",
+  "scrollTop": 0,
+  "max": 73,
+  "sc": {
+   "t": 246,
+   "b": 768,
+   "h": 523
+  },
+  "sel": {
+   "t": 484,
+   "b": 592,
+   "h": 108
+  },
+  "next": {
+   "t": 602,
+   "b": 710,
+   "h": 108
+  },
+  "centerDiff": 31,
+  "selVisible": true,
+  "nextVisible": true,
+  "vw": 1280,
+  "vh": 900,
+  "scrollW": 1280
+ },
+ "zongG": {
+  "id": null,
+  "scrollTop": 0,
+  "max": 0,
+  "sc": {
+   "t": 436,
+   "b": 560,
+   "h": 124
+  },
+  "sel": null,
+  "next": null,
+  "centerDiff": null,
+  "selVisible": false,
+  "nextVisible": false,
+  "vw": 1280,
+  "vh": 900,
+  "scrollW": 1280
+ },
+ "allG": {
+  "id": "Nx57",
+  "scrollTop": 0,
+  "max": 646,
+  "sc": {
+   "t": 228,
+   "b": 768,
+   "h": 540
+  },
+  "sel": {
+   "t": 1056,
+   "b": 1164,
+   "h": 108
+  },
+  "next": {
+   "t": 1174,
+   "b": 1282,
+   "h": 108
+  },
+  "centerDiff": 612,
+  "selVisible": false,
+  "nextVisible": false,
+  "vw": 1280,
+  "vh": 900,
+  "scrollW": 1280
+ },
+ "mobG": {
+  "id": "Nx57",
+  "scrollTop": 0,
+  "max": 1634,
+  "sc": {
+   "t": 206,
+   "b": 778,
+   "h": 572
+  },
+  "sel": {
+   "t": 1858,
+   "b": 1960,
+   "h": 102
+  },
+  "next": {
+   "t": 1968,
+   "b": 2070,
+   "h": 102
+  },
+  "centerDiff": 1417,
+  "selVisible": false,
+  "nextVisible": false,
+  "vw": 390,
+  "vh": 844,
+  "scrollW": 390
+ }
+}

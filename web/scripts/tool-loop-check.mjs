@@ -2259,7 +2259,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     const afterReload = await p.eval(`(() => { const q = (s) => document.querySelector(s); const d = q('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; const nm = q('[data-web-update-notes-modal]'); const mr = nm ? nm.getBoundingClientRect() : null; return { search: location.search, updateToast: !!q('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!q('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!q('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0, notes: !!nm, notesTitle: q('[data-web-update-notes-title]') ? q('[data-web-update-notes-title]').textContent : '', notesDone: [...document.querySelectorAll('[data-web-update-notes-list="done"] li')].map((e) => e.textContent), notesPending: [...document.querySelectorAll('[data-web-update-notes-list="pending"] li')].map((e) => e.textContent), notesOpenBtn: !!q('[data-web-update-notes-open]'), notesClose: !!q('[data-web-update-notes-close]'), notesRect: mr ? { l: Math.round(mr.left), r: Math.round(mr.right), t: Math.round(mr.top), b: Math.round(mr.bottom) } : null, vw: innerWidth, vh: innerHeight, lock: q('.app-header') ? q('.app-header').hasAttribute('inert') : false } })()`)
     check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, updateToast: afterReload.updateToast, splash: afterReload.splash, flag: afterReload.flag }))
     check('重载完成 → 弹「已更新到最新版本」确认条（已更新 + 已更新到最新版本 + 新版本已生效/进度已保留；带当前版本号）', afterReload.done === true && /已更新/.test(afterReload.doneText) && /已更新到最新版本/.test(afterReload.doneText) && /新版本已生效/.test(afterReload.doneText) && /做题进度已自动保留/.test(afterReload.doneText) && afterReload.doneVersion === local, JSON.stringify({ done: afterReload.done, text: afterReload.doneText, v: afterReload.doneVersion, local }))
-    check('续二十八：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批计时/逻辑/求解器 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /计时/.test(t)) && afterReload.notesDone.some((t) => /摩天楼|求解器|异数链/.test(t)) && afterReload.notesPending.some((t) => /还没|AIC|唯一矩形|手工/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
+    check('续二十九：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批选关停当前卡 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /选关|当前卡|滚动/.test(t)) && afterReload.notesDone.some((t) => /手机|筛选|测试/.test(t)) && afterReload.notesPending.some((t) => /还没|AIC|唯一矩形|手工|真机/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
     await p.click('[data-web-update-notes-close]'); await sleep(380)
     const notesClosed = await p.eval(`(() => ({ notes: !!document.querySelector('[data-web-update-notes-modal]'), done: !!document.querySelector('[data-web-update-done]'), openBtn: !!document.querySelector('[data-web-update-notes-open]'), lock: document.querySelector('.app-header') ? document.querySelector('.app-header').hasAttribute('inert') : false }))()`)
     check('关闭更新说明面板：弹层消失、页面解除 inert；确认条上的「更新说明」按钮还在（可重开）', notesClosed.notes === false && notesClosed.lock === false && notesClosed.openBtn === true, JSON.stringify(notesClosed))
@@ -2485,6 +2485,36 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const afterReload = (await p.exportState()).state
   const dom = await p.dom()
   check('refresh: active puzzle (Nx26) persists; Nx26 做过 progress kept', afterReload.puzzle === 'Nx26' && dom.progress['Nx26'] && dom.progress['Nx26'].edited === true, JSON.stringify({ puzzle: afterReload.puzzle, progress: dom.progress }))
+
+  // ---- 续二十九（2026-12-29 13:03 用户「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多」） ----
+  const pickerGeo = () => p.eval(`(() => { const sc = document.querySelector('[data-web-picker-scroll]'); if (!sc) return null; const sel = document.querySelector('[data-web-picker-card][aria-current="true"]'); const next = document.querySelector('[data-web-picker-card][data-puzzle-id="Nx58"]'); const rr = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), h: Math.round(b.height) } }; const s = rr(sc), sr = rr(sel), nr = rr(next); return { id: sel && sel.getAttribute('data-puzzle-id'), scrollTop: Math.round(sc.scrollTop), max: Math.round(sc.scrollHeight - sc.clientHeight), sc: s, sel: sr, next: nr, centerDiff: sr ? Math.round((sr.t + sr.b) / 2 - (s.t + s.b) / 2) : null, nextVisible: !!(nr && s && nr.t < s.b && nr.b > s.t), selVisible: !!(sr && s && sr.t >= s.t - 2 && sr.b <= s.b + 2), vw: innerWidth, scrollW: document.documentElement.scrollWidth } })()`)
+  const centered = (g) => !!g && g.scrollTop > 0 && Math.abs(g.centerDiff) <= 30 && g.selVisible === true && g.nextVisible === true
+  // choose a low-in-list puzzle (Nx57 硬核 ⑫) — picker starts at top, click scrolls into view
+  await p.click('[data-web-puzzle-picker]'); await sleep(420)
+  await p.click('[data-puzzle-id="Nx57"]'); await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed Nx57'); await p.waitBoard(); await sleep(320)
+  await p.click('[data-web-puzzle-picker]'); await sleep(560)
+  let g = await pickerGeo()
+  check('续二十九 选关打开即停在当前卡片：当前题 Nx57（硬核⑫，列表靠下）→ 打开选关自动滚到当前卡（scrollTop>0）、当前卡居中（|中心差|≤30px）、下一题 Nx58 可见（不用往下滑很多）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
+  // manual scroll to top, close, reopen → re-centers on current card
+  await p.eval(`(() => { const sc = document.querySelector('[data-web-picker-scroll]'); sc.scrollTop = 0; return true })()`); await sleep(140)
+  await p.escape(); await sleep(340)
+  await p.click('[data-web-puzzle-picker]'); await sleep(560)
+  g = await pickerGeo()
+  check('续二十九 手动滚到顶后关闭再开：仍自动回到当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
+  // filter 硬核 → current still centered; filter 宗师 (current absent) → back to top; filter 全部 → re-center current
+  await p.click('[data-web-picker-filter="硬核"]'); await sleep(420); g = await pickerGeo()
+  check('续二十九 筛到「硬核」（含当前 Nx57）：仍停在当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
+  await p.click('[data-web-picker-filter="宗师"]'); await sleep(420); g = await pickerGeo()
+  check('续二十九 筛到「宗师」（当前 Nx57 不在结果里）：回到列表顶部（scrollTop=0、无选中卡）', g && g.id === null && g.scrollTop === 0, JSON.stringify(g))
+  await p.click('[data-web-picker-filter="all"]'); await sleep(460); g = await pickerGeo()
+  check('续二十九 切回「全部」：重新停在当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
+  await p.escape(); await sleep(300)
+  // mobile 390×844: same centering, no horizontal overflow
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(380)
+  await p.click('[data-web-puzzle-picker]'); await sleep(660); g = await pickerGeo()
+  check('续二十九 手机 390×844 选关同样停在当前卡（居中、下一题可见、无横向溢出）', g && g.id === 'Nx57' && centered(g) && g.scrollW <= g.vw, JSON.stringify(g))
+  await p.escape(); await sleep(300)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(180)
 })
 
 

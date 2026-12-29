@@ -853,16 +853,32 @@ function App() {
   }, [helpOpen, exportOpen, stateExportOpen, moreOpen, solverOpen])
 
   // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
+  // 续二十九（2026-12-29 13:03 用户「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。
+  // 这个设计的动机是因为大部分人打开选题卡片是想做下一题」）：打开/切换筛选时，把滚动区停在当前卡片这一块——
+  // 当前卡片竖直居中（上下都能看到邻近题，尤其下一题就在下面）；当前题不在该筛选结果里（如切到别的难度/没做过）
+  // 则回到列表顶部。用户手动滚动不被影响（只在 open / filter 变化时定位一次）。
   React.useEffect(() => {
     if (!pickerOpen) return undefined
     const t = setTimeout(() => {
       try {
         const el = pickerSelectedRef.current
+        const sc = document.querySelector('[data-web-picker-scroll]')
+        if (sc) {
+          if (el && sc.contains(el)) {
+            const er = el.getBoundingClientRect()
+            const sr = sc.getBoundingClientRect()
+            const max = Math.max(0, sc.scrollHeight - sc.clientHeight)
+            const want = sc.scrollTop + (er.top - sr.top) - (sc.clientHeight - er.height) / 2
+            sc.scrollTop = Math.max(0, Math.min(max, Math.round(want)))
+          } else {
+            sc.scrollTop = 0
+          }
+        }
         if (el && typeof el.focus === 'function') el.focus({ preventScroll: true })
       } catch { /* ignore */ }
     }, 40)
     return () => clearTimeout(t)
-  }, [pickerOpen])
+  }, [pickerOpen, pickerFilter])
 
   /** 续二十七：把识别出的导出记录 / 导出状态 / 快照还原到当前网站（写本机 draft + 切题 + 重置计时/进度）。 */
   const runImportRecord = React.useCallback((det) => {
