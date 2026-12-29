@@ -84,12 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-29 上午（续二十五）</span>
+      <span class="chip">最近更新：2026-12-29 上午（续二十六）</span>
       <span class="chip g">34 条工具闭环 · 629 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r25">续二十五（最新）· 「唯一解」工具（UR / BUG+1）+ 逻辑键 3×3</a>
+      <a href="#r25">续二十五· 「唯一解」工具（UR / BUG+1）+ 逻辑键 3×3</a>
       <a href="#r24">续二十四· 数链强链环漏删修复 + 手机极简命中策略</a>
       <a href="#r23">续二十三 · 暂停灰盘/继续按钮/后台自动暂停</a>
       <a href="#r22">续二十二 · 逻辑/剩余/数链/计时/图标</a>
@@ -110,11 +110,28 @@
     </nav>
   </section>
 
+  <h2 id="r26"><span class="bar"></span>2026-12-29 上午 · 续二十六</h2>
+  <p class="note">这一批对应 10:46（Nx57 状态 3166aabc：「带鳍剑鱼识别出来了，但是没有正确删数」）一条反馈。</p>
+
+  <article class="item latest" id="c26">
+    <div class="head"><span class="tag cur">本次更新</span><h3>带鳍鱼漏选 1 格（漏点鳍格 / 鱼身）也认 —— 修复 Nx57 带鳍三剑鱼「识别了却不删数」</h3><span class="when">2026-12-29 10:46 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「bug反馈，带鳍剑鱼识别出来了，但是没有正确删数」（Nx57 · 状态 <code>3166aabc</code>）</span></div>
+    <ul class="did">
+      <li><b>发生了什么</b>：你选的 8 格是 <code>r4c6,r6c9,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>；盘面上是一条 8 格带鳍三剑鱼（数字 9）<code>r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>，有<b>两条有效实例</b>：① 鳍 <code>r4c2</code>（宫 4）→ 删 <b>r5c3:9</b>；② 鳍 <code>r7c3,r8c3</code>（宫 7）→ 删 <b>r9c2:9</b>。你的选择 = 7 个鱼格（<b>漏了 r4c2</b>）+ <code>r6c9</code>。旧版要求整条鱼（含鳍格）8 格全被选中 → 两条有效鱼被滤掉；但双色网注释的 20 格并入选区后，凑出了别的「成鱼但无可排除」带鳍三剑鱼实例（inert）→ 结果卡显示「带鳍三剑鱼」，却显示「成立但无可排除（盘面不变）」，一个数都没删。</li>
+      <li><b>修复</b>：带鳍鱼（带鳍 X翼 / 带鳍三剑鱼 / 带鳍水母）允许<b>漏选 1 格</b>（漏点鳍格、或漏鱼身 1 格都认）→ 你的 8 格现在同时命中两条有效实例，删 <b>r9c2:9、r5c3:9</b>。普通鱼（X翼 / 三剑鱼 / 水母）仍要求整条鱼都在所选格内；漏 2 格以上仍不命中；每个命中实例本身是盘面合法成立的鱼，删数仍严格来自引擎（不会凭空造模式/误删）。鱼家族提示补一句「带鳍鱼漏选 1 格、如漏点鳍格也认」。</li>
+      <li><b>实测（Before = 线上续二十五 <code>f419c74db849</code>；After = 本地续二十六 <code>c7bf6250f3fe</code>；同盘/同选区/同「鱼」键）</b>：Before 点「鱼」→ <code>inert</code>「成立但无可排除：带鳍三剑鱼（盘面不变）」，r9c2/r5c3 候选仍是 <code>3 5 9</code>，时间轴只有「开始」；After → <code>hit</code>「命中：带鳍三剑鱼，删 r9c2:9、r5c3:9；已记入时间轴，可撤销」，r9c2/r5c3 候选 → <code>3 5</code>，时间轴记「逻辑工具：鱼（带鳍三剑鱼） → 删 r9c2:9、r5c3:9」。</li>
+      <li><b>临时绕过（线上旧版）</b>：把鳍格 <code>r4c2</code> 也选上（凑齐 8 个鱼格 <code>r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>）再点「鱼」→ 旧版也能命中并删 <code>r9c2:9、r5c3:9</code>（同 fixture 已验证）。</li>
+      <li><b>验证</b>：<code>web/test/logic-tools.test.mjs</code> 新增 fixture <code>r26-nx57-finned.json</code>（= 你的盘面裁剪）+ 4 例：你的 8 格 → hit 带鳍三剑鱼删 r5c3:9、r9c2:9；全选 8 鱼格同样；只选 2 格 → miss 无删数；漏 2 格以上 → 不 hit 无删数。<code>web npm test</code> 全绿；本地全量 tool-loop 34 loops / 629 checks / 0 failed（见 PR / artifact README）。</li>
+      <li><b>证据</b>：<code>artifacts/r26-finned-fish/before-after.png</code>（Before=线上续二十五 <code>f419c74db849</code>、After=本地续二十六 <code>c7bf6250f3fe</code>；同一盘/同选区 Before inert vs After hit 删两数）；<code>probe-r26-finned.mjs</code>、<code>nx57-bug-state.json</code>、前后截图与读数。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>logic-tools 带鳍鱼 4 例</span><span>Proof：<code>artifacts/r26-finned-fish/before-after.png</code></span><span>线上：合并后自动 deploy（version / run 见 PR #54 与 artifact README；本页顶栏版本号自动读取 <code>version.json</code>）</span></div>
+  </article>
+
   <h2 id="r25"><span class="bar"></span>2026-12-29 上午 · 续二十五</h2>
   <p class="note">这一批对应 09:56（「逻辑里加一个“唯一解”工具，把唯一矩形、bug+1等等情况放进来」）一条反馈。</p>
 
-  <article class="item latest" id="c25">
-    <div class="head"><span class="tag cur">本次更新</span><h3>逻辑新增「唯一解」工具（唯一矩形 1/2 类 + BUG+1）+ 逻辑键 3×3（7 键 + 清空所选 + 极简命中「首名+N」）</h3><span class="when">2026-12-29 09:56 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c25">
+    <div class="head"><span class="tag done">本次更新</span><h3>逻辑新增「唯一解」工具（唯一矩形 1/2 类 + BUG+1）+ 逻辑键 3×3（7 键 + 清空所选 + 极简命中「首名+N」）</h3><span class="when">2026-12-29 09:56 反馈 · 线上 <code>f419c74db849</code></span></div>
     <div class="say"><b>你说：</b><span class="q">「逻辑里加一个“唯一解”工具，把唯一矩形、bug+1等等情况放进来」</span></div>
     <ul class="did">
       <li><b>新增第 6 个逻辑家族键「唯一解」</b>：把已实现的唯一性技巧归进来——<b>唯一矩形</b>（各类型自动判断：1 类 / 2 类；结果卡显示 <code>唯一矩形 1</code> / <code>唯一矩形 2</code>，极简名 <code>UR1</code>/<code>UR2</code>）与 <b>BUG+1</b>（结果卡显示 <code>BUG+1</code>；命中会给出 <code>rXcY=数字</code> 的填数）。时间轴记「逻辑工具：唯一解（唯一矩形 1） → 删 …」。范围说明：本轮是归组 + 入口（UR 3–6 等其他唯一性技巧尚未实现，后续可加）。</li>
@@ -125,7 +142,7 @@
       <li><b>证据</b>：<code>artifacts/r25-unique-solver/before-after.png</code>（U 真实中盘 UR1 命中 + M 手机 390 3×3/唯一解/极简命中/点击滚动；Before=线上续二十四 <code>c0e5dc48047b</code>、After=本地续二十五 <code>ac3b529e6e46</code>）；<code>probe-r25.mjs</code>、<code>unique-real-state.json</code>、前后截图与读数。</li>
       <li><b>限制 / 后续</b>：① 归入的是已实现唯一性技巧（唯一矩形 1/2 类 + BUG+1）；UR 3–6 与其他唯一性技巧尚未实现；② BUG+1 真实盘面 UI 命中未做 e2e（检测器已有、家族成员/选区规则有单测；UR1 已真实中盘实测）——后续补 BUG+1 夹具；③ 须选中模式格（UR 4 角 / BUG+1 那格）；④ 极简标签只显示首名 + N；⑤ 真机未手测（headless 390×844 实测）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>v1tools 32 / testdev 36 / toolkeys 13</span><span>Proof：<code>artifacts/r25-unique-solver/before-after.png</code></span><span>线上：合并后自动 deploy（version / run 见 PR #53 与 artifact README；本页顶栏版本号自动读取 <code>version.json</code>）</span></div>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>v1tools 32 / testdev 36 / toolkeys 13</span><span>Proof：<code>artifacts/r25-unique-solver/before-after.png</code></span><span>线上：PR #53 合并 <code>f419c74db849</code> · deploy run <code>52433667115</code> success（8m35s；CI 34/629）· live 6/6（U1–U3、M1–M3）与本地一致</span></div>
   </article>
 
   <h2 id="r24"><span class="bar"></span>2026-12-29 上午 · 续二十四</h2>
@@ -430,6 +447,10 @@
 
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十六</span>带鳍鱼放宽只到「漏 1 格」/ 双色网注释仍会并入选区</h3>
+    <p>① 带鳍鱼现在允许漏选 ≤1 格（漏点鳍格/鱼身 1 格）；漏 2 格以上仍不命中——如果你只选了一两个格、想整盘找带鳍鱼，仍需把鱼身/鳍大致选全。② 双色网 / 候选色 / 链的注释格仍会并入选区一起考虑（续二十二起的行为）：显式选区没覆盖的带鳍鱼，若注释格凑全了某条 inert 实例，可能仍显示「成立但无可排除」——本轮修复后，只要你的显式选区覆盖了有删数的实例（漏 ≤1 格），active 命中会优先于 inert。③ 未改动普通鱼 / 其它技巧的选区规则；真机未手测（headless 1280×900 实测用户盘面）。</p>
+  </div>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十五</span>UR 3–6 未实现 / BUG+1 UI 命中未 e2e / 须选模式格</h3>
     <p>① 「唯一解」归入的是已实现唯一性技巧：唯一矩形 1/2 类 + BUG+1；<b>UR 3–6 与其他唯一性技巧尚未实现</b>（catalog 里仍是未实现/仅名称），后续可加；② <b>BUG+1 真实盘面 UI 命中未做 e2e</b>：检测器 R22 已有、家族成员与选区规则有单测，UR1 已用真实中盘实测；后续补 BUG+1 夹具；③ 须选中模式格（UR 选 4 角 / BUG+1 选那 1 格；多选无关格无妨，少选不命中）；④ 极简标签只显示首个策略名（多个 +N，完整名单在 title/详细卡）；⑤ 真机未手测（headless 390×844 实测）；⑥ 桌面逻辑键布局由 2 列宽键改为 3×3（与手机统一）。</p>

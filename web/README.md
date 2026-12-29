@@ -677,6 +677,19 @@ python3 -m http.server 8877 -d web/dist   # 本地预览 http://127.0.0.1:8877/
 - **证据**：`artifacts/r16-arcs/arcs-changelog-before-after.png`（A 横链 Before 直线→After 轻弧；B 竖链 Before R15 大弧 34/32→After 18/18（同一组 4 链）；C 链撤销 Before 误撤候选→After `撤销链：…` 保留候选（时间轴对比）；D 更新日志：顶栏按钮/说明弹窗/日志页/360 布局）；`probe-horiz.mjs`、`probe-linkvert3.mjs`、`probe-chainundo4.mjs`、`probe-changelog.mjs`、`horiz-live-r15.json`/`horiz-r16.json`、`linkvert-r15-live.*`/`linkvert-r16-slim.*`、`chainundo-before.log`/`chainundo-after.log`、`changelog-shots/`。
 - **线上验证**：PR #44 合并 `9a0ca0dc90b7`；deploy run `52242319943` 成功；线上 `version.json`=`9a0ca0dc90b7`（2026-12-28 约 14:56 上线）。线上 `--only linkarc,chainundo,hlsw,toolkeys,cmdclick`：**145 checks，0 failed**（`artifacts/tool-loop/live-r16-loops.json`：linkarc 7、chainundo 4、hlsw 115、toolkeys 7、cmdclick 12，见 `live-r16-loops.log`）。live-after：`artifacts/r16-arcs/live-after/`——横链线上 `arc` 轻弧 6.8px（无 avoid；被 r1c2:1 挡 → `arc`+avoid 12px）；竖链 V3 `r1c2:6→r4c2:6` 弧高 18.0（R15 线上 34）、Vc1 `r1c1:9→r4c1:9` 18.0（R15 32）、V2/V5 10.0/10.0，仍不穿数字；链撤销线上 `撤销链：链 弱 r1c2:6 — r4c2:6`、候选 +8 保留（`chainundo-live-after.log`：3.chainUndo1 {"links":["r1c2:2-r3c2:2"],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销链：链 弱 r1c2:6 — r4c2:6"],"feedback":"已撤销链：链 弱 r1c2:6 — r4c2:6（保…）；更新日志页线上 `items=17 gaps=6`、顶栏「更新日志」可见、360 无溢出、版本显示 `9a0ca0dc`（`changelog-shots/`、`changelog-live.log`）。对照：R15 线上用 R16 `linkarc` 断言 2 项红（横链 line、V3=34>22 → `artifacts/r16-arcs/live-after-r15/linkarc-r16-tests-on-r15-red.json`），R16 线上全绿。 随后 docs/证据回填提交再触发一次 deploy：线上版本号变为该 docs 提交 sha（代码与 `9a0ca0dc90b7` 相同），并顺带修复 changelog 目录里 `#r14` 锚点（R16 提交里漏了该 id）；其后文档格式修正提交再措辞一次（线上 `version.json` 取最近一次 main 提交；R16 代码同 `9a0ca0dc90b7`；`changelog.html` 的 `#r14` 锚点已在该回填补上）。
 
+## 带鳍鱼漏选 1 格也认：Nx57 带鳍三剑鱼「识别了却不删数」修复（续二十六，2026-12-29 10:46 UTC 用户反馈）
+
+**用户**：10:46 贴 Nx57 状态 `3166aabc`（37 已填 / 44 候选 / 双值白框 74 / 双色网 2 组）：「带鳍剑鱼识别出来了，但是没有正确删数」。
+
+**复现**：选区 8 格 `r4c6,r6c9,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7` → 点「鱼」。盘面有 8 格带鳍三剑鱼（数字 9）`r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7`，两条有效实例：① 鳍 `r4c2`（宫 4）→ 删 `r5c3:9`；② 鳍 `r7c3,r8c3`（宫 7）→ 删 `r9c2:9`。用户选择 = 7 个鱼格（漏了 `r4c2`）+ `r6c9`。
+
+- **Before**（线上 R25 `f419c74db849`）：结果卡显示「带鳍三剑鱼」但 `inert`「成立但无可排除（盘面不变）」；r9c2/r5c3 候选 `3 5 9` 未变；时间轴只有「开始」。
+- **根因**：旧 `strictInstanceOk` 对 `fish` 要求 `patternCells` 全选（含鳍格）→ 两条有效实例因缺 `r4c2` 被滤掉；但双色网 20 格并入选区凑全了其它「成鱼但无可排除」带鳍三剑鱼实例（inert）→ 显示识别了却无删数。
+- **修复**：`lib/logic-tools.mjs` `strictInstanceOk` 的 `family==='fish'`：带鳍鱼（`inst.fins` 非空 / `finned-fish-2/3/4`）允许 `patternCells` **漏选 ≤1 格**（漏点鳍格 / 鱼身 1 格也认；每个命中实例本身是盘面合法成立的鱼，删数仍严格来自引擎；漏 2 格仍不命中）；普通鱼（X翼/三剑鱼/水母）仍要求整条鱼全选；鱼家族 hint 补「带鳍鱼漏选 1 格、如漏点鳍格也认」。
+- **After**（本地 `c7bf6250f3fe`）：「命中：带鳍三剑鱼，删 r9c2:9、r5c3:9；已记入时间轴，可撤销」；r9c2/r5c3 候选 → `3 5`；时间轴 `逻辑工具：鱼（带鳍三剑鱼） → 删 r9c2:9、r5c3:9`。
+- **临时绕过（线上旧版）**：把鳍格 `r4c2` 也选上（凑齐 8 鱼格 `r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7`）再点「鱼」→ 旧版也会命中并删 `r9c2:9、r5c3:9`。
+- **测试**：`web/test/fixtures/r26-nx57-finned.json`（= 用户导出盘面裁剪）；`logic-tools.test.mjs` 新增：用户 8 格 → hit 带鳍三剑鱼 `r5c3:9,r9c2:9`；全选 8 鱼格同样；只选 2 格 → miss 无删数；漏 2 格以上 → 不 hit 无删数。`web npm test` 全绿；本地全量 tool-loop 34 loops / 629 checks / 0 failed（`artifacts/tool-loop/r26-full.*`）；Before/After 见 `artifacts/r26-finned-fish/`（Before=线上 R25、After=本地 R26，同 `probe-r26-finned.mjs`）。**线上验证**：部署后回填 artifact README §6 / PR #54 comment。
+
 ## 逻辑新增「唯一解」工具（唯一矩形 1/2 类 + BUG+1）+ 逻辑键 3×3 + 极简命中「首名+N」（续二十五，2026-12-29 09:56 UTC 用户反馈）
 
 **用户**：09:56「逻辑里加一个“唯一解”工具，把唯一矩形、bug+1等等情况放进来」。

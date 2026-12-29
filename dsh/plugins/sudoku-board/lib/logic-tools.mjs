@@ -178,7 +178,7 @@ export const LOGIC_FAMILY_TOOLS = [
   { id: 'subsets', label: '数对', hint: '数对：先点选候选数（如显性数对的两格）→ 再点它判断所选组合（显性 / 隐性 数对 · 三数对 · 四数对）', members: ['pair', 'triple', 'quad'] },
   { id: 'chains', label: '数链', hint: '数链：先点选候选数或格（起点+终点、多选、环上格都行）→ 判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链 + X环）', members: ['single-chain', 'xy-chain', 'x-cycle', 'strong-ring'] },
   { id: 'wings', label: '翼', hint: '翼：先点选候选数（如两翼端点）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'w-wing'] },
-  { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
+  { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上；带鳍鱼漏选 1 格、如漏点鳍格也认）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
   { id: 'remainders', label: '剩余', hint: '剩余：先点选候选数或格（如一组剩余格 r7c9、r9c9）→ 再点它判断（宫剩余 / 行列剩余 / group剩余）', members: ['remainder-box', 'remainder-line', 'remainder-group'] },
   { id: 'unique', label: '唯一解', hint: '唯一解：先点选候选数或格（唯一矩形的 4 角 / BUG+1 的那一格）→ 判断所选组合（唯一矩形各类型自动判断 + BUG+1）', members: ['unique-rectangle', 'bug-plus-one'] },
 ]
@@ -347,8 +347,17 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
     return true
   }
   // 鱼：整条鱼都在所选格内；选了候选时须全是鱼数字（单数字技巧；多选格无妨）。
+  // 续二十六 (2026-12-29 10:46 用户 Nx57 反馈「带鳍剑鱼识别出来了，但是没有正确删数」):
+  // 带鳍鱼（finned-fish-2/3/4）允许漏选 1 格——用户常把鱼身/鳍格漏点一个（例如只选了 7 格鱼身、
+  // 没点鳍格 r4c2）；旧版要求含鳍格在内的全部 patternCells 都被选中 → 真正有删数的带鳍鱼被滤掉，
+  // 只剩双色网注释凑出来的「成鱼但无可排除」inert 命中。现在带鳍鱼只要 patternCells 漏 ≤1 格即认
+  // （每个命中实例本身是盘面上合法成立的鱼，删数仍严格来自引擎；漏选 1 格不会凭空造出模式）。
   if (family === 'fish') {
-    if (!covers) return false
+    const isFinned = (Array.isArray(inst.fins) && inst.fins.length > 0) || /^finned-fish-/.test(String(inst.kind || ''))
+    if (isFinned) {
+      const missing = pat.filter((c) => !selSet.has(c)).length
+      if (missing > 1) return false
+    } else if (!covers) return false
     if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false
     return true
   }
