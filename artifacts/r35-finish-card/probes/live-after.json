@@ -1,0 +1,54 @@
+{
+ "version": {
+  "app": "sudoku-board-web",
+  "version": "6e445f083395",
+  "builtAt": "2026-12-29T12:50:29.915Z"
+ },
+ "checks": [
+  {
+   "name": "version.json app/version 存在",
+   "ok": true,
+   "detail": "{\"app\":\"sudoku-board-web\",\"version\":\"6e445f083395\",\"builtAt\":\"2026-12-29T12:50:29.915Z\"}"
+  },
+  {
+   "name": "version.json == 期望 6e445f08",
+   "ok": true,
+   "detail": "6e445f083395"
+  },
+  {
+   "name": "changelog 含 #c35/续三十五/完成卡/我的技巧难度/假设/试填/更高阶",
+   "ok": true,
+   "detail": "len 95757"
+  },
+  {
+   "name": "changelog 无 __R35 / 待回填 / 占位符",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "index meta sb-version == version.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "changelog meta 线上信息已回填（合并后自动部署说明 + version.json/PR/live-after）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "live 80 给定卡：自动弹卡、标题完成、用时 mm:ss、题目难度 SE 1.0 · 入门、我的技巧 1.0 · 入门（唯一余数 1.0）、判定「稳：与标准解难度相当！」、计时已完成冻结",
+   "ok": true,
+   "detail": "{\"t\":\"00:06\",\"p\":\"SE 1.0 · 入门\",\"u\":\"1.0 · 入门\",\"v\":\"稳：与标准解难度相当！\",\"vt\":\"你的技巧难度 1.0 ≈ 题目 SE 1.0，走的是标准难度的解法。\",\"chips\":[\"唯一余数 1.0\"]}"
+  },
+  {
+   "name": "live 71 给定卡：先猜+自动1 → 弹卡「硬核挑战成功」、题目 SE 1.3、我的技巧 8.5（假设/试填 8.5 + 自动1 1.0）、更高阶 +7.2、含更简单的路",
+   "ok": true,
+   "detail": "{\"t\":\"00:16\",\"p\":\"SE 1.3 · 入门\",\"u\":\"8.5 · 极限\",\"v\":\"挑战成功：你用了更高阶的技巧！\",\"cmp\":\"题目 SE 1.3 ↔ 你的技巧 8.5（更高阶 +7.2）\",\"chips\":[\"假设 / 试填 8.5\",\"自动1（唯一余数） 1.0\"]}"
+  },
+  {
+   "name": "live 与本地 After 关键读数一致（cardA/cardB）",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

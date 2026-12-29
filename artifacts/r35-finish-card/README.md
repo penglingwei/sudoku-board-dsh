@@ -43,9 +43,14 @@
 - 改动文件：`web/src/finish-card.js`（新）、`web/src/app.js`、`web/styles.css`、`web/src/update-notes.js`、`web/changelog.html`、`web/test/finish-card.test.mjs`（新）、`web/package.json`、`web/scripts/tool-loop-check.mjs`、`README.md`、`web/README.md`、`dsh/plugins/sudoku-board/README.md`、`.agents/skills/sudoku-board-dev/SKILL.md`（11be）、本 artifact。
 - 未改 `lib/techniques.mjs` / `lib/logic-tools.mjs` / 插件客户端 `client.js`；「逻辑」工具、求解器、计时停表语义不变。
 
-## 5. 线上验证（live-after，部署后补入）
-- 合并/部署与 live-after 证据见 PR [#64](https://github.com/penglingwei/sudoku-board-dsh/pull/64) 评论与 `live-after/`（合并后由仅含 `artifacts/` 的提交补入，不触发重新部署；**live 版本以 `version.json` 为准**）。
-- live-after 复测项：80 给定卡（same，SE 1.0 / 1.0，唯一余数，用时 mm:ss）；71 给定猜+自动1 卡（harder，SE 1.3 / 8.5，假设·试填 8.5 + 自动1 1.0，更高阶 +7.2）；Before=线上续三十四 d567b226 无卡；`probes/live-after.json`、`logs/live-probe.log`、`live-after/`。
+## 5. 线上验证（live-after，已回填）
+- 合并：PR [#64](https://github.com/penglingwei/sudoku-board-dsh/pull/64) → merge commit **`6e445f083395418658af3ac0ab960e6d8c3f889f`**（20:49 CST）；部署 run [`52524208137`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52524208137) **success** → 线上 `version.json` = **`6e445f083395`**（21:03 CST 起）。
+- 线上 live-after：`r35-capture.mjs https://penglingwei.github.io/sudoku-board-dsh/ live-after` + `EXPECT_VERSION=6e445f08 node probe-r35-live.mjs` → **9/9 PASS**（`probes/live-after.json`、`logs/live-probe.log`、`live-after/`）：
+  - ① 80 给定自定义题：填最后一格 → 自动弹卡；用时 mm:ss、题目难度 `SE 1.0 · 入门`、我的技巧难度 `1.0 · 入门`（唯一余数 1.0）、判定 same「稳：与标准解难度相当！」、计时已完成停表；
+  - ② 71 给定自定义题：猜 r5c7=7（假设/试填 8.5）+ 自动1 填完 → 自动弹「完成！ 硬核挑战成功」；`SE 1.3 · 入门` vs `8.5 · 极限`、chips「假设 / 试填 8.5」「自动1（唯一余数） 1.0」、判定 harder、对比「更高阶 +7.2」；
+  - ③ `version.json == 6e445f08`、changelog 含 `#c35`/续三十五/完成卡/我的技巧难度/假设·试填/更高阶 且无占位符、meta 线上信息回填、index meta 与 version 一致、与本地 After 关键读数一致。
+- CI（deploy run `52524208137`）：web/plugin `npm test` 通过；`check:tools` 全量 **40 loops / 725 checks / 0 failed**；`Publish to gh-pages` 成功；run **success**。摘要 `logs/r35-ci-e2e-summary.log`。
+- 回填提交仅含 `artifacts/`（+ 根目录 probe 脚本移入 `probes/`），不触发重新部署；live 版本以 `version.json` 为准。
 
 ## 6. 已知边界（如实）
 - 「我的技巧难度」按本局时间轴可记录的操作统计：心里想但没在逻辑工具/自动1/填数里体现的技巧不会被算入；纯手填单数仍按唯一余数/排除法，手动非单数按假设/试填 8.5。
