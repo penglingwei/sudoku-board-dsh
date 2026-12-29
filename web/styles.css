@@ -2378,7 +2378,6 @@ body[data-ds-dark-theme] .timer-paused-resume { box-shadow: 0 10px 26px rgba(0, 
    不再用蓝渐变/蓝边/蓝字/加大字距/额外阴影；只保留标签前的小线性图标（跟随文字色、略淡），
    网格仍是 3 列 × 2 行（同数字键）。清空所选也和其它清除/功能键同款（不再单独染灰）。 */
 .board-host [data-sb-options][data-sb-options-mode="tools"] > button {
-  grid-column: span 2 !important;
   padding: 0 4px !important;
   font-size: 13px !important;
   letter-spacing: normal !important;
@@ -2603,22 +2602,27 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
   .level-trigger-chevron { width: 5px; height: 5px; flex-basis: 5px; margin-left: 0; }
 }
 
-/* 续二十二：新增「剩余」工具 → 工具页 7 键（数对/数链/翼/鱼/剩余/ALS + 清空所选）。
-   续二十四 (2026-12-29 09:36 user)：手机端「清空所选」收窄，同一行右侧显示极简命中策略
-   （命中：X链 / 命中：Y翼 / 成立：强链环…；点它平滑滚到下方详细命中卡）。
-   桌面 3 列：前 6 键每键占 2 列（2 键/行 × 3 行），清空所选占 2 列 + 极简命中占第 3 列（同一行）。
-   手机 ≤959：6 列；前 6 键每键占 2 列（3 键/行 × 2 行）；清空所选占 2 列 + 极简命中占 4 列（同一行）。 */
-.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
+/* 续二十二：新增「剩余」；续二十四：手机清空所选收窄 + 同行极简命中策略；
+   续二十五 (2026-12-29 09:56 user): 新增「唯一解」家族（唯一矩形 1/2 类 + BUG+1）。
+   现在 = 7 个逻辑键（数对/数链/翼/鱼/剩余/唯一解/ALS）+ 清空所选 + 极简命中标签 = 3×3 网格。
+   基础就是 6 列网格：每个键/清空所选/标签都占 2 列 → 每行 3 个：
+   第 1 行 数对/数链/翼；第 2 行 鱼/剩余/唯一解；第 3 行 ALS/清空所选/极简命中策略。
+   桌面（46px 高，同其它选项键）与手机 ≤959（42px 高）同款 3×3；标签只显示第一个策略名（多个时 +N），
+   完整名单在 title 与详细卡；点标签平滑滚到下方详细命中卡。 */
+.board-host [data-sb-options][data-sb-options-mode="tools"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+}
+.board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option],
+.board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
   grid-column: span 2 !important;
 }
 .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
-  grid-column: 3 / -1 !important;
   display: block;
   align-self: center;
   min-width: 0;
-  height: 42px !important;
-  line-height: 42px !important;
-  padding: 0 2px 0 6px !important;
+  height: 46px !important;
+  line-height: 46px !important;
+  padding: 0 2px 0 4px !important;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2652,30 +2656,24 @@ body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="too
   .board-host [data-sb-options][data-sb-options-mode="tools"] {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   }
-  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option] {
-    grid-column: span 2 !important;
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option],
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
     height: 42px !important;
-    padding: 0 4px !important;
-  }
-  .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option="tool:clear"] {
-    grid-column: span 2 !important;
-    height: 42px !important;
+    padding: 0 2px !important;
   }
   .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
-    grid-column: span 4 !important;
-    height: 42px !important;
     line-height: 42px !important;
-    font-size: 12px;
-    padding: 0 2px 0 6px !important;
+    font-size: 11.5px;
+    padding: 0 2px 0 4px !important;
   }
 }
 @media (max-width: 359px) {
   .board-host [data-sb-options][data-sb-options-mode="tools"] > button[data-sb-option] {
-    font-size: 12px !important;
-    padding: 0 2px !important;
+    font-size: 11.5px !important;
+    padding: 0 1px !important;
   }
   .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
-    font-size: 10.5px !important;
-    padding: 0 2px 0 4px !important;
+    font-size: 10px !important;
+    padding: 0 1px 0 2px !important;
   }
 }

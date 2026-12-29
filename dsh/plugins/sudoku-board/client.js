@@ -5490,8 +5490,9 @@ window.__ModuleLoader__.load({
         const trStatus = toolResult ? String(toolResult.status || '') : ''
         const trRaw = toolResult && Array.isArray(toolResult.matchedNames) ? toolResult.matchedNames : []
         const trNames = trRaw.map((n) => COMPACT_TECH[n] || n)
-        const trMore = trNames.length - Math.min(2, trNames.length)
-        const trShort = trNames.slice(0, 2).join('、') + (trMore > 0 ? ' +' + trMore : '')
+        // 续二十五：3×3 网格里策略标签只占 1/3 行 → 极简只显示第一个策略名，多个时「X链+1」（完整名单在 title 与详细卡）。
+        const trMore = trNames.length - Math.min(1, trNames.length)
+        const trShort = trNames.slice(0, 1).join('') + (trMore > 0 ? '+' + trMore : '')
         const hitMini = (() => {
           if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中策略：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
           if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
