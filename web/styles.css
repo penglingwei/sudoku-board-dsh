@@ -306,6 +306,7 @@ body[data-ds-dark-theme] .board-host [data-sb-card][data-sb-web-panel] {
 
 /* board stage: board only, symmetric padding so the board is optically centred */
 .board-host [data-sb-web-left] {
+  position: relative; /* 续二十三: anchor for the paused gray overlay + center「继续」button (portaled here) */
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -2249,6 +2250,62 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
 .timer-icon { font-size: 12px; opacity: .78; line-height: 1; }
 .timer-value { font-variant-numeric: tabular-nums; font-weight: 750; letter-spacing: .02em; min-width: 42px; }
 .timer-state { font-size: 10.5px; color: var(--muted); padding: 0 1px 0 0; white-space: nowrap; }
+
+/* ---- 续二十三 (2026-12-29 00:34 user): paused = grayed board + centered「▶ 继续」button ----
+   The overlay button is portaled into [data-sb-web-left] (position:relative) so it covers exactly
+   the board card (not the toolbar/header) at every breakpoint; the board itself grays out via
+   filter on [data-sb-board]. Clicking anywhere on the overlay (or the timer capsule icon) resumes. */
+.board-host.is-timer-paused [data-sb-web-left] [data-sb-board] {
+  filter: grayscale(1) saturate(.12) brightness(.97) opacity(.5);
+  transition: filter .14s ease;
+}
+.timer-paused-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(244, 243, 239, .30);
+  -webkit-backdrop-filter: blur(.8px);
+  backdrop-filter: blur(.8px);
+  cursor: pointer;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+body[data-ds-dark-theme] .timer-paused-overlay { background: rgba(6, 10, 16, .38); }
+.timer-paused-overlay:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+.timer-paused-resume {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 54px;
+  padding: 0 26px 0 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  box-shadow: 0 10px 26px rgba(11, 79, 189, .34), 0 2px 6px rgba(15, 23, 42, .16);
+  transition: transform .12s ease, background .12s ease, box-shadow .12s ease;
+  pointer-events: none;
+}
+.timer-paused-play { display: inline-block; font-size: 13px; line-height: 1; transform: translateX(1px); }
+.timer-paused-text { line-height: 1; }
+.timer-paused-overlay:hover .timer-paused-resume { background: var(--accent-strong, var(--accent)); transform: translateY(-1px); box-shadow: 0 12px 30px rgba(11, 79, 189, .38), 0 2px 6px rgba(15, 23, 42, .18); }
+.timer-paused-overlay:active .timer-paused-resume { transform: scale(.97); }
+body[data-ds-dark-theme] .timer-paused-resume { box-shadow: 0 10px 26px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35); }
+@media (max-width: 599px) {
+  .timer-paused-resume { height: 50px; padding: 0 22px 0 18px; font-size: 15.5px; gap: 8px; }
+}
 
 /* v2 address chain: chips (Nx36 三剑鱼 · Nx36 · 当前) + prev/next + load form. */
 .chain-bar {

@@ -6671,6 +6671,9 @@ window.__ModuleLoader__.load({
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const webPanel = Boolean(props && props.webPanel === true)
+      // 续二十三 (2026-12-29): web timer pause overlay marks the board as blocked so board keyboard
+      // shortcuts (digits / Z / X / …) cannot edit behind the gray overlay. DSH cards never pass it.
+      const inputBlocked = Boolean(props && props.inputBlocked === true)
       // 续十八 (v2 /v2/ page): optional logic-tools pack { groups, runTool } from lib/logic-tools.mjs;
       // classic-only. Only the standalone /v2/ shell passes it; DSH cards/sidebar never do.
       const logicTools = props && props.logicTools && typeof props.logicTools.runTool === 'function' && Array.isArray(props.logicTools.groups) ? props.logicTools : null
@@ -8847,6 +8850,10 @@ window.__ModuleLoader__.load({
         // while one is open the shell owns the keyboard — board shortcuts (including Esc, which
         // closes the modal) must not act on the board underneath. DSH cards never carry this mark.
         if (typeof document !== 'undefined' && document.querySelector('[data-web-modal]')) return
+        // 续二十三: web timer paused → the gray「继续」overlay owns input; board keys do nothing.
+        // (Native Enter/Space on the focused overlay button is not preventDefault'ed here, so it
+        // still clicks the overlay and resumes the timer.)
+        if (inputBlocked) return
         const key = String(event.key || '')
         const kill = (ev) => { if (ev.cancelable) { try { ev.preventDefault() } catch { /* ignore */ } } try { ev.stopPropagation() } catch { /* ignore */ } }
         if (key === 'Escape' && mode === 'als' && alsBuildActive) {
