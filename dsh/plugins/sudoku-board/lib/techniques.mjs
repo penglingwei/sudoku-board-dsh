@@ -695,8 +695,9 @@ function detectXCycle(board) {
  * 强链环（XY环 / 染色环）：把「双值格（同格恰 2 候选，左右互斥）+ 同数字共轭对（强链）」作为
  * 强关系边，在候选图上找**跨多个数字**的环（单一数字的环由 X环 负责）。用户的双色网/染色与画的
  * 强链都落在同一张强关系图/候选里，所以环会穿过染色格；染色/链端点还作为选区参与判定。
- * 偶环：A/B 两色自洽；若某候选同时看见同数字的一枚 A 色与一枚 B 色 → 可删；无 → 成环但无可排除
- * （inert，不是矛盾）。奇环：同色相冲（检查候选是否过期）。
+ * 偶环：A/B 两色自洽；若某候选同时看见一枚 A 色与一枚 B 色（同格互斥或同数字同单元）→ 可删；无 → 成环但无可排除
+ * （inert，不是矛盾）。同色互见（同格/同数字同单元）→ 该色全不成立、另一色全成立：删该色全部候选 +
+ * 所有看见真色候选的格候选。奇环（强边同色）：同色相冲（检查候选是否过期）。
  */
 function detectStrongRing(board) {
   const nodes = []
@@ -766,23 +767,82 @@ function detectStrongRing(board) {
       })
       continue
     }
+    // 续二十四（2026-12-29 09:22/09:25 用户）: a candidate conflicts with a net node when they are in
+    // the same cell (any two digits exclude each other) OR the same digit in peer cells. The old
+    // check only looked at same-digit A/B peers and missed same-cell conflicts (r5c5:2 seeing A
+    // r2c5:2 same-digit + B r5c5:6 same-cell; r2c5:5 seeing A r2c5:2 + B r2c5:4 same-cell), and it
+    // ignored same-colour conflicts (two B nodes seeing each other → B is false / A is true).
+    const conflict = (a, b) => {
+      if (a === b) return false
+      const [ca, da] = a.split(':'); const [cb, db] = b.split(':')
+      if (ca === cb) return true
+      return da === db && sameUnitPeer(ca, cb)
+    }
+    const conflictingPairs = (list) => {
+      const out = []
+      for (let i = 0; i < list.length; i += 1) for (let j = i + 1; j < list.length; j += 1) {
+        if (conflict(list[i], list[j])) out.push([list[i], list[j]])
+      }
+      return out
+    }
+    const aConf = conflictingPairs(A)
+    const bConf = conflictingPairs(B)
+    if (aConf.length || bConf.length) {
+      if (aConf.length && bConf.length) {
+        // Both colours conflict with themselves → the candidate marks are contradictory (stale /
+        // incomplete) — report the contradiction, never auto-delete.
+        matches.push({
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], odd: true, digits,
+          explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里 A、B 两色都有同色互见（${aConf.concat(bConf).slice(0, 4).map((p) => p.join('~')).join('、')}）→ 候选标记自相矛盾（检查是否过期/未全标）；本工具不自动删数。`,
+        })
+        continue
+      }
+      // One colour conflicts with itself → that colour is impossible, the other colour is true.
+      const dead = aConf.length ? A : B
+      const live = aConf.length ? B : A
+      const deadSet = new Set(dead)
+      const elims = []
+      const seenElim = new Set()
+      const pushElim = (k) => {
+        if (seenElim.has(k) || !nodeSet.has(k)) return
+        const [c, d] = k.split(':')
+        seenElim.add(k); elims.push({ cell: c, digit: Number(d) })
+      }
+      // (a) every candidate of the impossible colour is false
+      for (const k of dead) pushElim(k)
+      // (b) the true colour's candidates are true → every candidate conflicting with one is false
+      for (const k of nodes) {
+        if (color.has(k)) continue
+        if (live.some((l) => conflict(k, l))) pushElim(k)
+      }
+      if (elims.length) {
+        matches.push({
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: dedupeElims(elims), digits,
+          explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里 ${aConf.length ? 'A' : 'B'} 色同色互见（${(aConf.length ? aConf : bConf).slice(0, 3).map((p) => p.join('~')).join('、')}）→ 该色全部不成立、另一色全部成立；排除该色候选 + 所有看见真色候选的候选：${elimText(elims)}。`,
+        })
+      } else {
+        matches.push({
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
+          explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里有一色同色互见，但按当前候选没有可删项。`,
+        })
+      }
+      continue
+    }
     const elims = []
     for (const n of nodes) {
       if (color.has(n)) continue
       const [c, ds] = n.split(':'); const d = Number(ds)
-      const aCells = A.filter((k) => Number(k.split(':')[1]) === d).map((k) => k.split(':')[0])
-      const bCells = B.filter((k) => Number(k.split(':')[1]) === d).map((k) => k.split(':')[0])
-      if (aCells.some((x) => sameUnitPeer(c, x)) && bCells.some((x) => sameUnitPeer(c, x))) elims.push({ cell: c, digit: d })
+      if (A.some((k) => conflict(n, k)) && B.some((k) => conflict(n, k))) elims.push({ cell: c, digit: d })
     }
     if (elims.length) {
       matches.push({
         digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: dedupeElims(elims), digits,
-        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；同时看见同数字 A、B 两色的候选可排除：${elimText(elims)}。`,
+        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；同时看见 A、B 两色（同格互斥或同数字同单元）的候选可排除：${elimText(elims)}。`,
       })
     } else {
       matches.push({
         digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
-        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；环上没有同时看见同数字 A、B 两色的候选 → 成环但无可排除（不是矛盾）。`,
+        explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；环上没有同时看见 A、B 两色（同格互斥或同数字同单元）的候选 → 成环但无可排除（不是矛盾）。`,
       })
     }
   }

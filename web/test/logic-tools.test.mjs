@@ -619,4 +619,37 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.deepEqual(sortedKeys(r.eliminations), ['r6c9:5'])
 }
 
+// ===== 续二十四 (2026-12-29 09:22/09:25 用户): 强链环完整冲突 + 同色互见 =====
+// 旧版只检查「同数字的 A/B 两色」：漏了同格另一数字的冲突（r5c5:2 同列看见 A r2c5:2、同格看见 B r5c5:6；
+// r2c5:5 同格看见 A r2c5:2 / B r2c5:4），也漏了同色互见（某色两候选互见 → 该色全假、另一色全真）。
+{
+  // ① 6ad76ad7（双色网 1 组，start r4c1:8）：选 r5c5 → 强链环命中，删 r5c5:2（旧版 inert）
+  const both = JSON.parse(fs.readFileSync(new URL('./fixtures/r24-nx56-net-both.json', import.meta.url), 'utf8'))
+  let r = runLogicTool(both, 'chains', { selection: ['r5c5'], strictSelection: true, includeInert: true })
+  assert.equal(r.status, 'hit', 'R24 both-colour strong ring hit')
+  assert.ok(r.matchedNames.includes('强链环'), 'R24 both matched: ' + r.matchedNames.join(','))
+  assert.deepEqual(sortedKeys(r.eliminations), ['r5c5:2'])
+
+  // ② 5110ff80：选 r2c5（或选候选 r2c5:2 + r2c5:4）→ 强链环命中：
+  //    r2c5:5 同格看见 A/B 两色；且该网另一色同色互见（r9c9:8 与 r7c7:8、r9c5:8）→ 该色全假、另一色全真 → 共 31 个候选（含 r2c5:5、r2c5:2）
+  const same = JSON.parse(fs.readFileSync(new URL('./fixtures/r24-nx56-net-samecolor.json', import.meta.url), 'utf8'))
+  for (const opts of [
+    { selection: ['r2c5'], strictSelection: true, includeInert: true },
+    { selectedCandidates: ['r2c5:2', 'r2c5:4'], strictSelection: true, includeInert: true },
+  ]) {
+    r = runLogicTool(same, 'chains', opts)
+    assert.equal(r.status, 'hit', 'R24 same-colour strong ring hit (' + JSON.stringify(opts) + ')')
+    assert.ok(r.matchedNames.includes('强链环'), 'R24 same matched: ' + r.matchedNames.join(','))
+    const keys = sortedKeys(r.eliminations)
+    for (const k of ['r2c5:5', 'r2c5:2', 'r9c9:8', 'r7c7:8', 'r9c5:8', 'r4c1:8', 'r5c5:4', 'r1c4:1', 'r3c4:4', 'r9c8:4']) assert.ok(keys.includes(k), 'R24 same elim ' + k + ' missing: ' + keys.join(','))
+    assert.equal(keys.length, 31, 'R24 same-colour elims count: ' + keys.length)
+    for (const k of ['r2c5:5', 'r2c5:2']) assert.ok(r.eliminations.some((e) => e.cell + ':' + e.digit === k), 'R24 expect elim ' + k)
+  }
+  // 数对家族在同一盘仍能给出更简单的「显性数对 r2c4+r2c8 {5,7} → 删 r2c5:5」（用户漏看的简单技巧）
+  r = runLogicTool(same, 'subsets', { selection: ['r2c4', 'r2c8'], strictSelection: true, includeInert: true })
+  assert.equal(r.status, 'hit', 'R24 Nx56 state4 naked pair')
+  assert.ok(r.matchedNames.includes('显性数对'), 'R24 pair names: ' + r.matchedNames.join(','))
+  assert.ok(sortedKeys(r.eliminations).includes('r2c5:5'))
+}
+
 console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 5 family keys (数对·数链·翼·鱼·剩余) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
