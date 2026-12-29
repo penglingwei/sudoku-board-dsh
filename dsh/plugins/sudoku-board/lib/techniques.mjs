@@ -1294,6 +1294,127 @@ function detectWWing(board) {
   return matches
 }
 
+/* ------------------------------------------------------------ WXYZ-Wing (4Y-Wing) */
+
+// 续三十（2026-12-29 13:47 用户「好的，补充 WXYZ-Wings，另外这个 WXYZ-Wings 不是有 r3c9n5
+// 这个候选数可以删吗？」）：4 格 4 数字的 WXYZ 翼 = 两组互不重叠的 ALS 通过一个受限公共数 X
+// 相连（2+2：两组都是 2 格 3 数字；1+3：1 个双值格 + 3 格 4 数字 ALS，双值格两数字都在大组里）。
+// 两组公共数字恰为 2 个：X 是受限公共数（一组里 X 的每一处都与另一组每一处互见），Z 是另一个；
+// A、B 中至少一边的 Z 为真 → 排除同时看见 A、B 中全部 Z 的格（在 A∪B 之外）。
+// 若没有这样的目标格 → 仍报「成立但无可排除」inert（不是矛盾）。
+function detectWXYZ(board) {
+  const matches = []
+  const seen = new Set()
+  const empty = emptyCells(board).filter((c) => cands(board, c).size >= 2)
+  const data = new Map()
+  for (const c of empty) {
+    const ds = [...cands(board, c)].sort((a, b) => a - b)
+    let m = 0
+    for (const d of ds) m |= 1 << (d - 1)
+    data.set(c, { ds, m })
+  }
+  const pop = (m) => { let n = 0; while (m) { n += m & 1; m >>= 1 } return n }
+  const maskOf = (cells) => { let m = 0; for (const c of cells) m |= data.get(c).m; return m }
+  const digitsOfMask = (m) => { const out = []; for (let d = 1; d <= 9; d += 1) if (m & (1 << (d - 1))) out.push(d); return out }
+  const mk = (cells) => { const m = maskOf(cells); return { cells: cells.slice().sort(), digits: digitsOfMask(m), mask: m, occ: null } }
+  const occOf = (g, d) => g.cells.filter((c) => data.get(c).ds.includes(d))
+  const restricted = (g1, g2, d) => {
+    const a = occOf(g1, d)
+    const b = occOf(g2, d)
+    return a.length > 0 && b.length > 0 && a.every((x) => b.every((y) => isPeer(x, y)))
+  }
+  const targetsFor = (gA, gB, z) => {
+    const occA = occOf(gA, z)
+    const occB = occOf(gB, z)
+    if (!occA.length || !occB.length) return []
+    const inPat = new Set([...gA.cells, ...gB.cells])
+    const out = []
+    for (const c of emptyCells(board)) {
+      if (inPat.has(c) || !hasCand(board, c, z)) continue
+      if (occA.every((o) => isPeer(c, o)) && occB.every((o) => isPeer(c, o))) out.push(c)
+    }
+    return out
+  }
+  const addMatch = (gA, gB, x, z) => {
+    const common = gA.digits.filter((d) => gB.digits.includes(d))
+    const targets = targetsFor(gA, gB, z)
+    const elims = targets.map((cell) => ({ cell, digit: z }))
+    const inert = elims.length === 0
+    const pattern = [...gA.cells, ...gB.cells].sort()
+    const key = z + '|' + x + '|' + pattern.join(',')
+    if (seen.has(key)) return
+    seen.add(key)
+    const aDesc = gA.cells.join('、') + ' ' + digitsText(gA.digits)
+    const bDesc = gB.cells.join('、') + ' ' + digitsText(gB.digits)
+    const why = inert
+      ? `盘面上没有同时看见 A、B 中全部 ${z} 的候选格 → 结构成立但无可排除（不是矛盾）。`
+      : `排除同时看见 A、B 中全部 ${z} 的格：${elimText(elims)}。`
+    matches.push({
+      digit: z, kind: 'wxyz-wing', patternCells: pattern, units: [], placements: [],
+      eliminations: dedupeElims(elims),
+      ...(inert ? { inert: true } : {}),
+      explanation: `WXYZ翼（4Y翼）：ALS A 组 ${aDesc} + B 组 ${bDesc}；公共数字 ${digitsText(common)}，受限公共数 X=${x}（A、B 中 ${x} 的每一处都互见），Z=${z}；两组中至少一边的 ${z} 为真，${why}`,
+    })
+  }
+  // 见性约束（WXYZ 翼是「一个枢纽 + 3 个翼」的局部形状）：组内格须落在同一行/列/宫；
+  // 这既符合 HoDoKu / sudoku.coach 的 WXYZ 形状，也避免把盘面上任意 4 格 4 数字的 ALS 组合
+  // 全当成 WXYZ（否则一张盘能枚举出上千个「成立」实例，工具就没法用了）。
+  const unitPeer = (cells) => {
+    if (cells.length <= 1) return true
+    const r0 = cells[0][1], c0 = cells[0][3]
+    const br0 = Math.floor((Number(r0) - 1) / 3), bc0 = Math.floor((Number(c0) - 1) / 3)
+    return cells.every((c) => c[1] === r0) || cells.every((c) => c[3] === c0) || cells.every((c) => Math.floor((Number(c[1]) - 1) / 3) === br0 && Math.floor((Number(c[3]) - 1) / 3) === bc0)
+  }
+  // 2+2：两个 2 格 3 数字的 ALS，公共数字恰 2 个（并集 4 数字）。
+  const pairs = []
+  for (let i = 0; i < empty.length; i += 1) for (let j = i + 1; j < empty.length; j += 1) {
+    const a = empty[i], b = empty[j]
+    if (!unitPeer([a, b])) continue
+    const m = data.get(a).m | data.get(b).m
+    if (pop(m) !== 3) continue
+    pairs.push(mk([a, b]))
+  }
+  for (let i = 0; i < pairs.length; i += 1) {
+    for (let j = i + 1; j < pairs.length; j += 1) {
+      const A = pairs[i], B = pairs[j]
+      if (A.cells.some((c) => B.cells.includes(c))) continue
+      if (pop(A.mask | B.mask) !== 4) continue
+      const common = A.digits.filter((d) => B.digits.includes(d))
+      if (common.length !== 2) continue
+      for (const x of common) {
+        if (!restricted(A, B, x)) continue
+        const z = common.find((d) => d !== x)
+        addMatch(A, B, x, z)
+      }
+    }
+  }
+  // 1+3：1 个双值格 + 3 格 4 数字的 ALS，双值格的两个数字都在大组里（并集 4 数字）。
+  const trials = []
+  for (let i = 0; i < empty.length; i += 1) for (let j = i + 1; j < empty.length; j += 1) for (let k = j + 1; k < empty.length; k += 1) {
+    const cell3 = [empty[i], empty[j], empty[k]]
+    if (!unitPeer(cell3)) continue
+    const m = data.get(empty[i]).m | data.get(empty[j]).m | data.get(empty[k]).m
+    if (pop(m) !== 4) continue
+    trials.push(mk(cell3))
+  }
+  const bivalues = empty.filter((c) => data.get(c).ds.length === 2).map((c) => mk([c]))
+  for (const small of bivalues) {
+    const sc = small.cells[0]
+    for (const big of trials) {
+      if (big.cells.includes(sc)) continue
+      if (pop(small.mask | big.mask) !== 4) continue // small's 2 digits must both lie in big's 4 digits
+      const common = small.digits.filter((d) => big.digits.includes(d))
+      if (common.length !== 2) continue
+      for (const x of common) {
+        if (!restricted(small, big, x)) continue
+        const z = common.find((d) => d !== x)
+        addMatch(small, big, x, z)
+      }
+    }
+  }
+  return matches
+}
+
 /* -------------------------------------------------------------- uniqueness */
 
 function rectangles(board) {
@@ -1577,6 +1698,7 @@ const DETECTORS = {
   'y-wing': detectYWing,
   'xyz-wing': detectXYZWing,
   'w-wing': detectWWing,
+  'wxyz-wing': detectWXYZ,
   'unique-rectangle': detectUniqueRectangleAll,
   'unique-rectangle-1': detectUniqueRectangle1,
   'unique-rectangle-2': detectUniqueRectangle2,

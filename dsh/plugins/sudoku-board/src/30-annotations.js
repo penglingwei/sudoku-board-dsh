@@ -365,6 +365,250 @@
       }
     }
 
+    // ---- 续三十（2026-12-29 13:38 user「ALS 工具能重构一下…按照用户选的候选数或者候选格子来推断
+    // A B C 分别是什么，不要再手动改了」）: infer A/B/C automatically from the selection.
+    // The user selects the cells (or candidates) of the ALS XY-Wing — all A/B/C group cells, optionally
+    // plus target cells/candidates. We enumerate ALS groups (N cells, N+1 digits) inside the selected
+    // cells, try partitions into disjoint A/B/C, derive X/Y/Z/targets via buildAlsXyWing and pick the
+    // pattern that covers the selection best (more eliminations first). No manual group picking.
+    const ALS_INFER_MAX_GROUP = 6
+    function alsInferCombinations(arr, k, start, cur, out) {
+      if (cur.length === k) { out.push(cur.slice()); return }
+      for (let i = start; i < arr.length; i += 1) {
+        cur.push(arr[i])
+        alsInferCombinations(arr, k, i + 1, cur, out)
+        cur.pop()
+      }
+    }
+    function alsInferGroups(editor, pool, maxSize) {
+      // ALS groups used by inferAlsXyWing: any cells must all lie inside one unit (row/col/box)
+      // — the common ALS XY-Wing shapes (A row, B column, C row, …; the classic fixtures) — plus
+      // small (≤3 cells) arbitrary ALS groups inside the selection for irregular cases. This keeps
+      // inference fast (a few ms) while covering the patterns users actually select.
+      const values = (editor && editor.values) || {}
+      const candidates = (editor && editor.candidates) || {}
+      const cells = pool.filter((c) => values[c] === undefined && Array.isArray(candidates[c]) && candidates[c].length > 0)
+      const limit = Math.max(1, Math.min(maxSize || ALS_INFER_MAX_GROUP, 6))
+      const seen = new Set()
+      const out = []
+      const addGroup = (combo) => {
+        let mask = 0
+        for (const cell of combo) {
+          for (const d of candidates[cell]) {
+            if (!Number.isInteger(d) || d < 1 || d > 9) return
+            mask |= 1 << (d - 1)
+          }
+        }
+        let bits = 0
+        for (let d = 1; d <= 9; d += 1) if (mask & (1 << (d - 1))) bits += 1
+        if (bits !== combo.length + 1) return
+        const key = combo.slice().sort(cellIndexOf).join(',')
+        if (seen.has(key)) return
+        seen.add(key)
+        const digits = []
+        for (let d = 1; d <= 9; d += 1) if (mask & (1 << (d - 1))) digits.push(d)
+        out.push({ cells: key.split(','), digits, occ: null })
+      }
+      const units = new Map()
+      for (const cell of cells) {
+        const m = /^r([1-9])c([1-9])$/.exec(cell)
+        if (!m) continue
+        const r = Number(m[1]), c = Number(m[2])
+        const keys = ['r' + r, 'c' + c, 'b' + Math.floor((r - 1) / 3) + Math.floor((c - 1) / 3)]
+        for (const k of keys) {
+          if (!units.has(k)) units.set(k, [])
+          units.get(k).push(cell)
+        }
+      }
+      for (const unitCells of units.values()) {
+        unitCells.sort(cellIndexOf)
+        const maxK = Math.min(limit, unitCells.length)
+        for (let k = 1; k <= maxK; k += 1) {
+          const combos = []
+          alsInferCombinations(unitCells, k, 0, [], combos)
+          for (const combo of combos) addGroup(combo)
+        }
+      }
+      // small irregular groups (any cells, ≤3) inside the selection
+      const smallLimit = Math.min(3, cells.length)
+      for (let k = 1; k <= smallLimit; k += 1) {
+        const combos = []
+        alsInferCombinations(cells, k, 0, [], combos)
+        for (const combo of combos) addGroup(combo)
+      }
+      out.sort((a, b) => a.cells.length - b.cells.length || cellIndexOf(a.cells[0]) - cellIndexOf(b.cells[0]) || a.cells.join(',').localeCompare(b.cells.join(',')))
+      return out
+    }
+    function alsInferOcc(group, candidates) {
+      if (!group.occ) {
+        const occ = {}
+        for (const cell of group.cells) for (const d of (candidates[cell] || [])) {
+          if (!occ[d]) occ[d] = []
+          occ[d].push(cell)
+        }
+        group.occ = occ
+      }
+      return group.occ
+    }
+    function alsInferRestricted(g1, g2, candidates) {
+      const o1 = alsInferOcc(g1, candidates)
+      const o2 = alsInferOcc(g2, candidates)
+      const out = []
+      for (const d of g1.digits) {
+        if (g2.digits.indexOf(d) < 0) continue
+        const a = o1[d] || []
+        const b = o2[d] || []
+        if (a.length && b.length && a.every((ca) => b.every((cb) => alsBuildPeerCells(ca, cb)))) out.push(d)
+      }
+      return out
+    }
+    function alsInferDisjoint(g1, g2) {
+      for (const c of g1.cells) if (g2.cells.indexOf(c) >= 0) return false
+      return true
+    }
+
+    /**
+     * Infer an ALS XY-Wing (A/B/C groups + X/Y + Z + targets) from the user's selected cells
+     * and/or selected candidates. The selected cells must contain all A/B/C group cells;
+     * target cells (and target Z candidates) may be included in the selection too.
+     *
+     * @param {object} editor current editor state (values / candidates)
+     * @param {{selection?: string[], selectedCandidates?: string[]}} opts
+     * @returns {{ok: boolean, message?: string, notation?: object, eliminations?: number, combos?: number, source?: string}}
+     */
+    function inferAlsXyWing(editor, opts) {
+      const o = opts || {}
+      const values = (editor && editor.values) || {}
+      const candidates = (editor && editor.candidates) || {}
+      const normCell = (c) => { const s = String(c == null ? '' : c); return /^r[1-9]c[1-9]$/.test(s) ? s : null }
+      const okCell = (c) => { const s = normCell(c); return s && values[s] === undefined ? s : null }
+      const selection = []
+      for (const raw of (Array.isArray(o.selection) ? o.selection : [])) {
+        const c = okCell(raw)
+        if (c && selection.indexOf(c) < 0) selection.push(c)
+      }
+      selection.sort(cellIndexOf)
+      const selectedCandidates = []
+      const keyCells = []
+      for (const raw of (Array.isArray(o.selectedCandidates) ? o.selectedCandidates : [])) {
+        const key = String(raw == null ? '' : raw)
+        if (!/^r[1-9]c[1-9]:[1-9]$/.test(key)) continue
+        const cell = key.split(':')[0]
+        if (values[cell] !== undefined) continue
+        if (selectedCandidates.indexOf(key) >= 0) continue
+        selectedCandidates.push(key)
+        if (keyCells.indexOf(cell) < 0) keyCells.push(cell)
+      }
+      selectedCandidates.sort()
+      keyCells.sort(cellIndexOf)
+      const pool = []
+      for (const c of [...selection, ...keyCells]) if (pool.indexOf(c) < 0) pool.push(c)
+      pool.sort(cellIndexOf)
+      if (pool.length === 0) {
+        return { ok: false, message: '先选候选数或格（ALS-XY-Wing 的 A/B/C 组格或其中候选；带目标格/候选也可），再点 ALS 自动推断 A/B/C' }
+      }
+      if (pool.length < 3) {
+        return { ok: false, message: '所选格/候选不足以组成 A/B/C 三组 ALS（每组需要 N 格恰好 N+1 个候选）；请把 ALS-XY-Wing 的 A/B/C 组格（或其中候选）一起选上' }
+      }
+      const groups = alsInferGroups(editor, pool, Math.min(ALS_INFER_MAX_GROUP, pool.length))
+      if (groups.length < 3) {
+        return { ok: false, message: '所选 ' + String(pool.length) + ' 格中没有足够的 ALS 组（每组 N 格恰好 N+1 个候选）；请把 ALS-XY-Wing 的 A/B/C 组格（或其中候选）都选上' }
+      }
+      const rcCache = new Map()
+      const rcOf = (i, j) => {
+        const key = i < j ? i + ':' + j : j + ':' + i
+        if (!rcCache.has(key)) rcCache.set(key, alsInferRestricted(groups[i], groups[j], candidates))
+        return rcCache.get(key)
+      }
+      const selSet = new Set([...selection, ...keyCells])
+      const allCells = []
+      for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) allCells.push('r' + String(r) + 'c' + String(c))
+      const best = { score: null, res: null }
+      let combos = 0
+      for (let ci = 0; ci < groups.length; ci += 1) {
+        const C = groups[ci]
+        // A–C / B–C restricted common digit caches for this hub C.
+        const aIdx = []
+        for (let ai = 0; ai < groups.length; ai += 1) {
+          if (ai === ci) continue
+          if (!alsInferDisjoint(groups[ai], C)) continue
+          if (rcOf(ai, ci).length) aIdx.push(ai)
+        }
+        if (aIdx.length < 2) continue
+        for (let p1 = 0; p1 < aIdx.length; p1 += 1) {
+          const ai = aIdx[p1]
+          for (let p2 = p1 + 1; p2 < aIdx.length; p2 += 1) {
+            const bi = aIdx[p2]
+            const A = groups[ai]
+            const B = groups[bi]
+            if (!alsInferDisjoint(A, B)) continue
+            const rcA = rcOf(ai, ci)
+            const rcB = rcOf(bi, ci)
+            // X (A–C) and Y (B–C) must be different digits.
+            let pairOk = false
+            for (const x of rcA) for (const y of rcB) if (x !== y) { pairOk = true; break }
+            if (!pairOk) continue
+            const ab = new Set([...A.cells, ...B.cells])
+            // Quick target pre-check: some A∩B digit must have a target cell anywhere on the board
+            // (the target cell does not have to be part of the selection).
+            let hasTarget = false
+            for (const d of A.digits) {
+              if (B.digits.indexOf(d) < 0) continue
+              const occA = alsInferOcc(A, candidates)[d] || []
+              const occB = alsInferOcc(B, candidates)[d] || []
+              if (!occA.length || !occB.length) continue
+              for (const c of allCells) {
+                if (ab.has(c) || values[c] !== undefined) continue
+                if (!(candidates[c] || []).includes(d)) continue
+                if (occA.every((x) => alsBuildPeerCells(c, x)) && occB.every((x) => alsBuildPeerCells(c, x))) { hasTarget = true; break }
+              }
+              if (hasTarget) break
+            }
+            if (!hasTarget) continue
+            const res = buildAlsXyWing(editor, { groups: { A: A.cells, B: B.cells, C: C.cells } })
+            if (!res || !res.ok) continue
+            const notation = res.notation
+            const patternCells = new Set([...notation.groups.A.cells, ...notation.groups.B.cells, ...notation.groups.C.cells])
+            const targetMap = new Map(notation.targets.map((t) => [t.cell, t.digits]))
+            let covered = true
+            for (const c of selection) {
+              if (!patternCells.has(c) && !targetMap.has(c)) { covered = false; break }
+            }
+            if (covered) {
+              for (const key of selectedCandidates) {
+                const parts = key.split(':')
+                const cell = parts[0]
+                const d = Number(parts[1])
+                if (patternCells.has(cell)) continue
+                if (targetMap.has(cell) && targetMap.get(cell).indexOf(d) >= 0) continue
+                covered = false
+                break
+              }
+            }
+            if (!covered) continue
+            combos += 1
+            const eliminations = notation.targets.reduce((sum, t) => sum + t.digits.length, 0)
+            const selGroup = pool.filter((c) => patternCells.has(c)).length
+            const selTarget = pool.filter((c) => !patternCells.has(c)).length
+            const score = [eliminations, selGroup, -selTarget, -patternCells.size, notation.rc[0].digit, notation.rc[1].digit]
+            let better = !best.score
+            if (!better) {
+              for (let k = 0; k < score.length; k += 1) {
+                if (score[k] !== best.score[k]) { better = score[k] > best.score[k]; break }
+              }
+            }
+            if (better) best.score = score
+            if (better) best.res = { ok: true, notation, eliminations, combos: 0, source: 'selection', groups: notation.groups, selectedInGroups: selGroup, selectedTargetCells: selTarget }
+          }
+        }
+      }
+      if (!best.res) {
+        return { ok: false, message: '未识别到 ALS-XY-Wing：所选的 ' + String(pool.length) + ' 格不能分成 A/B/C 三组互不重叠的 ALS（每组 N 格 N+1 候选），并推出不同的受限公共数 X/Y、Z 与可删目标格；可检查选区（把 A/B/C 组格或其中候选都选上，可带目标格/候选），或手动分组' }
+      }
+      best.res.combos = combos
+      return best.res
+    }
+
     /** Numeric keys while the ALS builder is open: 1/2/3 group, 4 生成, 5 清空, 6 取消. */
     function alsBuildCommand(key) {
       const k = String(key == null ? '' : key)

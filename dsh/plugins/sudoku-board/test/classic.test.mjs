@@ -2215,5 +2215,62 @@ assert.equal(out.puzzle, 'Mefr')
   mockStorage.clear()
 }
 
+// ---- 续三十：ALS 按选区自动推断 A/B/C（inferAlsXyWing）+ 构建器「推断」按钮 ----
+{
+  const preAlsSpec2 = Object.assign({}, alsFixture, { als: undefined, candidates: Object.assign({}, alsFixture.candidates, { r4c3: [5, 7, 8, 9] }) })
+  const preEd2 = T.createEditorState(T.parseSpec(JSON.stringify(preAlsSpec2)))
+  const known = { A: ['r4c1', 'r4c4', 'r4c6', 'r4c8'], B: ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3'], C: ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9'] }
+  const allCells = [...known.A, ...known.B, ...known.C]
+  const expectKnown = (r, label) => {
+    assert.equal(r.ok, true, label + ': inferred — ' + (r.message || ''))
+    assert.deepEqual(r.notation.groups.A, { cells: known.A, digits: [1, 2, 5, 7, 8] }, label + ': A group')
+    assert.deepEqual(r.notation.groups.B, { cells: known.B, digits: [2, 3, 5, 6, 7, 8, 9] }, label + ': B group')
+    assert.deepEqual(r.notation.groups.C, { cells: known.C, digits: [2, 3, 4, 5, 6, 7, 9] }, label + ': C group')
+    assert.deepEqual(r.notation.rc, [{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }], label + ': X/Y')
+    assert.deepEqual(r.notation.z, [7, 8], label + ': Z')
+    assert.deepEqual(r.notation.targets, [{ cell: 'r4c3', digits: [7, 8] }], label + ': target r4c3:7,8')
+    assert.equal(r.eliminations, 2, label + ': 2 eliminations')
+    assert.equal(r.source, 'selection')
+    assert.equal(r.combos, 1, label + ': one partition covers the selection')
+  }
+  // 1) 只选 A/B/C 三组的格（不选目标格）→ 自动推断出已知 A/B/C、X/Y、Z、目标
+  expectKnown(T.inferAlsXyWing(preEd2, { selection: allCells }), 'selection = A/B/C cells')
+  // 2) 冗余选区：把目标格 r4c3 也选进来 → 仍推断同一结果
+  expectKnown(T.inferAlsXyWing(preEd2, { selection: allCells.concat(['r4c3']) }), 'selection = A/B/C cells + target cell')
+  // 3) 选候选而非格：每格选 1 个候选（所在格 = A/B/C 组格）→ 自动推断
+  const oneCandPerCell = allCells.map((c) => c + ':' + String(preEd2.candidates[c][0]))
+  expectKnown(T.inferAlsXyWing(preEd2, { selectedCandidates: oneCandPerCell }), 'selected candidates (one per group cell)')
+  // 4) 候选 + 目标候选（r4c3:7 / r4c3:8）也选中 → 仍推断
+  expectKnown(T.inferAlsXyWing(preEd2, { selection: allCells, selectedCandidates: ['r4c3:7', 'r4c3:8'] }), 'selection + target candidates')
+  // 5) 选区不完整（只选 A 组）→ 不猜整盘，如实未识别
+  const partial = T.inferAlsXyWing(preEd2, { selection: known.A })
+  assert.equal(partial.ok, false, 'A group only is not enough')
+  assert.match(partial.message, /未识别到 ALS-XY-Wing|不足以组成 A\/B\/C/, 'partial selection explains why')
+  // 6) 空选区 → 提示先选
+  const empty = T.inferAlsXyWing(preEd2, {})
+  assert.equal(empty.ok, false); assert.match(empty.message, /先选候选数或格/)
+  // 7) 无关格（两个填了/一个无关空格）→ miss，不乱套
+  const unrelated = T.inferAlsXyWing(preEd2, { selection: ['r1c1', 'r4c3', 'r3c9'] })
+  assert.equal(unrelated.ok, false)
+  // 8) 目标格上选了非 Z 候选（r4c3:5）→ 不认（严格覆盖，不把无关候选当目标）
+  const wrongTargetCand = T.inferAlsXyWing(preEd2, { selection: allCells, selectedCandidates: ['r4c3:5'] })
+  assert.equal(wrongTargetCand.ok, false, 'r4c3:5 is neither a group candidate nor a Z target')
+  // 9) 构建器 UI：有选区时「生成」变「推断」且可点；无选区时保持禁用
+  const buildHandlers2 = { onAlsBuildGroup() {}, onAlsBuildGenerate() {}, onAlsBuildClear() {}, onAlsBuildCancel() {} }
+  const renderAlsBuilder = (extra) => walk(T.renderEditorToolbar(Object.assign({
+    editor: preEd2, selected: 'r1c2', selectedCells: ['r1c2'], multiMode: false, mode: 'als', edited: false, resetArmed: false,
+    colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: false, largeControls: false,
+    onMode() {}, onAction() {}, onReset() {},
+  }, { alsCount: 0, alsLayers: T.alsAllLayers(), alsBuild: { active: 'A', groups: { A: [], B: [], C: [] } } }, buildHandlers2, extra)))
+  const selTb = renderAlsBuilder({ alsHasSelection: true })
+  const selGen = selTb.find((n) => hasAttr(n, 'data-sb-option') && n.props['data-sb-option'] === 'als:generate')
+  assert.equal(textOf(selGen), '推断', 'with a selection the builder button reads 推断')
+  assert.equal(selGen.props.disabled, false, '推断 enabled when a selection exists')
+  assert.match(textOf(selTb.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /选好盘面候选\/格后点「推断」/)
+  const noSelTb = renderAlsBuilder({})
+  const noSelGen = noSelTb.find((n) => hasAttr(n, 'data-sb-option') && n.props['data-sb-option'] === 'als:generate')
+  assert.equal(textOf(noSelGen), '生成'); assert.equal(noSelGen.props.disabled, true, 'no selection + no groups → disabled')
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true })
 console.log('sudoku-board classic: Mefr givens/boxes/editor/snapshot/Host validation/backtrack/puzzle-scope OK')

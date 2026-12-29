@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import { openPage, sleep } from './hl-lib.mjs';
+const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,arr)=>{ if(v.startsWith('--')) a.push([v.slice(2), arr[i+1]]); return a; },[]));
+const base=args.base||'http://127.0.0.1:8806/', out=args.out||'/tmp/sudoku-work2/r30-evidence/after';
+fs.mkdirSync(out,{recursive:true});
+const alsPre=JSON.parse(fs.readFileSync('/tmp/sudoku-r30/web/test/fixtures/r30-als-pre-state.json','utf8'));
+const bug1=JSON.parse(fs.readFileSync('/tmp/sudoku-r30/web/test/fixtures/r26-nx57-finned.json','utf8'));
+const p=await openPage({url:'about:blank',port:18100+Math.floor(Math.random()*40),profile:'/tmp/sudoku-work2/chrome-r30-'+Date.now(),w:1280,h:900});
+const {c,ev,mouse,child}=p;
+const shot=async(n)=>{ const r=await c.send('Page.captureScreenshot',{format:'png'}); fs.writeFileSync(out+'/'+n+'.png', Buffer.from(r.data,'base64')); };
+const clickAt=async(sel,wait=300)=>{ const r=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2};})()`); if(!r) throw new Error('missing '+sel); await mouse(r.x,r.y); await sleep(wait); };
+const waitFor=async(sel,ms=15000)=>{ const t0=Date.now(); while(Date.now()-t0<ms){ try{ if(await ev(`!!document.querySelector(${JSON.stringify(sel)})`)) return true }catch(e){} await sleep(200) } throw new Error('timeout '+sel); };
+const fresh=async()=>{ await c.send('Page.navigate',{url:base+'?r='+Date.now()}); await sleep(2500); await ev(`(()=>{try{localStorage.clear();sessionStorage.clear()}catch(e){}; return true})()`); await c.send('Page.reload',{ignoreCache:true}); await waitFor('[data-web-import-open]',20000); await waitFor('figure [data-sb-value]',18000); await sleep(900); };
+const importState=async(obj)=>{ await clickAt('[data-web-import-open]',420); await waitFor('[data-web-import-textarea]',6000); await ev(`(()=>{const ta=document.querySelector('[data-web-import-textarea]'); const setter=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set; setter.call(ta, ${JSON.stringify(JSON.stringify(obj))}); ta.dispatchEvent(new Event('input',{bubbles:true})); return true})()`); await sleep(260); await clickAt('[data-web-import-submit]',700); await waitFor('figure [data-sb-value]',10000); await sleep(600); };
+const cellSafe=async(cell)=>{ const r=await ev(`(()=>{const e=document.querySelector('figure [data-cell="${cell}"]'); if(!e) return null; const b=e.getBoundingClientRect(); return {x:b.left,y:b.top,w:b.width,h:b.height}})()`); if(!r) throw new Error('cell '+cell); const pts=[[r.x+r.w/2,r.y+r.h/2],[r.x+3,r.y+3],[r.x+r.w-3,r.y+3],[r.x+3,r.y+r.h-3],[r.x+r.w-3,r.y+r.h-3],[r.x+r.w/2,r.y+3],[r.x+r.w/2,r.y+r.h-3],[r.x+3,r.y+r.h/2],[r.x+r.w-3,r.y+r.h/2]]; let pick=pts[0]; for(const [x,y] of pts){ const on=await ev(`(()=>{const e=document.elementFromPoint(${x},${y}); return !!(e&&e.closest&&e.closest('[data-sb-candidate-hit]'))})()`); if(!on){pick=[x,y];break;} } await c.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:pick[0],y:pick[1],button:'none'}); await c.send('Input.dispatchMouseEvent',{type:'mousePressed',x:pick[0],y:pick[1],button:'left',buttons:1,clickCount:1}); await sleep(25); await c.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:pick[0],y:pick[1],button:'left',buttons:0,clickCount:1}); await sleep(140); };
+const read=()=>ev(`(()=>{const f=document.querySelector('figure'); const q=(s)=>f?f.querySelector(s):null; const qa=(s)=>f?[...f.querySelectorAll(s)]:[]; const res=q('[data-sb-tool-result]'); return {activeTab:(q('[data-sb-tool][aria-pressed="true"]')||{}).getAttribute?q('[data-sb-tool][aria-pressed="true"]').getAttribute('data-sb-tool'):'', options:qa('[data-sb-option]').map(e=>e.getAttribute('data-sb-option')), sel:qa('[data-sb-selection-cell]').map(e=>e.getAttribute('data-sb-selection-cell')), cands:qa('[data-sb-candidate]').map(e=>e.getAttribute('data-sb-candidate')), toolCands:qa('[data-sb-tool-cand]').map(e=>e.getAttribute('data-sb-tool-cand')), result: res?res.textContent:'', alsNotation: qa('[data-sb-als-notation]').length, alsLegend: qa('[data-sb-als-legend-row]').length, alsTargets:[...new Set(qa('[data-sb-als-target]').map(e=>e.getAttribute('data-sb-als-target')))], blocks:qa('[data-sb-history-block]').map(e=>e.getAttribute('data-sb-history-label')), note:(q('[data-sb-toolbar-note]')||{}).textContent||'', fb:(q('[data-sb-tag-feedback]')||{}).textContent||''};})()`);
+const R={base,at:new Date().toISOString()};
+// --- WXYZ: import r26 r26-nx57-finned, select 4 cells, tools -> wings
+await fresh(); await importState(bug1);
+await ev(`(()=>{ window.dispatchEvent(new KeyboardEvent('keydown',{key:'v',code:'KeyV',bubbles:true,cancelable:true})); return true})()`); await sleep(260);
+for(const cell of ['r2c4','r2c7','r3c5','r3c6']) await cellSafe(cell);
+await sleep(300); await clickAt('figure [data-sb-tool="tools"]',380); await clickAt('figure [data-sb-option="family:wings"]',800);
+const wxyz=await read(); R.wxyz=wxyz; await shot('r30-wxyz');
+// --- ALS: import pre-ALS, select 16 cells, tools -> ALS
+await fresh(); await importState(alsPre);
+await ev(`(()=>{ window.dispatchEvent(new KeyboardEvent('keydown',{key:'v',code:'KeyV',bubbles:true,cancelable:true})); return true})()`); await sleep(260);
+for(const cell of ['r4c1','r4c4','r4c6','r4c8','r1c3','r3c3','r5c3','r6c3','r8c3','r9c3','r2c1','r2c2','r2c4','r2c7','r2c8','r2c9']) await cellSafe(cell);
+await sleep(320); await clickAt('figure [data-sb-tool="tools"]',380);
+const beforeAlsClick=await read(); await clickAt('figure [data-sb-option="family:als"]',900);
+const als=await read(); R.als=als; R.alsBeforeClick=beforeAlsClick; await shot('r30-als');
+fs.writeFileSync(out+'/results.json',JSON.stringify(R,null,1));
+console.log('WXYZ:', JSON.stringify({res:wxyz.result.slice(0,110), fel:['r3c9:5','r3c9:1','r3c9:7','r2c4:9'].map(k=>[k,wxyz.cands.includes(k)]), n:wxyz.cands.length}));
+console.log('ALS:', JSON.stringify({opts:als.options.filter(o=>/als:/.test(o)), notation:als.alsNotation, legend:als.alsLegend, targets:als.alsTargets, blocks:als.blocks.slice(-2), beforeOpts:beforeAlsClick.options.filter(o=>/als:/.test(o))}));
+try{child.kill()}catch{}; process.exit(0);

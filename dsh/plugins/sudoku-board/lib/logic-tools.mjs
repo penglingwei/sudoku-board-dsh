@@ -54,6 +54,7 @@ export const TECH_SHORT = {
   'y-wing': 'XY-Wing',
   'xyz-wing': 'XYZ-Wing',
   'w-wing': 'W-Wing',
+  'wxyz-wing': 'WXYZ-Wing',
   'x-chain': 'X链',
   'x-cycle': 'X环',
   'strong-ring': '强链环',
@@ -122,10 +123,11 @@ export const LOGIC_TOOL_GROUPS = [
     ],
   },
   {
-    id: 'wings', label: '翼', hint: 'XY / XYZ / W',
+    id: 'wings', label: '翼', hint: 'XY / XYZ / WXYZ / W',
     tools: [
       { id: 'y-wing', label: 'XY-Wing', sub: 'Y翼', techniques: ['y-wing'], hint: 'XY-Wing（Y翼）：枢轴恰 2 候选，两翼各与枢轴共享一个数字 → 删两翼共同可见的对方数字' },
       { id: 'xyz-wing', label: 'XYZ-Wing', sub: 'XYZ翼', techniques: ['xyz-wing'], hint: 'XYZ-Wing（XYZ翼）：枢轴恰 3 候选，两翼各与枢轴共享 2 个数字 → 删三格共同可见的目标数字' },
+      { id: 'wxyz-wing', label: 'WXYZ-Wing', sub: '4Y翼', techniques: ['wxyz-wing'], hint: 'WXYZ-Wing（WXYZ翼/4Y翼，续三十）：4 格 4 数字的两组 ALS（2+2 或 1+3）由受限公共数 X 相连，Z 为另一公共数 → 删同时看见两组全部 Z 的格；无目标时成立但无可排除' },
       { id: 'w-wing', label: 'W-Wing', sub: 'W翼', techniques: ['w-wing'], hint: 'W-Wing（W翼）：两个双值格含同一数字，中间以强链相连 → 删共同可见的该数字' },
     ],
   },
@@ -178,7 +180,7 @@ export const LOGIC_TOOL_GROUPS = [
 export const LOGIC_FAMILY_TOOLS = [
   { id: 'subsets', label: '数对', hint: '数对：先点选候选数（如显性数对的两格）→ 再点它判断所选组合（显性 / 隐性 数对 · 三数对 · 四数对）', members: ['pair', 'triple', 'quad'] },
   { id: 'chains', label: '数链', hint: '数链：先点选候选数或格（起点+终点、多选、环上格都行）→ 判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链 + X环）', members: ['single-chain', 'xy-chain', 'x-cycle', 'strong-ring'] },
-  { id: 'wings', label: '翼', hint: '翼：先点选候选数（如两翼端点）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'w-wing'] },
+  { id: 'wings', label: '翼', hint: '翼：先点选候选数或格（如两翼端点/4 格 WXYZ）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / WXYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'wxyz-wing', 'w-wing'] },
   { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上；带鳍鱼漏选 1 格、如漏点鳍格也认）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
   { id: 'remainders', label: '剩余', hint: '剩余：先点选候选数或格（如一组剩余格 r7c9、r9c9）→ 再点它判断（宫剩余 / 行列剩余 / group剩余）', members: ['remainder-box', 'remainder-line', 'remainder-group'] },
   { id: 'unique', label: '唯一解', hint: '唯一解：先点选候选数或格（唯一矩形的 4 角 / BUG+1 的那一格）→ 判断所选组合（唯一矩形各类型自动判断 + BUG+1）', members: ['unique-rectangle', 'bug-plus-one'] },
@@ -414,6 +416,21 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
   // 另 2 格（r9c9/r1c9）与 W 翼无关，不再拿 W 翼顶替；翼自己的模式格/待删候选（含把待删格/候选也选进来）仍认。
   if (family === 'wings') {
     if (overlap < 2) return false
+    // 续三十：WXYZ 翼在盘面上惰性/活动实例都多（4 格 4 数字的 ALS 组合可上千），不能像
+    // Y/XYZ/W 翼那样按聚合格放宽；选区必须全部落在该实例自己的 模式格 ∪ 待删格 里，
+    // 否则选 r2c4/r2c7/r3c5/r3c6 会把无关实例的删数也带进来。
+    if (inst.kind === 'wxyz-wing') {
+      // 4 格模式必须都被显式选上（可再带目标格/候选）；否则「3 个模式格 + 别的格恰好是某实例待删格」的
+      // 无关实例也会被带进来。显式选区里额外的格只能是该实例的待删格（目标）；双色网/链等注释格
+      // 不参与这里的严格覆盖（注释只作兜底线索，不能把 4 格模式补全）。
+      const expSel = Array.isArray(explicitCells) ? explicitCells : []
+      if (expSel.length && !pat.every((c) => expSel.includes(c))) return false
+      const own = new Set(pat)
+      for (const e of (inst.eliminations || [])) own.add(String(e.cell))
+      if (expSel.some((c) => !own.has(c))) return false
+      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]))) return false
+      return true
+    }
     const wingAgg = aggregateCells instanceof Set ? aggregateCells : null
     const wingExplicit = Array.isArray(explicitCells) ? explicitCells : []
     // 显式选了 2+ 格时，这些格都要落在这个翼技巧的（聚合）模式格/待删格里：选摩天楼 4 格不再被 W 翼顶替；

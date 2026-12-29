@@ -9,7 +9,7 @@
 - 看到「三剑鱼 / 三数对 / X-Wing / Swordfish / 摩天楼 / XY-Wing / Y翼 / W翼 / BUG+1 …」能**认出是哪个技巧**（中英文名 + 别名，最长匹配，不把「排除其它候选」里的「排除」误认成排除法）；
 - 用**当前候选**（不是答案）验证这个技巧在所选格/盘面上是否成立；
 - 成立 → 返回 `eliminations` / `placements` / `patternCells` / **`ops`**（可直接传给 `sudoku_board({action:'apply', base:<stateId>, ops})`）和一句中文依据；不成立 → `matched:false` + 原因，**不改盘**；
-- 目录里有、但检测器还没实现的技巧（AIC / 3D Medusa / 空矩形 / WXYZ / UR3–5 / 强制链…）→ `unsupportedTechniques`，快思考回落主模型 / 手动验证。
+- 目录里有、但检测器还没实现的技巧（AIC / 3D Medusa / 空矩形 / UR3–5 / 强制链…）→ `unsupportedTechniques`，快思考回落主模型 / 手动验证。
 
 ## 快速开始（快思考入口：`match`）
 
@@ -122,8 +122,8 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
   - 唯一性：`第一类唯一矩形` / `第二类唯一矩形` / `唯一矩形`（通用，跑已实现的 1/2 类）；`BUG（全双值坟墓）+1` bug-plus-one（严格 BUG 计数检查后落子）；
   - 链：`XY链（进阶Y翼）` xy-chain（双值格链，首尾共享候选）。
 - **仅目录（能按中英文名识别，但暂无检测器 → `unsupportedTechniques`，回落主模型/手动验证）**：
-  `空矩形` empty-rectangle、`WXYZ翼（4Y翼）` wxyz-wing（含 4–9Y-Wing 别名）、`第三/四/五/六类唯一矩形`、`3D美杜莎（进阶染色）` 3d-medusa、`标准链（AIC）` aic、`强制链` forcing-chain、`短强制链` short-forcing-chain、`单元格强制链` cell-forcing-chain、`区域强制链` region-forcing-chain、`强制网` forcing-net、`西尾强制链` nishio、`跨区数组` disjoint-groups。
-  其中 AIC 的常见特例已由 `X链 / XY链 / 基础染色 / 摩天楼 / 双线风筝 / 起重机` 覆盖；更一般的候选链、3D 美杜莎、空矩形、WXYZ、强制链/网暂由主模型处理。`find` 只跑已实现检测器，不会把仅目录技巧当成可用。
+  `空矩形` empty-rectangle、`第三/四/五/六类唯一矩形`、`3D美杜莎（进阶染色）` 3d-medusa、`标准链（AIC）` aic、`强制链` forcing-chain、`短强制链` short-forcing-chain、`单元格强制链` cell-forcing-chain、`区域强制链` region-forcing-chain、`强制网` forcing-net、`西尾强制链` nishio、`跨区数组` disjoint-groups。
+  其中 AIC 的常见特例已由 `X链 / XY链 / 基础染色 / 摩天楼 / 双线风筝 / 起重机` 覆盖；更一般的候选链、3D 美杜莎、空矩形、强制链/网暂由主模型处理（WXYZ 翼自续三十起已实现：见下）。`find` 只跑已实现检测器，不会把仅目录技巧当成可用。
 - **经典 9×9 限定**：`X翼/剑鱼/水母/带鳍鱼/区块/数组` 都依赖 3×3 宫；`MaEw` 这类无宫混沌盘返回错误，不硬套。`Mefr` 经典盘全部适用。
 - **候选来源**：默认 `autoCandidates:'missing'` — 只给“没有候选标记”的空格补合法候选；已有候选（哪怕来自旧快照、手标、或包含失效候选）**原样保留**并在 `warnings.staleCandidates` 列出与已填冲突的候选；`--clean` / `cleanCandidates:true` 才清理。这样快思考验证的是“用户眼前的候选”，不会偷偷把用户没标的候选补进来改变结论（除非该格完全没候选标记，这时补全并在 warnings 说明）。
 - **不泄露答案 / 不充当完整求解器**：检测器只做被点名技巧的局部模式匹配与排除/落子，不读 API 解、不解完整盘；`find` 仅列当前可用的已实现技巧（按目录顺序），`:hint` 仍只给一步。
@@ -206,7 +206,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 | **Y翼** | Y-Wing | `y-wing` | Y Wing · XY-Wing · XY Wing · XY翼 · XY-Wing（XY翼） · Y形翼 · Y翼（XY-Wing） · XY翼（Y翼） | ✅ 已实现 |
 | **XYZ翼（弱化Y翼）** | XYZ-Wing | `xyz-wing` | XYZ Wing · XYZ翼 · 弱化Y翼 · XYZ-Wing（XYZ翼） · XYZ翼（XYZ-Wing） | ✅ 已实现 |
 | **W翼** | W-Wing | `w-wing` | W Wing · W-Wing（W翼） | ✅ 已实现 |
-| **WXYZ翼（4Y翼）** | WXYZ-Wing | `wxyz-wing` | WXYZ Wing · WXYZ翼 · 4Y翼 · 4-Y-Wing · WXYZ翼（WXYZ-Wing） | — 仅目录 |
+| **WXYZ翼（4Y翼）** | WXYZ-Wing | `wxyz-wing` | WXYZ Wing · WXYZ翼 · WXYZ-Wings · 4Y翼 · 4-Y-Wing · WXYZ翼（WXYZ-Wing） | ✅ 已实现（续三十：2+2/1+3 单元内 ALS；无目标格 inert） |
 | **唯一矩形** | Unique Rectangle | `unique-rectangle` | 唯一矩形（通用） · 唯一矩形通用 · 致命矩形 · UR | ✅ 已实现 |
 | **第一类唯一矩形** | Unique Rectangle Type 1 | `unique-rectangle-1` | Unique Rectangle (Type 1) · UR Type 1 · UR1 · 唯一矩形第一类 · 唯一矩形（第一类） · 标准型唯一矩形 · 第一类唯一矩形（标准型） | ✅ 已实现 |
 | **第二类唯一矩形** | Unique Rectangle Type 2 | `unique-rectangle-2` | Unique Rectangle (Type 2) · UR Type 2 · UR2 · 唯一矩形第二类 · 唯一矩形（第二类） · 待定数型唯一矩形 · 第二类唯一矩形（待定数型） | ✅ 已实现 |
@@ -230,7 +230,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 
 `test/techniques.test.mjs`（已加入 `npm test`；当时 7 个文件、现 8 个含 `fastthink` 全过）覆盖：
 - 目录：47 条均有 id/EN/中文名/别名/层级/教程链接/中英文说明；官方译名核对（X翼（二阶鱼）、剑鱼（三阶鱼）、排除法、唯一余数、摩天楼结构、Y翼、BUG（全双值坟墓）+1…）；中英文/别名解析（三剑鱼、三数对、XY-Wing→Y翼、UR/第一类…、排除法（宫）…）；「排除其它候选」不误识别为排除法；`parseVibeQuote`/`stripVibeQuotes`。
-- 检测器：最后数、排除法（宫/行列范围）、唯一余数、显性/隐性 2/3/4 数组与隐性数组、区块 Pointing/Claiming、X-Wing/Swordfish/Jellyfish、带鳍 X-Wing/Swordfish/Jellyfish（含“鳍宫外不删”反例）、摩天楼（两种方向）、双线风筝、X链、Y翼/XYZ翼/W翼、UR1/UR2、BUG+1（完整 81 格双解构造 + 破坏条件反例）、基础染色（同色冲突 + 见两色）、XY链（4 格链 + 落子）、候选自动补全/失效候选警告/--clean、混沌盘拒绝、未知/仅目录技巧。
+- 检测器：最后数、排除法（宫/行列范围）、唯一余数、显性/隐性 2/3/4 数组与隐性数组、区块 Pointing/Claiming、X-Wing/Swordfish/Jellyfish、带鳍 X-Wing/Swordfish/Jellyfish（含“鳍宫外不删”反例）、摩天楼（两种方向）、双线风筝、X链、Y翼/XYZ翼/WXYZ翼（4Y翼）/W翼、UR1/UR2、BUG+1（完整 81 格双解构造 + 破坏条件反例）、基础染色（同色冲突 + 见两色）、XY链（4 格链 + 落子）、候选自动补全/失效候选警告/--clean、混沌盘拒绝、未知/仅目录技巧。
 - `match`：选区覆盖优先、选区不在 pattern → `matched:false + foundElsewhere`、技巧不成立 → 不产 ops、多技巧句不成立/成立、仅目录技巧 → `unsupportedTechniques`、`find`、`makeOps` 分组。
 - CLI：`resolve/list/show/match --state/--ref/quote 自动加载/detect/find`、JSON 契约、缺 reference → 退出码 1 + JSON error。
 - 真实 Mefr reference 的「三剑鱼/三数对」例子（`369e2254`：三数对命中并排除、三剑鱼不成立）与封闭三数对例子（`87853f95`：`matched:true, inert:true, ops:[]`，并验证同选区下不会误用别处的活跃三数对、无选区时活跃实例照常返回）手工验证。
@@ -239,7 +239,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 ## 下一步（P1/P2）
 
 1. 把 `matchTechniques` 接到 `llm/stream` 快思考拦截：会话开关、命中 → 本地 `apply`（`base`=quote stateId）→ 回新卡/短答 + 一行来源；未命中/仅目录/选区不符 → 回落主模型；记录 `decisions.jsonl`。
-2. 补检测器：`空矩形`、`WXYZ`、`3D美杜莎`、`AIC`（通用候选链）、`UR3–5`、强制链/网；`Crane` 若需严格形状可对照教程补专用检测。
+2. 补检测器：`空矩形`、`3D美杜莎`、`AIC`（通用候选链）、`UR3–5`、强制链/网（WXYZ 翼已实现；5Y/VWXYZ、M/S-Wing 未做）；`Crane` 若需严格形状可对照教程补专用检测。
 3. 轨迹/配方：`suggest`/`propose`/`approve`/`rollback`；把用户术语（如「三数对」「三剑鱼」）沉淀进 `aliases.json`（当前已内置常见别名，但还没做从 trace 学习新词）。
 
 

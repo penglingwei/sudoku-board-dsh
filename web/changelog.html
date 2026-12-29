@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-29 下午（续二十九）</span>
-      <span class="chip g">37 条工具闭环 · 694 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-29 下午（续三十）</span>
+      <span class="chip g">38 条工具闭环 · 705 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r30">续三十 · WXYZ-Wings（4Y翼）加入「翼」+ ALS 按选区自动推断 A/B/C（不再手动分组）</a>
       <a href="#r29">续二十九 · 选关打开自动停在当前题卡片（居中、下一题可见）</a>
       <a href="#r28">续二十八 · 计时按钮外置居中 / 摩天楼优先 / 翼不越界 / 冗余选区 / 逻辑≠求解器 + 独立求解器</a>
       <a href="#r26">续二十六 · 带鳍鱼漏选 1 格也认（Nx57 带鳍三剑鱼误判）</a>
@@ -114,11 +115,27 @@
     </nav>
   </section>
 
+  <h2 id="r30"><span class="bar"></span>2026-12-29 下午 · 续三十</h2>
+  <p class="note">这一批对应 13:33–13:47 的反馈：Nx57 的 WXYZ-Wing（r3c9:5）、ALS 工具按选区自动推断 A/B/C、以及补 WXYZ-Wings。</p>
+
+  <article class="item latest" id="c30">
+    <div class="head"><span class="tag cur">本次更新</span><h3>WXYZ-Wings（4Y翼）加入「翼」（Nx57 3166aabc 删 r3c9:5）+ ALS 按选区自动推断 A/B/C（不再手动分组）</h3><span class="when">2026-12-29 13:33–13:47 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这个 r2c4, r2c7, r3c5, r3c6 应该形成了 XYZ-wings 吧，但是没有识别出来」「ALS 工具能重构一下，改得稍微智能一点吗？…就按照用户选的候选数或者候选格子来推断 A B C 分别是什么，不要再手动改了」「好的，补充 WXYZ-Wings，另外这个 WXYZ-Wings 不是有 r3c9n5 这个候选数可以删吗？」</span></div>
+    <ul class="did">
+      <li><b>先更正 13:33 的判断：那 4 格不是 XYZ-Wing，是 WXYZ-Wing（4Y翼），而且确实能删 r3c9:5。</b> r2c4 {1,9}、r2c7 {1,5}、r3c5 {2,5,9}、r3c6 {2,5,9}：A={r2c4,r2c7} 数字 {1,5,9}、B={r3c5,r3c6} 数字 {2,5,9}；公共数字 {5,9}，受限公共数 X=9（A 的 9=r2c4 看见 B 的 r3c5/r3c6），Z=5；r3c9 {1,5,7} 同时看见 A 的 5=r2c7 与 B 的 5=r3c5/r3c6 → <b>删 r3c9:5</b>（不是 XYZ-Wing；XYZ-Wing 要 3 格、两翼各是双候选且含枢轴的公共数 Z；这里配不成）。我之前说「没有可删的 5」是漏看了 r3c9，已收回并致歉。</li>
+      <li><b>WXYZ-Wings 加入「翼」</b>：4 格 4 数字 = 两组互不重叠的 ALS（2+2 或 1+3；组内格在同一行/列/宫），由受限公共数 X 相连、Z 为另一公共数 → 删同时看见两组全部 Z 的格；无目标格时仍识别为「成立但无可排除」inert（不是矛盾）。<b>Before 线上续二十九：</b>选 r2c4,r2c7,r3c5,r3c6 点「翼」→ 未命中、r3c9:5 保留（候选 glyph 109）；<b>After：</b>命中 <b>WXYZ-Wing</b>，删 <b>r3c9:5</b>（109→108；r3c9:1/7、r2c4:9 保留），时间轴记「逻辑工具：翼（WXYZ-Wing）→ 删 r3c9:5」，可撤销；选候选（每格 1 个）同样命中。翼 = XY-Wing / XYZ-Wing / WXYZ-Wing / W-Wing 四种。</li>
+      <li><b>ALS 按选区自动推断 A/B/C</b>：不再手动分组——选好 A/B/C 组格（或选候选），点 ALS 即自动推断 A/B/C 与 digits、X/Y、Z、目标格并画 notation/legend。<b>Before：</b>点 ALS 进旧构建器（A 组/B 组/C 组/生成/清空/取消；notation 0；选区被清空）；<b>After：</b>Mefr 预置盘选 16 格 → 自动推出 A 组 r4c1468 {1,2,5,7,8}、B 组 r135689c3 {2,3,5,6,7,8,9}、C 组 r2c124789 {2,3,4,5,6,7,9}，X=5（A–C）、Y=9（B–C）、Z=7,8 → 删 <b>r4c3:7、r4c3:8</b>；notation + legend + 目标 r4c3；时间轴「ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8」，可撤销；候选/stateId 不变。</li>
+      <li><b>选区不完整时诚实不猜</b>：只选 A 组 4 格 → 进构建器并反馈「未识别到 ALS-XY-Wing…」，保留选区可调整后再点「推断」(4) 或手动分组；点「推断」仍失败、不改盘、不写时间轴。手动 A/B/C 分组构建器保留作兜底（有选区未分组时按钮显示「推断」，三组手动选好时仍是「生成」）。</li>
+      <li><b>测试 / 证据</b>：新增 <code>alswxyz</code> 闭环 <b>11/11</b>（ALS 选格/选候选/不足如实失败/撤销；WXYZ 选格/选候选/撤销）；classic 单测加 <code>inferAlsXyWing</code> 9 组断言 + 构建器「推断」按钮 UI；<code>logic-tools</code> 24 tools / 38 supported；矩阵 <b>79/79</b>（WXYZ 20 个实例逐实例）；全量 <b>38 loops / 705 checks，0 failed</b>；Before/After 证据 <code>artifacts/r30-als-and-wxyz/</code>（Before=线上续二十九 <code>236fcdd41336</code> / After=本地续三十 <code>236fcdd41336-dirty</code>；<code>r30-before-after-1.png</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：__R30_LIVE__</span></div>
+  </article>
+
   <h2 id="r29"><span class="bar"></span>2026-12-29 下午 · 续二十九</h2>
   <p class="note">这一批对应 13:03 反馈：「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。这个设计的动机是因为大部分人打开选题卡片是想做下一题」。</p>
 
-  <article class="item latest" id="c29">
-    <div class="head"><span class="tag cur">本次更新</span><h3>选关打开自动停在当前题卡片：竖直居中、下一题紧接可见（桌面 / 手机 / 筛选联动）</h3><span class="when">2026-12-29 13:03 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c29">
+    <div class="head"><span class="tag done">已上线</span><h3>选关打开自动停在当前题卡片：竖直居中、下一题紧接可见（桌面 / 手机 / 筛选联动）</h3><span class="when">2026-12-29 13:03 反馈 · 线上 236fcdd41336（13:51 CST 起）</span></div>
     <div class="say"><b>你说：</b><span class="q">「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。这个设计的动机是因为大部分人打开选题卡片是想做下一题，你能理解哈」。</span></div>
     <ul class="did">
       <li><b>打开选关 → 自动停在当前卡片（居中，下一题就在下面）</b>：选关弹层打开时，把滚动区滚到当前题卡片竖直居中——<b>Before 线上续二十八：</b>从列表顶部开始（Nx57 硬核⑫：scrollTop=0，当前卡在视口下方之外，下一题更看不到，得往下滑很多）；<b>After：</b>scrollTop=612/646，当前卡中心=滚动区中心（偏差 0），下一题 Nx58 紧接可见。手滚到顶后关闭再开 → 仍回到当前卡（每次打开定位一次，不抢手动滚动）。</li>
@@ -127,7 +144,7 @@
       <li><b>不改原有选关行为</b>：卡片/筛选/做过标记/进度/计时/当前题 ✓ 标记/切题加载/刷新保持都不变；自定义题不在内置列表时按无当前卡处理（回顶部）；定位只在打开选关 / 切换筛选时执行一次。</li>
       <li><b>测试 / 证据</b>：<code>picker</code> 闭环 8→<b>14</b> 项（当前卡居中、Nx58 可见、手滚后重开、硬核/宗师/全部筛选联动、手机 390）；<code>update</code> 21/21（更新说明面板续二十九）；全量 <b>37/37 loops，694 checks，0 failed</b>；Before/After 证据 <code>artifacts/r29-picker-scroll/</code>（Before=线上续二十八 <code>82a0914a4bc1</code> / After=本地续二十九 <code>82a0914a4bc1-dirty</code>；<code>r29-before-after-1.png</code> 桌面+手机+筛选联动）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>picker 14/14 · update 21/21 · 全量 37 loops / 694 checks / 0 failed</b></span><span>Proof：<code>artifacts/r29-picker-scroll/r29-before-after-1.png</code></span><span>线上：线上 `64756d50dae4`（13:38 CST 起；PR 合并 `45512ce7ef7eb8668e6661080a1fbd38425ac8f2` → deploy [`52456481444`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52456481444) success；live 复测 6/6 PASS）</span></div>
+    <div class="meta"><span>验证：<b>picker 14/14 · update 21/21 · 全量 37 loops / 694 checks / 0 failed</b></span><span>Proof：<code>artifacts/r29-picker-scroll/r29-before-after-1.png</code></span><span>线上：`64756d50dae4`（13:38:28 CST 起；R29 代码）→ 文档回填 `236fcdd41336`（13:51 CST 起；同一份 R29 代码；PR 合并 `45512ce7ef7eb8668e6661080a1fbd38425ac8f2` → deploy [`52456481444`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52456481444) success；live 复测 6/6 PASS）</span></div>
   </article>
 
   <h2 id="r28"><span class="bar"></span>2026-12-29 中午 · 续二十八</h2>

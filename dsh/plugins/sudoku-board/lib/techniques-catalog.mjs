@@ -217,10 +217,10 @@ export const TECHNIQUES = [
       summary: '两个相同的双值格 {a,b} 由“a 的强链”连接（强链两端分别看见这两个格）；两格至少一个是 b，删掉同时看见两格的格里的 b。',
       summaryEn: 'Two identical bivalue cells {a,b} linked via a conjugate pair on a (one end seeing each cell); at least one is b.' }),
   entry('wxyz-wing', 'WXYZ-Wing', 'WXYZ翼（4Y翼）',
-    ['WXYZ-Wing', 'WXYZ Wing', 'WXYZ翼', 'WXYZ翼（4Y翼）', '4Y翼', '4-Y-Wing', 'WXYZ翼（WXYZ-Wing）'],
-    { tier: 'advanced', group: 'wings', slug: 'wxyz-wing', supported: false,
-      summary: '四个格的 Y 翼家族推广（枢轴 4 候选、翼各 2 候选）；又称 4-Y-Wing。',
-      summaryEn: 'Four-cell extension of the Y-Wing family (4-Y-Wing).' }),
+    ['WXYZ-Wing', 'WXYZ Wing', 'WXYZ-Wings', 'WXYZ翼', 'WXYZ翼（4Y翼）', '4Y翼', '4-Y-Wing', 'WXYZ翼（WXYZ-Wing）'],
+    { tier: 'advanced', group: 'wings', slug: 'wxyz-wing',
+      summary: '4 格 4 数字：两组互不重叠的 ALS（2+2 或 1+3）由受限公共数 X 相连，Z 为另一公共数；排除同时看见两组全部 Z 的格（无目标则成立但无可排除）。',
+      summaryEn: 'Four cells / four digits: two disjoint ALS (2+2 or 1+3) joined by a restricted common X; Z is the other common digit; eliminate Z from cells seeing all Z in both groups.' }),
 
   // ------------------------------------------------------------- uniqueness
   entry('unique-rectangle', 'Unique Rectangle', '唯一矩形',
