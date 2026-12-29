@@ -677,6 +677,34 @@ python3 -m http.server 8877 -d web/dist   # 本地预览 http://127.0.0.1:8877/
 - **证据**：`artifacts/r16-arcs/arcs-changelog-before-after.png`（A 横链 Before 直线→After 轻弧；B 竖链 Before R15 大弧 34/32→After 18/18（同一组 4 链）；C 链撤销 Before 误撤候选→After `撤销链：…` 保留候选（时间轴对比）；D 更新日志：顶栏按钮/说明弹窗/日志页/360 布局）；`probe-horiz.mjs`、`probe-linkvert3.mjs`、`probe-chainundo4.mjs`、`probe-changelog.mjs`、`horiz-live-r15.json`/`horiz-r16.json`、`linkvert-r15-live.*`/`linkvert-r16-slim.*`、`chainundo-before.log`/`chainundo-after.log`、`changelog-shots/`。
 - **线上验证**：PR #44 合并 `9a0ca0dc90b7`；deploy run `52242319943` 成功；线上 `version.json`=`9a0ca0dc90b7`（2026-12-28 约 14:56 上线）。线上 `--only linkarc,chainundo,hlsw,toolkeys,cmdclick`：**145 checks，0 failed**（`artifacts/tool-loop/live-r16-loops.json`：linkarc 7、chainundo 4、hlsw 115、toolkeys 7、cmdclick 12，见 `live-r16-loops.log`）。live-after：`artifacts/r16-arcs/live-after/`——横链线上 `arc` 轻弧 6.8px（无 avoid；被 r1c2:1 挡 → `arc`+avoid 12px）；竖链 V3 `r1c2:6→r4c2:6` 弧高 18.0（R15 线上 34）、Vc1 `r1c1:9→r4c1:9` 18.0（R15 32）、V2/V5 10.0/10.0，仍不穿数字；链撤销线上 `撤销链：链 弱 r1c2:6 — r4c2:6`、候选 +8 保留（`chainundo-live-after.log`：3.chainUndo1 {"links":["r1c2:2-r3c2:2"],"blocks":["链 弱 r1c2:6 — r4c2:6","候选 +8 r1c1","撤销链：链 弱 r1c2:6 — r4c2:6"],"feedback":"已撤销链：链 弱 r1c2:6 — r4c2:6（保…）；更新日志页线上 `items=17 gaps=6`、顶栏「更新日志」可见、360 无溢出、版本显示 `9a0ca0dc`（`changelog-shots/`、`changelog-live.log`）。对照：R15 线上用 R16 `linkarc` 断言 2 项红（横链 line、V3=34>22 → `artifacts/r16-arcs/live-after-r15/linkarc-r16-tests-on-r15-red.json`），R16 线上全绿。 随后 docs/证据回填提交再触发一次 deploy：线上版本号变为该 docs 提交 sha（代码与 `9a0ca0dc90b7` 相同），并顺带修复 changelog 目录里 `#r14` 锚点（R16 提交里漏了该 id）；其后文档格式修正提交再措辞一次（线上 `version.json` 取最近一次 main 提交；R16 代码同 `9a0ca0dc90b7`；`changelog.html` 的 `#r14` 锚点已在该回填补上）。
 
+## 导入记录（自动识别格式）+ 异数链 AIC / 强链环选对就删 + 识别信息进历史 + 更新说明面板 + 选区→命中→删数测试矩阵（续二十七，2026-12-29 10:41–11:14 用户反馈）
+
+**用户**：10:41「网站的导出记录能不能导入当前网站呢？」；10:44「自动判断导入的数据是什么格式的」；10:57 Nx57 `0600be06`「好多都是识别出来了，但是没有正确触发删数，完善一下测试框架吧」；11:11/11:13「我希望识别的简化信息也在历史记录里」「r3c2n5 和 r3c6n2 的异数链，好像错误识别成 X 环了，还没有正确触发删数」；11:14「“更新”按钮触发的刷新，能不能弹出一个通知面板，说明更新了哪些东西。我想知道究竟实现了什么需求，还有哪些需求没有实现」。
+
+### 导入（`web/src/record-import.js` + `web/src/app.js`）
+- 一个入口自动识别 5 类：题面（sudoku.coach / 81 位 / 9 行网格→原逻辑）、**导出记录 `.json`**（`web-export@1`；有 `timelineStates` 时连时间轴恢复）、**导出记录 `.md`**（`web-record@1`，只恢复当前盘面）、**导出状态 `.json/.md`**（`web-state@1`/DSH `snapshot@1`）、「复制给助手」整段文字；弹窗加「选择 .json / .md 文件」；页面空白处粘贴记录/状态也自动识别。
+- 导出记录默认勾选「附带每步完整状态」（`exportIncludeStates=true`）；取消勾选只还原当前盘面。导出状态/`.md` 回放不含每步状态 → 时间轴 `开始 → 导入记录（…）`。
+- 回原题判定：`puzzle`/`puzzleInfo.id` 与 `givens` 完全匹配内置题 → 回到该题；否则建 DIY 自定义题。`fresh` 不自动补非给定值（网页版 fills 不设 fresh；否则 stateId 会变：`0600be06`→`0931393b`）；有 `timelineStates` 时只恢复 `current` 之前节点（灰未来节点不导入并提示数量）。
+- **Before/After**：同一份导出记录 JSON（4 节点），Before 线上续二十六当题面解析 → 「已载入自定义题目 · 38 给定」DIY（38 值全变给定、候选/双色网/时间轴全丢）；After → 回到 Nx57（38/81 格、43 候选格、3 组双色网 68 色框、时间轴 4 节点：导入记录→逻辑工具：数链（强链环）→填 r2c1=8），刷新保持。`.md`、导出状态、文件选择、坏 JSON 报错、DIY 自定义题记录均有端到端断言。
+
+### 逻辑工具：选对就删（`dsh/plugins/sudoku-board/lib/logic-tools.mjs`）
+- 根因：旧版把「显式选区 + 双色网/注释格」合并后交给 `detectTechnique` 的 `preferMatches` 预筛（按覆盖格数挑最佳）——注释覆盖更广的 **inert** 实例（X环/成鱼/成对）会把真正有删数的 **active** 实例挤掉；随后 `strictInstanceOk`/家族覆盖又在残缺结果上过滤。
+- 修复：仅在有显式选区时（注释-only 保留 R22 语义）：检测器不预筛；所有实例过 `strictInstanceOk`；**active 永远优先于 inert**；按显式所选格覆盖数取最佳（注释仅在显式选区没覆盖任何 active 时兜底）；技术级取最高覆盖并保留覆盖 ≥ max/2 的实例；inert 仅当覆盖显式所选格才报（只选已填格 r4c8 + 3 组双色网 → 数对/鱼/剩余/唯一解 **miss**，不再 inert；数链/翼仍从注释命中 active 强链环/W-Wing）；`x-cycle` 选中候选须全是环数字或环格内候选（跨数字不再误认）。
+- **异数链（AIC）**：`chains` 家族对所选不同数字端点对 BFS 找强-弱-…-强交替链，删同时弱链接两端的候选；r3c2:5 + r3c6:2 → 链 `r3c2:5–r3c2:3–r3c1:3–r6c1:3–r5c3:3–r5c6:3–r5c6:2–r3c6:2` → 删 **r3c6:5**（Nx57 解 r3c6=2）；无删数的链不报；同数字端点不触发（仍走 X链/摩天楼/XY链）。**Before**（线上 R26）：r3c2:5+r3c6:2 → inert「X环」（数字 2 偶环 r3c5/r5c5/r5c6/r3c6）0 删数；**After**：hit「异数链」删 r3c6:5，候选 r3c6 → `2 9`，时间轴 `逻辑工具：数链（异数链） → 删 r3c6:5`。选强链环 8 格 + 3 组双色网：Before inert X环 0 删 → After hit「强链环」删 r1c3:5、r8c1:5。带鳍鱼漏 1 格（续二十六）纳入矩阵/端到端回归。
+
+### 识别信息进历史记录（`dsh/plugins/sudoku-board/src/87-board-card.js` → `npm run build:client`）
+- 命中节点简化：`逻辑工具：数链（X链+1） → 删 …`、`翼（Y翼）`、`唯一解（UR1）`（完整名单在详细卡/悬停）；`inert` 识别也记入时间轴/导出记录：`逻辑工具：数链（X环+1） · 成立但无可排除`（同态节点、盘面不变；撤销记 `撤销：…`；反馈注明「已记入时间轴」）。
+
+### 更新说明面板（`web/src/update-notes.js` + `app.js` + `styles.css`）
+- 点更新/立即刷新 → 新页面 mount 读到 `update-reloading` 标记 → 自动弹 `[data-web-update-notes-modal]`：这次实现了（6）+ 还没实现/已知限制（4）；可关、可去更新日志；确认条加「更新说明：这次更新了什么？」重开；手工刷新不弹。内容随发布手工维护（`web/src/update-notes.js`）。
+
+### 测试框架
+- `web/test/logic-selection-matrix.test.mjs`：6 张真实盘面（Nx57 bug1/bug2、R22 ring、Nx25/Nx34/Nx36）全部 active 技巧「选 pattern（+双色网）→ 家族工具必须 hit 且删数齐全」**59/59**；另钉住 bug2 r4c8+注释不 inert、强链环 8 格必须 hit、AIC r3c2:5+r3c6:2→r3c6:5、X链候选点选、带鳍鱼漏 1 格、R22 注释-only 环仍 inert、同数字端点不报异数链。
+- `web/test/record-import.test.mjs`：格式识别/字段归一化/时间轴信息。
+- `web/scripts/tool-loop-check.mjs` 新增 `logicsel`（26 项：导入用户盘→r4c8 不 inert→强链环/X链/XY链/W-Wing→AIC→inert 识别进历史→带鳍鱼；每步断言候选真删/时间轴/撤销）与 `recordimport`（14 项：记录 json/复制给助手/.md/状态 json/文件选择/坏 JSON/DIY 记录）；`update` 循环加面板 3 项。`web npm test`、`plugin npm test`、本地全量 tool-loop **36/36 loops，672 checks，0 failed**。
+- Before/After 证据 `artifacts/r27-records-and-logic/`（Before=线上续二十六 `ffa15627598f`；After=本地续二十七 `c6636df0-dirty`/代码 `c6636df`；`r27-before-after-1.png` 导入+异数链、`r27-before-after-2.png` 强链环+历史+更新面板）。
+- 限制：AIC 只按所选端点找最短链（不整盘枚举；强制链/3D美杜莎/WXYZ翼/UR3–6 未实现）；导入只支持经典 9×9；更新说明手工维护；真机未手测（headless 1280×900 + 单测）。**线上验证**：部署后回填 artifact README §6 / PR #55 comment。
+
 ## 带鳍鱼漏选 1 格也认：Nx57 带鳍三剑鱼「识别了却不删数」修复（续二十六，2026-12-29 10:46 UTC 用户反馈）
 
 **用户**：10:46 贴 Nx57 状态 `3166aabc`（37 已填 / 44 候选 / 双值白框 74 / 双色网 2 组）：「带鳍剑鱼识别出来了，但是没有正确删数」。
