@@ -443,6 +443,15 @@ class Page {
     const state = this._extract(text, 'state')
     return { state, text }
   }
+  /** 续三十五：完成卡会在本局刚做完时自动弹（会盖住工具栏）；测试里若只想验证盘面/导出，先关闭它。 */
+  async closeFinishCard() {
+    for (let i = 0; i < 3; i += 1) {
+      const open = await this.eval(`!!document.querySelector('[data-web-finish-modal]')`)
+      if (!open) return i > 0
+      await this.click('[data-web-finish-close]'); await sleep(380)
+    }
+    return true
+  }
   /** 导出记录 → self-contained snapshot + history + timeline. */
   async exportRecord() {
     await this.click('[data-web-export-open]')
@@ -907,6 +916,8 @@ loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发�
   const preFilled = Object.keys(pre.values).length
   await p.quick('auto1')
   await sleep(320)
+  // 续三十五：easy30 在 全标+自动1 后会直接做完 → 自动弹「完成卡」；先收卡再读盘/导出（真实用户也是关了卡继续）。
+  await p.closeFinishCard()
   const st = await p.dom(); const post = (await p.exportState()).state
   const filledNow = Object.keys(post.values).length
   check('自动1 ON: fills naked/hidden singles (fills grow)', filledNow > preFilled, JSON.stringify({ preFilled, filledNow }))
@@ -925,6 +936,7 @@ loop('auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发�
   const cell = S.emptyCells(undoEx).find((k) => (undoEx.candidates[k] || []).length > 0)
   const d = undoEx.candidates[cell][0]
   await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + d); await sleep(380)
+  await p.closeFinishCard() // 续三十五：自动1 并入的填数若把盘做完也会弹完成卡
   const mergedEx = (await p.exportState()).state
   const mergedRec = await p.exportRecord()
   const last = mergedRec.rec.timeline.entries[mergedRec.rec.timeline.entries.length - 1]
@@ -964,6 +976,7 @@ loop('a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候�
   d = await p.dom()
   check('A 删候选 ' + delD + ' 引发自动1 填 ' + fillD + '：格已填 ' + fillD + '，高亮仍为 7（不跳成 ' + fillD + '）', d.values[cell2] === fillD && hlAll7(d) && hlDigits(d) === '7', JSON.stringify({ cell: cell2, value: d.values[cell2], hlDigits: hlDigits(d) }))
   check('A 自动1 后原选区保留、合并节点标签含自动1', d.selection.join() === cell2 && (await p.dom()).history.blocks.some((b) => /自动1/.test(b.label)), JSON.stringify({ sel: d.selection, blocks: d.history.blocks.map((b) => b.label) }))
+  await p.closeFinishCard() // 续三十五：级联自动1 若把盘做完会弹完成卡；先收卡再撤销（撤销后自动关闭）
   await p.quick('undo'); await sleep(420)
   d = await p.dom()
   const ex = (await p.exportState()).state
@@ -981,6 +994,7 @@ loop('a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候�
   await p.quick('auto1'); await sleep(750)
   d = await p.dom()
   check('B 选中 1 候选格 ' + cell1 + ' 后开自动1 填 ' + fill1 + '：高亮仍为 7', d.values[cell1] === fill1 && hlAll7(d) && hlDigits(d) === '7', JSON.stringify({ cell: cell1, value: d.values[cell1], hlDigits: hlDigits(d) }))
+  await p.closeFinishCard() // 续三十五：开自动1 整批填若做完同样会弹卡；先收卡再撤销
   await p.quick('undo'); await sleep(420)
   d = await p.dom()
   check('B 撤销自动1：格回候选 ' + fill1 + '、高亮仍为 7、选区保留', !d.values[cell1] && d.candidates.includes(cell1 + ':' + fill1) && hlAll7(d) && d.selection.join() === cell1, JSON.stringify({ value: d.values[cell1], hlDigits: hlDigits(d), sel: d.selection }))
@@ -3766,6 +3780,9 @@ loop('timerfinish 完成题目自动停止计时（续三十四，19:03/19:04 �
   d = await readTF()
   check('填最后一格 r1c1=5 → 81 格全对：自动停止计时 —— finished=true、paused=false、状态「已完成」、胶囊 is-finished/aria 含已完成、按钮禁用（aria=已完成，计时已停止）、无暂停覆盖层、盘面不灰（filter=none、host 无 is-timer-paused）、状态提示「已完成：计时已停止（用时 …）」', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && /is-finished/.test(d.cls) && /已完成/.test(d.aria) && /计时已停止/.test(d.title) && d.toggleDisabled === true && d.toggleAria === '已完成，计时已停止' && d.ov === false && d.hostPaused === 'false' && !/is-timer-paused/.test(d.hostClass) && d.filter === 'none' && /已完成：计时已停止/.test(d.status), JSON.stringify({ finished: d.finished, paused: d.paused, state: d.state, aria: d.aria, toggle: d.toggleAria, dis: d.toggleDisabled, ov: d.ov, filter: d.filter, status: d.status }))
   const finAt = d
+  const fc1 = await p.eval(`(() => { const q = (s) => document.querySelector(s); const v = q('[data-web-finish-verdict]'); return { open: !!q('[data-web-finish-modal]'), title: (q('[data-web-finish-title]') || {}).textContent || '', time: (q('[data-web-finish-time]') || {}).textContent || '', timerDisplay: (q('[data-web-timer-display]') || {}).textContent || '', verdict: v ? v.getAttribute('data-web-finish-verdict') : '', inert: !!q('.app-header[inert]'), timerPaused: q('[data-web-timer]') ? q('[data-web-timer]').getAttribute('data-web-timer-paused') : null, finished: q('[data-web-timer]') ? q('[data-web-timer]').getAttribute('data-web-timer-finished') : null, overlay: !!q('[data-web-timer-paused-overlay]') } })()`)
+  check('完成题目自动弹「完成卡」：弹层打开、标题「完成！」、用时=冻结用时（与计时胶囊一致）、判定 same（与标准解相当）、header inert；同时停表/不灰盘/无继续覆盖层不变', fc1.open === true && /完成！/.test(fc1.title) && fc1.time !== '' && fc1.time === fc1.timerDisplay && fc1.verdict === 'same' && fc1.inert === true && fc1.finished === 'true' && fc1.timerPaused === 'false' && fc1.overlay === false, JSON.stringify(fc1))
+  await p.click('[data-web-finish-close]'); await sleep(420)
   await sleep(2300)
   d = await readTF()
   check('完成后计时冻结（2.3s 后秒数不变）+ 仍无覆盖层/不灰盘/按钮禁用', d.finished === 'true' && d.sec === finAt.sec && d.paused === 'false' && d.ov === false && d.filter === 'none' && d.toggleDisabled === true, JSON.stringify({ at: finAt.sec, after: d.sec }))
@@ -3804,12 +3821,106 @@ loop('timerfinish 完成题目自动停止计时（续三十四，19:03/19:04 �
   d = await readTF()
   const fin2 = d
   check('再次填最后一格 r1c1=5 → 再次自动停表（finished=true、已完成、无覆盖层）', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && d.ov === false && d.toggleDisabled === true, JSON.stringify({ finished: d.finished, state: d.state, sec: d.sec }))
+  const fc2 = await p.eval(`(() => ({ open: !!document.querySelector('[data-web-finish-modal]'), time: (document.querySelector('[data-web-finish-time]') || {}).textContent || '' }))()`)
+  check('再次完成（重填最后一格）→ 再次自动弹完成卡（用时=再次冻结用时）', fc2.open === true && /^\d{2}:\d{2}$/.test(fc2.time), JSON.stringify(fc2))
+  await p.click('[data-web-finish-close]'); await sleep(420)
   await p.reload(); await sleep(900)
   d = await readTF()
-  check('刷新已完成盘面：恢复 81 格 + 仍「已完成」停表（finished=true、paused=false、按钮禁用、无覆盖层/不灰盘）', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && d.toggleDisabled === true && d.ov === false && d.filter === 'none' && d.hostPaused === 'false', JSON.stringify({ valuesN: d.valuesN, finished: d.finished, paused: d.paused, state: d.state, ov: d.ov, filter: d.filter }))
+  const afterReloadCard = await p.eval(`(() => ({ open: !!document.querySelector('[data-web-finish-modal]'), openBtn: !!document.querySelector('[data-web-finish-open]') }))()`)
+  check('刷新已完成盘面：不自动弹完成卡（只有本次刚做完才弹），但计时条保留「完成卡」入口可重开；恢复 81 格 + 仍「已完成」停表（finished=true、paused=false、按钮禁用、无覆盖层/不灰盘）', afterReloadCard.open === false && afterReloadCard.openBtn === true && d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && d.toggleDisabled === true && d.ov === false && d.filter === 'none' && d.hostPaused === 'false', JSON.stringify({ valuesN: d.valuesN, finished: d.finished, paused: d.paused, state: d.state, ov: d.ov, filter: d.filter, card: afterReloadCard }))
   await sleep(2200)
   const afterReload = await readTF()
   check('刷新后完成态计时仍冻结（2.2s 后秒数不变）+ 无覆盖层', afterReload.finished === 'true' && afterReload.sec === d.sec && afterReload.ov === false && afterReload.state === '已完成', JSON.stringify({ at: d.sec, after: afterReload.sec }))
+})
+
+loop('finishcard 完成卡（续三十五，19:56 用户「完成卡片，正向激励」）：完成题目自动弹卡 —— 用时/题目难度(SE)/我的技巧难度(实际技巧最大权重)/对比结论/分享按钮；80 给定手动唯一余数=相当；71 给定先猜后自动1=更高阶（假设/试填 8.5 > SE 1.3）；分享复制文案；关闭后可重开；刷新不自动弹；撤销关闭；手机不溢出', async (p, { check }) => {
+  const pressKey = async (key, code, vk) => {
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await sleep(240)
+  }
+  const readCard = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s)
+    const t = (s) => { const e = q(s); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : '' }
+    const m = q('[data-web-finish-modal]'), card = q('[data-web-finish-card]'), r = card ? card.getBoundingClientRect() : null
+    const v = q('[data-web-finish-verdict]')
+    return {
+      open: !!m, title: t('[data-web-finish-title]'), sub: t('[data-web-finish-puzzle]'), time: t('[data-web-finish-time]'),
+      puzzleDiff: t('[data-web-finish-puzzle-diff]'), userDiff: t('[data-web-finish-user-diff]'),
+      verdict: v ? v.getAttribute('data-web-finish-verdict') : '', verdictTitle: t('[data-web-finish-verdict-title]'), verdictText: t('[data-web-finish-verdict-text]'),
+      chips: [...document.querySelectorAll('[data-web-finish-technique]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()),
+      compare: t('[data-web-finish-compare]'), explain: t('[data-web-finish-explain]'),
+      shareNote: t('[data-web-finish-share-note]'), hasShare: !!q('[data-web-finish-share]'), hasClose: !!q('[data-web-finish-close]'), openBtn: !!q('[data-web-finish-open]'),
+      inert: !!q('.app-header[inert]'), timerState: t('[data-web-timer-state]'), finished: q('[data-web-timer]') ? q('[data-web-timer]').getAttribute('data-web-timer-finished') : null,
+      timerPaused: q('[data-web-timer]') ? q('[data-web-timer]').getAttribute('data-web-timer-paused') : null, overlay: !!q('[data-web-timer-paused-overlay]'),
+      rect: r ? { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), h: Math.round(r.height) } : null,
+      vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, modalOpen: !!q('[data-web-finish-modal]'),
+    }
+  })()`)
+  const resetClip = async () => p.eval(`(() => { window.__copied = []; try { Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }) } catch (e) {} try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied.push(String(t)); return Promise.resolve() } } }) } catch (e) {} return true })()`)
+  const closeCard = async () => { await p.click('[data-web-finish-close]'); await sleep(420) }
+
+  // ---------- A) 80 给定自定义题：手动填最后一格（唯一余数）→ 相当 ----------
+  const sol = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
+  const rows = [sol.slice(0, 9), sol.slice(9, 18), sol.slice(18, 27), sol.slice(27, 36), sol.slice(36, 45), sol.slice(45, 54), sol.slice(54, 63), sol.slice(63, 72), sol.slice(72, 81)]
+  rows[0] = '.' + rows[0].slice(1)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh(); await sleep(300)
+  await p.importPuzzle(rows.join('\n')); await sleep(700); await sleep(300)
+  await p.tab('digit'); await sleep(240); await p.cell('r1c1'); await pressKey('5', 'Digit5', 53); await sleep(950)
+  let c = await readCard()
+  check('填最后一格（81 格全对）→ 自动弹完成卡：标题「完成！」、用时=冻结用时 mm:ss、题目难度 SE 1.0 · 入门（自定义题现场估算）、我的技巧难度 1.0 · 入门、技巧 chip「唯一余数 1.0」、判定 same（相当）、对比行相当、分享战绩/关闭按钮；header inert；计时仍已完成/不灰盘/无继续覆盖层', c.open === true && /完成！/.test(c.title) && /^\d{2}:\d{2}$/.test(c.time) && c.puzzleDiff === 'SE 1.0 · 入门' && c.userDiff === '1.0 · 入门' && c.chips.includes('唯一余数 1.0') && c.verdict === 'same' && /与标准解难度相当/.test(c.verdictTitle) && /相当/.test(c.compare) && /SE 1\.0/.test(c.compare) && /标准逻辑路径/.test(c.explain) && /实际用到的技巧/.test(c.explain) && c.hasShare === true && c.hasClose === true && c.inert === true && c.finished === 'true' && c.timerPaused === 'false' && c.overlay === false && c.timerState === '已完成', JSON.stringify(c))
+  // 分享：复制分享文案
+  await resetClip()
+  await p.click('[data-web-finish-share]'); await sleep(480)
+  const sh = await p.eval(`(() => ({ copied: window.__copied || [], note: (document.querySelector('[data-web-finish-share-note]') || {}).textContent || '', status: (document.querySelector('.status') || {}).textContent || '', open: !!document.querySelector('[data-web-finish-modal]') }))()`)
+  const shareTxt = sh.copied[0] || ''
+  check('点「分享战绩」（无 navigator.share → 复制文案）：剪贴板含 完成/用时 mm:ss/题目难度 SE 1.0/我的技巧难度 1.0/唯一余数/相当/站点 URL；卡片内提示「已复制分享文案 ✓」+ 状态提示；弹层保持打开', sh.copied.length === 1 && /完成！/.test(shareTxt) && /用时 \d{2}:\d{2}/.test(shareTxt) && /题目难度：SE 1\.0（入门）/.test(shareTxt) && /我的技巧难度：1\.0（入门）/.test(shareTxt) && /唯一余数/.test(shareTxt) && /与标准解难度相当/.test(shareTxt) && /https?:\/\//.test(shareTxt) && /已复制分享文案/.test(sh.note) && /已复制分享文案/.test(sh.status) && sh.open === true, JSON.stringify({ copied: shareTxt.slice(0, 180), note: sh.note, status: sh.status }))
+  // 关闭 → 重开（计时条「完成卡」）
+  await closeCard()
+  let closed = await readCard()
+  check('关闭完成卡：弹层消失、header 解除 inert、计时仍已完成；计时条保留「完成卡」入口（可重开）', closed.open === false && closed.inert === false && closed.finished === 'true' && closed.openBtn === true && closed.timerState === '已完成', JSON.stringify({ open: closed.open, inert: closed.inert, openBtn: closed.openBtn, state: closed.timerState }))
+  await p.click('[data-web-finish-open]'); await sleep(500)
+  const re = await readCard()
+  check('点计时条「完成卡」重新打开：同一完成卡（用时/难度/判定一致；不自动再次打开别的弹层）', re.open === true && re.time === c.time && re.puzzleDiff === c.puzzleDiff && re.userDiff === c.userDiff && re.verdict === 'same' && re.inert === true, JSON.stringify({ time: re.time, want: c.time, verdict: re.verdict }))
+  await p.click('[data-web-finish-x]'); await sleep(380)
+  // 撤销 → 完成卡入口消失、计时恢复
+  await p.quick('undo'); await sleep(650)
+  const afterUndo = await p.eval(`(() => ({ modal: !!document.querySelector('[data-web-finish-modal]'), openBtn: !!document.querySelector('[data-web-finish-open]'), finished: document.querySelector('[data-web-timer]').getAttribute('data-web-timer-finished'), state: (document.querySelector('[data-web-timer-state]') || {}).textContent }))()`)
+  check('撤销最后一格（回 80 格）：完成卡保持关闭、「完成卡」入口消失、完成态解除（finished=false、计时中）', afterUndo.modal === false && afterUndo.openBtn === false && afterUndo.finished === 'false' && afterUndo.state === '计时中', JSON.stringify(afterUndo))
+  // 重新填最后一格 → 完成卡自动弹；关闭后刷新 → 不自动弹，但可点「完成卡」重开
+  await p.cell('r1c1'); await pressKey('5', 'Digit5', 53); await sleep(900)
+  const again = await readCard()
+  check('重新填最后一格（再次完成）→ 再次自动弹完成卡', again.open === true && again.verdict === 'same', JSON.stringify({ open: again.open, verdict: again.verdict }))
+  await closeCard()
+  await p.reload(); await sleep(1000)
+  const reloaded = await readCard()
+  check('刷新已完成盘面：不自动弹完成卡（只有本局刚做完才弹），计时仍已完成；计时条「完成卡」可重开且内容一致', reloaded.open === false && reloaded.openBtn === true && reloaded.finished === 'true' && reloaded.timerState === '已完成', JSON.stringify({ open: reloaded.open, openBtn: reloaded.openBtn, finished: reloaded.finished }))
+  await p.click('[data-web-finish-open]'); await sleep(500)
+  const re2 = await readCard()
+  check('刷新后点「完成卡」重开：用时=冻结用时、题目难度 SE 1.0、我的技巧难度 1.0、判定相当；关闭正常', re2.open === true && re2.time === again.time && re2.puzzleDiff === 'SE 1.0 · 入门' && re2.userDiff === '1.0 · 入门' && re2.verdict === 'same', JSON.stringify({ open: re2.open, time: re2.time, again: again.time, verdict: re2.verdict }))
+  await closeCard()
+
+  // ---------- B) 71 给定自定义题：先手动猜 r5c7=7（非单数 → 假设/试填 8.5）+ 自动1 填完 → 更高阶（SE 1.3 < 8.5） ----------
+  const GRID71 = '53467891.\n672..5348\n198342567\n8.9761423\n426853...\n713924856\n961537284\n287419635\n34.286..9'
+  await p.importPuzzle(GRID71); await sleep(700); await sleep(300)
+  await p.tab('candidate'); await sleep(240); await p.opt('candidate:fillAll'); await sleep(620)
+  await p.tab('digit'); await sleep(240); await p.cell('r5c7'); await pressKey('7', 'Digit7', 55); await sleep(520)
+  await p.quick('auto1'); await sleep(1200)
+  await p.waitFor(`!!document.querySelector('[data-web-finish-modal]')`, 8000, 'finish card after auto1 completes')
+  const hard = await readCard()
+  check('71 给定题：先手动填 r5c7=7（候选 [1,7] 非单数 → 假设/试填 8.5）再自动1 填完 → 自动弹完成卡：标题含「硬核挑战成功」、题目难度 SE 1.3 · 入门、我的技巧难度 8.5 · 极限、技巧 chips「假设 / 试填 8.5」「自动1（唯一余数） 1.0」、判定 harder（你用了更高阶的技巧！/更简单的路）、对比「更高阶 +7.2」；用时 mm:ss；header inert；盘面 81', hard.open === true && /硬核挑战成功/.test(hard.title) && hard.puzzleDiff === 'SE 1.3 · 入门' && hard.userDiff === '8.5 · 极限' && hard.chips.some((x) => /假设 \/ 试填 8\.5/.test(x)) && hard.chips.some((x) => /自动1（唯一余数） 1\.0/.test(x)) && hard.verdict === 'harder' && /更高阶的技巧/.test(hard.verdictTitle) && /更简单的路/.test(hard.verdictText) && /假设 \/ 试填/.test(hard.verdictText) && /更高阶 \+7\.2/.test(hard.compare) && /^\d{2}:\d{2}$/.test(hard.time) && hard.inert === true, JSON.stringify(hard))
+  await resetClip()
+  await p.click('[data-web-finish-share]'); await sleep(480)
+  const sh2 = await p.eval(`(() => ({ copied: window.__copied || [], note: (document.querySelector('[data-web-finish-share-note]') || {}).textContent || '' }))()`)
+  const share2 = sh2.copied[0] || ''
+  check('更高阶卡分享文案：含 题目难度 SE 1.3 / 我的技巧难度 8.5 / 假设 / 试填 / 挑战成功 / 更简单的路 / URL；提示已复制', sh2.copied.length === 1 && /题目难度：SE 1\.3（入门）/.test(share2) && /我的技巧难度：8\.5（极限）/.test(share2) && /假设 \/ 试填/.test(share2) && /挑战成功/.test(share2) && /更简单的路/.test(share2) && /https?:\/\//.test(share2) && /已复制分享文案/.test(sh2.note), JSON.stringify({ copied: share2.slice(0, 200), note: sh2.note }))
+  // 手机视口：卡片不溢出、按钮可见可点、无横向滚动
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(700)
+  const mob = await readCard()
+  check('手机 390×844：完成卡在视口内（l≥0、r≤390、t≥0、b≤844）、无横向溢出、分享/关闭按钮可见；内容不丢（判定 harder、8.5、SE 1.3）', mob.open === true && mob.rect && mob.rect.l >= 0 && mob.rect.r <= mob.vw && mob.rect.t >= 0 && mob.rect.b <= mob.vh + 2 && mob.sw <= mob.vw + 1 && mob.verdict === 'harder' && mob.userDiff === '8.5 · 极限' && mob.puzzleDiff === 'SE 1.3 · 入门' && mob.hasShare === true && mob.hasClose === true, JSON.stringify({ rect: mob.rect, vw: mob.vw, vh: mob.vh, sw: mob.sw }))
+  await closeCard()
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(260)
 })
 
 loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；不足/不匹配如实未识别）+ WXYZ-Wings（Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 删 r3c9:5；含候选选法/撤销）', async (p, { check }) => {

@@ -1,0 +1,78 @@
+{
+ "before": {
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "live": "R34 final live d567b226 (R34 app, no finish card)",
+  "cardA": {
+   "cardOpen": false,
+   "title": "",
+   "time": "",
+   "puzzleDiff": "",
+   "userDiff": "",
+   "verdict": "",
+   "verdictText": "",
+   "chips": [],
+   "compare": "",
+   "shareBtn": false,
+   "finishOpenBtn": false,
+   "finished": "true",
+   "state": "已完成",
+   "values": 81
+  },
+  "cardB": {
+   "cardOpen": false,
+   "title": "",
+   "time": "",
+   "puzzleDiff": "",
+   "userDiff": "",
+   "verdict": "",
+   "verdictText": "",
+   "chips": [],
+   "compare": "",
+   "shareBtn": false,
+   "finishOpenBtn": false,
+   "finished": "true",
+   "state": "已完成",
+   "values": 81
+  }
+ },
+ "afterLocal": {
+  "base": "http://127.0.0.1:8810/",
+  "cardA": {
+   "cardOpen": true,
+   "title": "完成！",
+   "time": "00:06",
+   "puzzleDiff": "SE 1.0 · 入门",
+   "userDiff": "1.0 · 入门",
+   "verdict": "稳：与标准解难度相当！",
+   "verdictText": "你的技巧难度 1.0 ≈ 题目 SE 1.0，走的是标准难度的解法。",
+   "chips": [
+    "唯一余数 1.0"
+   ],
+   "compare": "题目 SE 1.0 ↔ 你的技巧 1.0（相当）",
+   "shareBtn": true,
+   "finishOpenBtn": true,
+   "finished": "true",
+   "state": "已完成",
+   "values": 81
+  },
+  "cardB": {
+   "cardOpen": true,
+   "title": "完成！ 硬核挑战成功",
+   "time": "00:16",
+   "puzzleDiff": "SE 1.3 · 入门",
+   "userDiff": "8.5 · 极限",
+   "verdict": "挑战成功：你用了更高阶的技巧！",
+   "verdictText": "你用了 假设 / 试填（8.5），比这道题的标准解（SE 1.3）更高阶——这题其实有更简单的路，你却硬核推完了！",
+   "chips": [
+    "假设 / 试填 8.5",
+    "自动1（唯一余数） 1.0"
+   ],
+   "compare": "题目 SE 1.3 ↔ 你的技巧 8.5（更高阶 +7.2）",
+   "shareBtn": true,
+   "finishOpenBtn": true,
+   "finished": "true",
+   "state": "已完成",
+   "values": 81
+  }
+ }
+}
