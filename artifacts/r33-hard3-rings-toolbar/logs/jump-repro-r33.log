@@ -1,0 +1,18 @@
+A selected ["r3c1","r3c2","r7c1","r7c2"]
+A before hit card {"status":null,"matched":null,"elim":null,"cardH":478,"cardTop":104,"hist":["导入记录（导出状态 · 当前盘面）"]}
+A after hit card {"status":"hit","matched":"X翼（二阶鱼）","elim":"r1c1:9 r1c2:9","cardH":646,"cardTop":104,"hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]}
+A jump: pre cardH 580 -> at ts 14370 cardH 646 cardTop 104 -> 104
+A first fb-empty sample ts 14370 hitAt.p 11366 delta 3004
+  samp {"ts":14347,"fb":"命中：X翼（二阶鱼），删 r1c1:9、r1c2:9；已记入时间轴，","fish":[904,260],"wings":[1121,208],"unique":[1121,260],"als":[904,312],"cardH":580,"cardTop":104}
+  samp {"ts":14363,"fb":"命中：X翼（二阶鱼），删 r1c1:9、r1c2:9；已记入时间轴，","fish":[904,260],"wings":[1121,208],"unique":[1121,260],"als":[904,312],"cardH":580,"cardTop":104}
+  samp {"ts":14370,"fb":"","fish":[904,260],"wings":[1121,208],"unique":[1121,260],"als":[904,312],"cardH":646,"cardTop":104}
+  samp {"ts":14379,"fb":"","fish":[904,260],"wings":[1121,208],"unique":[1121,260],"als":[904,312],"cardH":646,"cardTop":104}
+  samp {"ts":14398,"fb":"","fish":[904,260],"wings":[1121,208],"unique":[1121,260],"als":[904,312],"cardH":646,"cardTop":104}
+B off  -70 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -55 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -45 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -35 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -28 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -22 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+B off  -16 aim 翼@ 1173,231 clicked ["r3c1","r3c2","r7c1","r7c2","family:wings"] card {"status":"miss","matched":"","elim":"","hist":["逻辑工具：鱼（X翼） → 删 r1c1:9、r1c2:9"]} => OK-翼miss（正常）
+EXIT=124

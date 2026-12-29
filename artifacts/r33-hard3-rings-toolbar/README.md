@@ -67,14 +67,24 @@
 ## 3. 验证（本批实际跑的命令与结果）
 - `cd web && npm test`：**EXIT 0**（含 logic-tools 续三十三块、logic-selection matrix 79/79、puzzles-extra 20 题、se-rating 50 题、classic 等）；日志 `logs/r33-web-npmtest.log`。
 - `cd dsh/plugins/sudoku-board && npm test`：**EXIT 0**（build/host/backtrack/classic/lint/等）；日志 `logs/r33-plugin-test.log`；`client.js` 已重建 606260 bytes。
-- E2E：最终构建（含 BUG-2 client 修复）`--only testdev` 37/37、`--only update,picker,update` 等 target 全过（`logs/r33-e2e-targeted.log`、`logs/r33-e2e-testdev.log`）；全量 `node web/scripts/tool-loop-check.mjs`：38/38 loops · 692 checks · 0 failed（最终日志 `logs/r33-e2e-full.log` 随 docs-live 提交；picker 17 含 Nx75 载入 25 给定+硬核筛 30 张；alswxyz 14 含 5 链）。
+- E2E：最终构建（含 BUG-2 client 修复）`--only testdev` 37/37、`--only update,picker,update` 等 target 全过（`logs/r33-e2e-targeted.log`、`logs/r33-e2e-testdev.log`）；全量 `node web/scripts/tool-loop-check.mjs`：**38/38 loops · 692 checks · 0 failed**（`EXIT=0`；`logs/r33-e2e-full.log`；picker 17 含 Nx75 载入 25 给定+硬核筛 30 张；alswxyz 14 含 5 链；`update` 21、`testdev` 37、`v1tools` 32、`hlsw` 106、`hlclick` 57…）。
 - 探针：`probes/`（Before=线上续三十二 `584ff9bef9df`；After=本地 R33；live-after=最终线上）。
 - 线上验证：见 §4（live-after 截图/`logs/live-probe.log`）。
 - **限制**：Before/After 拾取了用户两条 Nx58 导出（`ba23e814` 17:17 完整导出；`c5d1c3a9` 17:26 状态 JSON）；后者为 17:26 时刻状态，非完整时间轴；用户 `ba23e814` 导出被飞书 20035 字截断（`timeline` 只到 i=41），`history`（61 节点）完整；盘面合法性以当前盘 + 真解核对（34 值全等于真解、givens 未动、无 stale 候选；历史中的删数/填数逐条核对未删真解数字）。
 - 产品测试覆盖面：真实 Chrome + 真实鼠标（CDP Input）逻辑做题 Nx25–Nx34 / Nx36–Nx65 全 40 题（干净轮）；每个工具命中/删数/填数均与本地检测器 & 真解核对；另含空选区、错数字、错工具、多选/已填格/给定格、撤销/重做/回看/刷新、自动1 并入、双值/双色/ALS/带鳍鱼/翼/链/异数环专项与 1512 组 fuzz。
 
 ## 4. 线上信息（发布后回填）
-- 行为上线版本：`<TBD live version>`（合并 `<TBD merge sha>` → deploy `<TBD run>` success）；最终 live（含文档回填）：`<TBD docs commit>`；live 探针结果：`<TBD>`；Before/After 对比：`<TBD>`。
+
+- PR [#61](https://github.com/penglingwei/sudoku-board-dsh/pull/61) 合并：merge commit **`26a8e55f37ea50f001f2b0f5fbcebd2b2068140e`**（18:01 CST）→ deploy run [`52496660581`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52496660581) **success** → 线上 `version.json` **`26a8e55f37ea`**（18:13 CST 起）。本次 docs-live 提交后线上版本号更新为该文档提交，运行行为与 `26a8e55f37ea50f001f2b0f5fbcebd2b2068140e` 相同。
+- Live 复测：`PROBE_BASE=https://penglingwei.github.io/sudoku-board-dsh/ PROBE_TAG=live node probe-r33.mjs` 与 `node probe-r33c.mjs`（`live-after/`、`logs/live-probe.log`、`probes/r33*-probe-live.json`；**5/5 与本地 After 一致**）：
+  - ① grouped 长链：选 `r4c2:9 + {r7c3,r8c3,r9c3}:9` → 数链命中 X链 5 链删 `r5c3:9`（Before 只删 r9c2:9）；
+  - ② Nx58 5/7 强链环：`ba23e814` 盘（3 条链 + 选区 r2c6,r9c4）数链命中 强链环 删 `r1c8:2、r4c8:8`（Before 未命中）；
+  - ③ Nx58 r6c3 异数环：选 `r6c3:5+r6c3:1` 数链命中 异数环 删 `r4c6:7、r5c1:8、r6c3:2、r6c3:9`（Before 只报 X环无可排除）；
+  - ④ 选关：50 题 / 硬核 30 张 / Nx66–Nx75 / SE 5.4–9.9；
+  - 与本地 After 逐项一致（Before 线上续三十二 `584ff9bef9df` 对照见 `r33-before-after-1.png`）。
+- 线上 `changelog.html` 复核：`#c33`/续三十三/grouped/Nx66–Nx75/强链环/异数环/产品测试 均在；`待回填`/`__R33` 占位符 0。
+- CI（deploy run `52496660581`）：web/plugin `npm test` 通过；`check:tools` 全量 **38 loops / 692 checks**，0 failed；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11bc / changelog #r33 线上信息回填（docs-live 提交）；`live-after/`、`logs/r33-e2e-full.log`、`logs/live-probe.log` 入库。
 
 ## 5. 延伸：7 分以上题目 & 热门数独网站（回复用户用）
 - 7+ 题目（按我们的 SE 参考分）：强制链 8.5（如 Nx73/Nx74：逻辑推进 12–13 步后卡死，需要「假设某候选成立 → 推矛盾」一次）或回溯 9.6–11.9（如 Nx75：1 次强制链还不够，需要 2 个分支回溯）。它们通常不是「某一个漂亮技巧」，而是「逻辑工具用尽后的分岔搜索」。
