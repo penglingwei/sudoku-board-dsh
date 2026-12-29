@@ -1220,6 +1220,250 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // ---- 续三十（2026-12-29 13:38 user「ALS 工具能重构一下…按照用户选的候选数或者候选格子来推断
+    // A B C 分别是什么，不要再手动改了」）: infer A/B/C automatically from the selection.
+    // The user selects the cells (or candidates) of the ALS XY-Wing — all A/B/C group cells, optionally
+    // plus target cells/candidates. We enumerate ALS groups (N cells, N+1 digits) inside the selected
+    // cells, try partitions into disjoint A/B/C, derive X/Y/Z/targets via buildAlsXyWing and pick the
+    // pattern that covers the selection best (more eliminations first). No manual group picking.
+    const ALS_INFER_MAX_GROUP = 6
+    function alsInferCombinations(arr, k, start, cur, out) {
+      if (cur.length === k) { out.push(cur.slice()); return }
+      for (let i = start; i < arr.length; i += 1) {
+        cur.push(arr[i])
+        alsInferCombinations(arr, k, i + 1, cur, out)
+        cur.pop()
+      }
+    }
+    function alsInferGroups(editor, pool, maxSize) {
+      // ALS groups used by inferAlsXyWing: any cells must all lie inside one unit (row/col/box)
+      // — the common ALS XY-Wing shapes (A row, B column, C row, …; the classic fixtures) — plus
+      // small (≤3 cells) arbitrary ALS groups inside the selection for irregular cases. This keeps
+      // inference fast (a few ms) while covering the patterns users actually select.
+      const values = (editor && editor.values) || {}
+      const candidates = (editor && editor.candidates) || {}
+      const cells = pool.filter((c) => values[c] === undefined && Array.isArray(candidates[c]) && candidates[c].length > 0)
+      const limit = Math.max(1, Math.min(maxSize || ALS_INFER_MAX_GROUP, 6))
+      const seen = new Set()
+      const out = []
+      const addGroup = (combo) => {
+        let mask = 0
+        for (const cell of combo) {
+          for (const d of candidates[cell]) {
+            if (!Number.isInteger(d) || d < 1 || d > 9) return
+            mask |= 1 << (d - 1)
+          }
+        }
+        let bits = 0
+        for (let d = 1; d <= 9; d += 1) if (mask & (1 << (d - 1))) bits += 1
+        if (bits !== combo.length + 1) return
+        const key = combo.slice().sort(cellIndexOf).join(',')
+        if (seen.has(key)) return
+        seen.add(key)
+        const digits = []
+        for (let d = 1; d <= 9; d += 1) if (mask & (1 << (d - 1))) digits.push(d)
+        out.push({ cells: key.split(','), digits, occ: null })
+      }
+      const units = new Map()
+      for (const cell of cells) {
+        const m = /^r([1-9])c([1-9])$/.exec(cell)
+        if (!m) continue
+        const r = Number(m[1]), c = Number(m[2])
+        const keys = ['r' + r, 'c' + c, 'b' + Math.floor((r - 1) / 3) + Math.floor((c - 1) / 3)]
+        for (const k of keys) {
+          if (!units.has(k)) units.set(k, [])
+          units.get(k).push(cell)
+        }
+      }
+      for (const unitCells of units.values()) {
+        unitCells.sort(cellIndexOf)
+        const maxK = Math.min(limit, unitCells.length)
+        for (let k = 1; k <= maxK; k += 1) {
+          const combos = []
+          alsInferCombinations(unitCells, k, 0, [], combos)
+          for (const combo of combos) addGroup(combo)
+        }
+      }
+      // small irregular groups (any cells, ≤3) inside the selection
+      const smallLimit = Math.min(3, cells.length)
+      for (let k = 1; k <= smallLimit; k += 1) {
+        const combos = []
+        alsInferCombinations(cells, k, 0, [], combos)
+        for (const combo of combos) addGroup(combo)
+      }
+      out.sort((a, b) => a.cells.length - b.cells.length || cellIndexOf(a.cells[0]) - cellIndexOf(b.cells[0]) || a.cells.join(',').localeCompare(b.cells.join(',')))
+      return out
+    }
+    function alsInferOcc(group, candidates) {
+      if (!group.occ) {
+        const occ = {}
+        for (const cell of group.cells) for (const d of (candidates[cell] || [])) {
+          if (!occ[d]) occ[d] = []
+          occ[d].push(cell)
+        }
+        group.occ = occ
+      }
+      return group.occ
+    }
+    function alsInferRestricted(g1, g2, candidates) {
+      const o1 = alsInferOcc(g1, candidates)
+      const o2 = alsInferOcc(g2, candidates)
+      const out = []
+      for (const d of g1.digits) {
+        if (g2.digits.indexOf(d) < 0) continue
+        const a = o1[d] || []
+        const b = o2[d] || []
+        if (a.length && b.length && a.every((ca) => b.every((cb) => alsBuildPeerCells(ca, cb)))) out.push(d)
+      }
+      return out
+    }
+    function alsInferDisjoint(g1, g2) {
+      for (const c of g1.cells) if (g2.cells.indexOf(c) >= 0) return false
+      return true
+    }
+
+    /**
+     * Infer an ALS XY-Wing (A/B/C groups + X/Y + Z + targets) from the user's selected cells
+     * and/or selected candidates. The selected cells must contain all A/B/C group cells;
+     * target cells (and target Z candidates) may be included in the selection too.
+     *
+     * @param {object} editor current editor state (values / candidates)
+     * @param {{selection?: string[], selectedCandidates?: string[]}} opts
+     * @returns {{ok: boolean, message?: string, notation?: object, eliminations?: number, combos?: number, source?: string}}
+     */
+    function inferAlsXyWing(editor, opts) {
+      const o = opts || {}
+      const values = (editor && editor.values) || {}
+      const candidates = (editor && editor.candidates) || {}
+      const normCell = (c) => { const s = String(c == null ? '' : c); return /^r[1-9]c[1-9]$/.test(s) ? s : null }
+      const okCell = (c) => { const s = normCell(c); return s && values[s] === undefined ? s : null }
+      const selection = []
+      for (const raw of (Array.isArray(o.selection) ? o.selection : [])) {
+        const c = okCell(raw)
+        if (c && selection.indexOf(c) < 0) selection.push(c)
+      }
+      selection.sort(cellIndexOf)
+      const selectedCandidates = []
+      const keyCells = []
+      for (const raw of (Array.isArray(o.selectedCandidates) ? o.selectedCandidates : [])) {
+        const key = String(raw == null ? '' : raw)
+        if (!/^r[1-9]c[1-9]:[1-9]$/.test(key)) continue
+        const cell = key.split(':')[0]
+        if (values[cell] !== undefined) continue
+        if (selectedCandidates.indexOf(key) >= 0) continue
+        selectedCandidates.push(key)
+        if (keyCells.indexOf(cell) < 0) keyCells.push(cell)
+      }
+      selectedCandidates.sort()
+      keyCells.sort(cellIndexOf)
+      const pool = []
+      for (const c of [...selection, ...keyCells]) if (pool.indexOf(c) < 0) pool.push(c)
+      pool.sort(cellIndexOf)
+      if (pool.length === 0) {
+        return { ok: false, message: '先选候选数或格（ALS-XY-Wing 的 A/B/C 组格或其中候选；带目标格/候选也可），再点 ALS 自动推断 A/B/C' }
+      }
+      if (pool.length < 3) {
+        return { ok: false, message: '所选格/候选不足以组成 A/B/C 三组 ALS（每组需要 N 格恰好 N+1 个候选）；请把 ALS-XY-Wing 的 A/B/C 组格（或其中候选）一起选上' }
+      }
+      const groups = alsInferGroups(editor, pool, Math.min(ALS_INFER_MAX_GROUP, pool.length))
+      if (groups.length < 3) {
+        return { ok: false, message: '所选 ' + String(pool.length) + ' 格中没有足够的 ALS 组（每组 N 格恰好 N+1 个候选）；请把 ALS-XY-Wing 的 A/B/C 组格（或其中候选）都选上' }
+      }
+      const rcCache = new Map()
+      const rcOf = (i, j) => {
+        const key = i < j ? i + ':' + j : j + ':' + i
+        if (!rcCache.has(key)) rcCache.set(key, alsInferRestricted(groups[i], groups[j], candidates))
+        return rcCache.get(key)
+      }
+      const selSet = new Set([...selection, ...keyCells])
+      const allCells = []
+      for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) allCells.push('r' + String(r) + 'c' + String(c))
+      const best = { score: null, res: null }
+      let combos = 0
+      for (let ci = 0; ci < groups.length; ci += 1) {
+        const C = groups[ci]
+        // A–C / B–C restricted common digit caches for this hub C.
+        const aIdx = []
+        for (let ai = 0; ai < groups.length; ai += 1) {
+          if (ai === ci) continue
+          if (!alsInferDisjoint(groups[ai], C)) continue
+          if (rcOf(ai, ci).length) aIdx.push(ai)
+        }
+        if (aIdx.length < 2) continue
+        for (let p1 = 0; p1 < aIdx.length; p1 += 1) {
+          const ai = aIdx[p1]
+          for (let p2 = p1 + 1; p2 < aIdx.length; p2 += 1) {
+            const bi = aIdx[p2]
+            const A = groups[ai]
+            const B = groups[bi]
+            if (!alsInferDisjoint(A, B)) continue
+            const rcA = rcOf(ai, ci)
+            const rcB = rcOf(bi, ci)
+            // X (A–C) and Y (B–C) must be different digits.
+            let pairOk = false
+            for (const x of rcA) for (const y of rcB) if (x !== y) { pairOk = true; break }
+            if (!pairOk) continue
+            const ab = new Set([...A.cells, ...B.cells])
+            // Quick target pre-check: some A∩B digit must have a target cell anywhere on the board
+            // (the target cell does not have to be part of the selection).
+            let hasTarget = false
+            for (const d of A.digits) {
+              if (B.digits.indexOf(d) < 0) continue
+              const occA = alsInferOcc(A, candidates)[d] || []
+              const occB = alsInferOcc(B, candidates)[d] || []
+              if (!occA.length || !occB.length) continue
+              for (const c of allCells) {
+                if (ab.has(c) || values[c] !== undefined) continue
+                if (!(candidates[c] || []).includes(d)) continue
+                if (occA.every((x) => alsBuildPeerCells(c, x)) && occB.every((x) => alsBuildPeerCells(c, x))) { hasTarget = true; break }
+              }
+              if (hasTarget) break
+            }
+            if (!hasTarget) continue
+            const res = buildAlsXyWing(editor, { groups: { A: A.cells, B: B.cells, C: C.cells } })
+            if (!res || !res.ok) continue
+            const notation = res.notation
+            const patternCells = new Set([...notation.groups.A.cells, ...notation.groups.B.cells, ...notation.groups.C.cells])
+            const targetMap = new Map(notation.targets.map((t) => [t.cell, t.digits]))
+            let covered = true
+            for (const c of selection) {
+              if (!patternCells.has(c) && !targetMap.has(c)) { covered = false; break }
+            }
+            if (covered) {
+              for (const key of selectedCandidates) {
+                const parts = key.split(':')
+                const cell = parts[0]
+                const d = Number(parts[1])
+                if (patternCells.has(cell)) continue
+                if (targetMap.has(cell) && targetMap.get(cell).indexOf(d) >= 0) continue
+                covered = false
+                break
+              }
+            }
+            if (!covered) continue
+            combos += 1
+            const eliminations = notation.targets.reduce((sum, t) => sum + t.digits.length, 0)
+            const selGroup = pool.filter((c) => patternCells.has(c)).length
+            const selTarget = pool.filter((c) => !patternCells.has(c)).length
+            const score = [eliminations, selGroup, -selTarget, -patternCells.size, notation.rc[0].digit, notation.rc[1].digit]
+            let better = !best.score
+            if (!better) {
+              for (let k = 0; k < score.length; k += 1) {
+                if (score[k] !== best.score[k]) { better = score[k] > best.score[k]; break }
+              }
+            }
+            if (better) best.score = score
+            if (better) best.res = { ok: true, notation, eliminations, combos: 0, source: 'selection', groups: notation.groups, selectedInGroups: selGroup, selectedTargetCells: selTarget }
+          }
+        }
+      }
+      if (!best.res) {
+        return { ok: false, message: '未识别到 ALS-XY-Wing：所选的 ' + String(pool.length) + ' 格不能分成 A/B/C 三组互不重叠的 ALS（每组 N 格 N+1 候选），并推出不同的受限公共数 X/Y、Z 与可删目标格；可检查选区（把 A/B/C 组格或其中候选都选上，可带目标格/候选），或手动分组' }
+      }
+      best.res.combos = combos
+      return best.res
+    }
+
     /** Numeric keys while the ALS builder is open: 1/2/3 group, 4 生成, 5 清空, 6 取消. */
     function alsBuildCommand(key) {
       const k = String(key == null ? '' : key)
@@ -5701,18 +5945,25 @@ window.__ModuleLoader__.load({
           const bInfo = {}
           for (const gid of ALS_GROUP_IDS) bInfo[gid] = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
           const allEmpty = ALS_GROUP_IDS.every((gid) => bInfo[gid].count === 0)
-          const generateDisabled = ALS_GROUP_IDS.some((gid) => bInfo[gid].count === 0)
+          // 续三十：有选区时也可直接点「生成/推断」——不手动分组，按选中的格/候选自动推断 A/B/C；
+          // 三组都手动选好时照旧按组生成。无选区且未分组时保持禁用。
+          const hasSel = Boolean(props.alsHasSelection)
+          const manualReady = ALS_GROUP_IDS.every((gid) => bInfo[gid].count > 0)
+          const generateDisabled = !manualReady && !hasSel
+          const genLabel = hasSel && !manualReady ? '推断' : '生成'
           options = [
             ...ALS_GROUP_IDS.map((gid, gi) => option(gid + ' 组', 'als:group:' + gid, alsBuildActive === gid, false, () => onAlsBuildGroup(gid),
               '把接下来点击的盘面空格加入/移出 ' + gid + ' 组（数字键 ' + String(gi + 1) + '）；A/B/C 三组互不重叠；当前 ' + gid + ' 组 ' + String(bInfo[gid].count) + ' 格 / ' + String(bInfo[gid].candidateCount) + ' 候选' + (bInfo[gid].count ? (bInfo[gid].valid ? ' ✓ ALS' : '（还不是 ALS：需要 N+1=' + String(bInfo[gid].count + 1) + ' 个候选）') : ''))),
-            option('生成', 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
-              ? '自动补全并画出（数字键 4）：先把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
-              : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option(genLabel, 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
+              ? '自动补全并画出（数字键 4）：先选盘面候选/格（按选区自动推断 A/B/C），或手动把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
+              : hasSel && !manualReady
+                ? '按当前选区自动推断并画出 ALS XY-Wing（数字键 4）：把所选格/候选分成 A/B/C 三组 ALS，自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'
+                : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
             option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
             option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
           ]
           note = allEmpty
-            ? 'ALS 构建：点「A/B/C 组」(数字键 1/2/3) 选当前组，再点盘面空格加入/移出该组；三组选好后点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
+            ? 'ALS 构建：选好盘面候选/格后点「推断」(4) 自动推断 A/B/C；或点「A/B/C 组」(1/2/3) 手动选组、再点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
             : 'ALS 构建：当前 ' + alsBuildActive + ' 组 · ' + ALS_GROUP_IDS.map((gid) => gid + ' ' + String(bInfo[gid].count) + ' 格/' + String(bInfo[gid].candidateCount) + ' 候' + (bInfo[gid].count ? (bInfo[gid].valid ? '✓' : '✗') : '')).join(' ') + '；点盘面空格加入/移出当前组；「生成」(4) 自动补全 X/Y/Z/目标；「清空」(5)「取消」(6)'
         } else {
         // ALS 标记工具: hide/show the whole notation, or toggle A/B/C groups and X/Y/Z/target
@@ -6507,7 +6758,7 @@ window.__ModuleLoader__.load({
           candidateDeleteOnly: opts.candidateDeleteOnly, onCandidateDeleteOnlyToggle: opts.onCandidateDeleteOnlyToggle,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
           alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls,
-          alsBuild: opts.alsBuild, onAlsBuildGroup: opts.onAlsBuildGroup, onAlsBuildGenerate: opts.onAlsBuildGenerate, onAlsBuildClear: opts.onAlsBuildClear, onAlsBuildCancel: opts.onAlsBuildCancel,
+          alsBuild: opts.alsBuild, alsHasSelection: Boolean(opts.alsHasSelection), onAlsBuildGroup: opts.onAlsBuildGroup, onAlsBuildGenerate: opts.onAlsBuildGenerate, onAlsBuildClear: opts.onAlsBuildClear, onAlsBuildCancel: opts.onAlsBuildCancel,
           onMultiToggle: opts.onMultiToggle,
           undoDisabled: opts.undoDisabled, onUndo: opts.onUndo,
           onFillAllCandidates: opts.onFillAllCandidates,
@@ -7022,6 +7273,22 @@ window.__ModuleLoader__.load({
       const handleAlsShowAll = () => setAlsLayers(alsAllLayers())
       const emptyAlsBuild = () => ({ active: 'A', groups: { A: [], B: [], C: [] } })
       const currentAlsBuild = () => alsBuild || emptyAlsBuild()
+      // 续三十（2026-12-29 13:38 user「ALS 工具…按照用户选的候选数或者候选格子来推断 A B C 分别是什么，
+      // 不要再手动改了」）：命中后统一落 notation + 时间轴节点；手动分组与按选区推断共用。
+      const applyAlsResult = (current, res, source) => {
+        if (!current || !res || !res.ok || !res.notation) return false
+        const notation = res.notation
+        const next = Object.assign({}, current, { als: [notation] })
+        const x = notation.rc[0].digit
+        const y = notation.rc[1].digit
+        setLinkFrom(null)
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        const inferred = source === 'infer'
+        commitHistory(next, (inferred ? 'ALS：按选区推断 ALS-XY-Wing' : '构建 ALS XY-Wing') + '：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
+        showFeedback((inferred ? '已按选区推断 ALS XY-Wing' : '已生成 ALS XY-Wing') + '：A ' + String(notation.groups.A.cells.length) + ' 格 / B ' + String(notation.groups.B.cells.length) + ' 格 / C ' + String(notation.groups.C.cells.length) + ' 格；X=' + String(x) + '（A–C）、Y=' + String(y) + '（B–C）、Z=' + notation.z.join(',') + ' → 删 ' + alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit)).join('、') + '（标注层，不改候选/填数/stateId；可撤销）', true, Boolean(pin))
+        return true
+      }
       const handleAlsBuildGroup = (group) => {
         if (ALS_GROUP_IDS.indexOf(group) < 0) return
         const cur = currentAlsBuild()
@@ -7066,21 +7333,29 @@ window.__ModuleLoader__.load({
         const current = editorRef.current
         if (!current) return
         const cur = currentAlsBuild()
-        const res = buildAlsXyWing(current, cur.groups)
-        if (!res || !res.ok) {
-          showFeedback('ALS 构建失败：' + ((res && res.message) || '无法推导 X/Y/Z/目标'), false, Boolean(pin))
+        const manual = ALS_GROUP_IDS.every((gid) => (cur.groups[gid] || []).length > 0)
+        const selCells = selectedCellsRef.current.slice()
+        const selKeys = toolSelRef.current.slice()
+        if (manual) {
+          const res = buildAlsXyWing(current, cur.groups)
+          if (!res || !res.ok) {
+            showFeedback('ALS 构建失败：' + ((res && res.message) || '无法推导 X/Y/Z/目标'), false, Boolean(pin))
+            return
+          }
+          applyAlsResult(current, res, 'manual')
           return
         }
-        const notation = res.notation
-        const next = Object.assign({}, current, { als: [notation] })
-        const x = notation.rc[0].digit
-        const y = notation.rc[1].digit
-        const elims = alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit))
-        setLinkFrom(null)
-        setAlsLayers(alsAllLayers())
-        setAlsBuild(null)
-        commitHistory(next, '构建 ALS XY-Wing：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
-        showFeedback('已生成 ALS XY-Wing：A ' + String(notation.groups.A.cells.length) + ' 格 / B ' + String(notation.groups.B.cells.length) + ' 格 / C ' + String(notation.groups.C.cells.length) + ' 格；X=' + String(x) + '（A–C）、Y=' + String(y) + '（B–C）、Z=' + notation.z.join(',') + ' → 删 ' + elims.join('、') + (res.combos > 1 ? '；共 ' + String(res.combos) + ' 个合法 X/Y 组合，已自动选 Z 删数最多的 1 个' : '') + '；仅加注解，候选/填数未动，可用共享「撤销」回退', true, Boolean(pin))
+        if (selCells.length || selKeys.length) {
+          // 没手动分组 → 按选区（选中的格 + 选中的候选所在的格）自动推断 A/B/C。
+          const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
+          if (!res || !res.ok) {
+            showFeedback('ALS 自动推断失败：' + ((res && res.message) || '未识别到 ALS-XY-Wing') + '；可调整选区再点「生成」，或手动选 A/B/C 三组', false, Boolean(pin))
+            return
+          }
+          applyAlsResult(current, res, 'infer')
+          return
+        }
+        showFeedback('ALS 构建失败：请先选候选/格（按选区自动推断 A/B/C），或手动选 A/B/C 三组后点「生成」', false, Boolean(pin))
       }
       // ALS 清除: removes ONLY the `als` annotation layer (A/B/C, X/Y, Z, target/ghosts);
       // candColors/links/twoNets/fills/values/candidates stay. On classic the tab remains
@@ -8143,6 +8418,25 @@ window.__ModuleLoader__.load({
         setLinkGrouped(false)
         setGroupDraft(null)
         if (next === 'als' && isClassic && alsNotationCount === 0) {
+          // 续三十：有显式选区（选中的格/候选）→ 直接按选区自动推断 A/B/C 并落标注（像逻辑工具一样
+          // 一步命中）；未识别 → 保留选区进构建器，可调整选区再点「生成」或手动分组。无选区 → 旧构建器。
+          const current = editorRef.current
+          const selCells = selectedCellsRef.current.slice()
+          const selKeys = toolSelRef.current.slice()
+          if (current && (selCells.length || selKeys.length)) {
+            const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
+            if (res && res.ok) {
+              applyAlsResult(current, res, 'infer')
+              setFocused(true)
+              focusRoot()
+              return
+            }
+            setAlsBuild((prev) => prev || emptyAlsBuild())
+            setFocused(true)
+            focusRoot()
+            showFeedback('ALS 未识别到 ALS-XY-Wing：' + ((res && res.message) || '选区不匹配') + '；可调整选区再点「生成」(4) 自动推断，或手动选 A/B/C 三组', false, Boolean(pin))
+            return
+          }
           clearSelection()
           setAlsBuild((prev) => prev || emptyAlsBuild())
           setFocused(true)
@@ -8660,7 +8954,7 @@ window.__ModuleLoader__.load({
         // 续二十七: simplified recognition label (same as the mini chip: first name +N, compact aliases)
         // is used in the timeline node labels too (user: 「识别的简化信息也在历史记录里」).
         const logicShort = (names) => {
-          const MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
+          const MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'WXYZ-Wing': 'WXYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
           const ns = (Array.isArray(names) ? names : []).map((n) => MAP[String(n)] || String(n)).filter(Boolean)
           if (!ns.length) return ''
           return ns[0] + (ns.length > 1 ? '+' + String(ns.length - 1) : '')
@@ -9334,7 +9628,7 @@ window.__ModuleLoader__.load({
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount,
         biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
-        alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
+        alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar, alsHasSelection: Boolean(selectedCells.length || toolSel.length),
         logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
         toolFamilies: logicTools && Array.isArray(logicTools.families) ? logicTools.families : [],
         toolResult: logicToolsActive ? toolResult : null,
@@ -9442,7 +9736,7 @@ window.__ModuleLoader__.load({
             candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
             alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
-            alsBuild: alsBuildToolbar,
+            alsBuild: alsBuildToolbar, alsHasSelection: Boolean(selectedCells.length || toolSel.length),
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
             candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,
@@ -9850,7 +10144,7 @@ window.__ModuleLoader__.load({
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,
         TOOL_KEY_MAP, toolNumericCommand, autoSinglePlan, autoSingleMessage,
-        alsBuildGroupInfo, buildAlsXyWing, alsBuildCommand, contradictionCellsForModel,
+        alsBuildGroupInfo, buildAlsXyWing, inferAlsXyWing, alsBuildCommand, contradictionCellsForModel,
         autoCandidatesEditor,
         autoSingleSummary, autoSingleMergedLabel,
         themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,

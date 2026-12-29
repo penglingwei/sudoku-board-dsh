@@ -16,7 +16,7 @@
         normalizeEditorAls, cloneAls, compactCells, alsOccurrenceCells, alsEliminationPairs, alsRoleColor, ALS_GROUP_IDS, ALS_LAYER_KEYS, alsAllLayers, normalizeAlsLayers, alsAnyLayerVisible, alsMarksVisible, renderAlsLegend,
         normalizeAssumptions, normalizeAssumptionBase, activeAssumptionTrial, assumptionContradiction, assumptionReplay, applyAssumptionAction, assumptionViewFor, assumptionNote, assumptionUnits,
         TOOL_KEY_MAP, toolNumericCommand, autoSinglePlan, autoSingleMessage,
-        alsBuildGroupInfo, buildAlsXyWing, alsBuildCommand, contradictionCellsForModel,
+        alsBuildGroupInfo, buildAlsXyWing, inferAlsXyWing, alsBuildCommand, contradictionCellsForModel,
         autoCandidatesEditor,
         autoSingleSummary, autoSingleMergedLabel,
         themeStoreInfo, ensureGlobalStyles, subscribeDarkTheme, registerDraftFlush, flushAllDrafts,

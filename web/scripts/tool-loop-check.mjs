@@ -2259,7 +2259,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     const afterReload = await p.eval(`(() => { const q = (s) => document.querySelector(s); const d = q('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; const nm = q('[data-web-update-notes-modal]'); const mr = nm ? nm.getBoundingClientRect() : null; return { search: location.search, updateToast: !!q('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!q('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!q('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0, notes: !!nm, notesTitle: q('[data-web-update-notes-title]') ? q('[data-web-update-notes-title]').textContent : '', notesDone: [...document.querySelectorAll('[data-web-update-notes-list="done"] li')].map((e) => e.textContent), notesPending: [...document.querySelectorAll('[data-web-update-notes-list="pending"] li')].map((e) => e.textContent), notesOpenBtn: !!q('[data-web-update-notes-open]'), notesClose: !!q('[data-web-update-notes-close]'), notesRect: mr ? { l: Math.round(mr.left), r: Math.round(mr.right), t: Math.round(mr.top), b: Math.round(mr.bottom) } : null, vw: innerWidth, vh: innerHeight, lock: q('.app-header') ? q('.app-header').hasAttribute('inert') : false } })()`)
     check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, updateToast: afterReload.updateToast, splash: afterReload.splash, flag: afterReload.flag }))
     check('重载完成 → 弹「已更新到最新版本」确认条（已更新 + 已更新到最新版本 + 新版本已生效/进度已保留；带当前版本号）', afterReload.done === true && /已更新/.test(afterReload.doneText) && /已更新到最新版本/.test(afterReload.doneText) && /新版本已生效/.test(afterReload.doneText) && /做题进度已自动保留/.test(afterReload.doneText) && afterReload.doneVersion === local, JSON.stringify({ done: afterReload.done, text: afterReload.doneText, v: afterReload.doneVersion, local }))
-    check('续二十九：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批选关停当前卡 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /选关|当前卡|滚动/.test(t)) && afterReload.notesDone.some((t) => /手机|筛选|测试/.test(t)) && afterReload.notesPending.some((t) => /还没|AIC|唯一矩形|手工|真机/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
+    check('续三十：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批 WXYZ 翼/ALS 自动推断 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /WXYZ|ALS|自动推断/.test(t)) && afterReload.notesDone.some((t) => /测试|候选|撤销/.test(t)) && afterReload.notesPending.some((t) => /5Y|VWXYZ|评分|手工|真机|单元/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
     await p.click('[data-web-update-notes-close]'); await sleep(380)
     const notesClosed = await p.eval(`(() => ({ notes: !!document.querySelector('[data-web-update-notes-modal]'), done: !!document.querySelector('[data-web-update-done]'), openBtn: !!document.querySelector('[data-web-update-notes-open]'), lock: document.querySelector('.app-header') ? document.querySelector('.app-header').hasAttribute('inert') : false }))()`)
     check('关闭更新说明面板：弹层消失、页面解除 inert；确认条上的「更新说明」按钮还在（可重开）', notesClosed.notes === false && notesClosed.lock === false && notesClosed.openBtn === true, JSON.stringify(notesClosed))
@@ -3606,6 +3606,105 @@ loop('solver 数独求解器（续二十八，12:26 用户）：独立入口（�
   await p.fresh(); await p.tab('tools'); await sleep(420)
   const logicNote = await p.eval(`(() => { const n = document.querySelector('figure [data-sb-toolbar-note]'); return n ? n.textContent : '' })()`)
   check('「逻辑」面板提示写明：只识别选区里成立的技巧/没识别到报未命中可手动删候选/逻辑工具不是数独求解器（求解器在说明·手机更多）', /不是数独求解器/.test(logicNote) && /没识别到/.test(logicNote) && /手动删候选/.test(logicNote) && /求解器/.test(logicNote), JSON.stringify(logicNote.slice(0, 120)))
+})
+
+loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；不足/不匹配如实未识别）+ WXYZ-Wings（Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 删 r3c9:5；含候选选法/撤销）', async (p, { check }) => {
+  const readFileSync = (await import('node:fs')).readFileSync
+  const alsPre = JSON.parse(readFileSync(new URL('../test/fixtures/r30-als-pre-state.json', import.meta.url), 'utf8'))
+  const bug1 = JSON.parse(readFileSync(new URL('../test/fixtures/r26-nx57-finned.json', import.meta.url), 'utf8'))
+  const knownA = ['r4c1', 'r4c4', 'r4c6', 'r4c8']
+  const knownB = ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3']
+  const knownC = ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9']
+  const allCells = [...knownA, ...knownB, ...knownC]
+  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(760) }
+  const cellSafeClick = async (c) => {
+    const r = await p.eval(`(() => { const e = document.querySelector('figure [data-cell="${c}"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height } })()`)
+    if (!r) throw new Error('missing cell ' + c)
+    const pts = [[r.x + r.w / 2, r.y + r.h / 2], [r.x + 3, r.y + 3], [r.x + r.w - 3, r.y + 3], [r.x + 3, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3], [r.x + r.w / 2, r.y + 3], [r.x + r.w / 2, r.y + r.h - 3], [r.x + 3, r.y + r.h / 2], [r.x + r.w - 3, r.y + r.h / 2]]
+    let pick = pts[0]
+    for (const [x, y] of pts) {
+      const onCand = await p.eval(`(() => { const e = document.elementFromPoint(${x}, ${y}); return !!(e && e.closest && e.closest('[data-sb-candidate-hit]')) })()`)
+      if (!onCand) { pick = [x, y]; break }
+    }
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pick[0], y: pick[1], button: 'none' })
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pick[0], y: pick[1], button: 'left', buttons: 1, clickCount: 1 })
+    await sleep(30)
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pick[0], y: pick[1], button: 'left', buttons: 0, clickCount: 1 })
+    await sleep(150)
+  }
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+
+  // ---------- A) ALS：只选 A/B/C 三组的格 → 打开 ALS 自动推断（不再手动分组） ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(alsPre))
+  await p.tab('tools'); await sleep(360)
+  let d = await p.dom()
+  const G0 = d.candidates.length
+  for (const c of allCells) await cellSafeClick(c)
+  await sleep(320); d = await p.dom()
+  check('ALS 自动推断准备：工具页选 A/B/C 16 格（r4c1468 / r135689c3 / r2c124789 风格）', JSON.stringify(d.selection.slice().sort()) === JSON.stringify(allCells.slice().sort()), JSON.stringify({ sel: d.selection.length }))
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(880)
+  const exA = (await p.exportState()).state; d = await p.dom()
+  const alsA = Array.isArray(exA.als) && exA.als.length === 1 ? exA.als[0] : null
+  check('ALS 自动推断（选格）：点 ALS → 直接推出 A/B/C（r4c1468 {1,2,5,7,8} / r135689c3 {2,3,5,6,7,8,9} / r2c124789 {2,3,4,5,6,7,9}）+ X=5 Y=9 Z=7,8 → 删 r4c3:7、r4c3:8；画 notation+legend', !!alsA && alsA.type === 'als-xy-wing' && JSON.stringify(alsA.groups.A) === JSON.stringify({ cells: knownA, digits: [1, 2, 5, 7, 8] }) && JSON.stringify(alsA.groups.B) === JSON.stringify({ cells: knownB, digits: [2, 3, 5, 6, 7, 8, 9] }) && JSON.stringify(alsA.groups.C) === JSON.stringify({ cells: knownC, digits: [2, 3, 4, 5, 6, 7, 9] }) && JSON.stringify(alsA.rc) === JSON.stringify([{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }]) && JSON.stringify(alsA.z) === JSON.stringify([7, 8]) && JSON.stringify(alsA.targets) === JSON.stringify([{ cell: 'r4c3', digits: [7, 8] }]) && d.als.notation > 0 && d.als.legendRows > 0 && d.als.targets.includes('r4c3'), JSON.stringify({ als: alsA && { A: alsA.groups && alsA.groups.A, B: alsA.groups && alsA.groups.B, C: alsA.groups && alsA.groups.C, rc: alsA.rc, z: alsA.z, targets: alsA.targets }, dom: d.als }))
+  check('ALS 自动推断：标注层不改候选/填数/stateId（候选仍 51 格）；时间轴记「ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8」', exA.stateId === (await p.exportState()).state.stateId && d.candidates.length === G0 && exA.als.length === 1 && d.history.blocks.some((b) => /^ALS：按选区推断 ALS-XY-Wing/.test(b.label)), JSON.stringify({ stateId: exA.stateId, cands: d.candidates.length, base: G0, blocks: d.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(560); d = await p.dom()
+  check('ALS 自动推断撤销：notation 消失、export als 空、候选不变', d.als.notation === 0 && ((await p.exportState()).state.als || []).length === 0 && d.candidates.length === G0, JSON.stringify({ notation: d.als.notation, cands: d.candidates.length }))
+
+  // ---------- B) ALS：选候选（每格 1 个候选，所在格 = A/B/C）→ 同样自动推断 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(alsPre))
+  await p.tab('tools'); await sleep(360)
+  for (const c of allCells) {
+    const dg = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-candidate-hit^="${c}:"]'); return e ? Number(e.getAttribute('data-sb-candidate-hit').split(':')[1]) : 0 })()`)
+    await p.cand(c, dg); await sleep(70)
+  }
+  await sleep(260); d = await p.dom()
+  const candSel = await p.eval(`[...document.querySelectorAll('figure [data-sb-tool-cand]')].map((e) => e.getAttribute('data-sb-tool-cand'))`)
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(880)
+  const exB = (await p.exportState()).state; d = await p.dom()
+  const alsB = Array.isArray(exB.als) && exB.als.length === 1 ? exB.als[0] : null
+  check('ALS 自动推断（选候选）：选 16 个候选（每格 1 个）→ 点 ALS 同样推出同一 A/B/C 与 X=5 Y=9 Z=7,8、目标 r4c3', candSel.length === 16 && !!alsB && JSON.stringify(alsB.groups.A.cells) === JSON.stringify(knownA) && JSON.stringify(alsB.groups.B.cells) === JSON.stringify(knownB) && JSON.stringify(alsB.groups.C.cells) === JSON.stringify(knownC) && JSON.stringify(alsB.rc) === JSON.stringify([{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }]) && JSON.stringify(alsB.targets) === JSON.stringify([{ cell: 'r4c3', digits: [7, 8] }]), JSON.stringify({ candSel: candSel.length, als: alsB && { A: alsB.groups && alsB.groups.A, rc: alsB.rc, targets: alsB.targets } }))
+
+  // ---------- C) ALS：选区不完整（只选 A 组 4 格）→ 进构建器、如实未识别；点「推断」也失败、不改盘 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(alsPre))
+  await p.tab('tools'); await sleep(360)
+  for (const c of knownA) await cellSafeClick(c)
+  await sleep(260)
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(760)
+  d = await p.dom(); const fbC = (await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`))
+  const exC = (await p.exportState()).state
+  const genC = await p.eval(`(() => { const b = document.querySelector('figure [data-sb-option="als:generate"]'); return b ? { label: b.textContent.trim(), disabled: !!b.disabled } : null })()`)
+  check('ALS 选区不完整（只选 A 组）：进构建器不硬猜；反馈「未识别到 ALS-XY-Wing」；「推断」按钮可点；无 notation/时间轴节点；选区保留', (exC.als || []).length === 0 && d.als.notation === 0 && /未识别到 ALS-XY-Wing/.test(fbC) && genC && genC.label === '推断' && genC.disabled === false && JSON.stringify(d.selection.slice().sort()) === JSON.stringify(knownA.slice().sort()) && !d.history.blocks.some((b) => /ALS：按选区推断/.test(b.label)), JSON.stringify({ fb: fbC.slice(0, 80), gen: genC, sel: d.selection.length, als: exC.als }))
+  await p.opt('als:generate'); await sleep(560)
+  d = await p.dom(); const exC2 = (await p.exportState()).state; const fbC2 = (await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`))
+  check('ALS 选区不完整点「推断」：如实失败「ALS 自动推断失败…」，仍无 notation、stateId/候选不变', (exC2.als || []).length === 0 && d.als.notation === 0 && /ALS 自动推断失败/.test(fbC2) && exC2.stateId === exC.stateId && d.candidates.length === G0, JSON.stringify({ fb: fbC2.slice(0, 90), cands: d.candidates.length, base: G0 }))
+
+  // ---------- D) WXYZ-Wings：Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 翼 hit WXYZ-Wing 删 r3c9:5 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug1))
+  await p.tab('tools'); await sleep(360)
+  const G1 = (await p.dom()).candidates.length
+  for (const c of ['r2c4', 'r2c7', 'r3c5', 'r3c6']) await cellSafeClick(c)
+  await sleep(280); d = await p.dom()
+  check('WXYZ 选区准备：Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 四格', JSON.stringify(d.selection.slice().sort()) === JSON.stringify(['r2c4', 'r2c7', 'r3c5', 'r3c6']), JSON.stringify({ sel: d.selection }))
+  await clickFam('wings'); d = await p.dom()
+  const resW = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
+  const wCands = d.candidates
+  check('WXYZ-Wing：翼 hit 报「WXYZ-Wing」（不是 XYZ-Wing/miss），删 r3c9:5（r3c9 候选 1,7；r2c4:1/9 保留）；候选 -1；时间轴记 WXYZ', /WXYZ-Wing/.test(resW) && !wCands.includes('r3c9:5') && wCands.includes('r3c9:1') && wCands.includes('r3c9:7') && wCands.includes('r2c4:9') && wCands.length === G1 - 1 && d.history.blocks.some((b) => /WXYZ/.test(b.label)), JSON.stringify({ res: resW.slice(0, 120), cands: wCands.length, base: G1, r3c9: ['r3c9:1', 'r3c9:5', 'r3c9:7'].filter((k) => wCands.includes(k)), blocks: d.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(560); d = await p.dom()
+  check('WXYZ 撤销：r3c9:5 回来（候选回 44）', d.candidates.length === G1 && d.candidates.includes('r3c9:5'), JSON.stringify({ cands: d.candidates.length, base: G1 }))
+
+  // ---------- E) WXYZ：选候选（每格 1 个候选，所在格 = 4 格模式）→ 同样命中 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug1))
+  await p.tab('tools'); await sleep(360)
+  for (const [c, dg] of [['r2c4', 1], ['r2c7', 1], ['r3c5', 2], ['r3c6', 2]]) { await p.cand(c, dg); await sleep(130) }
+  await sleep(240); d = await p.dom()
+  await clickFam('wings'); d = await p.dom()
+  const resW2 = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
+  check('WXYZ-Wing（选候选）：选 r2c4:1/r2c7:1/r3c5:2/r3c6:2 → 翼 hit WXYZ-Wing 删 r3c9:5；候选 -1', /WXYZ-Wing/.test(resW2) && !d.candidates.includes('r3c9:5') && d.candidates.length === G1 - 1, JSON.stringify({ res: resW2.slice(0, 100), cands: d.candidates.length, base: G1 }))
 })
 
 loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出', async (p, { check }) => {

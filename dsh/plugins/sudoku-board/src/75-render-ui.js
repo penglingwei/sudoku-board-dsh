@@ -580,18 +580,25 @@
           const bInfo = {}
           for (const gid of ALS_GROUP_IDS) bInfo[gid] = alsBuildGroupInfo(editor, alsBuildGroups[gid] || [])
           const allEmpty = ALS_GROUP_IDS.every((gid) => bInfo[gid].count === 0)
-          const generateDisabled = ALS_GROUP_IDS.some((gid) => bInfo[gid].count === 0)
+          // 续三十：有选区时也可直接点「生成/推断」——不手动分组，按选中的格/候选自动推断 A/B/C；
+          // 三组都手动选好时照旧按组生成。无选区且未分组时保持禁用。
+          const hasSel = Boolean(props.alsHasSelection)
+          const manualReady = ALS_GROUP_IDS.every((gid) => bInfo[gid].count > 0)
+          const generateDisabled = !manualReady && !hasSel
+          const genLabel = hasSel && !manualReady ? '推断' : '生成'
           options = [
             ...ALS_GROUP_IDS.map((gid, gi) => option(gid + ' 组', 'als:group:' + gid, alsBuildActive === gid, false, () => onAlsBuildGroup(gid),
               '把接下来点击的盘面空格加入/移出 ' + gid + ' 组（数字键 ' + String(gi + 1) + '）；A/B/C 三组互不重叠；当前 ' + gid + ' 组 ' + String(bInfo[gid].count) + ' 格 / ' + String(bInfo[gid].candidateCount) + ' 候选' + (bInfo[gid].count ? (bInfo[gid].valid ? ' ✓ ALS' : '（还不是 ALS：需要 N+1=' + String(bInfo[gid].count + 1) + ' 个候选）') : ''))),
-            option('生成', 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
-              ? '自动补全并画出（数字键 4）：先把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
-              : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option(genLabel, 'als:generate', false, generateDisabled, () => onAlsBuildGenerate(), generateDisabled
+              ? '自动补全并画出（数字键 4）：先选盘面候选/格（按选区自动推断 A/B/C），或手动把 A/B/C 三组都选上格（点「A 组/B 组/C 组」换当前组，再点盘面空格）'
+              : hasSel && !manualReady
+                ? '按当前选区自动推断并画出 ALS XY-Wing（数字键 4）：把所选格/候选分成 A/B/C 三组 ALS，自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'
+                : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
             option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
             option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
           ]
           note = allEmpty
-            ? 'ALS 构建：点「A/B/C 组」(数字键 1/2/3) 选当前组，再点盘面空格加入/移出该组；三组选好后点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
+            ? 'ALS 构建：选好盘面候选/格后点「推断」(4) 自动推断 A/B/C；或点「A/B/C 组」(1/2/3) 手动选组、再点「生成」(4) 自动补全 digits、X/Y、Z、目标与删数；「清空」(5)「取消」(6)'
             : 'ALS 构建：当前 ' + alsBuildActive + ' 组 · ' + ALS_GROUP_IDS.map((gid) => gid + ' ' + String(bInfo[gid].count) + ' 格/' + String(bInfo[gid].candidateCount) + ' 候' + (bInfo[gid].count ? (bInfo[gid].valid ? '✓' : '✗') : '')).join(' ') + '；点盘面空格加入/移出当前组；「生成」(4) 自动补全 X/Y/Z/目标；「清空」(5)「取消」(6)'
         } else {
         // ALS 标记工具: hide/show the whole notation, or toggle A/B/C groups and X/Y/Z/target

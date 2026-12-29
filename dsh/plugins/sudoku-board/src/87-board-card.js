@@ -319,6 +319,22 @@
       const handleAlsShowAll = () => setAlsLayers(alsAllLayers())
       const emptyAlsBuild = () => ({ active: 'A', groups: { A: [], B: [], C: [] } })
       const currentAlsBuild = () => alsBuild || emptyAlsBuild()
+      // 续三十（2026-12-29 13:38 user「ALS 工具…按照用户选的候选数或者候选格子来推断 A B C 分别是什么，
+      // 不要再手动改了」）：命中后统一落 notation + 时间轴节点；手动分组与按选区推断共用。
+      const applyAlsResult = (current, res, source) => {
+        if (!current || !res || !res.ok || !res.notation) return false
+        const notation = res.notation
+        const next = Object.assign({}, current, { als: [notation] })
+        const x = notation.rc[0].digit
+        const y = notation.rc[1].digit
+        setLinkFrom(null)
+        setAlsLayers(alsAllLayers())
+        setAlsBuild(null)
+        const inferred = source === 'infer'
+        commitHistory(next, (inferred ? 'ALS：按选区推断 ALS-XY-Wing' : '构建 ALS XY-Wing') + '：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
+        showFeedback((inferred ? '已按选区推断 ALS XY-Wing' : '已生成 ALS XY-Wing') + '：A ' + String(notation.groups.A.cells.length) + ' 格 / B ' + String(notation.groups.B.cells.length) + ' 格 / C ' + String(notation.groups.C.cells.length) + ' 格；X=' + String(x) + '（A–C）、Y=' + String(y) + '（B–C）、Z=' + notation.z.join(',') + ' → 删 ' + alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit)).join('、') + '（标注层，不改候选/填数/stateId；可撤销）', true, Boolean(pin))
+        return true
+      }
       const handleAlsBuildGroup = (group) => {
         if (ALS_GROUP_IDS.indexOf(group) < 0) return
         const cur = currentAlsBuild()
@@ -363,21 +379,29 @@
         const current = editorRef.current
         if (!current) return
         const cur = currentAlsBuild()
-        const res = buildAlsXyWing(current, cur.groups)
-        if (!res || !res.ok) {
-          showFeedback('ALS 构建失败：' + ((res && res.message) || '无法推导 X/Y/Z/目标'), false, Boolean(pin))
+        const manual = ALS_GROUP_IDS.every((gid) => (cur.groups[gid] || []).length > 0)
+        const selCells = selectedCellsRef.current.slice()
+        const selKeys = toolSelRef.current.slice()
+        if (manual) {
+          const res = buildAlsXyWing(current, cur.groups)
+          if (!res || !res.ok) {
+            showFeedback('ALS 构建失败：' + ((res && res.message) || '无法推导 X/Y/Z/目标'), false, Boolean(pin))
+            return
+          }
+          applyAlsResult(current, res, 'manual')
           return
         }
-        const notation = res.notation
-        const next = Object.assign({}, current, { als: [notation] })
-        const x = notation.rc[0].digit
-        const y = notation.rc[1].digit
-        const elims = alsEliminationPairs(notation).map((e) => e.cell + ':' + String(e.digit))
-        setLinkFrom(null)
-        setAlsLayers(alsAllLayers())
-        setAlsBuild(null)
-        commitHistory(next, '构建 ALS XY-Wing：X=' + String(x) + ' Y=' + String(y) + ' Z=' + notation.z.join(','))
-        showFeedback('已生成 ALS XY-Wing：A ' + String(notation.groups.A.cells.length) + ' 格 / B ' + String(notation.groups.B.cells.length) + ' 格 / C ' + String(notation.groups.C.cells.length) + ' 格；X=' + String(x) + '（A–C）、Y=' + String(y) + '（B–C）、Z=' + notation.z.join(',') + ' → 删 ' + elims.join('、') + (res.combos > 1 ? '；共 ' + String(res.combos) + ' 个合法 X/Y 组合，已自动选 Z 删数最多的 1 个' : '') + '；仅加注解，候选/填数未动，可用共享「撤销」回退', true, Boolean(pin))
+        if (selCells.length || selKeys.length) {
+          // 没手动分组 → 按选区（选中的格 + 选中的候选所在的格）自动推断 A/B/C。
+          const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
+          if (!res || !res.ok) {
+            showFeedback('ALS 自动推断失败：' + ((res && res.message) || '未识别到 ALS-XY-Wing') + '；可调整选区再点「生成」，或手动选 A/B/C 三组', false, Boolean(pin))
+            return
+          }
+          applyAlsResult(current, res, 'infer')
+          return
+        }
+        showFeedback('ALS 构建失败：请先选候选/格（按选区自动推断 A/B/C），或手动选 A/B/C 三组后点「生成」', false, Boolean(pin))
       }
       // ALS 清除: removes ONLY the `als` annotation layer (A/B/C, X/Y, Z, target/ghosts);
       // candColors/links/twoNets/fills/values/candidates stay. On classic the tab remains
@@ -1440,6 +1464,25 @@
         setLinkGrouped(false)
         setGroupDraft(null)
         if (next === 'als' && isClassic && alsNotationCount === 0) {
+          // 续三十：有显式选区（选中的格/候选）→ 直接按选区自动推断 A/B/C 并落标注（像逻辑工具一样
+          // 一步命中）；未识别 → 保留选区进构建器，可调整选区再点「生成」或手动分组。无选区 → 旧构建器。
+          const current = editorRef.current
+          const selCells = selectedCellsRef.current.slice()
+          const selKeys = toolSelRef.current.slice()
+          if (current && (selCells.length || selKeys.length)) {
+            const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
+            if (res && res.ok) {
+              applyAlsResult(current, res, 'infer')
+              setFocused(true)
+              focusRoot()
+              return
+            }
+            setAlsBuild((prev) => prev || emptyAlsBuild())
+            setFocused(true)
+            focusRoot()
+            showFeedback('ALS 未识别到 ALS-XY-Wing：' + ((res && res.message) || '选区不匹配') + '；可调整选区再点「生成」(4) 自动推断，或手动选 A/B/C 三组', false, Boolean(pin))
+            return
+          }
           clearSelection()
           setAlsBuild((prev) => prev || emptyAlsBuild())
           setFocused(true)
@@ -1957,7 +2000,7 @@
         // 续二十七: simplified recognition label (same as the mini chip: first name +N, compact aliases)
         // is used in the timeline node labels too (user: 「识别的简化信息也在历史记录里」).
         const logicShort = (names) => {
-          const MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
+          const MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'WXYZ-Wing': 'WXYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
           const ns = (Array.isArray(names) ? names : []).map((n) => MAP[String(n)] || String(n)).filter(Boolean)
           if (!ns.length) return ''
           return ns[0] + (ns.length > 1 ? '+' + String(ns.length - 1) : '')
@@ -2631,7 +2674,7 @@
         candBrush, candColorCount: countCandColors(editor.candColors), candWhiteCount, candClearableCount, twoNetCount,
         biLocalActive, biLocalAuto, autoSingle, candidateDeleteOnly,
         twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden,
-        alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
+        alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar, alsHasSelection: Boolean(selectedCells.length || toolSel.length),
         logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
         toolFamilies: logicTools && Array.isArray(logicTools.families) ? logicTools.families : [],
         toolResult: logicToolsActive ? toolResult : null,
@@ -2739,7 +2782,7 @@
             candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
             alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
-            alsBuild: alsBuildToolbar,
+            alsBuild: alsBuildToolbar, alsHasSelection: Boolean(selectedCells.length || toolSel.length),
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,
             candColors: editor.candColors, twoNets: visibleTwoNets, linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft, onSelectCandidate: pinHitEnabled ? pinCandHit : null, boardCache: pinBoardSvgCacheRef.current,

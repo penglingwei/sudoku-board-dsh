@@ -85,6 +85,25 @@ for (const { name, st, nets } of states) {
   const all = findAllTechniques(st, { autoCandidates: 'none' })
   for (const t of all.techniques) {
     const fam = TECH_TO_FAMILY.get(t.id)
+    // 续三十：WXYZ 翼一张盘常有多个活动实例（各自 4 格），矩阵按「每个实例」选它的 4 格验证
+    // （选中所有实例 pattern 的并集不是用户的真实选区，也不该把多个实例的删数混在一起）。
+    if (t.id === 'wxyz-wing') {
+      const insts = (t.matches || []).filter((m) => (m.eliminations || []).length && (m.patternCells || []).length)
+      for (const m of insts.slice(0, 8)) {
+        matrixCount += 1
+        const patI = m.patternCells || []
+        const expI = sortedKeys(m.eliminations)
+        // 选「4 格模式 + 该实例的待删格」（冗余选区）：若只选 4 格，其中一格恰是更简单的
+        // XYZ-Wing 的待删格时，翼会优先报 XYZ-Wing（更简单）；连同待删格一起选才是 WXYZ 的完整选区。
+        const selI = [...new Set(patI.concat(m.eliminations.map((e) => e.cell)))]
+        const rI = runLogicTool(st, fam, opts(selI, nets))
+        const gotI = sortedKeys(rI.eliminations)
+        assert.equal(rI.status, 'hit', `${name}: select wxyz-wing instance (${patI.join(',')}) → ${fam} must hit, got ${rI.status} ${JSON.stringify(rI.matchedNames)} (elims ${JSON.stringify(gotI)})`)
+        for (const k of expI) assert.ok(gotI.includes(k), `${name}: wxyz-wing instance expected elimination ${k} missing from ${JSON.stringify(gotI)} (names ${JSON.stringify(rI.matchedNames)})`)
+        matrixHits += 1
+      }
+      continue
+    }
     const pat = t.patternCells || []
     const exp = sortedKeys(t.eliminations)
     if (!fam || !pat.length || !exp.length) continue

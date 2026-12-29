@@ -50,10 +50,10 @@ assert.equal(LOGIC_TOOL_GROUPS.length, 10, '10 groups')
 assert.deepEqual(LOGIC_TOOL_GROUPS.map((g) => g.id), ['singles', 'subsets', 'intersections', 'fish', 'finned-fish', 'wings', 'chains', 'coloring', 'remainders', 'uniqueness'])
 assert.deepEqual(LOGIC_TOOL_GROUPS.map((g) => g.label), ['单数', '数对', '区块', '鱼', '带鳍鱼', '翼', '链', '染色', '剩余', '唯一性'])
 const tools = allLogicTools()
-assert.equal(tools.length, 23, '23 tools')
-assert.equal(new Set(tools.map((t) => t.id)).size, 23, 'tool ids unique')
+assert.equal(tools.length, 24, '24 tools')
+assert.equal(new Set(tools.map((t) => t.id)).size, 24, 'tool ids unique')
 assert.equal(tools.filter((t) => t.aggregate).length, 6, '6 aggregate tools')
-assert.equal(tools.filter((t) => !t.aggregate).length, 17, '17 single-technique tools')
+assert.equal(tools.filter((t) => !t.aggregate).length, 18, '18 single-technique tools')
 for (const tool of tools) {
   assert.ok(tool.label && tool.sub && tool.hint, tool.id + ' has label/sub/hint')
   assert.ok(Array.isArray(tool.techniques) && tool.techniques.length >= 1, tool.id + ' lists techniques')
@@ -89,7 +89,7 @@ assert.deepEqual(getLogicTool('unique-rectangle').techniques, ['unique-rectangle
 //   hidden-pair+hidden-triple+hidden-quad cover hidden-groups;
 //   generic unique-rectangle covers unique-rectangle-1 / unique-rectangle-2.
 const explicit = logicToolTechniqueIds()
-assert.equal(explicit.length, 31, '31 explicit detector ids')
+assert.equal(explicit.length, 32, '32 explicit detector ids')
 const derived = {
   'hidden-single': ['hidden-single-box', 'hidden-single-line', 'last-digit'],
   'hidden-pair': ['hidden-groups'],
@@ -100,8 +100,8 @@ for (const [base, extra] of Object.entries(derived)) {
   if (covered.has(base)) for (const id of extra) covered.add(id)
 }
 const supportedIds = TECHNIQUES.filter((t) => t.supported !== false).map((t) => t.id)
-assert.equal(supportedIds.length, 37, '37 supported catalog techniques')
-assert.deepEqual([...covered].sort(), supportedIds.slice().sort(), '23 tools cover all 37 supported techniques')
+assert.equal(supportedIds.length, 38, '38 supported catalog techniques')
+assert.deepEqual([...covered].sort(), supportedIds.slice().sort(), '24 tools cover all 38 supported techniques')
 for (const id of explicit) assert.ok(supportedIds.includes(id), 'explicit id is a supported technique: ' + id)
 
 /* ---------------------------------------------------------------- 三剑鱼 / selection-authoritative */
@@ -355,6 +355,48 @@ for (const id of explicit) assert.ok(supportedIds.includes(id), 'explicit id is 
   assert.deepEqual(r.matchedNames, ['W-Wing'])
   assert.deepEqual(sortedKeys(r.eliminations), ['r1c1:4', 'r3c1:4', 'r7c2:4', 'r9c2:4'])
 }
+{
+  // 续三十（2026-12-29 13:47 用户「补充 WXYZ-Wings，另外这个 WXYZ-Wings 不是有 r3c9n5 这个候选数可以删吗？」）：
+  // Nx57 状态 3166aabc（r26-nx57-finned.json）：r2c4 {1,9}、r2c7 {1,5}、r3c5 {2,5,9}、r3c6 {2,5,9}
+  // 构成 WXYZ 翼（2+2 ALS：A={r2c4,r2c7} [1,5,9]，B={r3c5,r3c6} [2,5,9]；受限公共数 X=9，Z=5）
+  // → 删 r3c9:5（r3c9 {1,5,7} 同时看见 r2c7 与 r3c5/r3c6）。
+  const bug1 = JSON.parse(fs.readFileSync(new URL('./fixtures/r26-nx57-finned.json', import.meta.url), 'utf8'))
+  const st = { variant: 'classic', values: bug1.values, candidates: bug1.candidates }
+  const wb = (extra) => Object.assign({ strictSelection: true, includeInert: true, autoCandidates: 'none' }, extra)
+  const wk = (arr) => (arr || []).map((e) => e.cell + ':' + e.digit).sort()
+  const sel = ['r2c4', 'r2c7', 'r3c5', 'r3c6']
+  const r = runLogicTool(st, 'wings', wb({ selection: sel }))
+  const expl = (res) => (res.explanation || '') + ' ' + ((res.techniqueMatches || []).map((m) => m.explanation || '').join(' '))
+  assert.equal(r.status, 'hit', 'WXYZ selection → wings hit: ' + JSON.stringify({ s: r.status, n: r.matchedNames, e: r.eliminations }))
+  assert.deepEqual(r.matchedIds, ['wxyz-wing'])
+  assert.deepEqual(r.matchedNames, ['WXYZ-Wing'])
+  assert.deepEqual(wk(r.eliminations), ['r3c9:5'], 'WXYZ deletes r3c9:5 only')
+  assert.match(expl(r), /WXYZ翼（4Y翼）/, 'explanation names WXYZ翼: ' + expl(r).slice(0, 200))
+  assert.match(expl(r), /X=9/)
+  assert.match(expl(r), /Z=5/)
+  assert.match(expl(r), /r3c9:5/)
+  assert.equal(r.techniqueMatches[0].en, 'WXYZ-Wing')
+  // 目标格也选进来（冗余）→ 仍删 r3c9:5
+  assert.deepEqual(wk(runLogicTool(st, 'wings', wb({ selection: sel.concat(['r3c9']) })).eliminations), ['r3c9:5'])
+  // 选候选（每格 1 个候选，所在格 = 4 格模式）→ 同样命中
+  const candSel = ['r2c4:1', 'r2c7:1', 'r3c5:2', 'r3c6:2']
+  const rc = runLogicTool(st, 'wings', wb({ selectedCandidates: candSel }))
+  assert.equal(rc.status, 'hit'); assert.deepEqual(wk(rc.eliminations), ['r3c9:5'])
+  // 只选 3 格（不完整模式）→ miss：不把无关实例带进来
+  const partial = runLogicTool(st, 'wings', wb({ selection: sel.slice(0, 3) }))
+  assert.equal(partial.status, 'miss', 'WXYZ needs all 4 pattern cells')
+  assert.deepEqual(partial.eliminations, [])
+  // 只选 1 格 → miss
+  assert.equal(runLogicTool(st, 'wings', wb({ selection: ['r2c4'] })).status, 'miss')
+  // 无目标格（把 r3c9 的 5 候选去掉）→ 同一 4 格是「成立但无可排除」inert（不是矛盾、不报 miss）
+  const noTargetCands = Object.assign({}, st.candidates, { r3c9: st.candidates.r3c9.filter((d) => d !== 5) })
+  const noTarget = runLogicTool({ variant: 'classic', values: st.values, candidates: noTargetCands }, 'wings', wb({ selection: sel }))
+  assert.equal(noTarget.status, 'inert', 'WXYZ without target → inert: ' + JSON.stringify({ s: noTarget.status, n: noTarget.matchedNames }))
+  assert.ok(noTarget.matchedNames.includes('WXYZ-Wing'), 'inert WXYZ is still recognized: ' + JSON.stringify(noTarget.matchedNames))
+  assert.deepEqual(noTarget.eliminations, [])
+  assert.match(expl(noTarget), /成立但无可排除/)
+}
+
 {
   // 区块排除法 / 简单着色 / XY链 still reachable as direct tools.
   const st = fullState('Nx25')
@@ -807,4 +849,4 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(keys(r), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
 }
 
-console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
+console.log('web logic-tools: 10 groups / 24 aggregated tools / 38 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
