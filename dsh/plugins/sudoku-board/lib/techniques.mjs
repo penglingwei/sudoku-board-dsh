@@ -1161,10 +1161,141 @@ function detectCrane(board) {
   return out
 }
 
+/**
+ * 续三十二（2026-12-29 15:16/15:27 用户 Nx57）：分组单数链（Grouped X-Chain / 超X链 的单数字情形）。
+ * 节点可为单格或同数字的一组格（2+ 格）；强链 = 两端互不重叠、合起来覆盖某单元里该数字全部候选
+ * （组↔单 / 组↔组；同一单元候选可拆成互补两组）；弱链 = 两端每格互相看见。链形仍为强-弱-强 或
+ * 强-弱-强-弱-强；端点可为单格或组；删「同时看见两端所有格」的该数字候选。
+ * 用户例：r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9（行4 共轭 / 同列弱 / 宫8 分组强）→ 删 r9c2:9。
+ */
+function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
+  const candCells = ALL_CELLS.filter((c) => !board.values.has(c) && hasCand(board, c, digit))
+  if (candCells.length < 3) return []
+  const nodes = new Map()
+  const addNode = (cells) => { const arr = cells.slice().sort(); const key = arr.join(','); if (!nodes.has(key)) nodes.set(key, { key, cells: arr }); return key }
+  const strongAdj = new Map()
+  const addStrong = (ka, kb, unit) => {
+    if (ka === kb) return
+    if (!strongAdj.has(ka)) strongAdj.set(ka, [])
+    if (!strongAdj.has(kb)) strongAdj.set(kb, [])
+    const push = (from, to) => { const list = strongAdj.get(from); if (!list.some((e) => e.to === to && e.unit && e.unit.kind === unit.kind && e.unit.index === unit.index)) list.push({ to, unit: { kind: unit.kind, index: unit.index } }) }
+    push(ka, kb); push(kb, ka)
+  }
+  for (const unit of UNITS) {
+    const cellsIn = unit.cells.filter((c) => candCells.includes(c))
+    if (cellsIn.length < 2) continue
+    // 单↔单共轭对（2 候选）也要进图：分组链的起止/中间都可以是单格共轭强链（如 r4c2:9 = r4c6:9）。
+    if (cellsIn.length === 2) { addStrong(addNode([cellsIn[0]]), addNode([cellsIn[1]]), unit); continue }
+    const n = cellsIn.length
+    // 该单元候选的互补两组：G ↔ S\G；只取一种朝向（首格小者在前）；单↔单（共轭对）已由单候选链覆盖，跳过。
+    for (let mask = 1; mask < (1 << n) - 1; mask += 1) {
+      const g = []; const h = []
+      for (let i = 0; i < n; i += 1) ((mask >> i) & 1 ? g : h).push(cellsIn[i])
+      if (!g.length || !h.length || g[0] > h[0]) continue
+      if (g.length === 1 && h.length === 1) continue
+      addStrong(addNode(g), addNode(h), unit)
+    }
+  }
+  if (!strongAdj.size) return []
+  const allNodes = [...nodes.values()]
+  const cellsOf = (key) => nodes.get(key).cells
+  const disjoint = (a, b) => !a.some((c) => b.includes(c))
+  const weakCache = new Map()
+  const weakNeighbors = (key) => {
+    if (weakCache.has(key)) return weakCache.get(key)
+    const A = cellsOf(key)
+    const out = []
+    for (const node of allNodes) {
+      if (node.key === key || !disjoint(A, node.cells)) continue
+      let ok = true
+      for (const a of A) { for (const b of node.cells) if (!PEERS.get(a).has(b)) { ok = false; break } if (!ok) break }
+      if (ok) out.push(node.key)
+    }
+    weakCache.set(key, out)
+    return out
+  }
+  const weakUnitOf = (ka, kb) => {
+    const A = cellsOf(ka); const Bc = cellsOf(kb)
+    for (const u of UNITS) { const set = new Set(u.cells); if (A.every((c) => set.has(c)) && Bc.every((c) => set.has(c))) return { kind: u.kind, index: u.index } }
+    return null
+  }
+  const results = []
+  const seen = new Set()
+  const evaluate = (pathNodes, links) => {
+    if (results.length >= limit) return
+    const aCells = cellsOf(pathNodes[0]); const zCells = cellsOf(pathNodes[pathNodes.length - 1])
+    if (aCells.some((c) => zCells.includes(c))) return
+    const pathCells = [...new Set(pathNodes.flatMap((k) => cellsOf(k)))]
+    const elims = []
+    for (const c of candCells) {
+      if (pathCells.includes(c)) continue
+      if (!aCells.every((x) => PEERS.get(c).has(x))) continue
+      if (!zCells.every((x) => PEERS.get(c).has(x))) continue
+      elims.push({ cell: c, digit })
+    }
+    if (!elims.length) return
+    if (!pathNodes.some((k) => cellsOf(k).length > 1)) return
+    const pat = pathCells.slice().sort()
+    const key = digit + '|grp|' + pat.join(',') + '|' + eliminationsSignature(elims)
+    if (seen.has(key)) return
+    seen.add(key)
+    const fmtNode = (k) => { const cs = cellsOf(k); return cs.length === 1 ? cs[0] : '{' + cs.join(',') + '}' }
+    let chainDesc = ''
+    for (let i = 0; i < pathNodes.length; i += 1) { chainDesc += fmtNode(pathNodes[i]); if (i < links.length) chainDesc += links[i].kind === 'strong' ? ' = ' : ' - ' }
+    const strongUnits = links.filter((l) => l.kind === 'strong' && l.unit).map((l) => ({ kind: l.unit.kind, index: l.unit.index }))
+    results.push({
+      digit, kind: 'grouped-x-chain', grouped: true, patternCells: pat, units: strongUnits, placements: [],
+      eliminations: dedupeElims(elims),
+      links: links.map((l) => ({ kind: l.kind, from: l.from, to: l.to, ...(l.unit ? { unit: l.unit } : {}) })),
+      chain: pathNodes.map((k) => cellsOf(k)), chainKeys: pathNodes.slice(),
+      explanation: `分组单数链（Grouped X-Chain）：数字 ${digit} 的链 ${chainDesc}（强-弱交替、首尾强链；分组节点用 {…}）；两端至少一端为 ${digit} → 排除同时看见两端所有格的 ${digit}：${elimText(elims)}。`,
+    })
+  }
+  const strongNeighbors = (key) => (strongAdj.get(key) || [])
+  for (const start of [...strongAdj.keys()].sort()) {
+    for (const s1 of strongNeighbors(start)) {
+      if (results.length >= limit) break
+      const path = [start]; const links = []; const used = new Set(cellsOf(start))
+      const cs1 = cellsOf(s1.to)
+      if (cs1.some((c) => used.has(c))) continue
+      cs1.forEach((c) => used.add(c)); path.push(s1.to); links.push({ kind: 'strong', from: start, to: s1.to, unit: s1.unit })
+      const go = (cur, linkCount, lastKind) => {
+        if (results.length >= limit) return
+        if (linkCount >= 3 && links[linkCount - 1].kind === 'strong') evaluate(path, links)
+        if (linkCount >= maxLinks) return
+        if (lastKind === 'strong') {
+          const wl = weakNeighbors(cur)
+          for (let wi = 0; wi < wl.length && wi < 18; wi += 1) {
+            const nk = wl[wi]
+            if (nk === start) continue
+            const cs = cellsOf(nk)
+            if (cs.some((c) => used.has(c))) continue
+            cs.forEach((c) => used.add(c)); path.push(nk); links.push({ kind: 'weak', from: cur, to: nk, unit: weakUnitOf(cur, nk) })
+            go(nk, linkCount + 1, 'weak')
+            links.pop(); path.pop(); cs.forEach((c) => used.delete(c))
+          }
+        } else {
+          for (const s of strongNeighbors(cur)) {
+            if (s.to === start) continue
+            const cs = cellsOf(s.to)
+            if (cs.some((c) => used.has(c))) continue
+            cs.forEach((c) => used.add(c)); path.push(s.to); links.push({ kind: 'strong', from: cur, to: s.to, unit: s.unit })
+            go(s.to, linkCount + 1, 'strong')
+            links.pop(); path.pop(); cs.forEach((c) => used.delete(c))
+          }
+        }
+      }
+      go(s1.to, 1, 'strong')
+    }
+  }
+  return results
+}
+
 function detectXChain(board) {
   const out = []
   for (const digit of ALL_DIGITS) {
     for (const m of singleDigitChains(board, digit, 5, 16)) out.push({ ...m, kind: 'x-chain' })
+    if (board.includeGrouped) for (const m of groupedSingleDigitChains(board, digit, 3, 8)) out.push({ ...m, kind: 'x-chain' })
     if (out.length >= 24) break
   }
   return out.slice(0, 24)
@@ -1827,6 +1958,9 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
   const board = coerceState(state, options)
   // 续二十二: pass the user's drawn links / coloring context to the detectors (强链环 uses them).
   board.userLinks = (state && state.state && state.state.links) || (state && state.links) || []
+  // 续三十二：分组单数链只在「有选区 / 显式要求」时参与（选数链起点+终点、工具严格模式），
+  // 整盘 find/无选区保持原行为（不主动报一堆分组链，避免太自作聪明）。
+  board.includeGrouped = options.includeGrouped === true || parseCellList(options.selection).length > 0
   if (board.errors.length) {
     return {
       ...techniqueMeta(entry), supported: Boolean(DETECTORS[entry.detector]), matched: false, count: 0, matches: [],

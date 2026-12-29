@@ -1,0 +1,6 @@
+[PASS] als ALS：按选区自动推断（不再手动分组）/notation+legend+export/清除/撤销/刷新 — 7 checks, 0 failed (13992ms)
+[FAIL] alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；不足/不匹配如实未识别）+ WXYZ-Wings（Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 删 r3c9:5；含候选选法/撤销） — 14 checks, 1 failed (48794ms)
+       ✗ grouped 单数链（续三十二）：选 r4c2:9 + r9c5:9 → 数链 hit：报「分组单数链（Grouped X-Chain）」r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9（只删 1 个，不扩展 5 链）；并报同数字端点异数链 AIC（9→5→4→9）；候选 -1 — {"res":"命中X链数链已记入时间轴 · 可撤销命中（所选候选/格）：X链，删 r9c2:9（已应用）· X链：分组单数链（Grouped X-Chain）：数字 9 的链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5（强-弱交替、首尾强链；分组节点用 {…}）；两端至少一端为 9 → 排除同时看见两端所有格的 9：r9c2:9。","cands":105,"before":106}
+
+FAIL: 1/2 loops, 21 checks, 1 failed → http://127.0.0.1:57407/
+EXIT=1
