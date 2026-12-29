@@ -57,6 +57,7 @@ export const TECH_SHORT = {
   'x-chain': 'X链',
   'x-cycle': 'X环',
   'strong-ring': '强链环',
+  'aic': '异数链',
   'skyscraper': '摩天楼',
   'two-string-kite': '双线风筝',
   'crane': '起重机',
@@ -328,8 +329,15 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
     })
     const cellsOk = selCells.length > 0 && (selCells.every((c) => pat.includes(c)) || covers)
     if (inst.kind === 'x-cycle') {
-      const digitsHit = digits.length === 0 || digits.includes(Number(inst.digit))
-      return digitsHit && (keyHit || cellsOk)
+      // 续二十七: X环 is a single-digit ring — a selected candidate glyph that is neither the ring's
+      // digit nor in a ring cell must not be ignored: r3c2:5 + r3c6:2 is NOT an X环 on digit 2 just
+      // because r3c6:2 lies on one (it is an AIC between the two endpoints). Selecting both digit
+      // candidates of a bivalue ring cell (r4c4:3 + r4c4:9) still matches each ring (R22).
+      const offRing = selectedKeys.some((k) => {
+        const parts = String(k).split(':')
+        return Number(parts[1]) !== Number(inst.digit) && !pat.includes(parts[0])
+      })
+      return !offRing && (keyHit || cellsOk)
     }
     return keyHit || cellsOk
   }
@@ -389,6 +397,149 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
  * @returns {object} combined result (see file header); `status` is one of
  *   hit | inert | elsewhere | miss | error.
  */
+/**
+ * 续二十七 (2026-12-29 11:13 user「r3c2n5 和 r3c6n2 的异数链，好像错误识别成 X 环了，还没有正确触发删数」):
+ * 异数链 / 标准链（AIC）：用户在盘上点选两端候选（可以是不同数字），若两端之间存在强弱链交替
+ * （强-弱-强-…-强）的链，则「两端至少一真」；同时弱链接两端的候选可以删掉。
+ * 这里不整盘枚举 AIC（只从用户选中的候选端点出发找最短链），所以不影响既有 X链/XY链/X环/强链环；
+ * 仅在「数链」家族、且所选候选里存在不同数字的端点对时启用。
+ */
+function aicCellOf(k) { return String(k).split(':')[0] }
+function aicDigitOf(k) { return Number(String(k).split(':')[1]) }
+function aicPeer(a, b) {
+  if (a === b) return false
+  const r1 = +a[1], c1 = +a[3], r2 = +b[1], c2 = +b[3]
+  if (r1 === r2 || c1 === c2) return true
+  return Math.floor((r1 - 1) / 3) === Math.floor((r2 - 1) / 3) && Math.floor((c1 - 1) / 3) === Math.floor((c2 - 1) / 3)
+}
+function buildAicGraph(state) {
+  const raw = (state && state.candidates) || {}
+  const cands = {}
+  const keys = []
+  for (const cell of Object.keys(raw)) {
+    const ds = (Array.isArray(raw[cell]) ? raw[cell] : []).map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 9)
+    if (ds.length) { cands[cell] = ds; for (const d of ds) keys.push(cell + ':' + d) }
+  }
+  const keySet = new Set(keys)
+  const strong = new Map(keys.map((k) => [k, []]))
+  const addS = (a, b) => {
+    if (!keySet.has(a) || !keySet.has(b) || a === b) return
+    if (!strong.get(a).includes(b)) strong.get(a).push(b)
+    if (!strong.get(b).includes(a)) strong.get(b).push(a)
+  }
+  // same-cell bivalue pairs
+  for (const cell of Object.keys(cands)) {
+    if (cands[cell].length === 2) addS(cell + ':' + cands[cell][0], cell + ':' + cands[cell][1])
+  }
+  // conjugate pairs per digit per unit
+  const units = []
+  for (let r = 1; r <= 9; r += 1) { const u = []; for (let c = 1; c <= 9; c += 1) u.push('r' + r + 'c' + c); units.push(u) }
+  for (let c = 1; c <= 9; c += 1) { const u = []; for (let r = 1; r <= 9; r += 1) u.push('r' + r + 'c' + c); units.push(u) }
+  for (const br of [1, 4, 7]) for (const bc of [1, 4, 7]) {
+    const u = []; for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) u.push('r' + (br + i) + 'c' + (bc + j)); units.push(u)
+  }
+  for (const u of units) {
+    for (let d = 1; d <= 9; d += 1) {
+      const ks = u.filter((cell) => (cands[cell] || []).includes(d)).map((cell) => cell + ':' + d)
+      if (ks.length === 2) addS(ks[0], ks[1])
+    }
+  }
+  const weakLinked = (a, b) => {
+    if (a === b) return false
+    const ca = aicCellOf(a), cb = aicCellOf(b)
+    if (ca === cb) return true
+    return aicDigitOf(a) === aicDigitOf(b) && aicPeer(ca, cb)
+  }
+  const weak = new Map(keys.map((k) => [k, []]))
+  for (const a of keys) for (const b of keys) { if (weakLinked(a, b)) weak.get(a).push(b) }
+  return { keys, strong, weak, weakLinked }
+}
+/** Find shortest strong-weak-...-strong AIC between two candidates; returns { chain, eliminations } or null. */
+function findAicBetween(graph, A, B) {
+  if (A === B) return null
+  const startState = A + '|S'
+  const parent = new Map([[startState, null]])
+  const queue = [[A, 'S']]
+  let targetState = null
+  while (queue.length && !targetState) {
+    const [cur, next] = queue.shift()
+    const nbrs = next === 'S' ? graph.strong.get(cur) : graph.weak.get(cur)
+    for (const nb of (nbrs || [])) {
+      const newNext = next === 'S' ? 'W' : 'S'
+      // B may only be entered as an endpoint after a STRONG link (newNext === 'W'); never pass through it.
+      if (nb === B) {
+        if (newNext === 'W') { const st = nb + '|' + newNext; if (!parent.has(st)) { parent.set(st, cur + '|' + next); targetState = st } }
+        continue
+      }
+      if (nb === A) continue
+      const st = nb + '|' + newNext
+      if (parent.has(st)) continue
+      parent.set(st, cur + '|' + next)
+      queue.push([nb, newNext])
+    }
+  }
+  if (!targetState) return null
+  const nodes = []
+  let state = targetState
+  while (state) {
+    nodes.push(state.split('|')[0])
+    state = parent.get(state)
+  }
+  nodes.reverse()
+  if (nodes.length < 3 || nodes[0] !== A || nodes[nodes.length - 1] !== B) return null
+  const chain = nodes
+  const eliminations = []
+  for (const c of graph.keys) {
+    if (c === A || c === B) continue
+    if (graph.weakLinked(A, c) && graph.weakLinked(B, c)) eliminations.push({ cell: aicCellOf(c), digit: aicDigitOf(c) })
+  }
+  return { chain, eliminations }
+}
+/**
+ * Selected candidate endpoints (different digits) → AIC matches with at least one elimination.
+ * 续二十七 11:41 用户补充：「不需要 AIC 整盘自动找，我选的节点一般有『双色』或者『链』你作为条件，
+ * 按照这个条件进行搜索 AIC」——仍只从用户所选节点出发（不整盘枚举）；当选的是 2 格（没点候选）时，
+ * 把这两格里的双色/链注释候选也纳入端点池（例如 r3c2 + r3c6 两格 + 3 组双色网 → 端点 r3c2:5 与 r3c6:2）。
+ */
+function findAicMatches(state, selectedCandidates, hint = {}) {
+  const endpoints = []
+  for (const k of selectedCandidates) if (/^r[1-9]c[1-9]:[1-9]$/.test(String(k)) && !endpoints.includes(String(k))) endpoints.push(String(k))
+  const selCells = Array.isArray(hint.selection) ? hint.selection.filter((c) => /^r[1-9]c[1-9]$/.test(String(c))) : []
+  const annKeys = Array.isArray(hint.annotationCandidates) ? hint.annotationCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
+  const digitsOf = (arr) => new Set(arr.map((k) => aicDigitOf(k)))
+  let pool = endpoints.slice()
+  if (digitsOf(pool).size < 2 && selCells.length >= 2 && selCells.length <= 2 && annKeys.length) {
+    for (const k of annKeys) if (selCells.includes(aicCellOf(k)) && !pool.includes(k)) pool.push(k)
+  }
+  if (pool.length < 2) return []
+  const graph = buildAicGraph(state)
+  const have = new Set(graph.keys)
+  const valid = pool.filter((k) => have.has(k))
+  if (valid.length < 2) return []
+  const out = []
+  const pairs = []
+  for (let i = 0; i < valid.length; i += 1) for (let j = i + 1; j < valid.length; j += 1) {
+    if (aicDigitOf(valid[i]) !== aicDigitOf(valid[j])) pairs.push([valid[i], valid[j]])
+  }
+  const seen = new Set()
+  for (const [A, B] of pairs) {
+    const key = A + '|' + B
+    if (seen.has(key)) continue
+    seen.add(key)
+    const found = findAicBetween(graph, A, B)
+    if (!found || !found.eliminations.length) continue
+    const elimTxt = found.eliminations.map((e) => e.cell + ':' + e.digit).join('、')
+    const chainTxt = found.chain.map((k) => k.replace(':', ' ')).join(' - ')
+    const cells = uniq(found.chain.map((k) => aicCellOf(k)))
+    out.push({
+      techniqueId: 'aic', kind: 'aic', digit: null, patternCells: cells,
+      eliminations: found.eliminations, placements: [],
+      explanation: '异数链（AIC）：' + A + ' 与 ' + B + ' 之间强弱链交替（' + chainTxt + '）；首尾至少一真 → 删同时看见两端的 ' + elimTxt,
+    })
+  }
+  return out
+}
+
 export function runLogicTool(state, toolId, options = {}) {
   const tool = getLogicTool(toolId) || getLogicFamily(toolId)
   if (!tool) {
@@ -431,7 +582,12 @@ export function runLogicTool(state, toolId, options = {}) {
   }
   const coverCells = explicitSelection.length ? explicitSelection : selection
   const includeInert = strictSelection ? true : (options.includeInert !== undefined ? Boolean(options.includeInert) : selection.length > 0)
-  const baseOpts = selection.length ? { selection, includeInert } : { includeInert }
+  // 续二十七: with an EXPLICIT selection, call detectors without selection and decide in
+  // strictInstanceOk scoring below (detector-level preferMatches on the annotation-merged
+  // selection could drop real active instances / pick higher-coverage inert ones).
+  // Annotation-only selection keeps the old detector-scoped path (R22 ring-from-coloring semantics).
+  const annotationOnly = strictSelection && explicitSelection.length === 0
+  const baseOpts = strictSelection && !annotationOnly ? { includeInert } : (selection.length ? { selection, includeInert } : { includeInert })
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
@@ -483,10 +639,27 @@ export function runLogicTool(state, toolId, options = {}) {
       }
     }
   }
+  // 续二十七: AIC/异数链 — only for the 数链 family, from candidate endpoints of different digits.
+  if (tool.id === 'chains' && (selectedCandidates.length >= 2 || (explicitSelection.length >= 2 && explicitSelection.length <= 2))) {
+    try {
+      const aicRaw = findAicMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
+      if (aicRaw.length) {
+        techniqueMatches.push({
+          techniqueId: 'aic', zh: '异数链',
+          names: [TECH_SHORT.aic],
+          patternCells: uniq(aicRaw.flatMap((m) => m.patternCells)),
+          eliminations: dedupeElims(aicRaw.flatMap((m) => m.eliminations)),
+          placements: [],
+          explanation: uniq(aicRaw.map((m) => m.explanation)).join('；'),
+          matches: aicRaw,
+        })
+      }
+    } catch (err) { /* AIC is additive; never break the existing chain tools */ }
+  }
   // Family aggregates (数对/数链/翼/鱼): the selected cells are authoritative ACROSS the whole family —
   // keep only the constituents covering the most selected cells (e.g. 7 selected swordfish cells → 三剑鱼,
   // not a 水母/带鳍 X翼 that merely grazes one of them); if nothing touches the selection, report elsewhere.
-  if (coverCells.length && tool.family && techniqueMatches.length > 0) {
+  if (coverCells.length && tool.family && techniqueMatches.length > 0 && (!strictSelection || annotationOnly)) {
     const cov = techniqueMatches.map((m) => coverCells.filter((c) => m.patternCells.includes(c)).length)
     const maxCov = Math.max(...cov)
     let keep = []
@@ -509,8 +682,9 @@ export function runLogicTool(state, toolId, options = {}) {
     if (keep.length && keep.length < techniqueMatches.length) techniqueMatches.splice(0, techniqueMatches.length, ...keep)
   }
   // 续二十 strict candidate-selection mode: filter down to instances that match the user's
-  // selected candidate combination exactly (see strictInstanceOk); drop any "elsewhere" hints.
-  if (strictSelection) {
+  // selected candidate combination exactly (see strictInstanceOk).
+  // 续二十七: explicit-selection path (new scoring) vs annotation-only path (old behavior).
+  if (strictSelection && annotationOnly) {
     const family = tool.family ? tool.id : (tool.group || '')
     const strictMatches = []
     for (const m of techniqueMatches) {
@@ -525,8 +699,6 @@ export function runLogicTool(state, toolId, options = {}) {
         matches: okInsts,
       }))
     }
-    // After selection-scoped filtering, prefer ACTIVE (delete/place) matches over inert ties
-    // (e.g. a real 三剑鱼 / XY链 that touches the selection beats an inert 成鱼/环 shape).
     let strictFinal = strictMatches
     if (strictFinal.length > 1) {
       const active = strictFinal.filter((m) => (m.eliminations && m.eliminations.length) || (m.placements && m.placements.length))
@@ -535,7 +707,76 @@ export function runLogicTool(state, toolId, options = {}) {
     techniqueMatches.length = 0
     techniqueMatches.push(...strictFinal)
     foundElsewhere.length = 0
+  } else if (strictSelection) {
+    const family = tool.family ? tool.id : (tool.group || '')
+    const explicitCells = explicitSelection
+    const annCells = uniq(annotationCells.concat(annotationCandidates.map((k) => String(k).split(':')[0])))
+    const allInsts = []
+    for (const m of techniqueMatches) {
+      const insts = Array.isArray(m.matches) ? m.matches : []
+      for (const inst of insts) {
+        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates)) continue
+        const pat = Array.isArray(inst.patternCells) ? inst.patternCells : []
+        const active = Boolean((inst.eliminations && inst.eliminations.length) || (inst.placements && inst.placements.length))
+        const covExp = explicitCells.filter((c) => pat.includes(c)).length
+        const covAnn = annCells.filter((c) => pat.includes(c)).length
+        allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn })
+      }
+    }
+    let pool = allInsts
+    const activePool = pool.filter((x) => x.active)
+    if (activePool.length) pool = activePool
+    // Scoring: explicit selection first; if the explicit selection touches none of the active
+    // instances (e.g. user clicked a filled cell / unrelated cells + has 双色网), fall back to
+    // annotation coverage. Inert-only matches with an explicit selection must at least cover
+    // one explicitly selected cell — otherwise they are reported as 「不在所选」/ elsewhere.
+    let scored = pool
+    const explicitActive = activePool.filter((x) => x.covExp > 0)
+    if (activePool.length) {
+      if (explicitActive.length) scored = activePool.map((x) => ({ x, score: x.covExp }))
+      else scored = activePool.map((x) => ({ x, score: x.covAnn }))
+    } else {
+      scored = pool.map((x) => ({ x, score: x.covExp })).filter((y) => y.score > 0)
+    }
+    let kept = []
+    if (scored.length) {
+      const techBest = new Map()
+      for (const y of scored) if (!techBest.has(y.x.techId) || y.score > techBest.get(y.x.techId)) techBest.set(y.x.techId, y.score)
+      const maxTech = Math.max(...techBest.values())
+      const keptTechs = new Set([...techBest.entries()].filter(([, c]) => c === maxTech).map(([t]) => t))
+      const minInst = Math.max(1, Math.ceil(maxTech / 2))
+      kept = scored.filter((y) => keptTechs.has(y.x.techId) && y.score >= minInst).map((y) => y.x)
+    }
+    if (!kept.length) {
+      // strict selection mode: no whole-board "elsewhere" hints (R20 contract) — nothing fits → miss.
+      techniqueMatches.length = 0
+    } else {
+      const byTech = new Map()
+      for (const x of kept) {
+        if (!byTech.has(x.techId)) byTech.set(x.techId, { meta: x.meta, insts: [] })
+        byTech.get(x.techId).insts.push(x.inst)
+      }
+      const strictFinal = []
+      for (const [techId, g] of byTech) {
+        const insts = g.insts
+        const names = matchedLabels(techId, { matches: insts, zh: g.meta.zh })
+        strictFinal.push(Object.assign({}, g.meta, {
+          names,
+          eliminations: dedupeElims(insts.flatMap((i) => i.eliminations || [])),
+          placements: dedupePlacements(insts.flatMap((i) => i.placements || [])),
+          patternCells: uniq(insts.flatMap((i) => i.patternCells || [])),
+          explanation: uniq(insts.map((i) => i.explanation || '').filter(Boolean)).join('；'),
+          matches: insts,
+        }))
+      }
+      const order = new Map(techniqueMatches.map((m, i) => [m.techniqueId, i]))
+      strictFinal.sort((a, b) => (order.get(a.techniqueId) ?? 99) - (order.get(b.techniqueId) ?? 99))
+      techniqueMatches.length = 0
+      techniqueMatches.push(...strictFinal)
+      foundElsewhere.length = 0
+    }
   }
+  if (strictSelection) foundElsewhere.length = 0
   const matched = techniqueMatches.length > 0
   const eliminations = dedupeElims(techniqueMatches.flatMap((m) => m.eliminations))
   const placements = dedupePlacements(techniqueMatches.flatMap((m) => m.placements))

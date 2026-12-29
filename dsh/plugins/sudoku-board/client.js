@@ -6846,6 +6846,22 @@ window.__ModuleLoader__.load({
         }
         return true
       }
+      // 续二十七: recognition-only notes (inert patterns such as 成环/成鱼 with nothing to delete) are
+      // also recorded in the timeline so the exported record / history shows what the tool recognized
+      // (user: 「我希望识别的简化信息也在历史记录里」). Same-state node: undo pops it without board change.
+      const appendHistoryNote = (label) => {
+        const h = historyRef.current
+        if (!h) return false
+        const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
+        const kept = h.entries.slice(0, h.current + 1)
+        kept.push({ label: String(label || '识别'), state: historyStateOf(editorRef.current), kind: 'edit' })
+        while (kept.length > HISTORY_MAX + 1) kept.shift()
+        h.entries = kept
+        h.current = kept.length - 1
+        setHistoryVersion((v) => v + 1)
+        if (droppedFuture > 0) showFeedback('已从回看处继续：已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点（识别已记入时间轴）', true, Boolean(pin))
+        return true
+      }
       // Consequence-only changes (双值 auto white re-sync) amend the current node snapshot
       // instead of creating an extra history node.
       const amendHistory = (next) => {
@@ -8637,6 +8653,14 @@ window.__ModuleLoader__.load({
         const headline = matchedNames.length ? matchedNames.join('、') : label
         const whys = ((res && res.techniqueMatches) || []).map((m) => ({ name: (m.names || []).join(' / ') || m.zh || m.techniqueId, explanation: m.explanation || '' })).filter((w) => w.explanation)
         const whereText = '所选候选/格'
+        // 续二十七: simplified recognition label (same as the mini chip: first name +N, compact aliases)
+        // is used in the timeline node labels too (user: 「识别的简化信息也在历史记录里」).
+        const logicShort = (names) => {
+          const MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
+          const ns = (Array.isArray(names) ? names : []).map((n) => MAP[String(n)] || String(n)).filter(Boolean)
+          if (!ns.length) return ''
+          return ns[0] + (ns.length > 1 ? '+' + String(ns.length - 1) : '')
+        }
         const fail = (msg, st) => {
           setToolResult({ status: st || 'miss', toolId, label, matchedNames, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
           showFeedback(msg, false, Boolean(pin))
@@ -8667,9 +8691,11 @@ window.__ModuleLoader__.load({
           const parts = []
           if (elimTxt) parts.push('删 ' + elimTxt)
           if (placeTxt) parts.push('填 ' + placeTxt)
-          const nameTxt = matchedNames.length && matchedNames.join('、') !== label ? '（' + matchedNames.join('、') + '）' : ''
+          const shortName = logicShort(matchedNames)
+          const nameTxt = shortName && shortName !== label ? '（' + shortName + '）' : ''
           const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）')
           if (applied && next !== cur) commitHistory(next, nodeLabel)
+          else if (parts.length) appendHistoryNote(nodeLabel + ' · 成立但无可排除')
           toolSelRef.current = []
           setToolSel([])
           if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
@@ -8681,8 +8707,10 @@ window.__ModuleLoader__.load({
         if (status === 'inert') {
           // 续二十二: X环偶环等「成立但无可排除」把引擎说明带上（例如「成环（偶环）…不是矛盾」）。
           const why = res && res.explanation ? '（' + String(res.explanation) + '）' : ''
-          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可排除：' + headline + why + whereText + '上成立，但盘面不变（不是矛盾）', eliminations: [], placements: [], patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
-          showFeedback('成立但无可排除：' + headline + '（盘面不变）', true, Boolean(pin))
+          const shortInert = logicShort(matchedNames)
+          appendHistoryNote('逻辑工具：' + label + (shortInert ? '（' + shortInert + '）' : '') + ' · 成立但无可排除')
+          setToolResult({ status: 'inert', toolId, label, matchedNames, headline, text: '成立但无可排除：' + headline + why + whereText + '上成立，但盘面不变（不是矛盾；已记入时间轴）', eliminations: [], placements: [], patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
+          showFeedback('成立但无可排除：' + headline + '（盘面不变；已记入时间轴）', true, Boolean(pin))
           return
         }
         if (status === 'elsewhere') {

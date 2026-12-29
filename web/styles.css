@@ -2677,3 +2677,23 @@ body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="too
     padding: 0 1px 0 2px !important;
   }
 }
+
+/* 续二十六：导入（自动识别格式）弹窗里的「选择 .json / .md 文件」行 */
+.import-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+
+
+/* 续二十七：更新说明面板（更新刷新后自动弹出；列出实现 / 未实现） */
+.modal-update-notes { max-width: 680px; }
+.update-notes-body { max-height: 60vh; overflow-y: auto; margin: 4px 0 10px; padding-right: 4px; }
+.update-notes-h { margin: 12px 0 6px; font-size: 14px; font-weight: 700; color: var(--ink, #16202c); }
+.update-notes-h[data-web-update-notes-h="pending"] { color: #8a5a00; }
+.update-notes-list { margin: 0 0 6px; padding-left: 20px; }
+.update-notes-list li { margin: 5px 0; line-height: 1.55; font-size: 13px; }
+.sb-update-notes-open { margin-top: 6px; padding: 4px 8px; border: 1px solid #c9d7ff; border-radius: 8px; background: #f2f6ff; color: #1b46b5; font-size: 12px; cursor: pointer; }
+.sb-update-notes-open:hover { background: #e6eeff; }

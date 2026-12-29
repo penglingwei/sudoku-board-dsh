@@ -1,0 +1,264 @@
+{
+ "kind": "local full tool-loop summary (parsed from r27-full.log; log is authoritative)",
+ "finishedAt": "2026-12-29T03:57:59Z",
+ "base": "http://127.0.0.1:8803/",
+ "build": "c6636df0-dirty (code c6636df + R27 changes; code commit 2277391)",
+ "loops": [
+  {
+   "name": "fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做",
+   "ok": true,
+   "ms": 9196,
+   "checks": 28,
+   "failed": 0
+  },
+  {
+   "name": "candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新",
+   "ok": true,
+   "ms": 11804,
+   "checks": 20,
+   "failed": 0
+  },
+  {
+   "name": "candhl 删候选不取消选中（续十七）：单格/多选/清空/只删/自动1 侧效应删掉高亮候选后选区保留（不 unfocus、工具条不收）；高亮底只在未选中的同数字候选格；撤销恢复候选与高亮底、选区仍在",
+   "ok": true,
+   "ms": 18679,
+   "checks": 21,
+   "failed": 0
+  },
+  {
+   "name": "auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭",
+   "ok": true,
+   "ms": 9605,
+   "checks": 11,
+   "failed": 0
+  },
+  {
+   "name": "a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候选/开自动1 引发的自动填入不把高亮跳成填入的数字；撤销后仍保留原高亮；显式填数/点已填格仍照常切换",
+   "ok": true,
+   "ms": 11281,
+   "checks": 8,
+   "failed": 0
+  },
+  {
+   "name": "color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新",
+   "ok": true,
+   "ms": 5952,
+   "checks": 10,
+   "failed": 0
+  },
+  {
+   "name": "highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久",
+   "ok": true,
+   "ms": 4701,
+   "checks": 7,
+   "failed": 0
+  },
+  {
+   "name": "link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新",
+   "ok": true,
+   "ms": 9695,
+   "checks": 14,
+   "failed": 0
+  },
+  {
+   "name": "linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字）",
+   "ok": true,
+   "ms": 10950,
+   "checks": 7,
+   "failed": 0
+  },
+  {
+   "name": "chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作",
+   "ok": true,
+   "ms": 8879,
+   "checks": 4,
+   "failed": 0
+  },
+  {
+   "name": "candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变",
+   "ok": true,
+   "ms": 6161,
+   "checks": 7,
+   "failed": 0
+  },
+  {
+   "name": "bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新",
+   "ok": true,
+   "ms": 7397,
+   "checks": 11,
+   "failed": 0
+  },
+  {
+   "name": "two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新",
+   "ok": true,
+   "ms": 11682,
+   "checks": 14,
+   "failed": 0
+  },
+  {
+   "name": "als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新",
+   "ok": true,
+   "ms": 13752,
+   "checks": 8,
+   "failed": 0
+  },
+  {
+   "name": "multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view",
+   "ok": true,
+   "ms": 5104,
+   "checks": 10,
+   "failed": 0
+  },
+  {
+   "name": "cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点",
+   "ok": true,
+   "ms": 11585,
+   "checks": 12,
+   "failed": 0
+  },
+  {
+   "name": "toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步",
+   "ok": true,
+   "ms": 9202,
+   "checks": 13,
+   "failed": 0
+  },
+  {
+   "name": "quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七）",
+   "ok": true,
+   "ms": 11822,
+   "checks": 19,
+   "failed": 0
+  },
+  {
+   "name": "timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用",
+   "ok": true,
+   "ms": 10146,
+   "checks": 10,
+   "failed": 0
+  },
+  {
+   "name": "redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前）",
+   "ok": true,
+   "ms": 16006,
+   "checks": 14,
+   "failed": 0
+  },
+  {
+   "name": "export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致",
+   "ok": true,
+   "ms": 6870,
+   "checks": 7,
+   "failed": 0
+  },
+  {
+   "name": "import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做",
+   "ok": true,
+   "ms": 5673,
+   "checks": 5,
+   "failed": 0
+  },
+  {
+   "name": "logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx57 用户盘 0600be06（3 组双色网、选区 r4c8）不再靠注释凑 inert；选强链环 8 格必须 hit 强链环（不能 inert X环）；X链/XY链/W-Wing 选区命中并删候选；带鳍鱼漏鳍格仍命中删两数",
+   "ok": true,
+   "ms": 41765,
+   "checks": 26,
+   "failed": 0
+  },
+  {
+   "name": "recordimport 导入记录/状态（续二十七）：自动识别格式——导出记录 .json（带每步状态）连时间轴恢复、复制给助手整段文字、.md 回放、导出状态 JSON、文件选择、坏 JSON 报错、DIY 自定义题记录导入",
+   "ok": true,
+   "ms": 29377,
+   "checks": 14,
+   "failed": 0
+  },
+  {
+   "name": "linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新",
+   "ok": true,
+   "ms": 8738,
+   "checks": 10,
+   "failed": 0
+  },
+  {
+   "name": "update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新加载态+内联启动页+已更新确认条+?v= 重新加载/版本文件异常不崩",
+   "ok": true,
+   "ms": 15176,
+   "checks": 21,
+   "failed": 0
+  },
+  {
+   "name": "qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限",
+   "ok": true,
+   "ms": 23927,
+   "checks": 23,
+   "failed": 0
+  },
+  {
+   "name": "picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持",
+   "ok": true,
+   "ms": 5899,
+   "checks": 8,
+   "failed": 0
+  },
+  {
+   "name": "hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色/双色都=选中该格+高亮保持，续十七统一）、棋盘空白边距保持（三字符工具）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴",
+   "ok": true,
+   "ms": 65007,
+   "checks": 116,
+   "failed": 0
+  },
+  {
+   "name": "quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局",
+   "ok": true,
+   "ms": 10726,
+   "checks": 14,
+   "failed": 0
+  },
+  {
+   "name": "hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点",
+   "ok": true,
+   "ms": 32524,
+   "checks": 65,
+   "failed": 0
+  },
+  {
+   "name": "peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留",
+   "ok": true,
+   "ms": 4024,
+   "checks": 6,
+   "failed": 0
+  },
+  {
+   "name": "timerpause 续二十三：暂停时盘面灰掉+中间「▶ 继续」按钮、点它/胶囊恢复；退到后台（visibilitychange/freeze）自动暂停+回前台仍暂停、刷新不误停；暂停中键盘不改盘",
+   "ok": true,
+   "ms": 28476,
+   "checks": 24,
+   "failed": 0
+  },
+  {
+   "name": "testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步",
+   "ok": true,
+   "ms": 39421,
+   "checks": 36,
+   "failed": 0
+  },
+  {
+   "name": "v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下",
+   "ok": true,
+   "ms": 44477,
+   "checks": 32,
+   "failed": 0
+  },
+  {
+   "name": "deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出",
+   "ok": true,
+   "ms": 24502,
+   "checks": 17,
+   "failed": 0
+  }
+ ],
+ "totalLoops": 36,
+ "totalChecks": 672,
+ "failed": 0,
+ "result": "PASS: 36/36 loops, 672 checks, 0 failed → http://127.0.0.1:8803/"
+}

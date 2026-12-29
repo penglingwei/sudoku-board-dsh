@@ -12,6 +12,8 @@ import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
+import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
+import { UPDATE_NOTES } from './update-notes.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
@@ -29,7 +31,7 @@ const mod = def.factory((name) => {
   if (name === 'react-dom') return ReactDOM
   throw new Error('unknown module required by sudoku-board client: ' + String(name))
 })
-const { BoardCard, parseSpec, clearDraft, makeSnapshot, editorToModel, createEditorState } = mod.__test
+const { BoardCard, parseSpec, clearDraft, saveDraft, normalizeEditorState, makeSnapshot, editorToModel, createEditorState } = mod.__test
 
 const STORE_KEY = 'sudoku-board-web:state:v1'
 const PROGRESS_KEY = 'sudoku-board-web:progress:v1'
@@ -209,15 +211,103 @@ function makeImported(result) {
   }
 }
 
+/**
+ * 续二十七 (2026-12-29 10:41–10:44 用户): 「导出记录能不能导入当前网站」「自动判断导入的数据是什么格式」。
+ * 把 detectImportPayload 识别出的导出记录 / 导出状态 / 快照计划成：目标题目（能对上内置题就回原题；
+ * 否则建自定义 DIY 题）+ 还原后的编辑器状态 + 时间轴（有每步完整状态则完整恢复；否则只恢复当前盘面）。
+ * 纯函数（除读 ALL_PUZZLES / parseSpec / normalizeEditorState），不写 localStorage；由 App 的 runImportRecord 落盘。
+ */
+function planRecordImport(det) {
+  const obj = (det && det.data) || {}
+  const variant = String(obj.variant || 'classic')
+  if (variant && variant !== 'classic') return { ok: false, errors: ['目前网页只支持导入经典 9×9 的记录/状态（变体：' + variant + '）；混沌盘记录暂不支持。'] }
+  const rawGivens = cleanGivens(obj.givens || {})
+  const rawValues = valuesFromRecord(obj)
+  if (Object.keys(rawValues).length === 0) return { ok: false, errors: ['记录里没有可用的盘面值（values / valuesText 为空或格式不符），无法导入。'] }
+  const rid = String(obj.puzzle || (obj.puzzleInfo && obj.puzzleInfo.id) || '')
+  const builtin = ALL_PUZZLES.find((p) => p.id === rid)
+  let target = null; let isCustom = false; let importedPuzzle = null
+  if (builtin && sameGivens(cleanGivens(builtin.givens || {}), rawGivens)) target = builtin
+  if (!target) {
+    const givens = rawGivens
+    importedPuzzle = { id: CUSTOM_ID, title: '自定义题目', subtitle: '经典 9×9 · 3×3 宫 · ' + String(Object.keys(givens).length) + ' 给定 · 导入记录', level: '自定义', givensCount: Object.keys(givens).length, givens }
+    target = importedPuzzle; isCustom = true
+  }
+  let baseModel
+  try { baseModel = resolvePuzzle(target).model } catch (err) { return { ok: false, errors: ['题目无法解析：' + String(err && err.message ? err.message : err)] } }
+  const baseGivens = baseModel.givens instanceof Map ? Object.fromEntries(baseModel.givens) : (baseModel.givens || {})
+  const values = Object.assign({}, rawValues)
+  for (const cell of Object.keys(baseGivens)) { if (!(cell in values)) values[cell] = baseGivens[cell] }
+  // 与 base 给定不一致的值（除非该格是自定义题给定）→ 交给 normalizeEditorState 校验；先去掉与给定同格但不同数的值避免脏值
+  for (const cell of Object.keys(baseGivens)) { values[cell] = baseGivens[cell] }
+  // 续二十七：网页版的 fills 不设 editor.fresh（导出状态里 newCells 为空），stateId 也因此把所有
+  // values 当作非「新填」哈希；导入时不能自动把非给定值标成 fresh，否则 stateId 会变（如 0600be06→0931393b）。
+  // 有显式 fresh 就沿用（兼容 DSH 快照/带 fresh 的旧状态），否则保持空。
+  const fresh = (obj.fresh && typeof obj.fresh === 'object' && !Array.isArray(obj.fresh)) ? obj.fresh : {}
+  const rawEditor = {
+    values, fresh,
+    candidates: obj.candidates && typeof obj.candidates === 'object' ? obj.candidates : {},
+    fills: fillsFromRecord(obj, baseModel.colorOptions || []),
+    borders: Array.isArray(obj.borders) ? obj.borders : [],
+    links: obj.links, candColors: obj.candColors, twoNets: obj.twoNets, als: obj.als, assumptions: obj.assumptions,
+    variant: baseModel.variant || '',
+  }
+  const snapEditor = normalizeEditorState(baseModel, rawEditor)
+  if (!snapEditor) return { ok: false, errors: ['记录里的盘面/标注字段无法归一化（可能来自不兼容的版本）。'] }
+  const info = recordTimelineInfo(obj)
+  let entries = []; let current = 0; let futureDropped = 0; let timelineMode = 'snapshot'
+  if (det.kind === 'record' && info.withStates && info.entries.length) {
+    const norm = []
+    for (let idx = 0; idx < info.entries.length; idx += 1) {
+      const e = info.entries[idx]; const st = info.stateEntries[idx]
+      const ns = normalizeEditorState(baseModel, st && st.state)
+      if (!ns) { norm.length = 0; break }
+      const entry = { label: e.label, kind: e.kind, state: ns }
+      if (e.of !== undefined) entry.of = e.of
+      norm.push(entry)
+      if (norm.length === info.current + 1) entry.state = snapEditor
+    }
+    if (norm.length === info.entries.length) {
+      const cur = Math.max(0, Math.min(norm.length - 1, info.current))
+      entries = norm.slice(0, cur + 1)
+      entries[entries.length - 1] = Object.assign({}, entries[entries.length - 1], { state: snapEditor })
+      futureDropped = Math.max(0, norm.length - entries.length)
+      current = entries.length - 1
+      timelineMode = 'full'
+    }
+  }
+  if (!entries.length) {
+    const start = createEditorState(baseModel)
+    let label
+    if (det.kind === 'record') {
+      const md = String(obj.format || '') === 'sudoku-board/web-record@1'
+      label = md
+        ? '导入记录（.md 回放只含当前盘面；原时间轴 ' + String(info.steps) + ' 步）'
+        : '导入记录（当前盘面；原时间轴 ' + String(info.steps) + ' 步未附带每步状态）'
+    } else {
+      label = '导入记录（导出状态 · 当前盘面）'
+    }
+    entries = [{ label: '开始', kind: 'start', state: start }, { label, kind: 'edit', state: snapEditor }]
+    current = 1
+    timelineMode = 'snapshot'
+  }
+  return {
+    ok: true, target, isCustom, importedPuzzle, baseModel, editor: snapEditor,
+    history: { entries, current }, timelineMode, futureDropped, totalSteps: info.steps,
+    filled: Object.keys(snapEditor.values || {}).length, candidateCells: Object.keys(snapEditor.candidates || {}).length,
+  }
+}
+
 function helpParagraphs(deploy) {
   const d = deploy || {}
   return [
-    h('p', { key: 'p-import' }, '从 sudoku.coach 导入：在盘面上按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'C'), '（Copy Sudoku，压缩文本 SCv7_32_…）或 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'X'), '（Copy Sudoku (81 digits)），复制后点右上角「导入题目」粘贴并载入；也支持直接粘贴 81 位题面（1–9 为给定、0 或 . 为空格）与 9 行网格（空格/| 分隔；- 或 _ 也可表示空格）。'),
-    h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴（81 位题面、9 行网格或 sudoku.coach 压缩文本）：识别成功会立即载入为自定义题目。'),
+    h('p', { key: 'p-import' }, '导入（自动识别格式）：点右上角「导入」（手机在更多里），把内容粘贴进来或点「选择 .json / .md 文件」；在页面空白处 Ctrl+V 也可直接识别。支持 4 种，自动判断无需选格式：① 从 sudoku.coach 复制题面（Ctrl+C 压缩文本 SCv7_32_… 或 Ctrl+X 81 位）；② 81 位题面（1–9 给定、0 或 . 空格）与 9 行网格；③ 本页「导出记录」.json（默认含每步完整状态，可连时间轴一起还原；取消勾选则只还原当前盘面）/ .md（回放 JSON 只含当前盘面）；④ 「导出状态」.json / .md（盘面+候选+标注，无时间轴）。'),
+    h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴：题面（81 位 / 9 行网格 / sudoku.coach 压缩文本）→ 载入为自定义题目；导出记录 / 导出状态的 JSON 或整段文字 → 还原盘面、候选、标注（.json 记录可连时间轴；导出状态与 .md 记录时间轴为「开始 → 导入记录」）。'),
+    h('p', { key: 'p-update' }, '更新说明：点更新提示里的「更新 / 立即刷新」重新加载后，会自动弹出「更新说明」面板，列出这一批实现了什么、还有什么没实现/已知限制（完整记录见更新日志）；「已更新到最新版本」确认条上也能再打开。'),
     h('p', { key: 'p-builtin' }, '本页自带 40 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 20 道「硬核」题（Nx46–Nx65：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格；前 10 道 Nx46–Nx55 需 8–15 步硬技巧，第二弹 Nx56–Nx65 需 8–12 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
-    h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。需要逐步骤复核时可勾选「附带每步完整状态」。'),
-    h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
+    h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。「附带每步完整状态」默认勾选（导出的 .json 可回本页「导入」连时间轴一起还原；取消勾选可减小体积，但导入只还原当前盘面）。'),
+    h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。导出的 .json / .md 也可回本页「导入」还原盘面/候选/标注（时间轴为「开始 → 导入记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
     h('p', { key: 'p-keys' }, '工具条（左手两排）：', h('kbd', null, 'Q'), ' 填数 · ', h('kbd', null, 'W'), ' 候选 · ', h('kbd', null, 'E'), ' 着色 · ', h('kbd', null, 'R'), ' 高亮 · ', h('kbd', null, 'A'), ' 链 · ', h('kbd', null, 'S'), ' 候选色 · ', h('kbd', null, 'D'), ' 双色 · ', h('kbd', null, 'F'), ' 逻辑（页签在最后：数对 / 数链 / 翼 / 鱼 / 剩余 / ALS；ALS 点逻辑页签里的「ALS」键进构建/查看，G 不再用）；', h('kbd', null, 'Z'), ' 撤销 · ', h('kbd', null, 'X'), ' 双值 · ', h('kbd', null, 'C'), ' 自动1 · ', h('kbd', null, 'V'), ' 多选 · ', h('kbd', null, 'B'), ' 重做 · ', h('kbd', null, 'Esc'), ' 取消选区/多选；高亮页签内 ', h('kbd', null, 'Y'), ' 开关 XY 高亮。双色：点候选数字设/取消起点；点非候选数区域＝正常选中该格（已填格切高亮），高亮保持不取消；点棋盘边距保持。'),
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
@@ -291,7 +381,7 @@ function UpdateNotice({ version, phase, onDismiss, onRefresh }) {
 
 /** 「已更新到最新版本」确认条（续七）：重载完成后短暂显示（自动消失，约 2.8s），让用户确认
  *  刚才的「立即刷新」已经生效（新版本页面看起来可能与旧版一模一样）；点一下可提前关闭。 */
-function UpdateDone({ version, onClose }) {
+function UpdateDone({ version, onClose, onOpenNotes }) {
   return h('div', {
     className: 'sb-update sb-update-done', 'data-web-update-done': '', 'data-web-update-done-version': version || '',
     role: 'status', 'aria-live': 'polite', 'aria-label': '已更新到最新版本',
@@ -307,6 +397,10 @@ function UpdateDone({ version, onClose }) {
         h('span', { className: 'sb-update-heading', 'data-web-update-done-heading': '' }, '已更新到最新版本'),
       ),
       h('div', { className: 'sb-update-sub', 'data-web-update-done-sub': '' }, '新版本已生效；做题进度已自动保留。'),
+      onOpenNotes ? h('button', {
+        type: 'button', className: 'sb-update-notes-open', 'data-web-update-notes-open': '',
+        onClick: (e) => { try { if (e) e.stopPropagation() } catch { /* ignore */ } onOpenNotes() },
+      }, '更新说明：这次更新了什么？') : null,
     ),
   )
 }
@@ -348,7 +442,7 @@ function App() {
   const [importText, setImportText] = React.useState('')
   const [importErrors, setImportErrors] = React.useState([])
   const [exportOpen, setExportOpen] = React.useState(false)
-  const [exportIncludeStates, setExportIncludeStates] = React.useState(false)
+  const [exportIncludeStates, setExportIncludeStates] = React.useState(true)
   const [exportInfo, setExportInfo] = React.useState(null)
   const [exportCopied, setExportCopied] = React.useState(false)
   const [exportError, setExportError] = React.useState('')
@@ -361,11 +455,12 @@ function App() {
   // 续二十一: phones put secondary actions (说明/更新日志/导出/导入/部署 Prompt/GitHub) in a
   // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + more (no random: 续二十二 removed it — accidental taps lost progress).
   const [moreOpen, setMoreOpen] = React.useState(false)
+  const [updateNotesOpen, setUpdateNotesOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
   // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
   // toast hides behind modals instead of covering them.
-  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen
   const [progress, setProgress] = React.useState(loadProgress)
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
@@ -398,6 +493,7 @@ function App() {
   const boardHostRef = React.useRef(null)
   const pauseOverlayBtnRef = React.useRef(null)
   const importTextareaRef = React.useRef(null)
+  const importFileRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
   const stateTextareaRef = React.useRef(null)
   const pickerSelectedRef = React.useRef(null)
@@ -714,6 +810,7 @@ function App() {
       else if (exportOpen) setExportOpen(false)
       else if (stateExportOpen) setStateExportOpen(false)
       else if (importOpen) setImportOpen(false)
+      else if (updateNotesOpen) setUpdateNotesOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey, true)
@@ -729,7 +826,7 @@ function App() {
       clearTimeout(t)
       for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
     }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, anyModal])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, anyModal])
 
   // Move focus into the help / export dialogs when they open (picker & import focus their own
   // controls below); combined with inert on the page behind, Tab stays inside the dialog.
@@ -757,9 +854,59 @@ function App() {
     return () => clearTimeout(t)
   }, [pickerOpen])
 
-  /** 解析并载入自定义题（含 sudoku.coach 压缩文本解压）；返回 {ok, errors} 供弹窗显示错误。 */
+  /** 续二十七：把识别出的导出记录 / 导出状态 / 快照还原到当前网站（写本机 draft + 切题 + 重置计时/进度）。 */
+  const runImportRecord = React.useCallback((det) => {
+    const plan = planRecordImport(det)
+    if (!plan.ok) return { ok: false, errors: plan.errors || ['记录无法导入。'] }
+    const target = plan.target
+    const scope = SCOPE + ':' + target.id
+    try { clearDraft(plan.baseModel, SESSION, scope) } catch { /* ignore */ }
+    const saved = saveDraft(plan.baseModel, SESSION, plan.editor, scope, plan.history)
+    if (!saved || !saved.ok) return { ok: false, errors: ['写入本机存储失败（可能浏览器空间不足）：' + String((saved && saved.error) || '未知错误')] }
+    try {
+      const nextProg = Object.assign({}, progressRef.current, { [target.id]: { edited: true, filled: plan.filled, candidates: plan.candidateCells, updatedAt: Date.now() } })
+      progressRef.current = nextProg
+      setProgress(nextProg)
+      saveProgress(nextProg)
+    } catch { /* ignore */ }
+    try {
+      const map = Object.assign({}, loadTimerMap(), { [target.id]: 0 })
+      saveTimerMap(map)
+      setTimerMap(map)
+      if (target.id === activeIdRef.current) {
+        timerBaseRef.current = 0
+        timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
+        timerLastSaveRef.current = Date.now()
+        setTimerElapsed(0)
+      }
+    } catch { /* ignore */ }
+    if (plan.isCustom) { setImported(plan.importedPuzzle); setActiveId(CUSTOM_ID) } else setActiveId(target.id)
+    setNonce((n) => n + 1)
+    setImportOpen(false)
+    setImportText('')
+    setImportErrors([])
+    const targetLabel = plan.isCustom ? '自定义题目（' + String(plan.importedPuzzle.givensCount) + ' 给定）' : shortTitle(target) + ' · ' + target.id
+    let msg = '已导入' + (det.kind === 'record' ? '记录' : '状态') + '：' + targetLabel + ' · ' + String(plan.filled) + '/81 格 · 候选 ' + String(plan.candidateCells) + ' 格'
+    if (plan.timelineMode === 'full') msg += ' · 时间轴 ' + String(plan.history.entries.length) + ' 节点'
+    else msg += ' · 时间轴仅「开始 → 导入记录」'
+    if (plan.futureDropped) msg += '（回看留下的 ' + String(plan.futureDropped) + ' 个灰色未来节点未导入）'
+    if (plan.timelineMode !== 'full' && det.kind === 'record') {
+      msg += det.format === 'sudoku-board/web-record@1'
+        ? '；.md 回放不含每步状态（要连时间轴导入请用导出记录 .json）'
+        : '；要连时间轴一起导入，导出记录时请勾选「附带每步完整状态」'
+    }
+    if (saved.degraded) msg += '（存储受限，时间轴已缩短）'
+    setStatus(msg)
+    return { ok: true, plan }
+  }, [])
+
+  /** 解析并载入：自动识别 题面文本 / 导出记录 / 导出状态 / 快照；返回 {ok, errors} 供弹窗显示错误。 */
   const runImport = React.useCallback(async (raw) => {
-    const result = await parsePuzzleTextAsync(raw)
+    const text = String(raw == null ? '' : raw)
+    const det = detectImportPayload(text)
+    if (det.kind === 'invalid') return { ok: false, errors: [det.reason || '无法识别的数据格式。'] }
+    if (det.kind === 'record' || det.kind === 'state') return runImportRecord(det)
+    const result = await parsePuzzleTextAsync(text)
     if (!result.ok) return { ok: false, errors: result.errors || ['题面无法识别。'] }
     const p = makeImported(result)
     let resolved
@@ -776,19 +923,22 @@ function App() {
     const from = result.format === 'sudoku.coach' ? ' · sudoku.coach 文本' : ''
     setStatus('已载入自定义题目 · ' + String(result.givensCount) + ' 给定' + from + note)
     return { ok: true, warnings: result.warnings || [] }
-  }, [clearProgressFor])
+  }, [clearProgressFor, runImportRecord])
 
   const runImportRef = React.useRef(runImport)
   runImportRef.current = runImport
 
-  // 全局粘贴：不在输入框内直接 Ctrl+V sudoku.coach 81 位题面即可载入（弹窗内仍走「载入题面」按钮）。
+  // 全局粘贴：不在输入框内直接 Ctrl+V 即可载入——题面（sudoku.coach 81 位 / 9 行网格）或
+  // 导出记录 / 导出状态 / 快照（JSON 或含 ```json 代码块的 .md 文本；支持长文本），自动识别格式。
   React.useEffect(() => {
     const onPaste = (e) => {
       const target = e.target
       if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)) return
       const text = (e.clipboardData || window.clipboardData) ? (e.clipboardData || window.clipboardData).getData('text') : ''
-      if (!text || text.length > 20000) return
-      const maybe = parsePuzzleText(text).ok || /SCv\d+_|32_[0-9a-v]{16,}/.test(text)
+      if (!text) return
+      const recLike = /sudoku-board\/(web-export|web-record|web-state|snapshot)@|sudoku-board-export|"valuesText"\s*:|"puzzleInfo"\s*:|"timelineStates"\s*:/.test(text)
+      if (!recLike && text.length > 20000) return
+      const maybe = recLike || parsePuzzleText(text).ok || /SCv\d+_|32_[0-9a-v]{16,}/.test(text)
       if (!maybe) return
       e.preventDefault()
       runImportRef.current(text).then((out) => {
@@ -807,7 +957,18 @@ function App() {
   const submitImport = async (e) => {
     if (e && e.preventDefault) e.preventDefault()
     const out = await runImport(importText)
-    if (!out.ok) setImportErrors(out.errors || ['题面无法识别。'])
+    if (!out.ok) setImportErrors(out.errors || ['题面或记录无法识别。'])
+  }
+  const onImportFileChange = async (e) => {
+    const input = e && e.target
+    const file = input && input.files && input.files[0]
+    if (!file) return
+    let text = ''
+    try { text = await file.text() } catch (err) { setImportErrors(['读取文件失败：' + String(err && err.message ? err.message : err)]); return }
+    try { input.value = '' } catch { /* ignore */ }
+    setImportText(text)
+    const out = await runImport(text)
+    if (!out.ok) setImportErrors(out.errors || ['文件内容无法识别。'])
   }
   const copyDeployPrompt = async () => {
     const ok = await copyText(deployPrompt)
@@ -989,9 +1150,10 @@ function App() {
     return info
   }, [buildExport])
   const openExport = () => {
-    setExportIncludeStates(false)
+    // 续二十七：默认附带每步完整状态，导出的 .json 才能回本页「导入」连时间轴一起还原（可取消勾选减体积）。
+    setExportIncludeStates(true)
     setExportOpen(true)
-    refreshExport(false)
+    refreshExport(true)
   }
   const toggleExportStates = (checked) => {
     setExportIncludeStates(checked)
@@ -1181,6 +1343,8 @@ function App() {
       let lv = ''
       try { const m = document.querySelector('meta[name="sb-version"]'); lv = normalizeVersion(m ? m.getAttribute('content') : '') } catch { /* ignore */ }
       setUpdateDoneVersion(lv || wasReloading)
+      // 续二十七: 更新刷新完成后自动弹出「更新说明」面板（实现了什么 / 还没实现什么）。
+      setUpdateNotesOpen(true)
     }
     const onPageShow = (e) => {
       if (!e || !e.persisted) return
@@ -1360,7 +1524,7 @@ function App() {
         h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
         h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
-        h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '粘贴 sudoku.coach 题面或 9 行网格' }, h('span', { className: 'btn-full' }, '导入题目'), h('span', { className: 'btn-short' }, '导入')),
+        h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '导入：题面 / 导出记录 / 导出状态（自动识别格式；可选 .json / .md 文件）' }, h('span', { className: 'btn-full' }, '导入'), h('span', { className: 'btn-short' }, '导入')),
         // 一键「复制部署 Prompt」（2026-12-28 晚 18:56 user）：把项目交给别人的 AI Agent，部署到他们自己的 GitHub Pages / 本地。
         h('button', {
           type: 'button', className: 'btn btn-ghost deploy-prompt-open', 'data-web-deploy-prompt': '', 'data-web-deploy-copied': deployCopied ? 'true' : 'false',
@@ -1427,7 +1591,7 @@ function App() {
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导出状态'), h('span', { className: 'more-item-sub' }, '完整盘面状态 JSON；复制给助手分析/求提示')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'import', onClick: () => { setMoreOpen(false); openImport() } },
-            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导入题目'), h('span', { className: 'more-item-sub' }, '粘贴 sudoku.coach 题面或 9 行网格')),
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导入'), h('span', { className: 'more-item-sub' }, '题面 / 记录 / 状态（自动识别）')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'deploy', onClick: () => { setMoreOpen(false); copyDeployPrompt() } },
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, deployCopied ? '已复制部署 Prompt ✓' : '复制部署 Prompt'), h('span', { className: 'more-item-sub' }, '发给你的 AI Agent，部署到你自己的 GitHub Pages')),
@@ -1548,11 +1712,16 @@ function App() {
     },
       h('div', { className: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'import-title' },
         h('div', { className: 'modal-head' },
-          h('h2', { id: 'import-title' }, '导入题目'),
+          h('h2', { id: 'import-title' }, '导入（自动识别格式）'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setImportOpen(false) }, '×'),
         ),
-        h('p', { className: 'modal-desc' }, '粘贴 sudoku.coach 题面：盘面 Ctrl+C（压缩文本 SCv7_32_…）或 Ctrl+X（Copy Sudoku (81 digits)）；也支持 81 位题面串 / 9 行网格。1–9 为给定，0 / . / - / _ 为空格。'),
+        h('p', { className: 'modal-desc' }, '自动识别 4 种内容，无需选格式：① 题面（sudoku.coach Ctrl+C 压缩文本 / 81 位 / 9 行网格）；② 导出记录 .json（默认含每步完整状态，可连时间轴一起恢复）；③ 导出记录 .md（回放 JSON 只含当前盘面）；④ 导出状态 .json / .md（盘面 + 候选 + 标注，无时间轴）。也可以粘贴本页「导出记录 / 导出状态」复制出来的整段文字；在页面空白处 Ctrl+V 粘贴导出记录/状态也会直接识别。'),
         h('form', { onSubmit: submitImport },
+          h('input', { ref: importFileRef, type: 'file', accept: '.json,.md,.txt,application/json,text/markdown,text/plain', 'data-web-import-file': '', style: { display: 'none' }, onChange: onImportFileChange }),
+          h('div', { className: 'import-file-row' },
+            h('button', { type: 'button', className: 'btn btn-ghost', 'data-web-import-file-btn': '', onClick: () => { try { importFileRef.current && importFileRef.current.click() } catch { /* ignore */ } } }, '选择 .json / .md 文件'),
+            h('span', { className: 'muted', style: { fontSize: '12px' } }, '选刚下载的导出记录 / 导出状态 .json 或 .md；也可以直接粘贴到下面'),
+          ),
           h('textarea', {
             ref: importTextareaRef,
             className: 'import-textarea',
@@ -1561,17 +1730,39 @@ function App() {
             onChange: (e) => { setImportText(e.target.value); if (importErrors.length) setImportErrors([]) },
             rows: 7,
             spellCheck: false,
-            placeholder: '例（sudoku.coach Ctrl+C 压缩文本）：\nSCv7_32_…（整段粘贴即可）\n\n或 81 位题面 / 9 行网格：\n...4.....\n........8\n..5......',
+            placeholder: '例 1 · sudoku.coach Ctrl+C 压缩文本：\nSCv7_32_…（整段粘贴即可）\n\n例 2 · 81 位题面 / 9 行网格：\n...4.....\n........8\n..5......\n\n例 3 · 导出记录 / 导出状态：粘贴 .json 内容或本页复制出来的整段文字（也可点上面「选择文件」）',
             onKeyDown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submitImport(e) },
           }),
           importErrors.length ? h('div', { className: 'import-errors', role: 'alert', 'data-web-import-errors': '' },
             importErrors.slice(0, 8).map((msg, i) => h('div', { key: 'err:' + String(i) }, msg)),
-            importErrors.length > 8 ? h('div', { key: 'err:more' }, '…还有 ' + String(importErrors.length - 8) + ' 条错误未列出；请检查题面格式（81 位 1–9/0，或 9 行网格，或 sudoku.coach 压缩文本）。') : null,
+            importErrors.length > 8 ? h('div', { key: 'err:more' }, '…还有 ' + String(importErrors.length - 8) + ' 条错误未列出；请检查内容是题面（81 位 / 9 行网格 / sudoku.coach）还是本页导出的记录/状态（.json / .md）。') : null,
           ) : null,
           h('div', { className: 'modal-actions' },
             h('button', { type: 'button', className: 'btn btn-ghost', onClick: () => setImportOpen(false) }, '取消'),
-            h('button', { type: 'submit', className: 'btn btn-primary', 'data-web-import-submit': '', disabled: !importText.trim() }, '载入题面'),
+            h('button', { type: 'submit', className: 'btn btn-primary', 'data-web-import-submit': '', disabled: !importText.trim() }, '识别并导入'),
           ),
+        ),
+      ),
+    ) : null,
+    updateNotesOpen ? h('div', {
+      className: 'modal-backdrop', 'data-web-update-notes-modal': '', 'data-web-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setUpdateNotesOpen(false) },
+    },
+      h('div', { className: 'modal modal-update-notes', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'update-notes-title' },
+        h('div', { className: 'modal-head' },
+          h('h2', { id: 'update-notes-title', 'data-web-update-notes-title': '' }, '更新说明 · ' + UPDATE_NOTES.title),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setUpdateNotesOpen(false) }, '×'),
+        ),
+        h('p', { className: 'modal-desc' }, '点「更新 / 立即刷新」重新加载后自动弹出一次：这里列出这一批实现了什么、还有什么没实现（完整记录见更新日志）。'),
+        h('div', { className: 'update-notes-body', 'data-web-update-notes-body': '' },
+          h('h3', { className: 'update-notes-h', 'data-web-update-notes-h': 'done' }, '这次实现了（' + String(UPDATE_NOTES.implemented.length) + '）'),
+          h('ul', { className: 'update-notes-list', 'data-web-update-notes-list': 'done' }, UPDATE_NOTES.implemented.map((t, i) => h('li', { key: 'done:' + String(i) }, t))),
+          h('h3', { className: 'update-notes-h', 'data-web-update-notes-h': 'pending' }, '还没实现 / 已知限制（' + String(UPDATE_NOTES.pending.length) + '）'),
+          h('ul', { className: 'update-notes-list', 'data-web-update-notes-list': 'pending' }, UPDATE_NOTES.pending.map((t, i) => h('li', { key: 'pend:' + String(i) }, t))),
+        ),
+        h('div', { className: 'modal-actions' },
+          h('a', { className: 'btn btn-ghost', href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-update-notes-changelog': '' }, '查看完整更新日志'),
+          h('button', { type: 'button', className: 'btn btn-primary', 'data-web-update-notes-close': '', onClick: () => setUpdateNotesOpen(false) }, '知道了'),
         ),
       ),
     ) : null,
@@ -1608,10 +1799,10 @@ function App() {
           h('span', { className: 'export-chip' }, '时间轴 ' + String(exportInfo.steps) + ' 步 · 当前第 ' + String(exportInfo.current) + ' 步' + (exportInfo.futureCount ? ' · 未来 ' + String(exportInfo.futureCount) + ' 步' : '')),
           h('span', { className: 'export-chip' }, '约 ' + String(Math.max(1, Math.round(exportInfo.size / 1024))) + ' KB'),
         ),
-        h('p', { className: 'modal-desc' }, '「复制给助手」= 直接粘贴到对话里（已包含「请分析校验…」和 sudoku-board-export 代码块）；「下载 .json」= 自包含 JSON（字段与 DSH snapshot 一致：givens/values/candidates/标注/history + 完整时间轴索引与查看态）；「下载 .md」= 可读的做题记录（题目/盘面/时间轴/回放 JSON）。纯本地导出，不跳 GitHub、不需要登录。'),
+        h('p', { className: 'modal-desc' }, '「复制给助手」= 直接粘贴到对话里（已包含「请分析校验…」和 sudoku-board-export 代码块）；「下载 .json」= 自包含 JSON（字段与 DSH snapshot 一致：givens/values/candidates/标注/history + 完整时间轴与查看态；勾选每步完整状态后可回本页「导入」连时间轴还原）；「下载 .md」= 可读的做题记录（题目/盘面/时间轴/回放 JSON；也可导入，但只还原当前盘面）。纯本地导出，不跳 GitHub、不需要登录。'),
         h('label', { className: 'export-option' },
           h('input', { type: 'checkbox', 'data-web-export-states': '', checked: exportIncludeStates, onChange: (e) => toggleExportStates(e.target.checked) }),
-          h('span', null, '附带每步完整状态（逐步骤校验/重放用；体积较大，默认只带时间轴索引）'),
+          h('span', null, '附带每步完整状态（默认勾选：导入记录时可连时间轴一起恢复，也用于逐步骤校验/重放；体积较大，取消勾选只带时间轴索引、导入时仅恢复当前盘面）'),
         ),
         h('textarea', {
           ref: exportTextareaRef,
@@ -1648,7 +1839,7 @@ function App() {
           h('span', { className: 'export-chip' }, '候选 ' + String(stateExportInfo.candidateCells) + ' 格'),
           h('span', { className: 'export-chip' }, '约 ' + String(Math.max(1, Math.round(new Blob([stateExportInfo.message]).size / 1024))) + ' KB'),
         ),
-        h('p', { className: 'modal-desc' }, '用于发给助手分析/提示（比如漏看的简单技巧）：首句「想请教」可在文本框里改成具体问题（如「卡在哪一步」「想练什么技巧」）；「复制给助手」后直接粘贴到对话里即可，也可下载 .md / .json。内容 = 当前盘面 + 候选 + 标注 + 完整状态 JSON（不含时间轴；要时间轴/历史用「导出记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
+        h('p', { className: 'modal-desc' }, '用于发给助手分析/提示（比如漏看的简单技巧）：首句「想请教」可在文本框里改成具体问题（如「卡在哪一步」「想练什么技巧」）；「复制给助手」后直接粘贴到对话里即可，也可下载 .md / .json。内容 = 当前盘面 + 候选 + 标注 + 完整状态 JSON（不含时间轴；要时间轴/历史用「导出记录」）。导出的 .json / .md 也可回本页「导入」还原盘面/候选/标注（时间轴为「开始 → 导入记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
         h('textarea', {
           ref: stateTextareaRef,
           className: 'export-textarea',
@@ -1674,8 +1865,10 @@ function App() {
     ) : null,
     updateVersion && !anyModal
       ? h(UpdateNotice, { version: updateVersion, phase: updatePhase, onDismiss: dismissUpdate, onRefresh: refreshForUpdate })
-      : updateDoneVersion && !anyModal
-        ? h(UpdateDone, { version: updateDoneVersion, onClose: () => setUpdateDoneVersion('') })
+      : updateDoneVersion
+        // 续二十七: keep the 「已更新」 confirmation bar mounted even while the update-notes panel is open
+        // (the panel is a modal; the bar still carries the 「更新说明」 re-open button).
+        ? h(UpdateDone, { version: updateDoneVersion, onClose: () => setUpdateDoneVersion(''), onOpenNotes: () => { setUpdateDoneVersion(''); setUpdateNotesOpen(true) } })
         : null,
   )
 }
