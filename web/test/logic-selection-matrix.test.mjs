@@ -148,6 +148,18 @@ assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' +
   assert.equal(rNoAnn.status, 'hit')
   assert.deepEqual(rNoAnn.matchedNames, ['异数链'])
   assert.deepEqual(sortedKeys(rNoAnn.eliminations), ['r3c6:5'])
+  // 11:41 用户：不整盘扫 AIC——按所选节点（常带双色/链）作为条件搜索；选两格 r3c2 + r3c6（不点候选）
+  // + 3 组双色网 → 从所选格里的双色/链候选推端点（r3c2:5 / r3c6:2）→ 同样命中异数链删 r3c6:5。
+  const rCells = runLogicTool(bug2, 'chains', {
+    selection: ['r3c2', 'r3c6'], selectedCandidates: [],
+    annotationCandidates: BUG2_NETS, annotationCells: cellsOf(BUG2_NETS), strictSelection: true, includeInert: true, autoCandidates: 'none',
+  })
+  assert.equal(rCells.status, 'hit', 'cells r3c2+r3c6 + nets → AIC via annotation endpoints, got ' + rCells.status + ' ' + JSON.stringify(rCells.matchedNames))
+  assert.deepEqual(rCells.matchedNames, ['异数链'])
+  assert.deepEqual(sortedKeys(rCells.eliminations), ['r3c6:5'])
+  // 没有双色/链注释时，选两格不会凭空搜整盘 AIC（仍按原选区规则：无匹配 → miss）
+  const rCellsNoAnn = runLogicTool(bug2, 'chains', { selection: ['r3c2', 'r3c6'], selectedCandidates: [], strictSelection: true, includeInert: true, autoCandidates: 'none' })
+  assert.equal(rCellsNoAnn.status, 'miss', 'cells r3c2+r3c6 without annotations → miss (no whole-board AIC search), got ' + rCellsNoAnn.status + ' ' + JSON.stringify(rCellsNoAnn.matchedNames))
   // r3c6:5 确实不是解（Nx57 解 r3c6=2）——删数合法
   // 同数字候选（X链/摩天楼）不触发 AIC：仍按原 X链/摩天楼 命中
   const same = runLogicTool(bug2, 'chains', { selection: ['r2c1', 'r6c1'], selectedCandidates: ['r2c1:5', 'r6c1:5'], strictSelection: true, includeInert: true, autoCandidates: 'none' })

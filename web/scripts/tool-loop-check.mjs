@@ -1896,6 +1896,15 @@ loop('logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx
   await p.quick('undo'); await sleep(520); d = await rd()
   check('撤销异数链：候选回 44 格（r3c6:5 回来），时间轴记「撤销：逻辑工具：数链（异数链） → 删 r3c6:5」', d.cands.length === G0 && candHas(d, 'r3c6:5') && d.blocks.some((b) => /^撤销：逻辑工具：数链（异数链） → 删 r3c6:5/.test(b)), JSON.stringify({ cands: d.cands.length, last: d.blocks[d.blocks.length - 1] }))
 
+  // ---------- 4b-2) 11:41 用户：不整盘扫 AIC——选两格 r3c2 + r3c6（不点候选，带 3 组双色网）→ 按双色/链条件推出端点 r3c2:5 / r3c6:2 → 异数链删 r3c6:5 ----------
+  await selectCells(['r3c2', 'r3c6'])
+  d = await rd()
+  check('选两格 r3c2 + r3c6（不点候选，带 3 组双色网）：选区 2 格、无候选选中', JSON.stringify(d.sel.slice().sort()) === JSON.stringify(['r3c2', 'r3c6']) && d.toolCands.length === 0, JSON.stringify({ sel: d.sel, toolCands: d.toolCands }))
+  await clickFam('chains'); d = await rd()
+  check('选两格 r3c2 + r3c6 + 双色网 → 数链按所选节点/双色条件命中「异数链」删 r3c6:5（不整盘扫）；候选 -1；时间轴记异数链', d.result && d.result.status === 'hit' && /异数链/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === 'r3c6:5' && !candHas(d, 'r3c6:5') && d.cands.length === G0 - 1 && d.blocks.some((b) => /^逻辑工具：数链（异数链） → 删 r3c6:5/.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, blocks: d.blocks.slice(-2) }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销两格异数链：候选回 44 格（r3c6:5 回来）', d.cands.length === G0 && candHas(d, 'r3c6:5'), JSON.stringify({ cands: d.cands.length, base: G0 }))
+
   // ---------- 4c) 成立但无可排除的识别也进历史记录（续二十七）：环盘选 r4c4:3 + r4c4:9 → inert X环+强链环；时间轴记识别、候选不变、可撤销 ----------
   const ringState = { format: 'sudoku-board/web-state@1', variant: 'classic', puzzle: 'DIY', givens: {}, values: ring.values, candidates: ring.candidates, twoNets: ring.twoNets, candColors: {}, fills: '........./........./........./........./........./........./........./........./.........' }
   await p.fresh()

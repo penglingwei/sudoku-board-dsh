@@ -495,14 +495,26 @@ function findAicBetween(graph, A, B) {
   }
   return { chain, eliminations }
 }
-/** Selected candidate endpoints (different digits) → AIC matches with at least one elimination. */
-function findAicMatches(state, selectedCandidates) {
+/**
+ * Selected candidate endpoints (different digits) → AIC matches with at least one elimination.
+ * 续二十七 11:41 用户补充：「不需要 AIC 整盘自动找，我选的节点一般有『双色』或者『链』你作为条件，
+ * 按照这个条件进行搜索 AIC」——仍只从用户所选节点出发（不整盘枚举）；当选的是 2 格（没点候选）时，
+ * 把这两格里的双色/链注释候选也纳入端点池（例如 r3c2 + r3c6 两格 + 3 组双色网 → 端点 r3c2:5 与 r3c6:2）。
+ */
+function findAicMatches(state, selectedCandidates, hint = {}) {
   const endpoints = []
   for (const k of selectedCandidates) if (/^r[1-9]c[1-9]:[1-9]$/.test(String(k)) && !endpoints.includes(String(k))) endpoints.push(String(k))
-  if (endpoints.length < 2) return []
+  const selCells = Array.isArray(hint.selection) ? hint.selection.filter((c) => /^r[1-9]c[1-9]$/.test(String(c))) : []
+  const annKeys = Array.isArray(hint.annotationCandidates) ? hint.annotationCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
+  const digitsOf = (arr) => new Set(arr.map((k) => aicDigitOf(k)))
+  let pool = endpoints.slice()
+  if (digitsOf(pool).size < 2 && selCells.length >= 2 && selCells.length <= 2 && annKeys.length) {
+    for (const k of annKeys) if (selCells.includes(aicCellOf(k)) && !pool.includes(k)) pool.push(k)
+  }
+  if (pool.length < 2) return []
   const graph = buildAicGraph(state)
   const have = new Set(graph.keys)
-  const valid = endpoints.filter((k) => have.has(k))
+  const valid = pool.filter((k) => have.has(k))
   if (valid.length < 2) return []
   const out = []
   const pairs = []
@@ -628,9 +640,9 @@ export function runLogicTool(state, toolId, options = {}) {
     }
   }
   // 续二十七: AIC/异数链 — only for the 数链 family, from candidate endpoints of different digits.
-  if (tool.id === 'chains' && selectedCandidates.length >= 2) {
+  if (tool.id === 'chains' && (selectedCandidates.length >= 2 || (explicitSelection.length >= 2 && explicitSelection.length <= 2))) {
     try {
-      const aicRaw = findAicMatches(state, selectedCandidates)
+      const aicRaw = findAicMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
       if (aicRaw.length) {
         techniqueMatches.push({
           techniqueId: 'aic', zh: '异数链',
