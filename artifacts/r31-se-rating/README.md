@@ -30,7 +30,7 @@
 
 | 场景 | Before 线上续三十 `feaa43dcaa03` | After 本地续三十一 `5c70ef6c1a17-dirty` |
 | --- | --- | --- |
-| 桌面 1280×900 选关 40 张卡 | 无 `[data-web-picker-rating]`；底部无 SE 文案；Nx57 居中（scrollTop 620/662、中心差 0、卡高 108px） | 40 张卡都有 `SE x.x`：Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5、Nx41=SE 4.8、Nx42=SE 5.6、Nx65=SE 6.5；aria 带「SE 参考 6.0」；底部说明含 SE 风格参考分/自算/非官方；Nx57 仍居中（620/662、差 0、卡高 108px 不变） |
+| 桌面 1280×900 选关 40 张卡 | 无 `[data-web-picker-rating]`；底部无 SE 文案；Nx57 居中（scrollTop 612/646、中心差 0、卡高 108px） | 40 张卡都有 `SE x.x`：Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5、Nx41=SE 4.8、Nx42=SE 5.6、Nx65=SE 6.5；aria 带「SE 参考 6.0」；底部说明含 SE 风格参考分/自算/非官方；Nx57 仍居中（中心差 0、卡高 108px 不变；底部说明变长使滚动区 max 646→662，仍居中，scrollTop 612→620） |
 | 手机 390×844 选关 | 无 SE 分；当前卡居中差 0、无横向溢出 | 40 卡都有 SE 分；当前卡居中差 0、scrollW=390≤vw；无横向溢出 |
 
 证据：`r31-before-after-1.png`（桌面 + 手机 Before/After）；原图/读数 `before/`、`after/`；`scripts/probe-r31.mjs` 可对同两地址重抓。
