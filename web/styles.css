@@ -2293,6 +2293,16 @@ body[data-ds-dark-theme] .controls .gh-link:hover { color: var(--accent); border
   flex: 0 0 auto;
 }
 .timer-bar.is-paused { background: var(--surface-soft); color: var(--muted); }
+/* 续三十四：完成题目后的「停止计时」= 只停表（不灰盘、无继续按钮）：胶囊显示已完成/✓，暂停按钮禁用。 */
+.timer-bar.is-finished { background: #e9f7ef; border-color: #b7e4c7; color: #14603c; }
+.timer-bar.is-finished .timer-state { color: #14603c; font-weight: 700; }
+.timer-bar.is-finished .timer-icon { color: #14603c; }
+.timer-bar.is-finished .timer-toggle { background: #c8ebd5 !important; color: #14603c !important; opacity: 1; cursor: default; box-shadow: none !important; }
+.timer-bar.is-finished .timer-toggle:disabled { opacity: 1; cursor: default; }
+body[data-ds-dark-theme] .timer-bar.is-finished { background: #123326; border-color: #1f5c43; color: #a7e8c4; }
+body[data-ds-dark-theme] .timer-bar.is-finished .timer-state,
+body[data-ds-dark-theme] .timer-bar.is-finished .timer-icon { color: #a7e8c4; }
+body[data-ds-dark-theme] .timer-bar.is-finished .timer-toggle { background: #1f5c43 !important; color: #a7e8c4 !important; }
 .timer-icon { font-size: 12px; opacity: .78; line-height: 1; }
 .timer-value { font-variant-numeric: tabular-nums; font-weight: 750; letter-spacing: .02em; min-width: 42px; }
 .timer-state { font-size: 10.5px; color: var(--muted); padding: 0 1px 0 0; white-space: nowrap; }
@@ -2754,6 +2764,18 @@ body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="too
 .solver-result { margin-top: 6px; }
 .solver-meta { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #4b5563; margin-bottom: 8px; }
 .solver-readonly { font-weight: 700; color: #14603c; background: #e3f4ea; border-radius: 8px; padding: 2px 8px; }
+/* 续三十四：求解器 = 下一步提示（技巧/理由/要填/要删），不再展示完整解。 */
+.solver-next { margin: 6px 0 4px; }
+.solver-technique { font-size: 15px; font-weight: 750; color: var(--ink); line-height: 1.45; margin: 2px 0 6px; }
+.solver-explain { margin: 4px 0; font-size: 13px; line-height: 1.65; color: var(--ink); }
+.solver-actions-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.solver-chip { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px; line-height: 1.5; }
+.solver-chip-place { background: #e3f4ea; color: #14603c; border: 1px solid #b7e4c7; }
+.solver-chip-elim { background: #fde8e8; color: #9b1c1c; border: 1px solid #f5c2c2; }
+.solver-foot-note { margin: 8px 0 2px; font-size: 11.5px; color: #4b5563; line-height: 1.55; }
+body[data-ds-dark-theme] .solver-chip-place { background: #123326; color: #a7e8c4; border-color: #1f5c43; }
+body[data-ds-dark-theme] .solver-chip-elim { background: #3a1717; color: #fca5a5; border-color: #6b2323; }
+body[data-ds-dark-theme] .solver-foot-note { color: #94a3b8; }
 .solver-grid { display: grid; grid-template-columns: repeat(9, 1fr); border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--surface); max-width: 420px; margin: 0 auto 10px; }
 .solver-row { display: contents; }
 .solver-cell { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; font-size: 18px; font-weight: 600; color: var(--ink); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }

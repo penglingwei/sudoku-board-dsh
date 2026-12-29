@@ -15,7 +15,7 @@ import { SE_RATINGS_NOTE, seRatingFor } from './se-ratings.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
 import { UPDATE_NOTES } from './update-notes.js'
-import { solveClassic } from './solver.js'
+import { nextStepHint, isBoardSolved } from './next-hint.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
@@ -314,12 +314,12 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕。主屏图标与网页左上角的品牌标是同一套（续二十二统一）：蓝底 + 微倾的厚墨线九宫格 + 中心大蓝 5；只按尺寸出多个版本（favicon 16/32、主屏 120/152/167/180、PWA 192/512、Android maskable 512；主屏/PWA 为满版蓝底方图，favicon 为圆角透明）。图标文件已换新名字（-v9）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
-    h('p', { key: 'p-timer' }, '计时：电脑端贴在右侧「工具卡片」外上方居中、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
+    h('p', { key: 'p-timer' }, '计时：电脑端贴在右侧「工具卡片」外上方居中、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。完成题目（81 格全对）后计时自动停止：胶囊显示「已完成」、按钮禁用，不会灰盘、也不会出现「继续」按钮（「暂停」仍是用户主动暂停：灰盘 + 中间「继续」）；撤销/改盘使题目未完成时计时自动恢复。'),
     IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「逻辑」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 6 个逻辑键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链+X环、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、剩余 = 宫剩余/行列剩余/group剩余、ALS = 构建/查看）：逻辑页默认多选——点候选数字或点空格多选都行（不选 = 整盘不查，先选再判定），选多了/只选格也能识别；命中删数/填数并记入时间轴（可撤销）；成环/成鱼但无可排除时会说「成立但无可排除」而不是未命中。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空所选（保留多选）。') : null,
     h('p', { key: 'p-logic', className: 'help-logic-note', 'data-web-help-logic-note': '' }, h('b', null, '「逻辑」工具不是数独求解器：'), '它只按你选中的候选数/格，判断这组选区构成哪个技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），命中就删该技巧能删的候选或填数，并把识别信息记进时间轴；没识别到就如实报未命中，不会拿别处/无关的 W 翼/强链环硬凑，也不会替你找下一步或整盘求解（选错了/不够就报未命中，你也可以直接手动删候选）。'),
-    h('p', { key: 'p-solver', className: 'help-solver-note', 'data-web-help-solver-note': '' }, h('b', null, '数独求解器（独立入口，不是逻辑工具）：'), '按题目给定（试填错的 values 不参与）求出完整解，只读显示、可复制，不改盘面；仅支持经典 9×9。需要「直接看答案/核对」时用它，想练「为什么」就继续用逻辑工具按选区识别。'),
+    h('p', { key: 'p-solver', className: 'help-solver-note', 'data-web-help-solver-note': '' }, h('b', null, '数独求解器（独立入口，不是逻辑工具）：'), '按当前盘面状态（已填数字 + 候选标记；未标候选的格自动补合法候选）给出下一步提示：技巧/理由/要填的格或要删的候选；只读、不改盘面、不直接给完整答案；逻辑阶梯无单步的 7+ 题回退为唯一解的一格提示；试填错误/矛盾先指出要撤销的格。仅支持经典 9×9。需要「下一步怎么走」时用它，想练「为什么」就继续用逻辑工具按选区识别。'),
     h('div', { key: 'p-solver-btn', className: 'help-solver-actions' },
-      h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-open': '', onClick: d.onOpenSolver || (() => {}), title: '打开独立的数独求解器（按题目给定求完整解；与逻辑工具分开）' }, '打开数独求解器（独立）'),
+      h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-open': '', onClick: d.onOpenSolver || (() => {}), title: '打开数独求解器（按当前盘面给下一步提示；与逻辑工具分开）' }, '打开数独求解器（下一步提示）'),
       h('span', { className: 'help-solver-hint' }, '手机也可从「更多 → 数独求解器」打开；逻辑工具仍只按你选中的候选/格识别技巧。')),
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
@@ -475,6 +475,10 @@ function App() {
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
   const [timerPaused, setTimerPaused] = React.useState(loadTimerPaused)
+  // 续三十四（2026-12-29 19:03 用户「完成题目后，停止计时」）：完成 = 81 格全对自动停表。
+  // timerFinished 与 timerPaused 是两种不同状态：paused 是用户主动暂停（灰盘 + 中间「继续」按钮）；
+  // finished 只是把表停住（不灰盘、不出「继续」；暂停按钮禁用并显示「已完成」）。撤销/改盘使盘面未完成时自动恢复计时。
+  const [timerFinished, setTimerFinished] = React.useState(false)
   const [timerElapsed, setTimerElapsed] = React.useState(0)
   // 续二十: desktop layout breakpoint (same 960px as the CSS) decides where the timer renders:
   // desktop → right column above the toolbar; mobile/tablet → under the brand mark in the header.
@@ -495,6 +499,8 @@ function App() {
   const timerLastSaveRef = React.useRef(0)
   const timerPausedRef = React.useRef(timerPaused)
   timerPausedRef.current = timerPaused
+  const timerFinishedRef = React.useRef(timerFinished)
+  timerFinishedRef.current = timerFinished
   // 续二十三 (2026-12-29 00:34 user): pause = grayed board + centered「继续」button; going to the
   // background (tab switch / app switch / lock / PWA standalone hidden) auto-pauses the timer.
   // timerPauseAutoRef holds the latest pauseTimer for the document lifecycle listeners (registered once).
@@ -515,9 +521,15 @@ function App() {
   React.useEffect(() => {
     timerBaseRef.current = timerMap[activeId] || 0
     timerPrevIdRef.current = activeId
+    timerFinishedRef.current = false
+    setTimerFinished(false)
     timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
     timerLastSaveRef.current = Date.now()
     setTimerElapsed(timerBaseRef.current)
+    // 续三十四：子 BoardCard 的 layout effect 可能先于本 effect 报告过完成态（此时基准还是初始值）；
+    // 在基准初始化后按当前盘面重新同步一次，刷新已完成盘面时才能显示正确的已完成用时且停表。
+    const edNow = liveStateRef.current && liveStateRef.current.editor
+    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   React.useEffect(() => {
@@ -529,12 +541,17 @@ function App() {
     setTimerMap(saved)
     timerPrevIdRef.current = activeId
     timerBaseRef.current = saved[activeId] || 0
+    timerFinishedRef.current = false
+    setTimerFinished(false)
     timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
     timerLastSaveRef.current = Date.now()
     setTimerElapsed(timerBaseRef.current)
+    // 续三十四：与 mount 同理——切到已完成盘面时按新基准重新同步完成态（切到未完成则计时继续走）。
+    const edNow = liveStateRef.current && liveStateRef.current.editor
+    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)))
   }, [activeId])
   React.useEffect(() => {
-    if (timerPaused) return undefined
+    if (timerPaused || timerFinished) return undefined
     const tick = () => {
       const st = timerStartRef.current
       const ms = st ? timerBaseRef.current + Math.max(0, Date.now() - st) : timerBaseRef.current
@@ -551,7 +568,7 @@ function App() {
     }
     const t = setInterval(tick, 1000)
     return () => clearInterval(t)
-  }, [timerPaused])
+  }, [timerPaused, timerFinished])
   React.useEffect(() => {
     const flush = () => {
       try {
@@ -647,6 +664,8 @@ function App() {
     try { window.localStorage.setItem(TIMER_PAUSE_KEY, paused ? '1' : '0') } catch { /* ignore */ }
   }
   const pauseTimer = (auto) => {
+    // 已完成 → 计时已停：不再进入暂停态（不灰盘、不出「继续」；后台切换也不改状态）。
+    if (timerFinishedRef.current) return false
     if (timerPausedRef.current) return false
     const cur = timerSnapshot()
     timerBaseRef.current = cur
@@ -665,6 +684,7 @@ function App() {
     return true
   }
   const resumeTimer = () => {
+    if (timerFinishedRef.current) return false
     if (!timerPausedRef.current) return false
     const now = Date.now()
     const cur = timerSnapshot()
@@ -677,8 +697,46 @@ function App() {
     setStatus('计时继续')
     return true
   }
-  const toggleTimerPause = () => { if (timerPausedRef.current) resumeTimer(); else pauseTimer(false) }
+  const toggleTimerPause = () => { if (timerFinishedRef.current) return; if (timerPausedRef.current) resumeTimer(); else pauseTimer(false) }
   timerPauseAutoRef.current = (auto) => pauseTimer(Boolean(auto))
+  // 续三十四：完成/取消完成 → 停表/恢复计时。与「暂停」严格区分：
+  //  - 完成时：冻结当前用时并保存；若当时处于暂停态（极端情况）也退出暂停态（不灰盘）；不写 paused 偏好；
+  //  - 撤销/改盘使 81 格不再完整：若未被用户暂停，则从冻结值继续累计（不重置）。
+  const syncTimerCompletion = (solved) => {
+    const was = timerFinishedRef.current
+    if (solved && !was) {
+      const cur = timerSnapshot()
+      timerBaseRef.current = cur
+      timerStartRef.current = 0
+      timerLastSaveRef.current = Date.now()
+      setTimerElapsed(cur)
+      const id = activeIdRef.current
+      if (id) {
+        try {
+          const map = Object.assign({}, loadTimerMap(), { [id]: Math.round(cur) })
+          saveTimerMap(map); setTimerMap(map)
+        } catch { /* ignore */ }
+      }
+      if (timerPausedRef.current) {
+        timerPausedRef.current = false
+        setTimerPaused(false)
+        persistTimerPaused(false)
+      }
+      timerFinishedRef.current = true
+      setTimerFinished(true)
+      setStatus('已完成：计时已停止（用时 ' + fmtTimer(cur) + '）')
+    } else if (!solved && was) {
+      timerFinishedRef.current = false
+      setTimerFinished(false)
+      if (!timerPausedRef.current) {
+        const now = Date.now()
+        timerBaseRef.current = timerSnapshot()
+        timerStartRef.current = now
+        timerLastSaveRef.current = now
+      }
+      setStatus('已完成状态已撤销：计时继续')
+    }
+  }
   // 续二十三: find the board stage inside the mounted BoardCard so the paused overlay can be
   // portaled into [data-sb-web-left] (position:relative) — it then covers exactly the board card
   // (not the toolbar) at every breakpoint. Re-find on puzzle switch / layout changes while paused.
@@ -741,7 +799,17 @@ function App() {
   React.useEffect(() => () => { if (deployTimerRef.current) clearTimeout(deployTimerRef.current) }, [])
   const handleEditorState = React.useCallback((state) => {
     liveStateRef.current = state
+    // 续三十四：完成题目（81 格全对）自动停止计时；撤销/改盘变回未完成时自动恢复。
+    // 注意：切题/首次挂载时子 BoardCard 的 layout effect 先于父级 mount/switch effect 运行，
+    // 此时计时基准仍属旧题（或被覆盖成旧题累计）——只有「当前题 = 计时基准题」时才在这里同步；
+    // 切题/挂载由对应 effect 在初始化新题基准后按 liveStateRef 重新同步（syncTimerCompletion）。
     const id = activeIdRef.current
+    if (id && id === timerPrevIdRef.current) {
+      try {
+        const ed = state && state.editor
+        syncTimerCompletion(Boolean(ed && isBoardSolved(ed.values)))
+      } catch { /* ignore */ }
+    }
     if (!id) return
     const edited = Boolean(state && state.edited)
     const st = state && state.displayModel && state.displayModel.state
@@ -902,6 +970,8 @@ function App() {
       setTimerMap(map)
       if (target.id === activeIdRef.current) {
         timerBaseRef.current = 0
+        timerFinishedRef.current = false
+        setTimerFinished(false)
         timerStartRef.current = timerPausedRef.current ? 0 : Date.now()
         timerLastSaveRef.current = Date.now()
         setTimerElapsed(0)
@@ -1232,11 +1302,12 @@ function App() {
   }
 
   // ---- 导出状态 modal state / actions --------------------------------------
-  // 续二十八（12:26 用户）：独立「数独求解器」——按题目给定求完整解（只读展示/复制，不改盘面）；
-  // 明确与「逻辑」工具分开（逻辑工具按选区识别技巧，不是求解器）。仅经典 9×9。
+  // 续三十四（19:07 用户）：「数独求解器应该是根据当前盘面状态给出下一步的提示」。
+  // 改为按当前盘面（已填数字 + 候选标记；题目给定合并）给下一步提示：技巧/理由/要填的格或要删的候选；
+  // 只读、不改盘面、不直接给完整答案；逻辑阶梯无单步的 7+ 题回退为唯一解的一格提示；试填错误/矛盾先指出要撤销的格。
   const openSolver = () => {
     try {
-      if (!parsed.ok) { setSolverInfo({ ok: false, reason: '当前题面还无法解析，先载入题目再求解' }); setSolverOpen(true); return }
+      if (!parsed.ok) { setSolverInfo({ ok: false, reason: '当前题面还无法解析，先载入题目后再看下一步提示' }); setSolverOpen(true); return }
       const model = parsed.model || {}
       const st = model.state || {}
       const variant = String(st.variant || model.variant || 'classic')
@@ -1245,31 +1316,36 @@ function App() {
         setSolverOpen(true); return
       }
       const toObj = (x) => {
-        if (x instanceof Map) {
+        if (x instanceof Map || (x && typeof x.entries === 'function' && typeof x.get === 'function')) {
           const o = {}
           for (const [k, v] of x.entries()) o[k] = Number(v && typeof v === 'object' ? v.digit : v)
           return o
         }
         return x && typeof x === 'object' ? x : {}
       }
-      const givens = toObj(model.givens)
-      const stValues = toObj(st.values)
-      const values = Object.keys(stValues).length ? stValues : toObj(model.values)
-      const r = solveClassic(values, Object.keys(givens).length ? givens : null)
+      const live = liveStateRef.current
+      const ed = live && live.editor
+      const base = live && live.base
+      const givens = toObj(base && base.givens ? base.givens : model.givens)
+      const liveValues = toObj(ed && ed.values)
+      const baseValues = toObj(st.values)
+      const values = Object.assign({}, baseValues, liveValues)
+      const candidates = (ed && ed.candidates) || {}
+      const hint = nextStepHint({ values, candidates, givens: Object.keys(givens).length ? givens : null })
       const puzzleLabel = (parsed.active && parsed.active.id) || (model.id || '')
-      setSolverInfo(Object.assign({ puzzleLabel, fromGivens: Boolean(r.ok && r.usedGivens) }, r))
+      setSolverInfo(Object.assign({ puzzleLabel }, hint))
       setSolverOpen(true)
     } catch (err) {
-      setSolverInfo({ ok: false, reason: '求解出错：' + String(err && err.message ? err.message : err) })
+      setSolverInfo({ ok: false, reason: '读取当前盘面失败：' + String(err && err.message ? err.message : err) })
       setSolverOpen(true)
     }
   }
-  const copySolverAnswer = async () => {
+  const copySolverHint = async () => {
     const r = solverInfo
     if (!r || !r.ok) return
-    const text = '数独求解器（独立入口，不是逻辑工具）· 完整解 81 位：' + r.valuesText
+    const text = String(r.copyText || r.text || '')
     const ok = await copyText(text)
-    setStatus(ok ? '已复制完整解（81 位）' : '复制失败：请手动选中/查看完整解')
+    setStatus(ok ? '已复制下一步提示' : '复制失败：请手动选中/查看提示')
   }
   const openStateExport = () => {
     try {
@@ -1334,28 +1410,36 @@ function App() {
   //   top slot; 2026-12-29 user: 计时按钮贴在右侧「工具卡片」外上面 — no longer inside the card's header row)
   // - mobile/tablet (<960px): under the brand mark in the app header (uses the empty corner
   //   below the logo next to the two-row controls — no extra row, no squeeze on the board).
+  // 续三十四（19:03 用户）：完成时「停止计时」只停表：状态写「已完成」、按钮禁用；不灰盘、不出「继续」。
+  // 暂停按钮仍是用户主动暂停/继续（paused）；完成态的 timerFinished 与 paused 分开。
+  const timerStateText = timerFinished ? '已完成' : (timerPaused ? '已暂停' : '计时中')
+  const timerToggleLabel = timerFinished ? '已完成，计时已停止' : (timerPaused ? '继续计时' : '暂停计时')
   const timerNode = h('div', {
-    className: 'timer-bar' + (timerPaused ? ' is-paused' : ''),
+    className: 'timer-bar' + (timerPaused ? ' is-paused' : '') + (timerFinished ? ' is-finished' : ''),
     'data-web-timer': '', 'data-web-timer-paused': timerPaused ? 'true' : 'false',
+    'data-web-timer-finished': timerFinished ? 'true' : 'false',
     'data-web-timer-seconds': String(Math.floor(timerElapsed / 1000)), role: 'group',
-    'aria-label': '本题计时 ' + fmtTimer(timerElapsed) + (timerPaused ? '（已暂停）' : ''),
-    title: '本题累计用时（保存在本机；暂停期间不计时）',
+    'aria-label': '本题计时 ' + fmtTimer(timerElapsed) + (timerFinished ? '（已完成，计时已停止）' : timerPaused ? '（已暂停）' : ''),
+    title: timerFinished ? '本题已完成：计时已停止（用时 ' + fmtTimer(timerElapsed) + '；不灰盘、不出现继续按钮）' : '本题累计用时（保存在本机；暂停期间不计时）',
   },
-    h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, '⏱'),
+    h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, timerFinished ? '✓' : '⏱'),
     h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
-    h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerPaused ? '已暂停' : '计时中'),
+    h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerStateText),
     // 续二十二 (22:40 user): 计时胶囊 + 圆形图标按钮一体 —— 暂停/继续只显示图标（⏸ / ▶），
-    // 圆形按钮嵌在椭圆胶囊右端；隐藏的 .timer-toggle-label 保留「暂停/继续」文本给读屏与既有断言。
+    // 圆形按钮嵌在椭圆胶囊右端；隐藏的 .timer-toggle-label 保留「暂停/继续/已完成」文本给读屏与既有断言。
     h('button', {
       type: 'button', className: 'timer-toggle', 'data-web-timer-toggle': '',
-      'aria-pressed': timerPaused ? 'true' : 'false', 'aria-label': timerPaused ? '继续计时' : '暂停计时',
+      disabled: timerFinished ? true : undefined,
+      'aria-pressed': timerPaused && !timerFinished ? 'true' : 'false', 'aria-label': timerToggleLabel,
       onClick: toggleTimerPause,
-      title: timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）',
+      title: timerFinished ? '已完成，计时已停止' : (timerPaused ? '继续计时（暂停期间不计时）' : '暂停计时（暂停期间不计时；再点继续接着累计）'),
     },
-      timerPaused
-        ? h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: 'M5 3.2v9.6c0 .7.8 1.1 1.4.7l7-4.8c.5-.4.5-1.1 0-1.4l-7-4.8C5.8 2.1 5 2.5 5 3.2z' }))
-        : h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('rect', { x: '4', y: '3', width: '3', height: '10', rx: '1' }), h('rect', { x: '9', y: '3', width: '3', height: '10', rx: '1' })),
-      h('span', { key: 'lb', className: 'timer-toggle-label' }, timerPaused ? '继续' : '暂停'),
+      timerFinished
+        ? h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: 'M3 8.2l3.2 3.2L13 4.6', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }))
+        : timerPaused
+          ? h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: 'M5 3.2v9.6c0 .7.8 1.1 1.4.7l7-4.8c.5-.4.5-1.1 0-1.4l-7-4.8C5.8 2.1 5 2.5 5 3.2z' }))
+          : h('svg', { key: 'ic', viewBox: '0 0 16 16', width: '12', height: '12', 'aria-hidden': 'true', focusable: 'false' }, h('rect', { x: '4', y: '3', width: '3', height: '10', rx: '1' }), h('rect', { x: '9', y: '3', width: '3', height: '10', rx: '1' })),
+      h('span', { key: 'lb', className: 'timer-toggle-label' }, timerFinished ? '已完成' : (timerPaused ? '继续' : '暂停')),
     ),
   )
   const timerDesktop = h('div', { key: 'web-timer-row', className: 'web-timer-row', 'data-web-timer-row': 'right' }, timerNode)
@@ -1676,39 +1760,72 @@ function App() {
         h('p', { className: 'more-foot' }, '进度自动保存在本机浏览器；换题不丢，刷新可继续。'),
       ),
     ) : null,
-    // 续二十八（12:26 用户）：独立「数独求解器」弹层——只读展示完整解/复制，不改盘面；标题/文案反复强调
-    // 它不是「逻辑」工具（逻辑工具按选区识别技巧，不替人求解）。
+    // 续三十四（19:07 用户）：「数独求解器应该是根据当前盘面状态给出下一步的提示」。
+    // 弹层只读展示下一步提示（技巧/理由/要填或要删）；不展示完整答案；不改盘面。
     solverOpen ? h('div', {
       className: 'modal-backdrop solver-backdrop', 'data-web-solver-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setSolverOpen(false) },
     },
       h('div', { className: 'modal modal-solver', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'solver-title', 'data-web-solver-panel': '', tabIndex: -1 },
         h('div', { className: 'modal-head' },
-          h('h2', { id: 'solver-title', 'data-web-solver-title': '' }, '数独求解器（独立入口，不是逻辑工具）'),
+          h('h2', { id: 'solver-title', 'data-web-solver-title': '' }, '数独求解器 · 下一步提示'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setSolverOpen(false) }, '×'),
         ),
-        h('p', { className: 'solver-lead' }, '这是独立的数独求解器：按题目给定求完整解（你试填错的值不参与），只读显示/可复制，不改盘面。仅经典 9×9。'),
-        h('p', { className: 'solver-logic-note', 'data-web-solver-logic-note': '' }, '「逻辑」工具不是数独求解器：它只按你选中的候选/格识别技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），没识别到就报未命中；想直接看答案/核对用这里的求解器，想练「为什么」用逻辑工具。'),
-        solverInfo && solverInfo.ok
-          ? h('div', { className: 'solver-result', 'data-web-solver-result': 'ok' },
+        h('p', { className: 'solver-lead' }, '按当前盘面状态（已填数字 + 候选标记；未标候选的格自动补合法候选）给出下一步提示：技巧、理由、要填的格或要删的候选；只读、不改盘面、不直接给完整答案。仅经典 9×9。'),
+        h('p', { className: 'solver-logic-note', 'data-web-solver-logic-note': '' }, '「逻辑」工具不是数独求解器：它只按你选中的候选/格识别技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），没识别到就报未命中；这里按当前盘面给下一步提示（不是完整答案）；想练「为什么」用逻辑工具，卡住了来看下一步。'),
+        (() => {
+          const info = solverInfo
+          if (!info || !info.ok) {
+            return h('div', { className: 'solver-result solver-fail', 'data-web-solver-result': 'fail', 'data-web-solver-reason': '' },
+              h('p', null, (info && info.reason) || '当前盘面暂时无法给出下一步提示'),
+              h('div', { className: 'solver-actions' }, h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭')),
+            )
+          }
+          const resultKind = info.kind || 'hint'
+          const placeTxt = (info.placements || []).map((p) => p.cell + '=' + p.digit)
+          const elimTxt = (info.eliminations || []).map((e) => e.cell + ':' + e.digit)
+          const wrongTxt = (info.wrongCells || []).map((w) => w.cell + '=' + w.value)
+          const metaLine = (info.puzzleLabel ? info.puzzleLabel + ' · ' : '') + '当前盘面 ' + String(info.filled || 0) + '/81 格' + (info.hasGivens ? '（含题目给定）' : '（无题目给定）')
+          const chips = []
+          if (resultKind === 'hint') {
+            for (const t of placeTxt) chips.push(h('span', { key: 'p' + t, className: 'solver-chip solver-chip-place', 'data-web-solver-place': t }, '填 ' + t))
+            for (const t of elimTxt) chips.push(h('span', { key: 'e' + t, className: 'solver-chip solver-chip-elim', 'data-web-solver-elim': t }, '删 ' + t))
+          } else if (resultKind === 'fallback') {
+            const t = info.placement.cell + '=' + info.placement.digit
+            chips.push(h('span', { key: 'p' + t, className: 'solver-chip solver-chip-place', 'data-web-solver-place': t }, '填 ' + t))
+          } else if (resultKind === 'wrong') {
+            for (const t of wrongTxt) chips.push(h('span', { key: 'w' + t, className: 'solver-chip solver-chip-elim', 'data-web-solver-wrong': t }, '试填 ' + t))
+          }
+          const hintBody = resultKind === 'hint'
+            ? h('div', { className: 'solver-next' },
+              h('div', { className: 'solver-technique', 'data-web-solver-technique-name': '' }, '下一步：' + info.techniqueZh + (info.techniqueEn ? '（' + info.techniqueEn + '）' : '')),
+              (info.explanations || []).slice(0, 3).map((ex, i) => h('p', { key: 'ex' + i, className: 'solver-explain', 'data-web-solver-explain': '' }, ex)),
+              chips.length ? h('div', { className: 'solver-actions-list', 'data-web-solver-actions-list': '' }, chips) : null,
+              h('p', { className: 'solver-foot-note' }, '在盘面应用这一步（删候选/填数）后再打开，会继续给出后面的下一步。'),
+            )
+            : resultKind === 'fallback'
+              ? h('div', { className: 'solver-next' },
+                h('div', { className: 'solver-technique', 'data-web-solver-technique-name': '' }, '逻辑阶梯暂无单步'),
+                h('p', { className: 'solver-explain', 'data-web-solver-explain': '' }, info.text),
+                chips.length ? h('div', { className: 'solver-actions-list', 'data-web-solver-actions-list': '' }, chips) : null,
+                h('p', { className: 'solver-foot-note' }, '本题属 7+（强制链/回溯级）：这里只给一格提示，不给完整答案；想练逻辑可用逻辑工具或假设候选。'),
+              )
+              : h('div', { className: 'solver-next' },
+                h('p', { className: 'solver-explain', 'data-web-solver-explain': '' }, info.text),
+                chips.length ? h('div', { className: 'solver-actions-list', 'data-web-solver-actions-list': '' }, chips) : null,
+              )
+          return h('div', { className: 'solver-result', 'data-web-solver-result': resultKind, 'data-web-solver-kind': resultKind, 'data-web-solver-technique': info.techniqueId || '' },
             h('div', { className: 'solver-meta' },
-              h('span', null, (solverInfo.puzzleLabel ? solverInfo.puzzleLabel + ' · ' : '') + (solverInfo.fromGivens ? '按题目给定 ' + String(solverInfo.clues) + ' 个已知数求解' : '无给定 → 按当前盘面 ' + String(solverInfo.clues) + ' 个数字求解')),
+              h('span', { 'data-web-solver-meta': '' }, metaLine),
               h('span', { className: 'solver-readonly' }, '只读 · 不改盘面'),
             ),
-            h('div', { className: 'solver-grid', 'data-web-solver-grid': '', 'aria-label': '完整解 9×9' },
-              [0, 1, 2, 3, 4, 5, 6, 7, 8].map((r) => h('div', { key: 'row' + r, className: 'solver-row' },
-                [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => h('span', { key: 'c' + c, className: 'solver-cell' + (c === 3 || c === 6 ? ' box-left' : '') + (r === 3 || r === 6 ? ' box-top' : ''), 'data-web-solver-cell': 'r' + (r + 1) + 'c' + (c + 1) }, String(solverInfo.solution['r' + (r + 1) + 'c' + (c + 1)]))),
-              )),
-            ),
+            hintBody,
             h('div', { className: 'solver-actions' },
-              h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-copy': '', onClick: copySolverAnswer }, '复制完整解（81 位）'),
+              resultKind === 'done' ? null : h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-copy': '', onClick: copySolverHint }, resultKind === 'hint' || resultKind === 'fallback' ? '复制下一步提示' : '复制提示'),
               h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭'),
             ),
           )
-          : h('div', { className: 'solver-result solver-fail', 'data-web-solver-result': 'fail', 'data-web-solver-reason': '' },
-            h('p', null, (solverInfo && solverInfo.reason) || '当前题面无法求解'),
-            h('div', { className: 'solver-actions' }, h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭')),
-          ),
+        })(),
       ),
     ) : null,
     pickerOpen ? h('div', {

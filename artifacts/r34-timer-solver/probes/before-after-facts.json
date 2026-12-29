@@ -1,0 +1,235 @@
+{
+ "before": {
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "live": "519d49520dc8 (R33 final live)",
+  "solverNx25": {
+   "result": "ok",
+   "title": "数独求解器（独立入口，不是逻辑工具）",
+   "technique": "",
+   "techName": "",
+   "places": [],
+   "elims": [],
+   "wrong": [],
+   "cells": 81,
+   "fullAnswer": false,
+   "copyLabel": "复制完整解（81 位）",
+   "boardValues": 24
+  },
+  "solverNx57Wrong": {
+   "result": "ok",
+   "title": "数独求解器（独立入口，不是逻辑工具）",
+   "technique": "",
+   "techName": "",
+   "places": [],
+   "elims": [],
+   "wrong": [],
+   "cells": 81,
+   "fullAnswer": false,
+   "copyLabel": "复制完整解（81 位）",
+   "boardValues": 25
+  },
+  "solverStalled": {
+   "result": "ok",
+   "title": "数独求解器（独立入口，不是逻辑工具）",
+   "technique": "",
+   "techName": "",
+   "places": [],
+   "elims": [],
+   "wrong": [],
+   "cells": 81,
+   "fullAnswer": false,
+   "copyLabel": "复制完整解（81 位）",
+   "boardValues": 38
+  },
+  "timerAfterComplete": {
+   "finished": null,
+   "paused": "false",
+   "state": "计时中",
+   "sec": 16,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 81,
+   "status": ""
+  },
+  "timerAfterComplete2s": {
+   "finished": null,
+   "paused": "false",
+   "state": "计时中",
+   "sec": 18,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 81,
+   "status": ""
+  },
+  "timerAfterCompleteClickToggle": {
+   "finished": null,
+   "paused": "true",
+   "state": "已暂停",
+   "sec": 19,
+   "toggleDisabled": false,
+   "toggleAria": "继续计时",
+   "overlay": true,
+   "overlayText": "▶ 继续",
+   "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+   "valuesN": 81,
+   "status": "计时已暂停（暂停期间不计时；点「继续」接着累计）"
+  },
+  "timerAfterUndo": {
+   "finished": null,
+   "paused": "false",
+   "state": "计时中",
+   "sec": 21,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 80,
+   "status": "计时继续"
+  }
+ },
+ "afterLocal": {
+  "base": "http://127.0.0.1:8808/",
+  "solverNx25": {
+   "result": "hint",
+   "title": "数独求解器 · 下一步提示",
+   "technique": "naked-single",
+   "techName": "下一步：唯一余数（Naked Single）",
+   "places": [
+    "r3c4=6"
+   ],
+   "elims": [],
+   "wrong": [],
+   "cells": 0,
+   "fullAnswer": false,
+   "copyLabel": "复制下一步提示",
+   "boardValues": 24
+  },
+  "solverNx57Wrong": {
+   "result": "wrong",
+   "title": "数独求解器 · 下一步提示",
+   "technique": "",
+   "techName": "",
+   "places": [],
+   "elims": [],
+   "wrong": [
+    "r1c3=5"
+   ],
+   "cells": 0,
+   "fullAnswer": false,
+   "copyLabel": "复制提示",
+   "boardValues": 25
+  },
+  "solverStalled": {
+   "result": "fallback",
+   "title": "数独求解器 · 下一步提示",
+   "technique": "",
+   "techName": "逻辑阶梯暂无单步",
+   "places": [
+    "r2c1=8"
+   ],
+   "elims": [],
+   "wrong": [],
+   "cells": 0,
+   "fullAnswer": false,
+   "copyLabel": "复制下一步提示",
+   "boardValues": 38
+  },
+  "timerRunning": {
+   "finished": "false",
+   "paused": "false",
+   "state": "计时中",
+   "sec": 12,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 80,
+   "status": ""
+  },
+  "timerAfterComplete": {
+   "finished": "true",
+   "paused": "false",
+   "state": "已完成",
+   "sec": 15,
+   "toggleDisabled": true,
+   "toggleAria": "已完成，计时已停止",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 81,
+   "status": "已完成：计时已停止（用时 00:15）"
+  },
+  "timerAfterComplete2s": {
+   "finished": "true",
+   "paused": "false",
+   "state": "已完成",
+   "sec": 15,
+   "toggleDisabled": true,
+   "toggleAria": "已完成，计时已停止",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 81,
+   "status": "已完成：计时已停止（用时 00:15）"
+  },
+  "timerAfterCompleteClickToggle": {
+   "finished": "true",
+   "paused": "false",
+   "state": "已完成",
+   "sec": 15,
+   "toggleDisabled": true,
+   "toggleAria": "已完成，计时已停止",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 81,
+   "status": "已完成：计时已停止（用时 00:15）"
+  },
+  "timerAfterUndo": {
+   "finished": "false",
+   "paused": "false",
+   "state": "计时中",
+   "sec": 16,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 80,
+   "status": "已完成状态已撤销：计时继续"
+  },
+  "timerAfterUndo15s": {
+   "finished": "false",
+   "paused": "false",
+   "state": "计时中",
+   "sec": 17,
+   "toggleDisabled": false,
+   "toggleAria": "暂停计时",
+   "overlay": false,
+   "overlayText": "",
+   "filter": "none",
+   "valuesN": 80,
+   "status": "已完成状态已撤销：计时继续"
+  },
+  "timerPauseAfterUndo": {
+   "finished": "false",
+   "paused": "true",
+   "state": "已暂停",
+   "overlay": true,
+   "overlayText": "▶ 继续",
+   "hostPaused": "true",
+   "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+   "valuesN": 80,
+   "status": "计时已暂停（暂停期间不计时；点「继续」接着累计）",
+   "toggleAria": "继续计时"
+  }
+ }
+}

@@ -1,0 +1,4 @@
+before auto1: {"finished":"false","paused":"false","state":"计时中","sec":5,"ov":false,"valuesN":80,"toggleDisabled":false,"status":""}
+after auto1 fills last cell: {"finished":"false","paused":"false","state":"计时中","sec":8,"ov":false,"valuesN":80,"toggleDisabled":false,"status":""}
+1.8s later: {"finished":"false","paused":"false","state":"计时中","sec":9,"ov":false,"valuesN":80,"toggleDisabled":false,"status":""}
+EXIT=0
