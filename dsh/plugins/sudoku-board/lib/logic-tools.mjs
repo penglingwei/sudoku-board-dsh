@@ -58,6 +58,7 @@ export const TECH_SHORT = {
   'x-chain': 'X链',
   'x-cycle': 'X环',
   'strong-ring': '强链环',
+  'aic-ring': '异数环',
   'aic': '异数链',
   'skyscraper': '摩天楼',
   'two-string-kite': '双线风筝',
@@ -309,7 +310,7 @@ function joinedExplanation(det) {
  *     「成环无可排除」（不报 miss / 不当矛盾）；奇环报同色相冲。
  * 严格模式仍不整盘查找、不提示别处；选得不够（1 格/单端点/只 2 个鱼格）或数字明显不对 → miss。
  */
-function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells) {
+function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells, uiSelCells) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
   if (!pat.length || !selCells.length) return false
@@ -328,7 +329,7 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
   //    带出环的删数）；链格以外的无关候选只作为冗余容忍、不参与推导；
   //  - AIC 由端点候选单独判定（见 findAicMatches），不套用本函数的数字规则。
   const elimKeys = new Set((inst.eliminations || []).map((e) => e.cell + ':' + e.digit))
-  const ringLike = inst.kind === 'x-cycle' || inst.kind === 'strong-ring'
+  const ringLike = inst.kind === 'x-cycle' || inst.kind === 'strong-ring' || inst.kind === 'aic-ring'
   const nodeKeys = new Set()
   if (ringLike) {
     if (Array.isArray(inst.ringNodes) && inst.ringNodes.length) {
@@ -465,7 +466,16 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     //  - 若该格同时选了节点（摩天楼 4 个 5 + r9c2:3）→ 当无关多选容忍；
     //  - 只选错数字/错数字落在没选节点的链格上（R20：r3c1:4 + r6c3:9）→ 不认（诚实 miss）。
     // 至少 1 个所选候选是这条链的节点/待删（否则只选同格两候选 + 双色网注释时会被 XY链 实例蹭中 → 抢掉 X环/强链环）
-    if (!selectedKeys.some((k) => keyRelevant(k))) return false
+    if (!selectedKeys.some((k) => keyRelevant(k))) {
+      // 续三十三（产品测试 BUG-2）：以「选格」为主（≥2 个所选格覆盖链/模式）时，顺手点到格内错候选只当无关多选；
+      // R20 纯选错数字（没有选格，uiSelCells 为空）仍 miss。
+      const uiCells = Array.isArray(uiSelCells) ? uiSelCells : []
+      if (!(uiCells.length >= 2 && uiCells.filter((c) => pat.includes(c) || keyRelevant(c + ':' + '__')).length >= 2)) {
+        // 覆盖判定：所选格落在模式格或该技巧待删格即可（待删格用 elimKeys 的 cell 判断）
+        const elimCells = new Set((inst.eliminations || []).map((e) => String(e.cell)))
+        if (!(uiCells.length >= 2 && uiCells.filter((c) => pat.includes(c) || elimCells.has(c)).length >= 2)) return false
+      }
+    }
     const badOnPat = nonRel.filter((k) => pat.includes(String(k).split(':')[0]))
     if (badOnPat.length) {
       const nodeSelected = selectedKeys.filter((k) => nodeKeys.has(String(k)))
@@ -653,6 +663,111 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
   return out
 }
 
+/**
+ * 续三十三（2026-12-29 17:26 用户 Nx58 c5d1c3a9「r6c3n5 和 r6c3n1 组成了异数环，但删数逻辑错了，
+ * r6c3n2 和 r6c3n9 可以删除」）：异数环（AIC 环 / 连续强弱环 / continuous nice loop）。
+ * 强边 = 双值格（同格恰 2 候选）或同数字共轭对（单元里恰 2 处）；弱边 = 同格任意两候选或同数字互见格。
+ * 从用户选中的候选出发找「强-弱交替的偶环」（每步换 kind、回到起点且闭环边 kind 与首边不同），
+ * 环上 A/B 两色异色：候选 n 若同时看见某 A 与某 B（同格互斥或同数字同单元）→ n 可删；
+ * 特别地同一格的两个环候选（如 r6c3:5 与 r6c3:1）异色时，格内其它候选 r6c3:2 / r6c3:9 必删。
+ * 只从用户选中候选出发（整盘 find 不跑；链长上限 16）；要求选中的候选都在环上或是环的待删候选。
+ */
+function findAicRingMatches(state, selectedCandidates, hint = {}) {
+  const selected = uniq((selectedCandidates || []).map(String).filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(k)))
+  if (selected.length < 2) return []
+  const rawC = (state && state.candidates) || {}
+  const values = (state && state.values) || {}
+  const nodes = []
+  for (const c of Object.keys(rawC)) { if (values[c]) continue; for (const d of rawC[c] || []) nodes.push(c + ':' + d) }
+  const nodeSet = new Set(nodes)
+  const picked = selected.filter((k) => nodeSet.has(k))
+  if (picked.length < 2) return []
+  // 只在「用户在同一格里选了 2 个候选、且该格候选 >2」（非双值格：双值格内互斥是强边，X环/强链环/XY链负责）时启用；
+  // 避免选 XY链 两个端点/两条同数候选时又被异数环抢答（Nx25 r6c6:5+r8c6:5 仍只报 XY链）。
+  const byCell = new Map()
+  for (const k of picked) { const c = aicCellOf(k); if (!byCell.has(c)) byCell.set(c, []); byCell.get(c).push(k) }
+  const weakSameCell = [...byCell.entries()].some(([c, ks]) => ks.length >= 2 && (rawC[c] || []).length > 2)
+  if (!weakSameCell) return []
+  const strong = new Map(nodes.map((n) => [n, new Set()]))
+  const weak = new Map(nodes.map((n) => [n, new Set()]))
+  const add = (m, a, b) => { if (nodeSet.has(a) && nodeSet.has(b) && a !== b) { m.get(a).add(b); m.get(b).add(a) } }
+  for (const c of Object.keys(rawC)) {
+    if (values[c]) continue
+    const cs = (rawC[c] || []).slice().sort((a, b) => a - b)
+    if (cs.length === 2) add(strong, c + ':' + cs[0], c + ':' + cs[1])
+    for (let i = 0; i < cs.length; i += 1) for (let j = i + 1; j < cs.length; j += 1) add(weak, c + ':' + cs[i], c + ':' + cs[j])
+  }
+  const ALLC = []; for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) ALLC.push('r' + r + 'c' + c)
+  const ALLD = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  const units = []
+  for (let r = 1; r <= 9; r += 1) units.push(ALLC.filter((c) => +c[1] === r))
+  for (let c = 1; c <= 9; c += 1) units.push(ALLC.filter((x) => +x[3] === c))
+  for (let b = 0; b < 9; b += 1) units.push(ALLC.filter((c) => Math.floor((+c[1] - 1) / 3) === Math.floor(b / 3) && Math.floor((+c[3] - 1) / 3) === b % 3))
+  for (const d of ALLD) for (const u of units) { const cs = u.filter((c) => !values[c] && (rawC[c] || []).includes(d)); if (cs.length === 2) add(strong, cs[0] + ':' + d, cs[1] + ':' + d) }
+  for (const d of ALLD) { const cs = nodes.filter((n) => aicDigitOf(n) === d); for (let i = 0; i < cs.length; i += 1) for (let j = i + 1; j < cs.length; j += 1) if (aicPeer(aicCellOf(cs[i]), aicCellOf(cs[j]))) add(weak, cs[i], cs[j]) }
+  const conflict = (a, b) => { if (a === b) return false; const ca = aicCellOf(a); const da = aicDigitOf(a); const cb = aicCellOf(b); const db = aicDigitOf(b); if (ca === cb) return true; return da === db && aicPeer(ca, cb) }
+  const maxLen = 16
+  const rings = []
+  const seenRing = new Set()
+  const norm = (ring) => {
+    let best = null
+    for (const seq of [ring, ring.slice().reverse()]) { let mi = 0; for (let i = 1; i < seq.length; i += 1) if (seq[i] < seq[mi]) mi = i; const rot = seq.slice(mi).concat(seq.slice(0, mi)); const key = rot.join('|'); if (!best || key < best) best = key }
+    return best
+  }
+  for (const start of picked) {
+    if (rings.length >= 300) break
+    const dfs = (cur, path, lastKind, startKind) => {
+      if (rings.length >= 300 || path.length > maxLen) return
+      const nextKind = lastKind === 'strong' ? 'weak' : 'strong'
+      const adj = nextKind === 'strong' ? strong : weak
+      for (const nxt of adj.get(cur) || []) {
+        if (nxt === start) {
+          if (nextKind !== startKind && path.length >= 4 && path.length % 2 === 0) {
+            const key = norm(path)
+            if (!seenRing.has(key)) { seenRing.add(key); rings.push(path.slice()) }
+          }
+          continue
+        }
+        if (path.includes(nxt)) continue
+        dfs(nxt, [...path, nxt], nextKind, startKind)
+      }
+    }
+    dfs(start, [start], 'weak', 'strong')
+    dfs(start, [start], 'strong', 'weak')
+  }
+  const scored = []
+  for (const ring of rings) {
+    const A = ring.filter((_, i) => i % 2 === 0)
+    const B = ring.filter((_, i) => i % 2 === 1)
+    const inRing = new Set(ring)
+    const elims = []
+    for (const n of nodes) {
+      if (inRing.has(n)) continue
+      if (A.some((a) => conflict(n, a)) && B.some((b) => conflict(n, b))) elims.push(n)
+    }
+    const elimKeys = new Set(elims)
+    if (!picked.every((k) => inRing.has(k) || elimKeys.has(k))) continue
+    if (!elims.length) continue
+    scored.push({ ring, A, B, elims: elims.map((k) => { const [c, d] = k.split(':'); return { cell: c, digit: Number(d) } }), len: ring.length })
+  }
+  if (!scored.length) return []
+  scored.sort((a, b) => a.len - b.len)
+  const minLen = scored[0].len
+  const chosen = scored.filter((s) => s.len === minLen).slice(0, 10)
+  const out = []
+  for (const s of chosen) {
+    const chainTxt = s.ring.map((k) => k.replace(':', ' ')).join(' - ')
+    const elimTxt = s.elims.map((e) => e.cell + ':' + e.digit).join('、')
+    const cells = uniq(s.ring.map((k) => aicCellOf(k))).sort()
+    out.push({
+      techniqueId: 'aic-ring', kind: 'aic-ring', digit: null, patternCells: cells, ringNodes: s.ring.slice(), endpoints: [],
+      eliminations: s.elims, placements: [],
+      explanation: `异数环（AIC 环 / 连续强弱环）：${chainTxt}（强-弱交替闭环）；环上 A=${s.A.join('、')} / B=${s.B.join('、')} 异色 → 同时看见两色的候选可删：${elimTxt}`,
+    })
+  }
+  return out
+}
+
 export function runLogicTool(state, toolId, options = {}) {
   const tool = getLogicTool(toolId) || getLogicFamily(toolId)
   if (!tool) {
@@ -664,6 +779,8 @@ export function runLogicTool(state, toolId, options = {}) {
     }
   }
   let selection = Array.isArray(options.selection) ? options.selection.filter(Boolean) : []
+  // 续三十三：用户显式点选的格（不含由候选/注释推导出的格）——用于「选格为主 + 顺手点错候选」容忍判定。
+  const uiSelectedCells = uniq(selection.filter((c) => /^r[1-9]c[1-9]$/.test(String(c))))
   const selectedCandidates = Array.isArray(options.selectedCandidates) ? options.selectedCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
   // 续二十二 (22:26 user「除了考虑我选的格子，也要考虑我的染色和我画的强弱链」):
   // annotationCandidates = 双色网染到的候选 + 非白候选色 + 画的链两端候选（由调用方算好）。
@@ -702,7 +819,8 @@ export function runLogicTool(state, toolId, options = {}) {
   const annotationOnly = strictSelection && explicitSelection.length === 0
   // 续三十二：严格显式选区（点选数链起点/终点）也启用分组单数链（与 X链同属 x-chain 检测器）；
   // 整盘（非严格、无选区）不启用，保持原整盘匹配（find/旧测试不变）。
-  const baseOpts = strictSelection && !annotationOnly ? { includeInert, includeGrouped: true } : (selection.length ? { selection, includeInert } : { includeInert })
+  // 续三十三：严格显式路径把显式格作为分组链的 focus（从所选格出发、链上须含 ≥2 所选格；长度不再限 3 链）。
+  const baseOpts = strictSelection && !annotationOnly ? { includeInert, includeGrouped: true, selectionCells: explicitSelection } : (selection.length ? { selection, includeInert } : { includeInert })
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
@@ -770,6 +888,23 @@ export function runLogicTool(state, toolId, options = {}) {
         })
       }
     } catch (err) { /* AIC is additive; never break the existing chain tools */ }
+    // 续三十三：异数环（AIC 环 / 连续强弱环）——用户选中的候选在强-弱交替闭环上（如 r6c3:5 与 r6c3:1）。
+    // 若强链环/X环已经给出活动删数（R24 同色强链环、2 格双数字环等），不再让异数环抢答/重复报。
+    const ringAlreadyActive = techniqueMatches.some((m) => (m.techniqueId === 'strong-ring' || m.techniqueId === 'x-cycle') && (m.eliminations || []).length > 0)
+    try {
+      const ringRaw = ringAlreadyActive ? [] : findAicRingMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
+      if (ringRaw.length) {
+        techniqueMatches.push({
+          techniqueId: 'aic-ring', zh: '异数环',
+          names: ['异数环'],
+          patternCells: uniq(ringRaw.flatMap((m) => m.patternCells)),
+          eliminations: dedupeElims(ringRaw.flatMap((m) => m.eliminations)),
+          placements: [],
+          explanation: uniq(ringRaw.map((m) => m.explanation)).join('；'),
+          matches: ringRaw,
+        })
+      }
+    } catch (err) { /* ring search is additive; never break existing tools */ }
   }
   // Family aggregates (数对/数链/翼/鱼): the selected cells are authoritative ACROSS the whole family —
   // keep only the constituents covering the most selected cells (e.g. 7 selected swordfish cells → 三剑鱼,
@@ -856,7 +991,7 @@ export function runLogicTool(state, toolId, options = {}) {
         for (const e of (inst.eliminations || [])) { aggKeys.add(String(e.cell) + ':' + String(e.digit)); aggCells.add(String(e.cell)) }
       }
       for (const inst of insts) {
-        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection, filledCells)) continue
+        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection, filledCells, uiSelectedCells)) continue
         const pat = Array.isArray(inst.patternCells) ? inst.patternCells : []
         const active = Boolean((inst.eliminations && inst.eliminations.length) || (inst.placements && inst.placements.length))
         const covExp = explicitCells.filter((c) => pat.includes(c)).length
@@ -881,9 +1016,14 @@ export function runLogicTool(state, toolId, options = {}) {
         // 带鳍三剑鱼的 pattern 多出若干未选格而带鳍 X翼 的 4 个待删格恰好都在选区内；不能因此让 X翼 抢走。
         // 其它家族（数对/链/翼/唯一解/剩余）：待删格/待删候选被选中（elimExp/selElim）优先，保证
         // 「把要删的格/候选也选进来」时原技巧仍胜出；链类再看显式格覆盖与模式未选格。
+        // 续三十三（2026-12-29 17:21 play-d 产品测试 Nx55）：选中整条 X链（6/6 模式格全覆盖）时，
+        // 另一条 XY链实例只因它的待删格 r4c8 恰是 X链自己的模式格而 elimExp=1（+1000），
+        // 压过 X链 covExp=6（+600）→ 整条 X链被丢弃、漏删 r4c1:4。修：链类里「模式格全在显式选区内」
+        // 加 full-cover 权重（3000），整条被选中的链/环优先于只擦到部分选区的实例；仍不会带出无关实例。
+        const fullCoverBonus = family === 'chains' && patMiss === 0 ? 3000 : 0
         const rank = family === 'fish'
           ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5
-          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5
+          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus
         allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn, rank, relExp, selElim, elimExp, patSize })
       }
     }

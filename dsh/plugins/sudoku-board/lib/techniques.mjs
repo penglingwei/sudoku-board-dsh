@@ -756,10 +756,14 @@ function detectStrongRing(board) {
     const digits = [...new Set(comp.map((k) => Number(k.split(':')[1])))].sort((a, b) => a - b)
     if (digits.length < 2) continue // single-digit rings belong to X环
     const ringCells = [...new Set(comp.map((k) => k.split(':')[0]))].sort()
-    if (ringCells.length < 3) continue // 2-cell same-pair ring = naked pair, 数对 handles it
+    // 续三十三（2026-12-29 17:17 用户 Nx58 ba23e814「r1c8 和 r4c8 这两个 57 相关的强弱环没有识别出来」）：
+    // 2 格双数字强链环（同两格的两个数字都在同一单元共轭：5/7 在列 8，各只有这两格）不经过强关系图的偶环
+    // （同格 5/7 是弱关系，不在强边里；两数字各成 2 节点强分量）→ 由下方「2 格双数字强链环」专门补；
+    // 整盘无用户线索由隐性数对报；用户画了链/选了两格时作为强链环命中。这里仍跳过 2 格强分量。
+    if (ringCells.length < 3) continue
     const A = comp.filter((k) => color.get(k) === 0)
     const B = comp.filter((k) => color.get(k) === 1)
-    const suffix = userStrong ? `（含你画的 ${userStrong} 条有效强链）` : ''
+    const suffix = (userStrong ? `（含你画的 ${userStrong} 条有效强链）` : '') + (ringCells.length === 2 ? '（2 格双数字强链环 = 两数字在同单元共轭 + 同格互斥，等价隐性数对）' : '')
     if (odd) {
       matches.push({
         digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], odd: true, digits,
@@ -844,6 +848,58 @@ function detectStrongRing(board) {
         digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
         explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；环上没有同时看见 A、B 两色（同格互斥或同数字同单元）的候选 → 成环但无可排除（不是矛盾）。`,
       })
+    }
+  }
+  // 续三十三（用户 Nx58 ba23e814 17:17）：2 格双数字强链环（两数字在同一单元都只出现在同样两格：
+  // 如列 8 的 5 与 7 都只在 r1c8、r4c8）——两数字共轭 + 同格互斥 → 两格只能放 [5,7]（等价隐性数对），
+  // 排除两格内其它候选。仅当用户画了这两格之间的有效强链、或两格都被选中时命中（整盘无用户线索不主动报，
+  // 由隐性数对负责；否则每个隐性数对都会多报一条环）。
+  {
+    const selSet = new Set(Array.isArray(board.selectionCells) ? board.selectionCells : [])
+    const localStrong = (a, b, d) => (board.userLinks || []).some((lk) => {
+      if (!lk || lk.kind !== 'strong') return false
+      const fa = lk.from && lk.from.cell; const fb = lk.to && lk.to.cell
+      if (!fa || !fb) return false
+      return Number(lk.from.digit) === d && Number(lk.to.digit) === d && ((fa === a && fb === b) || (fa === b && fb === a))
+    })
+    const twoSeen = new Set()
+    for (const unit of UNITS) {
+      const perDigit = new Map()
+      for (const d of ALL_DIGITS) {
+        const cs = unit.cells.filter((c) => !board.values.has(c) && hasCand(board, c, d))
+        if (cs.length === 2) perDigit.set(d, cs.slice().sort())
+      }
+      const ds = [...perDigit.keys()]
+      for (let i = 0; i < ds.length; i += 1) for (let j = i + 1; j < ds.length; j += 1) {
+        const a = perDigit.get(ds[i]); const b = perDigit.get(ds[j])
+        if (a[0] !== b[0] || a[1] !== b[1]) continue
+        const [ca, cb] = a; const d1 = ds[i]; const d2 = ds[j]
+        const bothSelected = selSet.has(ca) && selSet.has(cb)
+        const ls = localStrong(ca, cb, d1) || localStrong(ca, cb, d2)
+        if (!bothSelected && !ls) continue
+        const key = ca + ',' + cb + '|' + d1 + ',' + d2
+        if (twoSeen.has(key)) continue
+        twoSeen.add(key)
+        const ringNodes = [ca + ':' + d1, ca + ':' + d2, cb + ':' + d1, cb + ':' + d2]
+        const ringCells = [ca, cb].sort()
+        const elims = []
+        for (const c of [ca, cb]) for (const d of cands(board, c)) if (d !== d1 && d !== d2) elims.push({ cell: c, digit: d })
+        const unitName = unit.kind === 'row' ? '第 ' + unit.index + ' 行' : unit.kind === 'col' ? '第 ' + unit.index + ' 列' : '第 ' + unit.index + ' 宫'
+        const note = ls ? '（含你画的有效强链）' : '（两格都在所选格内）'
+        if (elims.length) {
+          matches.push({
+            digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes, units: [{ kind: unit.kind, index: unit.index }],
+            placements: [], eliminations: dedupeElims(elims), digits: [d1, d2], twoCellRing: true,
+            explanation: `强链环（XY环/染色环）：${unitName}内数字 ${d1}、${d2} 都只出现在 ${ca}、${cb}${note} → 同格互斥 + 共轭成 2 格双数字强链环（等价隐性数对）：这两格只能放 [${d1},${d2}]，排除格内其它候选 ${elimText(elims)}。`,
+          })
+        } else {
+          matches.push({
+            digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes, units: [{ kind: unit.kind, index: unit.index }],
+            placements: [], eliminations: [], digits: [d1, d2], twoCellRing: true, inertRing: true,
+            explanation: `强链环（XY环/染色环）：${unitName}内数字 ${d1}、${d2} 都只出现在 ${ca}、${cb}${note} → 两格只能放 [${d1},${d2}]（等价显性数对），环内无其它候选可删。`,
+          })
+        }
+      }
     }
   }
   return matches
@@ -1162,15 +1218,23 @@ function detectCrane(board) {
 }
 
 /**
- * 续三十二（2026-12-29 15:16/15:27 用户 Nx57）：分组单数链（Grouped X-Chain / 超X链 的单数字情形）。
+ * 续三十二/三十三：分组单数链（Grouped X-Chain / 超X链 的单数字情形）。
  * 节点可为单格或同数字的一组格（2+ 格）；强链 = 两端互不重叠、合起来覆盖某单元里该数字全部候选
- * （组↔单 / 组↔组；同一单元候选可拆成互补两组）；弱链 = 两端每格互相看见。链形仍为强-弱-强 或
- * 强-弱-强-弱-强；端点可为单格或组；删「同时看见两端所有格」的该数字候选。
- * 用户例：r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9（行4 共轭 / 同列弱 / 宫8 分组强）→ 删 r9c2:9。
+ * （组↔单 / 组↔组）；弱链 = 两端每格互相看见。链形为强-弱交替、首尾强链；**长度不再限制 3 链**
+ * （3/5/7/9/11… 奇数链都搜；续三十三 2026-12-29 16:53 用户「用户画的 grouped 链不需要限制 3 链」）。
+ * 端点可为单格或组；删「同时看见两端所有格」的该数字候选。
+ * 为免整盘枚举爆炸：只从所选格出发、且链上须含 ≥2 个所选格（该数字候选）；focus 为空不报
+ * （整盘 find 不走；调用方 includeGrouped 只在有选区/严格模式置位）。
  */
-function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
+function groupedSingleDigitChains(board, digit, maxLinks = 11, limit = 12, focusCells = []) {
+  const focus = Array.isArray(focusCells) ? focusCells.filter(Boolean) : []
+  if (!focus.length) return []
+  const focusSet = new Set(focus)
   const candCells = ALL_CELLS.filter((c) => !board.values.has(c) && hasCand(board, c, digit))
   if (candCells.length < 3) return []
+  const selectedCandCells = candCells.filter((c) => focusSet.has(c))
+  if (selectedCandCells.length < 2) return [] // 至少两个所选格带该数字候选，否则用户没在画这条数字的链
+  const selCand = new Set(selectedCandCells)
   const nodes = new Map()
   const addNode = (cells) => { const arr = cells.slice().sort(); const key = arr.join(','); if (!nodes.has(key)) nodes.set(key, { key, cells: arr }); return key }
   const strongAdj = new Map()
@@ -1219,12 +1283,15 @@ function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
     for (const u of UNITS) { const set = new Set(u.cells); if (A.every((c) => set.has(c)) && Bc.every((c) => set.has(c))) return { kind: u.kind, index: u.index } }
     return null
   }
-  const results = []
+  const collect = []
   const seen = new Set()
-  const evaluate = (pathNodes, links) => {
-    if (results.length >= limit) return
+  const evaluate = (pathNodes, links, usedSelected) => {
+    if (collect.length >= 40 || usedSelected < 2) return
     const aCells = cellsOf(pathNodes[0]); const zCells = cellsOf(pathNodes[pathNodes.length - 1])
     if (aCells.some((c) => zCells.includes(c))) return
+    // 续三十三：分组链按「用户画的链」= 两端都落在所选格上（起点/终点至少各含 1 个所选候选格；可含分组端点）。
+    // 这样选 r3c2:5+r3c6:5 这种「只点在长链中间」的不会硬凑出 9 链（保留 R27/R28「不把无关长链搞进来」边界）。
+    if (!zCells.some((c) => selCand.has(c))) return
     const pathCells = [...new Set(pathNodes.flatMap((k) => cellsOf(k)))]
     const elims = []
     for (const c of candCells) {
@@ -1234,7 +1301,7 @@ function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
       elims.push({ cell: c, digit })
     }
     if (!elims.length) return
-    if (!pathNodes.some((k) => cellsOf(k).length > 1)) return
+    if (!pathNodes.some((k) => cellsOf(k).length > 1)) return // 至少一个分组节点（纯单格链归 X链/摩天楼等）
     const pat = pathCells.slice().sort()
     const key = digit + '|grp|' + pat.join(',') + '|' + eliminationsSignature(elims)
     if (seen.has(key)) return
@@ -1243,26 +1310,34 @@ function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
     let chainDesc = ''
     for (let i = 0; i < pathNodes.length; i += 1) { chainDesc += fmtNode(pathNodes[i]); if (i < links.length) chainDesc += links[i].kind === 'strong' ? ' = ' : ' - ' }
     const strongUnits = links.filter((l) => l.kind === 'strong' && l.unit).map((l) => ({ kind: l.unit.kind, index: l.unit.index }))
-    results.push({
+    const endSel = [...new Set([...aCells, ...zCells])].filter((c) => selCand.has(c)).length
+    collect.push({
       digit, kind: 'grouped-x-chain', grouped: true, patternCells: pat, units: strongUnits, placements: [],
       eliminations: dedupeElims(elims),
       links: links.map((l) => ({ kind: l.kind, from: l.from, to: l.to, ...(l.unit ? { unit: l.unit } : {}) })),
       chain: pathNodes.map((k) => cellsOf(k)), chainKeys: pathNodes.slice(),
       explanation: `分组单数链（Grouped X-Chain）：数字 ${digit} 的链 ${chainDesc}（强-弱交替、首尾强链；分组节点用 {…}）；两端至少一端为 ${digit} → 排除同时看见两端所有格的 ${digit}：${elimText(elims)}。`,
+      _links: links.length, _endSel: endSel,
     })
   }
   const strongNeighbors = (key) => (strongAdj.get(key) || [])
-  for (const start of [...strongAdj.keys()].sort()) {
+  // 起点：包含所选候选格的节点（用户画的链经过这些格；只从这出发避免全图枚举）
+  const startKeys = [...nodes.keys()].filter((k) => cellsOf(k).some((c) => selCand.has(c))).sort()
+  let visits = 0; const maxVisits = 250000
+  for (const start of startKeys) {
     for (const s1 of strongNeighbors(start)) {
-      if (results.length >= limit) break
+      if (collect.length >= 40 || visits > maxVisits) break
       const path = [start]; const links = []; const used = new Set(cellsOf(start))
+      let usedSelected = cellsOf(start).filter((c) => selCand.has(c)).length
       const cs1 = cellsOf(s1.to)
       if (cs1.some((c) => used.has(c))) continue
       cs1.forEach((c) => used.add(c)); path.push(s1.to); links.push({ kind: 'strong', from: start, to: s1.to, unit: s1.unit })
-      const go = (cur, linkCount, lastKind) => {
-        if (results.length >= limit) return
-        if (linkCount >= 3 && links[linkCount - 1].kind === 'strong') evaluate(path, links)
+      usedSelected += cs1.filter((c) => selCand.has(c)).length
+      const go = (cur, linkCount, lastKind, usedSel) => {
+        if (collect.length >= 40 || visits > maxVisits) return
+        if (linkCount >= 3 && links[linkCount - 1].kind === 'strong') evaluate(path, links, usedSel)
         if (linkCount >= maxLinks) return
+        visits += 1
         if (lastKind === 'strong') {
           const wl = weakNeighbors(cur)
           for (let wi = 0; wi < wl.length && wi < 18; wi += 1) {
@@ -1271,8 +1346,9 @@ function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
             const cs = cellsOf(nk)
             if (cs.some((c) => used.has(c))) continue
             cs.forEach((c) => used.add(c)); path.push(nk); links.push({ kind: 'weak', from: cur, to: nk, unit: weakUnitOf(cur, nk) })
-            go(nk, linkCount + 1, 'weak')
+            go(nk, linkCount + 1, 'weak', usedSel + cs.filter((c) => selCand.has(c)).length)
             links.pop(); path.pop(); cs.forEach((c) => used.delete(c))
+            if (collect.length >= 40 || visits > maxVisits) return
           }
         } else {
           for (const s of strongNeighbors(cur)) {
@@ -1280,22 +1356,26 @@ function groupedSingleDigitChains(board, digit, maxLinks = 5, limit = 10) {
             const cs = cellsOf(s.to)
             if (cs.some((c) => used.has(c))) continue
             cs.forEach((c) => used.add(c)); path.push(s.to); links.push({ kind: 'strong', from: cur, to: s.to, unit: s.unit })
-            go(s.to, linkCount + 1, 'strong')
+            go(s.to, linkCount + 1, 'strong', usedSel + cs.filter((c) => selCand.has(c)).length)
             links.pop(); path.pop(); cs.forEach((c) => used.delete(c))
+            if (collect.length >= 40 || visits > maxVisits) return
           }
         }
       }
-      go(s1.to, 1, 'strong')
+      go(s1.to, 1, 'strong', usedSelected)
     }
   }
-  return results
+  // 排序：短链优先（3 链先于 5/7/9/11）；同长：端点含所选格多者优先、pattern 小者优先；截 limit
+  collect.sort((a, b) => a._links - b._links || b._endSel - a._endSel || a.patternCells.length - b.patternCells.length)
+  return collect.slice(0, limit).map(({ _links, _endSel, ...m }) => m)
 }
 
 function detectXChain(board) {
   const out = []
+  const focus = Array.isArray(board.selectionCells) ? board.selectionCells : []
   for (const digit of ALL_DIGITS) {
     for (const m of singleDigitChains(board, digit, 5, 16)) out.push({ ...m, kind: 'x-chain' })
-    if (board.includeGrouped) for (const m of groupedSingleDigitChains(board, digit, 3, 8)) out.push({ ...m, kind: 'x-chain' })
+    if (board.includeGrouped && focus.length) for (const m of groupedSingleDigitChains(board, digit, 9, 12, focus)) out.push({ ...m, kind: 'x-chain' })
     if (out.length >= 24) break
   }
   return out.slice(0, 24)
@@ -1960,7 +2040,8 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
   board.userLinks = (state && state.state && state.state.links) || (state && state.links) || []
   // 续三十二：分组单数链只在「有选区 / 显式要求」时参与（选数链起点+终点、工具严格模式），
   // 整盘 find/无选区保持原行为（不主动报一堆分组链，避免太自作聪明）。
-  board.includeGrouped = options.includeGrouped === true || parseCellList(options.selection).length > 0
+  board.selectionCells = parseCellList(options.selectionCells !== undefined ? options.selectionCells : options.selection)
+  board.includeGrouped = options.includeGrouped === true || board.selectionCells.length > 0
   if (board.errors.length) {
     return {
       ...techniqueMeta(entry), supported: Boolean(DETECTORS[entry.detector]), matched: false, count: 0, matches: [],
@@ -2040,7 +2121,7 @@ export function matchTechniques({ state, text, selection, autoCandidates, cleanC
   for (const entry of resolved.unique) {
     // includeInert: get every pattern (active + inert) so selection coverage can tell
     // "selected cells form a valid but closed pattern" from "pattern does not hold".
-    const det = detectTechnique(state, entry, { autoCandidates, cleanCandidates, variant, includeInert: true })
+    const det = detectTechnique(state, entry, { autoCandidates, cleanCandidates, variant, includeInert: true, selectionCells: sel })
     const allMatches = det.matches || []
     // Without a selection, only active patterns count; inert ones never produce ops.
     const pool = sel.length ? allMatches : allMatches.filter(isActiveMatch)

@@ -2451,15 +2451,24 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
   const cards = await p.eval(`document.querySelectorAll('[data-web-picker-card]').length`)
-  check('选关: picker opens with 40 builtin cards', cards === 40, JSON.stringify({ cards }))
-  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-5])$/.test(id))`)
-  check('选关: 硬核第二弹 10 cards Nx56–Nx65 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65']), JSON.stringify(extraIds))
+  check('选关: picker opens with 50 builtin cards', cards === 50, JSON.stringify({ cards }))
+  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-9]|7[0-5])$/.test(id))`)
+  check('选关: 硬核第二弹+第三弹 20 cards Nx56–Nx75 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65', 'Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75']), JSON.stringify(extraIds))
   // 先载入第二弹首题 Nx56：应只含 24 给定（题面/机制与原 30 题走同一条加载路径）
   await p.click('[data-puzzle-id="Nx56"]')
   await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
   await p.waitBoard(); await sleep(300)
   const nx56 = (await p.exportState()).state
   check('选关: Nx56 loads 24 givens (second batch)', nx56.puzzle === 'Nx56' && Object.keys(nx56.values).length === 24 && Object.keys(nx56.candidates || {}).length === 0, JSON.stringify({ puzzle: nx56.puzzle, values: Object.keys(nx56.values).length }))
+  // 续三十三：硬核第三弹 Nx66–Nx75（7 道有趣逻辑 + 3 道 7+ 示例）——选 Nx75（9.9 回溯、25 给定、硬核练习 ㉚）走同一加载路径
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal for Nx75')
+  await p.click('[data-puzzle-id="Nx75"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed Nx75')
+  await p.waitBoard(); await sleep(300)
+  const nx75 = (await p.exportState()).state
+  const nx75Title = await p.eval(`(() => { const t = document.querySelector('[data-web-puzzle-picker]'); const ti = document.querySelector('[data-puzzle-title]'); return (ti || {}).textContent || '' })()`)
+  check('续三十三 硬核第三弹 Nx75 载入：25 给定、标题硬核练习 ㉚（9.9 回溯示例）', nx75.puzzle === 'Nx75' && Object.keys(nx75.values).length === 25 && Object.keys(nx75.candidates || {}).length === 0, JSON.stringify({ puzzle: nx75.puzzle, values: Object.keys(nx75.values).length }))
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal after Nx56')
   await p.click('[data-puzzle-id="Nx26"]')
@@ -2495,7 +2504,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   await p.click('[data-web-puzzle-picker]'); await sleep(420)
   const seCards = await p.eval(`(() => { const cards = [...document.querySelectorAll('[data-web-picker-card]')].map((e) => ({ id: e.getAttribute('data-puzzle-id'), se: ((e.querySelector('[data-web-picker-rating]') || {}).textContent || '').trim(), aria: e.getAttribute('aria-label') || '', title: ((e.querySelector('[data-web-picker-rating]') || {}).title || '') })); const hint = (document.querySelector('.picker-foot-hint') || {}).textContent || ''; return { cards, hint }; })()`)
   const seMap = Object.fromEntries(seCards.cards.map((c) => [c.id, c.se]))
-  check('续三十一 选关卡片显示 SE 参考分：40 张卡都有「SE x.x」（Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5）；aria 带「SE 参考 6.0」；底部说明写明自算/非官方', seCards.cards.length === 40 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.0' && seMap.Nx36 === 'SE 4.6' && seMap.Nx25 === 'SE 6.5' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.0') && /SE 风格参考分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, hint: seCards.hint.slice(-80) }))
+  check('续三十一+三十三 选关卡片显示 SE 参考分：50 张卡都有「SE x.x」（Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5；第三弹 Nx66=5.4、Nx72=6.8、Nx73/74=8.5、Nx75=9.9）；aria 带「SE 参考 6.0」；底部说明写明自算/非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.0' && seMap.Nx36 === 'SE 4.6' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 5.4' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.0') && /SE 风格参考分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, hint: seCards.hint.slice(0, 60) }))
   const seTip = seCards.cards.find((c) => c.id === 'Nx36').title
   await p.escape(); await sleep(300)
   // choose a low-in-list puzzle (Nx57 硬核 ⑫) — picker starts at top, click scrolls into view
@@ -2511,7 +2520,10 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   g = await pickerGeo()
   check('续二十九 手动滚到顶后关闭再开：仍自动回到当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
   // filter 硬核 → current still centered; filter 宗师 (current absent) → back to top; filter 全部 → re-center current
-  await p.click('[data-web-picker-filter="硬核"]'); await sleep(420); g = await pickerGeo()
+  await p.click('[data-web-picker-filter="硬核"]'); await sleep(420)
+  const hardIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id'))`)
+  check('续三十三 筛「硬核」= 30 张（Nx46–Nx75，含第三弹 Nx66–Nx75），Nx57 仍在其中', hardIds.length === 30 && hardIds.includes('Nx46') && hardIds.includes('Nx57') && hardIds.includes('Nx66') && hardIds.includes('Nx75'), JSON.stringify({ n: hardIds.length, first: hardIds[0], last: hardIds[hardIds.length - 1] }))
+  g = await pickerGeo()
   check('续二十九 筛到「硬核」（含当前 Nx57）：仍停在当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
   await p.click('[data-web-picker-filter="宗师"]'); await sleep(420); g = await pickerGeo()
   check('续二十九 筛到「宗师」（当前 Nx57 不在结果里）：回到列表顶部（scrollTop=0、无选中卡）', g && g.id === null && g.scrollTop === 0, JSON.stringify(g))
@@ -3276,7 +3288,8 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
   check('数对命中入时间轴：「逻辑工具：数对（显性数对） → 删 …」一条、步骤 +1；无「补全缺失候选」（不主动补候选）；反馈含命中+已记入时间轴', pairBlocks.some((b) => /^逻辑工具：数对（显性数对） → 删 r1c6:5/.test(b)) && !pairBlocks.some((b) => /补全缺失候选/.test(b)) && d.steps === filledD.steps + 1 && /命中/.test(d.fb) && /已记入时间轴/.test(d.fb), JSON.stringify({ blocks: pairBlocks, steps: d.steps, fb: d.fb.slice(0, 80) }))
   await p.quick('undo'); await sleep(520)
   d = await read()
-  check('撤销 数对：候选回到全标值（r1c6:5 回来）；时间轴记「撤销：逻辑工具：数对（显性数对） → 删 …」；结果卡保留上次命中', d.cands === filledCands && d.candKeys.includes('r1c6:5') && d.blocks.some((b) => /^撤销：逻辑工具：数对（显性数对） → 删 /.test(b)) && d.result && d.result.status === 'hit', JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2) }))
+  // 续三十三（产品测试 BUG-2）：撤销后旧结果卡不再保留（Before 会留着「命中…已应用」让人误读为当前结果）。
+  check('撤销 数对：候选回到全标值（r1c6:5 回来）；时间轴记「撤销：逻辑工具：数对（显性数对） → 删 …」；旧结果卡清空（续三十三 BUG-2：撤销后不再显示过期命中）', d.cands === filledCands && d.candKeys.includes('r1c6:5') && d.blocks.some((b) => /^撤销：逻辑工具：数对（显性数对） → 删 /.test(b)) && !d.result, JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2), result: d.result }))
   // C3: 所选不构成数对（同格两候选 r1c1:6 + r1c1:7）→ miss（不提示盘面别处、不改盘；选中保留）
   await selKey('r1c1:6'); await selKey('r1c1:7')
   const beforeMiss = await read()
@@ -3740,7 +3753,7 @@ loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；�
   await sleep(240); d = await p.dom()
   await clickFam('chains'); await sleep(560); d = await p.dom()
   const resCH = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
-  check('grouped 单数链（续三十二）：选 r4c2:9 + r9c5:9 → 数链 hit：报「分组单数链（Grouped X-Chain）」r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9（只删 1 个，不扩展 5 链；同数字端点 AIC 由单测覆盖）；候选 -1', /分组单数链|Grouped X-Chain/.test(resCH) && !d.candidates.includes('r9c2:9') && d.candidates.includes('r5c3:9') && d.candidates.length === G2 - 1 && d.candidates.includes('r1c3:5'), JSON.stringify({ res: resCH.slice(0, 260), cands: d.candidates.length, before: G2 }))
+  check('grouped 单数链（续三十三）：选 r4c2:9 + r9c5:9 → 数链 hit：3 链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9，且同端点 5 链（r4c2 = r4c6 - r5c4 = {r2c4,r3c4} - r3c5 = r9c5）也被识别（不再限 3 链）；候选 -1', /分组单数链|Grouped X-Chain/.test(resCH) && /r4c2 = r4c6 - \{r7c6,r8c6\} = r9c5/.test(resCH) && /r4c2 = r4c6 - r5c4 = \{r2c4,r3c4\} - r3c5 = r9c5/.test(resCH) && !d.candidates.includes('r9c2:9') && d.candidates.includes('r5c3:9') && d.candidates.length === G2 - 1 && d.candidates.includes('r1c3:5'), JSON.stringify({ res: resCH.slice(0, 360), cands: d.candidates.length, before: G2 }))
 })
 
 loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出', async (p, { check }) => {

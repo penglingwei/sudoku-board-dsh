@@ -1,5 +1,5 @@
-// 硬核第二弹守卫：EXTRA_PUZZLES（web/src/puzzles-extra.js，由 puzzles/hard2-bank.json 生成）的结构、
-// 不含答案/技巧元数据（防泄露）、给定合法性、唯一解、与 hard2-bank 同步；网页总题数 = 30 + 10 = 40。
+// 硬核第二弹 + 第三弹守卫：EXTRA_PUZZLES（web/src/puzzles-extra.js，由 puzzles/hard2-bank.json + hard3-bank.json 生成）的结构、
+// 不含答案/技巧元数据（防泄露）、给定合法性、唯一解、与 bank 同步；网页总题数 = 30 + 20 = 50。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url'
 import { EXTRA_PUZZLES } from '../src/puzzles-extra.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const bank = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard2-bank.json'), 'utf8'))
-const IDS = ['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65']
-const CN = ['⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳']
-const ROWS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-const COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
-const boxOf = (r, c) => Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3)
+const bank2 = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard2-bank.json'), 'utf8'))
+const bank3 = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard3-bank.json'), 'utf8'))
+const IDS2 = ['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65']
+const IDS3 = ['Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75']
+const IDS = [...IDS2, ...IDS3]
+const CN = ['⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳', '㉑', '㉒', '㉓', '㉔', '㉕', '㉖', '㉗', '㉘', '㉙', '㉚']
 const rc = (k) => { const m = /^r([1-9])c([1-9])$/.exec(k); return m ? [Number(m[1]), Number(m[2])] : null }
 
 function countSolutions(givens, limit = 2) {
@@ -21,7 +21,7 @@ function countSolutions(givens, limit = 2) {
   const rows = new Array(9).fill(0); const cols = new Array(9).fill(0); const boxes = new Array(9).fill(0)
   for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
     const d = g[r * 9 + c]; if (!d) continue
-    const b = boxOf(r + 1, c + 1); const bit = 1 << d
+    const b = Math.floor(r / 3) * 3 + Math.floor(c / 3); const bit = 1 << d
     if ((rows[r] & bit) || (cols[c] & bit) || (boxes[b] & bit)) return 0
     rows[r] |= bit; cols[c] |= bit; boxes[b] |= bit
   }
@@ -31,13 +31,13 @@ function countSolutions(givens, limit = 2) {
     let br = -1; let bc = -1; let bo = null; let bn = 10
     for (let r = 0; r < 9; r += 1) for (let c = 0; c < 9; c += 1) {
       if (g[r * 9 + c]) continue
-      const b = boxOf(r + 1, c + 1); const opts = []
+      const b = Math.floor(r / 3) * 3 + Math.floor(c / 3); const opts = []
       for (let d = 1; d <= 9; d += 1) { const bit = 1 << d; if (!(rows[r] & bit) && !(cols[c] & bit) && !(boxes[b] & bit)) opts.push(d) }
       if (!opts.length) return
       if (opts.length < bn) { bn = opts.length; br = r; bc = c; bo = opts; if (bn === 1) { r = 9; break } }
     }
     if (br < 0) { count += 1; return }
-    const b = boxOf(br + 1, bc + 1)
+    const b = Math.floor(br / 3) * 3 + Math.floor(bc / 3)
     for (const d of bo) {
       const bit = 1 << d
       g[br * 9 + bc] = d; rows[br] |= bit; cols[bc] |= bit; boxes[b] |= bit
@@ -50,27 +50,33 @@ function countSolutions(givens, limit = 2) {
   return count
 }
 
-assert.equal(EXTRA_PUZZLES.length, 10, '硬核第二弹应为 10 道')
-assert.deepEqual(EXTRA_PUZZLES.map((p) => p.id), IDS, '第二弹顺序 Nx56–Nx65')
-assert.equal(bank.puzzles.length, 10, 'hard2-bank 应为 10 道')
-assert.deepEqual(bank.puzzles.map((p) => p.id), IDS, 'hard2-bank 顺序 Nx56–Nx65')
-assert.deepEqual(bank.served, IDS, 'hard2-bank.served 应含 Nx56–Nx65')
-assert.deepEqual(bank.restock['2026-12-27'].added, IDS, 'hard2-bank.restock 2026-12-27')
-assert.equal(bank.puzzles.filter((p) => p.level === '硬核').length, 10, '第二弹应全部为硬核')
+assert.equal(EXTRA_PUZZLES.length, 20, '硬核第二弹+第三弹应为 20 道')
+assert.deepEqual(EXTRA_PUZZLES.map((p) => p.id), IDS, '顺序 Nx56–Nx75')
+assert.equal(bank2.puzzles.length, 10, 'hard2-bank 应为 10 道')
+assert.equal(bank3.puzzles.length, 10, 'hard3-bank 应为 10 道')
+assert.deepEqual(bank2.puzzles.map((p) => p.id), IDS2, 'hard2-bank 顺序 Nx56–Nx65')
+assert.deepEqual(bank3.puzzles.map((p) => p.id), IDS3, 'hard3-bank 顺序 Nx66–Nx75')
+assert.deepEqual(bank2.served, IDS2, 'hard2-bank.served 应含 Nx56–Nx65')
+assert.deepEqual(Object.keys(bank3.servedAt).sort(), IDS3.slice().sort(), 'hard3-bank.servedAt 应含 Nx66–Nx75')
+assert.deepEqual(bank3.restock['2026-12-29'].added, IDS3, 'hard3-bank.restock 2026-12-29')
+assert.equal(bank2.puzzles.filter((p) => p.level === '硬核').length, 10, '第二弹应全部为硬核')
+assert.equal(bank3.puzzles.filter((p) => p.level === '硬核').length, 10, '第三弹应全部为硬核')
 
-const FORBIDDEN = ['solution', 'path', 'focus', 'focusZh', 'tags', 'grid', 'stats', 'oneFill', 'hook', 'why', 'scan', 'signature']
-const byId = new Map(bank.puzzles.map((p) => [p.id, p]))
+const FORBIDDEN = ['solution', 'path', 'focus', 'focusZh', 'tags', 'grid', 'stats', 'oneFill', 'hook', 'why', 'scan', 'signature', 'se', 'seMaxTechnique']
+const byId = new Map([...bank2.puzzles, ...bank3.puzzles].map((p) => [p.id, p]))
 EXTRA_PUZZLES.forEach((p, i) => {
   const bp = byId.get(p.id)
-  assert.ok(bp, p.id + ' 应存在于 hard2-bank')
+  assert.ok(bp, p.id + ' 应存在于对应 bank')
   assert.equal(p.title, '经典 9×9 · 硬核练习 ' + CN[i], p.id + ' 题名')
   assert.equal(p.level, '硬核', p.id + ' 级别')
-  assert.equal(p.givensCount, 24, p.id + ' 给定数应为 24')
-  assert.equal(p.subtitle, '经典 9×9 · 3×3 宫 · 24 给定 · 唯一解', p.id + ' 副标题')
+  const gc = Number(bp.givensCount)
+  assert.equal(p.givensCount, gc, p.id + ' 给定数')
+  assert.ok(gc === 24 || gc === 25, p.id + ' 给定数应为 24 或 25: ' + gc)
+  assert.equal(p.subtitle, '经典 9×9 · 3×3 宫 · ' + gc + ' 给定 · 唯一解', p.id + ' 副标题')
   for (const k of FORBIDDEN) assert.equal(Object.prototype.hasOwnProperty.call(p, k), false, p.id + ' 不应导出 ' + k + '（防泄露）')
   assert.equal(Object.keys(p).sort().join(','), 'givens,givensCount,id,level,subtitle,title', p.id + ' 只导出白名单字段')
-  assert.equal(Object.keys(p.givens).length, 24, p.id + ' 给定数与 givens 一致')
-  assert.deepEqual(p.givens, bp.givens, p.id + ' 给定应与 hard2-bank 一致')
+  assert.equal(Object.keys(p.givens).length, gc, p.id + ' 给定数与 givens 一致')
+  assert.deepEqual(p.givens, bp.givens, p.id + ' 给定应与 bank 一致')
   assert.equal(p.title, bp.title, p.id + ' 标题同步')
   // 给定无重复：行 / 列 / 宫
   const rows = Array.from({ length: 9 }, () => new Set())
@@ -79,27 +85,54 @@ EXTRA_PUZZLES.forEach((p, i) => {
   for (const [k, d] of Object.entries(p.givens)) {
     assert.ok(rc(k), p.id + ' 非法格名 ' + k)
     assert.ok(Number.isInteger(d) && d >= 1 && d <= 9, p.id + ' 非法数字 ' + k + '=' + d)
-    const [r, c] = rc(k); const b = boxOf(r, c)
+    const [r, c] = rc(k); const b = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3)
     assert.ok(!rows[r - 1].has(d), p.id + ' 行重复 ' + k + '=' + d)
     assert.ok(!cols[c - 1].has(d), p.id + ' 列重复 ' + k + '=' + d)
     assert.ok(!boxes[b].has(d), p.id + ' 宫重复 ' + k + '=' + d)
     rows[r - 1].add(d); cols[c - 1].add(d); boxes[b].add(d)
   }
   assert.equal(countSolutions(p.givens, 2), 1, p.id + ' 应有唯一解')
-  // 后台元数据与题面一致：K 25–31、0 染色、一招格统计存在
-  assert.ok(bp.stats.openingKnown >= 25 && bp.stats.openingKnown <= 31, p.id + ' K 应在 25–31: ' + bp.stats.openingKnown)
-  assert.equal(bp.stats.coloringSteps, 0, p.id + ' 应 0 步基础染色')
-  assert.equal(bp.stats.oneFillCount, bp.oneFill.length, p.id + ' oneFillCount 与 oneFill 一致')
-  assert.ok(bp.stats.hardSteps >= 8 && bp.stats.hardSteps <= 12, p.id + ' 硬步应在 8–12: ' + bp.stats.hardSteps)
-  assert.ok(bp.signature.length >= 6 && bp.signature.length <= 9, p.id + ' 硬技巧类数应在 6–9: ' + bp.signature.length)
+  // 后台元数据与题面一致
+  if (i < 10) {
+    // 第二弹：低开局硬核、0 染色、8–12 硬步、6–9 类、一招格统计
+    assert.ok(bp.stats.openingKnown >= 25 && bp.stats.openingKnown <= 31, p.id + ' K 应在 25–31: ' + bp.stats.openingKnown)
+    assert.equal(bp.stats.coloringSteps, 0, p.id + ' 应 0 步基础染色')
+    assert.equal(bp.stats.oneFillCount, bp.oneFill.length, p.id + ' oneFillCount 与 oneFill 一致')
+    assert.ok(bp.stats.hardSteps >= 8 && bp.stats.hardSteps <= 12, p.id + ' 硬步应在 8–12: ' + bp.stats.hardSteps)
+    assert.ok(bp.signature.length >= 6 && bp.signature.length <= 9, p.id + ' 硬技巧类数应在 6–9: ' + bp.signature.length)
+  } else {
+    // 第三弹：7 道有趣逻辑硬核（5.4–6.8；8–12 硬步 / 6–9 类）+ 3 道 7+ 示例（Nx73/74=8.5 强制链、Nx75=9.9 回溯）
+    const SEVEN_PLUS = ['Nx73', 'Nx74', 'Nx75']
+    const is7p = SEVEN_PLUS.includes(p.id)
+    assert.ok(bp.se >= 5.4 && bp.se <= 9.9, p.id + ' SE 应在 5.4–9.9: ' + bp.se)
+    assert.equal(bp.stats.logicalStatus, is7p ? (p.id === 'Nx75' ? 'backtrack' : 'forced') : 'logical', p.id + ' logicalStatus')
+    assert.equal(bp.seMaxTechnique, is7p ? (p.id === 'Nx75' ? 'guess' : 'forcing') : bp.seMaxTechnique, p.id + ' 7+ 最重技巧')
+    if (!is7p) {
+      assert.ok(bp.se >= 5.4 && bp.se <= 6.8, p.id + ' 逻辑题 SE 5.4–6.8: ' + bp.se)
+      assert.ok(bp.stats.hardSteps >= 8 && bp.stats.hardSteps <= 12, p.id + ' 硬步应在 8–12: ' + bp.stats.hardSteps)
+      assert.ok(bp.signature.length >= 6 && bp.signature.length <= 9, p.id + ' 硬技巧类数应在 6–9: ' + bp.signature.length)
+      assert.equal(bp.stats.seForcingUsed + bp.stats.seGuesses, 0, p.id + ' 逻辑题不应 forcing/guess')
+    } else {
+      assert.ok(bp.se >= 8.5, p.id + ' 7+ 示例 SE 应 ≥8.5: ' + bp.se)
+      assert.ok(bp.stats.seForcingUsed + bp.stats.seGuesses > 0, p.id + ' 7+ 示例应需强制链/回溯')
+    }
+    assert.ok(bp.stats.openingKnown >= 24 && bp.stats.openingKnown <= 32, p.id + ' K 应在 24–32: ' + bp.stats.openingKnown)
+    assert.ok(bp.why && bp.why.includes(is7p ? '7+' : '硬招'), p.id + ' why 应说明看点/7+ 示例')
+  }
 })
 
-// 10 个主看家技巧互不相同
-assert.equal(new Set(bank.puzzles.map((p) => p.hook)).size, 10, '第二弹 10 个 hook 互不相同')
-// 第二弹与第一弹的题号/ID 不冲突
-assert.equal(IDS.filter((id) => ['Nx46', 'Nx47', 'Nx48', 'Nx49', 'Nx50', 'Nx51', 'Nx52', 'Nx53', 'Nx54', 'Nx55'].includes(id)).length, 0, '第二弹不应与第一弹 ID 冲突')
-// 一招格：本批应全部有统计，最少 3 个、最多 20 个
-const fills = bank.puzzles.map((p) => p.stats.oneFillCount)
-assert.ok(Math.min(...fills) >= 3 && Math.max(...fills) <= 20, '一招格范围异常: ' + fills.join(','))
+// 第二弹 10 个主看家技巧互不相同；第三弹 7 道逻辑题主看家互不相同、7+ 为 3 道
+assert.equal(new Set(bank2.puzzles.map((p) => p.hook)).size, 10, '第二弹 10 个 hook 互不相同')
+const logical3 = bank3.puzzles.filter((p) => !['Nx73', 'Nx74', 'Nx75'].includes(p.id))
+assert.equal(logical3.length, 7, '第三弹 7 道逻辑硬核')
+assert.equal(new Set(logical3.map((p) => p.hook)).size, 7, '第三弹 7 道逻辑题 hook 互不相同')
+assert.deepEqual(bank3.puzzles.filter((p) => ['Nx73', 'Nx74', 'Nx75'].includes(p.id)).map((p) => p.id), ['Nx73', 'Nx74', 'Nx75'], '第三弹 3 道 7+ 示例')
+assert.deepEqual(bank3.puzzles.filter((p) => ['Nx73', 'Nx74', 'Nx75'].includes(p.id)).map((p) => p.se), [8.5, 8.5, 9.9], '7+ 示例 SE = 8.5/8.5/9.9')
+// 与第一弹/第二弹 ID 不冲突；第三弹与第二弹 givens 不重复
+assert.equal(IDS3.filter((id) => IDS2.includes(id) || ['Nx46', 'Nx47', 'Nx48', 'Nx49', 'Nx50', 'Nx51', 'Nx52', 'Nx53', 'Nx54', 'Nx55'].includes(id)).length, 0, '第三弹不应与第一/二弹 ID 冲突')
+const gkey = (p) => Object.keys(p.givens).sort().map((k) => k + '=' + p.givens[k]).join(',')
+assert.equal(new Set([...bank2.puzzles, ...bank3.puzzles].map(gkey)).size, 20, '20 道题面互不相同')
+const fills = bank2.puzzles.map((p) => p.stats.oneFillCount)
+assert.ok(Math.min(...fills) >= 3 && Math.max(...fills) <= 20, '第二弹一招格范围异常: ' + fills.join(','))
 
-console.log('PASS: puzzles-extra.test — 硬核第二弹 10 道（Nx56–Nx65）结构与 hard2-bank 同步、无答案泄露、给定合法、唯一解、K/硬步/类数/一招格统计 OK · 网页内置 40 题（30+10）')
+console.log('PASS: puzzles-extra.test — 硬核第二弹+第三弹 20 道（Nx56–Nx75）结构与 hard2/hard3-bank 同步、无答案泄露、给定合法、唯一解、SE/硬步/类数/7+ 示例 OK · 网页内置 50 题（30+20）')

@@ -235,6 +235,8 @@ body[data-ds-dark-theme] .level-tone-other { --lv: #7cb0ff; --lv-soft: #16263e; 
   bottom: 18px;
   transform: translateX(-50%);
   z-index: 900;
+  /* 续三十三（产品测试 BUG-5）：toast 是纯提示文本，不应吞掉下方第 9 行候选/格子的真实点击（pointer-events:none 让点击穿透）。 */
+  pointer-events: none;
   width: max-content;
   max-width: min(640px, calc(100vw - 24px));
   padding: 9px 14px;
@@ -1103,7 +1105,9 @@ body[data-ds-dark-theme] .level-card.is-selected {
   .board-host [data-sb-card][data-sb-web-panel] {
     display: flex !important;
     flex-direction: row !important;
-    align-items: center;
+    /* 续三十三（产品测试 BUG-1）：右列改为顶对齐（与棋盘顶对齐）——反馈 3s 自动消失、结果卡出现、时间轴增长只改变下方
+       内容高度，工具栏/选项/按钮的 y 坐标不再变化（旧版垂直居中：面板 +66/+92px → 按钮上移 33/46px → 真实鼠标点错工具/丢点击）。 */
+    align-items: flex-start;
     justify-content: center;
     gap: var(--col-gap);
     flex: 1 1 auto;
@@ -1149,7 +1153,7 @@ body[data-ds-dark-theme] .level-card.is-selected {
     width: var(--tools-w);
     max-height: var(--stage);
     min-height: 0;
-    align-self: center;
+    align-self: flex-start;
     display: flex;
     flex-direction: column;
     align-items: stretch;

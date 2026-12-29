@@ -1,5 +1,5 @@
 // 续三十一（2026-12-29 14:21 用户选 SE 评分）：SE 风格参考分单元测试。
-// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、40 题生成表范围/精度/确定性、抽查实时计算==生成表、
+// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、50 题生成表范围/精度/确定性、抽查实时计算==生成表、
 // 与关卡/技巧的已知对应（Nx36 用 WXYZ → 4.6，Nx57 x-chain 6.0，Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
 // seLabel/未知题/两种传参（{givens} 与裸 givens map）。
 import assert from 'node:assert/strict'
@@ -34,9 +34,11 @@ assert.ok(SE_WEIGHTS.forcing > SE_WEIGHTS['xy-chain'] && SE_WEIGHTS.guess > SE_W
   assert.deepEqual(seRate({ values }), r, 'deterministic')
 }
 
-/* ---- 生成表：40 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
-assert.equal(ALL.length, 40)
-assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 40 built-in puzzles')
+/* ---- 生成表：50 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
+// 续三十三：硬核第三弹 Nx66–Nx72 为 5.4–6.8 逻辑硬招；Nx73/Nx74 为 8.5 强制链、Nx75 为 9.9 回溯（7+ 示例，forced=true）。
+const FORCED_IDS = ['Nx73', 'Nx74', 'Nx75']
+assert.equal(ALL.length, 50)
+assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 50 built-in puzzles')
 for (const p of ALL) {
   const row = SE_RATINGS[p.id]
   assert.ok(row && typeof row.score === 'number', p.id + ' has score')
@@ -44,8 +46,12 @@ for (const p of ALL) {
   assert.ok(Math.abs(row.score * 10 - Math.round(row.score * 10)) < 1e-9, p.id + ' one decimal: ' + row.score)
   assert.ok(SE_WEIGHTS[row.maxTechnique] !== undefined, p.id + ' maxTechnique known: ' + row.maxTechnique)
   assert.ok(row.steps > 0 && row.steps < 120, p.id + ' plausible step count: ' + row.steps)
-  assert.equal(row.forced, false, p.id + ' solved by our logical ladder (no forcing/guess): ' + JSON.stringify(row))
+  assert.equal(row.forced, FORCED_IDS.includes(p.id), p.id + ' forced only for the 3 seven-plus examples: ' + JSON.stringify(row))
 }
+const seScores = ALL.map((p) => SE_RATINGS[p.id].score)
+assert.equal(Math.min(...seScores), 4.5, 'min SE score 4.5')
+assert.equal(Math.max(...seScores), 9.9, 'max SE score 9.9 (Nx75 回溯)')
+assert.equal(FORCED_IDS.length, 3, '3 seven-plus examples (8.5/8.5/9.9)')
 assert.match(SE_RATINGS_NOTE, /SE 参考分/)
 assert.match(SE_RATINGS_NOTE, /非官方/)
 
@@ -57,6 +63,17 @@ const spot = [
   ['Nx41', 'unique-rectangle', 4.8],
   ['Nx42', 'bug-plus-one', 5.6],
   ['Nx65', 'xy-chain', 6.5],
+  // 硬核第三弹（续三十三）：7 道有趣逻辑 + 3 道 7+ 示例
+  ['Nx66', 'finned-swordfish', 5.4],
+  ['Nx67', 'finned-swordfish', 5.4],
+  ['Nx68', 'bug-plus-one', 5.6],
+  ['Nx69', 'x-chain', 6.0],
+  ['Nx70', 'xy-chain', 6.6],
+  ['Nx71', 'xy-chain', 6.7],
+  ['Nx72', 'strong-ring', 6.8],
+  ['Nx73', 'forcing', 8.5],
+  ['Nx74', 'forcing', 8.5],
+  ['Nx75', 'guess', 9.9],
 ]
 for (const [id, maxTech, score] of spot) {
   const p = ALL.find((x) => x.id === id)
@@ -73,6 +90,7 @@ assert.equal(seRatingFor('Nx57').maxTechnique, 'x-chain')
 assert.equal(seRatingFor('DIY-xxx'), null)
 assert.equal(seLabel(6), 'SE 参考 6.0')
 assert.equal(seLabel(4.6), 'SE 参考 4.6')
+assert.equal(seLabel(8.5), 'SE 参考 8.5'); assert.equal(seLabel(9.9), 'SE 参考 9.9')
 assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
 
-console.log('web se-rating: 40 题 SE 风格参考分（4.5–6.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')
+console.log('web se-rating: 50 题 SE 风格参考分（4.5–9.9；含 7+ 示例 8.5/8.5/9.9）+ 权重阶梯 + 构造盘/抽查/确定性 OK')

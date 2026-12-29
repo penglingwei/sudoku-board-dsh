@@ -7081,6 +7081,8 @@ window.__ModuleLoader__.load({
       // result is known to be empty; skip the call. Every other editor change computes.
       const autoSinglePlannedRef = React.useRef(null)
       const commitHistory = (next, label) => {
+        // 续三十三：任何新的普通操作都让旧「逻辑工具结果卡」失效（工具命中路径会在 commitHistory 之后再 setToolResult 新卡）。
+        setToolResult(null)
         if (!next) return false
         if (next === editorRef.current) return false
         const h = historyRef.current
@@ -7384,6 +7386,15 @@ window.__ModuleLoader__.load({
       const selected = selectedCells.length ? selectedCells[selectedCells.length - 1] : null
       selectedCellsRef.current = selectedCells
       multiModeRef.current = multiMode
+      // 续三十三（产品测试 BUG-2）：用户开始新选区（工具命中后选区被清空 → 新选区非空）时，旧结果卡立即失效；
+      // 命中后清空选区（新签名为空）不清结果卡；撤销/重做/回看/手动操作/切页签另由各处 setToolResult(null) 清理。
+      const toolSelSig = selectedCells.slice().sort().join(',') + '|' + toolSel.slice().sort().join(',')
+      const toolSelSigRef = React.useRef(toolSelSig)
+      React.useEffect(() => {
+        const prev = toolSelSigRef.current
+        toolSelSigRef.current = toolSelSig
+        if (prev !== toolSelSig && toolSelSig.replace(/\|/g, '') !== '') setToolResult(null)
+      }, [toolSelSig])
       // 续二十二: /v2/ opens directly on the 工具 tab → default multi-select cells there too.
       React.useEffect(() => {
         if (mode === 'tools' && logicToolsActive && !multiModeRef.current) {
@@ -8399,6 +8410,8 @@ window.__ModuleLoader__.load({
       }
 
       const changeMode = (next) => {
+        // 续三十三：离开逻辑工具页签时清掉旧结果卡（回到工具页不再显示过期命中）。
+        if (next !== 'tools' && logicToolsActive) setToolResult(null)
         if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als' && next !== 'tools') return
         if (next === 'tools' && !logicToolsActive) return
         if (isClassic && next === 'border') return
@@ -9110,6 +9123,7 @@ window.__ModuleLoader__.load({
         const later = h.entries.length - 1 - i
         h.current = i
         applyHistoryState(historyCloneState(h.entries[i].state))
+        setToolResult(null)
         setHistoryVersion((v) => v + 1)
         if (forward) showFeedback('已前进到：' + label + '（恢复保留的后续步骤' + (later > 0 ? '，后面还有 ' + String(later) + ' 步灰色' : '') + '）', true, Boolean(pin))
         else showFeedback((i === 0 ? '已回到「开始」' : '已回到：' + label) + '（后面 ' + String(later) + ' 个历史节点保留为灰色，可点灰色节点前进；新操作会丢弃后面的节点）', true, Boolean(pin))
@@ -9124,6 +9138,7 @@ window.__ModuleLoader__.load({
         while (h.entries.length > HISTORY_MAX + 1) h.entries.shift()
         h.current = h.entries.length - 1
         applyHistoryState(historyCloneState(target.state))
+        setToolResult(null)
         setHistoryVersion((v) => v + 1)
         showFeedback('已撤销：' + target.undoneLabel + '（已记入时间轴' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true, Boolean(pin))
       }
@@ -9411,6 +9426,7 @@ window.__ModuleLoader__.load({
         highlightCellRef.current = null
         updateTwoHidden([])
         setPinEditing(false)
+        setToolResult(null)
         setHistoryVersion((v) => v + 1)
         showFeedback('已重做：已在时间轴末尾追加「重启」并回到题目最初（前面的步骤保留，可回看；撤销会记录「撤销：重启」' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true)
       }
