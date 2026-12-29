@@ -1263,8 +1263,9 @@ function App() {
     }
   }
 
-  // 续十八/续二十: per-puzzle timer (saved locally). ONE timer node, placed responsively:
-  // - desktop (≥960px): top of the right column, above the toolbar ([data-sb-web-right])
+  // 续十八/续二十/续二十八: per-puzzle timer (saved locally). ONE timer node, placed responsively:
+  // - desktop (≥960px): OUTSIDE ABOVE the right tools card, centred over it ([data-sb-web-right-col]
+  //   top slot; 2026-12-29 user: 计时按钮贴在右侧「工具卡片」外上面 — no longer inside the card's header row)
   // - mobile/tablet (<960px): under the brand mark in the app header (uses the empty corner
   //   below the logo next to the two-row controls — no extra row, no squeeze on the board).
   const timerNode = h('div', {
@@ -1311,7 +1312,7 @@ function App() {
       // 续十九 (19:02 user「V1测试页里头的那个技能工具在哪啊」): the tools tab + panel are on the formal page too;
       // only /v2/ opens with the tools tab as default. 续二十: 工具 tab is last (F) and ALS is a key inside it.
       logicTools: { groups: LOGIC_TOOL_GROUPS, families: LOGIC_FAMILY_TOOLS, runTool: runLogicTool, defaultTools: IS_V2 },
-      webRightHeader: isDesktop ? timerDesktop : null,
+      webRightTop: isDesktop ? timerDesktop : null,
       onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},

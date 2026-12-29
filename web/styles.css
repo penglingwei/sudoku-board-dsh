@@ -338,6 +338,15 @@ body[data-ds-dark-theme] .board-host [data-sb-card][data-sb-web-panel] {
 }
 
 /* inspector column: base = cards stacked (mobile) */
+/* 续二十八: right column wrapper. On desktop the timer pill sits in its top slot, OUTSIDE ABOVE
+   the tools card (centred over the card); on mobile it only wraps the card (timer stays in the
+   header brand row). */
+.board-host [data-sb-web-right-col] {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .board-host [data-sb-web-right] {
   min-width: 0;
   display: flex;
@@ -1056,15 +1065,20 @@ body[data-ds-dark-theme] .level-card.is-selected {
     flex-direction: column;
   }
   .board-bar { max-width: none; margin: 0 0 8px; }
-  /* 续二十: desktop timer — right column, above the toolbar (aligned to the column's right edge). */
-  .web-timer-row { display: flex; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 36px; }
-  /* 续十八: with the logic-tools panel the right inspector can be taller than the stage;
-     scroll it inside the stage (the page itself still never scrolls on desktop). */
-  .board-host [data-sb-web-right] {
+  /* 续二十八: desktop timer row sits OUTSIDE ABOVE the tools card, centred over it, attached
+     with an 8px gap — not inside the card and no longer right-aligned. */
+  .web-timer-row { display: flex; align-items: center; justify-content: center; margin: 0; min-height: 36px; flex: 0 0 auto; }
+  /* 续十八/续二十八: with the logic-tools panel the right inspector can be taller than the stage;
+     the column (timer row + 8px gap + card) fits inside the stage and the card scrolls internally
+     (the page itself still never scrolls on desktop). */
+  .board-host [data-sb-web-right-col] {
     max-height: var(--stage);
+    min-height: 0;
+  }
+  .board-host [data-sb-web-right] {
+    max-height: calc(var(--stage) - 44px); /* 36px timer row + 8px gap */
     overflow-y: auto;
     overflow-x: hidden;
-    padding-right: 2px;
     scrollbar-width: thin;
   }
   .status { bottom: 14px; }
@@ -1121,13 +1135,27 @@ body[data-ds-dark-theme] .level-card.is-selected {
     border-radius: 12px;
   }
 
-  /* compact inspector card: content-height, vertically centred on the board's midline */
-  .board-host [data-sb-web-right] {
+  /* 续二十八: right column wrapper — fixed tools width, centred on the board's midline; the
+     desktop timer row is its top slot (outside above the card, 8px gap). */
+  .board-host [data-sb-web-right-col] {
     flex: 0 0 auto;
     width: var(--tools-w);
-    max-height: 100%;
+    max-height: var(--stage);
     min-height: 0;
     align-self: center;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  /* compact inspector card: content-height, directly below the outside timer row */
+  .board-host [data-sb-web-right] {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-height: calc(var(--stage) - 44px); /* 36px timer row + 8px gap */
+    min-height: 0;
+    align-self: stretch;
     display: flex !important;
     flex-direction: column !important;
     gap: 8px;
@@ -1758,6 +1786,13 @@ body[data-ds-dark-theme] .sb-update-check { box-shadow: 0 4px 10px rgba(0, 0, 0,
     margin: 0 !important;
     padding: 6px;
     border-radius: 14px;
+    align-self: flex-start;
+  }
+  /* 续二十八: on landscape phones the right column wrapper takes the remaining width; the
+     timer is in the header brand row (not above the card), so the wrapper only wraps the card. */
+  .board-host [data-sb-web-right-col] {
+    flex: 1 1 auto;
+    min-width: 0;
     align-self: flex-start;
   }
   .board-host [data-sb-web-right] {
