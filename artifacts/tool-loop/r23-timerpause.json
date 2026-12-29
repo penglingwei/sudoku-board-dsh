@@ -1,0 +1,20 @@
+{
+  "startedAt": "2026-12-29T00:51:06.042Z",
+  "base": "http://127.0.0.1:8802/",
+  "loops": [
+    {
+      "name": "timerpause 续二十三：暂停时盘面灰掉+中间「▶ 继续」按钮、点它/胶囊恢复；退到后台（visibilitychange/freeze）自动暂停+回前台仍暂停、刷新不误停；暂停中键盘不改盘",
+      "ok": true,
+      "ms": 28692,
+      "checks": 24,
+      "failed": 0,
+      "errors": []
+    }
+  ],
+  "passed": 1,
+  "failed": 0,
+  "checks": 24,
+  "failedChecks": 0,
+  "finishedAt": "2026-12-29T00:51:36.435Z",
+  "ok": true
+}

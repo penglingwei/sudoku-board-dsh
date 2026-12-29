@@ -2627,6 +2627,167 @@ loop('peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真�
 })
 
 
+loop('timerpause 续二十三：暂停时盘面灰掉+中间「▶ 继续」按钮、点它/胶囊恢复；退到后台（visibilitychange/freeze）自动暂停+回前台仍暂停、刷新不误停；暂停中键盘不改盘', async (p, { check }) => {
+  const v2Url = (q = '') => new URL('v2/' + (q ? '?' + q : ''), p.base).href
+  const gotoV2 = async (q = '') => {
+    await p.cdp.send('Page.navigate', { url: v2Url(q) + (q ? '&' : '?') + 'loop=' + Date.now() })
+    await p.waitFor(`!!document.querySelector('[data-web-board-host]') && !!document.querySelector('[data-sb-web-left]') && !!document.querySelector('[data-web-timer]')`, 20000, 'timerpause /v2/ mounted')
+    await sleep(560)
+  }
+  const readTP = () => p.eval(`(() => {
+    const q = (s, r = document) => r.querySelector(s)
+    const rc = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height), cx: Math.round(b.left + b.width / 2), cy: Math.round(b.top + b.height / 2) } }
+    const rgb = (s) => { const m = String(s || '').match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const a = m[1].split(',').map((x) => Number(x.trim())); return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 } }
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+    const contrast = (a, b) => { const x = rgb(a), y = rgb(b); if (!x || !y) return 0; const l1 = lum(x), l2 = lum(y); return Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100 }
+    const timer = q('[data-web-timer]'), ov = q('[data-web-timer-paused-overlay]'), left = q('[data-sb-web-left]'), board = q('[data-sb-web-left] [data-sb-board]'), btn = q('.timer-paused-resume'), host = q('[data-web-board-host]')
+    const cs = btn ? getComputedStyle(btn) : null, ocs = ov ? getComputedStyle(ov) : null, bcs = board ? getComputedStyle(board) : null
+    const st = q('.status')
+    return {
+      paused: timer ? timer.getAttribute('data-web-timer-paused') === 'true' : null,
+      sec: timer ? Number(timer.getAttribute('data-web-timer-seconds')) : null,
+      timerText: timer ? timer.textContent.replace(/\\s+/g, ' ').trim() : '',
+      timerAria: q('[data-web-timer-toggle]') ? q('[data-web-timer-toggle]').getAttribute('aria-label') : '',
+      ov: rc(ov), left: rc(left), board: rc(board), btn: rc(btn),
+      btnText: btn ? btn.textContent.replace(/\\s+/g, '').trim() : '',
+      btnFs: cs ? cs.fontSize : null, btnH: btn ? Math.round(btn.getBoundingClientRect().height) : null,
+      btnBg: cs ? cs.backgroundColor : null, btnColor: cs ? cs.color : null, btnContrast: cs ? contrast(cs.backgroundColor, cs.color) : 0,
+      btnRadius: cs ? cs.borderRadius : null,
+      ovBg: ocs ? ocs.backgroundColor : null, ovCursor: ocs ? ocs.cursor : null, ovZ: ocs ? ocs.zIndex : null,
+      filter: bcs ? bcs.filter : 'none', hostClass: host ? host.className : '', hostPaused: host ? host.getAttribute('data-web-timer-paused') : null,
+      overlayFocused: !!ov && document.activeElement === ov,
+      status: st ? st.textContent : '',
+      sel: q('[data-sb-selected]') ? q('[data-sb-selected]').textContent : '',
+      valuesText: [...document.querySelectorAll('figure [data-sb-value]')].map((e) => e.getAttribute('data-sb-value') + '=' + e.textContent.trim()).join(','),
+      candCount: document.querySelectorAll('figure [data-sb-candidate-hit]').length,
+      vw: innerWidth, sw: document.documentElement.scrollWidth,
+    }
+  })()`)
+  // Simulate going to the background: real visibilitychange/freeze events with document.hidden/visibilityState
+  // overridden (headless Chrome has no real tab-occlusion; PWA standalone uses the same visibilitychange API).
+  const setHidden = (hidden) => p.eval(`(() => { try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${hidden} }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => ${hidden ? "'hidden'" : "'visible'"} }); document.dispatchEvent(new Event('visibilitychange')); return true } catch (e) { return String(e) } })()`)
+  const restoreVisibility = () => p.eval(`(() => { try { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); return true } catch (e) { return String(e) } })()`)
+  const overlayGeometryOk = (d) => d.ov && d.left && Math.abs(d.ov.l - d.left.l) <= 2 && Math.abs(d.ov.t - d.left.t) <= 2 && Math.abs(d.ov.r - d.left.r) <= 2 && Math.abs(d.ov.b - d.left.b) <= 2 && d.ov.w >= d.left.w - 2 && d.ov.h >= d.left.h - 2
+  const centeredOk = (d) => d.btn && d.left && Math.abs(d.btn.cx - d.left.cx) <= 2 && Math.abs(d.btn.cy - d.left.cy) <= 2
+
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await gotoV2()
+  let d = await readTP()
+  check('续二十三 初始（计时中）：无暂停覆盖层、盘面不灰（filter=none、无 is-timer-paused）、无 paused；计时胶囊显示计时中/暂停', d.paused === false && d.ov === null && d.hostPaused === 'false' && !/is-timer-paused/.test(d.hostClass) && d.filter === 'none' && /计时中/.test(d.timerText) && d.timerAria === '暂停计时', JSON.stringify({ paused: d.paused, ov: d.ov, filter: d.filter, host: d.hostClass, timer: d.timerText }))
+
+  // ---------- 手动暂停：盘面灰 + 中间「▶ 继续」按钮 ----------
+  await p.click('[data-web-timer-toggle]'); await sleep(560)
+  d = await readTP()
+  check('续二十三 手动暂停：盘面灰掉（[data-sb-board] filter=grayscale(1) … opacity(.5)）+ 覆盖层精确盖住盘面卡（与 [data-sb-web-left] 四边差 ≤2px）+ 中间「▶ 继续」大按钮（居中、≥44px 高、胶囊圆角、accent 底高对比 ≥4.5:1）+ 覆盖层自动获焦 + 状态提示已暂停',
+    d.paused === true && /grayscale\(1\)/.test(d.filter) && /opacity\(0\.5\)/.test(d.filter) && d.hostPaused === 'true' && /is-timer-paused/.test(d.hostClass) &&
+    overlayGeometryOk(d) && centeredOk(d) && d.btnText === '▶继续' && d.btnH >= 44 && /999px|9999px/.test(d.btnRadius || '') && d.btnContrast >= 4.5 && d.btnFs && parseFloat(d.btnFs) >= 15 &&
+    d.overlayFocused === true && d.ovCursor === 'pointer' && /计时已暂停/.test(d.status) && d.timerAria === '继续计时' && d.vw === d.sw,
+    JSON.stringify({ filter: d.filter, ov: d.ov, left: d.left, btn: d.btn, btnText: d.btnText, btnH: d.btnH, btnFs: d.btnFs, btnBg: d.btnBg, btnColor: d.btnColor, contrast: d.btnContrast, focused: d.overlayFocused, cursor: d.ovCursor, status: d.status, host: d.hostClass }))
+  const pausedAt = d
+  await sleep(2300)
+  const paused2 = await readTP()
+  check('续二十三 暂停期间秒数冻结（2.3s 后仍等于暂停时秒数）+ 覆盖层/灰盘保持', paused2.paused === true && paused2.sec === pausedAt.sec && paused2.ov !== null && /grayscale\(1\)/.test(paused2.filter), JSON.stringify({ pausedAt: pausedAt.sec, after: paused2.sec }))
+
+  // ---------- 点盘面中间「继续」恢复：只恢复计时，不选中/不改盘 ----------
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(760)
+  d = await readTP()
+  check('续二十三 点盘面中间「继续」→ 恢复计时：覆盖层消失、盘面恢复原色（filter=none、去 is-timer-paused）、paused=false、胶囊回暂停；不选中/不改盘（选中行、values、候选数不变）',
+    d.paused === false && d.ov === null && d.filter === 'none' && !/is-timer-paused/.test(d.hostClass) && d.hostPaused === 'false' && d.timerAria === '暂停计时' && /计时继续/.test(d.status) &&
+    d.sel === paused2.sel && d.valuesText === paused2.valuesText && d.candCount === paused2.candCount, JSON.stringify({ paused: d.paused, ov: d.ov, filter: d.filter, sel: d.sel, status: d.status }))
+  await sleep(1650)
+  const resumed = await readTP()
+  check('续二十三 恢复后秒数继续累计（不重置：≥ 暂停值 + 1）', resumed.paused === false && resumed.sec >= pausedAt.sec + 1 && resumed.ov === null, JSON.stringify({ pausedAt: pausedAt.sec, resumed: resumed.sec }))
+
+  // ---------- 退到后台自动暂停（visibilitychange hidden）→ 回前台仍暂停 → 点继续 ----------
+  await setHidden(true); await sleep(700)
+  d = await readTP()
+  check('续二十三 退到后台（visibilitychange + hidden）：计时自动暂停（paused=true、胶囊变继续）、覆盖层出现+盘面灰、状态「已退到后台，计时自动暂停…」、焦点到覆盖层', d.paused === true && d.ov !== null && overlayGeometryOk(d) && /grayscale\(1\)/.test(d.filter) && /已退到后台/.test(d.status) && /自动暂停/.test(d.status) && d.timerAria === '继续计时' && d.overlayFocused === true && d.valuesText === resumed.valuesText, JSON.stringify({ paused: d.paused, sec: d.sec, ov: d.ov, filter: d.filter, status: d.status, focused: d.overlayFocused }))
+  const bgAt = d
+  await sleep(2300)
+  const bg2 = await readTP()
+  check('续二十三 后台期间不再计时（2.3s 后秒数仍冻结）+ 覆盖层保持', bg2.paused === true && bg2.sec === bgAt.sec && bg2.ov !== null && bg2.sec <= bgAt.sec + 1, JSON.stringify({ bgAt: bgAt.sec, after: bg2.sec }))
+  await setHidden(false); await sleep(850)
+  d = await readTP()
+  check('续二十三 回到前台：不自动继续（仍 paused=true + 覆盖层/灰盘保持，秒数不变），等用户点「继续」确认', d.paused === true && d.ov !== null && /grayscale\(1\)/.test(d.filter) && d.sec === bg2.sec && /已退到后台/.test(d.status), JSON.stringify({ paused: d.paused, sec: d.sec, bg2: bg2.sec, ov: !!d.ov, status: d.status }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(700)
+  d = await readTP()
+  check('续二十三 回前台后点「继续」：恢复计时（overlay 消失/paused=false）；1.6s 后秒数从冻结值继续累计', d.paused === false && d.ov === null && d.filter === 'none', JSON.stringify({ paused: d.paused, ov: d.ov, sec: d.sec }))
+  await sleep(1650)
+  const afterBg = await readTP()
+  check('续二十三 后台暂停恢复后累计正确（≥ 冻结秒数 + 1，不把后台时间算进去）', afterBg.paused === false && afterBg.sec >= bgAt.sec + 1 && afterBg.sec <= bgAt.sec + 3, JSON.stringify({ frozen: bgAt.sec, after: afterBg.sec }))
+
+  // ---------- freeze 事件（Page Lifecycle）也自动暂停；用胶囊按钮恢复 ----------
+  await p.eval(`document.dispatchEvent(new Event('freeze')); true`); await sleep(650)
+  d = await readTP()
+  check('续二十三 freeze 事件（Page Lifecycle）也自动暂停：paused=true + 灰盘覆盖层', d.paused === true && d.ov !== null && /grayscale\(1\)/.test(d.filter) && /已退到后台/.test(d.status), JSON.stringify({ paused: d.paused, ov: !!d.ov, status: d.status }))
+  await p.click('[data-web-timer-toggle]'); await sleep(700)
+  d = await readTP()
+  check('续二十三 暂停时点计时胶囊圆形按钮也能恢复（overlay 消失、paused=false、filter=none、胶囊回暂停）', d.paused === false && d.ov === null && d.filter === 'none' && d.timerAria === '暂停计时' && /计时继续/.test(d.status), JSON.stringify({ paused: d.paused, ov: d.ov, status: d.status }))
+
+  // ---------- 刷新不误停 / 暂停态刷新后覆盖层恢复 ----------
+  const beforeReload = await readTP()
+  await p.reload(); await sleep(500)
+  d = await readTP()
+  check('续二十三 计时中刷新页面：不误停（paused=false、无覆盖层、filter=none）且秒数接着累计（pagehide 不暂停，刷新≠退后台）', d.paused === false && d.ov === null && d.filter === 'none' && d.sec >= beforeReload.sec, JSON.stringify({ before: beforeReload.sec, after: d.sec, paused: d.paused, ov: d.ov }))
+  await p.click('[data-web-timer-toggle]'); await sleep(560)
+  await p.reload(); await sleep(700)
+  d = await readTP()
+  check('续二十三 暂停态刷新：仍暂停 + 覆盖层/灰盘/居中继续按钮恢复（localStorage 记住暂停）+ 覆盖层获焦', d.paused === true && d.ov !== null && overlayGeometryOk(d) && centeredOk(d) && /grayscale\(1\)/.test(d.filter) && d.overlayFocused === true && d.timerAria === '继续计时', JSON.stringify({ paused: d.paused, ov: d.ov, left: d.left, btn: d.btn, focused: d.overlayFocused }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(650)
+  const afterReloadResume = await readTP()
+  check('续二十三 刷新恢复的覆盖层点「继续」也正常恢复（overlay 消失、paused=false）', afterReloadResume.paused === false && afterReloadResume.ov === null && afterReloadResume.filter === 'none', JSON.stringify({ paused: afterReloadResume.paused, ov: afterReloadResume.ov }))
+
+  // ---------- 暂停中键盘不改盘；继续后键盘恢复 ----------
+  await restoreVisibility()
+  await p.fresh()
+  await p.waitFor(`!!document.querySelector('figure [data-sb-tool="tools"]') && !!document.querySelector('[data-web-timer]')`, 15000, 'v1 mounted')
+  await sleep(420)
+  await p.key('q'); await sleep(200)
+  await p.cell('r1c2'); await sleep(260)
+  const selK = await readTP()
+  check('续二十三 键盘前置：V1 切填数(Q)、选中空格 r1c2（选中行含 r1c2）', /r1c2/.test(selK.sel), JSON.stringify({ sel: selK.sel }))
+  await p.click('[data-web-timer-toggle]'); await sleep(600)
+  const pausedK = await readTP()
+  await p.key('5'); await sleep(420)
+  const keyBlocked = await readTP()
+  check('续二十三 暂停中按数字键 5 不改盘：r1c2 未被填数（values 不变、候选不变、选中不变）、仍暂停 + 覆盖层在（BoardCard inputBlocked）', pausedK.paused === true && pausedK.ov !== null && keyBlocked.valuesText === selK.valuesText && keyBlocked.candCount === selK.candCount && keyBlocked.sel === selK.sel && keyBlocked.paused === true && keyBlocked.ov !== null && !/r1c2=5/.test(keyBlocked.valuesText), JSON.stringify({ sel: selK.sel, values: keyBlocked.valuesText, paused: keyBlocked.paused }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(650)
+  await p.cell('r1c2'); await sleep(240)
+  await p.key('5'); await sleep(420)
+  const keyAfter = await readTP()
+  check('续二十三 点「继续」恢复后键盘恢复正常：再按 5 把 r1c2 填成 5（覆盖层消失后 BoardCard 重新接收快捷键）', keyAfter.paused === false && keyAfter.ov === null && /r1c2=5/.test(keyAfter.valuesText), JSON.stringify({ values: keyAfter.valuesText, paused: keyAfter.paused }))
+
+  // ---------- blur：普通网页失焦不误停；PWA standalone（主屏幕）用 blur 兜底 ----------
+  await p.eval(`window.dispatchEvent(new Event('blur')); true`); await sleep(700)
+  d = await readTP()
+  check('续二十三 普通网页窗口失焦（blur）不误停：paused=false、无覆盖层、filter=none（blur 只在 PWA standalone 启用）', d.paused === false && d.ov === null && d.filter === 'none' && d.timerAria === '暂停计时', JSON.stringify({ paused: d.paused, ov: d.ov, filter: d.filter }))
+  const initScript = await p.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => { if (String(q).indexOf('display-mode: standalone') >= 0) return { matches: true, media: String(q), addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }; return mm(q) }; try { Object.defineProperty(window.navigator, 'standalone', { configurable: true, get: () => true }) } catch (e) {} })()` })
+  await p.cdp.send('Page.navigate', { url: new URL('v2/?standalone=1&loop=' + Date.now(), p.base).href })
+  await p.waitFor(`!!document.querySelector('[data-sb-web-left]') && !!document.querySelector('[data-web-timer]')`, 20000, 'standalone sim mounted'); await sleep(700)
+  const st0 = await readTP()
+  check('续二十三 PWA standalone 模拟（display-mode: standalone + navigator.standalone）：初始计时中、无覆盖层', st0.paused === false && st0.ov === null && st0.filter === 'none', JSON.stringify({ paused: st0.paused, ov: st0.ov }))
+  await p.eval(`window.dispatchEvent(new Event('blur')); true`); await sleep(720)
+  d = await readTP()
+  check('续二十三 PWA standalone 失焦（blur，iOS 主屏兜底）→ 自动暂停 + 灰盘覆盖层 + 「已退到后台」', d.paused === true && d.ov !== null && overlayGeometryOk(d) && /grayscale\(1\)/.test(d.filter) && /已退到后台/.test(d.status) && d.timerAria === '继续计时', JSON.stringify({ paused: d.paused, ov: d.ov, filter: d.filter, status: d.status }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(720)
+  d = await readTP()
+  check('续二十三 PWA standalone blur 暂停后点「继续」→ 恢复计时（overlay 消失、paused=false）', d.paused === false && d.ov === null && d.filter === 'none' && /计时继续/.test(d.status), JSON.stringify({ paused: d.paused, ov: d.ov, status: d.status }))
+  if (initScript && initScript.identifier) { try { await p.cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: initScript.identifier }) } catch { /* ignore */ } }
+
+  // ---------- 手机 390×844：覆盖层贴合盘面、居中、按钮可点 ----------
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+  await gotoV2()
+  await p.click('[data-web-timer-toggle]'); await sleep(620)
+  d = await readTP()
+  check('续二十三 手机 390×844 暂停：覆盖层贴合盘面卡（四边差 ≤2px、宽度=盘面宽）、「▶ 继续」按钮居中且高 ≥44px、无横向溢出；盘面灰掉', d.paused === true && overlayGeometryOk(d) && centeredOk(d) && d.btnH >= 44 && d.btnText === '▶继续' && /grayscale\(1\)/.test(d.filter) && d.sw === d.vw, JSON.stringify({ vw: d.vw, sw: d.sw, ov: d.ov, left: d.left, btn: d.btn, filter: d.filter }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(720)
+  d = await readTP()
+  check('续二十三 手机 390 点「继续」恢复：覆盖层消失、盘面恢复原色、paused=false', d.paused === false && d.ov === null && d.filter === 'none', JSON.stringify({ paused: d.paused, ov: d.ov, filter: d.filter }))
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await restoreVisibility()
+})
+
+
 loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步', async (p, { check }) => {
   const v2Url = (q = '') => new URL('v2/' + (q ? '?' + q : ''), p.base).href
   const gotoV2 = async (q = '') => {

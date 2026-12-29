@@ -84,12 +84,13 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-28 深夜（续二十二）</span>
-      <span class="chip g">33 条工具闭环 · 585 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-28 深夜（续二十三）</span>
+      <span class="chip g">34 条工具闭环 · 624 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r22">续二十二（最新）· 逻辑/剩余/数链/计时/图标</a>
+      <a href="#r23">续二十三（最新）· 暂停灰盘/继续按钮/后台自动暂停</a>
+      <a href="#r22">续二十二 · 逻辑/剩余/数链/计时/图标</a>
       <a href="#r21">续二十一 · 手机顶栏/选中高亮/功能键</a>
       <a href="#r20">续二十 · 页签/计时器/选中/工具判定</a>
       <a href="#r19">续十九 · 部署 Prompt/5 键</a>
@@ -107,11 +108,29 @@
     </nav>
   </section>
 
+  <h2 id="r23"><span class="bar"></span>2026-12-28 深夜 · 续二十三</h2>
+  <p class="note">这一批对应 00:34（网页/PWA 退到后台时计时停掉；暂停时盘面灰掉、中间一个「继续」按钮提醒继续计时）一条反馈。</p>
+
+  <article class="item latest" id="c23">
+    <div class="head"><span class="tag cur">本次更新</span><h3>暂停=盘面灰掉 + 中间「▶ 继续」按钮；退到后台（含 PWA 主屏幕）自动暂停、回前台仍暂停；刷新不误停；暂停中键盘不改盘</h3><span class="when">2026-12-29 00:34 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「增加两个细节吧，但是我不确定能不能实现啊。就是网页能监测到自己有没有退出到后台吗？包括PWA就添加到主屏幕之后有没有退出到后台？我想这时候计时停掉。另一个需求就是我希望暂停的时候，这个盘面就是灰掉，盘面中间一个按钮继续按钮，这样的话就能显示的提醒用户继续计时」</span></div>
+    <ul class="did">
+      <li><b>暂停 = 盘面灰掉 + 中间「▶ 继续」大按钮</b>：暂停时盘面卡套 <code>filter: grayscale(1) saturate(.12) brightness(.97) opacity(.5)</code>，覆盖层精确盖住盘面卡（<code>[data-sb-web-left]</code>，不盖工具条/顶栏），中间蓝色胶囊按钮「▶ 继续」（桌面 104×54 / 手机 92×50、radius 999px、居中于盘面、自动获焦；浅色底 <code>#1b46b5</code>/白字对比 8.11:1、暗色 <code>#7fa9ff</code>/<code>#08101c</code> 8.19:1）；手动暂停与后台自动暂停同款。</li>
+      <li><b>点中间按钮 = 继续计时（不再穿透到棋盘）</b>：整张覆盖层就是「继续」按钮（<code>data-web-timer-paused-overlay</code>），点任意处恢复计时并移除灰盘/覆盖层，不选格、不改 values/候选；点计时胶囊的圆形 ▶ 按钮同样恢复。</li>
+      <li><b>退到后台自动暂停（含 PWA 主屏幕）</b>：监听 <code>visibilitychange → hidden</code> + <code>freeze</code>（Page Lifecycle）；切标签页、切 App、锁屏、添加主屏幕后的 PWA 切后台都会触发 → 自动暂停并持久化，延迟 160ms 生效。<b>回到前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」确认。仅 PWA standalone（<code>display-mode: standalone</code> / iOS <code>navigator.standalone</code>）额外监听 <code>blur</code> 兜底；普通浏览器不监听 blur（开弹层/开发者工具/切窗口不误停）。</li>
+      <li><b>刷新不误停 / 暂停中不改盘</b>：<code>pagehide</code>/<code>beforeunload</code> 时取消待执行的自动暂停（Chrome 顺序为 beforeunload → pagehide → visibilitychange(hidden)）——<b>刷新/站内跳转保持计时继续</b>（pagehide 只保存用时）；暂停态刷新仍暂停并恢复灰盘覆盖层 + 居中「继续」按钮。暂停中 BoardCard 新增 <code>inputBlocked</code>：数字键/Z/X/… 不改盘；覆盖层获焦后 Enter/Space 仍可点按钮恢复。</li>
+      <li><b>验证</b>：本地全量 tool-loop <b>34 loops / 624 checks / 0 failed</b>（续二十二 33 loops / 600 checks + 新增 <code>timerpause</code> 24 checks：手动暂停/点继续/后台自动暂停/回前台仍暂停/freeze/胶囊恢复/刷新不误停/暂停态刷新/暂停中键盘不改盘/普通 blur 不暂停/standalone blur 兜底/手机 390）；<code>web npm test</code>、插件 <code>npm test</code> 全绿；<code>ui-check --classic</code> <b>83/83</b>；线上 R23 部署后 live 复测：见下方「线上验证」。</li>
+      <li><b>证据</b>：<code>artifacts/r23-timer-pause/before-after.png</code>（5 段 A–E：桌面暂停 / 暂停时点盘面中间 / 退到后台 / 手机 390 暂停+点继续 / 读数与验证；Before=线上 R22 <code>e31ed50313bb</code>、After=R23 本地 <code>dev-my7zprwx</code>）+ <code>before/</code>、<code>after/</code> 原始截图与 <code>results.json</code>、<code>probe-r23.mjs</code>、<code>live-after/</code>。</li>
+      <li><b>限制 / 后续</b>：① 真机「添加到主屏幕」PWA 切后台/锁屏未人工手测——自动化用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code>，并以 <code>display-mode: standalone</code> 模拟验证 blur 兜底（headless 不模拟真实标签页遮挡）；PWA standalone 与普通页共用 visibilitychange 标准 API（iOS 13+ / Android Chrome）；② 刷新/站内跳转不暂停，关闭标签/离开页面只保存用时（后台中关闭会先自动暂停并持久化，重开仍是暂停覆盖层）；③ 回前台不自动继续，需用户点「继续」；④ 覆盖层只盖盘面卡，顶栏/工具条仍可点。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地全量 tool-loop 34 loops / 624 checks / 0 failed</b>（新增 timerpause 24）</span><span>ui-check --classic 83/83</span><span>Proof：<code>artifacts/r23-timer-pause/before-after.png</code></span><span>线上：<code>__R23_LIVE_META__</code></span></div>
+  </article>
+
   <h2 id="r22"><span class="bar"></span>2026-12-28 深夜 · 续二十二</h2>
   <p class="note">这一批对应 21:43（加「剩余」工具，各种剩余、包括 group 剩余）、21:52（Y-wing 选 3 格没认出来）、22:09（r4c4 的 3/9 环数链没识别）、22:18（4 的带鳍二阶鱼没识别）、22:25（「工具」改名「逻辑」）、22:26（工具除了考虑选的格子，也要考虑染色和画的强弱链）、22:40（计时胶囊和暂停按钮不搭 → 圆形图标按钮嵌在椭圆上）、22:47（去掉随机一题，不小心点到很烦）、22:50（左上角图标同步成添加到主屏幕的桌面图标）几条反馈。</p>
 
-  <article class="item latest" id="c22">
-    <div class="head"><span class="tag cur">本次更新</span><h3>「工具」→「逻辑」+ 剩余家族（宫/行列/group）+ 逻辑页多选格/宽容匹配 + 数链 X环/强链环/染色联动 + 带鳍成鱼 inert + 计时胶囊圆形图标按钮 + 去掉随机一题 + 图标统一 v9</h3><span class="when">2026-12-28 21:43–22:50 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c22">
+    <div class="head"><span class="tag">已上线</span><h3>「工具」→「逻辑」+ 剩余家族（宫/行列/group）+ 逻辑页多选格/宽容匹配 + 数链 X环/强链环/染色联动 + 带鳍成鱼 inert + 计时胶囊圆形图标按钮 + 去掉随机一题 + 图标统一 v9</h3><span class="when">2026-12-28 21:43–22:50 反馈 · 本页上线版本</span></div>
     <div class="say"><b>你说：</b><span class="q">「加一个“剩余”工具，各种剩余、包括group剩余，都在这个工具下。比如下面这个 r7c9 和 r9c9 的 1 是同一宫同一列，所以能排除其他 c9 的 1」 · 「工具的数链等工具，除了考虑我选的格子，也要考虑我的染色和我画的强弱链」 · 「4 的带鳍二阶鱼没识别出来，c2 和 c7」 · 「「工具」改名「逻辑」」 · 「时间那个「暂停」按钮和那个胶囊不搭…暂停按钮直接就是一个图标嘛，暂停跟继续。然后比如说一个圆的按钮嵌在那个椭圆上面」 · 「把随机一道题去掉吧，我不小心点到了很烦，没办法恢复」 · 「现在网站的左上角那个图标是可以的，然后把它同步成我添加到主屏幕时候的桌面图标…所有地方就是一个东西，当然有大小区别哈，多个大小的版本」</span></div>
     <ul class="did">
       <li><b>「工具」→「逻辑」</b>（22:25）：页签文字改「逻辑」（角标仍 <code>F</code>）；提示/说明/结果文案同步；内部 key 仍 <code>tools</code>（旧链接/草稿不变）。</li>
@@ -373,6 +392,10 @@
 
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十三</span>真机 PWA 主屏未手测 / 刷新不暂停 / 回前台不自动继续</h3>
+    <p>① <b>真机「添加到主屏幕」PWA 切后台/锁屏未做人工手测</b>：自动化在 headless Chrome 用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code> 验证监听逻辑，并用 <code>display-mode: standalone</code> 模拟验证 blur 兜底；headless 不模拟真实标签页遮挡/锁屏。PWA standalone 与普通页共用 <code>visibilitychange</code> 标准 API（iOS 13+ / Android Chrome）；旧 iOS 若只给 blur，standalone 下 blur 兜底会暂停。② <b>刷新/站内跳转不暂停</b>（只保存用时、计时继续）；关闭标签/离开页面同理：后台中关闭会先由 visibilitychange 暂停并持久化，重开仍是暂停覆盖层；直接关闭未后台则重开从保存用时继续计时（不弹暂停覆盖层）。③ <b>回前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」；若想回前台自动续计时需另定策略。④ 覆盖层只盖盘面卡：顶栏切题/工具条仍可点，但盘面点击与盘面键盘快捷键被拦（<code>inputBlocked</code>）。⑤ 暂停状态与用时仍存本机 <code>localStorage</code>（换设备/清站点数据不保留）。</p>
+  </div>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十二</span>强链环只用有效强关系 / 奇环只报相冲 / group剩余定义 / 图标缓存</h3>
     <p>① <b>强链环</b>只用有效强关系（双值格 + 共轭对），不会把弱链或手画弱链当作强关系；② <b>奇环</b>只报「同色相冲」，不替代全局矛盾检测；③ <b>带鳍鱼成鱼无删数</b>只报 inert「成鱼但无可排除」（例如 4 的行 2/7 带鳍 X翼、鳍 r7c4+r7c6；不是漏识别，是确实没有可删的 4）；④ <b>group剩余</b> = 某数字在一个单元里的剩余组（≥2 格）→ 排除所有同时看见整组的格，与宫/行列剩余会并列出现；单格剩余给「填」；⑤ <b>图标 v9</b>：主屏/旧快捷方式按 URL 缓存，需删掉旧快捷方式重新添加；旧 -v8 文件保留只为旧缓存不 404。</p>

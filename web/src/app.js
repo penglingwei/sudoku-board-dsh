@@ -222,7 +222,7 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕。主屏图标与网页左上角的品牌标是同一套（续二十二统一）：蓝底 + 微倾的厚墨线九宫格 + 中心大蓝 5；只按尺寸出多个版本（favicon 16/32、主屏 120/152/167/180、PWA 192/512、Android maskable 512；主屏/PWA 为满版蓝底方图，favicon 为圆角透明）。图标文件已换新名字（-v9）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
-    h('p', { key: 'p-timer' }, '计时：电脑端在右边工具栏上方、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
+    h('p', { key: 'p-timer' }, '计时：电脑端在右边工具栏上方、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
     IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「逻辑」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 6 个逻辑键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链+X环、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、剩余 = 宫剩余/行列剩余/group剩余、ALS = 构建/查看）：逻辑页默认多选——点候选数字或点空格多选都行（不选 = 整盘不查，先选再判定），选多了/只选格也能识别；命中删数/填数并记入时间轴（可撤销）；成环/成鱼但无可排除时会说「成立但无可排除」而不是未命中。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空所选（保留多选）。') : null,
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
@@ -390,6 +390,13 @@ function App() {
   const timerLastSaveRef = React.useRef(0)
   const timerPausedRef = React.useRef(timerPaused)
   timerPausedRef.current = timerPaused
+  // 续二十三 (2026-12-29 00:34 user): pause = grayed board + centered「继续」button; going to the
+  // background (tab switch / app switch / lock / PWA standalone hidden) auto-pauses the timer.
+  // timerPauseAutoRef holds the latest pauseTimer for the document lifecycle listeners (registered once).
+  const timerPauseAutoRef = React.useRef(() => {})
+  const [pauseOverlayTarget, setPauseOverlayTarget] = React.useState(null)
+  const boardHostRef = React.useRef(null)
+  const pauseOverlayBtnRef = React.useRef(null)
   const importTextareaRef = React.useRef(null)
   const exportTextareaRef = React.useRef(null)
   const stateTextareaRef = React.useRef(null)
@@ -458,34 +465,137 @@ function App() {
       document.removeEventListener('visibilitychange', flush)
     }
   }, [])
+  // 续二十三 (2026-12-29 00:34 user: 「网页能监测到自己有没有退出到后台吗？包括 PWA 添加到主屏幕之后…
+  // 我想这时候计时停掉」): auto-pause when the page goes to the background.
+  //  - visibilitychange → hidden: tab switch, app switch, screen lock, PWA standalone backgrounded
+  //    (iOS Safari home-screen web apps and Android Chrome TWA both fire it);
+  //  - freeze (Page Lifecycle): belt-and-braces when the browser freezes a hidden page.
+  //  - blur ONLY in PWA standalone mode (iOS home-screen fallback; a normal tab's blur/devtools must
+  //    not stop the timer).
+  //  - Deliberately NOT pagehide (a plain reload keeps the timer running; pagehide is only used by
+  //    `flush` above to save the elapsed time). Returning to the foreground does NOT auto-resume:
+  //    the paused timer + gray board + center「继续」button ask the user to confirm before time
+  //    keeps counting.
+  React.useEffect(() => {
+    // Navigation/reload fires pagehide → visibilitychange(hidden) (in that order in Chrome). Leaving
+    // the page is NOT "going to the background": flush saves the elapsed time and the next page keeps
+    // running (a reload must not silently pause the timer). A real background switch only fires
+    // visibilitychange(hidden)/freeze — no pagehide. So: mark unloading on pagehide/beforeunload;
+    // defer the hidden pause by ~160ms and skip it when the page is unloading. (The short defer also
+    // absorbs any transient hidden state during initial load in a foreground tab.)
+    let unloading = false
+    let pending = 0
+    const clearPending = () => { if (pending) { clearTimeout(pending); pending = 0 } }
+    const pauseIfHidden = () => {
+      let hidden = false
+      try { hidden = document.visibilityState === 'hidden' || document.hidden === true } catch { /* ignore */ }
+      clearPending()
+      if (!hidden || unloading) return
+      pending = setTimeout(() => {
+        pending = 0
+        if (unloading) return
+        try { timerPauseAutoRef.current(true) } catch { /* ignore */ }
+      }, 160)
+    }
+    const onUnloading = () => { unloading = true; clearPending() }
+    const onPageshow = () => { unloading = false }
+    const onFreeze = () => { if (!unloading) { try { timerPauseAutoRef.current(true) } catch { /* ignore */ } } }
+    // PWA installed to the home screen (display-mode: standalone / iOS navigator.standalone): some
+    // iOS versions background the app with a window blur before/without a visibilitychange. Pause
+    // on blur ONLY in standalone mode — a normal browser tab losing focus (devtools, our own
+    // modal, another window on screen) must never stop the timer.
+    let standalone = false
+    try {
+      standalone = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true
+    } catch { /* ignore */ }
+    const onBlur = () => {
+      if (!standalone || unloading) return
+      clearPending()
+      try { timerPauseAutoRef.current(true) } catch { /* ignore */ }
+    }
+    document.addEventListener('visibilitychange', pauseIfHidden)
+    document.addEventListener('freeze', onFreeze)
+    window.addEventListener('pagehide', onUnloading)
+    window.addEventListener('beforeunload', onUnloading)
+    window.addEventListener('pageshow', onPageshow)
+    if (standalone) window.addEventListener('blur', onBlur)
+    // Opened in a background tab (or restored without a visible frame) → do not count background time.
+    pauseIfHidden()
+    return () => {
+      clearPending()
+      document.removeEventListener('visibilitychange', pauseIfHidden)
+      document.removeEventListener('freeze', onFreeze)
+      window.removeEventListener('pagehide', onUnloading)
+      window.removeEventListener('beforeunload', onUnloading)
+      window.removeEventListener('pageshow', onPageshow)
+      if (standalone) window.removeEventListener('blur', onBlur)
+    }
+  }, [])
   const timerSnapshot = () => {
     const st = timerStartRef.current
     return st && !timerPausedRef.current ? timerBaseRef.current + Math.max(0, Date.now() - st) : timerBaseRef.current
   }
-  const toggleTimerPause = () => {
+  // 续二十三: pause/resume are shared by the timer button, the center「继续」overlay button, and the
+  // background auto-pause listeners. Persisted paused flag = the paused overlay is restored on reload.
+  const persistTimerPaused = (paused) => {
+    try { window.localStorage.setItem(TIMER_PAUSE_KEY, paused ? '1' : '0') } catch { /* ignore */ }
+  }
+  const pauseTimer = (auto) => {
+    if (timerPausedRef.current) return false
+    const cur = timerSnapshot()
+    timerBaseRef.current = cur
+    timerStartRef.current = 0
+    setTimerElapsed(cur)
+    const id = activeIdRef.current
+    if (id) {
+      const map = Object.assign({}, loadTimerMap(), { [id]: Math.round(cur) })
+      saveTimerMap(map)
+      setTimerMap(map)
+    }
+    timerPausedRef.current = true
+    setTimerPaused(true)
+    persistTimerPaused(true)
+    setStatus(auto ? '已退到后台，计时自动暂停（回到页面后点盘面「继续」接着计时）' : '计时已暂停（暂停期间不计时；点「继续」接着累计）')
+    return true
+  }
+  const resumeTimer = () => {
+    if (!timerPausedRef.current) return false
     const now = Date.now()
     const cur = timerSnapshot()
-    const nextPaused = !timerPausedRef.current
-    if (nextPaused) {
-      timerBaseRef.current = cur
-      timerStartRef.current = 0
-      setTimerElapsed(cur)
-      const id = activeIdRef.current
-      if (id) {
-        const map = Object.assign({}, loadTimerMap(), { [id]: Math.round(cur) })
-        saveTimerMap(map)
-        setTimerMap(map)
-      }
-    } else {
-      timerBaseRef.current = cur
-      timerStartRef.current = now
-      timerLastSaveRef.current = now
-    }
-    timerPausedRef.current = nextPaused
-    setTimerPaused(nextPaused)
-    try { window.localStorage.setItem(TIMER_PAUSE_KEY, nextPaused ? '1' : '0') } catch { /* ignore */ }
-    setStatus(nextPaused ? '计时已暂停（暂停期间不计时；点「继续」接着累计）' : '计时继续')
+    timerBaseRef.current = cur
+    timerStartRef.current = now
+    timerLastSaveRef.current = now
+    timerPausedRef.current = false
+    setTimerPaused(false)
+    persistTimerPaused(false)
+    setStatus('计时继续')
+    return true
   }
+  const toggleTimerPause = () => { if (timerPausedRef.current) resumeTimer(); else pauseTimer(false) }
+  timerPauseAutoRef.current = (auto) => pauseTimer(Boolean(auto))
+  // 续二十三: find the board stage inside the mounted BoardCard so the paused overlay can be
+  // portaled into [data-sb-web-left] (position:relative) — it then covers exactly the board card
+  // (not the toolbar) at every breakpoint. Re-find on puzzle switch / layout changes while paused.
+  React.useEffect(() => {
+    if (!timerPaused) { setPauseOverlayTarget(null); return undefined }
+    let stopped = false
+    const find = () => {
+      if (stopped) return
+      const host = boardHostRef.current
+      const el = host && host.querySelector('[data-sb-web-left]')
+      if (el) setPauseOverlayTarget((prev) => (prev === el ? prev : el))
+    }
+    find()
+    const t = setInterval(find, 280)
+    return () => { stopped = true; clearInterval(t) }
+  }, [timerPaused, activeId, isDesktop])
+  React.useEffect(() => {
+    if (!timerPaused || !pauseOverlayTarget) return undefined
+    const t = setTimeout(() => {
+      try { if (pauseOverlayBtnRef.current && document.activeElement !== pauseOverlayBtnRef.current) pauseOverlayBtnRef.current.focus({ preventScroll: true }) } catch { /* ignore */ }
+    }, 30)
+    return () => clearTimeout(t)
+  }, [timerPaused, pauseOverlayTarget])
   // ---- 续十八 v2 地址链路（/v2/Nx36/Nx34/Nx25 或 /v2/?addresses=…）-------------------------
   const syncChainUrl = (ids) => {
     if (!IS_V2) return
@@ -1032,6 +1142,9 @@ function App() {
       liveSync: false,
       sidebarMode: true,
       webPanel: true,
+      // 续二十三: while the timer is paused the board shows a gray overlay + center「继续」button;
+      // BoardCard ignores its board keyboard shortcuts so digits/Z/etc cannot edit behind the overlay.
+      inputBlocked: timerPaused,
       largeControls: false,
       // 续十九 (19:02 user「V1测试页里头的那个技能工具在哪啊」): the tools tab + panel are on the formal page too;
       // only /v2/ opens with the tools tab as default. 续二十: 工具 tab is last (F) and ALS is a key inside it.
@@ -1200,6 +1313,20 @@ function App() {
     )
     : null
   const boardBar = chainBar ? h('div', { className: 'board-bar', 'data-web-board-bar': '' }, chainBar) : null
+  // 续二十三 (2026-12-29 00:34 user): paused → board grays out, big「▶ 继续」button sits in the
+  // middle of the board; clicking it (or the timer capsule's icon button) resumes the clock.
+  const pauseOverlay = timerPaused && pauseOverlayTarget
+    ? ReactDOM.createPortal(h('button', {
+      key: 'timer-paused-overlay', type: 'button', ref: pauseOverlayBtnRef, className: 'timer-paused-overlay',
+      'data-web-timer-paused-overlay': '', 'aria-label': '继续计时', title: '继续计时（盘面已暂停）',
+      onClick: (e) => { try { e.stopPropagation() } catch { /* ignore */ } resumeTimer() },
+      onPointerDown: (e) => { try { e.stopPropagation() } catch { /* ignore */ } },
+      onMouseDown: (e) => { try { e.stopPropagation() } catch { /* ignore */ } },
+    }, h('span', { className: 'timer-paused-resume' },
+      h('span', { className: 'timer-paused-play', 'aria-hidden': 'true' }, '▶'),
+      h('span', { className: 'timer-paused-text' }, '继续'),
+    )), pauseOverlayTarget)
+    : null
 
   return h('div', { className: 'app' + (chainBar ? ' has-chain-bar' : '') },
     h('header', { className: 'app-header', 'inert': anyModal ? '' : undefined },
@@ -1257,7 +1384,10 @@ function App() {
     h('main', { className: 'main', 'inert': anyModal ? '' : undefined },
       boardBar,
       parsed.ok
-        ? h('div', { className: 'board-host', 'data-web-board-host': '' }, board)
+        ? h('div', {
+          className: 'board-host' + (timerPaused ? ' is-timer-paused' : ''), 'data-web-board-host': '', 'data-web-timer-paused': timerPaused ? 'true' : 'false',
+          ref: boardHostRef,
+        }, board, pauseOverlay)
         : board,
       h('p', { className: 'save-hint' }, '进度自动保存在本机浏览器（localStorage）；换题不丢，刷新可继续；每题可用工具条里的「重做」= 在时间轴末尾追加一个「重启」环节并回到题目最初（前面的步骤保留，可回看/撤销）。'),
       h('p', { className: 'save-hint changelog-hint' }, '每次更新改了什么、有没有漏（含已知未做/另案）：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-hint': '', title: '更新日志：按时间倒序记录用户需求、改动、验证、上线版本与已知未做清单' }, '更新日志 →')),
