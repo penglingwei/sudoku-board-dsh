@@ -58,5 +58,12 @@
 - 续三十三已列仍待处理：显性四数组被报成三数组、强链环点节点候选被异数链抢先、无选区+注释提示文案、刷新后 toolCands 不保留、WXYZ 待删格、多实例多删但合法、Nx35 不在网页内置、真机触摸未手测、M/S-Wing/VWXYZ 按用户 16:54 不加。
 
 ## 5. 线上验证（live-after）
-- 合并/部署：__R34_DEPLOY__
-- 线上：__R34_LIVE__
+- PR [#62](https://github.com/penglingwei/sudoku-board-dsh/pull/62) 合并：merge commit **`d567b22664447ceacf7e92bed292e6480293ca17`**（20:08 CST）→ deploy run [`52517347459`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52517347459) **success** → 线上 `version.json` **`d567b2266444`**（20:20 CST 起）。
+- Live 复测：`node /tmp/sudoku-work2/r34-capture.mjs https://penglingwei.github.io/sudoku-board-dsh/ live-after` + `EXPECT_VERSION=d567b2266444 node probe-r34-live.mjs`（`live-after/`、`logs/live-probe.log`、`probes/live-after.json`；**14/14 与本地 After 一致**）：
+  - ① 求解器 Nx25 → `hint` 唯一余数 填 r3c4=6；无完整解网格/81 位答案；板仍 24 格只读；
+  - ② Nx57 试填 r1c3=5 → `wrong` 先报试填与唯一解不符/建议撤销，不出现 r1c3=7；
+  - ③ Nx73 卡死态（38 格）→ `fallback` 只给一格 `r2c1=8`（非完整答案）；
+  - ④ 完成计时：填最后一格 → `finished=true`/`已完成`/按钮禁用/冻结/无灰盘无继续；完成态点按钮不暂停；撤销回 80 格 → `计时中` 并自动续计；与本地 After 读数一致。
+- 线上 `changelog.html` 复核：`#c34`/续三十四/完成题目自动停止计时/下一步提示/r3c4=6/已完成状态已撤销 均在；`待回填`/`__R34` 占位符 0。
+- CI（deploy run `52517347459`）：web/plugin `npm test` 通过；`check:tools` 全量 **39 loops / 712 checks**，0 failed；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11bd / changelog #r34 线上信息回填（docs-live 提交，触发第二次 deploy；文档回填后最终 live = 回填提交，`logs/live-probe-final.log` 复核 `version.json`/`changelog.html`）；`live-after/`、`logs/r34-e2e-full.log`、`logs/live-probe.log` 入库。

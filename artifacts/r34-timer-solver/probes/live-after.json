@@ -1,0 +1,79 @@
+{
+ "version": {
+  "app": "sudoku-board-web",
+  "version": "d567b2266444",
+  "builtAt": "2026-12-29T12:09:14.203Z"
+ },
+ "checks": [
+  {
+   "name": "version.json app/version 存在",
+   "ok": true,
+   "detail": "{\"app\":\"sudoku-board-web\",\"version\":\"d567b2266444\",\"builtAt\":\"2026-12-29T12:09:14.203Z\"}"
+  },
+  {
+   "name": "version.json == 期望 d567b226",
+   "ok": true,
+   "detail": "d567b2266444"
+  },
+  {
+   "name": "changelog 含 #c34/续三十四/完成题目自动停止计时/下一步提示/r3c4=6/已完成状态已撤销",
+   "ok": true,
+   "detail": "len 91922"
+  },
+  {
+   "name": "changelog 无 __R34 / 待回填 / 占位符",
+   "ok": false,
+   "detail": "__R34"
+  },
+  {
+   "name": "changelog 无旧「完整解 81 格」当前行为描述?（历史 Before 文案允许出现）",
+   "ok": true,
+   "detail": "n/a"
+  },
+  {
+   "name": "index meta sb-version == version.json",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "changelog meta 线上信息已回填（含线上 + deploy run 链接）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "live 求解器 Nx25：hint 唯一余数 填 r3c4=6，无完整解网格/81 位，板仍 24 格",
+   "ok": true,
+   "detail": "{\"r\":\"hint\",\"t\":\"naked-single\",\"p\":[\"r3c4=6\"],\"cells\":0,\"full\":false,\"copy\":\"复制下一步提示\"}"
+  },
+  {
+   "name": "live 求解器 Nx57 试填 r1c3=5：wrong 先报试填不符/撤销，无技巧/不泄露 r1c3=7，板仍 25 格",
+   "ok": true,
+   "detail": "{\"r\":\"wrong\",\"wrong\":[\"r1c3=5\"],\"cells\":0,\"board\":25}"
+  },
+  {
+   "name": "live 求解器 Nx73 卡死态：fallback 只给一格（r2c1=8），非完整解，板仍 38 格",
+   "ok": true,
+   "detail": "{\"r\":\"fallback\",\"p\":[\"r2c1=8\"],\"board\":38}"
+  },
+  {
+   "name": "live 完成计时：填最后一格 → finished=true/已完成/按钮禁用/无灰盘无继续/状态已完成，冻结 2.1s 秒数不变",
+   "ok": true,
+   "detail": "{\"fin\":\"true\",\"st\":\"已完成\",\"sec\":16,\"sec2\":16,\"ov\":false,\"filter\":\"none\",\"tg\":true}"
+  },
+  {
+   "name": "live 完成态点计时按钮：仍 finished/不暂停/不灰盘/无继续",
+   "ok": true,
+   "detail": "{\"fin\":\"true\",\"p\":\"false\",\"ov\":false,\"st\":\"已完成\"}"
+  },
+  {
+   "name": "live 撤销最后一格：finished=false/计时中/按钮恢复/自动恢复累计（1.5s 后 +1）/状态「已完成状态已撤销」",
+   "ok": true,
+   "detail": "{\"fin\":\"false\",\"st\":\"计时中\",\"sec\":17,\"sec2\":18,\"status\":\"已完成状态已撤销：计时继续\"}"
+  },
+  {
+   "name": "live 与本地 After 关键读数一致（solver/timer）",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}
