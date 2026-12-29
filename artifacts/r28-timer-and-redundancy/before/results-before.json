@@ -1,0 +1,107 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "shots": {},
+ "timer": {
+  "timer": {
+   "l": 1079.13,
+   "t": 215.39,
+   "r": 1224,
+   "b": 249.39,
+   "w": 144.88,
+   "h": 34,
+   "cx": 1151.56,
+   "cy": 232.39
+  },
+  "row": {
+   "l": 904,
+   "t": 214.39,
+   "r": 1224,
+   "b": 250.39,
+   "w": 320,
+   "h": 36,
+   "cx": 1064,
+   "cy": 232.39
+  },
+  "rowDir": "right",
+  "card": {
+   "l": 889,
+   "t": 199.39,
+   "r": 1239,
+   "b": 748.61,
+   "w": 350,
+   "h": 549.22,
+   "cx": 1064,
+   "cy": 474
+  },
+  "col": null,
+  "board": {
+   "l": 52,
+   "t": 70,
+   "r": 860,
+   "b": 878,
+   "w": 808,
+   "h": 808,
+   "cx": 456,
+   "cy": 474
+  },
+  "inRight": true,
+  "inCol": false,
+  "cardStyle": {
+   "radius": "22px",
+   "bg": "rgb(255, 255, 255)",
+   "pad": "14px 14px 11px",
+   "oy": "auto"
+  },
+  "scrollH": 900,
+  "scrollW": 1280,
+  "vw": 1280,
+  "vh": 900
+ },
+ "skyscraper": {
+  "active": "硬核 ⑫Nx57 · 24 给定",
+  "res": {
+   "st": "hit",
+   "matched": "X链、摩天楼",
+   "elim": "r1c3:5 r3c1:5 r9c3:5"
+  },
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5"
+  ],
+  "cands": 100,
+  "has_r3c1_5": false,
+  "has_r9c3_5": false,
+  "has_r1c3_5": false
+ },
+ "wings": {
+  "res": {
+   "st": "hit",
+   "matched": "W-Wing",
+   "elim": "r1c3:5 r8c1:5"
+  },
+  "blocks": [
+   "逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5",
+   "撤销：逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5",
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5"
+  ],
+  "cands": 101,
+  "has_r1c3_5": false,
+  "has_r8c1_5": false
+ },
+ "redundancy": {
+  "res": {
+   "st": "miss",
+   "matched": "",
+   "elim": ""
+  },
+  "blocks": [
+   "开始",
+   "全标候选"
+  ],
+  "cands": 231,
+  "has_r3c1_6": true,
+  "has_r3c2_2": true
+ }
+}
