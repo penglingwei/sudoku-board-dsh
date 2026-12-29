@@ -129,7 +129,7 @@
       <li><b>不破坏已有交互</b>：卡片高度 108px 不变；续二十九的「打开选关停在当前卡居中」（Nx57 scrollTop 620/662、中心差 0）与续三十的翼/ALS 均不变；筛选/切题/做过/计时照旧；手机 390 不横向溢出（scrollW=390≤vw）。</li>
       <li><b>测试 / 证据</b>：新增 <code>se-rating.test.mjs</code>（单空盘 1.0、权重阶梯单调、40 题范围/精度/确定性、抽查实时计算==生成表、WXYZ/UR/BUG+1 对应）；<code>picker</code> 闭环 14→<b>15</b> 项（SE 卡片/aria/说明）；全量 <b>38 loops / 706 checks，0 failed</b>；Before/After 证据 <code>artifacts/r31-se-rating/</code>（Before=线上续三十 <code>feaa43dcaa03</code> / After=本地续三十一 <code>5c70ef6c1a17-dirty</code>；<code>r31-before-after-1.png</code> 桌面+手机）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：线上 `a99d4d5d21af`（14:54 CST 起；PR 合并 `a99d4d5d21af0e2b34e53ee71de0b920cbccd577` → deploy [`52466573104`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52466573104) success；live 复测 5/5 PASS）</span></div>
+    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：`a99d4d5d21af`（14:54 CST 起；PR 合并 `a99d4d5d21af0e2b34e53ee71de0b920cbccd577` → deploy [`52466573104`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52466573104) success；live 复测 5/5 PASS）</span></div>
   </article>
 
   <h2 id="r30"><span class="bar"></span>2026-12-29 下午 · 续三十</h2>
@@ -145,7 +145,7 @@
       <li><b>选区不完整时诚实不猜</b>：只选 A 组 4 格 → 进构建器并反馈「未识别到 ALS-XY-Wing…」，保留选区可调整后再点「推断」(4) 或手动分组；点「推断」仍失败、不改盘、不写时间轴。手动 A/B/C 分组构建器保留作兜底（有选区未分组时按钮显示「推断」，三组手动选好时仍是「生成」）。</li>
       <li><b>测试 / 证据</b>：新增 <code>alswxyz</code> 闭环 <b>11/11</b>（ALS 选格/选候选/不足如实失败/撤销；WXYZ 选格/选候选/撤销）；classic 单测加 <code>inferAlsXyWing</code> 9 组断言 + 构建器「推断」按钮 UI；<code>logic-tools</code> 24 tools / 38 supported；矩阵 <b>79/79</b>（WXYZ 20 个实例逐实例）；全量 <b>38 loops / 705 checks，0 failed</b>；Before/After 证据 <code>artifacts/r30-als-and-wxyz/</code>（Before=线上续二十九 <code>236fcdd41336</code> / After=本地续三十 <code>236fcdd41336-dirty</code>；<code>r30-before-after-1.png</code>）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：线上 `feaa43dcaa03`（14:38 CST 起；PR 合并 `feaa43dcaa03046bf8dca3b270c37c6d4c765957` → deploy [`52464340249`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52464340249) success；live 复测 5/5 PASS）</span></div>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：`feaa43dcaa03`（14:38 CST 起；PR 合并 `feaa43dcaa03046bf8dca3b270c37c6d4c765957` → deploy [`52464340249`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52464340249) success；live 复测 5/5 PASS）</span></div>
   </article>
 
   <h2 id="r29"><span class="bar"></span>2026-12-29 下午 · 续二十九</h2>
@@ -181,7 +181,7 @@
       <li><b>相关程度 / 诚实性单测</b>：新增 <code>web/test/solver.test.mjs</code>（Nx57/Nx25 完整解合法且满足给定；求解器按给定而非试填错的 values；冲突给定诚实失败；无给定退回当前盘面）；矩阵补「续二十八」段：ad310558 摩天楼 4 候选/4 格 → 只报摩天楼删 r1c3:5、翼 miss；冗余（AIC+待删/无关、X链+待删候选/待删格、强链环+待删、隐藏数对+待删候选、带鳍 X翼+待删格/候选、起重机+目标格）；无注释不凑链；真 W 翼不误伤。真实页面 <code>logicsel</code> 补 ad310558 摩天楼+翼、隐藏数对错选待删候选、X链+待删候选；<code>solver</code> loop 7 项（说明/手机更多入口、Nx57 已知格 r1c3=7/r3c6=2/r8c1=6、复制、Esc、只读）；<code>testdev</code> 320 更多面板 8 项含求解器。</li>
       <li><b>Before / After 证据</b>：<code>artifacts/r28-timer-and-redundancy/</code>（Before = 线上续二十七 <code>10bdc9cb375b</code>；After = 本地续二十八 <code>c400ffba5d4a-dirty</code>（变基前构建；R28 工作树；变基后等价提交 <code>9882998</code>/<code>34364f0</code>/<code>d6ae1cd</code>/<code>04d2e2f</code>；行为由最终全量/live 复核）；同场景/1280×900；<code>r28-before-after-1.png</code> 计时+摩天楼+翼、<code>r28-before-after-2.png</code> 冗余+求解器；分项截图与 <code>results-before/after.json</code>、<code>solver-before/after.json</code>）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web/plugin 单测 · 矩阵 59/59 + 续二十八回归 · logicsel 34/34 · solver 7/7 · testdev 37/37 · 全量 37/37 loops，688 checks，0 failed</b></span><span>Proof：<code>artifacts/r28-timer-and-redundancy/r28-before-after-1.png</code> + <code>-2.png</code></span><span>线上：线上 `82a0914a4bc1`（13:12 CST 起；PR 合并 `82a0914a4bc137e04801e42d7e98cf74d52fe6c7` → deploy [`52453201327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52453201327) success；live 复测 7/7 PASS）</span></div>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · 矩阵 59/59 + 续二十八回归 · logicsel 34/34 · solver 7/7 · testdev 37/37 · 全量 37/37 loops，688 checks，0 failed</b></span><span>Proof：<code>artifacts/r28-timer-and-redundancy/r28-before-after-1.png</code> + <code>-2.png</code></span><span>线上：`82a0914a4bc1`（13:12 CST 起；PR 合并 `82a0914a4bc137e04801e42d7e98cf74d52fe6c7` → deploy [`52453201327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52453201327) success；live 复测 7/7 PASS）</span></div>
   </article>
 
   <h2 id="r27"><span class="bar"></span>2026-12-29 上午 · 续二十七</h2>
