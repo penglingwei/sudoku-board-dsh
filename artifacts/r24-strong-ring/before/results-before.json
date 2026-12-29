@@ -1,0 +1,110 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-29T01:41:16.246Z",
+ "cases": {
+  "A": {
+   "note": "6ad76ad7：选 r5c5:2 + r5c5:6 → 数链",
+   "picks": [
+    {
+     "pick": "r5c5:2",
+     "ok": true
+    },
+    {
+     "pick": "r5c5:6",
+     "ok": true
+    }
+   ],
+   "selection": "已选 2 个候选 · r5c5:2 r5c5:6",
+   "sel": "已选 2 个候选 · r5c5:2 r5c5:6",
+   "fb": "成立但无可排除：X环、强链环（盘面不变）",
+   "res": "成立X环、强链环数链成立但无可排除：X环、强链环（X环（偶环）：数字 6 的强链环 r1c2、r3c3、r5c3、r4c1、r7c1、r7c7、r9c7、r4c4、r5c5、r3c5、r9c2、r1c4（12 格偶环，A=r1c2、r5c3、r7c1、r9c7、r4c4、r3c5 / B=r3c3、r4c1、r7c7、r5c5、r9c2、r1c4）；环上没有同时看见两种颜色的 6，环本身不产生删数（不是矛盾）。；强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r1c2、r1c4、r2c3、r2c5、r3c3、r3c5、r4c1、r4c4、r4c9、r5c3、r5c5、r7c1、r7c7、r8c3、r8c5、r9c2、r9c7；A=r1c2:4、r8c3:4、r7c1:8、r4c9:8、r4c4:4、r5c5:6、r3c3:6、r1c4:6、r4c1:6、r9c2:6、r7c7:6、r5c3:8、r8c5:8、r2c3:2 / B=r2c3:4、r8c3:8、r4c1:8、r4c9:4、r4c4:6、r3c5:6、r3c3:2、r5c3:6、r7c1:6、r9c7:6、r2c5:2、r1c2:6；环上没有同时看见同数字 A、B 两色的候选 → 成环但无可排除（不是矛盾）。；强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c5、r3c6、r5c5、r5c6、r7c5、r7c6；A=r3c5:9、r7c6:9、r5c6:4、r3c6:2、r5c5:2 / B=r7c5:9、r7c6:4、r5c6:2、r3c6:9；环上没有同时看见同数字 A、B 两色的候选 → 成环但无可排除（不是矛盾）。）所选候选/格上成立，但盘面不变（不是矛盾）· X环：X环（偶环）：数字 6 的强链环 r1c2、r3c3、r5c3、r4c1、r7c1、r7c7、r9c7、r4c4、r5c5、r3c5、r9c2、r1c4（12 格偶环，A=r1c2、r5c3、r7c1、r9c7、r4c4、r3c5 / B=r3c3、r4c1、r7c7、r5c5、r9c2、r1c4）；环上没",
+   "hist": "开始",
+   "candsR5c5": "246",
+   "candsR2c5": "245",
+   "candsR9c9": "13458",
+   "candsR4c1": "68",
+   "valsR2c5": "",
+   "valsR5c5": "",
+   "shot": "/tmp/sudoku-work2/r24-evidence/before/A-before.png"
+  },
+  "B": {
+   "note": "5110ff80：选 r2c5:2 + r2c5:4 → 数链",
+   "picks": [
+    {
+     "pick": "r2c5:2",
+     "ok": true
+    },
+    {
+     "pick": "r2c5:4",
+     "ok": true
+    }
+   ],
+   "selection": "已选 2 个候选 · r2c5:2 r2c5:4",
+   "sel": "已选 2 个候选 · r2c5:2 r2c5:4",
+   "fb": "成立但无可排除：强链环（盘面不变）",
+   "res": "成立强链环数链成立但无可排除：强链环（强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r1c2、r1c4、r2c3、r2c5、r3c3、r3c5、r4c1、r4c4、r4c9、r5c3、r5c5、r5c8、r7c1、r7c7、r8c2、r8c3、r8c5、r9c2、r9c5、r9c7、r9c9；A=r1c2:4、r8c3:4、r7c1:8、r4c9:8、r5c8:4、r4c4:4、r1c4:6、r3c3:6、r3c5:2、r5c5:6、r4c1:6、r7c7:6、r9c2:6、r8c2:1、r5c3:8、r8c5:8、r2c5:4、r2c3:2 / B=r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6；环上没有同时看见同数字 A、B 两色的候选 → 成环但无可排除（不是矛盾）。）所选候选/格上成立，但盘面不变（不是矛盾）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r1c2、r1c4、r2c3、r2c5、r3c3、r3c5、r4c1、r4c4、r4c9、r5c3、r5c5、r5c8、r7c1、r7c7、r8c2、r8c3、r8c5、r9c2、r9c5、r9c7、r9c9；A=r1c2:4、r8c3:4、r7c1:8、r4c9:8、r5c8:4、r4c4:4、r1c4:6、r3c3:6、r3c5:2、r5c5:6、r4c1:6、r7c7:6、r9c2:6、r8c2:1、r5c3:8、r8c5:8、r2c5:4、r2c3:2 / B=r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6；环上没有同时看见同数字 A",
+   "hist": "开始",
+   "candsR5c5": "46",
+   "candsR2c5": "245",
+   "candsR9c9": "3458",
+   "candsR4c1": "68",
+   "valsR2c5": "",
+   "valsR5c5": "",
+   "shot": "/tmp/sudoku-work2/r24-evidence/before/B-before.png"
+  },
+  "M": {
+   "note": "390×844：Nx25 全标 → 选 r3c1:9 + r6c3:9 → 数链（X链、摩天楼）",
+   "clicks": {
+    "candidateTab": true,
+    "fillAll": true,
+    "toolsTab": true,
+    "c1": true,
+    "c2": true,
+    "chains": true
+   },
+   "before": {
+    "vw": 390,
+    "vh": 844,
+    "scrollY": 0,
+    "scrollW": 390,
+    "mini": null,
+    "clear": {
+     "text": "清空所选",
+     "rect": {
+      "t": 584,
+      "b": 626,
+      "l": 23,
+      "r": 367,
+      "w": 344,
+      "h": 42
+     },
+     "disabled": true
+    },
+    "res": {
+     "status": "hit",
+     "matched": "X链、摩天楼",
+     "rect": {
+      "t": 848,
+      "b": 1002,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 154
+     }
+    },
+    "opts": {
+     "t": 488,
+     "b": 626,
+     "l": 23,
+     "r": 367,
+     "w": 344,
+     "h": 138
+    },
+    "sel": "未选候选（先选候选数或格，再点逻辑）"
+   },
+   "afterChipClick": null
+  }
+ },
+ "version": "22cbe43f4400"
+}

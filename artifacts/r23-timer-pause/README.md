@@ -42,9 +42,9 @@
 - `web npm test`：全绿；插件 `npm test`：全绿。
 - 本地全量 tool-loop：**34 loops / 624 checks / 0 failed**（续二十二 33 loops / 600 checks + 新增 `timerpause` 24 checks；`artifacts/tool-loop/r23-full.json`、`r23-full.log`）。
 - 定向回归：`testdev` 36/36、`v1tools` 27/27（`r23-timer-regress.log`）；`timerpause` 24/24（`r23-timerpause.log`）。
-- 插件 `ui-check --classic`：**83/83**（`r23-uicheck-classic.json`）。
+- 插件 `ui-check --classic`：**83/83、31 张截图、selfTest ok**（`artifacts/tool-loop/r23-uicheck-classic.json`）。
 - 本地 `probe-r23`：After 读数见 `after/results.json`；线上 R22 Before 见 `before/results.json`。
-- 线上部署后复测：**待填**（`live-after/results.json`、live `timerpause` loop、线上 version / changelog）。
+- 线上部署后复测：PR #51 合并 `22cbe43f44006e6d89d26063e844c30d9a2acb72`（`22cbe43f4400`）→ deploy run `52422446432` 成功 → live-after probe 与本地 After 逐项一致（12/12，`live-after/compare.txt`、`live-after/results.json`、live 截图；`probe-r23.mjs` 同脚本）→ live `timerpause` 24/24（`artifacts/tool-loop/r23-live-timerpause.log`）→ 线上 `changelog.html` 已复核（续二十三/id=r23/r23-timer-pause 均在）。
 
 ## 已知限制
 

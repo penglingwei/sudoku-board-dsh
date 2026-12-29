@@ -1,0 +1,253 @@
+{
+  "tag": "live",
+  "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+  "appVersion": "22cbe43f4400",
+  "generatedAt": "2026-12-29T01:16:03.928Z",
+  "initial": {
+    "paused": false,
+    "sec": 3,
+    "ov": false,
+    "filter": "none",
+    "host": "board-host"
+  },
+  "desktopPaused": {
+    "paused": true,
+    "sec": 3,
+    "timerText": "⏱00:03已暂停继续",
+    "timerAria": "继续计时",
+    "ov": {
+      "l": 64,
+      "t": 105,
+      "r": 848,
+      "b": 889,
+      "w": 784,
+      "h": 784,
+      "cx": 456,
+      "cy": 497
+    },
+    "left": {
+      "l": 63,
+      "t": 104,
+      "r": 849,
+      "b": 890,
+      "w": 786,
+      "h": 786,
+      "cx": 456,
+      "cy": 497
+    },
+    "board": {
+      "l": 74,
+      "t": 115,
+      "r": 838,
+      "b": 879,
+      "w": 764,
+      "h": 764,
+      "cx": 456,
+      "cy": 497
+    },
+    "btn": {
+      "l": 404,
+      "t": 470,
+      "r": 508,
+      "b": 524,
+      "w": 104,
+      "h": 54,
+      "cx": 456,
+      "cy": 497
+    },
+    "btnText": "▶继续",
+    "btnBg": "rgb(27, 70, 181)",
+    "btnColor": "rgb(255, 255, 255)",
+    "btnContrast": 8.11,
+    "btnFs": "16.5px",
+    "btnRadius": "999px",
+    "ovBg": "rgba(244, 243, 239, 0.3)",
+    "ovCursor": "pointer",
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "host": "board-host is-timer-paused",
+    "focused": true,
+    "status": "计时已暂停（暂停期间不计时；点「继续」接着累计）",
+    "valuesText": "r1c4=4,r2c3=8,r2c9=9,r3c3=5,r3c6=8,r3c8=7,r3c9=1,r4c3=1,r4c4=2,r4c6=7,r4c9=8,r5c2=7,r5c4=9,r6c1=3,r6c7=4,r6c8=1,r7c1=1,r7c4=3,r7c8=8,r8c1=2,r8c5=9,r8c9=4,r9c2=8,r9c6=1",
+    "sel": "未选候选（先选候选数或格，再点逻辑）"
+  },
+  "desktopPausedAfter2s": {
+    "paused": true,
+    "sec": 3,
+    "ov": true
+  },
+  "desktopClickCenter": {
+    "paused": false,
+    "sec": 4,
+    "ov": null,
+    "filter": "none",
+    "sel": "未选候选（先选候选数或格，再点逻辑）",
+    "valuesText": "r1c4=4,r2c3=8,r2c9=9,r3c3=5,r3c6=8,r3c8=7,r3c9=1,r4c3=1,r4c4=2,r4c6=7,r4c9=8,r5c2=7,r5c4=9,r6c1=3,r6c7=4,r6c8=1,r7c1=1,r7c4=3,r7c8=8,r8c1=2,r8c5=9,r8c9=4,r9c2=8,r9c6=1",
+    "status": "计时继续",
+    "timerAria": "暂停计时"
+  },
+  "beforeBackground": {
+    "paused": false,
+    "sec": 4
+  },
+  "hiddenImmediate": {
+    "paused": true,
+    "sec": 4,
+    "ov": {
+      "l": 64,
+      "t": 105,
+      "r": 848,
+      "b": 889,
+      "w": 784,
+      "h": 784,
+      "cx": 456,
+      "cy": 497
+    },
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "status": "已退到后台，计时自动暂停（回到页面后点盘面「继续」接着计时）",
+    "timerAria": "继续计时",
+    "focused": true
+  },
+  "hiddenAfter23": {
+    "paused": true,
+    "sec": 4,
+    "ov": true,
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "status": "已退到后台，计时自动暂停（回到页面后点盘面「继续」接着计时）"
+  },
+  "visibleAgain": {
+    "paused": true,
+    "sec": 4,
+    "ov": {
+      "l": 64,
+      "t": 105,
+      "r": 848,
+      "b": 889,
+      "w": 784,
+      "h": 784,
+      "cx": 456,
+      "cy": 497
+    },
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "status": "已退到后台，计时自动暂停（回到页面后点盘面「继续」接着计时）",
+    "focused": true,
+    "timerAria": "继续计时"
+  },
+  "afterVisibleResume": {
+    "paused": false,
+    "sec": 6
+  },
+  "freeze": {
+    "paused": true,
+    "sec": 6,
+    "ov": {
+      "l": 64,
+      "t": 105,
+      "r": 848,
+      "b": 889,
+      "w": 784,
+      "h": 784,
+      "cx": 456,
+      "cy": 497
+    },
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "status": "已退到后台，计时自动暂停（回到页面后点盘面「继续」接着计时）"
+  },
+  "mobileRunning": {
+    "vw": 390,
+    "sw": 390,
+    "left": {
+      "l": 12,
+      "t": 101,
+      "r": 378,
+      "b": 467,
+      "w": 366,
+      "h": 366,
+      "cx": 195,
+      "cy": 284
+    },
+    "board": {
+      "l": 21,
+      "t": 110,
+      "r": 369,
+      "b": 458,
+      "w": 348,
+      "h": 348,
+      "cx": 195,
+      "cy": 284
+    },
+    "paused": false
+  },
+  "mobilePaused": {
+    "paused": true,
+    "sec": 8,
+    "timerText": "⏱00:08已暂停继续",
+    "timerAria": "继续计时",
+    "ov": {
+      "l": 13,
+      "t": 102,
+      "r": 377,
+      "b": 466,
+      "w": 364,
+      "h": 364,
+      "cx": 195,
+      "cy": 284
+    },
+    "left": {
+      "l": 12,
+      "t": 101,
+      "r": 378,
+      "b": 467,
+      "w": 366,
+      "h": 366,
+      "cx": 195,
+      "cy": 284
+    },
+    "board": {
+      "l": 21,
+      "t": 110,
+      "r": 369,
+      "b": 458,
+      "w": 348,
+      "h": 348,
+      "cx": 195,
+      "cy": 284
+    },
+    "btn": {
+      "l": 149,
+      "t": 259,
+      "r": 241,
+      "b": 309,
+      "w": 92,
+      "h": 50,
+      "cx": 195,
+      "cy": 284
+    },
+    "btnText": "▶继续",
+    "btnBg": "rgb(27, 70, 181)",
+    "btnContrast": 8.11,
+    "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+    "host": "board-host is-timer-paused",
+    "focused": true,
+    "status": "计时已暂停（暂停期间不计时；点「继续」接着累计）"
+  },
+  "mobileClickCenter": {
+    "paused": false,
+    "sec": 10,
+    "ov": null,
+    "filter": "none",
+    "sel": "未选候选（先选候选数或格，再点逻辑）",
+    "status": "计时继续",
+    "timerAria": "暂停计时"
+  },
+  "reloadRunning": {
+    "pre": {
+      "paused": false,
+      "sec": 11
+    },
+    "paused": false,
+    "sec": 13,
+    "ov": false,
+    "filter": "none",
+    "timerAria": "暂停计时"
+  }
+}
