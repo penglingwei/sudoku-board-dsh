@@ -2677,3 +2677,12 @@ body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="too
     padding: 0 1px 0 2px !important;
   }
 }
+
+/* 续二十六：导入（自动识别格式）弹窗里的「选择 .json / .md 文件」行 */
+.import-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
