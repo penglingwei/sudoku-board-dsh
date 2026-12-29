@@ -14,6 +14,7 @@ import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
 import { UPDATE_NOTES } from './update-notes.js'
+import { solveClassic } from './solver.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
@@ -312,8 +313,13 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-redo' }, '时间轴与重做：每次填数/候选/标注都在时间轴记一步（默认只显示最近 3 块，更早的折在「更早 N 条 ▾」）；点任意块可回看/前进——后面的步骤保留为灰色块，点灰色块可再前进，新操作会丢弃后面的节点。「撤销」（Z）会追加一条「撤销：…」记录；「重做」（B）只需点一次：在时间轴末尾追加一个「重启」环节并回到题目最初（清空本次填数/候选/标注；前面的步骤保留在时间轴，可点回看；点「撤销」会记「撤销：重启」并退回重启前；不再需要「再点一次」确认，按钮文字始终是「重做」）。草稿会保留时间轴，刷新后仍是 开始 → … → 重启 的题目最初盘面。'),
     h('p', { key: 'p-touch' }, '点选（2026-12-27 晚简化，参考 sudoku.coach）：轻点格子=选格；轻点已填数字=高亮该数字 / 再点取消（鼠标、手指轻微抖动不影响——手指 28px / 手写笔 18px 内仍算轻点；按住多久松手都算轻点）；手指快速拖动盘面=滚页（超过 28px）；手写笔按住拖过格子=一次性多选（不切高亮）；多选只由「多选」按钮开启（桌面 Ctrl/Cmd+click、Shift+click 矩形同样多选且不改高亮；不再用长按多选）；多选开启后拖动=逐格加选；数字键 1–9：未选格或只选了给定格时=切换高亮，选了可填格时=填入/切换候选。'),
     h('p', { key: 'p-home' }, '添加到主屏幕：Safari 分享 → 添加到主屏幕。主屏图标与网页左上角的品牌标是同一套（续二十二统一）：蓝底 + 微倾的厚墨线九宫格 + 中心大蓝 5；只按尺寸出多个版本（favicon 16/32、主屏 120/152/167/180、PWA 192/512、Android maskable 512；主屏/PWA 为满版蓝底方图，favicon 为圆角透明）。图标文件已换新名字（-v9）避开缓存；若之前加过旧快捷方式，系统会沿用旧图标——请先删掉旧快捷方式，刷新页面后再重新添加；仍不更新时先清一下 Safari 网站数据。'),
-    h('p', { key: 'p-timer' }, '计时：电脑端在右边工具栏上方、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
+    h('p', { key: 'p-timer' }, '计时：电脑端贴在右侧「工具卡片」外上方居中、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。'),
     IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「逻辑」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 6 个逻辑键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链+X环、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、剩余 = 宫剩余/行列剩余/group剩余、ALS = 构建/查看）：逻辑页默认多选——点候选数字或点空格多选都行（不选 = 整盘不查，先选再判定），选多了/只选格也能识别；命中删数/填数并记入时间轴（可撤销）；成环/成鱼但无可排除时会说「成立但无可排除」而不是未命中。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空所选（保留多选）。') : null,
+    h('p', { key: 'p-logic', className: 'help-logic-note', 'data-web-help-logic-note': '' }, h('b', null, '「逻辑」工具不是数独求解器：'), '它只按你选中的候选数/格，判断这组选区构成哪个技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），命中就删该技巧能删的候选或填数，并把识别信息记进时间轴；没识别到就如实报未命中，不会拿别处/无关的 W 翼/强链环硬凑，也不会替你找下一步或整盘求解（选错了/不够就报未命中，你也可以直接手动删候选）。'),
+    h('p', { key: 'p-solver', className: 'help-solver-note', 'data-web-help-solver-note': '' }, h('b', null, '数独求解器（独立入口，不是逻辑工具）：'), '按题目给定（试填错的 values 不参与）求出完整解，只读显示、可复制，不改盘面；仅支持经典 9×9。需要「直接看答案/核对」时用它，想练「为什么」就继续用逻辑工具按选区识别。'),
+    h('div', { key: 'p-solver-btn', className: 'help-solver-actions' },
+      h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-open': '', onClick: d.onOpenSolver || (() => {}), title: '打开独立的数独求解器（按题目给定求完整解；与逻辑工具分开）' }, '打开数独求解器（独立）'),
+      h('span', { className: 'help-solver-hint' }, '手机也可从「更多 → 数独求解器」打开；逻辑工具仍只按你选中的候选/格识别技巧。')),
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
     h('div', { key: 'p-deploy', className: 'help-deploy', 'data-web-deploy-help': '' },
@@ -456,11 +462,14 @@ function App() {
   // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + more (no random: 续二十二 removed it — accidental taps lost progress).
   const [moreOpen, setMoreOpen] = React.useState(false)
   const [updateNotesOpen, setUpdateNotesOpen] = React.useState(false)
+  // 续二十八（12:26 用户）：独立的「数独求解器」入口（与「逻辑」工具分开；逻辑工具不是求解器）
+  const [solverOpen, setSolverOpen] = React.useState(false)
+  const [solverInfo, setSolverInfo] = React.useState(null)
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
   // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
   // toast hides behind modals instead of covering them.
-  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen || solverOpen
   const [progress, setProgress] = React.useState(loadProgress)
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
@@ -811,6 +820,7 @@ function App() {
       else if (stateExportOpen) setStateExportOpen(false)
       else if (importOpen) setImportOpen(false)
       else if (updateNotesOpen) setUpdateNotesOpen(false)
+      else if (solverOpen) setSolverOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey, true)
@@ -826,13 +836,13 @@ function App() {
       clearTimeout(t)
       for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
     }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, anyModal])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, solverOpen, anyModal])
 
   // Move focus into the help / export dialogs when they open (picker & import focus their own
   // controls below); combined with inert on the page behind, Tab stays inside the dialog.
   React.useEffect(() => {
-    if (!helpOpen && !exportOpen && !stateExportOpen && !moreOpen) return undefined
-    const sel = moreOpen ? '[data-web-more-menu]' : helpOpen ? '[data-web-help-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
+    if (!helpOpen && !exportOpen && !stateExportOpen && !moreOpen && !solverOpen) return undefined
+    const sel = moreOpen ? '[data-web-more-menu]' : helpOpen ? '[data-web-help-modal] .modal' : solverOpen ? '[data-web-solver-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
     const t = setTimeout(() => {
       try {
         const el = document.querySelector(sel)
@@ -840,7 +850,7 @@ function App() {
       } catch { /* ignore */ }
     }, 40)
     return () => clearTimeout(t)
-  }, [helpOpen, exportOpen, stateExportOpen, moreOpen])
+  }, [helpOpen, exportOpen, stateExportOpen, moreOpen, solverOpen])
 
   // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
   React.useEffect(() => {
@@ -1205,6 +1215,45 @@ function App() {
   }
 
   // ---- 导出状态 modal state / actions --------------------------------------
+  // 续二十八（12:26 用户）：独立「数独求解器」——按题目给定求完整解（只读展示/复制，不改盘面）；
+  // 明确与「逻辑」工具分开（逻辑工具按选区识别技巧，不是求解器）。仅经典 9×9。
+  const openSolver = () => {
+    try {
+      if (!parsed.ok) { setSolverInfo({ ok: false, reason: '当前题面还无法解析，先载入题目再求解' }); setSolverOpen(true); return }
+      const model = parsed.model || {}
+      const st = model.state || {}
+      const variant = String(st.variant || model.variant || 'classic')
+      if (variant !== 'classic') {
+        setSolverInfo({ ok: false, reason: '数独求解器仅支持经典 9×9（混沌盘/不规则区域暂不支持）；逻辑工具仍可用' })
+        setSolverOpen(true); return
+      }
+      const toObj = (x) => {
+        if (x instanceof Map) {
+          const o = {}
+          for (const [k, v] of x.entries()) o[k] = Number(v && typeof v === 'object' ? v.digit : v)
+          return o
+        }
+        return x && typeof x === 'object' ? x : {}
+      }
+      const givens = toObj(model.givens)
+      const stValues = toObj(st.values)
+      const values = Object.keys(stValues).length ? stValues : toObj(model.values)
+      const r = solveClassic(values, Object.keys(givens).length ? givens : null)
+      const puzzleLabel = (parsed.active && parsed.active.id) || (model.id || '')
+      setSolverInfo(Object.assign({ puzzleLabel, fromGivens: Boolean(r.ok && r.usedGivens) }, r))
+      setSolverOpen(true)
+    } catch (err) {
+      setSolverInfo({ ok: false, reason: '求解出错：' + String(err && err.message ? err.message : err) })
+      setSolverOpen(true)
+    }
+  }
+  const copySolverAnswer = async () => {
+    const r = solverInfo
+    if (!r || !r.ok) return
+    const text = '数独求解器（独立入口，不是逻辑工具）· 完整解 81 位：' + r.valuesText
+    const ok = await copyText(text)
+    setStatus(ok ? '已复制完整解（81 位）' : '复制失败：请手动选中/查看完整解')
+  }
   const openStateExport = () => {
     try {
       const info = buildStateExportNow()
@@ -1263,8 +1312,9 @@ function App() {
     }
   }
 
-  // 续十八/续二十: per-puzzle timer (saved locally). ONE timer node, placed responsively:
-  // - desktop (≥960px): top of the right column, above the toolbar ([data-sb-web-right])
+  // 续十八/续二十/续二十八: per-puzzle timer (saved locally). ONE timer node, placed responsively:
+  // - desktop (≥960px): OUTSIDE ABOVE the right tools card, centred over it ([data-sb-web-right-col]
+  //   top slot; 2026-12-29 user: 计时按钮贴在右侧「工具卡片」外上面 — no longer inside the card's header row)
   // - mobile/tablet (<960px): under the brand mark in the app header (uses the empty corner
   //   below the logo next to the two-row controls — no extra row, no squeeze on the board).
   const timerNode = h('div', {
@@ -1311,7 +1361,7 @@ function App() {
       // 续十九 (19:02 user「V1测试页里头的那个技能工具在哪啊」): the tools tab + panel are on the formal page too;
       // only /v2/ opens with the tools tab as default. 续二十: 工具 tab is last (F) and ALS is a key inside it.
       logicTools: { groups: LOGIC_TOOL_GROUPS, families: LOGIC_FAMILY_TOOLS, runTool: runLogicTool, defaultTools: IS_V2 },
-      webRightHeader: isDesktop ? timerDesktop : null,
+      webRightTop: isDesktop ? timerDesktop : null,
       onEditorState: handleEditorState,
       insertBoardTag: noop,
       inputActions: {},
@@ -1557,7 +1607,7 @@ function App() {
       h('p', { className: 'save-hint changelog-hint' }, '每次更新改了什么、有没有漏（含已知未做/另案）：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-hint': '', title: '更新日志：按时间倒序记录用户需求、改动、验证、上线版本与已知未做清单' }, '更新日志 →')),
       h('details', { className: 'help' },
         h('summary', null, '使用说明 · 导入 sudoku.coach 题面 · 快捷键'),
-        h('div', { className: 'help-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt })),
+        h('div', { className: 'help-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt, onOpenSolver: () => { setHelpOpen(false); openSolver() } })),
       ),
     ),
     h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
@@ -1584,6 +1634,9 @@ function App() {
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'help', onClick: () => { setMoreOpen(false); setHelpOpen(true) } },
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '使用说明与快捷键'), h('span', { className: 'more-item-sub' }, '快捷键 Q/W/E/R/A/S/D/F、导入格式、常见问题')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
+          h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'solver', onClick: () => { setMoreOpen(false); openSolver() } },
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '数独求解器'), h('span', { className: 'more-item-sub' }, '独立求解器（不是逻辑工具）：按题目给定求完整解')),
+            h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'export', disabled: !parsed.ok, onClick: () => { setMoreOpen(false); openExport() } },
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导出记录'), h('span', { className: 'more-item-sub' }, '当前盘面 + 标注 + 时间轴；复制或下载 .json/.md')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
@@ -1604,6 +1657,41 @@ function App() {
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '↗')),
         ),
         h('p', { className: 'more-foot' }, '进度自动保存在本机浏览器；换题不丢，刷新可继续。'),
+      ),
+    ) : null,
+    // 续二十八（12:26 用户）：独立「数独求解器」弹层——只读展示完整解/复制，不改盘面；标题/文案反复强调
+    // 它不是「逻辑」工具（逻辑工具按选区识别技巧，不替人求解）。
+    solverOpen ? h('div', {
+      className: 'modal-backdrop solver-backdrop', 'data-web-solver-modal': '', 'data-web-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setSolverOpen(false) },
+    },
+      h('div', { className: 'modal modal-solver', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'solver-title', 'data-web-solver-panel': '', tabIndex: -1 },
+        h('div', { className: 'modal-head' },
+          h('h2', { id: 'solver-title', 'data-web-solver-title': '' }, '数独求解器（独立入口，不是逻辑工具）'),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setSolverOpen(false) }, '×'),
+        ),
+        h('p', { className: 'solver-lead' }, '这是独立的数独求解器：按题目给定求完整解（你试填错的值不参与），只读显示/可复制，不改盘面。仅经典 9×9。'),
+        h('p', { className: 'solver-logic-note', 'data-web-solver-logic-note': '' }, '「逻辑」工具不是数独求解器：它只按你选中的候选/格识别技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），没识别到就报未命中；想直接看答案/核对用这里的求解器，想练「为什么」用逻辑工具。'),
+        solverInfo && solverInfo.ok
+          ? h('div', { className: 'solver-result', 'data-web-solver-result': 'ok' },
+            h('div', { className: 'solver-meta' },
+              h('span', null, (solverInfo.puzzleLabel ? solverInfo.puzzleLabel + ' · ' : '') + (solverInfo.fromGivens ? '按题目给定 ' + String(solverInfo.clues) + ' 个已知数求解' : '无给定 → 按当前盘面 ' + String(solverInfo.clues) + ' 个数字求解')),
+              h('span', { className: 'solver-readonly' }, '只读 · 不改盘面'),
+            ),
+            h('div', { className: 'solver-grid', 'data-web-solver-grid': '', 'aria-label': '完整解 9×9' },
+              [0, 1, 2, 3, 4, 5, 6, 7, 8].map((r) => h('div', { key: 'row' + r, className: 'solver-row' },
+                [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => h('span', { key: 'c' + c, className: 'solver-cell' + (c === 3 || c === 6 ? ' box-left' : '') + (r === 3 || r === 6 ? ' box-top' : ''), 'data-web-solver-cell': 'r' + (r + 1) + 'c' + (c + 1) }, String(solverInfo.solution['r' + (r + 1) + 'c' + (c + 1)]))),
+              )),
+            ),
+            h('div', { className: 'solver-actions' },
+              h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-copy': '', onClick: copySolverAnswer }, '复制完整解（81 位）'),
+              h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭'),
+            ),
+          )
+          : h('div', { className: 'solver-result solver-fail', 'data-web-solver-result': 'fail', 'data-web-solver-reason': '' },
+            h('p', null, (solverInfo && solverInfo.reason) || '当前题面无法求解'),
+            h('div', { className: 'solver-actions' }, h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭')),
+          ),
       ),
     ) : null,
     pickerOpen ? h('div', {
@@ -1775,7 +1863,7 @@ function App() {
           h('h2', { id: 'help-title' }, '使用说明 · 快捷键'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setHelpOpen(false) }, '×'),
         ),
-        h('div', { className: 'help-body help-modal-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt }),
+        h('div', { className: 'help-body help-modal-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt, onOpenSolver: () => { setHelpOpen(false); openSolver() } }),
           h('p', { className: 'help-changelog' }, '每次更新改了什么、是不是你需要的、有没有漏：', h('a', { href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-changelog-help': '' }, '打开更新日志 →')),
         ),
         h('div', { className: 'modal-actions' },

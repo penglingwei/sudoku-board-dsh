@@ -25,6 +25,10 @@
       // fallback out of ALS on web returns to 工具, and F maps to 工具 (DSH keeps F = ALS).
       const fallbackMode = logicToolsActive ? 'tools' : DEFAULT_TOOL
       const webRightHeader = webPanel ? (props.webRightHeader || null) : null
+      // 续二十八 (2026-12-29 11:43/11:44 user): the web desktop timer pill sits OUTSIDE ABOVE the
+      // right tools card, horizontally centred over it — not inside the card's header row.
+      // webRightTop is that outside-above slot; webRightHeader stays as the legacy inside-card slot.
+      const webRightTop = webPanel ? (props.webRightTop || null) : null
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -2696,8 +2700,14 @@
         : null
       // 续二十: optional header slot above the toolbar in the right column (the web shell puts
       // the per-puzzle timer there on desktop; mobile renders it under the brand instead).
-      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
+      // 续二十八: the right column is now a wrapper ([data-sb-web-right-col]) holding the optional
+      // outside-above slot (webRightTop — desktop timer, centered over the card) and the white
+      // tools card ([data-sb-web-right]) itself. webRightHeader stays inside the card for
+      // backwards compatibility; the web shell no longer passes it.
+      const webRightCard = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
         webRightHeader, toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
+      const webRight = webPanel ? h('div', { key: 'web-right-col', 'data-sb-web-right-col': '', style: { minWidth: 0 } },
+        webRightTop, webRightCard) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

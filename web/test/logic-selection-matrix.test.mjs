@@ -99,6 +99,81 @@ for (const { name, st, nets } of states) {
 }
 assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' + matrixHits)
 
+// ===== 续二十八（2026-12-29 12:02/12:05/12:17 用户）：冗余选区 + 无关链/翼不越界 + 简单技巧优先 =====
+// 12:17 用户 bug：Nx57 状态 ad310558 选 r3c2:5 r9c2:5 r9c9:5 r1c9:5（数字 5 的摩天楼）——
+//   · 数链 应报「摩天楼」删 r1c3:5，而不是「X链」+ 多删 r3c1:5/r9c3:5；
+//   · 翼 不应拿 W 翼（r5c3/r9c3/r3c1/r6c1 等没选的格）顶替，应 miss。
+{
+  const adFull = load('r28-nx57-ad310558-state.json')
+  const ad = { variant: 'classic', values: adFull.values, candidates: adFull.candidates }
+  const aic4 = ['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5']
+  for (const o of [
+    { selectedCandidates: aic4, selection: [] },
+    { selectedCandidates: [], selection: ['r3c2', 'r9c2', 'r9c9', 'r1c9'] },
+  ]) {
+    const r = runLogicTool(ad, 'chains', Object.assign({ strictSelection: true, includeInert: true, autoCandidates: 'none' }, o))
+    assert.equal(r.status, 'hit', 'ad310558 摩天楼选区 → chains hit: ' + JSON.stringify({ o, st: r.status, names: r.matchedNames }))
+    assert.deepEqual(r.matchedNames, ['摩天楼'], '摩天楼是简单技巧，不能被 X链 替代: ' + JSON.stringify(r.matchedNames))
+    assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5'], '只删摩天楼自己的 r1c3:5，不带 X链 的 r3c1:5/r9c3:5')
+    const w = runLogicTool(ad, 'wings', Object.assign({ strictSelection: true, includeInert: true, autoCandidates: 'none' }, o))
+    assert.equal(w.status, 'miss', '同一摩天楼选区 → 翼 不应拿无关 W 翼替代: ' + JSON.stringify(w.matchedNames))
+    assert.deepEqual(w.eliminations, [])
+  }
+  // 真正的 W 翼（选中它的 6 格模式）仍命中，不误伤
+  const w6 = runLogicTool(bug2, 'wings', opts(['r3c2', 'r5c3', 'r9c2', 'r9c3', 'r3c1', 'r6c1'], BUG2_NETS))
+  assert.equal(w6.status, 'hit', 'W-Wing pattern selection still hits')
+  assert.deepEqual(sortedKeys(w6.eliminations), ['r1c3:5', 'r8c1:5'])
+}
+
+// 12:02「选区要有冗余性，可能把要删除的候选也选进来」+ 12:05「不要把和选中的候选数无关的链搞进来删数」
+{
+  const chainCand = (cands, extra = {}) => runLogicTool(bug2, 'chains', Object.assign({}, opts([], BUG2_NETS), { selectedCandidates: cands }, extra))
+  // AIC 两端 + 把待删候选 r3c6:5 也选进来 → 仍只删 r3c6:5（不因待删候选当端点又搜出别的）
+  let r = chainCand(['r3c2:5', 'r3c6:2', 'r3c6:5'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(sortedKeys(r.eliminations), ['r3c6:5'])
+  // AIC 两端 + 链上中间节点也选进来 → 同上
+  r = chainCand(['r3c2:5', 'r3c6:2', 'r3c2:3', 'r6c1:3', 'r5c6:2'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(sortedKeys(r.eliminations), ['r3c6:5'])
+  // AIC 两端 + 无关候选 r9c2:3 → 只删 r3c6:5；不能把强链环的 r1c3:5/r8c1:5 带进来
+  r = chainCand(['r3c2:5', 'r3c6:2', 'r9c2:3'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(sortedKeys(r.eliminations), ['r3c6:5'])
+  // 两个 5 无 AIC 对、无注释：不能从「恰好都在环上/链格上」凑出无关链 → miss
+  r = runLogicTool(bug2, 'chains', { selectedCandidates: ['r3c2:5', 'r3c6:5'], strictSelection: true, includeInert: true, autoCandidates: 'none' })
+  assert.equal(r.status, 'miss', 'r3c2:5+r3c6:5 无注释 → 不应凑出无关 X链/强链环: ' + JSON.stringify({ st: r.status, names: r.matchedNames, e: r.eliminations }))
+  // X链：选 8 个链节点 + 把 3 个待删候选也选进来 → 只报 X链、只删这 3 个（不把强链环的 r8c1:5 带进来）
+  const x8 = ['r2c1', 'r2c7', 'r3c2', 'r8c7', 'r9c2', 'r9c9', 'r5c3', 'r6c1']
+  r = runLogicTool(bug2, 'chains', Object.assign({}, opts(x8, BUG2_NETS), { selectedCandidates: ['r1c3:5', 'r3c1:5', 'r9c3:5'] }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
+  // X链：选 8 个链格 + 3 个待删格（不点候选）→ 也只报 X链、只删 3 个（不把强链环 r8c1:5 带进来）
+  r = runLogicTool(bug2, 'chains', opts(x8.concat(['r1c3', 'r3c1', 'r9c3']), BUG2_NETS))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
+  // 强链环 8 格 + 把 2 个待删候选也选进来 → 只报强链环、只删 2 个
+  r = runLogicTool(bug2, 'chains', Object.assign({}, opts(['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3'], BUG2_NETS), { selectedCandidates: ['r1c3:5', 'r8c1:5'] }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['强链环']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r8c1:5'])
+  // 数对：选隐藏数对 4/9 的格 + 把「待删候选」r3c1:6 + r3c2:2 也选进来 → 仍 hit 隐性数对并删它们
+  const nx25 = fullState('Nx25')
+  r = runLogicTool(nx25, 'subsets', { selectedCandidates: ['r3c1:6', 'r3c2:2'], strictSelection: true, includeInert: true, autoCandidates: 'none' })
+  assert.equal(r.status, 'hit', 'hidden pair + to-be-deleted candidates selected → hit')
+  assert.deepEqual(r.matchedNames, ['隐性数对'])
+  const eKeys = sortedKeys(r.eliminations)
+  for (const k of ['r3c1:6', 'r3c2:2']) assert.ok(eKeys.includes(k), 'hidden pair must delete selected target ' + k + ': ' + JSON.stringify(eKeys))
+  // 带鳍 X翼：选它的模式格+待删格 / 模式格+待删候选 → 仍报带鳍 X翼（含 r7c2:4），不被带鳍三剑鱼抢走
+  const fx = findAllTechniques(nx25, { autoCandidates: 'none' }).techniques.find((t) => t.id === 'finned-x-wing')
+  const fxPat = fx.patternCells, fxElim = fx.eliminations.map(key)
+  const fxCells = [...new Set(fxPat.concat(fx.eliminations.map((e) => e.cell)))].sort()
+  r = runLogicTool(nx25, 'fish', opts(fxCells, []))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['带鳍 X翼'])
+  for (const k of fxElim) assert.ok(sortedKeys(r.eliminations).includes(k), 'finned x-wing target cell must keep ' + k)
+  r = runLogicTool(nx25, 'fish', Object.assign({}, opts(fxCells, []), { selectedCandidates: fxElim }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['带鳍 X翼'])
+  for (const k of fxElim) assert.ok(sortedKeys(r.eliminations).includes(k), 'finned x-wing target cand must keep ' + k)
+  // 起重机：选它的模式格 + 目标格 → 只报起重机（X链 不再带 r4c1:4）
+  const crane = findAllTechniques(ring, { autoCandidates: 'none' }).techniques.find((t) => t.id === 'crane')
+  const crSel = [...new Set(crane.patternCells.concat(crane.eliminations.map((e) => e.cell)))].sort()
+  r = runLogicTool(ring, 'chains', opts(crSel, []))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['起重机']); assert.deepEqual(sortedKeys(r.eliminations), ['r6c9:5'])
+}
+
 // ---- bug2 用户导出状态：只选了已填格 r4c8（+ 3 组双色网）→ 不再靠注释凑 inert ----
 {
   const r4 = opts(['r4c8'], BUG2_NETS)

@@ -5519,7 +5519,7 @@ window.__ModuleLoader__.load({
           miniProps.onKeyDown = (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); showMiniResult(ev) } }
         }
         options.push(h('span', miniProps, hitMini.text))
-        note = '先点盘面候选数字或格子多选（默认都开多选，选多了也认），再点上面逻辑判断所选组合；数链含 X环；剩余=宫/行列/group 剩余；ALS 点「ALS」进构建/查看；Escape 清空所选'
+        note = '先点盘面候选数字或格子多选（默认都开多选，选多了也认），再点上面逻辑判断所选组合；只识别选区里成立的技巧，没识别到就报未命中（可手动删候选）；逻辑工具不是数独求解器、不替你解题/找下一步（求解器在「说明」/手机「更多」里单独入口）；数链含 X环；剩余=宫/行列/group 剩余；ALS 点「ALS」进构建/查看；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
@@ -6728,6 +6728,10 @@ window.__ModuleLoader__.load({
       // fallback out of ALS on web returns to 工具, and F maps to 工具 (DSH keeps F = ALS).
       const fallbackMode = logicToolsActive ? 'tools' : DEFAULT_TOOL
       const webRightHeader = webPanel ? (props.webRightHeader || null) : null
+      // 续二十八 (2026-12-29 11:43/11:44 user): the web desktop timer pill sits OUTSIDE ABOVE the
+      // right tools card, horizontally centred over it — not inside the card's header row.
+      // webRightTop is that outside-above slot; webRightHeader stays as the legacy inside-card slot.
+      const webRightTop = webPanel ? (props.webRightTop || null) : null
       const onEditorState = props && typeof props.onEditorState === 'function' ? props.onEditorState : null
       const alwaysShowToolbar = sidebarMode || Boolean(props && props.alwaysShowToolbar === true)
       const dark = useDarkTheme()
@@ -9399,8 +9403,14 @@ window.__ModuleLoader__.load({
         : null
       // 续二十: optional header slot above the toolbar in the right column (the web shell puts
       // the per-puzzle timer there on desktop; mobile renders it under the brand instead).
-      const webRight = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
+      // 续二十八: the right column is now a wrapper ([data-sb-web-right-col]) holding the optional
+      // outside-above slot (webRightTop — desktop timer, centered over the card) and the white
+      // tools card ([data-sb-web-right]) itself. webRightHeader stays inside the card for
+      // backwards compatibility; the web shell no longer passes it.
+      const webRightCard = webPanel ? h('div', { key: 'web-right', 'data-sb-web-right': '', style: { minWidth: 0 } },
         webRightHeader, toolbar, logicResult, alsLegend, legend, notes, historyBar) : null
+      const webRight = webPanel ? h('div', { key: 'web-right-col', 'data-sb-web-right-col': '', style: { minWidth: 0 } },
+        webRightTop, webRightCard) : null
       const cardChildren = webPanel ? [webLeft, webRight] : [header, metaNode, board, toolbar, historyBar, alsLegend, legend, notes]
       const figure = h('figure', {
         ref: rootRef, tabIndex: 0, role: 'group', 'data-sb-card': '', 'data-sb-pin-eligible': pinEnabled ? 'true' : 'false',

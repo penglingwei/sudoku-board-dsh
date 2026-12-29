@@ -307,7 +307,7 @@ function joinedExplanation(det) {
  *     「成环无可排除」（不报 miss / 不当矛盾）；奇环报同色相冲。
  * 严格模式仍不整盘查找、不提示别处；选得不够（1 格/单端点/只 2 个鱼格）或数字明显不对 → miss。
  */
-function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) {
+function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
   if (!pat.length || !selCells.length) return false
@@ -318,59 +318,111 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
   const covers = pat.every((c) => selSet.has(c))
   const annKeys = Array.isArray(annotationKeys) ? annotationKeys : []
   const overlap = selCells.filter((c) => pat.includes(c)).length
+  // 续二十八（12:02 用户「选区要有冗余性，可能把要删除的候选也选进来」+ 12:05「不要把和选中的候选数
+  // 无关的链搞进来删数」）：把「链节点 / 模式候选」和「该实例的待删候选」分开算：
+  //  - selectedKeys 全是链节点或待删候选 → 相关（目标候选被选进来也照删）；
+  //  - 链/环格上的错数字（既非节点也非待删）仍不认（保留 R20「错数字 miss」）；
+  //  - 环（X环/强链环）更严格：选中的候选必须全在环节点或环待删里（否则 r3c2:5+r3c6:5 之类会凭空
+  //    带出环的删数）；链格以外的无关候选只作为冗余容忍、不参与推导；
+  //  - AIC 由端点候选单独判定（见 findAicMatches），不套用本函数的数字规则。
+  const elimKeys = new Set((inst.eliminations || []).map((e) => e.cell + ':' + e.digit))
+  const ringLike = inst.kind === 'x-cycle' || inst.kind === 'strong-ring'
+  const nodeKeys = new Set()
+  if (ringLike) {
+    if (Array.isArray(inst.ringNodes) && inst.ringNodes.length) {
+      for (const k of inst.ringNodes) nodeKeys.add(String(k))
+    } else if (single) {
+      for (const c of pat) nodeKeys.add(c + ':' + Number(inst.digit))
+    } else if (subsetDigits) {
+      for (const d of subsetDigits) for (const c of pat) nodeKeys.add(c + ':' + Number(d))
+    }
+  } else if (Array.isArray(inst.endpoints)) {
+    for (const k of inst.endpoints) nodeKeys.add(String(k))
+  } else {
+    if (single) for (const c of pat) nodeKeys.add(c + ':' + Number(inst.digit))
+    if (subsetDigits) for (const d of subsetDigits) for (const c of pat) nodeKeys.add(c + ':' + Number(d))
+  }
+  const aggKeys = aggregateKeys instanceof Set ? aggregateKeys : new Set()
+  const keyRelevant = (k) => nodeKeys.has(String(k)) || elimKeys.has(String(k)) || aggKeys.has(String(k))
   // 续二十二：X环 / 强链环（数链的环）—— 选中的候选落在环上，或所选格都在环上 /
   // 环格都在所选格内（染色网包含环）即可；偶环无删数时由引擎作为 inert 命中返回。
-  if (inst.kind === 'x-cycle' || inst.kind === 'strong-ring') {
+  if (ringLike) {
     const ringNodes = Array.isArray(inst.ringNodes) && inst.ringNodes.length ? inst.ringNodes : null
+    if (selectedKeys.length) {
+      // X环：单数字环——选中的候选落在环节点/环待删上；R22 语义下同时选中双值环格的两个候选
+      // （r4c4:3 + r4c4:9）也算（候选所在格是环格）；强链环：选中候选必须全在环节点/环待删里。
+      const keysOk = inst.kind === 'x-cycle'
+        ? selectedKeys.every((k) => keyRelevant(k) || pat.includes(String(k).split(':')[0]))
+        : selectedKeys.every((k) => keyRelevant(k))
+      if (!keysOk) return false
+    }
     const keyHit = selectedKeys.concat(annKeys).some((k) => {
       if (ringNodes) return ringNodes.includes(String(k))
       const parts = String(k).split(':')
       return pat.includes(parts[0]) && Number(parts[1]) === Number(inst.digit)
     })
     const cellsOk = selCells.length > 0 && (selCells.every((c) => pat.includes(c)) || covers)
+    const targetOnly = selectedKeys.length >= 2 && selectedKeys.every((k) => elimKeys.has(String(k)))
     if (inst.kind === 'x-cycle') {
-      // 续二十七: X环 is a single-digit ring — a selected candidate glyph that is neither the ring's
-      // digit nor in a ring cell must not be ignored: r3c2:5 + r3c6:2 is NOT an X环 on digit 2 just
-      // because r3c6:2 lies on one (it is an AIC between the two endpoints). Selecting both digit
-      // candidates of a bivalue ring cell (r4c4:3 + r4c4:9) still matches each ring (R22).
-      const offRing = selectedKeys.some((k) => {
-        const parts = String(k).split(':')
-        return Number(parts[1]) !== Number(inst.digit) && !pat.includes(parts[0])
-      })
-      return !offRing && (keyHit || cellsOk)
+      // 续二十七: X环 is a single-digit ring — the selected candidates must be ring nodes / ring deletions.
+      return keyHit || cellsOk || targetOnly
     }
-    return keyHit || cellsOk
+    return keyHit || cellsOk || targetOnly
   }
-  // 剩余：整组剩余格都在所选格内（可多点别的格）；数字若选了须对得上。
+  // AIC（异数链）：端点都是所选候选；待删候选被选中也不挡（冗余），链格/端点相关即可。
+  if (inst.kind === 'aic' || Array.isArray(inst.endpoints)) {
+    return overlap >= 1 || selectedKeys.some((k) => keyRelevant(k))
+  }
+  // 剩余：整组剩余格都在所选格内（可多点别的格）；数字若选了须对得上（或选的是待删候选）。
   if (family === 'remainders' || inst.kind === 'box-remainder' || inst.kind === 'line-remainder' || inst.kind === 'group-remainder') {
     if (!covers) return false
-    if (single && digits.length && !digits.includes(Number(inst.digit))) return false
+    if (single && digits.length && !digits.includes(Number(inst.digit)) && !selectedKeys.every((k) => elimKeys.has(String(k)))) return false
     return true
   }
-  // 数对：模式格都被选中（多选格无妨）；选错数字（与数组数字无交集）不命中。
+  // 数对：模式格都被选中（多选格无妨）；模式格里的候选必须是模式数字或该实例的待删候选
+  // （旧版把「选了待删候选」当错数字 miss → 现在按 12:02 用户要求容忍）；模式格外候选容忍。
   if (family === 'subsets' || subsetDigits) {
     if (!covers) return false
-    // 选错数字（所选候选里有不属于该数组的数字）不命中；多选格（未选候选）无妨。
-    if (digits.length && subsetDigits && subsetDigits.length && !digits.every((d) => subsetDigits.includes(d))) return false
+    for (const k of selectedKeys) {
+      if (pat.includes(String(k).split(':')[0]) && !keyRelevant(k)) return false
+    }
     return true
   }
-  // 鱼：整条鱼都在所选格内；选了候选时须全是鱼数字（单数字技巧；多选格无妨）。
-  // 续二十六 (2026-12-29 10:46 用户 Nx57 反馈「带鳍剑鱼识别出来了，但是没有正确删数」):
-  // 带鳍鱼（finned-fish-2/3/4）允许漏选 1 格——用户常把鱼身/鳍格漏点一个（例如只选了 7 格鱼身、
-  // 没点鳍格 r4c2）；旧版要求含鳍格在内的全部 patternCells 都被选中 → 真正有删数的带鳍鱼被滤掉，
-  // 只剩双色网注释凑出来的「成鱼但无可排除」inert 命中。现在带鳍鱼只要 patternCells 漏 ≤1 格即认
-  // （每个命中实例本身是盘面上合法成立的鱼，删数仍严格来自引擎；漏选 1 格不会凭空造出模式）。
+  // 鱼：整条鱼都在所选格内（带鳍鱼允许漏 1 格）；鱼格里的候选须是鱼数字或待删候选；鱼格外候选容忍。
+  // 续二十六 (2026-12-29 10:46 用户 Nx57 反馈「带鳍剑鱼识别出来了，但是没有正确删数」): 带鳍鱼漏 ≤1 格即认。
   if (family === 'fish') {
     const isFinned = (Array.isArray(inst.fins) && inst.fins.length > 0) || /^finned-fish-/.test(String(inst.kind || ''))
     if (isFinned) {
       const missing = pat.filter((c) => !selSet.has(c)).length
       if (missing > 1) return false
     } else if (!covers) return false
-    if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false
+    for (const k of selectedKeys) {
+      const cell = String(k).split(':')[0]
+      const digit = Number(String(k).split(':')[1])
+      if (pat.includes(cell)) {
+        if (!keyRelevant(k)) return false
+      } else if (!keyRelevant(k)) {
+        // 鱼是单数字技巧：鱼格外的候选若是别的数字、又不是该技巧（聚合）的待删候选 → 仍按错数字不认
+        // （保留 R20「错数字 miss」：7 格鱼身 + r9c2:5 不应报成鱼；而把鱼待删候选 9/4 选进来是冗余允许的）。
+        if (single && digit !== Number(inst.digit)) return false
+      }
+    }
     return true
   }
-  // 翼：至少 2 个模式格在所选格内（两翼端点、3 格含枢轴、再多点别的格都认）。
-  if (family === 'wings') return overlap >= 2
+  // 翼（续二十八 12:17 用户「翼直接用和选中候选数无关的 W 翼替代，太越界」）：至少 2 个模式格在所选格内；
+  // 选中的格/候选还须都落在该翼技巧（聚合）的模式格或待删格里——选摩天楼 4 格时，W 翼只擦到其中 2 格、
+  // 另 2 格（r9c9/r1c9）与 W 翼无关，不再拿 W 翼顶替；翼自己的模式格/待删候选（含把待删格/候选也选进来）仍认。
+  if (family === 'wings') {
+    if (overlap < 2) return false
+    const wingAgg = aggregateCells instanceof Set ? aggregateCells : null
+    const wingExplicit = Array.isArray(explicitCells) ? explicitCells : []
+    // 显式选了 2+ 格时，这些格都要落在这个翼技巧的（聚合）模式格/待删格里：选摩天楼 4 格不再被 W 翼顶替；
+    // 只点 1 个已填格 + 双色网（r4c8+网）仍允许按注释兜底命中翼（续二十七语义）。
+    if (wingAgg && wingExplicit.length >= 2 && wingExplicit.some((c) => !wingAgg.has(c))) return false
+    // 选了候选时，选中的候选都须在翼模式格内或为该翼待删候选（r9c9:5/r1c9:5 与 W 翼无关 → 不再用 W 翼顶替）。
+    if (selectedKeys.length && wingAgg && selectedKeys.some((k) => !wingAgg.has(String(k).split(':')[0]) && !keyRelevant(k))) return false
+    return true
+  }
   // 唯一解（续二十五）：唯一矩形选 4 角、BUG+1 选那 1 格（模式格须全在所选格内；多选无关格无妨）。
   // UR 的 digit 是 2 类里的额外候选数字 x（选的是矩形里的地板候选时不应因数字不符被拒）→ UR 不查数字；
   // BUG+1 若选了候选，须含目标数字（选错候选不命中）。
@@ -379,9 +431,26 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
     if (inst.kind === 'bug-plus-one' && digits.length && !digits.includes(Number(inst.digit))) return false
     return true
   }
-  // 数链（X链/摩天楼/双线风筝/起重机/XY链）：至少 2 个链上格在所选格内；若选了候选须同链数字。
+  // 数链（X链/摩天楼/双线风筝/起重机/XY链）：至少 2 个链上格在所选格内；
+  // 若选了候选：至少 1 个是链节点/该技巧待删（否则选得不对 → miss，如 R20 错数字 r3c1:4+r6c3:9）；
+  // 链格上的其它错数字按「无关多选」容忍、不驱动链——否则选 4 个 5 的摩天楼顺手点到 r9c2:3 时，
+  // 摩天楼会被错数字判掉，反而从别处 X链 实例漏出 r9c3:5（12:05「不要把无关链搞进来」）。
   if (overlap < 2) return false
-  if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false
+  if (selectedKeys.length) {
+    const nonRel = selectedKeys.filter((k) => !keyRelevant(k))
+    // 链格外候选（别的实例的节点/无关候选）容忍；链格内的非节点候选：
+    //  - 若该格同时选了节点（摩天楼 4 个 5 + r9c2:3）→ 当无关多选容忍；
+    //  - 只选错数字/错数字落在没选节点的链格上（R20：r3c1:4 + r6c3:9）→ 不认（诚实 miss）。
+    // 至少 1 个所选候选是这条链的节点/待删（否则只选同格两候选 + 双色网注释时会被 XY链 实例蹭中 → 抢掉 X环/强链环）
+    if (!selectedKeys.some((k) => keyRelevant(k))) return false
+    const badOnPat = nonRel.filter((k) => pat.includes(String(k).split(':')[0]))
+    if (badOnPat.length) {
+      const nodeSelected = selectedKeys.filter((k) => nodeKeys.has(String(k)))
+      if (!nodeSelected.length) return false
+      const nodeCells = new Set(nodeSelected.map((k) => String(k).split(':')[0]))
+      if (!badOnPat.every((k) => nodeCells.has(String(k).split(':')[0]))) return false
+    }
+  }
   return true
 }
 
@@ -519,7 +588,8 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
   const out = []
   const pairs = []
   for (let i = 0; i < valid.length; i += 1) for (let j = i + 1; j < valid.length; j += 1) {
-    if (aicDigitOf(valid[i]) !== aicDigitOf(valid[j])) pairs.push([valid[i], valid[j]])
+    // 端点须为不同的两格（同格不同数字是双值格内部互斥，不是 AIC 两端；否则 R24 选 r2c5:2+r2c5:4 会被 AIC 抢答）
+    if (aicDigitOf(valid[i]) !== aicDigitOf(valid[j]) && aicCellOf(valid[i]) !== aicCellOf(valid[j])) pairs.push([valid[i], valid[j]])
   }
   const seen = new Set()
   for (const [A, B] of pairs) {
@@ -532,10 +602,18 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
     const chainTxt = found.chain.map((k) => k.replace(':', ' ')).join(' - ')
     const cells = uniq(found.chain.map((k) => aicCellOf(k)))
     out.push({
-      techniqueId: 'aic', kind: 'aic', digit: null, patternCells: cells,
+      techniqueId: 'aic', kind: 'aic', digit: null, patternCells: cells, endpoints: [A, B],
       eliminations: found.eliminations, placements: [],
       explanation: '异数链（AIC）：' + A + ' 与 ' + B + ' 之间强弱链交替（' + chainTxt + '）；首尾至少一真 → 删同时看见两端的 ' + elimTxt,
     })
+  }
+  // 续二十八（用户 12:02/12:05）：选区冗余但别把无关链搞进来——如果用户把「待删候选」也选进来了，
+  // 不要把该待删候选再当端点去搜出别的 AIC（例如 r3c2:5 + r3c6:2 + r3c6:5：r3c6:5 是 r3c2:5/r3c6:2
+  // 这条 AIC 的删数，不再拿它当端点）；若过滤后为空则保持原结果。
+  if (out.length > 1) {
+    const elimAll = new Set(out.flatMap((m) => m.eliminations.map((e) => e.cell + ':' + e.digit)))
+    const kept = out.filter((m) => !(m.endpoints || []).some((k) => elimAll.has(k)))
+    if (kept.length) return kept
   }
   return out
 }
@@ -711,19 +789,84 @@ export function runLogicTool(state, toolId, options = {}) {
     const family = tool.family ? tool.id : (tool.group || '')
     const explicitCells = explicitSelection
     const annCells = uniq(annotationCells.concat(annotationCandidates.map((k) => String(k).split(':')[0])))
+    // 续二十八：技术级「相关覆盖」——该技巧所有命中实例的 (模式格 ∪ 待删格) 里有多少落在显式选区；
+    // 用来在「选 pattern+待删格/待删候选」时让原技巧胜过恰好也成立的其它技巧（如三数对 vs 四数组），
+    // 也用于链类让 X链/起重机 胜过并列的强链环（不把无关链带进来）。
+    const techRel = new Map()
+    const techAggElim = new Map()
+    for (const m of techniqueMatches) {
+      const cells = new Set()
+      const aggElimKeys = new Set()
+      for (const inst of (Array.isArray(m.matches) ? m.matches : [])) {
+        for (const c of (inst.patternCells || [])) cells.add(String(c))
+        for (const e of (inst.eliminations || [])) { cells.add(String(e.cell)); aggElimKeys.add(String(e.cell) + ':' + String(e.digit)) }
+      }
+      techRel.set(m.techniqueId, explicitCells.filter((c) => cells.has(c)).length)
+      techAggElim.set(m.techniqueId, selectedCandidates.filter((k) => aggElimKeys.has(String(k))).length)
+    }
     const allInsts = []
     for (const m of techniqueMatches) {
       const insts = Array.isArray(m.matches) ? m.matches : []
+      // 续二十八：同一技巧的待删候选并集——选了该技巧的待删候选时，某个实例的链格/模式格上出现
+      // 另一个实例的待删候选也照认（例如 XY链 多个实例 + 用户把 7 个待删候选都选进来）。
+      const aggKeys = new Set()
+      const aggCells = new Set()
       for (const inst of insts) {
-        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates)) continue
+        for (const c of (inst.patternCells || [])) aggCells.add(String(c))
+        for (const e of (inst.eliminations || [])) { aggKeys.add(String(e.cell) + ':' + String(e.digit)); aggCells.add(String(e.cell)) }
+      }
+      for (const inst of insts) {
+        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection)) continue
         const pat = Array.isArray(inst.patternCells) ? inst.patternCells : []
         const active = Boolean((inst.eliminations && inst.eliminations.length) || (inst.placements && inst.placements.length))
         const covExp = explicitCells.filter((c) => pat.includes(c)).length
         const covAnn = annCells.filter((c) => pat.includes(c)).length
-        allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn })
+        // 续二十八 冗余性 + 相关性排序：
+        //  - 用户选了候选：环/链类先看显式格覆盖，再看「选中候选里有多少是该实例的待删候选」（selElim）
+        //    → 选 X链 节点+待删候选时，X链 胜过恰好并列覆盖的强链环；★「无关链」不因并列被带进来。
+        //  - 只选格：数对/鱼/剩余类看「选区格落在 模式∪待删格 的数量」（relExp）→ 多选待删格时原技巧仍胜出；
+        //    链类看显式覆盖 + 待删格（elimExp）+ 更短模式（patSize）→ X链/起重机胜过并列的环。
+        const elimCells = new Set((inst.eliminations || []).map((e) => String(e.cell)))
+        const elimKeys = new Set((inst.eliminations || []).map((e) => e.cell + ':' + e.digit))
+        const elimExp = explicitCells.filter((c) => elimCells.has(c) && !pat.includes(c)).length
+        const relExp = explicitCells.filter((c) => pat.includes(c) || elimCells.has(c)).length
+        const selElim = selectedCandidates.filter((k) => elimKeys.has(String(k))).length
+        const patSize = pat.length
+        const patMiss = pat.filter((c) => !explicitCells.includes(c)).length
+        // 冗余相关性排序（续二十八）：技术相关覆盖 → 选中的待删候选数（用户把要删的候选也选进来）
+        // → 选中的待删格数（用户把要删的格也选进来）→ 模式格被选区覆盖程度（patMiss 越小越优先，
+        // 如 带鳍X翼 的 5 格全在选区 vs 带鳍三剑鱼 多出未选格）→ 显式格覆盖 → 更短模式。
+        const baseRel = (techRel.get(m.techniqueId) || 0) * 1000000 + (techAggElim.get(m.techniqueId) || 0) * 5000 + selElim * 200
+        // 鱼：模式格覆盖（covExp）与「未选的模式格」（patMiss）优先于待删格数——矩阵只选鱼 pattern 时，
+        // 带鳍三剑鱼的 pattern 多出若干未选格而带鳍 X翼 的 4 个待删格恰好都在选区内；不能因此让 X翼 抢走。
+        // 其它家族（数对/链/翼/唯一解/剩余）：待删格/待删候选被选中（elimExp/selElim）优先，保证
+        // 「把要删的格/候选也选进来」时原技巧仍胜出；链类再看显式格覆盖与模式未选格。
+        const rank = family === 'fish'
+          ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5
+          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5
+        allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn, rank, relExp, selElim, elimExp, patSize })
+      }
+    }
+    // 续二十八 12:17（用户：r3c2/r9c2/r9c9/r1c9 的「摩天楼」被判成 X链，简单技巧被复杂的替代）：
+    // 当更简单的链型（摩天楼/双线风筝/起重机）的 pattern 全在显式选区里、且选区格都能被它的
+    // pattern∪待删格解释（候选也都在它的 pattern 格/待删里）时，优先报简单技巧，不再用 X链 顶替/加删数；
+    // 选 X链 整条链（多出几个链格）时简单技巧解释不了整个选区 → 仍报 X链。
+    const SIMPLE_CHAIN_IDS = new Set(['skyscraper', 'two-string-kite', 'crane'])
+    let simpleExplains = new Set()
+    if (family === 'chains') {
+      for (const x of allInsts) {
+        if (!SIMPLE_CHAIN_IDS.has(x.techId) || !x.active) continue
+        const pat = Array.isArray(x.inst.patternCells) ? x.inst.patternCells : []
+        const eCells = new Set((x.inst.eliminations || []).map((e) => String(e.cell)))
+        const eKeys = new Set((x.inst.eliminations || []).map((e) => e.cell + ':' + e.digit))
+        if (!pat.length || !pat.every((c) => explicitCells.includes(c))) continue
+        if (!explicitCells.every((c) => pat.includes(c) || eCells.has(c))) continue
+        if (selectedCandidates.length && !selectedCandidates.every((k) => pat.includes(String(k).split(':')[0]) || eKeys.has(String(k)))) continue
+        simpleExplains.add(x.techId)
       }
     }
     let pool = allInsts
+    if (simpleExplains.size && !simpleExplains.has('x-chain')) pool = pool.filter((x) => x.techId !== 'x-chain')
     const activePool = pool.filter((x) => x.active)
     if (activePool.length) pool = activePool
     // Scoring: explicit selection first; if the explicit selection touches none of the active
@@ -733,8 +876,8 @@ export function runLogicTool(state, toolId, options = {}) {
     let scored = pool
     const explicitActive = activePool.filter((x) => x.covExp > 0)
     if (activePool.length) {
-      if (explicitActive.length) scored = activePool.map((x) => ({ x, score: x.covExp }))
-      else scored = activePool.map((x) => ({ x, score: x.covAnn }))
+      if (explicitActive.length) scored = activePool.map((x) => ({ x, score: x.rank }))
+      else scored = activePool.filter((x) => x.covAnn > 0).map((x) => ({ x, score: x.covAnn }))
     } else {
       scored = pool.map((x) => ({ x, score: x.covExp })).filter((y) => y.score > 0)
     }
@@ -744,8 +887,10 @@ export function runLogicTool(state, toolId, options = {}) {
       for (const y of scored) if (!techBest.has(y.x.techId) || y.score > techBest.get(y.x.techId)) techBest.set(y.x.techId, y.score)
       const maxTech = Math.max(...techBest.values())
       const keptTechs = new Set([...techBest.entries()].filter(([, c]) => c === maxTech).map(([t]) => t))
-      const minInst = Math.max(1, Math.ceil(maxTech / 2))
-      kept = scored.filter((y) => keptTechs.has(y.x.techId) && y.score >= minInst).map((y) => y.x)
+      // 续二十八：选中的技巧保留其全部通过严格校验的实例（不再按 half 阈值砍掉小实例 → 不丢其它实例的删数）；
+      // 显式有效命中时，不带入完全不沾显式选区的同技巧实例（避免注释-only 实例的额外删数）。
+      const isExplicitScored = explicitActive.length > 0
+      kept = scored.filter((y) => keptTechs.has(y.x.techId) && (!isExplicitScored || y.x.covExp > 0 || y.x.selElim > 0)).map((y) => y.x)
     }
     if (!kept.length) {
       // strict selection mode: no whole-board "elsewhere" hints (R20 contract) — nothing fits → miss.
