@@ -1,0 +1,11 @@
+
+> sudoku-board-web@1.0.0 build
+> node scripts/gen-puzzles.mjs && node scripts/gen-puzzles-extra.mjs && node build.mjs
+
+gen-puzzles: wrote web/src/puzzles.js · Nx25(宗师) Nx26(宗师) Nx27(宗师) Nx28(地狱) Nx29(地狱) Nx30(地狱) Nx33(地狱) Nx34(地狱) Nx31(炼狱) Nx32(炼狱) Nx36(奇趣) Nx37(奇趣) Nx38(奇趣) Nx39(奇趣) Nx40(奇趣) Nx41(奇趣) Nx42(奇趣) Nx43(奇趣) Nx44(奇趣) Nx45(奇趣) Nx46(硬核) Nx47(硬核) Nx48(硬核) Nx49(硬核) Nx50(硬核) Nx51(硬核) Nx52(硬核) Nx53(硬核) Nx54(硬核) Nx55(硬核)
+gen-puzzles-extra: wrote web/src/puzzles-extra.js · Nx56(硬核) Nx57(硬核) Nx58(硬核) Nx59(硬核) Nx60(硬核) Nx61(硬核) Nx62(硬核) Nx63(硬核) Nx64(硬核) Nx65(硬核)
+
+  dist/app.js  780.6kb
+
+⚡ Done in 65ms
+web build: /private/tmp/sudoku-r31/web/dist | version 3be64a1e0c23 | app.js 781 KB | styles.css 120 KB | index.html 8636 B | v2/app.js 781 KB | 404.html 2604 B

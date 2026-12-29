@@ -11,6 +11,7 @@ import '../../dsh/plugins/sudoku-board/client.js'
 import { parsePuzzleText, parsePuzzleTextAsync } from './import.js'
 import { BUILTIN_PUZZLES } from './puzzles.js'
 import { EXTRA_PUZZLES } from './puzzles-extra.js'
+import { SE_RATINGS_NOTE, seRatingFor } from './se-ratings.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
 import { UPDATE_NOTES } from './update-notes.js'
@@ -1768,6 +1769,9 @@ function App() {
               const candidates = attempted ? prog.candidates : 0
               const timed = Number(timerMap[p.id]) || 0
               const pct = attempted ? Math.max(0, Math.min(100, Math.round((filled / 81) * 100))) : 0
+              // 续三十一：SE 风格参考分（1.0–11.9，自算非官方）；只内置 40 题有；标题/aria 说明来源。
+              const se = seRatingFor(p.id)
+              const seTxt = se ? 'SE ' + se.score.toFixed(1) : ''
               return h('button', {
                 key: p.id,
                 type: 'button',
@@ -1780,13 +1784,14 @@ function App() {
                 'data-progress-candidates': attempted ? String(candidates) : undefined,
                 'data-timer-ms': timed ? String(Math.round(timed)) : undefined,
                 'aria-current': selected ? 'true' : undefined,
-                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
+                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (se ? ' · SE 参考 ' + se.score.toFixed(1) : '') + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
                 ref: selected ? pickerSelectedRef : undefined,
                 onClick: () => choosePuzzle(p),
               },
                 h('span', { className: 'level-card-top' },
                   h('span', { className: 'level-card-id' }, p.id),
                   h('span', { className: 'level-card-top-right' },
+                    se ? h('span', { className: 'level-card-se', 'data-web-picker-rating': p.id, 'data-se-score': se.score.toFixed(1), title: 'SE 参考 ' + se.score.toFixed(1) + '（SE 风格参考分，自算非官方 Sudoku Explainer；最难技巧=' + String(se.maxTechnique || '') + '，步数 ' + String(se.steps || 0) + '）' }, seTxt) : null,
                     attempted ? h('span', { className: 'level-card-flag' }, '做过') : null,
                     selected ? h('span', { className: 'level-card-check', 'aria-hidden': 'true' }, '✓') : null,
                   ),
@@ -1806,7 +1811,7 @@ function App() {
           ),
         ),
         h('div', { className: 'picker-foot' },
-          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度）'),
+          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度） · 卡片右上「SE x.x」= SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）'),
         ),
       ),
     ) : null,

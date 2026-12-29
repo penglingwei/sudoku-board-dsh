@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-29 下午（续三十）</span>
-      <span class="chip g">38 条工具闭环 · 705 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-29 下午（续三十一）</span>
+      <span class="chip g">38 条工具闭环 · 706 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r31">续三十一 · 内置题显示 SE 风格参考分（1.0–11.9，自算非官方）</a>
       <a href="#r30">续三十 · WXYZ-Wings（4Y翼）加入「翼」+ ALS 按选区自动推断 A/B/C（不再手动分组）</a>
       <a href="#r29">续二十九 · 选关打开自动停在当前题卡片（居中、下一题可见）</a>
       <a href="#r28">续二十八 · 计时按钮外置居中 / 摩天楼优先 / 翼不越界 / 冗余选区 / 逻辑≠求解器 + 独立求解器</a>
@@ -115,11 +116,27 @@
     </nav>
   </section>
 
+  <h2 id="r31"><span class="bar"></span>2026-12-29 下午 · 续三十一</h2>
+  <p class="note">这一批对应 14:21 你的选择：加 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）；此前 14:06 问了「难度评分有公认系统吗 / 顶流网站与油管主用什么评分」。</p>
+
+  <article class="item latest" id="c31">
+    <div class="head"><span class="tag cur">本次更新</span><h3>内置 40 题显示 SE 风格参考分（1.0–11.9，按最难技巧 + 0.1×多用次数，自算非官方）</h3><span class="when">2026-12-29 14:21 选择 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这个可以 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）是解题圈最常引用的数值参照，但非官方标准」。</span></div>
+    <ul class="did">
+      <li><b>SE 参考分怎么算</b>：用我们已实现的技巧检测器做「由简到难」逻辑求解——每一步从最轻的技巧开始试，命中就应用（填数+删候选）并重来；难度分 = <b>用过的最难技巧权重 + 0.1 ×（该最难技巧多用次数 − 1）</b>，夹在 1.0–11.9、保留 1 位小数。权重表（社区 SE 档位近似、非官方逐字）：单数 1.0–1.5、区块 2.0、数组 3.0–4.2、X翼 4.0、XY/XYZ/W/WXYZ 4.2–4.6、带鳍鱼 5.0–5.6、染色 5.0、UR 4.6–5.0、BUG+1 5.6、X链 6.0、XY链/环 6.5–6.8、强制链 8.5、回溯 9.6–11.9。逻辑阶梯解不动时才用强制试数/回溯兜底——<b>内置 40 题当前全部由逻辑阶梯解出（0 题用到强制/回溯）</b>。</li>
+      <li><b>算出来的分</b>：内置 40 题（Nx25–Nx65）范围 <b>4.5–6.7</b>：Nx36=4.6（wxyz-wing）、Nx57=6.0（x-chain）、Nx25=6.5（xy-chain）、Nx41=4.8（UR）、Nx42=5.6（BUG+1）、Nx65=6.5。注意 SE 分与站点关卡标签不严格单调（标签是站点难度；SE 看最难技巧）：宗师 4.5–6.5、地狱 4.7–6.5、炼狱 4.6–6.5、奇趣 4.6–6.5、硬核 4.6–6.7。</li>
+      <li><b>显示在哪</b>：选关卡片右上角「SE x.x」（40 张卡都有；悬浮/读屏说明带「SE 参考 x.x（自算非官方；最难技巧、步数）」）；底部说明写明「SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）」。<b>Before 线上续三十：</b>卡片只有关卡/给定/做过/时间，无 SE 分；<b>After：</b>40 卡都有 SE 分（Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5、Nx41=SE 4.8、Nx42=SE 5.6、Nx65=SE 6.5）。</li>
+      <li><b>不破坏已有交互</b>：卡片高度 108px 不变；续二十九的「打开选关停在当前卡居中」（Nx57 scrollTop 620/662、中心差 0）与续三十的翼/ALS 均不变；筛选/切题/做过/计时照旧；手机 390 不横向溢出（scrollW=390≤vw）。</li>
+      <li><b>测试 / 证据</b>：新增 <code>se-rating.test.mjs</code>（单空盘 1.0、权重阶梯单调、40 题范围/精度/确定性、抽查实时计算==生成表、WXYZ/UR/BUG+1 对应）；<code>picker</code> 闭环 14→<b>15</b> 项（SE 卡片/aria/说明）；全量 <b>38 loops / 706 checks，0 failed</b>；Before/After 证据 <code>artifacts/r31-se-rating/</code>（Before=线上续三十 <code>feaa43dcaa03</code> / After=本地续三十一 <code>5c70ef6c1a17-dirty</code>；<code>r31-before-after-1.png</code> 桌面+手机）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：__R31_LIVE__</span></div>
+  </article>
+
   <h2 id="r30"><span class="bar"></span>2026-12-29 下午 · 续三十</h2>
   <p class="note">这一批对应 13:33–13:47 的反馈：Nx57 的 WXYZ-Wing（r3c9:5）、ALS 工具按选区自动推断 A/B/C、以及补 WXYZ-Wings。</p>
 
-  <article class="item latest" id="c30">
-    <div class="head"><span class="tag cur">本次更新</span><h3>WXYZ-Wings（4Y翼）加入「翼」（Nx57 3166aabc 删 r3c9:5）+ ALS 按选区自动推断 A/B/C（不再手动分组）</h3><span class="when">2026-12-29 13:33–13:47 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c30">
+    <div class="head"><span class="tag done">已上线</span><h3>WXYZ-Wings（4Y翼）加入「翼」（Nx57 3166aabc 删 r3c9:5）+ ALS 按选区自动推断 A/B/C（不再手动分组）</h3><span class="when">2026-12-29 13:33–13:47 反馈 · 线上 feaa43dcaa03（14:37 CST 起）</span></div>
     <div class="say"><b>你说：</b><span class="q">「这个 r2c4, r2c7, r3c5, r3c6 应该形成了 XYZ-wings 吧，但是没有识别出来」「ALS 工具能重构一下，改得稍微智能一点吗？…就按照用户选的候选数或者候选格子来推断 A B C 分别是什么，不要再手动改了」「好的，补充 WXYZ-Wings，另外这个 WXYZ-Wings 不是有 r3c9n5 这个候选数可以删吗？」</span></div>
     <ul class="did">
       <li><b>先更正 13:33 的判断：那 4 格不是 XYZ-Wing，是 WXYZ-Wing（4Y翼），而且确实能删 r3c9:5。</b> r2c4 {1,9}、r2c7 {1,5}、r3c5 {2,5,9}、r3c6 {2,5,9}：A={r2c4,r2c7} 数字 {1,5,9}、B={r3c5,r3c6} 数字 {2,5,9}；公共数字 {5,9}，受限公共数 X=9（A 的 9=r2c4 看见 B 的 r3c5/r3c6），Z=5；r3c9 {1,5,7} 同时看见 A 的 5=r2c7 与 B 的 5=r3c5/r3c6 → <b>删 r3c9:5</b>（不是 XYZ-Wing；XYZ-Wing 要 3 格、两翼各是双候选且含枢轴的公共数 Z；这里配不成）。我之前说「没有可删的 5」是漏看了 r3c9，已收回并致歉。</li>

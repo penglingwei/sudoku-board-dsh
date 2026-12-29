@@ -1,0 +1,78 @@
+// 续三十一（2026-12-29 14:21 用户选 SE 评分）：SE 风格参考分单元测试。
+// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、40 题生成表范围/精度/确定性、抽查实时计算==生成表、
+// 与关卡/技巧的已知对应（Nx36 用 WXYZ → 4.6，Nx57 x-chain 6.0，Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
+// seLabel/未知题/两种传参（{givens} 与裸 givens map）。
+import assert from 'node:assert/strict'
+import { seRate, seLevel, seLabel, SE_WEIGHTS, SE_LADDER } from '../src/se-rating.js'
+import { SE_RATINGS, SE_RATINGS_NOTE, seRatingFor } from '../src/se-ratings.js'
+import { BUILTIN_PUZZLES } from '../src/puzzles.js'
+import { EXTRA_PUZZLES } from '../src/puzzles-extra.js'
+
+const ALL = [...BUILTIN_PUZZLES, ...EXTRA_PUZZLES]
+
+/* ---- 权重阶梯：由简到难（不降序），且每个 id 都有权重 ---- */
+for (let i = 0; i < SE_LADDER.length; i += 1) {
+  const id = SE_LADDER[i]
+  assert.ok(typeof SE_WEIGHTS[id] === 'number' && SE_WEIGHTS[id] >= 1.0 && SE_WEIGHTS[id] <= 11.9, id + ' has a 1.0–11.9 weight')
+  if (i > 0) assert.ok(SE_WEIGHTS[id] >= SE_WEIGHTS[SE_LADDER[i - 1]], 'SE_LADDER sorted by weight: ' + SE_LADDER[i - 1] + ' (' + SE_WEIGHTS[SE_LADDER[i - 1]] + ') <= ' + id + ' (' + SE_WEIGHTS[id] + ')')
+}
+assert.ok(SE_WEIGHTS['wxyz-wing'] > SE_WEIGHTS['xyz-wing'] && SE_WEIGHTS['wxyz-wing'] < SE_WEIGHTS['x-chain'], 'WXYZ between XYZ and chains')
+assert.ok(SE_WEIGHTS.forcing > SE_WEIGHTS['xy-chain'] && SE_WEIGHTS.guess > SE_WEIGHTS.forcing, 'forcing/guess at the top')
+
+/* ---- 构造盘：只差一格（last-digit / naked-single）→ 1.0 ---- */
+{
+  const grid = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
+  const values = {}
+  let n = 0
+  for (let r = 1; r <= 9; r += 1) for (let c = 1; c <= 9; c += 1) { const ch = grid[n]; n += 1; if (!(r === 9 && c === 9)) values['r' + r + 'c' + c] = Number(ch) }
+  const r = seRate({ values })
+  assert.equal(r.solved, true); assert.equal(r.score, 1.0, 'one missing cell → 1.0: ' + JSON.stringify(r))
+  assert.equal(r.maxTechnique, 'last-digit')
+  assert.equal(r.forcingUsed + r.guesses, 0, 'fully logical')
+  // 裸 givens map 也可（生成器传 {givens}；直接传 map 同样）
+  assert.deepEqual(seRate(values), r, 'both {values}/{givens} and bare map accepted')
+  assert.deepEqual(seRate({ values }), r, 'deterministic')
+}
+
+/* ---- 生成表：40 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
+assert.equal(ALL.length, 40)
+assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 40 built-in puzzles')
+for (const p of ALL) {
+  const row = SE_RATINGS[p.id]
+  assert.ok(row && typeof row.score === 'number', p.id + ' has score')
+  assert.ok(row.score >= 1.0 && row.score <= 11.9, p.id + ' score in 1.0–11.9: ' + row.score)
+  assert.ok(Math.abs(row.score * 10 - Math.round(row.score * 10)) < 1e-9, p.id + ' one decimal: ' + row.score)
+  assert.ok(SE_WEIGHTS[row.maxTechnique] !== undefined, p.id + ' maxTechnique known: ' + row.maxTechnique)
+  assert.ok(row.steps > 0 && row.steps < 120, p.id + ' plausible step count: ' + row.steps)
+  assert.equal(row.forced, false, p.id + ' solved by our logical ladder (no forcing/guess): ' + JSON.stringify(row))
+}
+assert.match(SE_RATINGS_NOTE, /SE 参考分/)
+assert.match(SE_RATINGS_NOTE, /非官方/)
+
+/* ---- 抽查实时计算 == 生成表（含 WXYZ / x-chain / xy-chain / UR / BUG+1 对应） ---- */
+const spot = [
+  ['Nx36', 'wxyz-wing', 4.6],
+  ['Nx57', 'x-chain', 6.0],
+  ['Nx25', 'xy-chain', 6.5],
+  ['Nx41', 'unique-rectangle', 4.8],
+  ['Nx42', 'bug-plus-one', 5.6],
+  ['Nx65', 'xy-chain', 6.5],
+]
+for (const [id, maxTech, score] of spot) {
+  const p = ALL.find((x) => x.id === id)
+  const live = seRate({ givens: p.givens })
+  assert.equal(live.score, SE_RATINGS[id].score, id + ': live score matches generated table')
+  assert.equal(live.maxTechnique, maxTech, id + ': hardest technique')
+  assert.equal(SE_RATINGS[id].score, score, id + ': expected reference score ' + score)
+  assert.deepEqual(seRate(p.givens).score, live.score, id + ': bare givens map gives same score')
+}
+
+/* ---- 查询/文案 ---- */
+assert.equal(seRatingFor('Nx57').score, 6.0)
+assert.equal(seRatingFor('Nx57').maxTechnique, 'x-chain')
+assert.equal(seRatingFor('DIY-xxx'), null)
+assert.equal(seLabel(6), 'SE 参考 6.0')
+assert.equal(seLabel(4.6), 'SE 参考 4.6')
+assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
+
+console.log('web se-rating: 40 题 SE 风格参考分（4.5–6.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')

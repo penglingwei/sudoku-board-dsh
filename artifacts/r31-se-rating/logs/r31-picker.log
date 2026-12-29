@@ -1,0 +1,3 @@
+[PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 15 checks, 0 failed (14780ms)
+
+PASS: 1/1 loops, 15 checks, 0 failed → http://127.0.0.1:59206/
