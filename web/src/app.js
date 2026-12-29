@@ -16,6 +16,7 @@ import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
 import { UPDATE_NOTES } from './update-notes.js'
 import { nextStepHint, isBoardSolved } from './next-hint.js'
+import { buildFinishCard } from './finish-card.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
@@ -466,11 +467,14 @@ function App() {
   // 续二十八（12:26 用户）：独立的「数独求解器」入口（与「逻辑」工具分开；逻辑工具不是求解器）
   const [solverOpen, setSolverOpen] = React.useState(false)
   const [solverInfo, setSolverInfo] = React.useState(null)
+  // 续三十五（19:56 用户「完成卡片，正向激励」）：完成题目自动弹完成卡（用时/题目难度/我的技巧难度/分享按钮）。
+  const [finishCardOpen, setFinishCardOpen] = React.useState(false)
+  const [finishShareNote, setFinishShareNote] = React.useState('')
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
   // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
   // toast hides behind modals instead of covering them.
-  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen || solverOpen
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen || solverOpen || finishCardOpen
   const [progress, setProgress] = React.useState(loadProgress)
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
@@ -529,7 +533,7 @@ function App() {
     // 续三十四：子 BoardCard 的 layout effect 可能先于本 effect 报告过完成态（此时基准还是初始值）；
     // 在基准初始化后按当前盘面重新同步一次，刷新已完成盘面时才能显示正确的已完成用时且停表。
     const edNow = liveStateRef.current && liveStateRef.current.editor
-    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)))
+    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)), false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   React.useEffect(() => {
@@ -547,8 +551,9 @@ function App() {
     timerLastSaveRef.current = Date.now()
     setTimerElapsed(timerBaseRef.current)
     // 续三十四：与 mount 同理——切到已完成盘面时按新基准重新同步完成态（切到未完成则计时继续走）。
+    // 续三十五：切题到已完成盘面不自动弹完成卡（autoOpen=false），可用计时条「完成卡」重开。
     const edNow = liveStateRef.current && liveStateRef.current.editor
-    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)))
+    syncTimerCompletion(Boolean(edNow && isBoardSolved(edNow.values)), false)
   }, [activeId])
   React.useEffect(() => {
     if (timerPaused || timerFinished) return undefined
@@ -702,7 +707,7 @@ function App() {
   // 续三十四：完成/取消完成 → 停表/恢复计时。与「暂停」严格区分：
   //  - 完成时：冻结当前用时并保存；若当时处于暂停态（极端情况）也退出暂停态（不灰盘）；不写 paused 偏好；
   //  - 撤销/改盘使 81 格不再完整：若未被用户暂停，则从冻结值继续累计（不重置）。
-  const syncTimerCompletion = (solved) => {
+  const syncTimerCompletion = (solved, autoOpen) => {
     const was = timerFinishedRef.current
     if (solved && !was) {
       const cur = timerSnapshot()
@@ -724,10 +729,14 @@ function App() {
       }
       timerFinishedRef.current = true
       setTimerFinished(true)
+      // 续三十五：只有在「本局刚做完」时自动弹完成卡（刷新/切题/导入已完成盘不自动弹，可用计时条上的「完成卡」重开）。
+      if (autoOpen !== false) { setFinishShareNote(''); setFinishCardOpen(true) }
       setStatus('已完成：计时已停止（用时 ' + fmtTimer(cur) + '）')
     } else if (!solved && was) {
       timerFinishedRef.current = false
       setTimerFinished(false)
+      setFinishCardOpen(false)
+      setFinishShareNote('')
       if (!timerPausedRef.current) {
         const now = Date.now()
         timerBaseRef.current = timerSnapshot()
@@ -807,7 +816,7 @@ function App() {
     if (id && id === timerPrevIdRef.current) {
       try {
         const ed = state && state.editor
-        syncTimerCompletion(Boolean(ed && isBoardSolved(ed.values)))
+        syncTimerCompletion(Boolean(ed && isBoardSolved(ed.values)), true)
       } catch { /* ignore */ }
     }
     if (!id) return
@@ -890,6 +899,7 @@ function App() {
       else if (importOpen) setImportOpen(false)
       else if (updateNotesOpen) setUpdateNotesOpen(false)
       else if (solverOpen) setSolverOpen(false)
+      else if (finishCardOpen) { setFinishCardOpen(false); setFinishShareNote('') }
       else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey, true)
@@ -905,13 +915,13 @@ function App() {
       clearTimeout(t)
       for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
     }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, solverOpen, anyModal])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, solverOpen, finishCardOpen, anyModal])
 
   // Move focus into the help / export dialogs when they open (picker & import focus their own
   // controls below); combined with inert on the page behind, Tab stays inside the dialog.
   React.useEffect(() => {
-    if (!helpOpen && !exportOpen && !stateExportOpen && !moreOpen && !solverOpen) return undefined
-    const sel = moreOpen ? '[data-web-more-menu]' : helpOpen ? '[data-web-help-modal] .modal' : solverOpen ? '[data-web-solver-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
+    if (!helpOpen && !exportOpen && !stateExportOpen && !moreOpen && !solverOpen && !finishCardOpen) return undefined
+    const sel = moreOpen ? '[data-web-more-menu]' : finishCardOpen ? '[data-web-finish-card] .modal-close' : helpOpen ? '[data-web-help-modal] .modal' : solverOpen ? '[data-web-solver-modal] .modal' : exportOpen ? '[data-web-export-modal] .modal' : '[data-web-state-modal] .modal'
     const t = setTimeout(() => {
       try {
         const el = document.querySelector(sel)
@@ -919,7 +929,7 @@ function App() {
       } catch { /* ignore */ }
     }, 40)
     return () => clearTimeout(t)
-  }, [helpOpen, exportOpen, stateExportOpen, moreOpen, solverOpen])
+  }, [helpOpen, exportOpen, stateExportOpen, moreOpen, solverOpen, finishCardOpen])
 
   // Move focus into the level-card dialog (selected card, or the dialog itself) when it opens.
   // 续二十九（2026-12-29 13:03 用户「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。
@@ -1410,6 +1420,53 @@ function App() {
   //   top slot; 2026-12-29 user: 计时按钮贴在右侧「工具卡片」外上面 — no longer inside the card's header row)
   // - mobile/tablet (<960px): under the brand mark in the app header (uses the empty corner
   //   below the logo next to the two-row controls — no extra row, no squeeze on the board).
+  // 续三十五：完成卡 model（用时/题目难度 SE/我的技巧难度/对比/分享文案）在打开时按当前时间轴现算；
+  // 纯函数 buildFinishCard 负责重放时间轴（撤销/重启/回看）、解析逻辑工具标签、分类手动填数、算 SE 对比。
+  const finishCard = React.useMemo(() => {
+    if (!finishCardOpen) return null
+    try {
+      const live = liveStateRef.current
+      const hist = live && live.history ? live.history : { entries: [], current: 0 }
+      const gRaw = (live && live.base && live.base.givens) || active.givens || null
+      let givens = null
+      if (gRaw) givens = typeof gRaw.entries === 'function' ? Object.fromEntries([...gRaw.entries()].map(([k, v]) => [k, Number(v && typeof v === 'object' ? v.digit : v)])) : gRaw
+      const isCustom = active.id === CUSTOM_ID
+      const puzzleLabel = isCustom ? (active.title || '自定义题目') : (shortTitle(active) + ' · ' + active.id)
+      const loc = (typeof window !== 'undefined' && window.location) ? window.location : null
+      const siteUrl = loc ? (loc.origin + String(loc.pathname || '/').replace(/v2\/?$/, '')) : 'https://penglingwei.github.io/sudoku-board-dsh/'
+      return buildFinishCard({
+        entries: hist.entries, current: hist.current,
+        puzzleId: active.id, puzzleLabel, puzzleLevel: active.level || '', givens,
+        timeMs: timerElapsed, timeText: fmtTimer(timerElapsed), siteUrl,
+      })
+    } catch (err) {
+      setStatus('完成卡生成失败：' + String(err && err.message ? err.message : err))
+      return null
+    }
+  }, [finishCardOpen, active.id, active.title, active.level, timerElapsed, nonce])
+  const openFinishCard = React.useCallback(() => {
+    if (!timerFinishedRef.current) return
+    setFinishShareNote('')
+    setFinishCardOpen(true)
+  }, [])
+  const closeFinishCard = () => { setFinishCardOpen(false); setFinishShareNote('') }
+  const shareFinishCard = async () => {
+    const text = finishCard ? finishCard.shareText : ''
+    if (!text) return
+    let shared = false
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: '数独完成卡', text })
+        shared = true
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return
+    }
+    if (shared) { setFinishShareNote('已分享完成卡 ✓'); setStatus('已分享完成卡'); return }
+    const ok = await copyText(text)
+    setFinishShareNote(ok ? '已复制分享文案 ✓' : '复制失败：请手动选中分享文案')
+    setStatus(ok ? '已复制分享文案，可粘贴分享' : '复制失败：请手动选中分享文案')
+  }
   // 续三十四（19:03 用户）：完成时「停止计时」只停表：状态写「已完成」、按钮禁用；不灰盘、不出「继续」。
   // 暂停按钮仍是用户主动暂停/继续（paused）；完成态的 timerFinished 与 paused 分开。
   const timerStateText = timerFinished ? '已完成' : (timerPaused ? '已暂停' : '计时中')
@@ -1425,6 +1482,8 @@ function App() {
     h('span', { className: 'timer-icon', 'aria-hidden': 'true' }, timerFinished ? '✓' : '⏱'),
     h('span', { className: 'timer-value', 'data-web-timer-display': '' }, fmtTimer(timerElapsed)),
     h('span', { className: 'timer-state', 'data-web-timer-state': '' }, timerStateText),
+    // 续三十五：完成态在计时条上留一个「完成卡」入口（关闭/刷新后可重开查看与分享；不自动弹）。
+    timerFinished ? h('button', { key: 'finish-open', type: 'button', className: 'timer-finish-open', 'data-web-finish-open': '', onClick: openFinishCard, title: '查看完成卡 / 分享战绩', 'aria-label': '查看完成卡' }, '完成卡') : null,
     // 续二十二 (22:40 user): 计时胶囊 + 圆形图标按钮一体 —— 暂停/继续只显示图标（⏸ / ▶），
     // 圆形按钮嵌在椭圆胶囊右端；隐藏的 .timer-toggle-label 保留「暂停/继续/已完成」文本给读屏与既有断言。
     h('button', {
@@ -1826,6 +1885,63 @@ function App() {
             ),
           )
         })(),
+      ),
+    ) : null,
+    // 续三十五（19:56 用户「完成卡片，正向激励」）：完成题目自动弹完成卡——用时/题目难度/我的技巧难度/对比/分享；
+    // 正向激励；关闭后可从计时条「完成卡」重开；刷新/切题不自动弹。
+    finishCardOpen && finishCard ? h('div', {
+      className: 'modal-backdrop finish-backdrop', 'data-web-finish-modal': '', 'data-web-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) closeFinishCard() },
+    },
+      h('div', { className: 'modal modal-finish', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'finish-title', 'data-web-finish-card': '', tabIndex: -1 },
+        h('div', { className: 'finish-head' },
+          h('div', { className: 'finish-head-text' },
+            h('p', { className: 'finish-eyebrow' }, '完成卡 · 正向激励'),
+            h('h2', { id: 'finish-title', 'data-web-finish-title': '' }, '完成！' + (finishCard.verdict.kind === 'harder' ? ' 硬核挑战成功' : finishCard.verdict.kind === 'simpler' ? ' 比标准解更简洁' : '')),
+            h('p', { className: 'finish-sub', 'data-web-finish-puzzle': '' }, finishCard.puzzleLabel),
+          ),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', 'data-web-finish-x': '', onClick: closeFinishCard }, '×'),
+        ),
+        h('div', { className: 'finish-stats' },
+          h('div', { className: 'finish-stat finish-stat-time' },
+            h('span', { className: 'finish-stat-label' }, '用时'),
+            h('strong', { className: 'finish-time-value', 'data-web-finish-time': '' }, finishCard.timeText),
+            h('span', { className: 'finish-stat-note' }, '完成即停表'),
+          ),
+          h('div', { className: 'finish-stat' },
+            h('span', { className: 'finish-stat-label' }, '题目难度'),
+            h('strong', { className: 'finish-stat-value', 'data-web-finish-puzzle-diff': '' }, finishCard.puzzleScoreText),
+            h('span', { className: 'finish-stat-note' }, finishCard.puzzleScore !== null ? ((finishCard.puzzleLevel && finishCard.puzzleLevel !== '自定义' ? finishCard.puzzleLevel + ' · ' : '') + 'SE 参考分（自算，非官方）') : '自定义题未评 SE 参考分'),
+          ),
+          h('div', { className: 'finish-stat' },
+            h('span', { className: 'finish-stat-label' }, '我的技巧难度'),
+            h('strong', { className: 'finish-stat-value', 'data-web-finish-user-diff': '' }, finishCard.userDiffText),
+            h('span', { className: 'finish-stat-note' }, finishCard.userScore !== null ? '按本局实际用到的技巧' : '未用逻辑工具/自动1 记录'),
+          ),
+        ),
+        h('div', { className: 'finish-verdict finish-verdict-' + finishCard.verdict.kind, 'data-web-finish-verdict': finishCard.verdict.kind },
+          h('strong', { className: 'finish-verdict-title', 'data-web-finish-verdict-title': '' }, finishCard.verdict.title),
+          h('p', { className: 'finish-verdict-text', 'data-web-finish-verdict-text': '' }, finishCard.verdict.text),
+        ),
+        finishCard.used.length ? h('div', { className: 'finish-used', 'data-web-finish-used': '' },
+          h('span', { className: 'finish-used-label' }, '本局用到的技巧'),
+          finishCard.used.map((t) => h('span', { key: t.id + '|' + t.name, className: 'finish-chip', 'data-web-finish-technique': t.id, 'data-web-finish-weight': t.weight.toFixed(1) }, t.name + ' ' + t.weight.toFixed(1) + (t.count > 1 ? ' ×' + t.count : ''))),
+        ) : null,
+        finishCard.puzzleScore !== null && finishCard.userScore !== null ? h('div', { className: 'finish-compare', 'data-web-finish-compare': '' },
+          (() => {
+            const diff = Math.round((finishCard.userScore - finishCard.puzzleScore) * 10) / 10
+            const base = '题目 SE ' + finishCard.puzzleScore.toFixed(1) + ' ↔ 你的技巧 ' + finishCard.userScore.toFixed(1)
+            if (diff > 0.05) return base + '（更高阶 +' + diff.toFixed(1) + '）'
+            if (diff < -0.05) return base + '（更简洁 −' + Math.abs(diff).toFixed(1) + '）'
+            return base + '（相当）'
+          })(),
+        ) : null,
+        h('p', { className: 'finish-explain', 'data-web-finish-explain': '' }, finishCard.explain.puzzle + ' ' + finishCard.explain.user + ' ' + finishCard.explain.weights),
+        h('div', { className: 'finish-actions' },
+          h('button', { type: 'button', className: 'btn btn-primary', 'data-web-finish-share': '', onClick: shareFinishCard }, '分享战绩'),
+          h('button', { type: 'button', className: 'btn', 'data-web-finish-close': '', onClick: closeFinishCard }, '关闭'),
+          finishShareNote ? h('span', { className: 'finish-share-note', 'data-web-finish-share-note': '' }, finishShareNote) : null,
+        ),
       ),
     ) : null,
     pickerOpen ? h('div', {

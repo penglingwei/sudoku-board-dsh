@@ -1,0 +1,41 @@
+{
+ "label": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-29T12:26:06.612Z",
+ "cardA": {
+  "cardOpen": false,
+  "title": "",
+  "time": "",
+  "puzzleDiff": "",
+  "userDiff": "",
+  "verdict": "",
+  "verdictText": "",
+  "verdictKind": "",
+  "chips": [],
+  "compare": "",
+  "shareBtn": false,
+  "finishOpenBtn": false,
+  "finished": "true",
+  "state": "已完成",
+  "values": 81,
+  "status": "已完成：计时已停止（用时 00:06）"
+ },
+ "cardB": {
+  "cardOpen": false,
+  "title": "",
+  "time": "",
+  "puzzleDiff": "",
+  "userDiff": "",
+  "verdict": "",
+  "verdictText": "",
+  "verdictKind": "",
+  "chips": [],
+  "compare": "",
+  "shareBtn": false,
+  "finishOpenBtn": false,
+  "finished": "true",
+  "state": "已完成",
+  "values": 81,
+  "status": "已完成：计时已停止（用时 00:16）"
+ }
+}
