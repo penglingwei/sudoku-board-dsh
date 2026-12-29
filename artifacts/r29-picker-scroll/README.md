@@ -48,9 +48,19 @@
 - 自定义题不在内置列表时按无当前卡处理（回顶部）。
 - 真机触摸未手测（headless 1280×900 + 390×844 + 单测）；更新说明随发布手工维护。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（13:38 CST）
 
-- 待补：PR 合并、deploy run、线上 version、live 复测（桌面/手机选关停在当前卡、筛选联动）与 Before 对照。
+- PR #57 合并：merge commit **`45512ce7ef7eb8668e6661080a1fbd38425ac8f2`** → deploy run [`52456481444`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52456481444) **success** → 线上 `version.json` `82a0914a4bc1` → **`64756d50dae4`**（13:38 CST 起）。
+- Live 复测（`probe-r29-live.mjs --base https://penglingwei.github.io/sudoku-board-dsh/ --out r29-live-after`；`r29-live-after/` + `live-compare.log`；**6/6 PASS**）：
+  - L1 桌面 1280×900 打开选关（当前 Nx57）：scrollTop>0、|中心差|≤30、当前卡可见、Nx58 可见（Before 线上续二十八：scrollTop=0/646、中心差 612、不可见）。
+  - L2 筛到「硬核」（含当前题）：仍停当前卡居中（Before 偏上中心差 31）。
+  - L3 筛到「宗师」（无当前题）：回列表顶部、无选中卡。
+  - L4 切回「全部」：重新停在当前卡居中、Nx58 可见（Before scrollTop=0、中心差 612）。
+  - L5 手机 390×844：停在当前卡居中、Nx58 可见、无横向溢出（Before 中心差 1417、不可见）。
+  - L6 与本地 After 逐项一致。
+- 线上 `changelog.html` 复核：`#c29`/续二十九/选关 均在；无未填占位符。
+- CI（deploy run `52456481444`）：`npm test` 通过；`check:tools` 在构建产物上全量 **37/37 loops，694 checks，0 failed**；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / plugin README / SKILL 11ay / changelog #r29 线上信息回填（docs-live 提交）；`r29-live-after/`、`live-compare.log`、`logs/r29-deploy.log` 入库。
 
 ## 7. 复现
 
