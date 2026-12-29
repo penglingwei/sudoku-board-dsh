@@ -48,8 +48,8 @@ PR：#52（合并后补充实际 commit / 部署 run 于本文件末尾「线上
 - 插件 `npm test`：PASS（`r24-plugin-test.log`）。
 - `v1tools`：**30 checks / 0 failed**（`r24-v1tools.log`）。
 - `testdev`：**36 checks / 0 failed**（`r24-testdev.log`）。
-- 全量 tool-loop：见 `artifacts/tool-loop/r24-full.json` / `r24-full.log`（34 loops / 627 checks 预期；实际结果以该日志与 CI deploy 的 `check:tools` 为准）。
-- `ui-check --classic`：见 `artifacts/tool-loop/r24-uicheck-classic.json`（与 R23 同 83/83 预期；实际以该文件为准）。
+- 全量 tool-loop（本地，`--url http://127.0.0.1:8802/`，构建 `c1a2c4f0da41-dirty` / 代码 `c1a2c4f`）：**34/34 loops，627 checks，0 failed**（`artifacts/tool-loop/r24-full.log`、`r24-full.json` 为从日志解析的摘要；R23 为 34 loops / 624 checks，本批 v1tools 27→30 共 +3）。CI deploy 的 `check:tools` 在构建产物上再跑同一套（见 §6）。
+- `ui-check --classic`：**83/83 checks，0 failed，selfTest ok**（`artifacts/tool-loop/r24-uicheck-classic.json`；与 R23 同 83/83）。
 
 ## 5. 限制 / 后续
 
