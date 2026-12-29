@@ -1,7 +1,7 @@
 // 续三十二（2026-12-29 15:16–15:36 用户反馈）· 更新说明面板内容。
 // 随每次发布手工维护；updatedAt 用于面板/确认条显示（本地时区 CST 文案）。纯数据模块，方便单测/审阅。
 export const UPDATE_NOTES = {
-  updatedAt: '2026-12-29 16:05 CST',
+  updatedAt: '2026-12-29 16:32 CST',
   title: '续三十二 · 2026-12-29 下午',
   intro: '这一批对应 15:16–15:36 的反馈：grouped 单数链 / 同数字端点 AIC、ALS 完全自动化、W-Wing 选区修复。',
   implemented: [

@@ -1,0 +1,7 @@
+PASS W-Wing：选 r1c5(已填)+r3c2+r5c3 → 命中 W-Wing 删 r1c3:5（非 WXYZ）
+PASS W-Wing：选区 3 格 r1c5/r3c2/r5c3；与 After 一致（删 r1c3:5，候选 102→101）
+PASS grouped 单数链 + 异数链：选 r4c2:9+r9c5:9 → 命中 X链/异数链；分组链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9（仅 1 个）
+PASS grouped 链只删 1 个（不扩展 5 链）：候选 106→105，r5c3:9 保留；与 After 一致
+PASS ALS 失败不跳构建器：只选 A 组 4 格点 ALS → 留工具页（无 als:group 选项）、反馈「ALS 判定失败…未识别到 ALS-XY-Wing」、选区保留 4 格、0 notation
+PASS ALS 成功路径不变：选 16 格点 ALS → 自动推断落标注（notation 53、legend 2、X=5 Y=9 Z=7,8）；选项为图层开关（als:hide/A/B/C…）
+R32 live compare: 6/6 PASS

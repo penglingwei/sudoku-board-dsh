@@ -59,6 +59,7 @@
 - `web/test/logic-tools.test.mjs`：新增续三十二块（12+ 断言）——W-Wing 含已填格 `r1c5` / 已填 `r1c1` 命中、无关空格 `r9c9` 仍 miss；分组链端点/选格/错数字/整盘 Nx34 不变；同数字 AIC `r4c2:9+r9c5:9`（X链+异数链，删 `r9c2:9`）与 `r9c3:3+r9c5:9`（仅异数链，删 `r9c3:9`）；Nx25 纯双值格同数字端点仍只报 XY链。`web npm test` 绿（含 logic-tools / logic-selection-matrix 79/79 / se-rating / solver 等）。
 - `dsh/plugins/sudoku-board/test/classic.test.mjs`：绿（内部构建器 helper 与直接渲染测试保留；运行时不可达）。
 - E2E（`web/scripts/tool-loop-check.mjs`）：`als` 7/7（自动推断/撤销/清除/刷新、无 `als:group` 选项）；`alswxyz` 14/14（C 不完整失败→补齐成功；F W-Wing 含已填格；G grouped 链）；`hlsw` 106/106、`hlclick` 57/57（ALS 不再是独立点击工具，从高亮矩阵移除）；`toolkeys` 13/13、`testdev` 37/37、`update` 21/21（续三十二更新说明 ≥6/≥4）；全量见 §6。
+- 本地全量（`r32-e2e-full.log`）：**38/38 loops / 690 checks / 0 failed**。说明：首轮全量（`r32-e2e-full-firstrun.log`）为 37/38 loops、690 checks、1 failed——唯一失败是 v1tools 断言把无选区时的 `tool:clear` 写死成启用态（实际为 `tool:clear:dis`，历史步骤数也非 0）；改断言后 v1tools 单跑 32/32，全量重跑 38/38 / 690 checks 全绿。
 - 未改计数：supported 38 / tools 24 / 家族 6 / matrix 79/79 / picker 15 / se-rating 40 题。
 
 ## 5. 限制 / 没做
@@ -70,8 +71,15 @@
 - 仍未做：M/S-Wing、VWXYZ、WXYZ 非单元 1+3（`r3c4:9`）；SE 权重是社区档位近似；真机触摸未手测。
 - 飞书导出文本被截断（20035 字符）导致 1bb81ed3 的 timeline/history 尾部不完整；当前盘面（values/candidates/givens/twoNets/candColors/selection）完整，分析按当前候选做。
 
-## 6. 线上验证
+## 6. 线上验证（16:32 CST）
 
-- PR：待回填；合并 `<merge sha>` → deploy run `<id>` success → 线上 `<short>`（CST 起）。
-- live 复测：`live-after/`（待回填）+ `live-compare.log`；确认线上四场景与本地 After 一致。
-- docs-live 回填：changelog `#c32` / 续三十二 线上行、READMEs、SKILL 11bb、update-notes `updatedAt`、artifact §6。
+- PR #60 合并：merge commit **`f411532e3e7ad089ff16665e75b776be71a233c6`** → deploy run [`52480735327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52480735327) **success** → 线上 `version.json` `3957127d97be` → **`f411532e3e7a`**（16:32 CST 起）。
+- Live 复测（`PROBE_BASE=https://penglingwei.github.io/sudoku-board-dsh/ PROBE_TAG=live node probe-r32.mjs`；`live-after/` + `live-compare.log`；**6/6 PASS**）：
+  - ① W-Wing：选 `r1c5`(已填 3)+`r3c2`+`r5c3` → 翼命中 W-Wing 删 `r1c3:5`（候选 102→101，非 WXYZ）；
+  - ② grouped 链 + 同数字端点 AIC：选 `r4c2:9`+`r9c5:9` → 数链命中 X链、异数链，分组链 `r4c2 = r4c6 - {r7c6,r8c6} = r9c5` 删 `r9c2:9`（仅 1 个；候选 106→105）；
+  - ③ ALS 只选 A 组 4 格 → 判定失败，留工具页、保留 4 格选区、无 `als:group` 构建器选项、0 notation；
+  - ④ ALS 16 格 → 自动推断落标注（notation 53、legend 2、X=5 Y=9 Z=7,8；选项为图层开关）；
+  - 与本地 After 逐项一致（Before 线上续三十一 `3957127d97be`：W 未命中、数链未命中、ALS 跳构建器；截图对照见 `r32-before-after-1.png`）。
+- 线上 `changelog.html` 复核：`#c32`/续三十二/grouped/AIC/ALS 均在；`待回填`/`__R32` 占位符 0。
+- CI（deploy run `52480735327`）：web/plugin `npm test` 通过；`check:tools` 全量 **38 loops / 690 checks**，0 failed；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11bb / changelog #r32 线上信息回填（docs-live 提交）；`live-after/`、`live-compare.log` 入库。

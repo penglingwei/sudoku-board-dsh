@@ -131,7 +131,7 @@
       <li><b>“既要猜出想法，又不能太自作聪明”（15:36）</b>：上述修复都带反向边界测试——W-Wing 无关空格 r9c9 仍 miss；错数字 r4c2:7+r9c5:8 仍 miss；整盘 Nx34 single-chain 结果不变；XY链 不重复报异数链；ALS 不完整/不匹配如实失败不硬猜；grouped 只报 3 链不扩展；同数字 AIC 要求链里确实有异数字节点。</li>
       <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增续三十二块（W-Wing 已填格/无关空格；grouped 端点/选格/错数字/整盘不变；同数字 AIC 两条链；XY链 不重复）；E2E 改/增 <code>als</code> 7/7、<code>alswxyz</code> 14/14（C 失败→补齐成功；F W-Wing；G grouped 链）、<code>hlsw</code> 106/106、<code>hlclick</code> 57/57（ALS 不再是独立点击工具，从高亮矩阵移除）、<code>toolkeys</code> 13/13、<code>testdev</code> 37/37、<code>update</code> 21/21；全量 <b>38 loops / 690 checks，0 failed</b>；Before/After 证据 <code>artifacts/r32-grouped-aic-als/</code>（Before=线上续三十一 <code>3957127d97be</code> / After=本地续三十二 <code>3957127d97be-dirty</code>；<code>r32-before-after-1.png</code> 四场景 1280×900 + <code>r32-probe-before/after.json</code>）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web npm test（logic-tools / matrix 79/79 / se-rating）· 全量 38 loops / 690 checks / 0 failed</b></span><span>Proof：<code>artifacts/r32-grouped-aic-als/r32-before-after-1.png</code></span><span>线上：`待回填`（合并/部署后回填）</span></div>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools / matrix 79/79 / se-rating）· 全量 38 loops / 690 checks / 0 failed</b></span><span>Proof：<code>artifacts/r32-grouped-aic-als/r32-before-after-1.png</code></span><span>线上：`f411532e3e7a`（16:32 CST 起；PR 合并 `f411532e3e7ad089ff16665e75b776be71a233c6` → deploy [`52480735327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52480735327) success；live 复测 6/6 PASS）</span></div>
   </article>
 
   <h2 id="r31"><span class="bar"></span>2026-12-29 下午 · 续三十一</h2>
