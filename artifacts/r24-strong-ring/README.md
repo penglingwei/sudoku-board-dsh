@@ -59,6 +59,13 @@ PR：#52（合并后补充实际 commit / 部署 run 于本文件末尾「线上
 4. 极简标签最多显示前 2 个策略名（其余 `+N`），完整名单在详细卡/`title`；`need-selection` 仍先提示选格/候选。
 5. 真机手机 / 主屏 PWA 未人工手测（headless Chrome 390×844 实测；布局与滚动行为已由 v1tools 断言）。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证
 
-- 待部署后补：PR #52 合并 commit、deploy run、线上 version、live A/B/M 复测与 R23 live 信息。
+- PR #52 合并 commit：`c0e5dc48047ba9a3768f087f736d4b9e1a1ede9f`；deploy run [`52428971588`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52428971588) **success（8m31s）**；workflow `check:tools` 在构建产物上跑全量 **34/34 loops / 627 checks / 0 failed**；线上 `version.json` = **`c0e5dc48047b`**（2026-12-29 10:04 CST 起）。
+- Live Before/After 复测（`probe-r24.mjs`，同脚本；Before=线上续二十三 `22cbe43f4400`，live=上线后 `c0e5dc48047b`；`live-after/` + `compare-r24-live.log`）：**8/8 PASS（A1–A2、B1–B2、M1–M4）**。
+  - A（6ad76ad7）：数链命中强链环，删 r5c5:2；r5c5 候选 `2 4 6` → `4 6`（与本地 After 一致）。
+  - B（5110ff80）：数链命中强链环，删 31 个含 r2c5:5、r2c5:2；r2c5 `2 4 5` → 只剩 `4`、r4c1 `6 8` → `6`、r5c5 → `6`（与本地 After 一致）。
+  - M（390×844）：清空所选 111px + 同行标签「命中：X链、摩天楼」（227px）；标签首屏内（y 584–626）、详细卡 y 848–1002 在首屏下沿外；点标签 scrollY 0→503、详细卡 y 345–499 完整进首屏；与本地 After 几何一致（±2px）。
+- 线上 `changelog.html` 已复核：id="r24"×1 / id="c24"×1 / 续二十四×5 / id="r23" 在 / 22cbe43f4400×3 / live probe 12/12 + live timerpause 24/24×1（`live-changelog-r24.html`）。
+- R23 live 信息：PR #51 合并 `22cbe43f44006e6d89d26063e844c30d9a2acb72` → deploy run `52422446432` success（8m16s；CI 34 loops / 624 checks）→ 线上 `22cbe43f4400`（09:16 CST 起）→ live probe 12/12 + live timerpause 24/24；回填文档在 main docs commit `0e99a1d2fcd3`（本 PR 内）与 PR #51 comment。
+- 本轮 live 读数补记于 main docs commit（main 上续二十四 live 回填 commit（PR #52 之后；见 PR #52 comment 与 git log））；本目录 `live-after/` 已入 main。

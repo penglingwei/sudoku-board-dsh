@@ -1,0 +1,175 @@
+{
+ "tag": "live",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-29T02:04:33.095Z",
+ "cases": {
+  "A": {
+   "note": "6ad76ad7：选 r5c5:2 + r5c5:6 → 数链",
+   "picks": [
+    {
+     "pick": "r5c5:2",
+     "ok": true
+    },
+    {
+     "pick": "r5c5:6",
+     "ok": true
+    }
+   ],
+   "selection": "已选 2 个候选 · r5c5:2 r5c5:6",
+   "sel": "未选候选（先选候选数或格，再点逻辑）",
+   "fb": "命中：强链环，删 r5c5:2；已记入时间轴，可撤销",
+   "res": "命中强链环数链已记入时间轴 · 可撤销命中（所选候选/格）：强链环，删 r5c5:2（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r1c2、r1c4、r2c3、r2c5、r3c3、r3c5、r4c1、r4c4、r4c9、r5c3、r5c5、r7c1、r7c7、r8c3、r8c5、r9c2、r9c7；A=r1c2:4、r8c3:4、r7c1:8、r4c9:8、r4c4:4、r5c5:6、r3c3:6、r1c4:6、r4c1:6、r9c2:6、r7c7:6、r5c3:8、r8c5:8、r2c3:2 / B=r2c3:4、r8c3:8、r4c1:8、r4c9:4、r4c4:6、r3c5:6、r3c3:2、r5c3:6、r7c1:6、r9c7:6、r2c5:2、r1c2:6；同时看见 A、B 两色（同格互斥或同数字同单元）的候选可排除：r5c5:2。；强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c5、r3c6、r5c5、r5c6、r7c5、r7c6；A=r3c5:9、r7c6:9、r5c6:4、r3c6:2、r5c5:2 / B=r7c5:9、r7c6:4、r5c6:2、r3c6:9；环上没有同时看见 A、B 两色（同格互斥或同数字同单元）的候选 → 成环但无可排除（不是矛盾）。",
+   "hist": "开始 || 逻辑工具：数链（强链环） → 删 r5c5:2",
+   "candsR5c5": "46",
+   "candsR2c5": "245",
+   "candsR9c9": "13458",
+   "candsR4c1": "68",
+   "valsR2c5": "",
+   "valsR5c5": "",
+   "shot": "/tmp/sudoku-work2/r24-evidence/live-after/A-live.png"
+  },
+  "B": {
+   "note": "5110ff80：选 r2c5:2 + r2c5:4 → 数链",
+   "picks": [
+    {
+     "pick": "r2c5:2",
+     "ok": true
+    },
+    {
+     "pick": "r2c5:4",
+     "ok": true
+    }
+   ],
+   "selection": "已选 2 个候选 · r2c5:2 r2c5:4",
+   "sel": "未选候选（先选候选数或格，再点逻辑）",
+   "fb": "命中：强链环，删 r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6、r1c4:1、r1c4:4、r1c4:5、r1c7:4、r1c8:4、r2c5:5、r3c4:4、r3c8:4、r8c4:1、r8c5:1、r8c5:5、r9c8:4；已记入时间轴，可撤销",
+   "res": "命中强链环数链已记入时间轴 · 可撤销命中（所选候选/格）：强链环，删 r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6、r1c4:1、r1c4:4、r1c4:5、r1c7:4、r1c8:4、r2c5:5、r3c4:4、r3c8:4、r8c4:1、r8c5:1、r8c5:5、r9c8:4（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）里 B 色同色互见（r9c9:8~r7c7:8、r9c9:8~r9c5:8）→ 该色全部不成立、另一色全部成立；排除该色候选 + 所有看见真色候选的候选：r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6、r1c4:1、r1c4:4、r1c4:5、r1c7:4、r1c8:4、r2c5:5、r3c4:4、r3c8:4、r8c4:1、r8c5:1、r8c5:5、r9c8:4。",
+   "hist": "开始 || 逻辑工具：数链（强链环） → 删 r2c3:4、r8c3:8、r4c1:8、r5c8:8、r5c5:4、r4c4:6、r3c5:6、r5c3:6、r3c3:2、r2c5:2、r9c9:8、r4c9:4、r7c7:8、r9c7:6、r9c2:1、r7c1:6、r9c5:8、r8c2:4、r1c2:6、r1c4:1、r1c4:4、r1c4:5、r1c7:4、r1c8:4、r2c5:5、r3c4:4、r3c8:4、r8c4:1、r8c5:1、r8c5:5、r9c8:4",
+   "candsR5c5": "6",
+   "candsR2c5": "4",
+   "candsR9c9": "345",
+   "candsR4c1": "6",
+   "valsR2c5": "",
+   "valsR5c5": "",
+   "shot": "/tmp/sudoku-work2/r24-evidence/live-after/B-live.png"
+  },
+  "M": {
+   "note": "390×844：Nx25 全标 → 选 r3c1:9 + r6c3:9 → 数链（X链、摩天楼）",
+   "clicks": {
+    "candidateTab": true,
+    "fillAll": true,
+    "toolsTab": true,
+    "c1": true,
+    "c2": true,
+    "chains": true
+   },
+   "before": {
+    "vw": 390,
+    "vh": 844,
+    "scrollY": 0,
+    "scrollW": 390,
+    "mini": {
+     "text": "命中：X链、摩天楼",
+     "status": "hit",
+     "names": "X链 摩天楼",
+     "rect": {
+      "t": 584,
+      "b": 626,
+      "l": 140,
+      "r": 367,
+      "w": 227,
+      "h": 42
+     },
+     "role": "button"
+    },
+    "clear": {
+     "text": "清空所选",
+     "rect": {
+      "t": 584,
+      "b": 626,
+      "l": 23,
+      "r": 134,
+      "w": 111,
+      "h": 42
+     },
+     "disabled": true
+    },
+    "res": {
+     "status": "hit",
+     "matched": "X链、摩天楼",
+     "rect": {
+      "t": 848,
+      "b": 1002,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 154
+     }
+    },
+    "opts": {
+     "t": 488,
+     "b": 626,
+     "l": 23,
+     "r": 367,
+     "w": 344,
+     "h": 138
+    },
+    "sel": "未选候选（先选候选数或格，再点逻辑）"
+   },
+   "afterChipClick": {
+    "vw": 390,
+    "vh": 844,
+    "scrollY": 503,
+    "scrollW": 390,
+    "mini": {
+     "text": "命中：X链、摩天楼",
+     "status": "hit",
+     "names": "X链 摩天楼",
+     "rect": {
+      "t": 81,
+      "b": 123,
+      "l": 140,
+      "r": 367,
+      "w": 227,
+      "h": 42
+     },
+     "role": "button"
+    },
+    "clear": {
+     "text": "清空所选",
+     "rect": {
+      "t": 81,
+      "b": 123,
+      "l": 23,
+      "r": 134,
+      "w": 111,
+      "h": 42
+     },
+     "disabled": true
+    },
+    "res": {
+     "status": "hit",
+     "matched": "X链、摩天楼",
+     "rect": {
+      "t": 345,
+      "b": 499,
+      "l": 12,
+      "r": 378,
+      "w": 366,
+      "h": 154
+     }
+    },
+    "opts": {
+     "t": -15,
+     "b": 123,
+     "l": 23,
+     "r": 367,
+     "w": 344,
+     "h": 138
+    },
+    "sel": "未选候选（先选候选数或格，再点逻辑）"
+   }
+  }
+ },
+ "version": "c0e5dc48047b"
+}
