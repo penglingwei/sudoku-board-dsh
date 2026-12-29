@@ -1797,6 +1797,239 @@ loop('import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷�
   check('导入题 重做: back to the 30 imported givens + 「重启」node appended', Object.keys(resetEx.values).length === 30 && resetEx.stateId === ex.stateId && importResetLast.label === '重启' && importResetLast.kind === 'restart' && importResetLast.current === true, JSON.stringify({ values: Object.keys(resetEx.values).length, base: ex.stateId, got: resetEx.stateId, last: importResetLast }))
 })
 
+
+loop('logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx57 用户盘 0600be06（3 组双色网、选区 r4c8）不再靠注释凑 inert；选强链环 8 格必须 hit 强链环（不能 inert X环）；X链/XY链/W-Wing 选区命中并删候选；带鳍鱼漏鳍格仍命中删两数', async (p, { check }) => {
+  const bug2 = JSON.parse(`{"format":"sudoku-board/web-state@1","exportedAt":"2026-12-29T02:56:40.407Z","source":{"app":"sudoku-board-web","url":"https://penglingwei.github.io/sudoku-board-dsh/"},"puzzleInfo":{"id":"Nx57","title":"经典 9×9 · 硬核练习 ⑫","level":"硬核","givensCount":24,"source":"builtin"},"schema":"sudoku-board/snapshot@1","puzzle":"Nx57","stateId":"0600be06","tag":"@Nx57#0600be06","ref":"@Nx57#0600be06:analyze","purpose":"analyze","summary":"进行中 · 37/81 格 · 候选 44 格 · 边界 0 条","originalTag":"@Nx57#baac7b77","edited":true,"newCells":[],"values":{"r1c1":9,"r1c2":1,"r1c4":8,"r1c5":3,"r1c7":2,"r1c8":6,"r2c2":4,"r2c3":2,"r2c5":7,"r2c6":6,"r2c9":3,"r3c3":6,"r4c1":2,"r4c3":8,"r4c4":6,"r4c5":1,"r4c7":3,"r4c8":5,"r5c1":4,"r5c7":8,"r5c8":1,"r5c9":6,"r6c2":6,"r6c3":1,"r6c8":2,"r6c9":9,"r7c2":2,"r7c4":5,"r7c8":3,"r8c2":8,"r8c4":3,"r8c8":7,"r8c9":2,"r9c1":1,"r9c4":2,"r9c7":6,"r9c8":4},"valuesText":"910830260042076003006000000208610350400000816061000029020500030080300072100200640","candidates":{"r1c3":[5,7],"r1c6":[4,5],"r1c9":[4,5,7],"r2c1":[5,8],"r2c4":[1,9],"r2c7":[1,5],"r2c8":[8,9],"r3c1":[3,5,7,8],"r3c2":[3,5],"r3c4":[1,4,9],"r3c5":[2,5,9],"r3c6":[2,5,9],"r3c7":[4,7],"r3c8":[8,9],"r3c9":[1,5,7],"r4c2":[7,9],"r4c6":[4,9],"r4c9":[4,7],"r5c2":[7,9],"r5c3":[3,5],"r5c4":[7,9],"r5c5":[2,5],"r5c6":[2,3,5],"r6c1":[3,5],"r6c4":[4,7],"r6c5":[5,8],"r6c6":[3,5,8],"r6c7":[4,7],"r7c1":[6,7],"r7c3":[4,7,9],"r7c5":[4,6],"r7c6":[1,7,8,9],"r7c7":[1,9],"r7c9":[1,8],"r8c1":[5,6],"r8c3":[4,5,9],"r8c5":[4,6],"r8c6":[1,9],"r8c7":[1,5,9],"r9c2":[3,5],"r9c3":[3,5,7,9],"r9c5":[8,9],"r9c6":[7,8,9],"r9c9":[5,8]},"colors":{},"colorGroups":{},"fills":"........./........./........./........./........./........./........./........./.........","borders":[],"frames":[],"clues":null,"borderColor":"#b23a30","title":"经典 9×9 · 硬核练习 ⑫","subtitle":"经典 9×9 · 3×3 宫 · 24 给定 · 唯一解","savedAt":"2026-12-29T02:56:40.405Z","variant":"classic","givens":{"r1c1":9,"r1c4":8,"r1c5":3,"r1c7":2,"r2c2":4,"r2c5":7,"r2c9":3,"r3c3":6,"r4c1":2,"r4c4":6,"r4c5":1,"r4c7":3,"r5c1":4,"r5c7":8,"r6c8":2,"r6c9":9,"r7c4":5,"r8c2":8,"r8c4":3,"r8c8":7,"r9c1":1,"r9c4":2,"r9c7":6,"r9c8":4},"candColors":{"r1c3":{"7":"white"},"r1c6":{"4":"white"},"r1c9":{"4":"white","7":"white"},"r2c1":{"5":"white","8":"white"},"r2c4":{"1":"white","9":"white"},"r2c7":{"1":"white","5":"white"},"r2c8":{"8":"white","9":"white"},"r3c1":{"3":"white","7":"white","8":"white"},"r3c2":{"3":"white","5":"white"},"r3c4":{"1":"white","4":"white"},"r3c5":{"2":"white","9":"white"},"r3c6":{"2":"white"},"r3c7":{"4":"white","7":"white"},"r3c8":{"8":"white","9":"white"},"r3c9":{"1":"white"},"r4c2":{"7":"white","9":"white"},"r4c6":{"4":"white","9":"white"},"r4c9":{"4":"white","7":"white"},"r5c2":{"7":"white","9":"white"},"r5c3":{"3":"white","5":"white"},"r5c4":{"7":"white","9":"white"},"r5c5":{"2":"white"},"r5c6":{"2":"white","3":"white"},"r6c1":{"3":"white","5":"white"},"r6c4":{"4":"white","7":"white"},"r6c5":{"8":"white"},"r6c6":{"3":"white","8":"white"},"r6c7":{"4":"white","7":"white"},"r7c1":{"6":"white","7":"white"},"r7c3":{"4":"white"},"r7c5":{"4":"white","6":"white"},"r7c6":{"1":"white","7":"white","8":"white"},"r7c7":{"9":"white"},"r7c9":{"1":"white","8":"white"},"r8c1":{"6":"white"},"r8c3":{"4":"white"},"r8c5":{"4":"white","6":"white"},"r8c6":{"1":"white"},"r8c7":{"1":"white","5":"white","9":"white"},"r9c2":{"3":"white","5":"white"},"r9c3":{"3":"white","7":"white"},"r9c5":{"8":"white","9":"white"},"r9c6":{"7":"white"},"r9c9":{"5":"white","8":"white"}},"twoNets":{"navy-yellow":"r2c7:5","pine-pink":"r6c1:5","plum-green":"r5c5:5"},"multi":true,"selection":["r4c8"],"view":{"mode":"tools","selectedCells":["r4c8"],"multiMode":true,"highlightDigit":5,"edited":true}}`)
+  const BUG2_NETS = ['r2c1:5', 'r2c1:8', 'r2c4:1', 'r2c4:9', 'r2c7:1', 'r2c7:5', 'r2c8:8', 'r2c8:9', 'r3c1:3', 'r3c1:8', 'r3c2:3', 'r3c2:5', 'r3c4:1', 'r3c5:2', 'r3c6:2', 'r3c8:8', 'r3c8:9', 'r3c9:1', 'r5c3:3', 'r5c3:5', 'r5c5:2', 'r5c5:5', 'r5c6:2', 'r5c6:3', 'r6c1:3', 'r6c1:5', 'r6c6:3', 'r7c6:8', 'r7c9:1', 'r7c9:8', 'r8c7:5', 'r9c2:3', 'r9c2:5', 'r9c3:3', 'r9c9:5', 'r9c9:8']
+  const bug1 = JSON.parse(readFileSync(new URL('../test/fixtures/r26-nx57-finned.json', import.meta.url), 'utf8'))
+  const ring = JSON.parse(readFileSync(new URL('../test/fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const res = q('figure [data-sb-tool-result]')
+    return {
+      result: res ? { status: res.getAttribute('data-sb-tool-status'), label: res.getAttribute('data-sb-tool-label'), matched: res.getAttribute('data-sb-tool-matched'), elim: res.getAttribute('data-sb-tool-elim') || '', place: res.getAttribute('data-sb-tool-place') || '', text: res.textContent } : null,
+      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')),
+      toolCands: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')),
+      cands: qa('figure [data-sb-candidate]').map((e) => e.getAttribute('data-sb-candidate')),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      fb: (q('figure [data-sb-tag-feedback]') || {}).textContent || '',
+      statusText: (q('.status') || {}).textContent || '',
+      activePill: q('[data-web-puzzle-picker]') ? q('[data-web-puzzle-picker]').textContent : '',
+    }
+  })()`)
+  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720) }
+  const clearSel = async () => {
+    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
+    if (en) { await p.opt('tool:clear'); await sleep(220) }
+  }
+  const selectCells = async (cells) => {
+    await clearSel()
+    for (const c of cells) {
+      const hasVal = await p.eval(`!!document.querySelector('figure [data-sb-value="${c}"]')`)
+      if (hasVal) await p.cell(c); else await p.cellSafe(c)
+    }
+    await sleep(280)
+  }
+  const candHas = (d, k) => d.cands.includes(k)
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+
+  // ---------- 1) 导入用户盘 0600be06：Nx57 + 3 组双色网 + 44 候选 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug2))
+  await p.tab('tools'); await sleep(320)
+  let ex = (await p.exportState()).state; let d = await rd()
+  const G0 = d.cands.length
+  check('导入 Nx57 用户盘 0600be06：落回 Nx57、44 候选、时间轴「开始 → 导入记录（导出状态 · 当前盘面）」、双色网 3 组保留', ex.puzzle === 'Nx57' && ex.stateId === '0600be06' && Object.keys(ex.candidates || {}).length === 44 && JSON.stringify(ex.twoNets) === JSON.stringify(bug2.twoNets) && d.blocks.length === 2 && /导入记录/.test(d.blocks[1] || ''), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, cands: d.cands.length, nets: Object.keys(ex.twoNets || {}), blocks: d.blocks }))
+  const baseCands = d.cands.slice().sort()
+  check('导入后默认落「逻辑」页签且多选开启（可点格多选）', d.sel.length === 0 && (await p.eval(`document.querySelector('[data-sb-multi-toggle]')?.getAttribute('aria-pressed')`)) === 'true', JSON.stringify({ sel: d.sel }))
+
+  // ---------- 2) 只选已填格 r4c8（+ 3 组双色网）：数对/鱼/剩余/唯一解不再 inert，数链/翼仍命中 active ----------
+  await p.cell('r4c8'); await sleep(300)
+  d = await rd()
+  check('点已填格 r4c8：选区 = r4c8（+ 双色网注释；旧版会把注释凑成 inert）', JSON.stringify(d.sel) === JSON.stringify(['r4c8']), JSON.stringify(d.sel))
+  await clickFam('subsets'); d = await rd()
+  check('选区 r4c8 + 3 组双色网 → 数对 miss（不再显示「识别了但无可排除」的 inert 数对）；候选不变', d.result && d.result.status === 'miss' && !/成立但无可排除/.test(d.result.text) && /未命中/.test(d.result.text) && d.cands.length === G0, JSON.stringify({ st: d.result && d.result.status, text: d.result && d.result.text.slice(0, 42) }))
+  await clickFam('fish'); d = await rd()
+  check('选区 r4c8 + 3 组双色网 → 鱼 miss（不再 inert 带鳍三剑鱼）；候选仍 44', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ st: d.result && d.result.status, text: d.result && d.result.text.slice(0, 42) }))
+  await clickFam('remainders'); d = await rd()
+  check('选区 r4c8 + 3 组双色网 → 剩余 miss；候选仍 44', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ st: d.result && d.result.status }))
+  await clickFam('unique'); d = await rd()
+  check('选区 r4c8 + 3 组双色网 → 唯一解 miss；候选仍 44', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ st: d.result && d.result.status }))
+  await clickFam('chains'); d = await rd()
+  check('选区 r4c8 + 3 组双色网 → 数链仍从双色网命中 active「强链环」：删 r1c3:5、r8c1:5；候选 -2；时间轴记「逻辑工具：数链（强链环） → 删 …」', d.result && d.result.status === 'hit' && /强链环/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r1c3:5', 'r8c1:5'].join(',') && !candHas(d, 'r1c3:5') && !candHas(d, 'r8c1:5') && d.cands.length === G0 - 2 && d.blocks.some((b) => /^逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5/.test(b)) && /命中/.test(d.fb), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, last: d.blocks[d.blocks.length - 1] }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销 数链（强链环）：候选回到 44（r1c3:5、r8c1:5 回来）；时间轴记「撤销：逻辑工具：数链（强链环） → 删 …」', d.cands.length === G0 && candHas(d, 'r1c3:5') && candHas(d, 'r8c1:5') && d.blocks.some((b) => /^撤销：逻辑工具：数链（强链环） → 删 /.test(b)), JSON.stringify({ cands: d.cands.length, last: d.blocks[d.blocks.length - 1] }))
+
+  // ---------- 3) 选强链环 8 格 + 双色网：必须 hit 强链环（旧版被注释里高覆盖的 inert X环 挤掉 → 0 删数） ----------
+  await selectCells(['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3'])
+  d = await rd()
+  check('多选强链环 8 格：选区 8 格', JSON.stringify(d.sel.slice().sort()) === JSON.stringify(['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3']), JSON.stringify(d.sel))
+  await clickFam('chains'); d = await rd()
+  check('选强链环 8 格 + 3 组双色网 → 数链 hit「强链环」删 r1c3:5、r8c1:5（旧版：inert X环「成立但无可排除」0 删数）；候选 -2；时间轴记「逻辑工具：数链（强链环） → 删 …」', d.result && d.result.status === 'hit' && /强链环/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r1c3:5', 'r8c1:5'].join(',') && !candHas(d, 'r1c3:5') && !candHas(d, 'r8c1:5') && d.cands.length === G0 - 2 && d.blocks.some((b) => /^逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5/.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销强链环：候选回 44', d.cands.length === G0 && candHas(d, 'r1c3:5') && candHas(d, 'r8c1:5'), JSON.stringify({ cands: d.cands.length }))
+
+  // ---------- 4) X链 8 格 → 数链 hit X链 删 3；XY链 9 格 → 数链 hit XY链 删 3；W-Wing 6 格 → 翼 hit 删 2 ----------
+  await selectCells(['r2c1', 'r2c7', 'r3c2', 'r8c7', 'r9c2', 'r9c9', 'r5c3', 'r6c1'])
+  await clickFam('chains'); d = await rd()
+  check('选 X链 8 格 + 双色网 → 数链 hit「X链」删 r1c3:5、r3c1:5、r9c3:5；候选 -3；时间轴「逻辑工具：数链（X链） → 删 …」', d.result && d.result.status === 'hit' && /X链/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r1c3:5', 'r3c1:5', 'r9c3:5'].join(',') && d.cands.length === G0 - 3 && !candHas(d, 'r1c3:5') && !candHas(d, 'r3c1:5') && !candHas(d, 'r9c3:5') && d.blocks.some((b) => /^逻辑工具：数链（X链） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length }))
+  await p.quick('undo'); await sleep(520)
+
+  await selectCells(['r1c3', 'r3c2', 'r9c2', 'r8c1', 'r7c1', 'r8c5', 'r7c5', 'r5c3', 'r6c1'])
+  await clickFam('chains'); d = await rd()
+  check('选 XY链 9 格 + 双色网 → 数链 hit「XY链」删 r3c1:7、r7c3:7、r9c3:7；候选 -3；时间轴「逻辑工具：数链（XY链） → 删 …」', d.result && d.result.status === 'hit' && /XY链/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r3c1:7', 'r7c3:7', 'r9c3:7'].join(',') && d.cands.length === G0 - 3 && d.blocks.some((b) => /^逻辑工具：数链（XY链） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length }))
+  await p.quick('undo'); await sleep(520)
+
+  await selectCells(['r3c2', 'r5c3', 'r9c2', 'r9c3', 'r3c1', 'r6c1'])
+  await clickFam('wings'); d = await rd()
+  check('选 W-Wing 6 格 + 双色网 → 翼 hit「W-Wing」删 r1c3:5、r8c1:5；候选 -2；时间轴「逻辑工具：翼（W-Wing） → 删 …」', d.result && d.result.status === 'hit' && /W-Wing/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r1c3:5', 'r8c1:5'].join(',') && d.cands.length === G0 - 2 && d.blocks.some((b) => /^逻辑工具：翼（W翼） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销 W-Wing：候选回 44', d.cands.length === G0 && candHas(d, 'r1c3:5') && candHas(d, 'r8c1:5'), JSON.stringify({ cands: d.cands.length }))
+
+  // ---------- 4b) 续二十七 异数链（AIC）：点候选 r3c2:5 + r3c6:2 → 数链 hit 异数链 删 r3c6:5（旧版：inert X环 0 删数） ----------
+  await clearSel()
+  await p.cand('r3c2', 5); await sleep(120); await p.cand('r3c6', 2); await sleep(260)
+  d = await rd()
+  check('异数链选区：点候选 r3c2:5 + r3c6:2（两端不同数字）→ 2 个候选选中', JSON.stringify(d.toolCands.slice().sort()) === JSON.stringify(['r3c2:5', 'r3c6:2']), JSON.stringify({ toolCands: d.toolCands, sel: d.sel }))
+  await clickFam('chains'); d = await rd()
+  check('选 r3c2:5 + r3c6:2 + 3 组双色网 → 数链 hit「异数链」删 r3c6:5（旧版误判 inert X环，0 删数）；候选 -1；时间轴记「逻辑工具：数链（异数链） → 删 r3c6:5」', d.result && d.result.status === 'hit' && /异数链/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === 'r3c6:5' && !candHas(d, 'r3c6:5') && d.cands.length === G0 - 1 && d.blocks.some((b) => /^逻辑工具：数链（异数链） → 删 r3c6:5/.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, last: d.blocks[d.blocks.length - 1] }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销异数链：候选回 44 格（r3c6:5 回来），时间轴记「撤销：逻辑工具：数链（异数链） → 删 r3c6:5」', d.cands.length === G0 && candHas(d, 'r3c6:5') && d.blocks.some((b) => /^撤销：逻辑工具：数链（异数链） → 删 r3c6:5/.test(b)), JSON.stringify({ cands: d.cands.length, last: d.blocks[d.blocks.length - 1] }))
+
+  // ---------- 4c) 成立但无可排除的识别也进历史记录（续二十七）：环盘选 r4c4:3 + r4c4:9 → inert X环+强链环；时间轴记识别、候选不变、可撤销 ----------
+  const ringState = { format: 'sudoku-board/web-state@1', variant: 'classic', puzzle: 'DIY', givens: {}, values: ring.values, candidates: ring.candidates, twoNets: ring.twoNets, candColors: {}, fills: '........./........./........./........./........./........./........./........./.........' }
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(ringState))
+  await p.tab('tools'); await sleep(320)
+  const ringCands0 = (await rd()).cands.length
+  await p.cand('r4c4', 3); await sleep(120); await p.cand('r4c4', 9); await sleep(260)
+  await clickFam('chains'); d = await rd()
+  check('识别信息进历史：环盘选 r4c4:3 + r4c4:9 → 数链 inert「成立但无可排除」（X环/强链环）；候选不变；时间轴记「逻辑工具：数链（X环+1） · 成立但无可排除」；反馈注明已记入时间轴', d.result && d.result.status === 'inert' && /X环/.test(d.result.matched || '') && d.cands.length === ringCands0 && d.blocks.some((b) => /^逻辑工具：数链（X环\+1） · 成立但无可排除$/.test(b)) && /已记入时间轴/.test(d.fb), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, cands: d.cands.length, base: ringCands0, blocks: d.blocks, fb: d.fb.slice(0, 80) }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销 inert 识别：盘面不变（候选仍不变），时间轴记「撤销：逻辑工具：数链（X环+1） · 成立但无可排除」', d.cands.length === ringCands0 && d.blocks.some((b) => /^撤销：逻辑工具：数链（X环\+1） · 成立但无可排除/.test(b)), JSON.stringify({ cands: d.cands.length, base: ringCands0, blocks: d.blocks }))
+
+  // ---------- 5) 带鳍鱼（续二十六）：只选鱼身 7 格（漏鳍格 r4c2）→ 仍 hit 带鳍三剑鱼 删 r9c2:9、r5c3:9 ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug1))
+  await p.tab('tools'); await sleep(320)
+  const G1 = (await rd()).cands.length
+  await selectCells(['r4c6', 'r7c3', 'r7c6', 'r7c7', 'r8c3', 'r8c6', 'r8c7'])
+  const selB = await rd()
+  await clickFam('fish'); d = await rd()
+  check('续二十六带鳍鱼（真实页面）：选鱼身 7 格（漏鳍格 r4c2）→ 鱼 hit「带鳍三剑鱼」删 r9c2:9、r5c3:9；候选 -2；时间轴记「逻辑工具：鱼（带鳍三剑鱼） → 删 …」', JSON.stringify(selB.sel.slice().sort()) === JSON.stringify(['r4c6', 'r7c3', 'r7c6', 'r7c7', 'r8c3', 'r8c6', 'r8c7']) && d.result && d.result.status === 'hit' && /带鳍三剑鱼/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r5c3:9', 'r9c2:9'].join(',') && !candHas(d, 'r9c2:9') && !candHas(d, 'r5c3:9') && d.cands.length === G1 - 2 && d.blocks.some((b) => /^逻辑工具：鱼（带鳍三剑鱼） → 删 /.test(b)), JSON.stringify({ sel: selB.sel, st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, base: G1, last: d.blocks[d.blocks.length - 1] }))
+  await p.quick('undo'); await sleep(520); d = await rd()
+  check('撤销带鳍鱼：候选回到导入时（r9c2:9、r5c3:9 回来）', d.cands.length === G1 && candHas(d, 'r9c2:9') && candHas(d, 'r5c3:9'), JSON.stringify({ cands: d.cands.length, base: G1 }))
+})
+
+
+loop('recordimport 导入记录/状态（续二十七）：自动识别格式——导出记录 .json（带每步状态）连时间轴恢复、复制给助手整段文字、.md 回放、导出状态 JSON、文件选择、坏 JSON 报错、DIY 自定义题记录导入', async (p, { check }) => {
+  const bug2 = JSON.parse(`{"format":"sudoku-board/web-state@1","exportedAt":"2026-12-29T02:56:40.407Z","source":{"app":"sudoku-board-web","url":"https://penglingwei.github.io/sudoku-board-dsh/"},"puzzleInfo":{"id":"Nx57","title":"经典 9×9 · 硬核练习 ⑫","level":"硬核","givensCount":24,"source":"builtin"},"schema":"sudoku-board/snapshot@1","puzzle":"Nx57","stateId":"0600be06","tag":"@Nx57#0600be06","ref":"@Nx57#0600be06:analyze","purpose":"analyze","summary":"进行中 · 37/81 格 · 候选 44 格 · 边界 0 条","originalTag":"@Nx57#baac7b77","edited":true,"newCells":[],"values":{"r1c1":9,"r1c2":1,"r1c4":8,"r1c5":3,"r1c7":2,"r1c8":6,"r2c2":4,"r2c3":2,"r2c5":7,"r2c6":6,"r2c9":3,"r3c3":6,"r4c1":2,"r4c3":8,"r4c4":6,"r4c5":1,"r4c7":3,"r4c8":5,"r5c1":4,"r5c7":8,"r5c8":1,"r5c9":6,"r6c2":6,"r6c3":1,"r6c8":2,"r6c9":9,"r7c2":2,"r7c4":5,"r7c8":3,"r8c2":8,"r8c4":3,"r8c8":7,"r8c9":2,"r9c1":1,"r9c4":2,"r9c7":6,"r9c8":4},"valuesText":"910830260042076003006000000208610350400000816061000029020500030080300072100200640","candidates":{"r1c3":[5,7],"r1c6":[4,5],"r1c9":[4,5,7],"r2c1":[5,8],"r2c4":[1,9],"r2c7":[1,5],"r2c8":[8,9],"r3c1":[3,5,7,8],"r3c2":[3,5],"r3c4":[1,4,9],"r3c5":[2,5,9],"r3c6":[2,5,9],"r3c7":[4,7],"r3c8":[8,9],"r3c9":[1,5,7],"r4c2":[7,9],"r4c6":[4,9],"r4c9":[4,7],"r5c2":[7,9],"r5c3":[3,5],"r5c4":[7,9],"r5c5":[2,5],"r5c6":[2,3,5],"r6c1":[3,5],"r6c4":[4,7],"r6c5":[5,8],"r6c6":[3,5,8],"r6c7":[4,7],"r7c1":[6,7],"r7c3":[4,7,9],"r7c5":[4,6],"r7c6":[1,7,8,9],"r7c7":[1,9],"r7c9":[1,8],"r8c1":[5,6],"r8c3":[4,5,9],"r8c5":[4,6],"r8c6":[1,9],"r8c7":[1,5,9],"r9c2":[3,5],"r9c3":[3,5,7,9],"r9c5":[8,9],"r9c6":[7,8,9],"r9c9":[5,8]},"colors":{},"colorGroups":{},"fills":"........./........./........./........./........./........./........./........./.........","borders":[],"frames":[],"clues":null,"borderColor":"#b23a30","title":"经典 9×9 · 硬核练习 ⑫","subtitle":"经典 9×9 · 3×3 宫 · 24 给定 · 唯一解","savedAt":"2026-12-29T02:56:40.405Z","variant":"classic","givens":{"r1c1":9,"r1c4":8,"r1c5":3,"r1c7":2,"r2c2":4,"r2c5":7,"r2c9":3,"r3c3":6,"r4c1":2,"r4c4":6,"r4c5":1,"r4c7":3,"r5c1":4,"r5c7":8,"r6c8":2,"r6c9":9,"r7c4":5,"r8c2":8,"r8c4":3,"r8c8":7,"r9c1":1,"r9c4":2,"r9c7":6,"r9c8":4},"candColors":{"r1c3":{"7":"white"},"r1c6":{"4":"white"},"r1c9":{"4":"white","7":"white"},"r2c1":{"5":"white","8":"white"},"r2c4":{"1":"white","9":"white"},"r2c7":{"1":"white","5":"white"},"r2c8":{"8":"white","9":"white"},"r3c1":{"3":"white","7":"white","8":"white"},"r3c2":{"3":"white","5":"white"},"r3c4":{"1":"white","4":"white"},"r3c5":{"2":"white","9":"white"},"r3c6":{"2":"white"},"r3c7":{"4":"white","7":"white"},"r3c8":{"8":"white","9":"white"},"r3c9":{"1":"white"},"r4c2":{"7":"white","9":"white"},"r4c6":{"4":"white","9":"white"},"r4c9":{"4":"white","7":"white"},"r5c2":{"7":"white","9":"white"},"r5c3":{"3":"white","5":"white"},"r5c4":{"7":"white","9":"white"},"r5c5":{"2":"white"},"r5c6":{"2":"white","3":"white"},"r6c1":{"3":"white","5":"white"},"r6c4":{"4":"white","7":"white"},"r6c5":{"8":"white"},"r6c6":{"3":"white","8":"white"},"r6c7":{"4":"white","7":"white"},"r7c1":{"6":"white","7":"white"},"r7c3":{"4":"white"},"r7c5":{"4":"white","6":"white"},"r7c6":{"1":"white","7":"white","8":"white"},"r7c7":{"9":"white"},"r7c9":{"1":"white","8":"white"},"r8c1":{"6":"white"},"r8c3":{"4":"white"},"r8c5":{"4":"white","6":"white"},"r8c6":{"1":"white"},"r8c7":{"1":"white","5":"white","9":"white"},"r9c2":{"3":"white","5":"white"},"r9c3":{"3":"white","7":"white"},"r9c5":{"8":"white","9":"white"},"r9c6":{"7":"white"},"r9c9":{"5":"white","8":"white"}},"twoNets":{"navy-yellow":"r2c7:5","pine-pink":"r6c1:5","plum-green":"r5c5:5"},"multi":true,"selection":["r4c8"],"view":{"mode":"tools","selectedCells":["r4c8"],"multiMode":true,"highlightDigit":5,"edited":true}}`)
+  const grid = '530070000\n600195000\n098000060\n800060003\n400803001\n700020006\n060000280\n000419005\n000080079'
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const res = q('figure [data-sb-tool-result]')
+    return {
+      result: res ? { status: res.getAttribute('data-sb-tool-status'), matched: res.getAttribute('data-sb-tool-matched'), elim: res.getAttribute('data-sb-tool-elim') || '' } : null,
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      steps: q('figure [data-sb-history]') ? Number(q('figure [data-sb-history]').getAttribute('data-sb-history-steps')) : -1,
+      cands: qa('figure [data-sb-candidate]').map((e) => e.getAttribute('data-sb-candidate')),
+      fb: (q('figure [data-sb-tag-feedback]') || {}).textContent || '',
+      statusText: (q('.status') || {}).textContent || '',
+    }
+  })()`)
+  const setFile = async (name, text, mime) => {
+    await p.eval(`(() => { const inp = document.querySelector('[data-web-import-file]'); if (!inp) return false; const dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: ${JSON.stringify(mime || 'application/json')} })); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
+  }
+  const openImport = async () => { await p.click('[data-web-import-open]'); await p.waitFor(`!!document.querySelector('[data-web-import-modal]')`, 4000, 'import modal') }
+  const closeImport = async () => { await p.eval(`(() => { const m = document.querySelector('[data-web-import-modal]'); if (!m) return false; const b = m.querySelector('.modal-close'); if (b) b.click(); return true })()`); await sleep(260) }
+
+  // ---------- 1) 准备：导入用户盘 0600be06 → 数链命中（逻辑节点）→ 填 r2c1=8（编辑节点）→ 导出记录（默认带每步完整状态） ----------
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug2))
+  let ex = (await p.exportState()).state
+  check('准备：导入 Nx57 状态 0600be06（stateId 保持）', ex.puzzle === 'Nx57' && ex.stateId === '0600be06', JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId }))
+  await p.tab('tools'); await sleep(300)
+  await p.cell('r4c8'); await sleep(280)
+  await p.click('figure [data-sb-option="family:chains"]'); await sleep(760)
+  let d = await rd()
+  check('准备：选区 r4c8 + 双色网 → 数链 hit 强链环（逻辑节点入时间轴）', d.result && d.result.status === 'hit' && /强链环/.test(d.result.matched || '') && d.blocks.some((b) => /^逻辑工具：数链（强链环） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, blocks: d.blocks }))
+  await p.tab('digit'); await sleep(200); await p.cell('r2c1'); await p.opt('digit:8'); await sleep(420)
+  const before = (await p.exportState()).state
+  d = await rd()
+  check('准备：填 r2c1=8（38 已填；时间轴 4 节点：开始/导入/逻辑工具/填 → steps=3，近期 3 块可见）', before.values.r2c1 === 8 && d.steps === 3 && d.blocks.length === 3 && d.blocks[2] === '填 r2c1=8' && d.blocks[1] === '逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5', JSON.stringify({ r2c1: before.values.r2c1, steps: d.steps, blocks: d.blocks }))
+  const recExp = await p.exportRecord()
+  const rec = recExp.rec
+  check('导出记录默认带每步完整状态：timelineStates 与 timeline.entries 等长（4）且每项有 state；timeline 含逻辑工具/填；stateId 与当前一致', rec.timelineStates && rec.timelineStates.entries.length === 4 && rec.timeline.entries.length === 4 && rec.timelineStates.entries.every((e) => e.state && typeof e.state === 'object') && rec.timeline.entries.some((e) => /^逻辑工具：数链（强链环）/.test(e.label)) && rec.timeline.entries.some((e) => /^填 r2c1=8/.test(e.label)) && rec.stateId === before.stateId, JSON.stringify({ ts: rec.timelineStates && rec.timelineStates.entries.length, te: rec.timeline.entries.length, stateId: rec.stateId }))
+
+  // ---------- 2) 切到 Nx34 → 粘贴导出记录 JSON → 回到 Nx57、盘面/候选/双色网/时间轴全部恢复 ----------
+  await p.choosePuzzle('Nx34')
+  ex = (await p.exportState()).state
+  check('切到 Nx34（确认不是原题）', ex.puzzle === 'Nx34', JSON.stringify({ puzzle: ex.puzzle }))
+  await p.importPuzzle(JSON.stringify(rec))
+  ex = (await p.exportState()).state; d = await rd()
+  check('粘贴导出记录 .json → 自动识别并回到 Nx57：stateId/values/candidates/twoNets 全恢复', ex.puzzle === 'Nx57' && ex.stateId === before.stateId && JSON.stringify(ex.values) === JSON.stringify(before.values) && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates) && JSON.stringify(ex.twoNets) === JSON.stringify(before.twoNets), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, want: before.stateId, vals: Object.keys(ex.values || {}).length }))
+  check('导入记录 .json 恢复完整时间轴：4 节点（steps=3；近期 3 块 = 导入记录/逻辑工具/填），状态提示时间轴 4 节点', d.steps === 3 && d.blocks.length === 3 && d.blocks[0] === '导入记录（导出状态 · 当前盘面）' && d.blocks[1] === '逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5' && d.blocks[2] === '填 r2c1=8' && rec.timeline.entries.map((e) => e.label).slice(-3).join('|') === d.blocks.join('|') && /已导入记录/.test(d.statusText) && /时间轴 4 节点/.test(d.statusText), JSON.stringify({ steps: d.steps, blocks: d.blocks, status: d.statusText }))
+  await p.reload()
+  ex = (await p.exportState()).state; d = await rd()
+  check('刷新后：导入的记录盘面 + 4 节点时间轴仍在', ex.stateId === before.stateId && d.steps === 3 && d.blocks.length === 3 && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates), JSON.stringify({ stateId: ex.stateId, steps: d.steps }))
+
+  // ---------- 3) 「复制给助手」整段文字（sudoku-board-export 围栏）同样自动识别 ----------
+  await p.choosePuzzle('Nx34')
+  await p.importPuzzle(recExp.text)
+  ex = (await p.exportState()).state; d = await rd()
+  check('粘贴「复制给助手」整段文字（含 sudoku-board-export 围栏）→ 同样识别为导出记录：回到 Nx57 + 4 节点时间轴', ex.puzzle === 'Nx57' && ex.stateId === before.stateId && d.steps === 3 && d.blocks.length === 3 && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, steps: d.steps }))
+
+  // ---------- 4) 导出记录 .md（回放 JSON 嵌在 ```json）→ 只恢复当前盘面，时间轴为 开始 → 导入记录 ----------
+  const replay = {
+    format: 'sudoku-board/web-record@1', puzzleInfo: before.puzzleInfo, stateId: before.stateId, valuesText: before.valuesText,
+    givens: before.givens, candidates: before.candidates, colors: before.colors, candColors: before.candColors,
+    links: before.links || [], twoNets: before.twoNets || {}, als: before.als || [], history: { nodes: rec.timeline.entries.map((e) => e.label), current: rec.timeline.current }, timeline: rec.timeline, view: rec.view || {},
+  }
+  const md = '# 数独做题记录 · Nx57\n\n## 回放 JSON\n\n```json\n' + JSON.stringify(replay) + '\n```\n'
+  await p.choosePuzzle('Nx34')
+  await p.importPuzzle(md)
+  ex = (await p.exportState()).state; d = await rd()
+  check('导入记录 .md → 自动识别回放 JSON：恢复当前盘面/候选/双色网（stateId 不变）；时间轴仅「开始 → 导入记录（.md 回放只含当前盘面）」2 节点；提示用 .json 可连时间轴', ex.puzzle === 'Nx57' && ex.stateId === before.stateId && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates) && JSON.stringify(ex.twoNets) === JSON.stringify(before.twoNets) && d.steps === 1 && /导入记录（\.md 回放只含当前盘面/.test(d.blocks[1] || '') && /\.md 回放不含每步状态/.test(d.statusText), JSON.stringify({ stateId: ex.stateId, steps: d.steps, blocks: d.blocks, status: d.statusText }))
+
+  // ---------- 5) 导出状态 JSON（web-state@1）→ 恢复盘面/候选/标注；时间轴「开始 → 导入记录（导出状态 · 当前盘面）」 ----------
+  await p.choosePuzzle('Nx34')
+  await p.importPuzzle(JSON.stringify(before))
+  ex = (await p.exportState()).state; d = await rd()
+  check('粘贴导出状态 JSON → 自动识别：回到 Nx57、stateId/候选/双色网恢复，时间轴 2 节点（导出状态 · 当前盘面）', ex.puzzle === 'Nx57' && ex.stateId === before.stateId && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates) && d.steps === 1 && /导入记录（导出状态 · 当前盘面）/.test(d.blocks[1] || ''), JSON.stringify({ stateId: ex.stateId, steps: d.steps, blocks: d.blocks }))
+
+  // ---------- 6) 文件选择：选刚下载的 .json（DataTransfer 触发 file input change）→ 自动识别导入 ----------
+  await p.choosePuzzle('Nx34')
+  await openImport()
+  await setFile('sudoku-record.json', JSON.stringify(rec), 'application/json')
+  await p.waitFor(`!document.querySelector('[data-web-import-modal]')`, 8000, 'import modal closed after file')
+  await p.waitBoard(); await sleep(350)
+  ex = (await p.exportState()).state; d = await rd()
+  check('选择文件（sudoku-record.json）→ 自动识别导入导出记录：回到 Nx57 + 4 节点时间轴（无需点提交）', ex.puzzle === 'Nx57' && ex.stateId === before.stateId && d.steps === 3 && d.blocks.length === 3 && JSON.stringify(ex.candidates) === JSON.stringify(before.candidates), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, steps: d.steps }))
+
+  // ---------- 7) 坏 JSON：留在弹层明确报错（不落到题面解析、不改盘） ----------
+  await openImport()
+  await p.eval(`(() => { const ta = document.querySelector('[data-web-import-textarea]'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(ta, '{"foo":1,"bar":[1,2]}'); ta.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  await sleep(220)
+  await p.click('[data-web-import-submit]'); await sleep(500)
+  const bad = await p.eval(`(() => { const m = document.querySelector('[data-web-import-modal]'); return { open: !!m, errs: [...document.querySelectorAll('[data-web-import-errors] > div')].map((e) => e.textContent).join(' | ') } })()`)
+  check('粘贴坏 JSON {"foo":1} → 弹层不关、明确报错「不像数独导出记录/状态」；盘面不变', bad.open === true && /不像数独导出记录\/状态/.test(bad.errs), JSON.stringify(bad))
+  await closeImport()
+
+  // ---------- 8) DIY 自定义题：导入题面 → 编辑 → 导出记录 → 切到 Nx34 → 导入记录 → 回到 DIY 并恢复 ----------
+  await p.fresh()
+  await p.importPuzzle(grid)
+  const diy0 = (await p.exportState()).state
+  const cell = S.emptyCells(diy0).find((k) => S.legalDigits(diy0, k).length === 1) || S.emptyCells(diy0)[0]
+  const dig = S.legalDigits(diy0, cell)[0]
+  await p.tab('digit'); await p.cell(cell); await p.opt('digit:' + dig); await sleep(420)
+  const diyBefore = (await p.exportState()).state
+  const diyRec = (await p.exportRecord()).rec
+  await p.choosePuzzle('Nx34')
+  await p.importPuzzle(JSON.stringify(diyRec))
+  ex = (await p.exportState()).state; d = await rd()
+  check('DIY 自定义题记录导入：切到 Nx34 后导入 → 回到 DIY（30 给定 + 新填）、stateId/值恢复、时间轴 2 节点（开始 → 填 → steps=1）', ex.puzzle === 'DIY' && ex.stateId === diyBefore.stateId && Number(ex.values[cell]) === dig && Object.keys(ex.givens || {}).length === 30 && d.steps === 1 && d.blocks.length === 2 && d.blocks[0] === '开始' && d.blocks[1] === '填 ' + cell + '=' + dig && /已导入记录/.test(d.statusText) && /时间轴 2 节点/.test(d.statusText), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, want: diyBefore.stateId, cell, dig, steps: d.steps, blocks: d.blocks, status: d.statusText }))
+})
+
 loop('linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新', async (p, { check }) => {
   await p.fresh()
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
@@ -1956,18 +2189,26 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     if (pausedApp) { const id = pausedApp; pausedApp = null; await p.cdp.send('Fetch.continueRequest', { requestId: id }).catch(() => {}) }
     await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after reload')
     await p.waitFor(`!!document.querySelector('[data-web-update-done]')`, 6000, 'update done toast shown')
-    const afterReload = await p.eval(`(() => { const d = document.querySelector('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; return { search: location.search, updateToast: !!document.querySelector('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!document.querySelector('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0 } })()`)
-    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify(afterReload))
+    const afterReload = await p.eval(`(() => { const q = (s) => document.querySelector(s); const d = q('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; const nm = q('[data-web-update-notes-modal]'); const mr = nm ? nm.getBoundingClientRect() : null; return { search: location.search, updateToast: !!q('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!q('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!q('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0, notes: !!nm, notesTitle: q('[data-web-update-notes-title]') ? q('[data-web-update-notes-title]').textContent : '', notesDone: [...document.querySelectorAll('[data-web-update-notes-list="done"] li')].map((e) => e.textContent), notesPending: [...document.querySelectorAll('[data-web-update-notes-list="pending"] li')].map((e) => e.textContent), notesOpenBtn: !!q('[data-web-update-notes-open]'), notesClose: !!q('[data-web-update-notes-close]'), notesRect: mr ? { l: Math.round(mr.left), r: Math.round(mr.right), t: Math.round(mr.top), b: Math.round(mr.bottom) } : null, vw: innerWidth, vh: innerHeight, lock: q('.app-header') ? q('.app-header').hasAttribute('inert') : false } })()`)
+    check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, updateToast: afterReload.updateToast, splash: afterReload.splash, flag: afterReload.flag }))
     check('重载完成 → 弹「已更新到最新版本」确认条（已更新 + 已更新到最新版本 + 新版本已生效/进度已保留；带当前版本号）', afterReload.done === true && /已更新/.test(afterReload.doneText) && /已更新到最新版本/.test(afterReload.doneText) && /新版本已生效/.test(afterReload.doneText) && /做题进度已自动保留/.test(afterReload.doneText) && afterReload.doneVersion === local, JSON.stringify({ done: afterReload.done, text: afterReload.doneText, v: afterReload.doneVersion, local }))
+    check('续二十七：更新刷新后自动弹「更新说明」面板：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /导入/.test(t)) && afterReload.notesDone.some((t) => /异数链/.test(t)) && afterReload.notesPending.some((t) => /还没|AIC|唯一矩形|手工/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
+    await p.click('[data-web-update-notes-close]'); await sleep(380)
+    const notesClosed = await p.eval(`(() => ({ notes: !!document.querySelector('[data-web-update-notes-modal]'), done: !!document.querySelector('[data-web-update-done]'), openBtn: !!document.querySelector('[data-web-update-notes-open]'), lock: document.querySelector('.app-header') ? document.querySelector('.app-header').hasAttribute('inert') : false }))()`)
+    check('关闭更新说明面板：弹层消失、页面解除 inert；确认条上的「更新说明」按钮还在（可重开）', notesClosed.notes === false && notesClosed.lock === false && notesClosed.openBtn === true, JSON.stringify(notesClosed))
+    await p.click('[data-web-update-notes-open]'); await sleep(380)
+    const notesAgain = await p.eval(`(() => ({ notes: !!document.querySelector('[data-web-update-notes-modal]'), title: (document.querySelector('[data-web-update-notes-title]') || {}).textContent || '' }))()`)
+    check('确认条「更新说明：这次更新了什么？」→ 再次打开更新说明面板', notesAgain.notes === true && /更新说明/.test(notesAgain.title), JSON.stringify(notesAgain))
+    await p.click('[data-web-update-notes-close]'); await sleep(300)
     await sleep(3300)
-    const doneGone = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]') }))()`)
+    const doneGone = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]'), notes: !!document.querySelector('[data-web-update-notes-modal]') }))()`)
     // manual refresh of the same ?v= URL → no done toast, no splash (reloading flag was cleared)
     await p.cdp.send('Page.reload')
     await sleep(500)
     await p.waitFor(`!!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]')`, 30000, 'board mounted after manual reload')
     await sleep(900)
-    const manualReload = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]'), splash: !!document.querySelector('#boot-splash'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), search: location.search }))()`)
-    check('确认条约 2.8s 自动消失；手动刷新同一 ?v= URL 不再弹确认/不显示启动页（reloading 标记已清）', doneGone.done === false && doneGone.updateToast === false && manualReload.done === false && manualReload.updateToast === false && manualReload.splash === false && manualReload.board === true && manualReload.search.includes('v=' + newer2), JSON.stringify({ doneGone, manualReload }))
+    const manualReload = await p.eval(`(() => ({ done: !!document.querySelector('[data-web-update-done]'), updateToast: !!document.querySelector('[data-web-update-toast]'), notes: !!document.querySelector('[data-web-update-notes-modal]'), splash: !!document.querySelector('#boot-splash'), board: !!document.querySelector('figure svg[data-sb-svg] [data-cell="r1c1"]'), search: location.search }))()`)
+    check('确认条约 2.8s 自动消失；手动刷新同一 ?v= URL 不再弹确认/不显示启动页/不再弹更新说明（reloading 标记已清）', doneGone.done === false && doneGone.updateToast === false && doneGone.notes === false && manualReload.done === false && manualReload.updateToast === false && manualReload.notes === false && manualReload.splash === false && manualReload.board === true && manualReload.search.includes('v=' + newer2), JSON.stringify({ doneGone, manualReload }))
 
     // 6) version.json 500 / 网络异常 → 不弹、不崩、不报错
     mode = 'error'; await trigger(); await sleep(1600)
@@ -3114,10 +3355,10 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await clickFam('chains')
   d = await read()
   check('选 r3c1:9 + r6c3:9（起点+终点）→ 数链 命中「X链、摩天楼」（结果卡主标题=细粒度技巧 X链、摩天楼 + 副标签 数链）：删 r1c3:9、r4c1:9（候选 -2）；不圈 pattern（toolPat=0）；选中候选清空', d.result && d.result.status === 'hit' && d.result.label === '数链' && d.result.matched === 'X链、摩天楼' && d.result.strategy === 'X链、摩天楼' && d.result.famTag === '数链' && /r1c3:9/.test(d.result.elim) && /r4c1:9/.test(d.result.elim) && d.toolPat.length === 0 && d.toolCands.length === 0 && d.cands === nx25Cands - 2, JSON.stringify({ result: d.result, pat: d.toolPat.length, cands: d.cands }))
-  check('数链命中时间轴：「逻辑工具：数链（X链、摩天楼） → 删 r1c3:9、r4c1:9」；无补全缺失候选；反馈含命中 + 已记入时间轴', d.blocks.some((b) => /^逻辑工具：数链（X链、摩天楼） → 删 r1c3:9、r4c1:9/.test(b)) && !d.blocks.some((b) => /补全缺失候选/.test(b)) && /命中/.test(d.fb) && /已记入时间轴/.test(d.fb), JSON.stringify({ blocks: d.blocks.slice(-3), fb: d.fb.slice(0, 80) }))
+  check('数链命中时间轴：「逻辑工具：数链（X链\+1） → 删 r1c3:9、r4c1:9」；无补全缺失候选；反馈含命中 + 已记入时间轴', d.blocks.some((b) => /^逻辑工具：数链（X链\+1） → 删 r1c3:9、r4c1:9/.test(b)) && !d.blocks.some((b) => /补全缺失候选/.test(b)) && /命中/.test(d.fb) && /已记入时间轴/.test(d.fb), JSON.stringify({ blocks: d.blocks.slice(-3), fb: d.fb.slice(0, 80) }))
   await p.quick('undo'); await sleep(560)
   d = await read()
-  check('撤销 数链：r1c3:9、r4c1:9 回来（候选回到全标值）；时间轴记「撤销：逻辑工具：数链（X链、摩天楼） → 删 …」', d.cands === nx25Cands && d.candKeys.includes('r1c3:9') && d.candKeys.includes('r4c1:9') && d.blocks.some((b) => /^撤销：逻辑工具：数链（X链、摩天楼） → 删 /.test(b)), JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2) }))
+  check('撤销 数链：r1c3:9、r4c1:9 回来（候选回到全标值）；时间轴记「撤销：逻辑工具：数链（X链+1） → 删 …」', d.cands === nx25Cands && d.candKeys.includes('r1c3:9') && d.candKeys.includes('r4c1:9') && d.blocks.some((b) => /^撤销：逻辑工具：数链（X链\+1） → 删 /.test(b)), JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2) }))
   // 错数字组合：r3c1:4 + r6c3:9（不是同一条 9 链）→ miss
   await selKey('r3c1:4'); await selKey('r6c3:9')
   const beforeWrong = await read()
@@ -3138,12 +3379,12 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('续二十二 默认多选格（逻辑页签）：只点格 r4c7、r4c8（不点候选）→ 选中行「已选 2 格 · r4c7 r4c8」；清空所选可用；候选多选 0', /已选 2 格 · r4c7 r4c8/.test(d.selectedText) && d.opts.includes('tool:clear') && d.toolCands.length === 0, JSON.stringify({ sel: d.selectedText, tc: d.toolCands.length }))
   await clickFam('remainders')
   d = await read()
-  check('续二十二 剩余工具（宫剩余）：选 r4c7、r4c8 两格 → 命中「宫剩余」（第 4 行数字 9 的剩余位置 r4c7,r4c8 同在第 3 宫）→ 删 r4c1:9、r4c2:9；时间轴「逻辑工具：剩余（宫剩余） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '剩余' && d.result.matched === '宫剩余、group剩余' && /r4c1:9/.test(d.result.elim) && /r4c2:9/.test(d.result.elim) && d.blocks.some((b) => /^逻辑工具：剩余（宫剩余、group剩余） → 删 /.test(b)), JSON.stringify({ result: d.result, blocks: d.blocks.slice(-2) }))
+  check('续二十二 剩余工具（宫剩余）：选 r4c7、r4c8 两格 → 命中「宫剩余」（第 4 行数字 9 的剩余位置 r4c7,r4c8 同在第 3 宫）→ 删 r4c1:9、r4c2:9；时间轴「逻辑工具：剩余（宫剩余） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '剩余' && d.result.matched === '宫剩余、group剩余' && /r4c1:9/.test(d.result.elim) && /r4c2:9/.test(d.result.elim) && d.blocks.some((b) => /^逻辑工具：剩余（宫剩余\+1） → 删 /.test(b)), JSON.stringify({ result: d.result, blocks: d.blocks.slice(-2) }))
   await p.quick('undo'); await sleep(560)
   await p.cellSafe('r3c1'); await sleep(110); await p.cellSafe('r3c2'); await sleep(170)
   await clickFam('remainders')
   d = await read()
-  check('续二十二 剩余工具（行列剩余）：选 r3c1、r3c2 两格 → 命中「行列剩余」（第 3 行 4/9 的剩余位置都在第 1 宫）→ 删 r2c1:4、r2c2:4、r1c1:9、r1c2:9、r1c3:9；时间轴「逻辑工具：剩余（行列剩余） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '剩余' && d.result.matched === '行列剩余、group剩余' && /r2c1:4/.test(d.result.elim) && /r1c3:9/.test(d.result.elim) && d.blocks.some((b) => /^逻辑工具：剩余（行列剩余、group剩余） → 删 /.test(b)), JSON.stringify({ result: d.result, blocks: d.blocks.slice(-2) }))
+  check('续二十二 剩余工具（行列剩余）：选 r3c1、r3c2 两格 → 命中「行列剩余」（第 3 行 4/9 的剩余位置都在第 1 宫）→ 删 r2c1:4、r2c2:4、r1c1:9、r1c2:9、r1c3:9；时间轴「逻辑工具：剩余（行列剩余） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '剩余' && d.result.matched === '行列剩余、group剩余' && /r2c1:4/.test(d.result.elim) && /r1c3:9/.test(d.result.elim) && d.blocks.some((b) => /^逻辑工具：剩余（行列剩余\+1） → 删 /.test(b)), JSON.stringify({ result: d.result, blocks: d.blocks.slice(-2) }))
   await p.quick('undo'); await sleep(560)
 
   // ---------- D. 换 Nx34：翼端点（r2c5:9 + r3c4:8）→ XY-Wing；单端点 miss；4 键逐个判定 ----------
@@ -3157,7 +3398,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await selKey('r3c4:8')
   await clickFam('wings')
   d = await read()
-  check('选两翼端点 r2c5:9 + r3c4:8 → 翼 命中「XY-Wing」：删 r3c2:8、r3c3:8（候选 -2）；不圈 pattern；时间轴「逻辑工具：翼（XY-Wing） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '翼' && d.result.matched === 'XY-Wing' && d.result.strategy === 'XY-Wing' && d.result.famTag === '翼' && /r3c2:8/.test(d.result.elim) && /r3c3:8/.test(d.result.elim) && d.cands === nx34Cands - 2 && d.toolPat.length === 0 && d.blocks.some((b) => /^逻辑工具：翼（XY-Wing） → 删 /.test(b)), JSON.stringify({ result: d.result, cands: d.cands }))
+  check('选两翼端点 r2c5:9 + r3c4:8 → 翼 命中「XY-Wing」：删 r3c2:8、r3c3:8（候选 -2）；不圈 pattern；时间轴「逻辑工具：翼（Y翼） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '翼' && d.result.matched === 'XY-Wing' && d.result.strategy === 'XY-Wing' && d.result.famTag === '翼' && /r3c2:8/.test(d.result.elim) && /r3c3:8/.test(d.result.elim) && d.cands === nx34Cands - 2 && d.toolPat.length === 0 && d.blocks.some((b) => /^逻辑工具：翼（Y翼） → 删 /.test(b)), JSON.stringify({ result: d.result, cands: d.cands }))
   check('续二十四 极简命中策略（桌面）：翼命中后同行策略标签显示「命中：Y翼」（XY-Wing 极简名；结果卡仍 XY-Wing）；标签 role=button、可点击', d.mini && d.mini.text === '命中：Y翼' && d.mini.status === 'hit' && d.mini.role === 'button' && d.mini.names === 'XY-Wing' && d.result && d.result.matched === 'XY-Wing', JSON.stringify({ mini: d.mini, matched: d.result && d.result.matched }))
   await p.quick('undo'); await sleep(560)
   // 续二十二: 宽容匹配（多选格）— 只选 Y-wing 的 3 格（r2c5 翼 + r2c2 枢轴 + r3c4 翼，不点候选）→ 翼 XY-Wing 命中
@@ -3165,7 +3406,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   const before3 = await read()
   await clickFam('wings'); await sleep(300)
   d = await read()
-  check('续二十二 宽容匹配（只选 3 格）：r2c5、r2c2、r3c4 → 翼命中「XY-Wing」→ 删 r3c2:8、r3c3:8（候选 -2；多选格也能认，不再要求只选候选/只选两翼）；时间轴记「逻辑工具：翼（XY-Wing） → 删 …」', before3.toolCands.length === 0 && /已选 3 格 · r2c5 r2c2 r3c4/.test(before3.selectedText) && d.result && d.result.status === 'hit' && d.result.matched === 'XY-Wing' && /r3c2:8/.test(d.result.elim) && /r3c3:8/.test(d.result.elim) && d.cands === before3.cands - 2 && d.blocks.some((b) => /^逻辑工具：翼（XY-Wing） → 删 r3c2:8、r3c3:8$/.test(b)), JSON.stringify({ sel: before3.selectedText, result: d.result, cands: [before3.cands, d.cands], blocks: d.blocks.slice(-2) }))
+  check('续二十二 宽容匹配（只选 3 格）：r2c5、r2c2、r3c4 → 翼命中「XY-Wing」→ 删 r3c2:8、r3c3:8（候选 -2；多选格也能认，不再要求只选候选/只选两翼）；时间轴记「逻辑工具：翼（Y翼） → 删 …」', before3.toolCands.length === 0 && /已选 3 格 · r2c5 r2c2 r3c4/.test(before3.selectedText) && d.result && d.result.status === 'hit' && d.result.matched === 'XY-Wing' && /r3c2:8/.test(d.result.elim) && /r3c3:8/.test(d.result.elim) && d.cands === before3.cands - 2 && d.blocks.some((b) => /^逻辑工具：翼（Y翼） → 删 r3c2:8、r3c3:8$/.test(b)), JSON.stringify({ sel: before3.selectedText, result: d.result, cands: [before3.cands, d.cands], blocks: d.blocks.slice(-2) }))
   await p.quick('undo'); await sleep(560)
 
   // 4 键逐个判定（Nx34，选 r2c5:9 + r3c4:8）：数对/数链/鱼 miss、翼 hit；每键都有结果卡、label 正确、无 error

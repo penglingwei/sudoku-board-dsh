@@ -13,6 +13,7 @@ import { BUILTIN_PUZZLES } from './puzzles.js'
 import { EXTRA_PUZZLES } from './puzzles-extra.js'
 import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
+import { UPDATE_NOTES } from './update-notes.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
 import { parseTestChainFromUrl, parseTestAddressTokens } from '../../dsh/plugins/sudoku-board/lib/test-chain.mjs'
@@ -211,7 +212,7 @@ function makeImported(result) {
 }
 
 /**
- * 续二十六 (2026-12-29 10:41–10:44 用户): 「导出记录能不能导入当前网站」「自动判断导入的数据是什么格式」。
+ * 续二十七 (2026-12-29 10:41–10:44 用户): 「导出记录能不能导入当前网站」「自动判断导入的数据是什么格式」。
  * 把 detectImportPayload 识别出的导出记录 / 导出状态 / 快照计划成：目标题目（能对上内置题就回原题；
  * 否则建自定义 DIY 题）+ 还原后的编辑器状态 + 时间轴（有每步完整状态则完整恢复；否则只恢复当前盘面）。
  * 纯函数（除读 ALL_PUZZLES / parseSpec / normalizeEditorState），不写 localStorage；由 App 的 runImportRecord 落盘。
@@ -239,8 +240,10 @@ function planRecordImport(det) {
   for (const cell of Object.keys(baseGivens)) { if (!(cell in values)) values[cell] = baseGivens[cell] }
   // 与 base 给定不一致的值（除非该格是自定义题给定）→ 交给 normalizeEditorState 校验；先去掉与给定同格但不同数的值避免脏值
   for (const cell of Object.keys(baseGivens)) { values[cell] = baseGivens[cell] }
-  const fresh = {}
-  for (const cell of Object.keys(values)) if (!(cell in baseGivens)) fresh[cell] = true
+  // 续二十七：网页版的 fills 不设 editor.fresh（导出状态里 newCells 为空），stateId 也因此把所有
+  // values 当作非「新填」哈希；导入时不能自动把非给定值标成 fresh，否则 stateId 会变（如 0600be06→0931393b）。
+  // 有显式 fresh 就沿用（兼容 DSH 快照/带 fresh 的旧状态），否则保持空。
+  const fresh = (obj.fresh && typeof obj.fresh === 'object' && !Array.isArray(obj.fresh)) ? obj.fresh : {}
   const rawEditor = {
     values, fresh,
     candidates: obj.candidates && typeof obj.candidates === 'object' ? obj.candidates : {},
@@ -300,6 +303,7 @@ function helpParagraphs(deploy) {
   return [
     h('p', { key: 'p-import' }, '导入（自动识别格式）：点右上角「导入」（手机在更多里），把内容粘贴进来或点「选择 .json / .md 文件」；在页面空白处 Ctrl+V 也可直接识别。支持 4 种，自动判断无需选格式：① 从 sudoku.coach 复制题面（Ctrl+C 压缩文本 SCv7_32_… 或 Ctrl+X 81 位）；② 81 位题面（1–9 给定、0 或 . 空格）与 9 行网格；③ 本页「导出记录」.json（默认含每步完整状态，可连时间轴一起还原；取消勾选则只还原当前盘面）/ .md（回放 JSON 只含当前盘面）；④ 「导出状态」.json / .md（盘面+候选+标注，无时间轴）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴：题面（81 位 / 9 行网格 / sudoku.coach 压缩文本）→ 载入为自定义题目；导出记录 / 导出状态的 JSON 或整段文字 → 还原盘面、候选、标注（.json 记录可连时间轴；导出状态与 .md 记录时间轴为「开始 → 导入记录」）。'),
+    h('p', { key: 'p-update' }, '更新说明：点更新提示里的「更新 / 立即刷新」重新加载后，会自动弹出「更新说明」面板，列出这一批实现了什么、还有什么没实现/已知限制（完整记录见更新日志）；「已更新到最新版本」确认条上也能再打开。'),
     h('p', { key: 'p-builtin' }, '本页自带 40 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 20 道「硬核」题（Nx46–Nx65：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 25–31、留 50+ 格；前 10 道 Nx46–Nx55 需 8–15 步硬技巧，第二弹 Nx56–Nx65 需 8–12 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；均来自同一个题库，不含答案显示）。'),
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
     h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。「附带每步完整状态」默认勾选（导出的 .json 可回本页「导入」连时间轴一起还原；取消勾选可减小体积，但导入只还原当前盘面）。'),
@@ -377,7 +381,7 @@ function UpdateNotice({ version, phase, onDismiss, onRefresh }) {
 
 /** 「已更新到最新版本」确认条（续七）：重载完成后短暂显示（自动消失，约 2.8s），让用户确认
  *  刚才的「立即刷新」已经生效（新版本页面看起来可能与旧版一模一样）；点一下可提前关闭。 */
-function UpdateDone({ version, onClose }) {
+function UpdateDone({ version, onClose, onOpenNotes }) {
   return h('div', {
     className: 'sb-update sb-update-done', 'data-web-update-done': '', 'data-web-update-done-version': version || '',
     role: 'status', 'aria-live': 'polite', 'aria-label': '已更新到最新版本',
@@ -393,6 +397,10 @@ function UpdateDone({ version, onClose }) {
         h('span', { className: 'sb-update-heading', 'data-web-update-done-heading': '' }, '已更新到最新版本'),
       ),
       h('div', { className: 'sb-update-sub', 'data-web-update-done-sub': '' }, '新版本已生效；做题进度已自动保留。'),
+      onOpenNotes ? h('button', {
+        type: 'button', className: 'sb-update-notes-open', 'data-web-update-notes-open': '',
+        onClick: (e) => { try { if (e) e.stopPropagation() } catch { /* ignore */ } onOpenNotes() },
+      }, '更新说明：这次更新了什么？') : null,
     ),
   )
 }
@@ -447,11 +455,12 @@ function App() {
   // 续二十一: phones put secondary actions (说明/更新日志/导出/导入/部署 Prompt/GitHub) in a
   // 「更多」sheet so the top bar only carries brand + timer + puzzle picker + more (no random: 续二十二 removed it — accidental taps lost progress).
   const [moreOpen, setMoreOpen] = React.useState(false)
+  const [updateNotesOpen, setUpdateNotesOpen] = React.useState(false)
   const [pickerFilter, setPickerFilter] = React.useState('all')
   // QA fix (2026-12-27): while any modal is open the page behind it is inert, board shortcuts
   // are ignored (client.js checks [data-web-modal]) and Esc only closes the modal. The update
   // toast hides behind modals instead of covering them.
-  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen
+  const anyModal = importOpen || helpOpen || exportOpen || pickerOpen || stateExportOpen || moreOpen || updateNotesOpen
   const [progress, setProgress] = React.useState(loadProgress)
   // 续十八: per-puzzle timer (persisted; pause stops accumulation). Tick state re-renders 1×/s.
   const [timerMap, setTimerMap] = React.useState(loadTimerMap)
@@ -801,6 +810,7 @@ function App() {
       else if (exportOpen) setExportOpen(false)
       else if (stateExportOpen) setStateExportOpen(false)
       else if (importOpen) setImportOpen(false)
+      else if (updateNotesOpen) setUpdateNotesOpen(false)
       else if (helpOpen) setHelpOpen(false)
     }
     window.addEventListener('keydown', onKey, true)
@@ -816,7 +826,7 @@ function App() {
       clearTimeout(t)
       for (const el of inertEls) { try { el.removeAttribute('inert') } catch { /* ignore */ } }
     }
-  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, anyModal])
+  }, [importOpen, helpOpen, exportOpen, pickerOpen, stateExportOpen, moreOpen, updateNotesOpen, anyModal])
 
   // Move focus into the help / export dialogs when they open (picker & import focus their own
   // controls below); combined with inert on the page behind, Tab stays inside the dialog.
@@ -844,7 +854,7 @@ function App() {
     return () => clearTimeout(t)
   }, [pickerOpen])
 
-  /** 续二十六：把识别出的导出记录 / 导出状态 / 快照还原到当前网站（写本机 draft + 切题 + 重置计时/进度）。 */
+  /** 续二十七：把识别出的导出记录 / 导出状态 / 快照还原到当前网站（写本机 draft + 切题 + 重置计时/进度）。 */
   const runImportRecord = React.useCallback((det) => {
     const plan = planRecordImport(det)
     if (!plan.ok) return { ok: false, errors: plan.errors || ['记录无法导入。'] }
@@ -1140,7 +1150,7 @@ function App() {
     return info
   }, [buildExport])
   const openExport = () => {
-    // 续二十六：默认附带每步完整状态，导出的 .json 才能回本页「导入」连时间轴一起还原（可取消勾选减体积）。
+    // 续二十七：默认附带每步完整状态，导出的 .json 才能回本页「导入」连时间轴一起还原（可取消勾选减体积）。
     setExportIncludeStates(true)
     setExportOpen(true)
     refreshExport(true)
@@ -1333,6 +1343,8 @@ function App() {
       let lv = ''
       try { const m = document.querySelector('meta[name="sb-version"]'); lv = normalizeVersion(m ? m.getAttribute('content') : '') } catch { /* ignore */ }
       setUpdateDoneVersion(lv || wasReloading)
+      // 续二十七: 更新刷新完成后自动弹出「更新说明」面板（实现了什么 / 还没实现什么）。
+      setUpdateNotesOpen(true)
     }
     const onPageShow = (e) => {
       if (!e || !e.persisted) return
@@ -1579,7 +1591,7 @@ function App() {
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导出状态'), h('span', { className: 'more-item-sub' }, '完整盘面状态 JSON；复制给助手分析/求提示')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'import', onClick: () => { setMoreOpen(false); openImport() } },
-            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导入'), h('span', { className: 'more-item-sub' }, '题面 / 导出记录 / 导出状态（自动识别）')),
+            h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, '导入'), h('span', { className: 'more-item-sub' }, '题面 / 记录 / 状态（自动识别）')),
             h('span', { className: 'more-item-arrow', 'aria-hidden': 'true' }, '›')),
           h('button', { type: 'button', className: 'more-item', 'data-web-more-item': 'deploy', onClick: () => { setMoreOpen(false); copyDeployPrompt() } },
             h('span', { className: 'more-item-main' }, h('span', { className: 'more-item-label' }, deployCopied ? '已复制部署 Prompt ✓' : '复制部署 Prompt'), h('span', { className: 'more-item-sub' }, '发给你的 AI Agent，部署到你自己的 GitHub Pages')),
@@ -1732,6 +1744,28 @@ function App() {
         ),
       ),
     ) : null,
+    updateNotesOpen ? h('div', {
+      className: 'modal-backdrop', 'data-web-update-notes-modal': '', 'data-web-modal': '',
+      onMouseDown: (e) => { if (e.target === e.currentTarget) setUpdateNotesOpen(false) },
+    },
+      h('div', { className: 'modal modal-update-notes', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'update-notes-title' },
+        h('div', { className: 'modal-head' },
+          h('h2', { id: 'update-notes-title', 'data-web-update-notes-title': '' }, '更新说明 · ' + UPDATE_NOTES.title),
+          h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setUpdateNotesOpen(false) }, '×'),
+        ),
+        h('p', { className: 'modal-desc' }, '点「更新 / 立即刷新」重新加载后自动弹出一次：这里列出这一批实现了什么、还有什么没实现（完整记录见更新日志）。'),
+        h('div', { className: 'update-notes-body', 'data-web-update-notes-body': '' },
+          h('h3', { className: 'update-notes-h', 'data-web-update-notes-h': 'done' }, '这次实现了（' + String(UPDATE_NOTES.implemented.length) + '）'),
+          h('ul', { className: 'update-notes-list', 'data-web-update-notes-list': 'done' }, UPDATE_NOTES.implemented.map((t, i) => h('li', { key: 'done:' + String(i) }, t))),
+          h('h3', { className: 'update-notes-h', 'data-web-update-notes-h': 'pending' }, '还没实现 / 已知限制（' + String(UPDATE_NOTES.pending.length) + '）'),
+          h('ul', { className: 'update-notes-list', 'data-web-update-notes-list': 'pending' }, UPDATE_NOTES.pending.map((t, i) => h('li', { key: 'pend:' + String(i) }, t))),
+        ),
+        h('div', { className: 'modal-actions' },
+          h('a', { className: 'btn btn-ghost', href: 'changelog.html', target: '_blank', rel: 'noopener', 'data-web-update-notes-changelog': '' }, '查看完整更新日志'),
+          h('button', { type: 'button', className: 'btn btn-primary', 'data-web-update-notes-close': '', onClick: () => setUpdateNotesOpen(false) }, '知道了'),
+        ),
+      ),
+    ) : null,
     helpOpen ? h('div', {
       className: 'modal-backdrop', 'data-web-help-modal': '', 'data-web-modal': '',
       onMouseDown: (e) => { if (e.target === e.currentTarget) setHelpOpen(false) },
@@ -1831,8 +1865,10 @@ function App() {
     ) : null,
     updateVersion && !anyModal
       ? h(UpdateNotice, { version: updateVersion, phase: updatePhase, onDismiss: dismissUpdate, onRefresh: refreshForUpdate })
-      : updateDoneVersion && !anyModal
-        ? h(UpdateDone, { version: updateDoneVersion, onClose: () => setUpdateDoneVersion('') })
+      : updateDoneVersion
+        // 续二十七: keep the 「已更新」 confirmation bar mounted even while the update-notes panel is open
+        // (the panel is a modal; the bar still carries the 「更新说明」 re-open button).
+        ? h(UpdateDone, { version: updateDoneVersion, onClose: () => setUpdateDoneVersion(''), onOpenNotes: () => { setUpdateDoneVersion(''); setUpdateNotesOpen(true) } })
         : null,
   )
 }

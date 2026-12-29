@@ -6,7 +6,7 @@
   "description": "Standalone web page for the sudoku-board editor (GitHub Pages). Built from the same client.js as the DSH plugin.",
   "scripts": {
     "build": "node scripts/gen-puzzles.mjs && node scripts/gen-puzzles-extra.mjs && node build.mjs",
-    "test": "node test/import.test.mjs && node test/puzzles.test.mjs && node test/puzzles-extra.test.mjs && node test/export-docs.test.mjs && node test/update-notice.test.mjs && node test/annotation-spec.test.mjs && node test/test-chain.test.mjs && node test/deploy-prompt.test.mjs && node test/logic-tools.test.mjs",
+    "test": "node test/import.test.mjs && node test/puzzles.test.mjs && node test/puzzles-extra.test.mjs && node test/export-docs.test.mjs && node test/update-notice.test.mjs && node test/annotation-spec.test.mjs && node test/test-chain.test.mjs && node test/deploy-prompt.test.mjs && node test/logic-tools.test.mjs && node test/record-import.test.mjs && node test/logic-selection-matrix.test.mjs",
     "check:tools": "node scripts/tool-loop-check.mjs",
     "gen:puzzles": "node scripts/gen-puzzles.mjs && node scripts/gen-puzzles-extra.mjs",
     "check:hl": "node scripts/tool-loop-check.mjs --only hlsw",
