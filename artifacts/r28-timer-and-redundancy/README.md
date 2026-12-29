@@ -55,9 +55,20 @@
 - 求解器仅经典 9×9、按给定求解、只读显示/复制、不自动填盘；无给定/自定义盘按当前盘面；混沌盘不支持；没有分步讲解。
 - 真机触摸/手机求解器弹层未手测（headless 1280×900 + 390/320 几何与单测）。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（13:12 CST）
 
-- 待补：PR 合并、deploy run、线上 version、live 复测（计时几何、ad310558 摩天楼/翼、隐藏数对选待删候选、求解器入口/Nx57 已知格、说明文案）与 Before 对照。
+- PR 合并：merge commit **`82a0914a4bc137e04801e42d7e98cf74d52fe6c7`** → deploy run [`52453201327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52453201327) **success** → 线上 `version.json` `10bdc9cb375b` → **`82a0914a4bc1`**（13:12 CST 起）。
+- Live 复测（`probe-r28-live.mjs --base https://penglingwei.github.io/sudoku-board-dsh/ --out r28-live-after`；`r28-live-after/` + `live-compare.log`；**7/7 PASS**）：
+  - L1 计时按钮：`inCol=true`、`inRight=false`；药丸中心=卡片中心（偏差 0）；行底≤卡片顶（间隙 8）；卡片高 497.22（Before 线上续二十七 549.22）；棋盘尺寸不变。
+  - L2 数链 4 个 5（ad310558 摩天楼）：hit「摩天楼」只删 `r1c3:5`（r3c1:5/r9c3:5 保留）；Before 线上续二十七：hit「X链、摩天楼」删 3。
+  - L3 翼 同一选区：miss（候选不变）；Before：hit「W-Wing」删 r1c3:5、r8c1:5。
+  - L4 冗余选区（Nx25 隐藏数对选待删候选 r3c1:6+r3c2:2）：hit「隐性数对」删 4（r3c1:6、r3c2:2、r3c2:3、r3c2:6）；Before：miss。
+  - L5 说明弹层：逻辑不是求解器 + 独立求解器两段 + 打开按钮（Before 无）；L6 Nx57 求解器：标题「数独求解器（独立入口，不是逻辑工具）」；81 格每行 1–9；r1c3=7、r3c6=2、r8c1=6；只读不改盘（24 给定）。
+  - L7 与本地 After 逐项一致。
+- 线上 `changelog.html` 复核：`#c28`/续二十八/摩天楼/独立入口 均在；无未填占位符。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11ax / changelog #r28 线上信息回填（docs-live 提交，见 PR live comment）；`r28-live-after/`、`live-compare.log` 入库。
+- CI（deploy run `52453201327`）：`npm test`（web 单测含 solver/矩阵 59/59）通过；`check:tools` 在构建产物上全量 **37/37 loops，688 checks，0 failed**；`Publish to gh-pages` 成功（`3cf314a`）；run **success**（13:12:11 CST）。
+- 本地全量（最终构建，clean 重跑）：**37/37 loops，688 checks，0 failed**（`logs/r28-full.log` / `r28-full.json`；本地第一轮 36/37 仅因 update 闭环仍断言旧 R27 说明条目，改断言后 update 21/21 + clean 重跑 37/37）。
 
 ## 7. 复现脚本
 

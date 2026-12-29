@@ -1,0 +1,208 @@
+{
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-29T05:14:46.260Z",
+ "timer": {
+  "inRight": false,
+  "inCol": true,
+  "pillCx": 1064,
+  "cardCx": 1064,
+  "rowB": 239.39,
+  "cardT": 247.39,
+  "cardH": 497.22,
+  "board": {
+   "l": 52,
+   "t": 70,
+   "r": 860,
+   "b": 878,
+   "w": 808,
+   "h": 808,
+   "cx": 456,
+   "cy": 474
+  },
+  "scrollW": 1280,
+  "vw": 1280
+ },
+ "skyscraper": {
+  "res": {
+   "st": "hit",
+   "matched": "摩天楼",
+   "elim": "r1c3:5"
+  },
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数链（摩天楼） → 删 r1c3:5"
+  ],
+  "cands": 102,
+  "has_r3c1_5": true,
+  "has_r9c3_5": true,
+  "has_r1c3_5": false
+ },
+ "wings": {
+  "res": {
+   "st": "miss",
+   "matched": "",
+   "elim": ""
+  },
+  "blocks": [
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数链（摩天楼） → 删 r1c3:5",
+   "撤销：逻辑工具：数链（摩天楼） → 删 r1c3:5"
+  ],
+  "cands": 103,
+  "has_r1c3_5": true,
+  "has_r8c1_5": true
+ },
+ "redundancy": {
+  "res": {
+   "st": "hit",
+   "matched": "隐性数对",
+   "elim": "r3c1:6 r3c2:2 r3c2:3 r3c2:6"
+  },
+  "blocks": [
+   "开始",
+   "全标候选",
+   "逻辑工具：数对（隐性数对） → 删 r3c1:6、r3c2:2、r3c2:3、r3c2:6"
+  ],
+  "cands": 227,
+  "has_r3c1_6": false,
+  "has_r3c2_2": false
+ },
+ "solver": {
+  "active": "硬核 ⑫Nx57 · 24 给定",
+  "help": {
+   "active": "硬核 ⑫Nx57 · 24 给定",
+   "logic": "「逻辑」工具不是数独求解器：它只按你选中的候选数/格，判断这组选区构成哪个技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），命中就删该技巧能删的候选或填数，并把识别信息记进时间轴；没识别到就如实报未命中，不会拿别处/无关的 W 翼/强链环硬凑，也不会替你找下一步或整盘求解（选错了/不够就报未命中，你也可以直接手动删候选）。",
+   "solver": "数独求解器（独立入口，不是逻辑工具）：按题目给定（试填错的 values 不参与）求出完整解，只读显示、可复制，不改盘面；仅支持经典 9×9。需要「直接看答案/核对」时用它，想练「为什么」就继续用逻辑工具按选区识别。",
+   "btn": true,
+   "helpOpen": true
+  },
+  "modal": {
+   "open": true,
+   "helpOpen": false,
+   "title": "数独求解器（独立入口，不是逻辑工具）",
+   "note": "「逻辑」工具不是数独求解器：它只按你选中的候选/格识别技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），没识别到就报未命中；想直接看答案/核对用这里的求解器，想练「为什么」用逻辑工具。",
+   "r1c3": 7,
+   "r3c6": 2,
+   "r8c1": 6,
+   "n": 81,
+   "allValid": true,
+   "rowsOk": true,
+   "values": 24
+  }
+ },
+ "before": {
+  "timer": {
+   "timer": {
+    "l": 1079.13,
+    "t": 215.39,
+    "r": 1224,
+    "b": 249.39,
+    "w": 144.88,
+    "h": 34,
+    "cx": 1151.56,
+    "cy": 232.39
+   },
+   "row": {
+    "l": 904,
+    "t": 214.39,
+    "r": 1224,
+    "b": 250.39,
+    "w": 320,
+    "h": 36,
+    "cx": 1064,
+    "cy": 232.39
+   },
+   "rowDir": "right",
+   "card": {
+    "l": 889,
+    "t": 199.39,
+    "r": 1239,
+    "b": 748.61,
+    "w": 350,
+    "h": 549.22,
+    "cx": 1064,
+    "cy": 474
+   },
+   "col": null,
+   "board": {
+    "l": 52,
+    "t": 70,
+    "r": 860,
+    "b": 878,
+    "w": 808,
+    "h": 808,
+    "cx": 456,
+    "cy": 474
+   },
+   "inRight": true,
+   "inCol": false,
+   "cardStyle": {
+    "radius": "22px",
+    "bg": "rgb(255, 255, 255)",
+    "pad": "14px 14px 11px",
+    "oy": "auto"
+   },
+   "scrollH": 900,
+   "scrollW": 1280,
+   "vw": 1280,
+   "vh": 900
+  },
+  "skyscraper": {
+   "active": "硬核 ⑫Nx57 · 24 给定",
+   "res": {
+    "st": "hit",
+    "matched": "X链、摩天楼",
+    "elim": "r1c3:5 r3c1:5 r9c3:5"
+   },
+   "blocks": [
+    "开始",
+    "导入记录（导出状态 · 当前盘面）",
+    "逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5"
+   ],
+   "cands": 100,
+   "has_r3c1_5": false,
+   "has_r9c3_5": false,
+   "has_r1c3_5": false
+  },
+  "wings": {
+   "res": {
+    "st": "hit",
+    "matched": "W-Wing",
+    "elim": "r1c3:5 r8c1:5"
+   },
+   "blocks": [
+    "逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5",
+    "撤销：逻辑工具：数链（X链+1） → 删 r1c3:5、r3c1:5、r9c3:5",
+    "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5"
+   ],
+   "cands": 101,
+   "has_r1c3_5": false,
+   "has_r8c1_5": false
+  },
+  "redundancy": {
+   "res": {
+    "st": "miss",
+    "matched": "",
+    "elim": ""
+   },
+   "blocks": [
+    "开始",
+    "全标候选"
+   ],
+   "cands": 231,
+   "has_r3c1_6": true,
+   "has_r3c2_2": true
+  },
+  "solver": {
+   "tag": "before",
+   "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+   "help": {
+    "logic": "",
+    "solver": "",
+    "btn": false,
+    "helpOpen": true
+   }
+  }
+ }
+}
