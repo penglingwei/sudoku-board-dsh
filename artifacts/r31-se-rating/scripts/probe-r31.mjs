@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import { openPage, sleep } from './hl-lib.mjs';
+const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,arr)=>{ if(v.startsWith('--')) a.push([v.slice(2), arr[i+1]]); return a; },[]));
+const base=args.base||'http://127.0.0.1:8807/', out=args.out||'/tmp/sudoku-work2/r31-evidence/after';
+fs.mkdirSync(out,{recursive:true});
+const p=await openPage({url:'about:blank',port:18300+Math.floor(Math.random()*40),profile:'/tmp/sudoku-work2/chrome-r31-'+Date.now(),w:1280,h:900});
+const {c,ev,mouse,child}=p;
+const shot=async(n)=>{ const r=await c.send('Page.captureScreenshot',{format:'png'}); fs.writeFileSync(out+'/'+n+'.png', Buffer.from(r.data,'base64')); };
+const clickAt=async(sel,wait=350)=>{ const r=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2};})()`); if(!r) throw new Error('missing '+sel); await mouse(r.x,r.y); await sleep(wait); };
+const waitFor=async(sel,ms=18000)=>{ const t0=Date.now(); while(Date.now()-t0<ms){ try{ if(await ev(`!!document.querySelector(${JSON.stringify(sel)})`)) return true }catch(e){} await sleep(200) } throw new Error('timeout '+sel); };
+const fresh=async()=>{ await c.send('Page.navigate',{url:base+'?r='+Date.now()}); await sleep(2400); await ev(`(()=>{try{localStorage.clear();sessionStorage.clear()}catch(e){}; return true})()`); await c.send('Page.reload',{ignoreCache:true}); await waitFor('[data-web-puzzle-picker]',20000); await waitFor('figure [data-sb-value]',18000); await sleep(900); };
+const readPicker=()=>ev(`(()=>{const sc=document.querySelector('[data-web-picker-scroll]'); const cards=[...document.querySelectorAll('[data-web-picker-card]')]; const sel=document.querySelector('[data-web-picker-card][aria-current="true"]'); const hint=(document.querySelector('.picker-foot-hint')||{}).textContent||''; const rr=(e)=>{if(!e)return null; const b=e.getBoundingClientRect(); return {t:Math.round(b.top),b:Math.round(b.bottom),h:Math.round(b.height),w:Math.round(b.width)}}; const s=rr(sc), sr=rr(sel); return {n:cards.length, se:cards.map(e=>({id:e.getAttribute('data-puzzle-id'), se:((e.querySelector('[data-web-picker-rating]')||{}).textContent||'').trim(), aria:e.getAttribute('aria-label')||'', title:((e.querySelector('[data-web-picker-rating]')||{}).title||''), h:Math.round(e.getBoundingClientRect().height)})).filter(c=>['Nx57','Nx36','Nx25','Nx41','Nx42','Nx65'].includes(c.id)), allHaveSe:cards.every(e=>!!e.querySelector('[data-web-picker-rating]')), hint, selId:sel?sel.getAttribute('data-puzzle-id'):null, scrollTop:sc?Math.round(sc.scrollTop):null, max:sc?Math.round(sc.scrollHeight-sc.clientHeight):null, sc:s, sel:sr, centerDiff:sr?Math.round((sr.t+sr.b)/2-(s.t+s.b)/2):null, vw:innerWidth, scrollW:document.documentElement.scrollWidth};})()`);
+await fresh();
+// select Nx57 (low in list) so picker opens centered on it + SE chips visible around current card
+await clickAt('[data-web-puzzle-picker]',520); await clickAt('[data-web-picker-card][data-puzzle-id="Nx57"]',1200); await waitFor('figure [data-sb-value]',10000); await sleep(800);
+await clickAt('[data-web-puzzle-picker]',700); const desktop=await readPicker(); await shot('r31-picker-desktop');
+await ev(`(()=>{const b=document.querySelector('[data-web-picker-modal] .modal-close'); if(b) b.click(); return true})()`); await sleep(350);
+await c.send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true}); await sleep(450);
+await clickAt('[data-web-puzzle-picker]',700); const mobile=await readPicker(); await shot('r31-picker-mobile');
+const R={base,at:new Date().toISOString(),desktop,mobile};
+fs.writeFileSync(out+'/results.json',JSON.stringify(R,null,1));
+const d=R.desktop;
+console.log('desktop:', JSON.stringify({n:d.n, allHaveSe:d.allHaveSe, se:d.se.map(x=>x.id+':'+x.se), selId:d.selId, centerDiff:d.centerDiff, scrollTop:d.scrollTop, max:d.max, cardH:d.se[0]&&d.se[0].h, hintSE:/SE/.test(d.hint)}));
+console.log('mobile:', JSON.stringify({n:R.mobile.n, allHaveSe:R.mobile.allHaveSe, se:R.mobile.se.map(x=>x.id+':'+x.se), selId:R.mobile.selId, centerDiff:R.mobile.centerDiff, scrollW:R.mobile.scrollW, vw:R.mobile.vw}));
+try{child.kill()}catch{}; process.exit(0);

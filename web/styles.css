@@ -927,6 +927,13 @@ body[data-ds-dark-theme] .level-card.is-selected {
 .level-card.is-selected::before { opacity: 1; }
 .level-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
 .level-card-top-right { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; }
+.level-card-se {
+  font-size: 10px; font-weight: 700; line-height: 1.5; letter-spacing: 0.01em;
+  padding: 1px 5px; border-radius: 6px;
+  background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe;
+  white-space: nowrap; flex: 0 0 auto;
+}
+:root[data-theme="dark"] .level-card-se, .dark .level-card-se { background: #312e81; color: #e0e7ff; border-color: #4338ca; }
 .level-card-flag {
   display: inline-flex; align-items: center; gap: 4px;
   height: 18px; padding: 0 6px;

@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import { openPage, sleep } from './hl-lib.mjs';
+const p=await openPage({url:'about:blank',port:16940,profile:'/tmp/sudoku-work2/chrome-r31s-'+Date.now(),w:1320,h:900});
+const {c,ev,child}=p;
+await c.send('Page.navigate',{url:'file:///tmp/sudoku-work2/evidence-r31-1.html'}); await sleep(1500);
+const h=await ev(`Math.ceil(document.documentElement.scrollHeight)`);
+await c.send('Emulation.setDeviceMetricsOverride',{width:1320,height:h,deviceScaleFactor:1,mobile:false}); await sleep(500);
+const r=await c.send('Page.captureScreenshot',{format:'png'}); fs.writeFileSync('/tmp/sudoku-work2/r31-before-after-1.png', Buffer.from(r.data,'base64'));
+console.log('r31 sheet height',h,'bytes',fs.statSync('/tmp/sudoku-work2/r31-before-after-1.png').size);
+try{child.kill()}catch{}; process.exit(0);
