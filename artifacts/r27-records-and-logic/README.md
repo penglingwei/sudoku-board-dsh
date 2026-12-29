@@ -72,6 +72,16 @@ PR：#55（合并/部署/live 后回填 §6）
 - 分项 targeted 日志（`artifacts/tool-loop/`）：`r27-logicsel.log`（26/26）、`r27-recordimport.log`（14/14）、`r27-update.log`（21/21）、`r27-v1tools.log`（32/32）、`r27-qa.log`（23/23）。
 - Live 复测：见 §6。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（2026-12-29 12:19 CST）
 
-- 待补：PR #55 合并、deploy run、线上 version、live 复测（导入记录、异数链 r3c2:5+r3c6:2、强链环 8 格、历史简化、更新说明面板 + Before 对照）与 compare。
+- PR #55 合并：merge commit **`10bdc9cb375b5c4fc6ec36457ed7ddf2d736668d`**；deploy run [`52446483649`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52446483649) **success**（job `deploy`；本地全量 36/36 loops / 672 checks；run 内无独立 check job）。
+- 线上 `version.json`：`ffa15627598f` → **`10bdc9cb375b`**（12:19 CST 起）。
+- Live 复测（`probe-r27-evidence.mjs --base https://penglingwei.github.io/sudoku-board-dsh/ --tag live --out r27-evidence/live-after`；`live-after/` + `live-compare.log`；**7/7 PASS**）：
+  - 导入记录 .json：回调 Nx57「已导入记录 … 38/81 格 · 43 候选格 · 时间轴 4 节点」；3 组双色网恢复；blocks 含 `逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5`、`填 r2c1=8`。Before 线上 R26（`ffa15627598f`）：同一 JSON 被当题面 → DIY「38 给定」、时间轴仅「开始」。
+  - 异数链：`r3c2:5 + r3c6:2` → hit「异数链」删 `r3c6:5`（r3c6:5 消失），时间轴 `逻辑工具：数链（异数链） → 删 r3c6:5`。Before：inert「X环」0 删数、r3c6:5 仍在。
+  - 强链环 8 格 + 3 组双色网：hit「强链环」删 `r1c3:5、r8c1:5`（两候选消失）。Before：inert「X环」0 删数、候选仍在。
+  - 历史简化：Nx25 `r3c1:9 + r6c3:9` → 时间轴块 `逻辑工具：数链（X链+1） → 删 r1c3:9、r4c1:9`。Before：`数链（X链、摩天楼）`。
+  - 更新说明面板：reload 标记后自动弹「更新说明 · 续二十七」（实现 6 / 未实现 4；确认条带重开按钮）。Before：只有已更新确认条。
+  - 与本地 After 逐项一致；`compare-r27-live.log` 全 PASS（7/7）。
+- 线上 `changelog.html` 复核：见 PR #55 live comment。
+- 文档：live 读数补记于 main docs-live 提交（本 README / 根 README / plugin README / SKILL 11aw / `live-after/` / `live-compare.log` / `artifacts/tool-loop/r27-*.log`）。
