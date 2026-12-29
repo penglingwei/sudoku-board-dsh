@@ -441,6 +441,8 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     // 链格外候选（别的实例的节点/无关候选）容忍；链格内的非节点候选：
     //  - 若该格同时选了节点（摩天楼 4 个 5 + r9c2:3）→ 当无关多选容忍；
     //  - 只选错数字/错数字落在没选节点的链格上（R20：r3c1:4 + r6c3:9）→ 不认（诚实 miss）。
+    // 至少 1 个所选候选是这条链的节点/待删（否则只选同格两候选 + 双色网注释时会被 XY链 实例蹭中 → 抢掉 X环/强链环）
+    if (!selectedKeys.some((k) => keyRelevant(k))) return false
     const badOnPat = nonRel.filter((k) => pat.includes(String(k).split(':')[0]))
     if (badOnPat.length) {
       const nodeSelected = selectedKeys.filter((k) => nodeKeys.has(String(k)))
