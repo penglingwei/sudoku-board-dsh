@@ -1,0 +1,64 @@
+=== watching run 52466573104 → version a99d4d5d21af
+14:43:00 run=52466573104 queued/
+14:43:14 run=52466573104 in_progress/
+14:43:27 run=52466573104 in_progress/
+14:43:41 run=52466573104 in_progress/
+14:43:54 run=52466573104 in_progress/
+14:44:08 run=52466573104 in_progress/
+14:44:22 run=52466573104 in_progress/
+14:44:36 run=52466573104 in_progress/
+14:44:49 run=52466573104 in_progress/
+14:45:03 run=52466573104 in_progress/
+14:45:16 run=52466573104 in_progress/
+14:45:30 run=52466573104 in_progress/
+14:45:43 run=52466573104 in_progress/
+14:45:57 run=52466573104 in_progress/
+14:46:10 run=52466573104 in_progress/
+14:46:23 run=52466573104 in_progress/
+14:46:37 run=52466573104 in_progress/
+14:46:50 run=52466573104 in_progress/
+14:47:04 run=52466573104 in_progress/
+14:47:17 run=52466573104 in_progress/
+14:47:31 run=52466573104 in_progress/
+14:47:44 run=52466573104 in_progress/
+14:47:58 run=52466573104 in_progress/
+14:48:14 run=52466573104 in_progress/
+14:48:28 run=52466573104 in_progress/
+14:48:41 run=52466573104 in_progress/
+14:48:54 run=52466573104 in_progress/
+14:49:08 run=52466573104 in_progress/
+14:49:21 run=52466573104 in_progress/
+14:49:34 run=52466573104 in_progress/
+14:49:47 run=52466573104 in_progress/
+14:50:01 run=52466573104 in_progress/
+14:50:14 run=52466573104 in_progress/
+14:50:29 run=52466573104 in_progress/
+14:50:42 run=52466573104 in_progress/
+14:50:56 run=52466573104 in_progress/
+14:51:09 run=52466573104 in_progress/
+14:51:22 run=52466573104 in_progress/
+14:51:37 run=52466573104 in_progress/
+14:51:50 run=52466573104 in_progress/
+14:52:04 run=52466573104 in_progress/
+14:52:17 run=52466573104 in_progress/
+14:52:30 run=52466573104 in_progress/
+14:52:44 run=52466573104 in_progress/
+14:52:58 run=52466573104 in_progress/
+14:53:12 run=52466573104 in_progress/
+14:53:25 run=52466573104 in_progress/
+14:53:38 run=52466573104 in_progress/
+14:53:52 run=52466573104 in_progress/
+14:54:05 run=52466573104 completed/success
+14:54:06 version=feaa43dcaa03
+14:54:13 version=feaa43dcaa03
+14:54:21 version=feaa43dcaa03
+14:54:29 version=feaa43dcaa03
+14:54:36 version=a99d4d5d21af
+LIVE_VERSION_OK a99d4d5d21af
+=== live probe
+desktop: {"n":40,"allHaveSe":true,"se":["Nx25:SE 6.5","Nx36:SE 4.6","Nx41:SE 4.8","Nx42:SE 5.6","Nx57:SE 6.0","Nx65:SE 6.5"],"selId":"Nx57","centerDiff":0,"scrollTop":620,"max":662,"cardH":108,"hintSE":true}
+mobile: {"n":40,"allHaveSe":true,"se":["Nx25:SE 6.5","Nx36:SE 4.6","Nx41:SE 4.8","Nx42:SE 5.6","Nx57:SE 6.0","Nx65:SE 6.5"],"selId":"Nx57","centerDiff":0,"scrollW":390,"vw":390}
+probe_exit=0
+=== changelog
+changelog: {'id="c31"': 1, '续三十一': 4, 'SE 参考': 2, '__R31': 1, '__R30': 0, 'id="c30"': 1, 'feaa43dcaa03': 4, '__R29': 0, '__R28': 0}
+=== done

@@ -51,9 +51,16 @@
 - SE 分与站点关卡标签（宗师/地狱/炼狱/奇趣/硬核）不严格单调：标签是站点难度，SE 看最难技巧（如 宗师 Nx26=4.6 用到 WXYZ，硬核 Nx57=6.0 用到 X链）。
 - 真机触摸未手测；更新说明随发布手工维护。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（14:54 CST）
 
-- 待补：PR 合并、deploy run、线上 version、live 复测（40 卡 SE 分/说明/居中不变）与 Before 对照。
+- PR #59 合并：merge commit **`a99d4d5d21af0e2b34e53ee71de0b920cbccd577`** → deploy run [`52466573104`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52466573104) **success** → 线上 `version.json` `feaa43dcaa03` → **`a99d4d5d21af`**（14:54 CST 起；docs-live 回填后为文档提交同一份代码）。
+- Live 复测（`probe-r31.mjs --base https://penglingwei.github.io/sudoku-board-dsh/ --out r31-live-after`；`r31-live-after/` + `live-compare.log`；**5/5 PASS**）：
+  - 桌面 1280×900：选关 40 张卡右上均有 `SE x.x`（Nx57=6.0、Nx36=4.6、Nx25=6.5、Nx41=4.8、Nx42=5.6、Nx65=6.5）；Nx57 的 aria 带「SE 参考 6.0」；底部说明含 SE 风格参考分/自算/非官方；Nx57 仍居中（中心差 0、卡高 108px 不变；底部说明变长使滚动区 max 646→662，仍居中，scrollTop 612→620）。
+  - 手机 390×844：40 卡都有 SE 分、当前卡居中差 0、无横向溢出。
+  - 与本地 After 逐项一致（Before 线上续三十 feaa43dcaa03：卡片无 SE 分、说明无 SE 文案；截图对照见 `r31-before-after-1.png`）。
+- 线上 `changelog.html` 复核：`#c31`/续三十一/SE 参考分 均在；`__R31` 占位符 0。
+- CI（deploy run `52466573104`）：`npm test` 通过（含 `se-rating.test.mjs`）；`check:tools` 在构建产物上全量 **38/38 loops，706 checks，0 failed**；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11ba / changelog #r31 线上信息回填（docs-live 提交）；`r31-live-after/`、`live-compare.log`、`logs/r31-deploy.log` 入库。
 
 ## 7. 复现
 

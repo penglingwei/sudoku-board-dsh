@@ -1,0 +1,6 @@
+TOTAL: 5 PASS / 0 FAIL
+PASS L1 线上选关 40 张卡都有 SE 参考分（SE x.x）：Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5、Nx41=SE 4.8、Nx42=SE 5.6、Nx65=SE 6.5 — {"n":40,"allHaveSe":true,"se":{"Nx25":"SE 6.5","Nx36":"SE 4.6","Nx41":"SE 4.8","Nx42":"SE 5.6","Nx57":"SE 6.0","Nx65":"SE 6.5"}}
+PASS L2 Nx57 aria 带「SE 参考 6.0」；悬浮 title 带「SE 参考 6.0（...最难技巧=x-chain...）」；底部说明含「SE 风格参考分」「自算」「非官方」 — {"aria":"硬核 ⑫ · Nx57 · 24 给定 · SE 参考 6.0（当前）","title":"SE 参考 6.0（SE 风格参考分，自算非官方 Sudoku Explainer；最难技巧=x-chain，步数 47）","hint":"右上「SE x.x」= SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）"}
+PASS L3 选关定位/卡片高度不变：Nx57 仍居中（中心差 0、卡高 108）；桌面 scrollTop 620/662（与本地 After 一致） — {"selId":"Nx57","centerDiff":0,"cardH":108,"scrollTop":620,"max":662,"local":{"scrollTop":620,"max":662}}
+PASS L4 手机 390×844：40 卡都有 SE 分、当前卡居中差 0、无横向溢出（scrollW=390≤vw）；scrollW 与本地一致 — {"n":40,"centerDiff":0,"scrollW":390,"vw":390}
+PASS L5 与本地 After 逐项一致（40 卡/说明/桌面+手机居中/卡高 108） — {"se":{"Nx25":"SE 6.5","Nx36":"SE 4.6","Nx41":"SE 4.8","Nx42":"SE 5.6","Nx57":"SE 6.0","Nx65":"SE 6.5"},"local":{"Nx25":"SE 6.5","Nx36":"SE 4.6","Nx41":"SE 4.8","Nx42":"SE 5.6","Nx57":"SE 6.0","Nx65":"SE 6.5"}}

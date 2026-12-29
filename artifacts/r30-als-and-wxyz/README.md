@@ -74,6 +74,8 @@
 - CI（deploy run `52464340249`）：`npm test` 通过；`check:tools` 在构建产物上全量 **38/38 loops，705 checks，0 failed**；`Publish to gh-pages` 成功；run **success**。
 - 文档：本 artifact + root README / web README / plugin README / SKILL 11az / changelog #r30 / docs 技巧表线上信息回填（docs-live 提交）；`r30-live-after/`、`live-compare.log`、`logs/r30-deploy.log` 入库。
 
+- 备注：R30 文档回填提交 `0963cc616cada` 触发的 deploy run `52466195117` 被随后 R31 合并 push 取消（同一 concurrency 组）；R30 文档/artifact 随 R31 合并运行 `52466573104` 与 R31 文档回填提交上线；R30 行为已在 `feaa43dcaa03` 上复测 5/5 PASS（`r30-live-after/`、`live-compare.log`）。
+
 ## 7. 复现
 
 ```bash

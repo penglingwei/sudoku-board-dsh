@@ -129,7 +129,7 @@
       <li><b>不破坏已有交互</b>：卡片高度 108px 不变；续二十九的「打开选关停在当前卡居中」（Nx57 scrollTop 620/662、中心差 0）与续三十的翼/ALS 均不变；筛选/切题/做过/计时照旧；手机 390 不横向溢出（scrollW=390≤vw）。</li>
       <li><b>测试 / 证据</b>：新增 <code>se-rating.test.mjs</code>（单空盘 1.0、权重阶梯单调、40 题范围/精度/确定性、抽查实时计算==生成表、WXYZ/UR/BUG+1 对应）；<code>picker</code> 闭环 14→<b>15</b> 项（SE 卡片/aria/说明）；全量 <b>38 loops / 706 checks，0 failed</b>；Before/After 证据 <code>artifacts/r31-se-rating/</code>（Before=线上续三十 <code>feaa43dcaa03</code> / After=本地续三十一 <code>5c70ef6c1a17-dirty</code>；<code>r31-before-after-1.png</code> 桌面+手机）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：__R31_LIVE__</span></div>
+    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：线上 `a99d4d5d21af`（14:54 CST 起；PR 合并 `a99d4d5d21af0e2b34e53ee71de0b920cbccd577` → deploy [`52466573104`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52466573104) success；live 复测 5/5 PASS）</span></div>
   </article>
 
   <h2 id="r30"><span class="bar"></span>2026-12-29 下午 · 续三十</h2>
