@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-29 下午（续三十一）</span>
-      <span class="chip g">38 条工具闭环 · 706 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-29 下午（续三十二）</span>
+      <span class="chip g">38 条工具闭环 · 690 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r32">续三十二 · grouped 单数链 + 同数字端点 AIC + ALS 完全自动化 + W-Wing 选区修复</a>
       <a href="#r31">续三十一 · 内置题显示 SE 风格参考分（1.0–11.9，自算非官方）</a>
       <a href="#r30">续三十 · WXYZ-Wings（4Y翼）加入「翼」+ ALS 按选区自动推断 A/B/C（不再手动分组）</a>
       <a href="#r29">续二十九 · 选关打开自动停在当前题卡片（居中、下一题可见）</a>
@@ -116,11 +117,28 @@
     </nav>
   </section>
 
+  <h2 id="r32"><span class="bar"></span>2026-12-29 下午 · 续三十二</h2>
+  <p class="note">这一批对应 15:16–15:36 的反馈：grouped 单数链 / 同数字端点 AIC、ALS 完全自动化、W-Wing 选区修复（r3c2+r5c3 没判断出来）。</p>
+
+  <article class="item latest" id="c32">
+    <div class="head"><span class="tag cur">本次更新</span><h3>grouped 单数链 + 同数字端点 AIC + ALS 完全自动化 + W-Wing 选区修复</h3><span class="when">2026-12-29 15:16–15:36 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这里我把强弱链都画出来了，怎么没找出来这个 9 的 grouped 单数链呢？」（15:16）「可以，grouped加上，但是染色也能判断出来冲突，说明非grouped的异数链也可以判断出来矛盾9，你看看这个路线为什么也没成功」（15:27）「als 就完全自动化，不要跳转到 A/B/C 三组，ALS要求用户把所有格子都选上，无法拆分出A B C就判定失败」（15:28）「BUG反馈，r3c2 和 r5c3 组成的 w-wings 没判断出来」（15:31）。</span></div>
+    <ul class="did">
+      <li><b>W-Wing 选区修复（15:31，r3c2+r5c3）</b>：你选 <code>r1c5</code>(已填 3) + <code>r3c2</code> + <code>r5c3</code> 点翼没命中——检测器其实算出了 W 翼，但严格选区把<b>已填/无候选</b>的 <code>r1c5</code> 当成无关格否决了（R28/R30 防「W 翼顶替摩天楼」的规则误伤）。现已填格只当无关冗余：<b>Before 线上续三十一</b>「未命中：所选候选组合不构成翼」→ <b>After</b>「命中 W-Wing，删 r1c3:5」（r3c2、r5c3 都是 [3,5]；3 的强链 r9c2–r9c3 行9 或 r3c1–r6c1 列1）；无关的<b>未填</b>格仍会否决（不瞎猜）。</li>
+      <li><b>分组单数链（Grouped X-Chain）自动识别（15:16/15:27）</b>：节点可以是同数字的一组格（2+ 格）；强链 = 两端互不重叠且合起来覆盖某单元里该数字全部候选（组↔单 / 组↔组），弱链 = 两端每格互相看见；只查 3 链（强-弱-强），选起点+终点（候选或格）即命中。你的例子：<code>r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9</code> → <b>删 r9c2:9</b>；只报 3 链、不自动扩展 5 链另删 r5c3:9（避免太自作聪明）；整盘无选区不主动报分组链（整盘单数链结果保持原样）。</li>
+      <li><b>同数字端点 AIC（异数链）修复（15:27「非 grouped 异数链也能判断矛盾 9」）</b>：此前数链的 AIC 只收「端点数字不同」的候选对，<code>r4c2:9 ↔ r9c5:9</code> 两端同为 9 被直接跳过；X链又不支持分组 → 两条路都没成功。现允许同数字端点（要求链里含异数字节点、经双值/共轭绕回来）：<code>r4c2 9 - r4c6 9 - r4c6 4 - r1c6 4 - r1c6 5 - r3c5 5 - r3c5 9 - r9c5 9</code>（9→5→4→9；含你画的 r3c5:5—r3c5:9、r4c2:9—r4c6:9）→ 删 r9c2:9；纯双值格同数字链仍归 XY链（不重复报异数链）。选 r4c2:9+r9c5:9 点数链：Before 未命中 → After 命中「X链、异数链，删 r9c2:9」（候选 106→105）；另 <code>r9c3:3 ↔ r9c5:9</code> 也命中异数链删 r9c3:9。</li>
+      <li><b>ALS 完全自动化（15:28）</b>：点 ALS <b>不再跳 A/B/C 三组构建页</b>（<code>als:group:A/B/C</code>、生成/清空/取消 全部不再出现）。先把 A/B/C 三组所有格（或每格至少一个候选）选好再点 ALS：成功直接落标注（隐藏 / A / B / C / X / Y / Z / 目标 / 清除 是<b>图层开关</b>，不是手动分组）；拆不出 A/B/C 就<b>判定失败</b>——提示原因、保留选区、留在原页、不改盘；没选区也只提示。Before：只选 A 组 4 格 → 跳进构建器（A 组/B 组/C 组/生成/清空/取消）；After：反馈「ALS 判定失败：未识别到 ALS-XY-Wing：所选的 4 格不能分成 A/B/C 三组…」，留在工具页、选区保留 4 格；补齐 B/C 12 格后再点 ALS → 自动推断成功；清除/撤销后回工具页（不再变构建器）；刷新保持。</li>
+      <li><b>“既要猜出想法，又不能太自作聪明”（15:36）</b>：上述修复都带反向边界测试——W-Wing 无关空格 r9c9 仍 miss；错数字 r4c2:7+r9c5:8 仍 miss；整盘 Nx34 single-chain 结果不变；XY链 不重复报异数链；ALS 不完整/不匹配如实失败不硬猜；grouped 只报 3 链不扩展；同数字 AIC 要求链里确实有异数字节点。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增续三十二块（W-Wing 已填格/无关空格；grouped 端点/选格/错数字/整盘不变；同数字 AIC 两条链；XY链 不重复）；E2E 改/增 <code>als</code> 7/7、<code>alswxyz</code> 14/14（C 失败→补齐成功；F W-Wing；G grouped 链）、<code>hlsw</code> 106/106、<code>hlclick</code> 57/57（ALS 不再是独立点击工具，从高亮矩阵移除）、<code>toolkeys</code> 13/13、<code>testdev</code> 37/37、<code>update</code> 21/21；全量 <b>38 loops / 690 checks，0 failed</b>；Before/After 证据 <code>artifacts/r32-grouped-aic-als/</code>（Before=线上续三十一 <code>3957127d97be</code> / After=本地续三十二 <code>3957127d97be-dirty</code>；<code>r32-before-after-1.png</code> 四场景 1280×900 + <code>r32-probe-before/after.json</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools / matrix 79/79 / se-rating）· 全量 38 loops / 690 checks / 0 failed</b></span><span>Proof：<code>artifacts/r32-grouped-aic-als/r32-before-after-1.png</code></span><span>线上：`待回填`（合并/部署后回填）</span></div>
+  </article>
+
   <h2 id="r31"><span class="bar"></span>2026-12-29 下午 · 续三十一</h2>
   <p class="note">这一批对应 14:21 你的选择：加 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）；此前 14:06 问了「难度评分有公认系统吗 / 顶流网站与油管主用什么评分」。</p>
 
-  <article class="item latest" id="c31">
-    <div class="head"><span class="tag cur">本次更新</span><h3>内置 40 题显示 SE 风格参考分（1.0–11.9，按最难技巧 + 0.1×多用次数，自算非官方）</h3><span class="when">2026-12-29 14:21 选择 · 本页上线版本</span></div>
+  <article class="item" id="c31">
+    <div class="head"><span class="tag">历史更新</span><h3>内置 40 题显示 SE 风格参考分（1.0–11.9，按最难技巧 + 0.1×多用次数，自算非官方）</h3><span class="when">2026-12-29 14:21 选择 · 本页上线版本</span></div>
     <div class="say"><b>你说：</b><span class="q">「这个可以 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）是解题圈最常引用的数值参照，但非官方标准」。</span></div>
     <ul class="did">
       <li><b>SE 参考分怎么算</b>：用我们已实现的技巧检测器做「由简到难」逻辑求解——每一步从最轻的技巧开始试，命中就应用（填数+删候选）并重来；难度分 = <b>用过的最难技巧权重 + 0.1 ×（该最难技巧多用次数 − 1）</b>，夹在 1.0–11.9、保留 1 位小数。权重表（社区 SE 档位近似、非官方逐字）：单数 1.0–1.5、区块 2.0、数组 3.0–4.2、X翼 4.0、XY/XYZ/W/WXYZ 4.2–4.6、带鳍鱼 5.0–5.6、染色 5.0、UR 4.6–5.0、BUG+1 5.6、X链 6.0、XY链/环 6.5–6.8、强制链 8.5、回溯 9.6–11.9。逻辑阶梯解不动时才用强制试数/回溯兜底——<b>内置 40 题当前全部由逻辑阶梯解出（0 题用到强制/回溯）</b>。</li>

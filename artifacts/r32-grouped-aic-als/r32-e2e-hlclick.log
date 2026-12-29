@@ -1,0 +1,4 @@
+[PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 57 checks, 0 failed (29081ms)
+
+PASS: 1/1 loops, 57 checks, 0 failed → http://127.0.0.1:59164/
+EXIT=0

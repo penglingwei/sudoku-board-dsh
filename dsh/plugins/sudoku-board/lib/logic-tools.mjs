@@ -309,7 +309,7 @@ function joinedExplanation(det) {
  *     「成环无可排除」（不报 miss / 不当矛盾）；奇环报同色相冲。
  * 严格模式仍不整盘查找、不提示别处；选得不够（1 格/单端点/只 2 个鱼格）或数字明显不对 → miss。
  */
-function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells) {
+function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
   if (!pat.length || !selCells.length) return false
@@ -419,12 +419,18 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     // 续三十：WXYZ 翼在盘面上惰性/活动实例都多（4 格 4 数字的 ALS 组合可上千），不能像
     // Y/XYZ/W 翼那样按聚合格放宽；选区必须全部落在该实例自己的 模式格 ∪ 待删格 里，
     // 否则选 r2c4/r2c7/r3c5/r3c6 会把无关实例的删数也带进来。
+    // 续三十二（2026-12-29 15:31 用户 Nx57 反馈）：选区里顺手点到已填/给定格（无候选、不可能是翼的格）不该
+    // 把真 W 翼否掉（r1c5 已填 3 + r3c2、r5c3 两格 [3,5]）。防「W 翼顶替摩天楼」仍只看未填的显式格：
+    // 选摩天楼 4 个空格时它们都未填、仍落在 wingAgg 之外 → 继续拒；已填格只当无关冗余。
+    const filledSet = filledCells instanceof Set ? filledCells : new Set()
+    const expSel = Array.isArray(explicitCells) ? explicitCells.filter((c) => !filledSet.has(c)) : []
     if (inst.kind === 'wxyz-wing') {
       // 4 格模式必须都被显式选上（可再带目标格/候选）；否则「3 个模式格 + 别的格恰好是某实例待删格」的
       // 无关实例也会被带进来。显式选区里额外的格只能是该实例的待删格（目标）；双色网/链等注释格
       // 不参与这里的严格覆盖（注释只作兜底线索，不能把 4 格模式补全）。
-      const expSel = Array.isArray(explicitCells) ? explicitCells : []
-      if (expSel.length && !pat.every((c) => expSel.includes(c))) return false
+      // 续三十二：expSel 已去掉已填格；没有显式未填格（例如只选了已填格 r4c8 + 双色网）时绝不认 WXYZ，
+      // 否则过滤后 expSel 为空会把「长度检查」跳过、让 WXYZ 借注释顶替 W 翼（bug2 回归）。
+      if (!expSel.length || !pat.every((c) => expSel.includes(c))) return false
       const own = new Set(pat)
       for (const e of (inst.eliminations || [])) own.add(String(e.cell))
       if (expSel.some((c) => !own.has(c))) return false
@@ -432,7 +438,7 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
       return true
     }
     const wingAgg = aggregateCells instanceof Set ? aggregateCells : null
-    const wingExplicit = Array.isArray(explicitCells) ? explicitCells : []
+    const wingExplicit = expSel
     // 显式选了 2+ 格时，这些格都要落在这个翼技巧的（聚合）模式格/待删格里：选摩天楼 4 格不再被 W 翼顶替；
     // 只点 1 个已填格 + 双色网（r4c8+网）仍允许按注释兜底命中翼（续二十七语义）。
     if (wingAgg && wingExplicit.length >= 2 && wingExplicit.some((c) => !wingAgg.has(c))) return false
@@ -545,23 +551,25 @@ function findAicBetween(graph, A, B) {
   if (A === B) return null
   const startState = A + '|S'
   const parent = new Map([[startState, null]])
-  const queue = [[A, 'S']]
+  const queue = [[A, 'S', 1]]
   let targetState = null
   while (queue.length && !targetState) {
-    const [cur, next] = queue.shift()
+    const [cur, next, depth] = queue.shift()
     const nbrs = next === 'S' ? graph.strong.get(cur) : graph.weak.get(cur)
     for (const nb of (nbrs || [])) {
       const newNext = next === 'S' ? 'W' : 'S'
       // B may only be entered as an endpoint after a STRONG link (newNext === 'W'); never pass through it.
+      // 续三十二：直接一条强链 A—B（2 节点）不算 AIC（那是 X链/共轭对的事，且同数字端点要靠它时不能提前停）；
+      // 只有真正 ≥3 节点的强-弱-…-强链才作为 AIC 结果，否则继续 BFS 找更长路径。
       if (nb === B) {
-        if (newNext === 'W') { const st = nb + '|' + newNext; if (!parent.has(st)) { parent.set(st, cur + '|' + next); targetState = st } }
+        if (newNext === 'W' && depth + 1 >= 3) { const st = nb + '|' + newNext; if (!parent.has(st)) { parent.set(st, cur + '|' + next); targetState = st } }
         continue
       }
       if (nb === A) continue
       const st = nb + '|' + newNext
       if (parent.has(st)) continue
       parent.set(st, cur + '|' + next)
-      queue.push([nb, newNext])
+      queue.push([nb, newNext, depth + 1])
     }
   }
   if (!targetState) return null
@@ -605,8 +613,11 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
   const out = []
   const pairs = []
   for (let i = 0; i < valid.length; i += 1) for (let j = i + 1; j < valid.length; j += 1) {
-    // 端点须为不同的两格（同格不同数字是双值格内部互斥，不是 AIC 两端；否则 R24 选 r2c5:2+r2c5:4 会被 AIC 抢答）
-    if (aicDigitOf(valid[i]) !== aicDigitOf(valid[j]) && aicCellOf(valid[i]) !== aicCellOf(valid[j])) pairs.push([valid[i], valid[j]])
+    // 端点须为不同的两格（同格不同数字是双值格内部互斥，不是 AIC 两端；否则 R24 选 r2c5:2+r2c5:4 会被 AIC 抢答）。
+    // 续三十二（2026-12-29 15:27 用户 Nx57「染色能判断冲突，非 grouped 的异数链也能推出矛盾 9」）：
+    // 端点可以是同数字（如 r4c2:9 ↔ r9c5:9，链经 5、4 的双值格/共轭对 9→5→4→9 绕回来）——原规则只允许不同数字，
+    // 把这条 AIC 直接排除了；现在同数字端点也搜，但要求链里至少有一个异数字节点（纯单数字链仍归 X链/摩天楼等）。
+    if (aicCellOf(valid[i]) !== aicCellOf(valid[j])) pairs.push([valid[i], valid[j]])
   }
   const seen = new Set()
   for (const [A, B] of pairs) {
@@ -615,6 +626,13 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
     seen.add(key)
     const found = findAicBetween(graph, A, B)
     if (!found || !found.eliminations.length) continue
+    if (aicDigitOf(A) === aicDigitOf(B)) {
+      // 同数字端点：链里须有异数字节点（否则是纯单数字 X链）；且整条链都是双值格时那是 XY链 的活，
+      // 交给 XY链 检测器（避免同一链重复报成「异数链」——如 Nx25 r6c6:5↔r8c6:5）。
+      if (!found.chain.some((k) => aicDigitOf(k) !== aicDigitOf(A))) continue
+      const rawC = (state && state.candidates) || {}
+      if (found.chain.every((k) => Array.isArray(rawC[aicCellOf(k)]) && rawC[aicCellOf(k)].length === 2)) continue
+    }
     const elimTxt = found.eliminations.map((e) => e.cell + ':' + e.digit).join('、')
     const chainTxt = found.chain.map((k) => k.replace(':', ' ')).join(' - ')
     const cells = uniq(found.chain.map((k) => aicCellOf(k)))
@@ -682,7 +700,9 @@ export function runLogicTool(state, toolId, options = {}) {
   // selection could drop real active instances / pick higher-coverage inert ones).
   // Annotation-only selection keeps the old detector-scoped path (R22 ring-from-coloring semantics).
   const annotationOnly = strictSelection && explicitSelection.length === 0
-  const baseOpts = strictSelection && !annotationOnly ? { includeInert } : (selection.length ? { selection, includeInert } : { includeInert })
+  // 续三十二：严格显式选区（点选数链起点/终点）也启用分组单数链（与 X链同属 x-chain 检测器）；
+  // 整盘（非严格、无选区）不启用，保持原整盘匹配（find/旧测试不变）。
+  const baseOpts = strictSelection && !annotationOnly ? { includeInert, includeGrouped: true } : (selection.length ? { selection, includeInert } : { includeInert })
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
@@ -734,7 +754,7 @@ export function runLogicTool(state, toolId, options = {}) {
       }
     }
   }
-  // 续二十七: AIC/异数链 — only for the 数链 family, from candidate endpoints of different digits.
+  // 续二十七/三十二: AIC/异数链 — only for the 数链 family, from candidate endpoints (different digits, or same digit when the chain leaves the digit via bivalue links).
   if (tool.id === 'chains' && (selectedCandidates.length >= 2 || (explicitSelection.length >= 2 && explicitSelection.length <= 2))) {
     try {
       const aicRaw = findAicMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
@@ -784,7 +804,8 @@ export function runLogicTool(state, toolId, options = {}) {
     const strictMatches = []
     for (const m of techniqueMatches) {
       const insts = Array.isArray(m.matches) ? m.matches : []
-      const okInsts = insts.filter((inst) => strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates))
+      const filledCells = new Set(Object.keys((state && state.values) || {}).filter((c) => { const v = state.values[c]; const d = v && typeof v === 'object' ? v.digit : v; return Number(d) >= 1 && Number(d) <= 9 }))
+      const okInsts = insts.filter((inst) => strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, undefined, undefined, undefined, filledCells))
       if (!okInsts.length) continue
       strictMatches.push(Object.assign({}, m, {
         eliminations: dedupeElims(okInsts.flatMap((i) => i.eliminations || [])),
@@ -805,6 +826,8 @@ export function runLogicTool(state, toolId, options = {}) {
   } else if (strictSelection) {
     const family = tool.family ? tool.id : (tool.group || '')
     const explicitCells = explicitSelection
+    // 续三十二：已填/给定格（无候选）不参与翼的「无关显式格」否决（见 strictInstanceOk wings 分支）。
+    const filledCells = new Set(Object.keys((state && state.values) || {}).filter((c) => { const v = state.values[c]; const d = v && typeof v === 'object' ? v.digit : v; return Number(d) >= 1 && Number(d) <= 9 }))
     const annCells = uniq(annotationCells.concat(annotationCandidates.map((k) => String(k).split(':')[0])))
     // 续二十八：技术级「相关覆盖」——该技巧所有命中实例的 (模式格 ∪ 待删格) 里有多少落在显式选区；
     // 用来在「选 pattern+待删格/待删候选」时让原技巧胜过恰好也成立的其它技巧（如三数对 vs 四数组），
@@ -833,7 +856,7 @@ export function runLogicTool(state, toolId, options = {}) {
         for (const e of (inst.eliminations || [])) { aggKeys.add(String(e.cell) + ':' + String(e.digit)); aggCells.add(String(e.cell)) }
       }
       for (const inst of insts) {
-        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection)) continue
+        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection, filledCells)) continue
         const pat = Array.isArray(inst.patternCells) ? inst.patternCells : []
         const active = Boolean((inst.eliminations && inst.eliminations.length) || (inst.placements && inst.placements.length))
         const covExp = explicitCells.filter((c) => pat.includes(c)).length

@@ -1329,40 +1329,41 @@ loop('two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留
   check('refresh: twoNets start & paint persist', (reloadEx.twoNets || {})['pine-pink'] === otherCell + ':' + otherDigit && reloadDom.twoNets.length > 0, JSON.stringify({ nets: reloadEx.twoNets, paint: reloadDom.twoNets.length }))
 })
 
-loop('als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新', async (p, { check }) => {
+loop('als ALS：按选区自动推断（不再手动分组）/notation+legend+export/清除/撤销/刷新', async (p, { check }) => {
   await p.fresh()
   await p.choosePuzzle('Nx34') // 地狱练习 ⑤ — full candidates contain an ALS XY-Wing
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
   const base = (await p.exportState()).state
   const baseId = base.stateId
   const wing = S.findAlsXyWing(base)
-  check('test setup: Nx34 + 全标; found an ALS XY-Wing (1–2 cell groups)', !!wing, wing ? JSON.stringify({ A: wing.groups.A.cells, B: wing.groups.B.cells, C: wing.groups.C.cells, x: wing.x, y: wing.y, z: wing.z, targets: wing.targets }) : 'none found')
+  check('test setup: Nx34 + 全标; found an ALS XY-Wing (1–2 cell groups)', !!wing, wing ? JSON.stringify({ A: wing.groups.A.cells, B: wing.groups.B.cells, C: wing.groups.C.cells, x: wing.x, y: wing.y, z: wing.z, targets: wing.targets }) : 'none')
   if (!wing) return
-  await p.tab('als')
-  for (const gid of ['A', 'B', 'C']) {
-    await p.opt('als:group:' + gid); await sleep(90)
-    for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) }
-  }
-  const draft = await p.dom()
-  const genEnabled = await p.eval(`(() => { const b = document.querySelector('[data-sb-option="als:generate"]'); return !!b && !b.disabled })()`)
-  check('ALS builder: draft groups registered; 生成 enabled', genEnabled === true, JSON.stringify({ genEnabled, groups: draft.als.groups }))
-  await p.opt('als:generate'); await sleep(360)
+  const all = [...wing.groups.A.cells, ...wing.groups.B.cells, ...wing.groups.C.cells].sort()
+  const selectAll = async () => { await p.escape(); await sleep(160); await p.tab('tools'); await sleep(260); for (const c of all) await p.cell(c); await sleep(220) }
+  const noGroupOpt = () => p.eval(`!!document.querySelector('figure [data-sb-option="als:group:A"]')`)
+  await selectAll()
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(720)
   const st = await p.dom(); const ex = (await p.exportState()).state
   const als0 = Array.isArray(ex.als) && ex.als.length === 1 ? ex.als[0] : null
   const exTargets = als0 ? (als0.targets || []).map((t) => t.cell).sort() : []
-  check('ALS 生成: notation + legend + target markers rendered; DOM targets == export targets', st.als.notation > 0 && st.als.legendRows > 0 && st.als.targets.length === exTargets.length && JSON.stringify(st.als.targets.slice().sort()) === JSON.stringify(exTargets), JSON.stringify({ notation: st.als.notation, legendRows: st.als.legendRows, dom: st.als.targets, exp: exTargets }))
-  check('ALS 生成: export als[0] is als-xy-wing with the chosen groups, X/Y between A–C / B–C, Z, targets', !!als0 && als0.type === 'als-xy-wing' && JSON.stringify(als0.groups.A.cells) === JSON.stringify(wing.groups.A.cells) && JSON.stringify(als0.groups.B.cells) === JSON.stringify(wing.groups.B.cells) && JSON.stringify(als0.groups.C.cells) === JSON.stringify(wing.groups.C.cells) && Array.isArray(als0.rc) && als0.rc.length === 2 && als0.rc[0].between.join() === 'A,C' && als0.rc[1].between.join() === 'B,C' && Array.isArray(als0.z) && als0.z.length > 0 && exTargets.length > 0 && als0.targets.every((t) => Array.isArray(t.digits) && t.digits.length > 0), JSON.stringify(als0 && { type: als0.type, groups: als0.groups, rc: als0.rc, z: als0.z, targets: als0.targets }))
-  check('ALS: stateId unchanged (annotation only); history label ALS', ex.stateId === baseId && st.history.blocks.some((b) => /ALS|als/.test(b.label)), JSON.stringify({ stateId: ex.stateId, blocks: st.history.blocks.map((b) => b.label) }))
-  await p.quick('undo'); await sleep(240)
+  const optsA = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
+  check('ALS 自动推断：选 A/B/C 全部格 → 点 ALS 直接落标注（不跳 A/B/C 构建页：无 als:group 选项；选项是 ALS 图层 隐藏/A/B/C/X/Y/Z/目标/清除）；notation+legend+target 渲染', st.als.notation > 0 && st.als.legendRows > 0 && st.als.targets.length === exTargets.length && JSON.stringify(st.als.targets.slice().sort()) === JSON.stringify(exTargets) && !optsA.some((o) => String(o).startsWith('als:group')) && optsA.includes('als:hide') && optsA.includes('als:clear'), JSON.stringify({ notation: st.als.notation, legend: st.als.legendRows, targets: st.als.targets, opts: optsA.slice(0, 4) }))
+  const gA = als0 ? als0.groups.A.cells : []; const gB = als0 ? als0.groups.B.cells : []; const gC = als0 ? als0.groups.C.cells : []
+  const gUnion = [...new Set([...gA, ...gB, ...gC])].sort()
+  const gDisjoint = !gA.some((c) => gB.includes(c) || gC.includes(c)) && !gB.some((c) => gC.includes(c))
+  check('ALS 自动推断：export als[0] 为 als-xy-wing；A/B/C 互不相交且合起来=所选的 16 格；时间轴记「ALS：按选区推断 ALS-XY-Wing：X=… Y=… Z=…」；stateId/候选不变（标注层）', !!als0 && als0.type === 'als-xy-wing' && gDisjoint && JSON.stringify(gUnion) === JSON.stringify(all) && ex.stateId === baseId && st.history.blocks.some((b) => /^ALS：按选区推断 ALS-XY-Wing：X=\d+ Y=\d+ Z=/.test(b.label)), JSON.stringify({ stateId: ex.stateId, baseId, union: gUnion.length, blocks: st.history.blocks.map((b) => b.label).slice(-2) }))
+  await p.quick('undo'); await sleep(380)
   const undoDom = await p.dom(); const undoEx = (await p.exportState()).state
-  check('ALS 撤销: notation gone & export als empty', undoDom.als.notation === 0 && (undoEx.als || []).length === 0, JSON.stringify({ notation: undoDom.als.notation, als: undoEx.als }))
-  for (const gid of ['A', 'B', 'C']) { await p.opt('als:group:' + gid); await sleep(80); for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) } }
-  await p.opt('als:generate'); await sleep(340)
-  const clearClicked = await p.opt('als:clear'); await sleep(260)
+  check('ALS 撤销：notation 消失、export als 空；退回工具页（不变成 A/B/C 构建器：无 als:group 选项）', undoDom.als.notation === 0 && (undoEx.als || []).length === 0 && !(await noGroupOpt()), JSON.stringify({ notation: undoDom.als.notation, tab: undoDom.activeTab, als: (undoEx.als || []).length }))
+  await selectAll()
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(720)
+  const reDom = await p.dom()
+  check('ALS 撤销后重选全部 A/B/C 再点 ALS → 再次自动推断成功（notation 回来）', reDom.als.notation > 0 && (await p.eval(`!!document.querySelector('figure [data-sb-option="als:clear"]')`)), JSON.stringify({ notation: reDom.als.notation }))
+  const clearClicked = await p.opt('als:clear'); await sleep(340)
   const clearedDom = await p.dom(); const clearedEx = (await p.exportState()).state
-  check('ALS 清除: notation gone, export als empty, stateId unchanged', clearClicked === true && clearedDom.als.notation === 0 && (clearedEx.als || []).length === 0 && clearedEx.stateId === baseId, JSON.stringify({ clicked: clearClicked, notation: clearedDom.als.notation, als: clearedEx.als, stateId: clearedEx.stateId }))
-  for (const gid of ['A', 'B', 'C']) { await p.opt('als:group:' + gid); await sleep(80); for (const c of wing.groups[gid].cells) { await p.cell(c); await sleep(100) } }
-  await p.opt('als:generate'); await sleep(340)
+  check('ALS 清除：点清除 → notation 消失、export als 空、stateId 不变；退回工具页（不变成构建器：无 als:group 选项）', clearClicked === true && clearedDom.als.notation === 0 && (clearedEx.als || []).length === 0 && clearedEx.stateId === baseId && !(await noGroupOpt()), JSON.stringify({ clicked: clearClicked, notation: clearedDom.als.notation, tab: clearedDom.activeTab }))
+  await selectAll()
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(720)
   const beforeReload = (await p.exportState()).state
   await p.reload()
   const reloadDom = await p.dom(); const reloadEx = (await p.exportState()).state
@@ -1506,10 +1507,11 @@ loop('toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着
   let d = await p.dom()
   const alsOpts = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
   const alsTabs = await p.eval(`[...document.querySelectorAll('[data-sb-tool]')].map((e) => e.getAttribute('data-sb-tool') + (e.getAttribute('aria-pressed') === 'true' ? '*' : ''))`)
-  check('ALS 键：工具 → 点 ALS → 进 ALS 构建器（A/B/C 组选项）；仍 8 页签、无 ALS 页签，工具页签保持按下（tools*）；不改盘面/时间轴', JSON.stringify(alsTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(alsOpts) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']) && d.history.steps === 0, JSON.stringify({ alsTabs, alsOpts, active: d.activeTab }))
+  const alsFbNoSel = await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`)
+  check('ALS 键（续三十二）：工具 → 点 ALS 无选区 → 不跳 A/B/C 构建器（无 als:group/als:generate 选项）；留工具页 7 键 + 清空所选，反馈提示先选 A/B/C 三组所有格；8 页签、无 ALS 页签、tools*；不改盘面/时间轴', JSON.stringify(alsTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(alsOpts.slice(0, 7)) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als']) && alsOpts.length === 8 && /^tool:clear/.test(alsOpts[7] || '') && /先把 A\/B\/C/.test(alsFbNoSel) && d.history.steps === 0, JSON.stringify({ alsTabs, alsOpts, fb: alsFbNoSel.slice(0, 60), active: d.activeTab }))
   await p.key('f'); await sleep(160)
   const backOpts = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
-  check('在 ALS 构建器里按 F → 回「工具」页签 7 键（数对/数链/翼/鱼/剩余/唯一解/ALS + 清空所选）；仍不改盘面/时间轴', JSON.stringify(backOpts) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear']) && (await p.dom()).history.steps === 0, JSON.stringify({ backOpts }))
+  check('工具页按 F → 仍是「工具」页签 7 键（数对/数链/翼/鱼/剩余/唯一解/ALS + 清空所选）；仍不改盘面/时间轴', JSON.stringify(backOpts) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear']) && (await p.dom()).history.steps === 0, JSON.stringify({ backOpts }))
   // 续二十 (20:51 user): 「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈…没有遵循统一风格」
   const styleOf = async (sel) => p.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return { fs: s.fontSize, fw: s.fontWeight, ls: s.letterSpacing, h: Math.round(r.height), br: s.borderRadius, bg: s.backgroundColor, bgi: s.backgroundImage, bc: s.borderColor, col: s.color, sh: s.boxShadow, pad: s.padding } })()`)
   const parkMouse = async () => { await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 4, y: 4 }); await sleep(120) }
@@ -2259,7 +2261,7 @@ loop('update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后�
     const afterReload = await p.eval(`(() => { const q = (s) => document.querySelector(s); const d = q('[data-web-update-done]'); const t = d ? d.textContent.replace(/\\s+/g, ' ').trim() : ''; const nm = q('[data-web-update-notes-modal]'); const mr = nm ? nm.getBoundingClientRect() : null; return { search: location.search, updateToast: !!q('[data-web-update-toast]'), done: !!d, doneText: t, doneVersion: d ? d.getAttribute('data-web-update-done-version') : null, splash: !!q('#boot-splash'), flag: (() => { try { return sessionStorage.getItem('sudoku-board-web:update-reloading:v1') } catch (e) { return 'ERR' } })(), board: !!q('figure svg[data-sb-svg] [data-cell="r1c1"]'), hits: 0, notes: !!nm, notesTitle: q('[data-web-update-notes-title]') ? q('[data-web-update-notes-title]').textContent : '', notesDone: [...document.querySelectorAll('[data-web-update-notes-list="done"] li')].map((e) => e.textContent), notesPending: [...document.querySelectorAll('[data-web-update-notes-list="pending"] li')].map((e) => e.textContent), notesOpenBtn: !!q('[data-web-update-notes-open]'), notesClose: !!q('[data-web-update-notes-close]'), notesRect: mr ? { l: Math.round(mr.left), r: Math.round(mr.right), t: Math.round(mr.top), b: Math.round(mr.bottom) } : null, vw: innerWidth, vh: innerHeight, lock: q('.app-header') ? q('.app-header').hasAttribute('inert') : false } })()`)
     check('立即刷新: URL 带 ?v=<新版本> 重新加载、棋盘恢复、旧通知消失、启动页移除、reloading 标记清除', afterReload.search.includes('v=' + newer2) && afterReload.board === true && afterReload.updateToast === false && afterReload.splash === false && afterReload.flag === null && hits >= hitsBeforeReload, JSON.stringify({ search: afterReload.search, board: afterReload.board, updateToast: afterReload.updateToast, splash: afterReload.splash, flag: afterReload.flag }))
     check('重载完成 → 弹「已更新到最新版本」确认条（已更新 + 已更新到最新版本 + 新版本已生效/进度已保留；带当前版本号）', afterReload.done === true && /已更新/.test(afterReload.doneText) && /已更新到最新版本/.test(afterReload.doneText) && /新版本已生效/.test(afterReload.doneText) && /做题进度已自动保留/.test(afterReload.doneText) && afterReload.doneVersion === local, JSON.stringify({ done: afterReload.done, text: afterReload.doneText, v: afterReload.doneVersion, local }))
-    check('续三十一：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批 SE 参考分/权重表 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /SE|参考分|权重/.test(t)) && afterReload.notesDone.some((t) => /选关|卡片|测试/.test(t)) && afterReload.notesPending.some((t) => /自选|导入|权重|AIC|真机|标签/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
+    check('续三十二：更新刷新后自动弹「更新说明」面板（题目随发布维护：本批 grouped/AIC/ALS/W-Wing 等 ≥6 条）：标题/这次实现了（≥6 条）/还没实现（≥4 条）/关闭按钮；面板在视口内不溢出；背后页面 inert；确认条上带「更新说明」重开按钮', afterReload.notes === true && /更新说明/.test(afterReload.notesTitle) && afterReload.notesDone.length >= 6 && afterReload.notesPending.length >= 4 && afterReload.notesDone.some((t) => /grouped|AIC|异数链|ALS|W-Wing/.test(t)) && afterReload.notesDone.some((t) => /测试|证据|W-Wing/.test(t)) && afterReload.notesPending.some((t) => /M\/S-Wing|VWXYZ|真机|SE|强制链/.test(t)) && afterReload.notesOpenBtn === true && afterReload.notesClose === true && afterReload.notesRect && afterReload.notesRect.l >= 0 && afterReload.notesRect.r <= afterReload.vw && afterReload.notesRect.t >= 0 && afterReload.notesRect.b <= afterReload.vh && afterReload.lock === true, JSON.stringify({ notes: afterReload.notes, title: afterReload.notesTitle, done: afterReload.notesDone.length, pending: afterReload.notesPending.length, openBtn: afterReload.notesOpenBtn, close: afterReload.notesClose, rect: afterReload.notesRect, lock: afterReload.lock }))
     await p.click('[data-web-update-notes-close]'); await sleep(380)
     const notesClosed = await p.eval(`(() => ({ notes: !!document.querySelector('[data-web-update-notes-modal]'), done: !!document.querySelector('[data-web-update-done]'), openBtn: !!document.querySelector('[data-web-update-notes-open]'), lock: document.querySelector('.app-header') ? document.querySelector('.app-header').hasAttribute('inert') : false }))()`)
     check('关闭更新说明面板：弹层消失、页面解除 inert；确认条上的「更新说明」按钮还在（可重开）', notesClosed.notes === false && notesClosed.lock === false && notesClosed.openBtn === true, JSON.stringify(notesClosed))
@@ -2526,7 +2528,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
 
 
 loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色/双色都=选中该格+高亮保持，续十七统一）、棋盘空白边距保持（三字符工具）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴', async (p, { check }) => {
-  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
+  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor']
   const GLYPH = new Set(['link', 'two', 'candcolor'])
   const hlIs = (dom, d) => dom.hl.values.length > 0 && dom.hl.values.every((x) => x.endsWith(':' + d)) && dom.hl.values.some((x) => x.startsWith('r1c4:'))
   const noHl = (dom) => dom.hl.values.length === 0 && dom.hl.rings === 0
@@ -2548,7 +2550,6 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
     await p.cell('r1c4'); await sleep(140)
     d = await p.dom(); t = await fb()
     check(`[${tool}] 第三次点同一格 → 重新高亮 4`, hlIs(d, 4), JSON.stringify(d.hl.values.slice(0, 3)))
-    if (tool === 'als') check('[als] 构建器里点已填格：切换高亮而不是加组，并提示不能加入组', /不能加入组|只点空格/.test(t) && d.als.groups.length === 0, JSON.stringify(t.slice(0, 60)))
     await p.cell('r3c3'); await sleep(150)
     d = await p.dom()
     check(`[${tool}] 点另一已填格 r3c3(5) → 高亮切到 5`, d.hl.values.length > 0 && d.hl.values.every((x) => x.endsWith(':5')) && d.hl.values.some((x) => x.startsWith('r3c3:')), JSON.stringify(d.hl.values.slice(0, 3)))
@@ -2567,8 +2568,6 @@ loop('hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开
       await p.click('[data-sb-board]', { at: 'corner', inset: 5 }); await sleep(160)
       d = await p.dom()
       check(`[${tool}] 点棋盘空白边距 → 保持高亮 4 与该选区（不取消高亮、不清选区）`, hlIs(d, 4) && JSON.stringify(d.selection) === JSON.stringify(['r2c1']), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
-    } else if (tool === 'als') {
-      check('[als] 点空格 r2c1 → 加入 A 组（工具动作），高亮保持 4（sticky）', hlIs(d, 4) && /加入 A 组 r2c1/.test(t), JSON.stringify({ hl: d.hl.values.slice(0, 2), fb: t.slice(0, 40) }))
     } else {
       check(`[${tool}] 选空格 r2c1 → 保持高亮 4（sticky）且选中该格`, hlIs(d, 4) && d.selection.includes('r2c1'), JSON.stringify({ hl: d.hl.values.slice(0, 2), sel: d.selection }))
     }
@@ -2861,8 +2860,8 @@ loop('quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），�
   await p.eval(`(() => { document.documentElement.removeAttribute('data-ds-dark-theme'); document.body.removeAttribute('data-ds-dark-theme'); return true })()`); await sleep(350)
 })
 
-loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点', async (p, { check }) => {
-  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor', 'als']
+loop('hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 7 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点', async (p, { check }) => {
+  const HL_TOOLS = ['highlight', 'digit', 'candidate', 'color', 'link', 'two', 'candcolor']
   const hlDigit = (dom, d) => dom.hl.values.length >= 2 && dom.hl.values.every((x) => x.endsWith(':' + d))
   const noHl = (dom) => dom.hl.values.length === 0 && dom.hl.rings === 0
   const fb = async () => p.feedbackText()
@@ -3532,11 +3531,12 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('例行：同一选择（r2c5:9 + r3c4:8）逐个点 数对/数链/鱼/翼 都出结果卡（label 对、status ∈ hit/miss/inert；无 error、不提示别处）：翼=XY-Wing 命中，其余 miss；命中后撤销回全标', ['subsets', 'chains', 'fish'].every((k) => runMap[k].status === 'miss') && runMap.wings.status === 'hit' && runMap.wings.matched === 'XY-Wing' && ['subsets', 'chains', 'fish', 'wings'].every((k) => runMap[k].label === ({ subsets: '数对', chains: '数链', wings: '翼', fish: '鱼' })[k]) && (await read()).cands === nx34Cands, JSON.stringify(runMap))
   await p.escape(); await sleep(220)
 
-  // ---------- E. ALS 仍是工具页签里的第 5 个键：点 ALS 进构建器（工具页签保持按下）；再点工具回来 ----------
+  // ---------- E. 续三十二：ALS 完全自动化——无选区/失败不再进 A/B/C 构建器，只提示并留在工具页 ----------
   const beforeAls = await read()
   await p.click('figure [data-sb-option="family:als"]'); await sleep(460)
   d = await read()
-  check('ALS 键：点 ALS → 进 ALS 构建器（A/B/C 组选项）；仍 8 页签、无 ALS 页签，工具页签保持按下（tools*）；不改盘面/时间轴；结果卡不新增', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && d.opts.includes('als:group:A') && d.opts.includes('als:group:B') && d.opts.includes('als:group:C') && d.cands === beforeAls.cands && d.steps === beforeAls.steps, JSON.stringify({ tabs: d.tabs, opts: d.opts, cands: d.cands, steps: d.steps, base: beforeAls.steps }))
+  const fbAlsE = await p.feedbackText()
+  check('ALS 键（续三十二）：无选区点 ALS → 不跳 A/B/C 构建器（无 als:group/als:generate 选项）；留工具页 7 键 + 清空所选并提示先选 A/B/C 三组所有格；仍 8 页签、无 ALS 页签，工具页签保持按下（tools*）；不改盘面/时间轴；结果卡不新增', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.opts.slice(0, 7)) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als']) && d.opts.length === 8 && /^tool:clear/.test(d.opts[7] || '') && /先把 A\/B\/C/.test(fbAlsE) && d.cands === beforeAls.cands && d.steps === beforeAls.steps, JSON.stringify({ tabs: d.tabs, opts: d.opts, fb: fbAlsE.slice(0, 60), cands: d.cands, steps: d.steps, base: beforeAls.steps, result: d.result ? d.result.status : '' }))
   await p.click('figure [data-sb-tool="tools"]'); await sleep(340)
   d = await read()
   check('点回「工具」页签：仍 7 键 + 清空所选；棋盘/候选/时间轴不变', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.cands === nx34Cands, JSON.stringify({ tabs: d.tabs, cands: d.cands }))
@@ -3673,20 +3673,22 @@ loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；�
   const alsB = Array.isArray(exB.als) && exB.als.length === 1 ? exB.als[0] : null
   check('ALS 自动推断（选候选）：选 16 个候选（每格 1 个）→ 点 ALS 同样推出同一 A/B/C 与 X=5 Y=9 Z=7,8、目标 r4c3', candSel.length === 16 && !!alsB && JSON.stringify(alsB.groups.A.cells) === JSON.stringify(knownA) && JSON.stringify(alsB.groups.B.cells) === JSON.stringify(knownB) && JSON.stringify(alsB.groups.C.cells) === JSON.stringify(knownC) && JSON.stringify(alsB.rc) === JSON.stringify([{ id: 'X', digit: 5, between: ['A', 'C'] }, { id: 'Y', digit: 9, between: ['B', 'C'] }]) && JSON.stringify(alsB.targets) === JSON.stringify([{ cell: 'r4c3', digits: [7, 8] }]), JSON.stringify({ candSel: candSel.length, als: alsB && { A: alsB.groups && alsB.groups.A, rc: alsB.rc, targets: alsB.targets } }))
 
-  // ---------- C) ALS：选区不完整（只选 A 组 4 格）→ 进构建器、如实未识别；点「推断」也失败、不改盘 ----------
+  // ---------- C) ALS：选区不完整（只选 A 组 4 格）→ 判定失败：不跳 A/B/C 构建页、留在工具页、保留选区；补齐 B/C 后重试成功 ----------
   await p.fresh()
   await p.importPuzzle(JSON.stringify(alsPre))
   await p.tab('tools'); await sleep(360)
   for (const c of knownA) await cellSafeClick(c)
   await sleep(260)
   await p.click('figure [data-sb-option="family:als"]'); await sleep(760)
-  d = await p.dom(); const fbC = (await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`))
-  const exC = (await p.exportState()).state
-  const genC = await p.eval(`(() => { const b = document.querySelector('figure [data-sb-option="als:generate"]'); return b ? { label: b.textContent.trim(), disabled: !!b.disabled } : null })()`)
-  check('ALS 选区不完整（只选 A 组）：进构建器不硬猜；反馈「未识别到 ALS-XY-Wing」；「推断」按钮可点；无 notation/时间轴节点；选区保留', (exC.als || []).length === 0 && d.als.notation === 0 && /未识别到 ALS-XY-Wing/.test(fbC) && genC && genC.label === '推断' && genC.disabled === false && JSON.stringify(d.selection.slice().sort()) === JSON.stringify(knownA.slice().sort()) && !d.history.blocks.some((b) => /ALS：按选区推断/.test(b.label)), JSON.stringify({ fb: fbC.slice(0, 80), gen: genC, sel: d.selection.length, als: exC.als }))
-  await p.opt('als:generate'); await sleep(560)
-  d = await p.dom(); const exC2 = (await p.exportState()).state; const fbC2 = (await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`))
-  check('ALS 选区不完整点「推断」：如实失败「ALS 自动推断失败…」，仍无 notation、stateId/候选不变', (exC2.als || []).length === 0 && d.als.notation === 0 && /ALS 自动推断失败/.test(fbC2) && exC2.stateId === exC.stateId && d.candidates.length === G0, JSON.stringify({ fb: fbC2.slice(0, 90), cands: d.candidates.length, base: G0 }))
+  d = await p.dom(); const fbC = (await p.eval(`(document.querySelector('figure [data-sb-tag-feedback]') || {}).textContent || ''`)); const exC = (await p.exportState()).state
+  const optsC = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
+  check('ALS 选区不完整（只选 A 组 4 格）：判定失败不硬猜——留工具页（无 als:group/als:generate 构建器选项）；反馈「ALS 判定失败…未识别到 ALS-XY-Wing」；无 notation/时间轴节点；选区保留 4 格', (exC.als || []).length === 0 && d.als.notation === 0 && /ALS 判定失败/.test(fbC) && /未识别到 ALS-XY-Wing/.test(fbC) && !optsC.some((o) => String(o).startsWith('als:group') || o === 'als:generate') && optsC.includes('family:als') && JSON.stringify(d.selection.slice().sort()) === JSON.stringify(knownA.slice().sort()) && exC.stateId === (await p.exportState()).state.stateId, JSON.stringify({ fb: fbC.slice(0, 80), sel: d.selection, opts: optsC.slice(0, 3) }))
+  // 补齐 B/C 组 12 格 → 再点 ALS：自动推断成功
+  for (const c of allCells) if (!knownA.includes(c)) await cellSafeClick(c)
+  await sleep(260); d = await p.dom()
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(880)
+  const exC2 = (await p.exportState()).state; d = await p.dom(); const alsC = Array.isArray(exC2.als) && exC2.als.length === 1 ? exC2.als[0] : null
+  check('ALS 补选 B/C 组剩余 12 格（选区 16 格）→ 再点 ALS：自动推断成功（als 落标注 + 时间轴「ALS：按选区推断…」），不再进构建器', !!alsC && alsC.type === 'als-xy-wing' && JSON.stringify(alsC.groups.A.cells) === JSON.stringify(knownA) && d.als.notation > 0 && d.history.blocks.some((b) => /^ALS：按选区推断/.test(b.label)), JSON.stringify({ notation: d.als.notation, blocks: d.history.blocks.slice(-1) }))
 
   // ---------- D) WXYZ-Wings：Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 翼 hit WXYZ-Wing 删 r3c9:5 ----------
   await p.fresh()
@@ -3712,6 +3714,33 @@ loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；�
   await clickFam('wings'); d = await p.dom()
   const resW2 = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
   check('WXYZ-Wing（选候选）：选 r2c4:1/r2c7:1/r3c5:2/r3c6:2 → 翼 hit WXYZ-Wing 删 r3c9:5；候选 -1', /WXYZ-Wing/.test(resW2) && !d.candidates.includes('r3c9:5') && d.candidates.length === G1 - 1, JSON.stringify({ res: resW2.slice(0, 100), cands: d.candidates.length, base: G1 }))
+  // ---------- F) 续三十二：W-Wing 选区带已填格（r1c5 已填 3 + r3c2、r5c3 [3,5]）→ 命中 W-Wing 删 r1c3:5（修 R28/R30 严格匹配误伤） ----------
+  const wwingState = JSON.parse(readFileSync(new URL('../test/fixtures/r32-wwing-state.json', import.meta.url), 'utf8'))
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(wwingState))
+  await p.tab('tools'); await sleep(360)
+  for (const c of ['r1c5', 'r3c2', 'r5c3']) await cellSafeClick(c)
+  await sleep(280); d = await p.dom()
+  const wwBefore = d.candidates.slice().sort()
+  await clickFam('wings'); d = await p.dom()
+  const resWW = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
+  check('W-Wing（续三十二修）：选区带已填格 r1c5 不再否决 → 翼 hit W-Wing（r3c2、r5c3 都是 [3,5]；3 的强链 r9c2–r9c3 / r3c1–r6c1）→ 删 r1c3:5；不是 WXYZ；候选 -1', /W-Wing/.test(resWW) && !/WXYZ/.test(resWW) && !d.candidates.includes('r1c3:5') && d.candidates.includes('r1c3:7') && d.candidates.length === wwBefore.length - 1, JSON.stringify({ res: resWW.slice(0, 120), cands: d.candidates.length, before: wwBefore.length }))
+  await p.quick('undo'); await sleep(560); d = await p.dom()
+  check('W-Wing 撤销：r1c3:5 回来（候选恢复原数）', d.candidates.length === wwBefore.length && d.candidates.includes('r1c3:5'), JSON.stringify({ cands: d.candidates.length }))
+
+  // ---------- G) 续三十二：grouped 单数链（r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9）+ 同数字端点异数链 AIC ----------
+  const chainState = JSON.parse(readFileSync(new URL('../test/fixtures/r32-chain-state.json', import.meta.url), 'utf8'))
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(chainState))
+  await p.tab('tools'); await sleep(360)
+  const G2 = (await p.dom()).candidates.length
+  // 导入成功的固定 toast（.status）在底部约 4s，会盖住 r9c5 的候选点击；等它消失再点（真实用户等 toast 消失即可）。
+  for (let k = 0; k < 45; k += 1) { if (!(await p.eval(`!!document.querySelector('.status')`))) break; await sleep(200) }
+  for (const [c, dg] of [['r4c2', 9], ['r9c5', 9]]) { await p.cand(c, dg); await sleep(200) }
+  await sleep(240); d = await p.dom()
+  await clickFam('chains'); await sleep(560); d = await p.dom()
+  const resCH = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
+  check('grouped 单数链（续三十二）：选 r4c2:9 + r9c5:9 → 数链 hit：报「分组单数链（Grouped X-Chain）」r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9（只删 1 个，不扩展 5 链；同数字端点 AIC 由单测覆盖）；候选 -1', /分组单数链|Grouped X-Chain/.test(resCH) && !d.candidates.includes('r9c2:9') && d.candidates.includes('r5c3:9') && d.candidates.length === G2 - 1 && d.candidates.includes('r1c3:5'), JSON.stringify({ res: resCH.slice(0, 260), cands: d.candidates.length, before: G2 }))
 })
 
 loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出', async (p, { check }) => {

@@ -414,8 +414,8 @@
         setAlsLayers(alsAllLayers())
         setAlsBuild(null)
         commitHistory(next, '清除 ALS 标注')
-        if (mode === 'als' && !isClassic) setMode(fallbackMode)
-        showFeedback('已清除 ALS 标注（A/B/C、X/Y、Z、目标/幽灵）；候选色/链/双色/填数未动；' + (isClassic ? 'ALS 已变为构建器，可直接重选 A/B/C 三组重新生成；' : '') + '可用「撤销」或「重做」还原', true, Boolean(pin))
+        if (mode === 'als') setMode(fallbackMode)
+        showFeedback('已清除 ALS 标注（A/B/C、X/Y、Z、目标/幽灵）；候选色/链/双色/填数未动；' + (isClassic ? '再选好 A/B/C 三组所有格后点 ALS 可重新推断；' : '') + '可用「撤销」或「重做」还原', true, Boolean(pin))
       }
       const initialUiState = (() => {
         const loadedUi = loadedDraftRef.current && loadedDraftRef.current.ui
@@ -1448,8 +1448,34 @@
         if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als' && next !== 'tools') return
         if (next === 'tools' && !logicToolsActive) return
         if (isClassic && next === 'border') return
-        // Classic always has the ALS tab (builder when empty); chaos only with ALS marks.
+        // Classic always has the ALS tab (view when marks exist); chaos only with ALS marks.
         if (next === 'als' && !isClassic && alsNotationCount === 0) return
+        // 续三十二（2026-12-29 15:28 user「als 就完全自动化，不要跳转到 A/B/C 三组，ALS 要求用户把所有格子都选上，
+        // 无法拆分出 A B C 就判定失败」）：点 ALS 不再进 A/B/C 三组构建器——有选区就直接按选区推断，成功落标注；
+        // 失败/没选区只反馈并留在原页（保留选区），不跳 ALS 页、不改盘。
+        if (next === 'als' && isClassic && alsNotationCount === 0) {
+          const current = editorRef.current
+          const selCells = selectedCellsRef.current.slice()
+          const selKeys = toolSelRef.current.slice()
+          if (!current || (!selCells.length && !selKeys.length)) {
+            showFeedback('ALS：请先把 A/B/C 三组的所有格（或每格至少一个候选）选上，再点 ALS 自动推断；拆不出 A/B/C 三组就判定失败（不再手动分组）', false, Boolean(pin))
+            return
+          }
+          const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
+          if (!res || !res.ok) {
+            showFeedback('ALS 判定失败：' + ((res && res.message) || '未识别到 ALS-XY-Wing') + '；需把 A/B/C 三组的所有格都选上（可带目标格/候选）；拆不出 A/B/C 就判定失败，调整选区后再点 ALS', false, Boolean(pin))
+            return
+          }
+          if (mode === 'tools' && multiToolAutoRef.current) { multiToolAutoRef.current = false; if (multiModeRef.current) { multiModeRef.current = false; setMultiMode(false) } }
+          setMode('als')
+          setLinkFrom(null)
+          setLinkGrouped(false)
+          setGroupDraft(null)
+          applyAlsResult(current, res, 'infer')
+          setFocused(true)
+          focusRoot()
+          return
+        }
         // 续二十二: 工具页默认开启多选格+多选候选数（离开时若仍是我们自动开的就恢复）。
         if (next === 'tools' && !multiModeRef.current) {
           multiModeRef.current = true
@@ -1463,40 +1489,15 @@
         setLinkFrom(null)
         setLinkGrouped(false)
         setGroupDraft(null)
-        if (next === 'als' && isClassic && alsNotationCount === 0) {
-          // 续三十：有显式选区（选中的格/候选）→ 直接按选区自动推断 A/B/C 并落标注（像逻辑工具一样
-          // 一步命中）；未识别 → 保留选区进构建器，可调整选区再点「生成」或手动分组。无选区 → 旧构建器。
-          const current = editorRef.current
-          const selCells = selectedCellsRef.current.slice()
-          const selKeys = toolSelRef.current.slice()
-          if (current && (selCells.length || selKeys.length)) {
-            const res = inferAlsXyWing(current, { selection: selCells, selectedCandidates: selKeys })
-            if (res && res.ok) {
-              applyAlsResult(current, res, 'infer')
-              setFocused(true)
-              focusRoot()
-              return
-            }
-            setAlsBuild((prev) => prev || emptyAlsBuild())
-            setFocused(true)
-            focusRoot()
-            showFeedback('ALS 未识别到 ALS-XY-Wing：' + ((res && res.message) || '选区不匹配') + '；可调整选区再点「生成」(4) 自动推断，或手动选 A/B/C 三组', false, Boolean(pin))
-            return
-          }
-          clearSelection()
-          setAlsBuild((prev) => prev || emptyAlsBuild())
-          setFocused(true)
-          focusRoot()
-        }
       }
       React.useEffect(() => {
         if (isClassic && mode === 'border') setMode(DEFAULT_TOOL)
       }, [isClassic, mode])
-      // On chaos, if the ALS notation disappears while the ALS tool is active, fall back to
-      // the default tool. On classic the tab stays and becomes the builder (mode remains als).
+      // 续三十二：ALS 完全自动化，不再有 A/B/C 构建器。ALS 标注在 ALS 视图下消失（撤销/重做/清除等）时，
+      // 经典与混沌都退回上一工具页（不再停在 ALS 页变成构建器）。
       React.useEffect(() => {
-        if (mode === 'als' && alsNotationCount === 0 && !isClassic) setMode(fallbackMode)
-      }, [mode, alsNotationCount, isClassic])
+        if (mode === 'als' && alsNotationCount === 0) setMode(fallbackMode)
+      }, [mode, alsNotationCount, fallbackMode])
       const handleHighlight = (digit) => {
         skipMultiCancelOnHighlightRef.current = false
         const d = digit === 'xy' ? 'xy' : (Number(digit) || 0)

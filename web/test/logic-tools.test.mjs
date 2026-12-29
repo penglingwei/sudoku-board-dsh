@@ -849,4 +849,63 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(keys(r), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
 }
 
+
+/* ---- 续三十二（2026-12-29 15:16–15:31 用户 Nx57）：W-Wing 选区含已填格 / grouped 单数链 / 同数字端点 AIC ---- */
+{
+  // W-Wing：r3c2、r5c3 都是 [3,5]；数字 3 的强链 r9c2–r9c3（行9）或 r3c1–r6c1（列1）→ 删 r1c3:5。
+  // 用户选区 r1c5(已填 3) + r3c2 + r5c3：已填格是无候选的冗余，不应否决真 W 翼（续三十二修）；
+  // 但无关的「未填」格仍否决（保留 R28 防 W 翼顶替摩天楼/不瞎猜的边界）。
+  const ww = JSON.parse(fs.readFileSync(new URL('./fixtures/r32-wwing-state.json', import.meta.url), 'utf8'))
+  const stW = { variant: 'classic', values: ww.values, candidates: ww.candidates }
+  let r = runLogicTool(stW, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c5', 'r3c2', 'r5c3'] })
+  assert.equal(r.status, 'hit', 'W-Wing with filled extra cell r1c5 → hit')
+  assert.deepEqual(r.matchedNames, ['W-Wing'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5'])
+  assert.match(r.explanation, /r3c2、r5c3/)
+  for (const sel of [['r3c2', 'r5c3'], ['r1c1', 'r3c2', 'r5c3']]) {
+    r = runLogicTool(stW, 'wings', { strictSelection: true, includeInert: true, selection: sel })
+    assert.equal(r.status, 'hit', 'W-Wing ' + sel.join('+') + ' → hit')
+    assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5'])
+  }
+  r = runLogicTool(stW, 'wings', { strictSelection: true, includeInert: true, selection: ['r9c9', 'r3c2', 'r5c3'] })
+  assert.equal(r.status, 'miss', 'W-Wing + unrelated EMPTY cell r9c9 → still miss (not over-tolerant)')
+  assert.deepEqual(r.eliminations, [])
+
+  // 分组单数链（Grouped X-Chain）+ 同数字端点 AIC（用户 15:16/15:27 盘面 a635c6d5）
+  const ch = JSON.parse(fs.readFileSync(new URL('./fixtures/r32-chain-state.json', import.meta.url), 'utf8'))
+  const stC = { variant: 'classic', values: ch.values, candidates: ch.candidates, links: ch.links, candColors: ch.candColors, twoNets: ch.twoNets }
+  // 用户画的 3 条链：r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9 → 删 r9c2:9（只报 3 链，不自动扩展到 5 链另删 r5c3:9——避免太自作聪明）
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c5:9'], selection: [] })
+  assert.equal(r.status, 'hit', 'grouped X-Chain endpoints → hit')
+  assert.deepEqual(r.matchedIds, ['x-chain'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'], 'grouped chain eliminates only r9c2:9 (no 5-link extras)')
+  assert.ok(r.explanation.includes('分组单数链（Grouped X-Chain）'))
+  assert.ok(r.explanation.includes('r4c2 = r4c6 - {r7c6,r8c6} = r9c5'), 'user chain is reported verbatim: ' + r.explanation.slice(0, 160))
+  // 选格 r4c2 + r9c5 也命中（起点+终点两格就行）
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selection: ['r4c2', 'r9c5'] })
+  assert.equal(r.status, 'hit'); assert.ok(sortedKeys(r.eliminations).includes('r9c2:9'))
+  // 错数字（r4c2:7 + r9c5:8）→ miss，不硬凑
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:7', 'r9c5:8'], selection: [] })
+  assert.equal(r.status, 'miss'); assert.deepEqual(r.eliminations, [])
+  // 整盘无选区不主动报 grouped 链：Nx34 single-chain 整盘结果保持原样（不会因分组链多删 5 个 5）
+  r = runLogicTool(fullState('Nx34'), 'single-chain', {})
+  assert.deepEqual(sortedKeys(r.eliminations), ['r4c6:4', 'r5c2:5', 'r5c6:4', 'r6c6:4', 'r8c2:3'])
+
+  // 同数字端点 AIC：r4c2:9 ↔ r9c5:9 经 9→5→4→9（r9c5:9 = r3c5:9 - r3c5:5 = r1c6:5 - r1c6:4 = r4c6:4 - r4c6:9 = r4c2:9）→ 删 r9c2:9。
+  // chains 家族同时报 X链（grouped）+ 异数链（AIC），都能推 r9c2:9。
+  r = runLogicTool(stC, 'chains', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c5:9'], selection: [] })
+  assert.equal(r.status, 'hit')
+  assert.ok(r.matchedIds.includes('x-chain') && r.matchedIds.includes('aic'), 'both x-chain and aic: ' + r.matchedIds.join(','))
+  assert.ok(r.matchedNames.includes('异数链'))
+  assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'], 'both routes agree on r9c2:9')
+  assert.ok(r.explanation.includes('异数链（AIC）') && r.explanation.includes('r9c5 9'), 'AIC explanation names 9→5→4→9 chain: ' + r.explanation.slice(0, 200))
+  // 另一条非 grouped AIC：r9c3:3 ↔ r9c5:9（经 3→8→9）→ 删 r9c3:9（只有异数链）
+  r = runLogicTool(stC, 'chains', { strictSelection: true, selectedCandidates: ['r9c3:3', 'r9c5:9'], selection: [] })
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(sortedKeys(r.eliminations), ['r9c3:9'])
+  assert.ok(r.explanation.includes('r9c3:3') && r.explanation.includes('r9c5:9'))
+  // 纯双值格同数字端点（Nx25 r6c6:5↔r8c6:5）仍只报 XY链 —— 不把同一条 XY 链重复报成异数链
+  r = runLogicTool(fullState('Nx25'), 'chains', { strictSelection: true, selectedCandidates: ['r6c6:5', 'r8c6:5'], selection: [] })
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.equal(r.eliminations.length, 4)
+}
+
 console.log('web logic-tools: 10 groups / 24 aggregated tools / 38 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
