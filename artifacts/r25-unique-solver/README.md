@@ -59,6 +59,13 @@ PR：#53（合并后补充实际 commit / 部署 run 于本文件末尾「线上
 4. 极简标签只显示首个策略名 + `+N`（完整名单在 `title` / 详细卡）；真机手机 / 主屏 PWA 未人工手测（headless Chrome 390×844 实测）。
 5. 界面变化：桌面逻辑键从「2 列宽键 × 3 行 + 清空整行」变为「3 列 × 3 行（7 键 + 清空所选 + 极简命中）」；键盘快捷键不变（Q/W/E/R/A/S/D/F 等）。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证
 
-- 待部署后补：PR #53 合并 commit、deploy run、线上 version、live U/M 复测与 compare。
+- PR #53 合并 commit：`f419c74db8497fab4b6ee94eeac576c043bf749a`；deploy run [`52433667115`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52433667115) **success（8m35s（run 10:31:00→10:39:35 CST；deploy job 8m31s））**；workflow `check:tools` 在构建产物上跑全量 **34/34 loops / 629 checks / 0 failed**；线上 `version.json` = **`f419c74db849`**（2026-12-29 10:40 CST 起）。
+- Live Before/After 复测（`probe-r25.mjs`，同脚本；Before=线上续二十四 `c0e5dc48047b`，live=上线后 `f419c74db849`；`live-after/` + `compare-r25-live.log`）：**6/6 PASS（U1–U3、M1–M3；compare 脚本首次 U1 误断言点后选区行，修正后 6/6；数据与本地逐项一致）**。
+  - U（1280×900，Nx56 中盘 UR1）：线上有「唯一解」键；选 4 角 → 命中唯一矩形 1，删 r4c6:2、r4c6:4；r4c6 候选 → `5`；极简标签 `命中：UR1`（与本地 After 一致）。
+  - M（390×844）：7 键 3×3 + 清空所选 111px + 标签 111px「命中：X链+1」；唯一解先点 → label 唯一解 / status miss；数链命中；标签首屏内、详细卡 y 848–1002 首屏下沿外；点标签 scrollY 0→503、详细卡 y 345–499 完整进首屏；与本地 After 几何一致（±2px）。
+- compare 脚本首跑 U1 误断言「点后选区行 = 前选区『已选 4 格』」（实际点后选区行显示「未选候选」；U2 已独立证明 U 的反馈/候选/时间轴/结果卡与本地一致）→ 5/6；修正 U1 断言（`clicked===true`；U2 加 `sel` 比对）后重跑 **6/6**，数据未变（`deploy-and-compare.log` 末尾保留两次输出）。
+- 线上 `changelog.html` 已复核：id="r25"=1 / id="c25"=1 / 续二十五=6 / r24live_c0e5=4 / r24_live8=1（`live-changelog-r25.html`）。
+- 本轮 live 读数补记于 main docs commit（main 上续二十五 live 回填 commit（本 commit，PR #53 之后））；本目录 `live-after/` 已入 main。
+- R24 live 回填：PR #52 合并 `c0e5dc48047ba9a3768f087f736d4b9e1a1ede9f` → deploy `52428971588` success（8m31s；CI 34/627）→ 线上 `c0e5dc48047b`；live 8/8；docs commit `4db3ceba2441b7499d4021d61ec0c5f88f30d5a9`。
