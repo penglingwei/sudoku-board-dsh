@@ -278,6 +278,39 @@ for (const id of explicit) assert.ok(supportedIds.includes(id), 'explicit id is 
   assert.deepEqual(keysOf(r2.eliminations), ['r1c7:3'])
 }
 
+{
+  // 续二十五：新增「唯一解」家族 = 唯一矩形（各类型自动：1/2 类）+ BUG+1。
+  // 严格度：UR 选 4 角、BUG+1 选那 1 格（模式格须全在所选格内）；UR 不查候选数字（2 类 digit 是额外候选 x，
+  // 选地板候选不应被拒）；BUG+1 选了候选时须含目标数字。
+  const ur1 = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2], r1c4: [1, 2], r3c1: [1, 2], r3c4: [1, 2, 3] } }
+  let r = runLogicTool(ur1, 'unique', { autoCandidates: 'none', strictSelection: true, selection: ['r1c1', 'r1c4', 'r3c1', 'r3c4'] })
+  assert.equal(r.status, 'hit')
+  assert.equal(r.family, true)
+  assert.equal(r.toolLabel, '唯一解')
+  assert.deepEqual(r.matchedNames, ['唯一矩形 1'])
+  assert.equal(logicToolHeadline(r), '唯一解 → 唯一矩形 1')
+  assert.deepEqual(sortedKeys(r.eliminations), ['r3c4:1', 'r3c4:2'])
+  // 少选一角 → miss（不整盘乱套）
+  assert.equal(runLogicTool(ur1, 'unique', { autoCandidates: 'none', strictSelection: true, selection: ['r1c1', 'r1c4', 'r3c1'] }).status, 'miss')
+  // 选候选（地板候选 1）+ 多选无关格也认
+  r = runLogicTool(ur1, 'unique', { autoCandidates: 'none', strictSelection: true, selectedCandidates: ['r1c1:1', 'r1c4:1', 'r3c1:1', 'r3c4:1'] })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['唯一矩形 1'])
+  // 2 类：digit=x 是额外候选；选的是矩形里的地板候选 1 也要命中（不因数字不符被拒）
+  const ur2 = { variant: 'classic', values: {}, candidates: { r1c1: [1, 2, 3], r1c4: [1, 2, 3], r3c1: [1, 2], r3c4: [1, 2], r1c7: [3] } }
+  r = runLogicTool(ur2, 'unique', { autoCandidates: 'none', strictSelection: true, selectedCandidates: ['r1c1:1', 'r1c4:1', 'r3c1:1', 'r3c4:1'] })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['唯一矩形 2'])
+  assert.ok(sortedKeys(r.eliminations).includes('r1c7:3'), 'UR2 elim r1c7:3: ' + sortedKeys(r.eliminations).join(','))
+  // 家族成员含 BUG+1（与唯一矩形）；Nx36 全标无唯一性命中 → 唯一解家族 miss、label 正确、不崩
+  const fam = getLogicFamily('unique')
+  assert.ok(fam && fam.techniques.includes('unique-rectangle') && fam.techniques.includes('bug-plus-one'), 'unique family techniques: ' + JSON.stringify(fam && fam.techniques))
+  r = runLogicTool(fullState('Nx36'), 'unique', { strictSelection: true, selection: ['r1c1'] })
+  assert.equal(r.status, 'miss')
+  assert.equal(r.toolLabel, '唯一解')
+  assert.equal(r.family, true)
+}
+
 /* ---------------------------------------------------------------- single-tech tools: 排除法 / 唯一余数 / 区块 / 染色 / 链 / 翼 */
 
 {
@@ -405,8 +438,8 @@ for (const name of ['X链', '摩天楼', '双线风筝', '起重机', '显性数
 
 // ===== 续十九（2026-12-28 晚 19:06–19:10）: 主面板只有 4 个家族键（数对/数链/翼/鱼）+ ALS（手动） =====
 // 数对 = 数对/三数对/四数对；数链 = 同数链 + 异数链；翼 = XY/XYZ/W；鱼 = X翼/三剑鱼/水母 + 带鳍（退化）鱼。
-assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.id), ['subsets', 'chains', 'wings', 'fish', 'remainders'])
-assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.label), ['数对', '数链', '翼', '鱼', '剩余'])
+assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.id), ['subsets', 'chains', 'wings', 'fish', 'remainders', 'unique'])
+assert.deepEqual(LOGIC_FAMILY_TOOLS.map((f) => f.label), ['数对', '数链', '翼', '鱼', '剩余', '唯一解'])
 for (const f of LOGIC_FAMILY_TOOLS) {
   assert.ok(f.hint && f.hint.length > 8, f.id + ' has a hint')
   assert.ok(getLogicFamily(f.id), 'getLogicFamily ' + f.id)
@@ -652,4 +685,4 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.ok(sortedKeys(r.eliminations).includes('r2c5:5'))
 }
 
-console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 5 family keys (数对·数链·翼·鱼·剩余) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
+console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')

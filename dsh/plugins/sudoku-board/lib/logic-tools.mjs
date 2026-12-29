@@ -180,6 +180,7 @@ export const LOGIC_FAMILY_TOOLS = [
   { id: 'wings', label: '翼', hint: '翼：先点选候选数（如两翼端点）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'w-wing'] },
   { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
   { id: 'remainders', label: '剩余', hint: '剩余：先点选候选数或格（如一组剩余格 r7c9、r9c9）→ 再点它判断（宫剩余 / 行列剩余 / group剩余）', members: ['remainder-box', 'remainder-line', 'remainder-group'] },
+  { id: 'unique', label: '唯一解', hint: '唯一解：先点选候选数或格（唯一矩形的 4 角 / BUG+1 的那一格）→ 判断所选组合（唯一矩形各类型自动判断 + BUG+1）', members: ['unique-rectangle', 'bug-plus-one'] },
 ]
 
 const GROUP_BY_ID = new Map(LOGIC_TOOL_GROUPS.map((g) => [g.id, g]))
@@ -353,6 +354,14 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys) 
   }
   // 翼：至少 2 个模式格在所选格内（两翼端点、3 格含枢轴、再多点别的格都认）。
   if (family === 'wings') return overlap >= 2
+  // 唯一解（续二十五）：唯一矩形选 4 角、BUG+1 选那 1 格（模式格须全在所选格内；多选无关格无妨）。
+  // UR 的 digit 是 2 类里的额外候选数字 x（选的是矩形里的地板候选时不应因数字不符被拒）→ UR 不查数字；
+  // BUG+1 若选了候选，须含目标数字（选错候选不命中）。
+  if (family === 'unique') {
+    if (!covers) return false
+    if (inst.kind === 'bug-plus-one' && digits.length && !digits.includes(Number(inst.digit))) return false
+    return true
+  }
   // 数链（X链/摩天楼/双线风筝/起重机/XY链）：至少 2 个链上格在所选格内；若选了候选须同链数字。
   if (overlap < 2) return false
   if (single && digits.length && !digits.every((d) => Number(d) === Number(inst.digit))) return false

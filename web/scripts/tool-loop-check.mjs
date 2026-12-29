@@ -1491,7 +1491,7 @@ loop('toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着
   check('ALS 键：工具 → 点 ALS → 进 ALS 构建器（A/B/C 组选项）；仍 8 页签、无 ALS 页签，工具页签保持按下（tools*）；不改盘面/时间轴', JSON.stringify(alsTabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(alsOpts) === JSON.stringify(['als:group:A', 'als:group:B', 'als:group:C', 'als:generate', 'als:clearDraft', 'als:cancelBuild']) && d.history.steps === 0, JSON.stringify({ alsTabs, alsOpts, active: d.activeTab }))
   await p.key('f'); await sleep(160)
   const backOpts = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
-  check('在 ALS 构建器里按 F → 回「工具」页签 5 键（数对/数链/翼/鱼/ALS + 清空所选）；仍不改盘面/时间轴', JSON.stringify(backOpts) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:als', 'tool:clear']) && (await p.dom()).history.steps === 0, JSON.stringify({ backOpts }))
+  check('在 ALS 构建器里按 F → 回「工具」页签 7 键（数对/数链/翼/鱼/剩余/唯一解/ALS + 清空所选）；仍不改盘面/时间轴', JSON.stringify(backOpts) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear']) && (await p.dom()).history.steps === 0, JSON.stringify({ backOpts }))
   // 续二十 (20:51 user): 「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈…没有遵循统一风格」
   const styleOf = async (sel) => p.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const s = getComputedStyle(e); const r = e.getBoundingClientRect(); return { fs: s.fontSize, fw: s.fontWeight, ls: s.letterSpacing, h: Math.round(r.height), br: s.borderRadius, bg: s.backgroundColor, bgi: s.backgroundImage, bc: s.borderColor, col: s.color, sh: s.boxShadow, pad: s.padding } })()`)
   const parkMouse = async () => { await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 4, y: 4 }); await sleep(120) }
@@ -1503,9 +1503,9 @@ loop('toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着
   await p.key('f'); await sleep(240)
   await parkMouse()
   const toolStyles = {}
-  for (const id of ['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:als', 'tool:clear']) toolStyles[id] = await styleOf(`figure [data-sb-option="${id}"]`)
+  for (const id of ['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear']) toolStyles[id] = await styleOf(`figure [data-sb-option="${id}"]`)
   const sameStyle = (a, b) => !!a && !!b && a.fs === b.fs && a.fw === b.fw && a.ls === b.ls && a.h === b.h && a.br === b.br && a.bg === b.bg && a.bgi === b.bgi && a.bc === b.bc && a.col === b.col && a.sh === b.sh && a.pad === b.pad
-  check('工具键统一风格（续二十 20:51）：数对/数链/翼/鱼/ALS/清空所选 vs 高亮页的 XY/清除 → 同字号 13px / 字重 600 / 同高 46 / 圆角 10 / 底色 rgb(255,255,255) / 无渐变 / 同边框色 / 同文字色 / 字距 normal / 同阴影 / 同内边距（只保留小图标）', sameStyle(refStyle, toolStyles['family:subsets']) && sameStyle(refStyle, toolStyles['family:fish']) && sameStyle(refStyle, toolStyles['family:remainders']) && sameStyle(refClear, toolStyles['tool:clear']) && Object.values(toolStyles).every((st) => st.fs === '13px' && st.fw === '600' && st.bgi === 'none' && st.ls === 'normal' && st.h === 46 && st.bg === 'rgb(255, 255, 255)' && st.br === '10px'), JSON.stringify({ refStyle, refClear, toolStyles }))
+  check('工具键统一风格（续二十 20:51；续二十五加唯一解）：数对/数链/翼/鱼/剩余/唯一解/ALS/清空所选 vs 高亮页的 XY/清除 → 同字号 13px / 字重 600 / 同高 46 / 圆角 10 / 底色 rgb(255,255,255) / 无渐变 / 同边框色 / 同文字色 / 字距 normal / 同阴影 / 同内边距（只保留小图标）', sameStyle(refStyle, toolStyles['family:subsets']) && sameStyle(refStyle, toolStyles['family:fish']) && sameStyle(refStyle, toolStyles['family:remainders']) && sameStyle(refStyle, toolStyles['family:unique']) && sameStyle(refClear, toolStyles['tool:clear']) && Object.values(toolStyles).every((st) => st.fs === '13px' && st.fw === '600' && st.bgi === 'none' && st.ls === 'normal' && st.h === 46 && st.bg === 'rgb(255, 255, 255)' && st.br === '10px'), JSON.stringify({ refStyle, refClear, toolStyles }))
   const ex = (await p.exportState()).state
   check('切页签/进 ALS/回工具不改盘面/不写时间轴（stateId 不变、steps=0）', ex.stateId === base.stateId && (await p.dom()).history.steps === 0, JSON.stringify({ same: ex.stateId === base.stateId }))
 
@@ -2879,9 +2879,9 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
     await sleep(620)
   }
   // 续十九: 主面板只剩 5 个键（数对/数链/翼/鱼/ALS）+ 清空所选，排在数字键位置（3 列 × 2 行）；不再有 9 组 18 按钮面板。
-  const expectedFamOpts = ['family:subsets:en', 'family:chains:en', 'family:wings:en', 'family:fish:en', 'family:remainders:en', 'family:als:en', 'tool:clear:dis']
-  const expectedFamIds = ['subsets', 'chains', 'wings', 'fish', 'remainders', 'als']
-  const expectedFamLabels = ['数对', '数链', '翼', '鱼', '剩余', 'ALS']
+  const expectedFamOpts = ['family:subsets:en', 'family:chains:en', 'family:wings:en', 'family:fish:en', 'family:remainders:en', 'family:unique:en', 'family:als:en', 'tool:clear:dis']
+  const expectedFamIds = ['subsets', 'chains', 'wings', 'fish', 'remainders', 'unique', 'als']
+  const expectedFamLabels = ['数对', '数链', '翼', '鱼', '剩余', '唯一解', 'ALS']
 
   // ---------- A. 正式页（/）保持原样：无逻辑工具；计时器已在；/test/ 退役 ----------
   await p.fresh(); await sleep(280)
@@ -2897,10 +2897,10 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
   await gotoV2()
   d = await read()
   check('/v2/ 版本预览：路径 /v2/；品牌旁 v2 预览角标；顶栏与正式页同款齐全（无随机；更新日志/说明/导出记录/导出状态/导入题目/GitHub）', d.path.endsWith('/v2/') && d.badge === 'v2 预览' && d.header.brand && !d.header.random && d.header.changelog && d.header.help && d.header.export && d.header.state && d.header.import && d.header.gh, JSON.stringify({ path: d.path, badge: d.badge, hdr: d.header }))
-  check('/v2/ 默认落在「逻辑」页签（最后一个、ON；共 8 页签）；选项行 = 6 个逻辑键（数对/数链/翼/鱼/剩余/ALS）+ 清空所选（未选时禁用）；选中行=未选候选（先选候选数或格，再点逻辑）；默认多选开启', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && d.toolMode === 'tools' && JSON.stringify(d.optIds) === JSON.stringify(expectedFamOpts) && JSON.stringify(d.fams) === JSON.stringify(expectedFamIds) && JSON.stringify(d.famLabels) === JSON.stringify(expectedFamLabels) && d.selectedText === '未选候选（先选候选数或格，再点逻辑）' && /先点盘面候选数字或格子多选/.test(d.note) && !/整盘查找/.test(d.note) && d.multi === 'true', JSON.stringify({ tabs: d.tabs, mode: d.toolMode, opts: d.optIds, fams: d.fams }))
+  check('/v2/ 默认落在「逻辑」页签（最后一个、ON；共 8 页签）；选项行 = 7 个逻辑键（数对/数链/翼/鱼/剩余/唯一解/ALS）+ 清空所选（未选时禁用）；选中行=未选候选（先选候选数或格，再点逻辑）；默认多选开启', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && d.toolMode === 'tools' && JSON.stringify(d.optIds) === JSON.stringify(expectedFamOpts) && JSON.stringify(d.fams) === JSON.stringify(expectedFamIds) && JSON.stringify(d.famLabels) === JSON.stringify(expectedFamLabels) && d.selectedText === '未选候选（先选候选数或格，再点逻辑）' && /先点盘面候选数字或格子多选/.test(d.note) && !/整盘查找/.test(d.note) && d.multi === 'true', JSON.stringify({ tabs: d.tabs, mode: d.toolMode, opts: d.optIds, fams: d.fams }))
   const tg2 = await timerGeo()
   check('/v2/ 电脑端计时器同样在右栏工具条上方（row=right、底部 ≤ 工具栏顶），并且 /v2/ 保留地址链路条（board-bar 存在、棋盘顶 ≥ 100）', tg2 && tg2.inRight === true && tg2.row === 'right' && tg2.rowBottom <= tg2.tbTop + 1 && tg2.barAbsent === false && d.boardRect && d.boardRect.t >= 100, JSON.stringify(tg2))
-  check('/v2/ 逻辑键就是 6 个：数对 / 数链 / 翼 / 鱼 / 剩余 / ALS（+清空所选），排在数字键位置；不再有 9 组 18 按钮面板 / 也没有「更多」', d.hasPanel === false && d.oldToolNodes === 0 && d.fams.length === 6 && d.optIds.length === 7 && !/更多/.test(d.note), JSON.stringify({ fams: d.fams, panel: d.hasPanel, old: d.oldToolNodes, opts: d.optIds }))
+  check('/v2/ 逻辑键就是 7 个：数对 / 数链 / 翼 / 鱼 / 剩余 / 唯一解 / ALS（+清空所选），排在数字键位置；不再有 9 组 18 按钮面板 / 也没有「更多」', d.hasPanel === false && d.oldToolNodes === 0 && d.fams.length === 7 && d.optIds.length === 8 && !/更多/.test(d.note), JSON.stringify({ fams: d.fams, panel: d.hasPanel, old: d.oldToolNodes, opts: d.optIds }))
   check('/v2/ 1280×900 单屏不溢出：scrollW==vw；棋盘在视口内（boardRect 底 ≤ vh 且 board 顶 ≥ 100）；右栏在棋盘右侧且可内部滚动（overflowY=auto）；6 键+清空在工具条里，右栏比棋盘短（无 9 组面板堆积）', d.scrollW === d.vw && d.boardRect && d.boardRect.b <= d.vh && d.boardRect.t >= 100 && d.right && d.right.oy === 'auto' && d.boardRect.r < 900 && d.hasPanel === false, JSON.stringify({ scrollW: d.scrollW, vw: d.vw, board: d.boardRect, right: d.right }))
 
   // ---------- C. 续二十: 工具 = 先选候选数，再点工具判定所选组合（不选不查找；不画 pattern 框） ----------
@@ -3024,7 +3024,7 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
   await gotoV2()
   d = await read()
   const tgM = await timerGeo()
-  check('手机 390×844 /v2/（续二十一 顶栏单行）：无横向溢出；棋盘/6 个逻辑键/计时器/链路都在；默认工具页签（8 页签 5+3 两行，tools* 最后）；计时器与品牌同一行（在 header 内、品牌右侧、不压按钮）；顶栏 44px 单行，下面只隔一条 33px 链路行就到棋盘；手机只露 关卡+更多（随机已去掉；桌面按钮全隐藏）', d.scrollW <= d.vw && d.boardRect && d.boardRect.w <= 390 && d.fams.length === 6 && d.fams[0] === 'subsets' && d.timer && d.chain.chips.length === 0 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && tgM && tgM.inHeader === true && tgM.row === 'brand' && tgM.tr.l >= tgM.brandRight - 1 && Math.abs((tgM.tr.t + tgM.tr.b) / 2 - (tgM.brandTop + tgM.brandBottom) / 2) <= 8 && tgM.tr.r <= tgM.ctrlLeft && tgM.tr.b <= tgM.hdrBottom + 1 && tgM.hdrH <= 48 && tgM.boardTop <= tgM.hdrBottom + 52 && !tgM.mobRandom && tgM.mobMore && tgM.mobMore.vis && tgM.desktopVis === 0, JSON.stringify({ tabs: d.tabs, tg: tgM, boardTop: tgM.boardTop, sel: d.selectedText }))
+  check('手机 390×844 /v2/（续二十一 顶栏单行）：无横向溢出；棋盘/7 个逻辑键/计时器/链路都在；默认工具页签（8 页签 5+3 两行，tools* 最后）；计时器与品牌同一行（在 header 内、品牌右侧、不压按钮）；顶栏 44px 单行，下面只隔一条 33px 链路行就到棋盘；手机只露 关卡+更多（随机已去掉；桌面按钮全隐藏）', d.scrollW <= d.vw && d.boardRect && d.boardRect.w <= 390 && d.fams.length === 7 && d.fams[0] === 'subsets' && d.timer && d.chain.chips.length === 0 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && tgM && tgM.inHeader === true && tgM.row === 'brand' && tgM.tr.l >= tgM.brandRight - 1 && Math.abs((tgM.tr.t + tgM.tr.b) / 2 - (tgM.brandTop + tgM.brandBottom) / 2) <= 8 && tgM.tr.r <= tgM.ctrlLeft && tgM.tr.b <= tgM.hdrBottom + 1 && tgM.hdrH <= 48 && tgM.boardTop <= tgM.hdrBottom + 52 && !tgM.mobRandom && tgM.mobMore && tgM.mobMore.vis && tgM.desktopVis === 0, JSON.stringify({ tabs: d.tabs, tg: tgM, boardTop: tgM.boardTop, sel: d.selectedText }))
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh()
 })
@@ -3070,8 +3070,8 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   const selKey = async (key) => { await p.click(`figure [data-sb-candidate-hit="${key}"]`); await sleep(110) }
   const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720) }
   const fillAll = async () => { await p.tab('candidate'); await sleep(220); await p.opt('candidate:fillAll'); await sleep(980); await p.tab('tools'); await sleep(280) }
-  const expectedFams = ['subsets', 'chains', 'wings', 'fish', 'remainders', 'als']
-  const expectedOpts = ['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:als', 'tool:clear:dis']
+  const expectedFams = ['subsets', 'chains', 'wings', 'fish', 'remainders', 'unique', 'als']
+  const expectedOpts = ['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear:dis']
 
   // ---------- A. 正式页 /：8 页签、工具最后（F）；默认高亮；桌面计时器在右栏工具条上方 ----------
   await p.fresh(); await sleep(340)
@@ -3086,7 +3086,9 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('续二十二：离开逻辑页签自动恢复多选关闭（不把多选带到其它页签）', (await p.eval(`document.querySelector('[data-sb-multi-toggle]')?.getAttribute('aria-pressed')`)) === 'false', String(await p.eval(`document.querySelector('[data-sb-multi-toggle]')?.getAttribute('aria-pressed')`)))
   await p.tab('tools'); await sleep(260)
   d = await read()
-  check('点「逻辑」页签（最后、F）：tools*；选项区就是 6 个键（数对/数链/翼/鱼/剩余/ALS）+ 清空所选，3 列三行像数字键；没有 9 组面板 / 「更多」；选中行=未选候选（先选候选数或格，再点逻辑）；提示含「先点盘面候选数字或格子多选」「数链含 X环」「剩余=宫/行列/group 剩余」', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.fams) === JSON.stringify(expectedFams) && JSON.stringify(d.opts) === JSON.stringify(expectedOpts) && d.selectedText === '未选候选（先选候选数或格，再点逻辑）' && /先点盘面候选数字或格子多选/.test(d.note) && /数链含 X环/.test(d.note) && /剩余=宫\/行列\/group 剩余/.test(d.note), JSON.stringify({ tabs: d.tabs, opts: d.opts, sel: d.selectedText, note: d.note }))
+  check('点「逻辑」页签（最后、F）：tools*；选项区就是 7 个键（数对/数链/翼/鱼/剩余/唯一解/ALS）+ 清空所选，3 列三行像数字键；没有 9 组面板 / 「更多」；选中行=未选候选（先选候选数或格，再点逻辑）；提示含「先点盘面候选数字或格子多选」「数链含 X环」「剩余=宫/行列/group 剩余」', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.fams) === JSON.stringify(expectedFams) && JSON.stringify(d.opts) === JSON.stringify(expectedOpts) && d.selectedText === '未选候选（先选候选数或格，再点逻辑）' && /先点盘面候选数字或格子多选/.test(d.note) && /数链含 X环/.test(d.note) && /剩余=宫\/行列\/group 剩余/.test(d.note), JSON.stringify({ tabs: d.tabs, opts: d.opts, sel: d.selectedText, note: d.note }))
+  const tlD = await p.eval(`(() => { const opts = document.querySelector('figure [data-sb-options]'); const or = opts.getBoundingClientRect(); const items = [...opts.querySelectorAll(':scope > button[data-sb-option], :scope > [data-sb-logic-hit-mini]')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.getAttribute('data-sb-option') || 'mini', t: e.textContent.trim(), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } }); return { items, opts: { l: Math.round(or.left), r: Math.round(or.right), w: Math.round(or.width) }, rows: [...new Set(items.map((i) => i.y))].length, cols: [...new Set(items.map((i) => i.x))].length } })()`)
+  check('桌面逻辑页（续二十五）：7 键（数对/数链/翼；鱼/剩余/唯一解；ALS）+ 清空所选 + 极简命中标签 = 3×3、同宽、同高 46、不溢出；未运行时标签「命中：—」', tlD.items.length === 9 && tlD.rows === 3 && tlD.cols === 3 && JSON.stringify(tlD.items.map((i) => i.id)) === JSON.stringify(['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear', 'mini']) && tlD.items.every((i) => i.h === 46 && i.x >= tlD.opts.l - 1 && i.x + i.w <= tlD.opts.r + 2) && new Set(tlD.items.map((i) => i.w)).size <= 2 && tlD.items[8].t === '命中：—' && tlD.items[8].x > tlD.items[7].x, JSON.stringify(tlD))
 
   // ---------- B. 不选候选：点工具只提示先选候选数（不整盘查找 / 不改盘 / 不圈格 / 不写时间轴） ----------
   const base0 = await read()
@@ -3185,7 +3187,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('ALS 键：点 ALS → 进 ALS 构建器（A/B/C 组选项）；仍 8 页签、无 ALS 页签，工具页签保持按下（tools*）；不改盘面/时间轴；结果卡不新增', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && d.opts.includes('als:group:A') && d.opts.includes('als:group:B') && d.opts.includes('als:group:C') && d.cands === beforeAls.cands && d.steps === beforeAls.steps, JSON.stringify({ tabs: d.tabs, opts: d.opts, cands: d.cands, steps: d.steps, base: beforeAls.steps }))
   await p.click('figure [data-sb-tool="tools"]'); await sleep(340)
   d = await read()
-  check('点回「工具」页签：仍 5 键 + 清空所选；棋盘/候选/时间轴不变', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.cands === nx34Cands, JSON.stringify({ tabs: d.tabs, cands: d.cands }))
+  check('点回「工具」页签：仍 7 键 + 清空所选；棋盘/候选/时间轴不变', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.cands === nx34Cands, JSON.stringify({ tabs: d.tabs, cands: d.cands }))
 
   // ---------- F. 手机 390×844：8 页签 5+3、计时器卡在图标下面；5 键两行不溢出、可点 ----------
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
@@ -3197,7 +3199,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('手机 390 功能键字号统一（续二十一 21:36）：高亮页 XY/清除 = 13px/650（不再跟数字键 17px），数字键保持 17px 大键；链/ALS 13px 一致', fnM.xy && fnM.xy.fs === '13px' && fnM.xy.fw === '650' && fnM.clr && fnM.clr.fs === '13px' && fnM.d1 && fnM.d1.fs === '17px', JSON.stringify(fnM))
   await p.click('figure [data-sb-tool="tools"]'); await sleep(360)
   d = await read()
-  check('手机 390：逻辑键 3 列 × 2 行（数对/数链/翼；鱼/剩余/ALS）+ 清空所选窄行 + 极简命中标签、都可点；不溢出；8 页签（tools* 最后）', JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.scrollW === d.vw && d.opts.length === 7 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']), JSON.stringify({ fams: d.fams, scrollW: d.scrollW, tabs: d.tabs }))
+  check('手机 390：逻辑键 3 列 × 3 行（数对/数链/翼；鱼/剩余/唯一解；ALS/清空所选/极简命中标签）、都可点；不溢出；8 页签（tools* 最后）', JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.scrollW === d.vw && d.opts.length === 8 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']), JSON.stringify({ fams: d.fams, scrollW: d.scrollW, tabs: d.tabs }))
   const tlM = await p.eval(`(() => {
     const opts = document.querySelector('figure [data-sb-options]');
     const or = opts.getBoundingClientRect();
@@ -3205,18 +3207,21 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
     const mini = opts.querySelector(':scope > [data-sb-logic-hit-mini]'); const mr = mini ? mini.getBoundingClientRect() : null;
     return { bs, mini: mini ? { text: mini.textContent.trim(), status: mini.getAttribute('data-sb-logic-hit-status'), role: mini.getAttribute('role'), t: Math.round(mr.top), b: Math.round(mr.bottom), l: Math.round(mr.left), r: Math.round(mr.right), w: Math.round(mr.width), h: Math.round(mr.height) } : null, opts: { l: Math.round(or.left), r: Math.round(or.right), w: Math.round(or.width) }, rows: [...new Set(bs.map((b) => b.y))].length, cols: [...new Set(bs.filter((b) => b.id !== 'tool:clear').map((b) => b.x))].length };
   })()`)
-  check('手机 390 逻辑页（续二十四）：6 键 = 3 列 × 2 行（13px/650、高 42、文字不截断）；第 3 行 = 「清空所选」收窄到与逻辑键同宽（约 1/3 行）+ 右侧同高极简命中标签「命中：—」（占约 2/3 行、与清空同一行、不溢出、不遮清空）', tlM.bs.length === 7 && tlM.cols === 3 && tlM.rows === 3 && tlM.bs.every((b) => b.fs === '13px' && b.fw === '650' && b.h === 42 && b.sw <= b.cw + 1) && (() => { const c = tlM.bs.find((b) => b.id === 'tool:clear'); const k = tlM.bs.find((b) => b.id === 'family:subsets'); return Boolean(c && k && tlM.mini) && Math.abs(c.x - k.x) <= 2 && Math.abs(c.w - k.w) <= 3 && c.w < tlM.opts.w * 0.45 && Math.abs(tlM.mini.t - c.y) <= 2 && tlM.mini.l >= c.x + c.w + 2 && tlM.mini.r <= tlM.opts.r + 2 && tlM.mini.h === 42 && tlM.mini.w > c.w * 1.6 && tlM.mini.text === '命中：—' && tlM.mini.status === 'idle' && tlM.mini.role === null })() , JSON.stringify(tlM))
-  // 续二十四 手机命中：Nx25 全标 → 选 r3c1:9 + r6c3:9 → 数链（X链、摩天楼）；极简标签「命中：X链、摩天楼」在首屏可见，
-  // 详细命中卡在首屏下方（t=848 > 844）→ 点极简标签滚动到详细卡，不需要手动下滑找。
+  check('手机 390 逻辑页（续二十五）：7 键 + 清空所选 + 标签 = 3×3（13px/650、高 42、文字不截断）；第 3 行 = ALS + 清空所选（约 1/3 行、与键同宽）+ 极简标签「命中：—」（约 1/3 行、同行右侧）；不再清空独占一行', tlM.bs.length === 8 && tlM.rows === 3 && tlM.cols === 3 && tlM.bs.every((b) => b.fs === '13px' && b.fw === '650' && b.h === 42 && b.sw <= b.cw + 1) && (() => { const c = tlM.bs.find((b) => b.id === 'tool:clear'); const k = tlM.bs.find((b) => b.id === 'family:subsets'); const a = tlM.bs.find((b) => b.id === 'family:als'); return Boolean(c && k && a && tlM.mini) && Math.abs(c.w - k.w) <= 3 && c.x >= a.x + a.w + 2 && Math.abs(c.y - a.y) <= 2 && Math.abs(tlM.mini.t - c.y) <= 2 && tlM.mini.l >= c.x + c.w + 2 && tlM.mini.r <= tlM.opts.r + 2 && Math.abs(tlM.mini.w - k.w) <= 3 && tlM.mini.h === 42 && tlM.mini.text === '命中：—' && tlM.mini.status === 'idle' && tlM.mini.role === null })() , JSON.stringify(tlM))
+  // 续二十五 手机唯一解 + 命中：Nx25 全标 → 选 r3c1:9 + r6c3:9 → 先点「唯一解」（无 UR/BUG+1 → miss、不改盘/不写时间轴）→ 再点「数链」（X链、摩天楼）→ 极简标签「命中：X链+1」。
   await fillAll()
   await selKey('r3c1:9'); await selKey('r6c3:9')
+  const beforeU = await read()
+  await clickFam('unique')
+  d = await read()
+  check('手机 390「唯一解」键可用（续二十五）：Nx25 全标选 r3c1:9 + r6c3:9 → 唯一解 miss（结果卡 label=唯一解、未命中「所选候选组合不构成「唯一解」」）；不改盘、不写时间轴、选区保留', d.result && d.result.label === '唯一解' && d.result.status === 'miss' && /不构成「唯一解」/.test(d.result.text || '') && d.cands === beforeU.cands && d.steps === beforeU.steps && /已选 2 个候选/.test(d.selectedText), JSON.stringify({ result: d.result, candsSame: d.cands === beforeU.cands, steps: d.steps, sel: d.selectedText }))
   await clickFam('chains')
   const mh = await read()
   const mGeo = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY) } })()`)
-  check('手机 390 命中（续二十四）：数链命中 X链、摩天楼 → 同行标签显示「命中：X链、摩天楼」（status=hit/role=button、极小不挤）；标签完整在首屏内（t≥0、b≤vh）；详细命中卡超出首屏底部（res.b > vh，要下滑才能看全）→ 极简标签给出首屏可见的命中策略', mh.result && mh.result.status === 'hit' && mh.result.matched === 'X链、摩天楼' && mh.mini && mh.mini.text === '命中：X链、摩天楼' && mh.mini.status === 'hit' && mh.mini.role === 'button' && mh.mini.names === 'X链 摩天楼' && mGeo.chip && mGeo.chip.t >= 0 && mGeo.chip.b <= mGeo.vh && mGeo.res && mGeo.res.b > mGeo.vh, JSON.stringify({ mini: mh.mini, mGeo }))
+  check('手机 390 命中（续二十五）：数链命中 X链、摩天楼 → 同行标签「命中：X链+1」（极简：首个策略名 +N，完整名单在 title/详细卡；status=hit/role=button、占 1/3 行）；标签完整在首屏内；详细命中卡超出首屏底部（res.b > vh，需下滑）', mh.result && mh.result.status === 'hit' && mh.result.matched === 'X链、摩天楼' && mh.mini && mh.mini.text === '命中：X链+1' && mh.mini.status === 'hit' && mh.mini.role === 'button' && mh.mini.names === 'X链 摩天楼' && mGeo.chip && mGeo.chip.t >= 0 && mGeo.chip.b <= mGeo.vh && mGeo.res && mGeo.res.b > mGeo.vh, JSON.stringify({ mini: mh.mini, mGeo }))
   await p.click('figure [data-sb-logic-hit-mini]'); await sleep(900)
   const mGeo2 = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY), text: (document.querySelector('figure [data-sb-logic-hit-mini]') || {}).textContent || '' } })()`)
-  check('手机 390 点极简命中标签 → 平滑滚到详细命中卡：确实向下滚动、结果卡完整进入首屏（t≥0 且 b≤vh）、标签文字不变（无需手动下滑找详细卡）', mGeo2.scrollY > mGeo.scrollY + 50 && mGeo2.res && mGeo2.res.t >= 0 && mGeo2.res.b <= mGeo2.vh && mGeo2.text.trim() === '命中：X链、摩天楼', JSON.stringify({ before: mGeo, after: mGeo2 }))
+  check('手机 390 点极简命中标签 → 平滑滚到详细命中卡：确实向下滚动、结果卡完整进入首屏（t≥0 且 b≤vh）、标签文字不变（无需手动下滑找详细卡）', mGeo2.scrollY > mGeo.scrollY + 50 && mGeo2.res && mGeo2.res.t >= 0 && mGeo2.res.b <= mGeo2.vh && mGeo2.text.trim() === '命中：X链+1', JSON.stringify({ before: mGeo, after: mGeo2 }))
 
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh(); await sleep(320)

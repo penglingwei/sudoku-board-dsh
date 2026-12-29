@@ -1,0 +1,4 @@
+[PASS] toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步 — 13 checks, 0 failed (9243ms)
+[PASS] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 36 checks, 0 failed (39751ms)
+
+PASS: 2/2 loops, 49 checks, 0 failed → http://127.0.0.1:8802/
