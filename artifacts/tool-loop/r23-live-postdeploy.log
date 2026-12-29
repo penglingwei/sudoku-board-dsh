@@ -1,0 +1,9 @@
+=== 09:16:32 live probe done; compare:
+PASS E 页面初始计时中、无覆盖层 — {"paused":false,"sec":3,"ov":false,"filter":"none","host":"board-host"}
+
+TOTAL: 10 PASS / 2 FAIL
+=== running live timerpause loop
+attempt 1 EXIT=0 09:17:04
+
+PASS: 1/1 loops, 24 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+=== 09:17:04 post-loop done

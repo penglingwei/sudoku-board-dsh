@@ -2602,6 +2602,7 @@
         alsCount: alsNotationCount, alsLayers, alsBuild: alsBuildToolbar,
         logicTools: Boolean(logicToolsActive), toolSelCount: toolSel.length, toolSel: toolSel.slice(0, 4),
         toolFamilies: logicTools && Array.isArray(logicTools.families) ? logicTools.families : [],
+        toolResult: logicToolsActive ? toolResult : null,
         undoDisabled: !historyDerived.canUndo, sidebarLayout: sidebarMode, largeControls: Boolean(props && props.largeControls), tagFeedback: sidebarMode ? feedback : null,
       }
       const tbActionsRef = React.useRef(null)

@@ -1,0 +1,3 @@
+[PASS] v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下 — 30 checks, 0 failed (43703ms)
+
+PASS: 1/1 loops, 30 checks, 0 failed → http://127.0.0.1:8802/

@@ -84,12 +84,13 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-28 深夜（续二十三）</span>
-      <span class="chip g">34 条工具闭环 · 624 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-29 上午（续二十四）</span>
+      <span class="chip g">34 条工具闭环 · 627 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
-      <a href="#r23">续二十三（最新）· 暂停灰盘/继续按钮/后台自动暂停</a>
+      <a href="#r24">续二十四（最新）· 数链强链环漏删修复 + 手机极简命中策略</a>
+      <a href="#r23">续二十三 · 暂停灰盘/继续按钮/后台自动暂停</a>
       <a href="#r22">续二十二 · 逻辑/剩余/数链/计时/图标</a>
       <a href="#r21">续二十一 · 手机顶栏/选中高亮/功能键</a>
       <a href="#r20">续二十 · 页签/计时器/选中/工具判定</a>
@@ -108,22 +109,40 @@
     </nav>
   </section>
 
+  <h2 id="r24"><span class="bar"></span>2026-12-29 上午 · 续二十四</h2>
+  <p class="note">这一批对应 09:16（r3 三格点「数对」为什么失败）、09:22（r2c5:2 与 r5c5:6 强链识别到但 r5c5:2 没删）、09:25（r2c5 的 2/4 数链识别到但 r2c5:5 没删）、09:31/09:33（确认是代码 bug）与 09:36（手机端「清空所选」收窄、右侧同行显示极简命中策略）几条反馈。</p>
+
+  <article class="item latest" id="c24">
+    <div class="head"><span class="tag cur">本次更新</span><h3>数链「强链环」漏删修复（r5c5:2 / r2c5:5 等）+ 手机逻辑页同行极简命中策略（X链 / Y翼 / 强链环…）</h3><span class="when">2026-12-29 09:16–09:36 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「为什么我点r3的三个数对格子，数对工具失败了」「r2c5n2和r5c5n6的强弱链识别到了，但是r5c5n2没有被正确删除」「r2c5的2和4的数链识别到了，但是没有正确删除r2c5的5」「就是你说的这三个漏删的情况，是代码bug是吧」「“逻辑”工具里的“清空所选”在手机端窄一点，同一行右边就可以显示一个极简的命中的策略“X链”，“Y翼”。因为下面的详细命中卡刚好是另一屏幕，手机上要下滑才能看到。」</span></div>
+    <ul class="did">
+      <li><b>① 两个漏删都是强链环判定缺规则（已修）</b>：旧版只检查「同数字的 A、B 两色都看见」的候选；现在按完整冲突判定——候选与一个网节点冲突 = <b>同格互斥（任意两数字）</b>或 <b>同数字同单元互见</b>；若某候选同时看见 A 色与 B 色 → 可删；若同一色内两候选互见 → 该色全部不成立、另一色全部成立 → 删该色全部候选 + 所有看见真色候选的候选；两色都互见则只报自相矛盾、不自动删；奇环仍只报相冲。</li>
+      <li><b>实测两盘（真实点击候选 → 数链）</b>：<code>6ad76ad7</code> 选 r5c5:2 + r5c5:6（双色网 A=r2c5:2、B=r5c5:6）→ 命中强链环，删 <b>r5c5:2</b>（r5c5 候选 2/4/6 → 4/6）；<code>5110ff80</code> 选 r2c5:2 + r2c5:4（2/4 分属两色）→ 命中强链环，删 <b>31 个</b>（含 <b>r2c5:5</b>、r2c5:2 等；其中一色同色互见 r9c9:8~r7c7:8、r9c9:8~r9c5:8 → 该色全假 + 看见真色者全删），r2c5 候选 2/4/5 → 只剩 4，r4c1 候选 6/8 → 只剩 6。修复前这两步都只报「成立但无可排除（盘面不变）」。</li>
+      <li><b>② 手机端逻辑页：清空所选收窄 + 同行极简命中策略</b>：工具页 3 列布局不变（前 6 键 2 行）；第 3 行「清空所选」从独占整行改为与逻辑键同宽（约 1/3 行），右侧同高显示极简命中策略：<code>命中：X链、摩天楼</code> / <code>命中：Y翼</code> / <code>成立：强链环</code> / <code>未命中</code> / <code>先选候选/格</code> / 未运行时 <code>命中：—</code>（长名最多显示前 2 个 + <code>+N</code>，完整名单见下方详细卡）。点这个标签会平滑滚到下方详细命中卡（不用手动下滑找）；桌面同布局（清空所选占 2/3 行 + 标签占 1/3 行）。</li>
+      <li><b>③ 09:16 的 r3 数对不是 bug</b>：r3c4、r3c8、r3c9 三格并集 {3,4,7} 是<b>显性三数组</b>（不是数对）；「数对」工具本身包含三数对，按导出盘 + 同选区实测点「数对」会命中显性三数组并删 r3c3:4、r3c5:4、r3c6:3/4/7；没命中最可能是点工具时选区不全或混选了 {3,4,7} 之外的候选数字（候选选择不随导出保存）。你后来盘面 r3 的 4 已清掉，这步已做对。</li>
+      <li><b>验证</b>：<code>web npm test</code>、插件 <code>npm test</code> 通过；逻辑工具单测新增 2 夹具（6ad76ad7 / 5110ff80）断言 r5c5:2、r2c5:5 等 31 个删数与「显性数对 r2c4+r2c8 {5,7} → 删 r2c5:5」；<code>v1tools</code> 30 checks（新增桌面极简标签、手机 390 布局/命中/点击滚动 3 项）；<code>testdev</code>、全量 tool-loop 与 ui-check 见 PR 与 <code>artifacts/r24-strong-ring/README.md</code>。</li>
+      <li><b>证据</b>：<code>artifacts/r24-strong-ring/before-after.png</code>（Before=线上续二十三 <code>22cbe43f4400</code>；After=本地续二十四）——A：6ad76ad7 数链强链环删 r5c5:2；B：5110ff80 数链强链环删 31 个（含 r2c5:5）；M：手机 390×844 逻辑页「清空所选」窄行 + 极简命中「命中：X链、摩天楼」+ 点击滚到详细卡。</li>
+      <li><b>限制 / 后续</b>：① 强链环按<b>当前候选标记</b>判定（缺合法候选时共轭/双值可能是“假强链”；这两盘各有若干未标合法候选，其中 r3 的 4 是三数组正确排除的、另有 r1c5:6/r3c4:6/r8c9:4/8/r9c8:5 等未标；关键推理前建议先全标候选）；② 同色互见会一次删较多候选（本次 31 个，属标准 coloring 推导，均经解校验为假，但看起来多）；③ 两色都互见 / 奇环仍只报「自相矛盾」不自动删；④ 极简标签最多显示前 2 个策略名（其余 <code>+N</code>）；⑤ 真机手机/PWA 未手测（headless Chrome 390×844 实测）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>v1tools 30 checks</span><span>Proof：<code>artifacts/r24-strong-ring/before-after.png</code></span><span>线上：合并后自动 deploy（version / run 见 PR #52 与 artifact README；本页顶栏版本号自动读取 <code>version.json</code>）</span></div>
+  </article>
+
   <h2 id="r23"><span class="bar"></span>2026-12-28 深夜 · 续二十三</h2>
   <p class="note">这一批对应 00:34（网页/PWA 退到后台时计时停掉；暂停时盘面灰掉、中间一个「继续」按钮提醒继续计时）一条反馈。</p>
 
-  <article class="item latest" id="c23">
-    <div class="head"><span class="tag cur">本次更新</span><h3>暂停=盘面灰掉 + 中间「▶ 继续」按钮；退到后台（含 PWA 主屏幕）自动暂停、回前台仍暂停；刷新不误停；暂停中键盘不改盘</h3><span class="when">2026-12-29 00:34 反馈 · 本页上线版本</span></div>
+  <article class="item" id="c23">
+    <div class="head"><span class="tag done">已上线</span><h3>暂停=盘面灰掉 + 中间「▶ 继续」按钮；退到后台（含 PWA 主屏幕）自动暂停、回前台仍暂停；刷新不误停；暂停中键盘不改盘</h3><span class="when">2026-12-29 00:34 反馈 · 线上 <code>22cbe43f4400</code></span></div>
     <div class="say"><b>你说：</b><span class="q">「增加两个细节吧，但是我不确定能不能实现啊。就是网页能监测到自己有没有退出到后台吗？包括PWA就添加到主屏幕之后有没有退出到后台？我想这时候计时停掉。另一个需求就是我希望暂停的时候，这个盘面就是灰掉，盘面中间一个按钮继续按钮，这样的话就能显示的提醒用户继续计时」</span></div>
     <ul class="did">
       <li><b>暂停 = 盘面灰掉 + 中间「▶ 继续」大按钮</b>：暂停时盘面卡套 <code>filter: grayscale(1) saturate(.12) brightness(.97) opacity(.5)</code>，覆盖层精确盖住盘面卡（<code>[data-sb-web-left]</code>，不盖工具条/顶栏），中间蓝色胶囊按钮「▶ 继续」（桌面 104×54 / 手机 92×50、radius 999px、居中于盘面、自动获焦；浅色底 <code>#1b46b5</code>/白字对比 8.11:1、暗色 <code>#7fa9ff</code>/<code>#08101c</code> 8.19:1）；手动暂停与后台自动暂停同款。</li>
       <li><b>点中间按钮 = 继续计时（不再穿透到棋盘）</b>：整张覆盖层就是「继续」按钮（<code>data-web-timer-paused-overlay</code>），点任意处恢复计时并移除灰盘/覆盖层，不选格、不改 values/候选；点计时胶囊的圆形 ▶ 按钮同样恢复。</li>
       <li><b>退到后台自动暂停（含 PWA 主屏幕）</b>：监听 <code>visibilitychange → hidden</code> + <code>freeze</code>（Page Lifecycle）；切标签页、切 App、锁屏、添加主屏幕后的 PWA 切后台都会触发 → 自动暂停并持久化，延迟 160ms 生效。<b>回到前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」确认。仅 PWA standalone（<code>display-mode: standalone</code> / iOS <code>navigator.standalone</code>）额外监听 <code>blur</code> 兜底；普通浏览器不监听 blur（开弹层/开发者工具/切窗口不误停）。</li>
       <li><b>刷新不误停 / 暂停中不改盘</b>：<code>pagehide</code>/<code>beforeunload</code> 时取消待执行的自动暂停（Chrome 顺序为 beforeunload → pagehide → visibilitychange(hidden)）——<b>刷新/站内跳转保持计时继续</b>（pagehide 只保存用时）；暂停态刷新仍暂停并恢复灰盘覆盖层 + 居中「继续」按钮。暂停中 BoardCard 新增 <code>inputBlocked</code>：数字键/Z/X/… 不改盘；覆盖层获焦后 Enter/Space 仍可点按钮恢复。</li>
-      <li><b>验证</b>：本地全量 tool-loop <b>34 loops / 624 checks / 0 failed</b>（续二十二 33 loops / 600 checks + 新增 <code>timerpause</code> 24 checks：手动暂停/点继续/后台自动暂停/回前台仍暂停/freeze/胶囊恢复/刷新不误停/暂停态刷新/暂停中键盘不改盘/普通 blur 不暂停/standalone blur 兜底/手机 390）；<code>web npm test</code>、插件 <code>npm test</code> 全绿；<code>ui-check --classic</code> <b>83/83</b>；线上 R23 部署后 live 复测：见下方「线上验证」。</li>
+      <li><b>验证</b>：本地全量 tool-loop <b>34 loops / 624 checks / 0 failed</b>（续二十二 33 loops / 600 checks + 新增 <code>timerpause</code> 24 checks：手动暂停/点继续/后台自动暂停/回前台仍暂停/freeze/胶囊恢复/刷新不误停/暂停态刷新/暂停中键盘不改盘/普通 blur 不暂停/standalone blur 兜底/手机 390）；<code>web npm test</code>、插件 <code>npm test</code> 全绿；<code>ui-check --classic</code> <b>83/83</b>；线上 R23 部署后 live 复测：12/12 + live `timerpause` 24/24。</li>
       <li><b>证据</b>：<code>artifacts/r23-timer-pause/before-after.png</code>（5 段 A–E：桌面暂停 / 暂停时点盘面中间 / 退到后台 / 手机 390 暂停+点继续 / 读数与验证；Before=线上 R22 <code>e31ed50313bb</code>、After=R23 本地 <code>dev-my7zprwx</code>）+ <code>before/</code>、<code>after/</code> 原始截图与 <code>results.json</code>、<code>probe-r23.mjs</code>、<code>live-after/</code>。</li>
       <li><b>限制 / 后续</b>：① 真机「添加到主屏幕」PWA 切后台/锁屏未人工手测——自动化用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code>，并以 <code>display-mode: standalone</code> 模拟验证 blur 兜底（headless 不模拟真实标签页遮挡）；PWA standalone 与普通页共用 visibilitychange 标准 API（iOS 13+ / Android Chrome）；② 刷新/站内跳转不暂停，关闭标签/离开页面只保存用时（后台中关闭会先自动暂停并持久化，重开仍是暂停覆盖层）；③ 回前台不自动继续，需用户点「继续」；④ 覆盖层只盖盘面卡，顶栏/工具条仍可点。</li>
     </ul>
-    <div class="meta"><span>验证：<b>本地全量 tool-loop 34 loops / 624 checks / 0 failed</b>（新增 timerpause 24）</span><span>ui-check --classic 83/83</span><span>Proof：<code>artifacts/r23-timer-pause/before-after.png</code></span><span>线上：<code>__R23_LIVE_META__</code></span></div>
+    <div class="meta"><span>验证：<b>本地全量 tool-loop 34 loops / 624 checks / 0 failed</b>（新增 timerpause 24）</span><span>ui-check --classic 83/83</span><span>Proof：<code>artifacts/r23-timer-pause/before-after.png</code></span><span>线上：<code>版本 22cbe43f4400 · PR #51 · deploy run 52422446432 · live probe 12/12 + live timerpause 24/24</code></span></div>
   </article>
 
   <h2 id="r22"><span class="bar"></span>2026-12-28 深夜 · 续二十二</h2>
@@ -392,6 +411,10 @@
 
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十四</span>强链环按当前候选标记算 / 同色互见删数多 / 极简标签最多 2 名</h3>
+    <p>① <b>强链环按当前候选标记判定</b>（缺合法候选时，共轭对/双值格可能是“假强链”）：用户两盘的候选各缺几个合法候选（其中 r3 的 4 是三数组正确排除的，另有 r1c5:6、r3c4:6、r8c9:4/8、r9c8:5 未标）——关键推理前建议先「全标候选」；② <b>同色互见会一次删较多候选</b>（5110ff80 为 31 个：该色全假 + 看见真色者全删），属标准 coloring 推导、均经解校验为假，但列表看起来长；③ 两色都互见与奇环仍只报「自相矛盾」不自动删；④ 极简标签只显示前 2 个策略名（其余 <code>+N</code>，点开看详细卡）；⑤ 真机手机/主屏 PWA 未人工手测（headless Chrome 390×844 实测）。</p>
+  </div>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十三</span>真机 PWA 主屏未手测 / 刷新不暂停 / 回前台不自动继续</h3>
     <p>① <b>真机「添加到主屏幕」PWA 切后台/锁屏未做人工手测</b>：自动化在 headless Chrome 用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code> 验证监听逻辑，并用 <code>display-mode: standalone</code> 模拟验证 blur 兜底；headless 不模拟真实标签页遮挡/锁屏。PWA standalone 与普通页共用 <code>visibilitychange</code> 标准 API（iOS 13+ / Android Chrome）；旧 iOS 若只给 blur，standalone 下 blur 兜底会暂停。② <b>刷新/站内跳转不暂停</b>（只保存用时、计时继续）；关闭标签/离开页面同理：后台中关闭会先由 visibilitychange 暂停并持久化，重开仍是暂停覆盖层；直接关闭未后台则重开从保存用时继续计时（不弹暂停覆盖层）。③ <b>回前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」；若想回前台自动续计时需另定策略。④ 覆盖层只盖盘面卡：顶栏切题/工具条仍可点，但盘面点击与盘面键盘快捷键被拦（<code>inputBlocked</code>）。⑤ 暂停状态与用时仍存本机 <code>localStorage</code>（换设备/清站点数据不保留）。</p>
