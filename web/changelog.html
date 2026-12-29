@@ -128,7 +128,7 @@
       <li><b>选区不完整时诚实不猜</b>：只选 A 组 4 格 → 进构建器并反馈「未识别到 ALS-XY-Wing…」，保留选区可调整后再点「推断」(4) 或手动分组；点「推断」仍失败、不改盘、不写时间轴。手动 A/B/C 分组构建器保留作兜底（有选区未分组时按钮显示「推断」，三组手动选好时仍是「生成」）。</li>
       <li><b>测试 / 证据</b>：新增 <code>alswxyz</code> 闭环 <b>11/11</b>（ALS 选格/选候选/不足如实失败/撤销；WXYZ 选格/选候选/撤销）；classic 单测加 <code>inferAlsXyWing</code> 9 组断言 + 构建器「推断」按钮 UI；<code>logic-tools</code> 24 tools / 38 supported；矩阵 <b>79/79</b>（WXYZ 20 个实例逐实例）；全量 <b>38 loops / 705 checks，0 failed</b>；Before/After 证据 <code>artifacts/r30-als-and-wxyz/</code>（Before=线上续二十九 <code>236fcdd41336</code> / After=本地续三十 <code>236fcdd41336-dirty</code>；<code>r30-before-after-1.png</code>）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：__R30_LIVE__</span></div>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：线上 `feaa43dcaa03`（14:38 CST 起；PR 合并 `feaa43dcaa03046bf8dca3b270c37c6d4c765957` → deploy [`52464340249`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52464340249) success；live 复测 5/5 PASS）</span></div>
   </article>
 
   <h2 id="r29"><span class="bar"></span>2026-12-29 下午 · 续二十九</h2>

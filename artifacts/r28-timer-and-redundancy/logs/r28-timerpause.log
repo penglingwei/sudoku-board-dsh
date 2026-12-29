@@ -1,0 +1,3 @@
+[PASS] timerpause 续二十三：暂停时盘面灰掉+中间「▶ 继续」按钮、点它/胶囊恢复；退到后台（visibilitychange/freeze）自动暂停+回前台仍暂停、刷新不误停；暂停中键盘不改盘 — 24 checks, 0 failed (28669ms)
+
+PASS: 1/1 loops, 24 checks, 0 failed → http://127.0.0.1:8804/

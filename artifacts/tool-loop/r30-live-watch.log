@@ -1,0 +1,61 @@
+=== watching run 52464340249 → version feaa43dcaa03
+14:26:34 run=52464340249 in_progress/
+14:26:47 run=52464340249 in_progress/
+14:27:01 run=52464340249 in_progress/
+14:27:14 run=52464340249 in_progress/
+14:27:29 run=52464340249 in_progress/
+14:27:42 run=52464340249 in_progress/
+14:27:56 run=52464340249 in_progress/
+14:28:09 run=52464340249 in_progress/
+14:28:22 run=52464340249 in_progress/
+14:28:36 run=52464340249 in_progress/
+14:28:49 run=52464340249 in_progress/
+14:29:03 run=52464340249 in_progress/
+14:29:16 run=52464340249 in_progress/
+14:29:29 run=52464340249 in_progress/
+14:29:43 run=52464340249 in_progress/
+14:29:56 run=52464340249 in_progress/
+14:30:09 run=52464340249 in_progress/
+14:30:23 run=52464340249 in_progress/
+14:30:36 run=52464340249 in_progress/
+14:30:49 run=52464340249 in_progress/
+14:31:03 run=52464340249 in_progress/
+14:31:17 run=52464340249 in_progress/
+14:31:30 run=52464340249 in_progress/
+14:31:49 run=52464340249 in_progress/
+14:32:04 run=52464340249 in_progress/
+14:32:18 run=52464340249 in_progress/
+14:32:33 run=52464340249 in_progress/
+14:32:48 run=52464340249 in_progress/
+14:33:01 run=52464340249 in_progress/
+14:33:15 run=52464340249 in_progress/
+14:33:28 run=52464340249 in_progress/
+14:33:45 run=52464340249 in_progress/
+14:34:00 run=52464340249 in_progress/
+14:34:14 run=52464340249 in_progress/
+14:34:30 run=52464340249 in_progress/
+14:34:43 run=52464340249 in_progress/
+14:34:56 run=52464340249 in_progress/
+14:35:10 run=52464340249 in_progress/
+14:35:23 run=52464340249 in_progress/
+14:35:37 run=52464340249 in_progress/
+14:35:50 run=52464340249 in_progress/
+14:36:07 run=52464340249 in_progress/
+14:36:22 run=52464340249 in_progress/
+14:36:36 run=52464340249 in_progress/
+14:36:50 run=52464340249 in_progress/
+14:37:03 run=52464340249 in_progress/
+14:37:17 run=52464340249 in_progress/
+14:37:31 run=52464340249 in_progress/
+14:37:45 run=52464340249 completed/success
+14:37:45 version=236fcdd41336
+14:37:52 version=236fcdd41336
+14:38:01 version=feaa43dcaa03
+LIVE_VERSION_OK feaa43dcaa03
+=== live probe
+WXYZ: {"res":"命中WXYZ-Wing翼已记入时间轴 · 可撤销命中（所选候选/格）：WXYZ-Wing，删 r3c9:5（已应用）· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r2c4、r2c7 [1,5,9] + B","fel":[["r3c9:5",false],["r3c9:1",true],["r3c9:7",true],["r2c4:9",true]],"n":108}
+ALS: {"opts":["als:hide","als:A","als:B","als:C","als:X","als:Y","als:Z","als:target","als:clear"],"notation":53,"legend":2,"targets":["r4c3"],"blocks":["导入记录（导出状态 · 当前盘面）","ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8"],"beforeOpts":[]}
+probe_exit=0
+=== changelog
+changelog: {'id="c30"': 1, '续三十': 4, 'WXYZ': 14, '__R30': 1}
+=== done

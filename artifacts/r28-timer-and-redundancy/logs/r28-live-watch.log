@@ -1,0 +1,65 @@
+=== watching run 52453201327 → version 82a0914a4bc1
+13:02:06 run=52453201327 in_progress/
+13:02:19 run=52453201327 in_progress/
+13:02:32 run=52453201327 in_progress/
+13:02:46 run=52453201327 in_progress/
+13:02:59 run=52453201327 in_progress/
+13:03:13 run=52453201327 in_progress/
+13:03:26 run=52453201327 in_progress/
+13:03:39 run=52453201327 in_progress/
+13:03:53 run=52453201327 in_progress/
+13:04:06 run=52453201327 in_progress/
+13:04:20 run=52453201327 in_progress/
+13:04:34 run=52453201327 in_progress/
+13:04:47 run=52453201327 in_progress/
+13:05:00 run=52453201327 in_progress/
+13:05:14 run=52453201327 in_progress/
+13:05:28 run=52453201327 in_progress/
+13:05:41 run=52453201327 in_progress/
+13:05:55 run=52453201327 in_progress/
+13:06:08 run=52453201327 in_progress/
+13:06:21 run=52453201327 in_progress/
+13:06:35 run=52453201327 in_progress/
+13:06:48 run=52453201327 in_progress/
+13:07:01 run=52453201327 in_progress/
+13:07:15 run=52453201327 in_progress/
+13:07:28 run=52453201327 in_progress/
+13:07:41 run=52453201327 in_progress/
+13:07:55 run=52453201327 in_progress/
+13:08:09 run=52453201327 in_progress/
+13:08:22 run=52453201327 in_progress/
+13:08:36 run=52453201327 in_progress/
+13:08:49 run=52453201327 in_progress/
+13:09:02 run=52453201327 in_progress/
+13:09:16 run=52453201327 in_progress/
+13:09:29 run=52453201327 in_progress/
+13:09:42 run=52453201327 in_progress/
+13:09:56 run=52453201327 in_progress/
+13:10:09 run=52453201327 in_progress/
+13:10:23 run=52453201327 in_progress/
+13:10:36 run=52453201327 in_progress/
+13:10:50 run=52453201327 in_progress/
+13:11:03 run=52453201327 in_progress/
+13:11:17 run=52453201327 in_progress/
+13:11:31 run=52453201327 in_progress/
+13:11:44 run=52453201327 in_progress/
+13:11:57 run=52453201327 in_progress/
+13:12:11 run=52453201327 completed/success
+13:12:11 version=10bdc9cb375b
+13:12:19 version=10bdc9cb375b
+13:12:26 version=82a0914a4bc1
+LIVE_VERSION_OK 82a0914a4bc1
+=== live probe
+file:///private/tmp/sudoku-work2/probe-r28-live.mjs:12
+const clickAt=async(sel,wait=360)=>{ const r=await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:'center'}); const b=e.getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2};})()`); if(!r) throw new Error('missing '+sel); await mouse(r.x,r.y); await sleep(wait); };
+                                                                                                                                                                                                                                                                                    ^
+
+Error: missing figure [data-sb-tool="candidate"]
+    at clickAt (file:///private/tmp/sudoku-work2/probe-r28-live.mjs:12:277)
+    at async file:///private/tmp/sudoku-work2/probe-r28-live.mjs:33:16
+
+Node.js v24.22.3
+probe_exit=1
+=== changelog
+changelog: {'id="c28"': 1, '续二十八': 6, '摩天楼': 25, '独立入口': 1, '__R28': 1}
+=== done

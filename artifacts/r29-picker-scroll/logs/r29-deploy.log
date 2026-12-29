@@ -1,0 +1,380 @@
+deploy	Set up job	﻿2026-12-29T05:27:29.9680071Z Current runner version: '2.338.2'
+deploy	Set up job	2026-12-29T05:27:29.9697024Z ##[group]Runner Image Provisioner
+deploy	Set up job	2026-12-29T05:27:29.9698020Z Hosted Compute Agent
+deploy	Set up job	2026-12-29T05:27:29.9698508Z Version: 20261207.648
+deploy	Set up job	2026-12-29T05:27:29.9699059Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+deploy	Set up job	2026-12-29T05:27:29.9699603Z Build Date: 2026-12-07T12:11:09Z
+deploy	Set up job	2026-12-29T05:27:29.9700110Z Worker ID: {5fba0e77-50aa-469a-bb74-481566940c89}
+deploy	Set up job	2026-12-29T05:27:29.9700667Z Region: us-east-1
+deploy	Set up job	2026-12-29T05:27:29.9701058Z Cloud: AWS
+deploy	Set up job	2026-12-29T05:27:29.9701769Z ##[endgroup]
+deploy	Set up job	2026-12-29T05:27:29.9702821Z ##[group]Operating System
+deploy	Set up job	2026-12-29T05:27:29.9703262Z Ubuntu
+deploy	Set up job	2026-12-29T05:27:29.9703733Z 26.04.1
+deploy	Set up job	2026-12-29T05:27:29.9704153Z LTS
+deploy	Set up job	2026-12-29T05:27:29.9704550Z ##[endgroup]
+deploy	Set up job	2026-12-29T05:27:29.9704933Z ##[group]Runner Image
+deploy	Set up job	2026-12-29T05:27:29.9705354Z Image: ubuntu-26.04
+deploy	Set up job	2026-12-29T05:27:29.9705772Z Version: 20261214.36.1
+deploy	Set up job	2026-12-29T05:27:29.9706519Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+deploy	Set up job	2026-12-29T05:27:29.9707920Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+deploy	Set up job	2026-12-29T05:27:29.9708649Z ##[endgroup]
+deploy	Set up job	2026-12-29T05:27:29.9709480Z ##[group]GITHUB_TOKEN Permissions
+deploy	Set up job	2026-12-29T05:27:29.9711183Z Contents: write
+deploy	Set up job	2026-12-29T05:27:29.9711594Z Metadata: read
+deploy	Set up job	2026-12-29T05:27:29.9712056Z ##[endgroup]
+deploy	Set up job	2026-12-29T05:27:29.9713487Z Secret source: Actions
+deploy	Set up job	2026-12-29T05:27:29.9714121Z Cache mode: write
+deploy	Set up job	2026-12-29T05:27:29.9714664Z Prepare workflow directory
+deploy	Set up job	2026-12-29T05:27:29.9939294Z Prepare all required actions
+deploy	Set up job	2026-12-29T05:27:29.9989525Z Getting action download info
+deploy	Set up job	2026-12-29T05:27:30.2150705Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+deploy	Set up job	2026-12-29T05:27:31.5926644Z Download action repository 'actions/setup-node@v4' (SHA:49933ea5288caeca8642d1e84afbd3f7d6820020)
+deploy	Set up job	2026-12-29T05:27:31.8544711Z Complete job name: deploy
+deploy	Checkout	﻿2026-12-29T05:27:31.9173646Z ##[group]Run actions/checkout@v4
+deploy	Checkout	2026-12-29T05:27:31.9174395Z with:
+deploy	Checkout	2026-12-29T05:27:31.9174910Z   repository: penglingwei/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:31.9178490Z   token: ***
+deploy	Checkout	2026-12-29T05:27:31.9178944Z   ssh-strict: true
+deploy	Checkout	2026-12-29T05:27:31.9179400Z   ssh-user: git
+deploy	Checkout	2026-12-29T05:27:31.9179828Z   persist-credentials: true
+deploy	Checkout	2026-12-29T05:27:31.9180312Z   clean: true
+deploy	Checkout	2026-12-29T05:27:31.9180749Z   sparse-checkout-cone-mode: true
+deploy	Checkout	2026-12-29T05:27:31.9181317Z   fetch-depth: 1
+deploy	Checkout	2026-12-29T05:27:31.9182046Z   fetch-tags: false
+deploy	Checkout	2026-12-29T05:27:31.9182494Z   show-progress: true
+deploy	Checkout	2026-12-29T05:27:31.9182952Z   lfs: false
+deploy	Checkout	2026-12-29T05:27:31.9183429Z   submodules: false
+deploy	Checkout	2026-12-29T05:27:31.9183878Z   set-safe-directory: true
+deploy	Checkout	2026-12-29T05:27:31.9184384Z   allow-unsafe-pr-checkout: false
+deploy	Checkout	2026-12-29T05:27:31.9185080Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:31.9999907Z Syncing repository: penglingwei/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:32.0002557Z ##[group]Getting Git version info
+deploy	Checkout	2026-12-29T05:27:32.0006686Z Working directory is '/home/runner/work/sudoku-board-dsh/sudoku-board-dsh'
+deploy	Checkout	2026-12-29T05:27:32.0009365Z [command]/usr/bin/git version
+deploy	Checkout	2026-12-29T05:27:32.0027355Z git version 2.56.1
+deploy	Checkout	2026-12-29T05:27:32.0035159Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:32.0053134Z Temporarily overriding HOME='/home/runner/work/_temp/eb382c62-aa52-4c8f-81b0-abd9a7ff1a69' before making global git config changes
+deploy	Checkout	2026-12-29T05:27:32.0055298Z Adding repository directory to the temporary git global config as a safe directory
+deploy	Checkout	2026-12-29T05:27:32.0058991Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sudoku-board-dsh/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:32.0545891Z Deleting the contents of '/home/runner/work/sudoku-board-dsh/sudoku-board-dsh'
+deploy	Checkout	2026-12-29T05:27:32.0548856Z ##[group]Initializing the repository
+deploy	Checkout	2026-12-29T05:27:32.0552444Z [command]/usr/bin/git init /home/runner/work/sudoku-board-dsh/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:32.1799396Z hint: Using 'master' as the name for the initial branch. This default branch name
+deploy	Checkout	2026-12-29T05:27:32.1800387Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+deploy	Checkout	2026-12-29T05:27:32.1801539Z hint: to use in all of your new repositories, which will suppress this warning,
+deploy	Checkout	2026-12-29T05:27:32.1802203Z hint: call:
+deploy	Checkout	2026-12-29T05:27:32.1802623Z hint:
+deploy	Checkout	2026-12-29T05:27:32.1803180Z hint: 	git config --global init.defaultBranch <name>
+deploy	Checkout	2026-12-29T05:27:32.1803739Z hint:
+deploy	Checkout	2026-12-29T05:27:32.1804312Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+deploy	Checkout	2026-12-29T05:27:32.1805130Z hint: 'development'. The just-created branch can be renamed via this command:
+deploy	Checkout	2026-12-29T05:27:32.1805815Z hint:
+deploy	Checkout	2026-12-29T05:27:32.1806231Z hint: 	git branch -m <name>
+deploy	Checkout	2026-12-29T05:27:32.1806684Z hint:
+deploy	Checkout	2026-12-29T05:27:32.1807266Z hint: Disable this message with "git config set advice.defaultBranchName false"
+deploy	Checkout	2026-12-29T05:27:32.1823001Z Initialized empty Git repository in /home/runner/work/sudoku-board-dsh/sudoku-board-dsh/.git/
+deploy	Checkout	2026-12-29T05:27:32.1831628Z [command]/usr/bin/git remote add origin https://github.com/penglingwei/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:32.1892835Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:32.1893652Z ##[group]Disabling automatic garbage collection
+deploy	Checkout	2026-12-29T05:27:32.1894603Z [command]/usr/bin/git config --local gc.auto 0
+deploy	Checkout	2026-12-29T05:27:32.1915771Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:32.1916500Z ##[group]Setting up auth
+deploy	Checkout	2026-12-29T05:27:32.1920220Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+deploy	Checkout	2026-12-29T05:27:32.1944077Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+deploy	Checkout	2026-12-29T05:27:32.5230966Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+deploy	Checkout	2026-12-29T05:27:32.5258588Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+deploy	Checkout	2026-12-29T05:27:32.5454115Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+deploy	Checkout	2026-12-29T05:27:32.5477209Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+deploy	Checkout	2026-12-29T05:27:32.5662725Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+deploy	Checkout	2026-12-29T05:27:32.5718191Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:32.5719661Z ##[group]Fetching the repository
+deploy	Checkout	2026-12-29T05:27:32.5726650Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +64756d50dae4e015abb54ac8d85dd7289fd64731:refs/remotes/origin/main
+deploy	Checkout	2026-12-29T05:27:38.9996077Z From https://github.com/penglingwei/sudoku-board-dsh
+deploy	Checkout	2026-12-29T05:27:38.9996888Z  * [new ref]         64756d50dae4e015abb54ac8d85dd7289fd64731 -> origin/main
+deploy	Checkout	2026-12-29T05:27:39.0004037Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:39.0004792Z ##[group]Determining the checkout info
+deploy	Checkout	2026-12-29T05:27:39.0005453Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:39.0007192Z [command]/usr/bin/git sparse-checkout disable
+deploy	Checkout	2026-12-29T05:27:39.0057932Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+deploy	Checkout	2026-12-29T05:27:39.0077122Z ##[group]Checking out the ref
+deploy	Checkout	2026-12-29T05:27:39.0081015Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+deploy	Checkout	2026-12-29T05:27:39.9534827Z Switched to a new branch 'main'
+deploy	Checkout	2026-12-29T05:27:39.9546335Z branch 'main' set up to track 'origin/main'.
+deploy	Checkout	2026-12-29T05:27:39.9567357Z ##[endgroup]
+deploy	Checkout	2026-12-29T05:27:39.9612672Z [command]/usr/bin/git log -1 --format=%H
+deploy	Checkout	2026-12-29T05:27:39.9630614Z 64756d50dae4e015abb54ac8d85dd7289fd64731
+deploy	Setup Node	﻿2026-12-29T05:27:39.9837147Z ##[group]Run actions/setup-node@v4
+deploy	Setup Node	2026-12-29T05:27:39.9837483Z with:
+deploy	Setup Node	2026-12-29T05:27:39.9837910Z   node-version: 22
+deploy	Setup Node	2026-12-29T05:27:39.9838167Z   cache: npm
+deploy	Setup Node	2026-12-29T05:27:39.9838439Z   cache-dependency-path: web/package-lock.json
+deploy	Setup Node	2026-12-29T05:27:39.9838759Z   always-auth: false
+deploy	Setup Node	2026-12-29T05:27:39.9839167Z   check-latest: false
+deploy	Setup Node	2026-12-29T05:27:39.9841075Z   token: ***
+deploy	Setup Node	2026-12-29T05:27:39.9841284Z ##[endgroup]
+deploy	Setup Node	2026-12-29T05:27:40.2991207Z Found in cache @ /opt/hostedtoolcache/node/22.24.0/x64
+deploy	Setup Node	2026-12-29T05:27:40.2995332Z (node:2291) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+deploy	Setup Node	2026-12-29T05:27:40.2996022Z (Use `node --trace-deprecation ...` to show where the warning was created)
+deploy	Setup Node	2026-12-29T05:27:40.2996857Z ##[group]Environment details
+deploy	Setup Node	2026-12-29T05:27:42.5303244Z node: v22.24.0
+deploy	Setup Node	2026-12-29T05:27:42.5303732Z npm: 10.9.9
+deploy	Setup Node	2026-12-29T05:27:42.5303983Z yarn: 1.22.22
+deploy	Setup Node	2026-12-29T05:27:42.5304584Z ##[endgroup]
+deploy	Setup Node	2026-12-29T05:27:42.5319489Z [command]/opt/hostedtoolcache/node/22.24.0/x64/bin/npm config get cache
+deploy	Setup Node	2026-12-29T05:27:42.7694156Z /home/runner/.npm
+deploy	Setup Node	2026-12-29T05:27:42.8392832Z Cache hit for: node-cache-Linux-x64-npm-f747ad41abf6cf1d7d9fa7d024ae3d240e9578e5f813e98826ba63c6a61bffa5
+deploy	Setup Node	2026-12-29T05:27:42.8466010Z (node:2291) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+deploy	Setup Node	2026-12-29T05:27:43.0312436Z Received 6228013 of 6228013 (100.0%), 41.2 MBs/sec
+deploy	Setup Node	2026-12-29T05:27:43.0312948Z Cache Size: ~6 MB (6228013 B)
+deploy	Setup Node	2026-12-29T05:27:43.0328761Z [command]/usr/bin/tar -xf /home/runner/work/_temp/2c237b7f-2b43-4c4e-9997-03d895d11383/cache.tzst -P -C /home/runner/work/sudoku-board-dsh/sudoku-board-dsh --use-compress-program unzstd
+deploy	Setup Node	2026-12-29T05:27:43.0415275Z Cache restored successfully
+deploy	Setup Node	2026-12-29T05:27:43.0419934Z Cache restored from key: node-cache-Linux-x64-npm-f747ad41abf6cf1d7d9fa7d024ae3d240e9578e5f813e98826ba63c6a61bffa5
+deploy	Install web dependencies	﻿2026-12-29T05:27:43.0522655Z ##[group]Run npm ci --no-audit --no-fund
+deploy	Install web dependencies	2026-12-29T05:27:43.0523180Z ^[[36;1mnpm ci --no-audit --no-fund^[[0m
+deploy	Install web dependencies	2026-12-29T05:27:43.5624073Z shell: /usr/bin/bash -e {0}
+deploy	Install web dependencies	2026-12-29T05:27:43.5624433Z ##[endgroup]
+deploy	Install web dependencies	2026-12-29T05:27:45.1763824Z 
+deploy	Install web dependencies	2026-12-29T05:27:45.1769425Z added 5 packages in 2s
+deploy	Run importer tests	﻿2026-12-29T05:27:45.1951665Z ##[group]Run npm test
+deploy	Run importer tests	2026-12-29T05:27:45.1951963Z ^[[36;1mnpm test^[[0m
+deploy	Run importer tests	2026-12-29T05:27:45.1979711Z shell: /usr/bin/bash -e {0}
+deploy	Run importer tests	2026-12-29T05:27:45.1980059Z ##[endgroup]
+deploy	Run importer tests	2026-12-29T05:27:45.2708340Z 
+deploy	Run importer tests	2026-12-29T05:27:45.2708672Z > sudoku-board-web@1.0.0 test
+deploy	Run importer tests	2026-12-29T05:27:45.2710249Z > node test/import.test.mjs && node test/puzzles.test.mjs && node test/puzzles-extra.test.mjs && node test/export-docs.test.mjs && node test/update-notice.test.mjs && node test/annotation-spec.test.mjs && node test/test-chain.test.mjs && node test/deploy-prompt.test.mjs && node test/logic-tools.test.mjs && node test/record-import.test.mjs && node test/solver.test.mjs && node test/logic-selection-matrix.test.mjs
+deploy	Run importer tests	2026-12-29T05:27:45.2711252Z 
+deploy	Run importer tests	2026-12-29T05:27:45.3180776Z web import tests OK (10 groups incl. sudoku.coach SCv7_32_)
+deploy	Run importer tests	2026-12-29T05:27:45.3854704Z PASS: puzzles.test — 30 builtin (old10 + 奇趣10 + 硬核10), no answer leak, unique solutions, givens valid
+deploy	Run importer tests	2026-12-29T05:27:45.4332957Z PASS: puzzles-extra.test — 硬核第二弹 10 道（Nx56–Nx65）结构与 hard2-bank 同步、无答案泄露、给定合法、唯一解、K/硬步/类数/一招格统计 OK · 网页内置 40 题（30+10）
+deploy	Run importer tests	2026-12-29T05:27:45.4828461Z PASS: export-docs.test — record doc / state export / candidates / annotations / custom / full snapshot / 逻辑工具记录
+deploy	Run importer tests	2026-12-29T05:27:45.5450058Z PASS: update-notice.test — normalize/shouldNotify/urls/dismissed/fetch (ok/non-2xx/error/bad-json/empty/timeout/no-fetch) + 续七 updateNoticeText/readReloading/writeReloading
+deploy	Run importer tests	2026-12-29T05:27:45.5676835Z 标注视觉规范静态 lint（docs/annotation-visual-spec.md v0.2）
+deploy	Run importer tests	2026-12-29T05:27:45.5680646Z   ✓ CON-01 着色底候选字：源码对填色格用主字色（candidate = digit ink） — client.js baseInfo
+deploy	Run importer tests	2026-12-29T05:27:45.5681284Z   ✓ CON-01 浅色主字色压 9 个 SOFT 填色全部 ≥4.5 — min 6.98:1（旧灰字 3.46:1 <4.5）
+deploy	Run importer tests	2026-12-29T05:27:45.5681853Z   ✓ CON-01 深色主字色压 9 个 SOFT_DARK 填色全部 ≥4.5 — min 4.86:1（旧灰字 3.28:1 <4.5）
+deploy	Run importer tests	2026-12-29T05:27:45.5682389Z   ✓ CON-01 反例：旧灰字确实会被这条 lint 咬住（浅/深都 <4.5） — old light 3.46 / old dark 3.28
+deploy	Run importer tests	2026-12-29T05:27:45.5682866Z   ✓ CON-02 双值白框浅色边框 alpha .56（源码）
+deploy	Run importer tests	2026-12-29T05:27:45.5683616Z   ✓ CON-02 浅色白框边框对白底 ≥3.0（可见） — 3.87:1（旧 .42 = 2.60:1 不可见）
+deploy	Run importer tests	2026-12-29T05:27:45.5684255Z   ✓ CON-02 深色白框填充 = #e9eef5（非纯白）且对深底 12–16:1（不刺眼但清晰） — 15.16:1（旧纯白 17.68:1 >16 刺眼）
+deploy	Run importer tests	2026-12-29T05:27:45.5684645Z   ✓ CON-02 白框描边加粗到 1.3（非高亮态）
+deploy	Run importer tests	2026-12-29T05:27:45.5686386Z   ✓ CON-03 深色 X/Y 徽标用深墨 #16202c（源码）
+deploy	Run importer tests	2026-12-29T05:27:45.5686795Z   ✓ CON-03 深墨压琥珀 ≥4.5 — 9.85:1（旧白字 1.67:1 <3）
+deploy	Run importer tests	2026-12-29T05:27:45.5687237Z   ✓ CON-03 反例：旧白字确实会被 lint 咬住（<3:1） — 1.67:1
+deploy	Run importer tests	2026-12-29T05:27:45.5687589Z   ✓ CON-03 浅色保持白字压深琥珀 ≥4.5 — 5.02:1
+deploy	Run importer tests	2026-12-29T05:27:45.5688117Z   ✓ CON-04 浅色弱链 = #a85a0f — #a85a0f
+deploy	Run importer tests	2026-12-29T05:27:45.5696028Z   ✓ CON-04 浅色弱链对白底 ≥4.5 — 5.08:1（旧 #c7771b = 3.45:1）
+deploy	Run importer tests	2026-12-29T05:27:45.5696765Z   ✓ CON-04 强/弱链色弱可辨（ΔE ≥20，非仅色相） — ΔE 114.8（#0b4fbd vs #a85a0f）
+deploy	Run importer tests	2026-12-29T05:27:45.5697463Z   ✓ CON-04 深色弱链对深底 ≥4.5 — #ffc46b → 11.25 :1
+deploy	Run importer tests	2026-12-29T05:27:45.5698133Z   ✓ CON-04 深色强/弱链色弱可辨（ΔE ≥20） — #86c1ff vs #ffc46b → ΔE 89.9
+deploy	Run importer tests	2026-12-29T05:27:45.5698765Z   ✓ CVD-01 解析到 4 组双色预设 — navy-yellow,pine-pink,plum-green,red-sky
+deploy	Run importer tests	2026-12-29T05:27:45.5699388Z   ✓ CVD-01 navy-yellow: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 9.42:1 · B 12.61:1
+deploy	Run importer tests	2026-12-29T05:27:45.5699950Z   ✓ CVD-01 navy-yellow: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.06<0.76 · ΔE 134.8 · 7.22:1
+deploy	Run importer tests	2026-12-29T05:27:45.5700487Z   ✓ CVD-01 pine-pink: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 8.77:1 · B 12.11:1
+deploy	Run importer tests	2026-12-29T05:27:45.5700997Z   ✓ CVD-01 pine-pink: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.07<0.72 · ΔE 71.9 · 6.46:1
+deploy	Run importer tests	2026-12-29T05:27:45.5701616Z   ✓ CVD-01 plum-green: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 7.72:1 · B 10.29:1
+deploy	Run importer tests	2026-12-29T05:27:45.5702369Z   ✓ CVD-01 plum-green: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.09<0.61 · ΔE 85.5 · 4.83:1
+deploy	Run importer tests	2026-12-29T05:27:45.5703056Z   ✓ CVD-01 red-sky: A 深底白字 ≥4.5 / B 浅底深字 ≥4.5 — A 8.31:1 · B 9.86:1
+deploy	Run importer tests	2026-12-29T05:27:45.5703641Z   ✓ CVD-01 red-sky: A 比 B 深 + A/B 色差 ΔE ≥20 + A↔B 对比 ≥4.5 — L 0.08<0.58 · ΔE 101.9 · 4.98:1
+deploy	Run importer tests	2026-12-29T05:27:45.5704437Z   ✓ OCC-01 候选盒尺寸公式 3 处统一为 max(12, min(slotW−3.2, 22))（盒/遮罩/链避让） — new×3 old×0
+deploy	Run importer tests	2026-12-29T05:27:45.5705250Z   ✓ OCC-01 槽 20.67 下：间隙 ≥3 单位、盒 ≥12、9 框覆盖 ≤72% — box 17.47 · gap 3.20 · 覆盖 71.4%（旧 gap 1.5 / 覆盖 86.0%）
+deploy	Run importer tests	2026-12-29T05:27:45.5706015Z   ✓ OCC-01 反例：旧公式确实会红（gap <3 且覆盖 >72%） — 旧 gap 1.50 / 覆盖 86.0%
+deploy	Run importer tests	2026-12-29T05:27:45.5706276Z 
+deploy	Run importer tests	2026-12-29T05:27:45.5706496Z PASS: 29 checks (annotation visual spec static lints)
+deploy	Run importer tests	2026-12-29T05:27:45.5939104Z web test-chain: address tokens / URLs / /v2/ deep paths (legacy /test/ redirect) / build URL / 404 redirect / slash reply OK
+deploy	Run importer tests	2026-12-29T05:27:45.6142370Z web deploy-prompt: prompt content / order / overrides OK (v1, 1855 chars, 27 lines)
+deploy	Run importer tests	2026-12-29T05:27:47.1736458Z web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK
+deploy	Run importer tests	2026-12-29T05:27:47.2208216Z web record-import: auto-detect (puzzle / web-export@1 with+without timelineStates / web-record@1 .md / web-state@1 .json+.md / snapshot@1 / bad JSON) + givens/values/fills/timeline helpers ok
+deploy	Run importer tests	2026-12-29T05:27:47.2508974Z web solver: classic 9x9 solver ok (Nx57/Nx25 valid solutions; givens over wrong fills; conflict honest fail; no-givens fallback) — 与逻辑工具分开
+deploy	Run importer tests	2026-12-29T05:27:49.3504060Z web logic-selection matrix: 59/59 active technique selections across 6 boards → hit with all eliminations; bug2 r4c8+nets no inert; strong-ring/ 异数链 AIC (r3c2:5+r3c6:2→r3c6:5)/ fished/ X链 candidate-click/ R22 annotation-only regressions ok
+deploy	Build static site	﻿2026-12-29T05:27:49.3652535Z ##[group]Run npm run build
+deploy	Build static site	2026-12-29T05:27:49.3652875Z ^[[36;1mnpm run build^[[0m
+deploy	Build static site	2026-12-29T05:27:49.3681420Z shell: /usr/bin/bash -e {0}
+deploy	Build static site	2026-12-29T05:27:49.3681753Z env:
+deploy	Build static site	2026-12-29T05:27:49.3682026Z   SB_BUILD_VERSION: 64756d50dae4e015abb54ac8d85dd7289fd64731
+deploy	Build static site	2026-12-29T05:27:49.3682358Z ##[endgroup]
+deploy	Build static site	2026-12-29T05:27:49.4360438Z 
+deploy	Build static site	2026-12-29T05:27:49.4361141Z > sudoku-board-web@1.0.0 build
+deploy	Build static site	2026-12-29T05:27:49.4362162Z > node scripts/gen-puzzles.mjs && node scripts/gen-puzzles-extra.mjs && node build.mjs
+deploy	Build static site	2026-12-29T05:27:49.4362711Z 
+deploy	Build static site	2026-12-29T05:27:49.4626542Z gen-puzzles: wrote web/src/puzzles.js · Nx25(宗师) Nx26(宗师) Nx27(宗师) Nx28(地狱) Nx29(地狱) Nx30(地狱) Nx33(地狱) Nx34(地狱) Nx31(炼狱) Nx32(炼狱) Nx36(奇趣) Nx37(奇趣) Nx38(奇趣) Nx39(奇趣) Nx40(奇趣) Nx41(奇趣) Nx42(奇趣) Nx43(奇趣) Nx44(奇趣) Nx45(奇趣) Nx46(硬核) Nx47(硬核) Nx48(硬核) Nx49(硬核) Nx50(硬核) Nx51(硬核) Nx52(硬核) Nx53(硬核) Nx54(硬核) Nx55(硬核)
+deploy	Build static site	2026-12-29T05:27:49.4886887Z gen-puzzles-extra: wrote web/src/puzzles-extra.js · Nx56(硬核) Nx57(硬核) Nx58(硬核) Nx59(硬核) Nx60(硬核) Nx61(硬核) Nx62(硬核) Nx63(硬核) Nx64(硬核) Nx65(硬核)
+deploy	Build static site	2026-12-29T05:27:49.5905659Z 
+deploy	Build static site	2026-12-29T05:27:49.5906249Z   dist/app.js  765.4kb
+deploy	Build static site	2026-12-29T05:27:49.5906528Z 
+deploy	Build static site	2026-12-29T05:27:49.5919163Z ⚡ Done in 58ms
+deploy	Build static site	2026-12-29T05:27:49.6001143Z web build: /home/runner/work/sudoku-board-dsh/sudoku-board-dsh/web/dist | version 64756d50dae4 | app.js 765 KB | styles.css 119 KB | index.html 8636 B | v2/app.js 765 KB | 404.html 2604 B
+deploy	Tool closed-loop checks (headless Chrome)	﻿2026-12-29T05:27:49.6105152Z ##[group]Run npm run check:tools
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6105482Z ^[[36;1mnpm run check:tools^[[0m
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6134672Z shell: /usr/bin/bash -e {0}
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6134978Z ##[endgroup]
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6819345Z 
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6819781Z > sudoku-board-web@1.0.0 check:tools
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6820418Z > node scripts/tool-loop-check.mjs
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:27:49.6820651Z 
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:28:12.7988384Z [PASS] fill 填数：填入 + 自动清同候选 + 导出 + 撤销 + 刷新 + 重做 — 28 checks, 0 failed (8264ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:28:22.9618038Z [PASS] candidate 候选：单点/取消 + 全标 + 只删 + 清空 + 撤销 + 刷新 — 20 checks, 0 failed (10163ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:28:40.3252355Z [PASS] candhl 删候选不取消选中（续十七）：单格/多选/清空/只删/自动1 侧效应删掉高亮候选后选区保留（不 unfocus、工具条不收）；高亮底只在未选中的同数字候选格；撤销恢复候选与高亮底、选区仍在 — 21 checks, 0 failed (17363ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:28:49.1692574Z [PASS] auto1 自动1：全标→N 填入（裸单/区块唯一）+ 并入触发任务 + 撤销 + 重做关闭 — 11 checks, 0 failed (8844ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:00.1292371Z [PASS] a1hl 自动1 不切换高亮（2026-12-27 深夜（续十））：删候选/开自动1 引发的自动填入不把高亮跳成填入的数字；撤销后仍保留原高亮；显式填数/点已填格仍照常切换 — 8 checks, 0 failed (10960ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:05.4676405Z [PASS] color 着色：上色/多格/无色 + 导出 + 撤销 + 刷新 — 10 checks, 0 failed (5339ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:09.6700915Z [PASS] highlight 高亮：已填格/数字/XY/sticky/清除 + 不改导出 + 刷新不持久 — 7 checks, 0 failed (4202ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:18.2852369Z [PASS] link 链：自动强链/显式弱链/非法强链拒绝/隐藏/清除/撤销/刷新 — 14 checks, 0 failed (8615ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:28.5037656Z [PASS] linkarc 链弧度（续十五/十六）：横链、竖链都带轻微弧度；穿过候选时自适应绕开、弧高尽量小（不穿数字） — 7 checks, 0 failed (10219ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:36.7318629Z [PASS] chainundo 链撤销只撤链（续十六）：链后夹了填数/候选等非链操作时，链撤销仍回退上一个链并保留其它编辑；无链可撤不误撤别的操作 — 4 checks, 0 failed (8228ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:42.2123436Z [PASS] candcolor 候选色：上色/换色/清除 + 撤销 + 刷新 + stateId 不变 — 7 checks, 0 failed (5481ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:49.0940528Z [PASS] bilocal 双值：B 自动白框/自动跟随/保留其它候选色/关闭移除/刷新 — 11 checks, 0 failed (6881ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:29:59.7401460Z [PASS] two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留/刷新 — 14 checks, 0 failed (10646ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:12.3678571Z [PASS] als ALS：构建器选组/生成/notation+legend+export/清除/撤销/刷新 — 8 checks, 0 failed (12628ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:16.9618130Z [PASS] multi 多选/选区：Ctrl 纯选择 + 多选持久/刷新/Escape/高亮切换取消/导出 view — 10 checks, 0 failed (4594ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:26.9408095Z [PASS] cmdclick Mac Cmd+click 一次性多选（Meta 真实修饰键）：按下/松开 Cmd 时序 + 已填格高亮保持 + 跨格 + 紧跟普通点击 + 快速连续点 — 12 checks, 0 failed (9979ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:35.7166686Z [PASS] toolkeys 工具快捷键 QWER + ASDF（经典）：Q 填数/W 候选/E 着色/R 高亮/A 链/S 候选色/D 双色/F 工具；旧 G/H/L/K/T 失效；8 页签（工具最后、原 ALS 位置）；ALS 走工具键；Selected 只蓝框；角标/aria/提示同步 — 13 checks, 0 failed (8776ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:47.3508418Z [PASS] quickkeys 信息行快捷键 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做；XY 高亮改 Y（续十七） — 19 checks, 0 failed (11634ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:30:56.7989434Z [PASS] timeline 撤销/回看/前进/新操作截断：记录节点、灰色未来、按钮禁用 — 10 checks, 0 failed (9448ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:31:11.1111056Z [PASS] redo 重做：单次点击=时间轴末尾追加「重启」并回题目最初（无二次确认；时间轴/草稿保留、刷新保持；可回看/前进；撤销：重启 退回重启前） — 14 checks, 0 failed (14312ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:31:17.1668033Z [PASS] export 导出记录/导出状态：内容与盘面/候选/标注/时间轴闭环一致 — 7 checks, 0 failed (6056ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:31:22.5076135Z [PASS] import 导入题目：粘贴 9 行网格 → 自定义题 → 编辑/刷新/重做 — 5 checks, 0 failed (5341ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:32:22.2141174Z [PASS] logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx57 用户盘 0600be06（3 组双色网、选区 r4c8）不再靠注释凑 inert；选强链环 8 格必须 hit 强链环（不能 inert X环）；X链/XY链/W-Wing 选区命中并删候选；带鳍鱼漏鳍格仍命中删两数 — 34 checks, 0 failed (59706ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:32:50.4144080Z [PASS] recordimport 导入记录/状态（续二十七）：自动识别格式——导出记录 .json（带每步状态）连时间轴恢复、复制给助手整段文字、.md 回放、导出状态 JSON、文件选择、坏 JSON 报错、DIY 自定义题记录导入 — 14 checks, 0 failed (28201ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:32:57.9778829Z [PASS] linkgroup 链分组（超X链）：分组草稿→提交起点→组↔单强链→撤销→刷新 — 10 checks, 0 failed (7563ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:33:12.8416263Z [PASS] update 版本检测/刷新通知：同版不弹/新版本弹卡片/稍后本标签隐藏/更新版本再现/立即刷新加载态+内联启动页+已更新确认条+?v= 重新加载/版本文件异常不崩 — 21 checks, 0 failed (14864ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:33:35.6524054Z [PASS] qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快捷行+44px、弹层锁焦点/Esc 保选区、导出状态可编辑、给定格键盘高亮、回看截断提示、导入错误上限 — 23 checks, 0 failed (22811ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:33:48.6438391Z [PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 14 checks, 0 failed (12991ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:34:45.4936341Z [PASS] hlsw 高亮切换交互矩阵（真实鼠标）：各工具点已填格开/关/切换、点空无候选格（链/候选色/双色都=选中该格+高亮保持，续十七统一）、棋盘空白边距保持（三字符工具）、候选点击不误切、多选（选中/未选中两态统一蓝；点已填格也直接选中）/修饰键纯选择、不改盘面/时间轴 — 116 checks, 0 failed (56850ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:34:55.8416026Z [PASS] quick2 快捷行两态：开启=浅蓝底+蓝字（#edf2ff/#1b46b5），关闭=中性底+深字；hover 不改底色（无第三态）；宽/窄/深色三布局 — 14 checks, 0 failed (10348ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:35:25.8336176Z [PASS] hlclick 高亮重复点同数字已填/预置格（真实鼠标 × 8 工具 + Pad/手机真触摸）：点另一同数字格保持高亮（不再忽亮忽灭）、再点同一格才取消；填数后的高亮锚点 — 65 checks, 0 failed (29992ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:35:29.5561176Z [PASS] peer 选区不再画同宫/同行/同列灰底（真实鼠标 + 手机真触摸）：选空格/已填格/多选都无 [data-sb-peer]，选中框+合并外轮廓+同数字高亮保留 — 6 checks, 0 failed (3722ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:35:57.7490112Z [PASS] timerpause 续二十三：暂停时盘面灰掉+中间「▶ 继续」按钮、点它/胶囊恢复；退到后台（visibilitychange/freeze）自动暂停+回前台仍暂停、刷新不误停；暂停中键盘不改盘 — 24 checks, 0 failed (28193ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:36:36.0126869Z [PASS] testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链路 + 计时器）：/test/ 退役；8 页签工具最后 F；先选候选数再判定（未选 need-selection、显性/隐性数对命中、未命中不改盘）；Nx36 7 候选三剑鱼删 r9c4:4/部分不补全；计时器在右栏上方/手机图标下；地址链路 chips/上一题/下一题/输入载入/URL 同步 — 37 checks, 0 failed (38264ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:37:18.6391906Z [PASS] v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后、F、ALS 在工具键里）；先选候选数再点工具（不选不查找，不画 pattern 框）；数链只点起点+终点/错数字/单端点；翼端点；4 键逐个判定；Selected 只蓝框；手机 390 计时器在图标下 — 32 checks, 0 failed (42626ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:37:28.2242162Z [PASS] solver 数独求解器（续二十八，12:26 用户）：独立入口（说明 / 手机更多）/ 不是逻辑工具文案 / 按题目给定求完整解（Nx57 已知格）/ 只读不改盘面 / 复制答案 / Esc 关闭；逻辑面板提示强调不是求解器 — 7 checks, 0 failed (9585ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:37:52.3654814Z [PASS] deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出 — 17 checks, 0 failed (24141ms)
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:37:52.3655590Z 
+deploy	Tool closed-loop checks (headless Chrome)	2026-12-29T05:37:52.3656065Z PASS: 37/37 loops, 694 checks, 0 failed → http://127.0.0.1:45211/
+deploy	Publish to gh-pages	﻿2026-12-29T05:37:52.4026966Z ##[group]Run set -euo pipefail
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4027295Z ^[[36;1mset -euo pipefail^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4027565Z ^[[36;1mcd web/dist^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4028382Z ^[[36;1mls -la^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4028634Z ^[[36;1mgit init -b gh-pages^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4028944Z ^[[36;1mgit config user.name "github-actions[bot]"^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4029376Z ^[[36;1mgit config user.email "41898282+github-actions[bot]@users.noreply.github.com"^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4029791Z ^[[36;1mgit add -A^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4030059Z ^[[36;1mgit commit -m "Deploy web from ${GITHUB_SHA::7}"^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4030551Z ^[[36;1mgit push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages^[[0m
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4059594Z shell: /usr/bin/bash -e {0}
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4059897Z env:
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4062148Z   GITHUB_TOKEN: ***
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4062476Z ##[endgroup]
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4136111Z total 1116
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4136732Z drwxr-xr-x 4 runner runner   4096 Dec 29 05:27 .
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4137421Z drwxr-xr-x 8 runner runner   4096 Dec 29 05:27 ..
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4138088Z -rw-r--r-- 1 runner runner    426 Dec 29 05:27 .build-info.json
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4138543Z -rw-r--r-- 1 runner runner      0 Dec 29 05:27 .nojekyll
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4139101Z -rw-r--r-- 1 runner runner   2604 Dec 29 05:27 404.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4139490Z -rw-r--r-- 1 runner runner 783811 Dec 29 05:27 app.js
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4139928Z -rw-r--r-- 1 runner runner  17952 Dec 29 05:27 apple-touch-icon-180x180.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4140444Z -rw-r--r-- 1 runner runner  17952 Dec 29 05:27 apple-touch-icon-precomposed.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4140909Z -rw-r--r-- 1 runner runner  17952 Dec 29 05:27 apple-touch-icon.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4141359Z -rw-r--r-- 1 runner runner 123777 Dec 29 05:27 changelog.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4141748Z drwxr-xr-x 2 runner runner   4096 Dec 29 05:27 icons
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4142100Z -rw-r--r-- 1 runner runner   8636 Dec 29 05:27 index.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4142628Z -rw-r--r-- 1 runner runner    886 Dec 29 05:27 site.webmanifest
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4143034Z -rw-r--r-- 1 runner runner 122297 Dec 29 05:27 styles.css
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4143409Z drwxr-xr-x 3 runner runner   4096 Dec 29 05:27 v2
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4143836Z -rw-r--r-- 1 runner runner    102 Dec 29 05:27 version.json
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4158058Z Initialized empty Git repository in /home/runner/work/sudoku-board-dsh/sudoku-board-dsh/web/dist/.git/
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4606377Z [gh-pages (root-commit) fa068cc] Deploy web from 64756d5
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4607036Z  71 files changed, 7271 insertions(+)
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4607337Z  create mode 100644 .build-info.json
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4607642Z  create mode 100644 .nojekyll
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4608124Z  create mode 100644 404.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4608382Z  create mode 100644 app.js
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4608715Z  create mode 100644 apple-touch-icon-180x180.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4609067Z  create mode 100644 apple-touch-icon-precomposed.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4609422Z  create mode 100644 apple-touch-icon.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4609767Z  create mode 100644 changelog.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4610079Z  create mode 100644 icons/apple-touch-icon-120-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4610453Z  create mode 100644 icons/apple-touch-icon-120-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4610836Z  create mode 100644 icons/apple-touch-icon-152-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4611204Z  create mode 100644 icons/apple-touch-icon-152-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4611542Z  create mode 100644 icons/apple-touch-icon-167-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4611910Z  create mode 100644 icons/apple-touch-icon-167-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4612260Z  create mode 100644 icons/apple-touch-icon-180-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4612600Z  create mode 100644 icons/apple-touch-icon-180-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4613005Z  create mode 100644 icons/apple-touch-icon-180x180.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4613373Z  create mode 100644 icons/apple-touch-icon-precomposed.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4613729Z  create mode 100644 icons/apple-touch-icon.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4614288Z  create mode 100644 icons/favicon-16.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4614575Z  create mode 100644 icons/favicon-32.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4614911Z  create mode 100644 icons/favicon.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4615229Z  create mode 100644 icons/icon-192-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4615540Z  create mode 100644 icons/icon-192-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4615830Z  create mode 100644 icons/icon-192.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4616162Z  create mode 100644 icons/icon-512-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4616507Z  create mode 100644 icons/icon-512-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4616803Z  create mode 100644 icons/icon-512.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4617151Z  create mode 100644 icons/icon-maskable-512-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4617644Z  create mode 100644 icons/icon-maskable-512-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4618213Z  create mode 100644 icons/icon-maskable-512.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4618540Z  create mode 100644 icons/icon-maskable.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4619093Z  create mode 100644 icons/icon.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4619439Z  create mode 100644 index.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4619737Z  create mode 100644 site.webmanifest
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4620026Z  create mode 100644 styles.css
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4620305Z  create mode 100644 v2/app.js
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4620605Z  create mode 100644 v2/apple-touch-icon-180x180.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4621065Z  create mode 100644 v2/apple-touch-icon-precomposed.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4621433Z  create mode 100644 v2/apple-touch-icon.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4621750Z  create mode 100644 v2/changelog.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4622082Z  create mode 100644 v2/icons/apple-touch-icon-120-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4622569Z  create mode 100644 v2/icons/apple-touch-icon-120-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4622967Z  create mode 100644 v2/icons/apple-touch-icon-152-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4623347Z  create mode 100644 v2/icons/apple-touch-icon-152-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4623767Z  create mode 100644 v2/icons/apple-touch-icon-167-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4624136Z  create mode 100644 v2/icons/apple-touch-icon-167-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4624519Z  create mode 100644 v2/icons/apple-touch-icon-180-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4624929Z  create mode 100644 v2/icons/apple-touch-icon-180-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4625309Z  create mode 100644 v2/icons/apple-touch-icon-180x180.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4625730Z  create mode 100644 v2/icons/apple-touch-icon-precomposed.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4626090Z  create mode 100644 v2/icons/apple-touch-icon.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4626432Z  create mode 100644 v2/icons/favicon-16.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4626780Z  create mode 100644 v2/icons/favicon-32.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4627134Z  create mode 100644 v2/icons/favicon.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4627433Z  create mode 100644 v2/icons/icon-192-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4627920Z  create mode 100644 v2/icons/icon-192-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4628257Z  create mode 100644 v2/icons/icon-192.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4628560Z  create mode 100644 v2/icons/icon-512-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4628891Z  create mode 100644 v2/icons/icon-512-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4629186Z  create mode 100644 v2/icons/icon-512.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4629497Z  create mode 100644 v2/icons/icon-maskable-512-v8.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4629887Z  create mode 100644 v2/icons/icon-maskable-512-v9.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4630204Z  create mode 100644 v2/icons/icon-maskable-512.png
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4630550Z  create mode 100644 v2/icons/icon-maskable.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4630876Z  create mode 100644 v2/icons/icon.svg
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4631188Z  create mode 100644 v2/index.html
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4631468Z  create mode 100644 v2/site.webmanifest
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4631777Z  create mode 100644 v2/styles.css
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4632063Z  create mode 100644 v2/version.json
+deploy	Publish to gh-pages	2026-12-29T05:37:52.4632345Z  create mode 100644 version.json
+deploy	Publish to gh-pages	2026-12-29T05:37:53.8258227Z To https://github.com/penglingwei/sudoku-board-dsh.git
+deploy	Publish to gh-pages	2026-12-29T05:37:53.8258944Z  + 3cf314a...fa068cc HEAD -> gh-pages (forced update)
+deploy	Post Setup Node	﻿2026-12-29T05:37:53.8375217Z Post job cleanup.
+deploy	Post Setup Node	2026-12-29T05:37:53.9280606Z (node:3153) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+deploy	Post Setup Node	2026-12-29T05:37:53.9281862Z (Use `node --trace-deprecation ...` to show where the warning was created)
+deploy	Post Setup Node	2026-12-29T05:37:53.9282970Z Cache hit occurred on the primary key node-cache-Linux-x64-npm-f747ad41abf6cf1d7d9fa7d024ae3d240e9578e5f813e98826ba63c6a61bffa5, not saving cache.
+deploy	Post Checkout	﻿2026-12-29T05:37:53.9403323Z Post job cleanup.
+deploy	Post Checkout	2026-12-29T05:37:54.0050917Z [command]/usr/bin/git version
+deploy	Post Checkout	2026-12-29T05:37:54.0081882Z git version 2.56.1
+deploy	Post Checkout	2026-12-29T05:37:54.0107986Z Temporarily overriding HOME='/home/runner/work/_temp/d390eff2-e5ed-406f-b995-035b38b804ad' before making global git config changes
+deploy	Post Checkout	2026-12-29T05:37:54.0109256Z Adding repository directory to the temporary git global config as a safe directory
+deploy	Post Checkout	2026-12-29T05:37:54.0110250Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/sudoku-board-dsh/sudoku-board-dsh
+deploy	Post Checkout	2026-12-29T05:37:54.0138640Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+deploy	Post Checkout	2026-12-29T05:37:54.0162653Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+deploy	Post Checkout	2026-12-29T05:37:54.0351449Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+deploy	Post Checkout	2026-12-29T05:37:54.0368722Z http.https://github.com/.extraheader
+deploy	Post Checkout	2026-12-29T05:37:54.0377214Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+deploy	Post Checkout	2026-12-29T05:37:54.0409564Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+deploy	Post Checkout	2026-12-29T05:37:54.0601682Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+deploy	Post Checkout	2026-12-29T05:37:54.0625315Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+deploy	Complete job	﻿2026-12-29T05:37:54.0928061Z Cleaning up orphan processes
+deploy	Complete job	2026-12-29T05:37:54.1178457Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

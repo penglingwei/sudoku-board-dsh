@@ -63,9 +63,16 @@
 - 难度评分未做：调研到没有官方统一标准；等你选 HoDoKu 风格 / SE 风格 / 两者都显示（见更新说明 pending）。
 - 真机触摸未手测；更新说明随发布手工维护。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（14:38 CST）
 
-- 待补：PR 合并、deploy run、线上 version、live 复测（WXYZ 命中删 r3c9:5、ALS 自动推断）与 Before 对照。
+- PR #58 合并：merge commit **`feaa43dcaa03046bf8dca3b270c37c6d4c765957`** → deploy run [`52464340249`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52464340249) **success** → 线上 `version.json` `236fcdd41336` → **`feaa43dcaa03`**（14:38 CST 起（deploy 构建 head = feaa43dcaa03））。
+- Live 复测（`probe-r30.mjs --base https://penglingwei.github.io/sudoku-board-dsh/ --out r30-live-after`；`r30-live-after/` + `live-compare.log`；**5/5 PASS**）：
+  - L1/L2 Nx57 3166aabc 选 r2c4,r2c7,r3c5,r3c6 → 翼命中 **WXYZ-Wing**，删 **r3c9:5**（候选 109→108；r3c9:1/7、r2c4:9 保留；Before 线上续二十九：未命中、109、r3c9:5 保留）。
+  - L3/L4 Mefr 预置盘选 16 格 → ALS 自动推断：notation>0、legend≥2、目标 r4c3；时间轴「ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8」；不再是旧构建器（A/B/C 组选项消失；Before：旧构建器、notation 0、选区清空）。
+  - L5 与本地 After 逐项一致。
+- 线上 `changelog.html` 复核：`#c30`/续三十/WXYZ 均在；`__R30` 占位符 0。
+- CI（deploy run `52464340249`）：`npm test` 通过；`check:tools` 在构建产物上全量 **38/38 loops，705 checks，0 failed**；`Publish to gh-pages` 成功；run **success**。
+- 文档：本 artifact + root README / web README / plugin README / SKILL 11az / changelog #r30 / docs 技巧表线上信息回填（docs-live 提交）；`r30-live-after/`、`live-compare.log`、`logs/r30-deploy.log` 入库。
 
 ## 7. 复现
 

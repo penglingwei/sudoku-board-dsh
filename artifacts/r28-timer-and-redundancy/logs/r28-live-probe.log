@@ -1,0 +1,8 @@
+PASS L1 计时按钮（live）在右侧工具卡片外上方居中：inCol=true、inRight=false；中心=卡片中心（偏差≤1）；行底≤卡片顶（间隙 8±1）；卡片矮 ~52px；棋盘不变 — {"after":{"inRight":false,"inCol":true,"pillCx":1064,"cardCx":1064,"rowB":239.39,"cardT":247.39,"cardH":497.22,"board":{"l":52,"t":70,"r":860,"b":878,"w":808,"h":808,"cx":456,"cy":474},"scrollW":1280,"vw":1280},"before":{"inRight":true,"cardH":549.22,"pillCx":1151.56,"cardCx":1064,"rowB":250.39,"cardT":199.39}}
+PASS L2 数链 4 个 5（ad310558 摩天楼）：只报「摩天楼」、只删 r1c3:5；r3c1:5/r9c3:5 保留（Before 报 X链+摩天楼 删 3） — {"after":{"st":"hit","matched":"摩天楼","elim":"r1c3:5"},"before":{"st":"hit","matched":"X链、摩天楼","elim":"r1c3:5 r3c1:5 r9c3:5"}}
+PASS L3 翼 同一摩天楼选区：miss（不拿无关 W 翼顶替）；候选不变、r1c3:5/r8c1:5 保留（Before W-Wing 删 2） — {"after":{"st":"miss","matched":"","elim":""},"before":{"st":"hit","matched":"W-Wing","elim":"r1c3:5 r8c1:5"}}
+PASS L4 冗余选区（Nx25 隐藏数对选待删候选 r3c1:6+r3c2:2）：hit「隐性数对」删 4（含所选两候选）；Before miss — {"after":{"st":"hit","matched":"隐性数对","elim":"r3c1:6 r3c2:2 r3c2:3 r3c2:6"},"before":{"st":"miss","matched":"","elim":""}}
+PASS L5 说明弹层：逻辑不是求解器 + 独立求解器两段文案 + 打开按钮（Before 无） — {"btn":true,"beforeBtn":false}
+PASS L6 数独求解器（Nx57）：标题强调不是逻辑工具；81 格每行 1–9；已知解 r1c3=7、r3c6=2、r8c1=6；只读不改盘（24 给定） — {"r1c3":7,"r3c6":2,"r8c1":6,"n":81,"values":24,"active":"硬核 ⑫Nx57 · 24 给定"}
+PASS L7 与本地 After 逐项一致（计时/摩天楼/翼/冗余/求解器） — local after: {"timer":{"inRight":false,"inCol":true,"pillCx":1064,"cardCx":1064,"rowB":239.39,"cardT":247.39,"cardH":497.22},"sky":"摩天楼 r1c3:5","wings":"miss","red":"隐性数对 4","solver":"Nx57 r1c3=7/r3c6=2/r8c1=6"}
+TOTAL: 7 PASS / 0 FAIL

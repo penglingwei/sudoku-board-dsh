@@ -1,0 +1,6 @@
+PASS L1 线上 Nx57 3166aabc 选 r2c4,r2c7,r3c5,r3c6 → 翼命中 WXYZ-Wing（不是 miss/XYZ） — {"res":"命中WXYZ-Wing翼已记入时间轴 · 可撤销命中（所选候选/格）：WXYZ-Wing，删 r3c9:5（已应用）· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r"}
+PASS L2 WXYZ 删 r3c9:5：r3c9:5 消失、r3c9:1/7 与 r2c4:9 保留；候选 glyph 109→108（与本地 After 一致） — {"n":108,"local":108,"r3c9":["r3c9:1","r3c9:7"]}
+PASS L3 线上 ALS：选 16 格点 ALS 自动推断（不再手动分组）：notation>0、legend≥2、目标 r4c3（与本地 After 一致） — {"notation":53,"legend":2,"targets":["r4c3"],"local":{"notation":53,"legend":2}}
+PASS L4 线上 ALS 时间轴记「ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8」，且不出现旧构建器选项（A/B/C 组/生成/清空/取消） — {"blocks":["导入记录（导出状态 · 当前盘面）","ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8"],"opts":["als:hide","als:A","als:B","als:C"]}
+PASS L5 与本地 After 逐项一致（WXYZ 命中/删 r3c9:5；ALS 自动推断 A/B/C、X=5 Y=9 Z=7,8、目标 r4c3） — {"wxyz":108,"notation":53,"blocks":["ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8"]}
+TOTAL: 5 PASS / 0 FAIL
