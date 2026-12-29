@@ -3051,6 +3051,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
       toolCands: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')),
       toolPat: qa('figure [data-sb-tool-pattern-cell]').map((e) => e.getAttribute('data-sb-tool-pattern-cell')),
       fb: (q('figure [data-sb-tag-feedback]') || {}).textContent || '',
+      mini: (() => { const e = q('figure [data-sb-logic-hit-mini]'); if (!e) return null; const r = e.getBoundingClientRect(); return { text: e.textContent.trim(), status: e.getAttribute('data-sb-logic-hit-status'), names: e.getAttribute('data-sb-logic-hit-names'), role: e.getAttribute('role'), t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) } })(),
       scrollW: document.documentElement.scrollWidth, vw: innerWidth, vh: innerHeight,
       board: (() => { const e = q('figure [data-sb-web-left]'); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), r: Math.round(r.right), w: Math.round(r.width) } })(),
     };
@@ -3155,6 +3156,7 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await clickFam('wings')
   d = await read()
   check('选两翼端点 r2c5:9 + r3c4:8 → 翼 命中「XY-Wing」：删 r3c2:8、r3c3:8（候选 -2）；不圈 pattern；时间轴「逻辑工具：翼（XY-Wing） → 删 …」', d.result && d.result.status === 'hit' && d.result.label === '翼' && d.result.matched === 'XY-Wing' && d.result.strategy === 'XY-Wing' && d.result.famTag === '翼' && /r3c2:8/.test(d.result.elim) && /r3c3:8/.test(d.result.elim) && d.cands === nx34Cands - 2 && d.toolPat.length === 0 && d.blocks.some((b) => /^逻辑工具：翼（XY-Wing） → 删 /.test(b)), JSON.stringify({ result: d.result, cands: d.cands }))
+  check('续二十四 极简命中策略（桌面）：翼命中后同行策略标签显示「命中：Y翼」（XY-Wing 极简名；结果卡仍 XY-Wing）；标签 role=button、可点击', d.mini && d.mini.text === '命中：Y翼' && d.mini.status === 'hit' && d.mini.role === 'button' && d.mini.names === 'XY-Wing' && d.result && d.result.matched === 'XY-Wing', JSON.stringify({ mini: d.mini, matched: d.result && d.result.matched }))
   await p.quick('undo'); await sleep(560)
   // 续二十二: 宽容匹配（多选格）— 只选 Y-wing 的 3 格（r2c5 翼 + r2c2 枢轴 + r3c4 翼，不点候选）→ 翼 XY-Wing 命中
   await p.cellSafe('r2c5'); await sleep(110); await p.cellSafe('r2c2'); await sleep(110); await p.cellSafe('r3c4'); await sleep(170)
@@ -3195,9 +3197,27 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   check('手机 390 功能键字号统一（续二十一 21:36）：高亮页 XY/清除 = 13px/650（不再跟数字键 17px），数字键保持 17px 大键；链/ALS 13px 一致', fnM.xy && fnM.xy.fs === '13px' && fnM.xy.fw === '650' && fnM.clr && fnM.clr.fs === '13px' && fnM.d1 && fnM.d1.fs === '17px', JSON.stringify(fnM))
   await p.click('figure [data-sb-tool="tools"]'); await sleep(360)
   d = await read()
-  check('手机 390：逻辑键 3 列 × 3 行（数对/数链/翼；鱼/剩余/ALS；清空所选独占一行）、都可点；不溢出；8 页签（tools* 最后）', JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.scrollW === d.vw && d.opts.length === 7 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']), JSON.stringify({ fams: d.fams, scrollW: d.scrollW, tabs: d.tabs }))
-  const tlM = await p.eval(`(() => { const bs = [...document.querySelectorAll('figure [data-sb-options] > button')].map((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return { t: e.textContent.trim(), fs: c.fontSize, fw: c.fontWeight, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), sw: e.scrollWidth, cw: e.clientWidth } }); return { bs, rows: [...new Set(bs.map((b) => b.y))].length, cols: [...new Set(bs.map((b) => b.x))].length } })()`)
-  check('手机 390 逻辑页（续二十二）：6 键+清空所选 = 3 列 × 3 行（清空所选独占第 3 行、全宽）、13px/650、高 42、文字不截断（清空所选完整）；不再 17px 大字/6 个挤一行', tlM.bs.length === 7 && tlM.cols === 3 && tlM.rows === 3 && tlM.bs.every((b) => b.fs === '13px' && b.fw === '650' && b.h === 42 && b.sw <= b.cw + 1) && (() => { const c = tlM.bs[6]; return Math.abs(c.x - tlM.bs[0].x) <= 2 && Math.abs(c.cw - (tlM.bs[0].cw * 3 + 12)) <= 8 })() , JSON.stringify(tlM))
+  check('手机 390：逻辑键 3 列 × 2 行（数对/数链/翼；鱼/剩余/ALS）+ 清空所选窄行 + 极简命中标签、都可点；不溢出；8 页签（tools* 最后）', JSON.stringify(d.fams) === JSON.stringify(expectedFams) && d.scrollW === d.vw && d.opts.length === 7 && JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']), JSON.stringify({ fams: d.fams, scrollW: d.scrollW, tabs: d.tabs }))
+  const tlM = await p.eval(`(() => {
+    const opts = document.querySelector('figure [data-sb-options]');
+    const or = opts.getBoundingClientRect();
+    const bs = [...opts.querySelectorAll(':scope > button[data-sb-option]')].map((e) => { const c = getComputedStyle(e); const r = e.getBoundingClientRect(); return { id: e.getAttribute('data-sb-option'), t: e.textContent.trim(), fs: c.fontSize, fw: c.fontWeight, h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), sw: e.scrollWidth, cw: e.clientWidth } });
+    const mini = opts.querySelector(':scope > [data-sb-logic-hit-mini]'); const mr = mini ? mini.getBoundingClientRect() : null;
+    return { bs, mini: mini ? { text: mini.textContent.trim(), status: mini.getAttribute('data-sb-logic-hit-status'), role: mini.getAttribute('role'), t: Math.round(mr.top), b: Math.round(mr.bottom), l: Math.round(mr.left), r: Math.round(mr.right), w: Math.round(mr.width), h: Math.round(mr.height) } : null, opts: { l: Math.round(or.left), r: Math.round(or.right), w: Math.round(or.width) }, rows: [...new Set(bs.map((b) => b.y))].length, cols: [...new Set(bs.filter((b) => b.id !== 'tool:clear').map((b) => b.x))].length };
+  })()`)
+  check('手机 390 逻辑页（续二十四）：6 键 = 3 列 × 2 行（13px/650、高 42、文字不截断）；第 3 行 = 「清空所选」收窄到与逻辑键同宽（约 1/3 行）+ 右侧同高极简命中标签「命中：—」（占约 2/3 行、与清空同一行、不溢出、不遮清空）', tlM.bs.length === 7 && tlM.cols === 3 && tlM.rows === 3 && tlM.bs.every((b) => b.fs === '13px' && b.fw === '650' && b.h === 42 && b.sw <= b.cw + 1) && (() => { const c = tlM.bs.find((b) => b.id === 'tool:clear'); const k = tlM.bs.find((b) => b.id === 'family:subsets'); return Boolean(c && k && tlM.mini) && Math.abs(c.x - k.x) <= 2 && Math.abs(c.w - k.w) <= 3 && c.w < tlM.opts.w * 0.45 && Math.abs(tlM.mini.t - c.y) <= 2 && tlM.mini.l >= c.x + c.w + 2 && tlM.mini.r <= tlM.opts.r + 2 && tlM.mini.h === 42 && tlM.mini.w > c.w * 1.6 && tlM.mini.text === '命中：—' && tlM.mini.status === 'idle' && tlM.mini.role === null })() , JSON.stringify(tlM))
+  // 续二十四 手机命中：Nx25 全标 → 选 r3c1:9 + r6c3:9 → 数链（X链、摩天楼）；极简标签「命中：X链、摩天楼」在首屏可见，
+  // 详细命中卡在首屏下方（t=848 > 844）→ 点极简标签滚动到详细卡，不需要手动下滑找。
+  await fillAll()
+  await selKey('r3c1:9'); await selKey('r6c3:9')
+  await clickFam('chains')
+  const mh = await read()
+  const mGeo = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY) } })()`)
+  check('手机 390 命中（续二十四）：数链命中 X链、摩天楼 → 同行标签显示「命中：X链、摩天楼」（status=hit/role=button、极小不挤）；标签完整在首屏内（t≥0、b≤vh）；详细命中卡超出首屏底部（res.b > vh，要下滑才能看全）→ 极简标签给出首屏可见的命中策略', mh.result && mh.result.status === 'hit' && mh.result.matched === 'X链、摩天楼' && mh.mini && mh.mini.text === '命中：X链、摩天楼' && mh.mini.status === 'hit' && mh.mini.role === 'button' && mh.mini.names === 'X链 摩天楼' && mGeo.chip && mGeo.chip.t >= 0 && mGeo.chip.b <= mGeo.vh && mGeo.res && mGeo.res.b > mGeo.vh, JSON.stringify({ mini: mh.mini, mGeo }))
+  await p.click('figure [data-sb-logic-hit-mini]'); await sleep(900)
+  const mGeo2 = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY), text: (document.querySelector('figure [data-sb-logic-hit-mini]') || {}).textContent || '' } })()`)
+  check('手机 390 点极简命中标签 → 平滑滚到详细命中卡：确实向下滚动、结果卡完整进入首屏（t≥0 且 b≤vh）、标签文字不变（无需手动下滑找详细卡）', mGeo2.scrollY > mGeo.scrollY + 50 && mGeo2.res && mGeo2.res.t >= 0 && mGeo2.res.b <= mGeo2.vh && mGeo2.text.trim() === '命中：X链、摩天楼', JSON.stringify({ before: mGeo, after: mGeo2 }))
+
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh(); await sleep(320)
 })

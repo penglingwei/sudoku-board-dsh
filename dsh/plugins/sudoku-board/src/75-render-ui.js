@@ -166,6 +166,7 @@
       const onToolClear = typeof props.onToolClear === 'function' ? props.onToolClear : () => {}
       // 续十九: 工具页签的 5 个主键（数对 / 数链 / 翼 / 鱼 / ALS）排在数字键位置；家族聚合来自 lib.
       const toolFamilies = Array.isArray(props.toolFamilies) ? props.toolFamilies : []
+      const toolResult = props.toolResult && typeof props.toolResult === 'object' ? props.toolResult : null
       const onToolRun = typeof props.onToolRun === 'function' ? props.onToolRun : () => {}
       const onToolAls = typeof props.onToolAls === 'function' ? props.onToolAls : () => {}
       const highlightDigit = props.highlightDigit === 'xy' ? 'xy' : (Number(props.highlightDigit) || 0)
@@ -357,6 +358,45 @@
         options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
         options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：点它进入 ALS 构建（指定 A/B/C 三组即可自动补全 X/Y/Z/目标）；已有 ALS 标注时在此查看/显隐/清除；再点「逻辑」页签（F）回家族键', 'als'))
         options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0 && toolCellCount === 0, onToolClear, '清空已选格/候选（先选候选数或格，再点工具；数字键 0 / 退格、Escape 也可清空）'))
+        // 续二十四 (2026-12-29 09:36 user): 手机端「清空所选」收窄到 1/3 行，右侧同一行显示极简命中策略
+        //（X链 / Y翼 / 强链环…）；详细命中卡在下方（手机常要下滑）→ 点这个极简标签可平滑滚到详细卡。
+        // 只有命中/成立/miss 等有结果时才可点；未运行显示「命中：—」占位（保持行布局稳定）。
+        const COMPACT_TECH = {
+          'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'W-Wing': 'W翼',
+          'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母',
+          '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色',
+        }
+        const trStatus = toolResult ? String(toolResult.status || '') : ''
+        const trRaw = toolResult && Array.isArray(toolResult.matchedNames) ? toolResult.matchedNames : []
+        const trNames = trRaw.map((n) => COMPACT_TECH[n] || n)
+        const trMore = trNames.length - Math.min(2, trNames.length)
+        const trShort = trNames.slice(0, 2).join('、') + (trMore > 0 ? ' +' + trMore : '')
+        const hitMini = (() => {
+          if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中策略：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
+          if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
+          if (trStatus === 'miss') return { text: '未命中' + (trShort ? '：' + trShort : ''), kind: 'miss', title: '所选组合未命中；点这里滚到下方详细命中卡' }
+          if (trStatus === 'elsewhere') return { text: '不在所选' + (trShort ? '：' + trShort : ''), kind: 'elsewhere', title: '技巧在盘面别处成立（不在所选）；点这里滚到下方详细命中卡' }
+          if (trStatus === 'need-selection') return { text: '先选候选/格', kind: 'need', title: '先点盘面候选数字或格子，再点逻辑键；点这里滚到下方详细卡' }
+          if (trStatus === 'error') return { text: '出错', kind: 'error', title: '运行出错；点这里滚到下方详细卡' }
+          return { text: '命中：—', kind: 'idle', title: '点「数对/数链/翼/鱼/剩余」后这里显示极简命中策略；点它可滚到下方详细命中卡' }
+        })()
+        const showMiniResult = (ev) => {
+          try {
+            const btn = ev && ev.currentTarget ? ev.currentTarget : null
+            const card = btn && btn.closest ? btn.closest('[data-sb-card]') : null
+            const el = (card || document).querySelector('[data-sb-logic-result]')
+            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          } catch (e) { /* scroll is a convenience; never break the toolbar */ }
+        }
+        const miniProps = {
+          key: 'logic-hit-mini', 'data-sb-logic-hit-mini': '', 'data-sb-logic-hit-status': hitMini.kind, 'data-sb-logic-hit-names': trRaw.join(' '),
+          title: hitMini.title, 'aria-label': hitMini.title,
+        }
+        if (hitMini.kind !== 'idle') {
+          miniProps.role = 'button'; miniProps.tabIndex = 0; miniProps.onClick = showMiniResult
+          miniProps.onKeyDown = (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); showMiniResult(ev) } }
+        }
+        options.push(h('span', miniProps, hitMini.text))
         note = '先点盘面候选数字或格子多选（默认都开多选，选多了也认），再点上面逻辑判断所选组合；数链含 X环；剩余=宫/行列/group 剩余；ALS 点「ALS」进构建/查看；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
