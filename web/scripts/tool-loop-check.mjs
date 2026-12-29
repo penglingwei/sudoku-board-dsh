@@ -3593,39 +3593,223 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
 })
 
 
-loop('solver 数独求解器（续二十八，12:26 用户）：独立入口（说明 / 手机更多）/ 不是逻辑工具文案 / 按题目给定求完整解（Nx57 已知格）/ 只读不改盘面 / 复制答案 / Esc 关闭；逻辑面板提示强调不是求解器', async (p, { check }) => {
+loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:07 用户）：说明/手机更多入口、只给下一步（技巧/理由/填或删）不展示完整解、当前盘面/试填错误/撤销生效、7+ 卡死回退一格、只读不改盘、复制提示、Esc 关闭', async (p, { check }) => {
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
-  await p.fresh(); await sleep(360)
+  const pressKey = async (key, code, vk) => {
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await sleep(240)
+  }
+  const readSolver = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s)
+    const res = q('[data-web-solver-result]')
+    const modal = q('[data-web-solver-modal]')
+    const txt = modal ? modal.innerText : ''
+    return {
+      open: !!modal, title: (q('[data-web-solver-title]') || {}).textContent || '',
+      result: res ? res.getAttribute('data-web-solver-result') : null,
+      kind: res ? (res.getAttribute('data-web-solver-kind') || '') : '',
+      technique: res ? (res.getAttribute('data-web-solver-technique') || '') : '',
+      techName: (q('[data-web-solver-technique-name]') || {}).textContent || '',
+      meta: (q('[data-web-solver-meta]') || {}).textContent || '',
+      explain: [...document.querySelectorAll('[data-web-solver-explain]')].map((e) => e.textContent),
+      places: [...document.querySelectorAll('[data-web-solver-place]')].map((e) => e.getAttribute('data-web-solver-place')),
+      elims: [...document.querySelectorAll('[data-web-solver-elim]')].map((e) => e.getAttribute('data-web-solver-elim')),
+      wrong: [...document.querySelectorAll('[data-web-solver-wrong]')].map((e) => e.getAttribute('data-web-solver-wrong')),
+      cells: document.querySelectorAll('[data-web-solver-cell]').length,
+      hasCopy: !!q('[data-web-solver-copy]'), hasClose: !!q('[data-web-solver-close]'),
+      modalText: txt, fullAnswer: /[1-9]{81}/.test(txt),
+      boardValues: document.querySelectorAll('figure [data-sb-value]').length,
+      helpOpen: !!q('[data-web-help-modal]'), moreOpen: !!q('[data-web-more-menu]'),
+      inert: !!q('.app-header[inert]'),
+      copied: window.__copied || [], status: (q('.status') || {}).textContent || '',
+    }
+  })()`)
+  const openFromHelp = async () => {
+    await p.click('[data-web-help-open]'); await sleep(420)
+    await p.click('[data-web-help-modal] [data-web-solver-open]'); await sleep(560)
+  }
+  const closeSolver = async () => { await p.escape(); await sleep(320) }
+
+  await p.fresh(); await p.choosePuzzle('Nx25'); await sleep(260)
   await p.eval(`(() => { window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied.push(String(t)); return Promise.resolve() } } }) } catch (e) {} return true })()`)
-  // 1) 说明里的独立入口 + 术语澄清 + 求解 Nx25
-  await p.click('[data-web-help-open]'); await sleep(520)
-  const helpNotes = await p.eval(`(() => ({ logic: (document.querySelector('[data-web-help-logic-note]') || {}).textContent || '', solver: (document.querySelector('[data-web-help-solver-note]') || {}).textContent || '', btn: !!document.querySelector('[data-web-help-modal] [data-web-solver-open]') }))()`)
-  check('说明弹层明确：逻辑工具不是数独求解器（只按选区识别技巧/没识别到报未命中）+ 独立数独求解器（按给定求完整解/只读不改盘/仅经典 9×9）+ 打开按钮', helpNotes.btn === true && /不是数独求解器/.test(helpNotes.logic) && /没识别到/.test(helpNotes.logic) && /不是逻辑工具/.test(helpNotes.solver) && /只读/.test(helpNotes.solver) && /仅支持经典 9×9/.test(helpNotes.solver), JSON.stringify({ logic: helpNotes.logic.slice(0, 60), solver: helpNotes.solver.slice(0, 60), btn: helpNotes.btn }))
+
+  // 1) 说明弹层：求解器新语义（按当前盘面下一步提示，不是完整答案）+ 不是逻辑工具
+  await p.click('[data-web-help-open]'); await sleep(480)
+  const helpNotes = await p.eval(`(() => ({ logic: (document.querySelector('[data-web-help-logic-note]') || {}).textContent || '', solver: (document.querySelector('[data-web-help-solver-note]') || {}).textContent || '', btn: !!document.querySelector('[data-web-help-modal] [data-web-solver-open]'), btnText: (document.querySelector('[data-web-help-modal] [data-web-solver-open]') || {}).textContent || '' }))()`)
+  check('说明弹层：逻辑工具不是数独求解器 + 求解器改为「按当前盘面状态给下一步提示（技巧/理由/要填或要删；只读；不直接给完整答案；7+ 回退一格）」', helpNotes.btn === true && /不是数独求解器/.test(helpNotes.logic) && /没识别到/.test(helpNotes.logic) && /不是逻辑工具/.test(helpNotes.solver) && /按当前盘面状态/.test(helpNotes.solver) && /下一步提示/.test(helpNotes.solver) && /不直接给完整答案/.test(helpNotes.solver) && /只读/.test(helpNotes.solver) && /7\+/.test(helpNotes.solver) && /下一步提示/.test(helpNotes.btnText), JSON.stringify({ solver: helpNotes.solver.slice(0, 90), btn: helpNotes.btnText }))
+
+  // 2) Nx25 初始盘：下一步 = 唯一余数 填 r3c4=6；无完整解网格、无 81 位答案；只读不改盘
   await p.click('[data-web-help-modal] [data-web-solver-open]'); await sleep(560)
-  const sol1 = await p.eval(`(() => { const q = (s) => document.querySelector(s); const cells = [...document.querySelectorAll('[data-web-solver-cell]')].map((e) => [e.getAttribute('data-web-solver-cell'), Number(e.textContent)]); const rows = {}; for (const [k, v] of cells) { const r = +k[1], c = +k[3]; (rows[r] = rows[r] || []).push(v) } const okRows = Object.values(rows).every((a) => a.length === 9 && new Set(a).size === 9 && a.every((v) => v >= 1 && v <= 9)); const cols = {}; for (const [k, v] of cells) { const c = +k[3]; (cols[c] = cols[c] || []).push(v) } const okCols = Object.values(cols).every((a) => a.length === 9 && new Set(a).size === 9); return { open: !!q('[data-web-solver-modal]'), helpStill: !!q('[data-web-help-modal]'), n: cells.length, okRows, okCols, title: (q('[data-web-solver-title]') || {}).textContent || '', logicNote: (q('[data-web-solver-logic-note]') || {}).textContent || '', readOnlyNote: (q('.solver-readonly') || {}).textContent || '', values: document.querySelectorAll('figure [data-sb-value]').length, valuesText: '', first: cells.slice(0, 3) } })()`)
-  check('说明 → 点「打开数独求解器」→ 独立求解器弹层（说明关闭）：标题/文案强调不是逻辑工具；Nx25 完整解 81 格、每行每列 1–9；只读不改盘（盘面仍 24 给定）', sol1.open === true && sol1.helpStill === false && /不是逻辑工具/.test(sol1.title) && /不是数独求解器/.test(sol1.logicNote) && /只读/.test(sol1.readOnlyNote) && sol1.n === 81 && sol1.okRows === true && sol1.okCols === true && sol1.values === 24, JSON.stringify({ open: sol1.open, helpStill: sol1.helpStill, n: sol1.n, okRows: sol1.okRows, okCols: sol1.okCols, values: sol1.values, title: sol1.title }))
+  let d = await readSolver()
+  check('Nx25 当前盘面（24/81）→ 求解器打开：下一步提示 = 唯一余数 填 r3c4=6（技巧名+引擎理由+填格 chip）；不展示完整解/81 位答案（cells=0、fullAnswer=false）；只读不改盘（仍 24 格）；说明弹层已关闭、header inert', d.open === true && d.helpOpen === false && d.inert === true && d.result === 'hint' && d.technique === 'naked-single' && /下一步：唯一余数/.test(d.techName) && d.places.includes('r3c4=6') && d.explain.some((x) => /r3c4 只剩候选 6/.test(x)) && /24\/81/.test(d.meta) && /只读/.test(d.modalText) && d.cells === 0 && d.fullAnswer === false && d.boardValues === 24 && d.hasCopy === true, JSON.stringify({ result: d.result, tech: d.technique, places: d.places, explain: d.explain, meta: d.meta, cells: d.cells, board: d.boardValues }))
+  check('求解器弹层文案：标题=下一步提示；明确不是逻辑工具 + 按当前盘面（已填+候选；未标自动补合法候选）+ 不直接给完整答案；不再有「复制完整解（81 位）」', /下一步提示/.test(d.title) && /不是数独求解器/.test(d.modalText) && /当前盘面状态/.test(d.modalText) && /不直接给完整答案/.test(d.modalText) && /复制下一步提示/.test(d.modalText) && !/复制完整解|完整解 81 位/.test(d.modalText), JSON.stringify({ title: d.title }))
+
+  // 3) 复制提示：剪贴板拿到下一步提示（非 81 位完整解）；状态提示；弹层保持
   await p.click('[data-web-solver-copy]'); await sleep(420)
-  const copied = await p.eval(`({ copied: window.__copied || [], status: (document.querySelector('.status') || {}).textContent || '', modal: !!document.querySelector('[data-web-solver-modal]') })`)
-  check('求解器弹层点「复制完整解（81 位）」→ 剪贴板拿到 81 位完整解 + 状态提示；弹层保持打开', copied.copied.length === 1 && /[1-9]{81}/.test(copied.copied[0]) && /已复制完整解/.test(copied.status) && copied.modal === true, JSON.stringify({ n: copied.copied[0] ? copied.copied[0].length : 0, status: copied.status, modal: copied.modal }))
-  await p.escape(); await sleep(360)
-  const afterEsc = await p.eval(`({ modal: !!document.querySelector('[data-web-solver-modal]'), trust: !!document.querySelector('[data-web-solver-modal]') && false, values: document.querySelectorAll('figure [data-sb-value]').length, inert: document.querySelector('.app-header').hasAttribute('inert') })`)
-  check('Esc 关闭求解器弹层：弹层消失、header 解除 inert、盘面仍 24 给定（求解器没动过盘）', afterEsc.modal === false && afterEsc.inert === false && afterEsc.values === 24, JSON.stringify(afterEsc))
-  // 2) 手机「更多 → 数独求解器」入口 + Nx57 已知解 r1c3=7/r3c6=2/r8c1=6（与逻辑工具推得的删 r3c6:5 一致）
-  await p.choosePuzzle('Nx57'); await p.tab('digit'); await sleep(360)
-  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await p.fresh(); await sleep(380)
+  d = await readSolver()
+  const cText = (d.copied[0] || '')
+  check('点「复制下一步提示」→ 剪贴板为下一步提示（含技巧/理由/r3c4=6；不是 81 位完整解、不含「完整解」）；状态「已复制下一步提示」；弹层保持打开', d.copied.length === 1 && /下一步提示/.test(cText) && /唯一余数/.test(cText) && /r3c4=6/.test(cText) && !/[1-9]{81}/.test(cText) && !/完整解/.test(cText) && /已复制下一步提示/.test(d.status) && d.open === true, JSON.stringify({ copied: cText.slice(0, 140), status: d.status }))
+  await closeSolver()
+  d = await readSolver()
+  check('Esc 关闭求解器：弹层消失、header 解除 inert、盘面仍 24 格（只读）', d.open === false && d.inert === false && d.boardValues === 24)
+
+  // 4) 当前盘面状态生效：应用提示（r3c4=6）后再打开，提示前进到后面的下一步（不再重复 r3c4=6）
+  await p.tab('digit'); await sleep(220)
+  await p.cell('r3c4'); await pressKey('6', 'Digit6', 54); await sleep(420)
+  const afterApply = await p.eval(`document.querySelectorAll('figure [data-sb-value]').length`)
+  await openFromHelp()
+  d = await readSolver()
+  check('在盘面填入提示 r3c4=6（25/81）后再打开：求解器按当前盘面给新的下一步（filled=25/81；不再提示 r3c4=6；仍有技巧/理由/action chip）；盘面未被求解器改动（25 格）', afterApply === 25 && d.result === 'hint' && /25\/81/.test(d.meta) && !d.places.includes('r3c4=6') && (d.places.length + d.elims.length) >= 1 && d.techName.length > 0 && d.boardValues === 25, JSON.stringify({ afterApply, meta: d.meta, places: d.places, elims: d.elims, tech: d.technique }))
+  await closeSolver()
+
+  // 5) 试填错误（Nx57 r1c3=5 合法但非唯一解）：先指出试填格要求撤销，不给下一步、不泄露正确数字
+  await p.choosePuzzle('Nx57'); await sleep(300); await p.tab('digit'); await sleep(220)
+  await p.cell('r1c3'); await pressKey('5', 'Digit5', 53); await sleep(420)
+  const wrongVals = await p.eval(`document.querySelectorAll('figure [data-sb-value]').length`)
+  await openFromHelp()
+  d = await readSolver()
+  check('Nx57 试填 r1c3=5（25 格）→ 求解器先报「1 格试填与唯一解不符」（wrong）：指出 r1c3=5、建议先撤销；不输出下一步技巧/填删 chip、不泄露正确数字（无 r1c3=7）、无 81 位答案；盘面仍 25 格', wrongVals === 25 && d.result === 'wrong' && d.wrong.includes('r1c3=5') && /试填与本题唯一解不符/.test(d.modalText) && /撤销/.test(d.modalText) && d.techName === '' && d.places.length === 0 && d.elims.length === 0 && !/r1c3=7/.test(d.modalText) && d.fullAnswer === false && d.boardValues === 25 && d.hasCopy === true, JSON.stringify({ result: d.result, wrong: d.wrong, tech: d.techName, text: d.explain.map((x) => x.slice(0, 60)) }))
+  await p.eval(`(() => { window.__copied = []; return true })()`)
+  await p.click('[data-web-solver-copy]'); await sleep(380)
+  d = await readSolver()
+  const wText = d.copied[0] || ''
+  check('试填错误时复制提示：含 r1c3=5 与「撤销」、不含 r1c3=7 / 81 位完整解；状态已复制下一步提示', d.copied.length === 1 && /r1c3=5/.test(wText) && /撤销/.test(wText) && !/r1c3=7/.test(wText) && !/[1-9]{81}/.test(wText), JSON.stringify({ copied: wText.slice(0, 120) }))
+  await closeSolver()
+  await p.quick('undo'); await sleep(480)
+  const undoneVals = await p.eval(`document.querySelectorAll('figure [data-sb-value]').length`)
+  await openFromHelp()
+  d = await readSolver()
+  check('撤销试填 r1c3=5（回 24 格）后再打开：恢复正常下一步提示（hint；Nx57 初始提示 = 唯一余数 填 r4c8=5）；不再报试填错误', undoneVals === 24 && d.result === 'hint' && d.places.includes('r4c8=5') && /24\/81/.test(d.meta) && d.wrong.length === 0, JSON.stringify({ undoneVals, result: d.result, places: d.places, tech: d.technique }))
+  await closeSolver()
+
+  // 6) 7+ 逻辑卡死态（Nx73 逻辑前缀推进后）：回退为唯一解的一格提示（只给一格，不给完整答案）
+  const stalled = JSON.parse(readFileSync(new URL('../test/fixtures/r34-nx73-stalled.json', import.meta.url), 'utf8'))
+  await p.importPuzzle(JSON.stringify(stalled)); await sleep(700); const stalledVals = await p.eval(`document.querySelectorAll('figure [data-sb-value]').length`)
+  await openFromHelp()
+  d = await readSolver()
+  const fbCell = d.places[0] || ''
+  check('7+ 逻辑卡死态（Nx73 前缀 38 格）→ 求解器：逻辑阶梯暂无单步（7+ 强制链/回溯级）→ fallback 只给唯一解的一格提示（1 个填格 chip、说明不是完整答案；无 81 位答案；盘面只读仍 38 格）', stalledVals === 38 && d.result === 'fallback' && d.places.length === 1 && /^r[1-9]c[1-9]=[1-9]$/.test(fbCell) && /逻辑阶梯暂无单步/.test(d.modalText) && /7\+/.test(d.modalText) && /只给这一格/.test(d.modalText) && d.fullAnswer === false && d.boardValues === 38 && d.hasCopy === true, JSON.stringify({ stalledVals, result: d.result, places: d.places, text: d.explain.map((x) => x.slice(0, 80)) }))
+  await p.eval(`(() => { window.__copied = []; return true })()`)
+  await p.click('[data-web-solver-copy]'); await sleep(380)
+  d = await readSolver()
+  const fbText = d.copied[0] || ''
+  check('7+ fallback 复制提示：含该格提示与「逻辑阶梯暂无单步/只给这一格」，不含 81 位完整解', d.copied.length === 1 && fbText.includes(fbCell) && /逻辑阶梯暂无单步/.test(fbText) && /只给这一格/.test(fbText) && !/[1-9]{81}/.test(fbText) && !/完整解/.test(fbText), JSON.stringify({ copied: fbText.slice(0, 140) }))
+  await closeSolver()
+
+  // 7) 手机「更多 → 数独求解器」入口：同样给下一步提示（Nx57 初始 = 唯一余数 r4c8=5）
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await p.fresh(); await sleep(420)
   if ((await p.eval(`document.querySelector('[data-web-puzzle-picker]')?.textContent || ''`)).indexOf('Nx57') < 0) { await p.choosePuzzle('Nx57'); await sleep(420) }
   await p.click('[data-web-more-open]'); await sleep(420)
   const moreHas = await p.eval(`(() => { const it = [...document.querySelectorAll('[data-web-more-item]')].find((e) => e.getAttribute('data-web-more-item') === 'solver'); return !!it && /数独求解器/.test(it.textContent) })()`)
-  check('手机「更多」里有「数独求解器」独立入口（与逻辑工具分开）', moreHas === true)
-  await p.click('[data-web-more-item="solver"]'); await sleep(700)
-  const sol2 = await p.eval(`(() => { const q = (s) => document.querySelector(s); const get = (c) => { const e = q('[data-web-solver-cell="' + c + '"]'); return e ? Number(e.textContent) : 0 }; const cells = [...document.querySelectorAll('[data-web-solver-cell]')].map((e) => Number(e.textContent)); const ok = cells.length === 81 && cells.every((v) => v >= 1 && v <= 9); return { more: !!q('[data-web-more-menu]'), modal: !!q('[data-web-solver-modal]'), title: (q('[data-web-solver-title]') || {}).textContent || '', r1c3: get('r1c3'), r3c6: get('r3c6'), r8c1: get('r8c1'), n: cells.length, ok, values: document.querySelectorAll('figure [data-sb-value]').length } })()`)
-  check('手机更多 → 数独求解器：更多面板关闭、求解器打开；Nx57 完整解 r1c3=7、r3c6=2、r8c1=6（逻辑工具此前删 r3c6:5 与之一致）；81 格全 1–9；盘面仍 24 给定（只读不改盘）', sol2.more === false && sol2.modal === true && sol2.r1c3 === 7 && sol2.r3c6 === 2 && sol2.r8c1 === 6 && sol2.n === 81 && sol2.ok === true && sol2.values === 24, JSON.stringify(sol2))
-  await p.eval(`(() => { const b = document.querySelector('[data-web-solver-close]'); if (b) b.click(); return true })()`); await sleep(320)
-  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200)
-  // 3) 逻辑面板提示强调不是求解器（工具页签）
+  await p.click('[data-web-more-item="solver"]'); await sleep(640)
+  d = await readSolver()
+  check('手机「更多 → 数独求解器」：更多面板关闭、求解器打开；Nx57 初始下一步提示 = 唯一余数 填 r4c8=5（hint，非完整解）；盘面仍 24 格、只读', moreHas === true && d.moreOpen === false && d.open === true && d.result === 'hint' && d.places.includes('r4c8=5') && d.techName.indexOf('唯一余数') >= 0 && d.cells === 0 && d.fullAnswer === false && d.boardValues === 24, JSON.stringify({ moreHas, result: d.result, places: d.places, tech: d.technique, board: d.boardValues }))
+  await p.click('[data-web-solver-close]'); await sleep(320)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(220)
+
+  // 8) 逻辑面板提示仍强调不是求解器（求解器在说明·手机更多）
   await p.fresh(); await p.tab('tools'); await sleep(420)
   const logicNote = await p.eval(`(() => { const n = document.querySelector('figure [data-sb-toolbar-note]'); return n ? n.textContent : '' })()`)
   check('「逻辑」面板提示写明：只识别选区里成立的技巧/没识别到报未命中可手动删候选/逻辑工具不是数独求解器（求解器在说明·手机更多）', /不是数独求解器/.test(logicNote) && /没识别到/.test(logicNote) && /手动删候选/.test(logicNote) && /求解器/.test(logicNote), JSON.stringify(logicNote.slice(0, 120)))
+})
+
+loop('timerfinish 完成题目自动停止计时（续三十四，19:03/19:04 用户）：81 格全对 → 停表（已完成/冻结/按钮禁用、不灰盘、不出「继续」）；后台切换不触发暂停；撤销后自动恢复计时；暂停仍是用户主动暂停（灰盘+继续）；刷新后仍停表', async (p, { check }) => {
+  const pressKey = async (key, code, vk) => {
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await p.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk })
+    await sleep(240)
+  }
+  const readTF = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s)
+    const tm = q('[data-web-timer]'), ov = q('[data-web-timer-paused-overlay]'), tg = q('[data-web-timer-toggle]'), host = q('[data-web-board-host]'), board = q('[data-sb-web-left] [data-sb-board]')
+    const ocs = ov ? getComputedStyle(ov) : null, bcs = board ? getComputedStyle(board) : null
+    return {
+      finished: tm ? tm.getAttribute('data-web-timer-finished') : null,
+      paused: tm ? tm.getAttribute('data-web-timer-paused') : null,
+      sec: tm ? Number(tm.getAttribute('data-web-timer-seconds')) : null,
+      state: (q('[data-web-timer-state]') || {}).textContent || '',
+      aria: tm ? tm.getAttribute('aria-label') : '',
+      title: tm ? tm.getAttribute('title') : '',
+      cls: tm ? tm.className : '',
+      toggleDisabled: tg ? tg.disabled === true : null,
+      toggleAria: tg ? tg.getAttribute('aria-label') : '',
+      togglePressed: tg ? tg.getAttribute('aria-pressed') : '',
+      ov: !!ov,
+      hostPaused: host ? host.getAttribute('data-web-timer-paused') : null,
+      hostClass: host ? host.className : '',
+      filter: bcs ? bcs.filter : 'none',
+      valuesN: document.querySelectorAll('figure [data-sb-value]').length,
+      status: (q('.status') || {}).textContent || '',
+      vw: innerWidth, sw: document.documentElement.scrollWidth,
+    }
+  })()`)
+  const setHidden = (hidden) => p.eval(`(() => { try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${hidden} }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => ${hidden} ? 'hidden' : 'visible' }); document.dispatchEvent(new Event('visibilitychange')); return true } catch (e) { return String(e) } })()`)
+  const restoreVisibility = () => p.eval(`(() => { try { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); return true } catch (e) { return String(e) } })()`)
+
+  // 80 给定 + 1 空格（r1c1 填 5 即完成）的自定义题：用真实导入 + 真实鼠标/键盘完成最后一格
+  const sol = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
+  const rows = [sol.slice(0, 9), sol.slice(9, 18), sol.slice(18, 27), sol.slice(27, 36), sol.slice(36, 45), sol.slice(45, 54), sol.slice(54, 63), sol.slice(63, 72), sol.slice(72, 81)]
+  rows[0] = '.' + rows[0].slice(1)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh(); await sleep(300)
+  await p.importPuzzle(rows.join('\n')); await sleep(700); await sleep(300)
+  let d = await readTF()
+  check('导入 80 给定题（只剩 r1c1）→ 计时中：未完成/未暂停、无覆盖层、盘面不灰、按钮可用（暂停计时）；80 格', d.finished === 'false' && d.paused === 'false' && d.state === '计时中' && d.ov === false && d.hostPaused === 'false' && d.toggleDisabled === false && d.toggleAria === '暂停计时' && d.valuesN === 80 && d.filter === 'none', JSON.stringify(d))
+  await sleep(1400)
+  const before = await readTF()
+  check('未完成时计时正常走秒（1.4s 后 ≥ 导入时 +1）', before.sec >= d.sec + 1 && before.finished === 'false' && before.paused === 'false', JSON.stringify({ import: d.sec, before: before.sec }))
+
+  // 完成：填最后一格 r1c1=5
+  await p.tab('digit'); await sleep(240)
+  await p.cell('r1c1'); await pressKey('5', 'Digit5', 53); await sleep(760)
+  d = await readTF()
+  check('填最后一格 r1c1=5 → 81 格全对：自动停止计时 —— finished=true、paused=false、状态「已完成」、胶囊 is-finished/aria 含已完成、按钮禁用（aria=已完成，计时已停止）、无暂停覆盖层、盘面不灰（filter=none、host 无 is-timer-paused）、状态提示「已完成：计时已停止（用时 …）」', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && /is-finished/.test(d.cls) && /已完成/.test(d.aria) && /计时已停止/.test(d.title) && d.toggleDisabled === true && d.toggleAria === '已完成，计时已停止' && d.ov === false && d.hostPaused === 'false' && !/is-timer-paused/.test(d.hostClass) && d.filter === 'none' && /已完成：计时已停止/.test(d.status), JSON.stringify({ finished: d.finished, paused: d.paused, state: d.state, aria: d.aria, toggle: d.toggleAria, dis: d.toggleDisabled, ov: d.ov, filter: d.filter, status: d.status }))
+  const finAt = d
+  await sleep(2300)
+  d = await readTF()
+  check('完成后计时冻结（2.3s 后秒数不变）+ 仍无覆盖层/不灰盘/按钮禁用', d.finished === 'true' && d.sec === finAt.sec && d.paused === 'false' && d.ov === false && d.filter === 'none' && d.toggleDisabled === true, JSON.stringify({ at: finAt.sec, after: d.sec }))
+  // 完成态点禁用按钮不应进入暂停/灰盘
+  await p.eval(`(() => { const b = document.querySelector('[data-web-timer-toggle]'); if (b) b.click(); return true })()`); await sleep(480)
+  d = await readTF()
+  check('完成态点击计时按钮（禁用）：不进入暂停态、不出「继续」/灰盘（finished 仍 true、paused=false、ov=false、filter=none）', d.finished === 'true' && d.paused === 'false' && d.ov === false && d.filter === 'none' && d.state === '已完成', JSON.stringify({ finished: d.finished, paused: d.paused, ov: d.ov, state: d.state }))
+
+  // 完成后退到后台（visibilitychange hidden）→ 不应变成暂停（不灰盘、不出继续）
+  await setHidden(true); await sleep(720)
+  d = await readTF()
+  check('完成后退到后台（visibilitychange hidden）：不进入暂停态（paused=false、无覆盖层、不灰盘、仍「已完成」）', d.finished === 'true' && d.paused === 'false' && d.ov === false && d.filter === 'none' && d.hostPaused === 'false' && d.state === '已完成', JSON.stringify({ finished: d.finished, paused: d.paused, ov: d.ov, filter: d.filter }))
+  await setHidden(false); await sleep(720)
+  d = await readTF()
+  check('完成态回到前台：仍「已完成」停表（不自动继续、不出继续按钮）', d.finished === 'true' && d.paused === 'false' && d.ov === false && d.sec === finAt.sec && d.state === '已完成', JSON.stringify({ sec: d.sec, finAt: finAt.sec, state: d.state }))
+  await restoreVisibility(); await sleep(260)
+
+  // 撤销 → 未完成：计时自动恢复（不重置）+ 可再暂停（暂停仍是用户主动暂停）
+  await p.quick('undo'); await sleep(560)
+  d = await readTF()
+  check('撤销最后一格（回 80 格）→ 完成态解除：finished=false、state=计时中、按钮恢复「暂停计时」、无覆盖层；状态提示「已完成状态已撤销：计时继续」', d.valuesN === 80 && d.finished === 'false' && d.paused === 'false' && d.state === '计时中' && d.toggleDisabled === false && d.toggleAria === '暂停计时' && d.ov === false && /已完成状态已撤销/.test(d.status), JSON.stringify({ valuesN: d.valuesN, finished: d.finished, state: d.state, toggle: d.toggleAria, status: d.status }))
+  const undoAt = d
+  await sleep(1650)
+  d = await readTF()
+  check('撤销后计时自动恢复并累计（1.65s 后 ≥ 撤销时 +1，不重置）', d.finished === 'false' && d.paused === 'false' && d.sec >= undoAt.sec + 1 && d.sec >= finAt.sec, JSON.stringify({ undoAt: undoAt.sec, after: d.sec, finAt: finAt.sec }))
+  // 暂停按钮仍是用户主动暂停：灰盘 + 中间「继续」；点继续恢复
+  await p.click('[data-web-timer-toggle]'); await sleep(620)
+  let pz = await readTF()
+  check('未完成时点计时按钮仍是「暂停」语义：paused=true + 覆盖层（中间「继续」）+ 盘面灰 + 按钮 aria=继续计时', pz.paused === 'true' && pz.finished === 'false' && pz.ov === true && /grayscale\(1\)/.test(pz.filter) && pz.hostPaused === 'true' && pz.toggleAria === '继续计时', JSON.stringify({ paused: pz.paused, ov: pz.ov, filter: pz.filter, aria: pz.toggleAria }))
+  await p.click('[data-web-timer-paused-overlay]'); await sleep(760)
+  pz = await readTF()
+  check('点中间「继续」恢复计时：覆盖层消失、盘面恢复原色、paused=false、finished=false', pz.paused === 'false' && pz.finished === 'false' && pz.ov === false && pz.filter === 'none' && pz.hostPaused === 'false', JSON.stringify({ paused: pz.paused, ov: pz.ov, filter: pz.filter }))
+
+  // 再次完成 → 刷新：仍停表（已完成、不灰盘、不继续）+ 撤销后可恢复
+  await p.cell('r1c1'); await pressKey('5', 'Digit5', 53); await sleep(700)
+  d = await readTF()
+  const fin2 = d
+  check('再次填最后一格 r1c1=5 → 再次自动停表（finished=true、已完成、无覆盖层）', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && d.ov === false && d.toggleDisabled === true, JSON.stringify({ finished: d.finished, state: d.state, sec: d.sec }))
+  await p.reload(); await sleep(900)
+  d = await readTF()
+  check('刷新已完成盘面：恢复 81 格 + 仍「已完成」停表（finished=true、paused=false、按钮禁用、无覆盖层/不灰盘）', d.valuesN === 81 && d.finished === 'true' && d.paused === 'false' && d.state === '已完成' && d.toggleDisabled === true && d.ov === false && d.filter === 'none' && d.hostPaused === 'false', JSON.stringify({ valuesN: d.valuesN, finished: d.finished, paused: d.paused, state: d.state, ov: d.ov, filter: d.filter }))
+  await sleep(2200)
+  const afterReload = await readTF()
+  check('刷新后完成态计时仍冻结（2.2s 后秒数不变）+ 无覆盖层', afterReload.finished === 'true' && afterReload.sec === d.sec && afterReload.ov === false && afterReload.state === '已完成', JSON.stringify({ at: d.sec, after: afterReload.sec }))
 })
 
 loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；不足/不匹配如实未识别）+ WXYZ-Wings（Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 删 r3c9:5；含候选选法/撤销）', async (p, { check }) => {

@@ -1,0 +1,7 @@
+A completed: {"id":"自定义题目DIY · 80 给定","finished":"true","paused":"false","state":"已完成","sec":6,"ov":false,"valuesN":81,"toggle":"已完成，计时已停止","status":"已完成：计时已停止（用时 00:06）"}
+B Nx25 running: {"id":"宗师 ③Nx25 · 24 给定","finished":"false","paused":"false","state":"计时中","sec":9,"ov":false,"valuesN":24,"toggle":"暂停计时","status":""}
+B Nx25 after 1.6s: {"id":"宗师 ③Nx25 · 24 给定","finished":"false","paused":"false","state":"计时中","sec":11,"ov":false,"valuesN":24,"toggle":"暂停计时","status":""}
+A back (completed): {"id":"自定义题目DIY · 80 给定","finished":"true","paused":"false","state":"已完成","sec":6,"ov":false,"valuesN":81,"toggle":"已完成，计时已停止","status":""}
+A back after 1.6s: {"id":"自定义题目DIY · 80 给定","finished":"true","paused":"false","state":"已完成","sec":6,"ov":false,"valuesN":81,"toggle":"已完成，计时已停止","status":""}
+Nx25 again (running elapsed kept): {"id":"宗师 ③Nx25 · 24 给定","finished":"false","paused":"false","state":"计时中","sec":17,"ov":false,"valuesN":24,"toggle":"暂停计时","status":""}
+EXIT=0

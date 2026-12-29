@@ -1,0 +1,12 @@
+{
+ "finished": "false",
+ "paused": "true",
+ "state": "已暂停",
+ "overlay": true,
+ "overlayText": "▶ 继续",
+ "hostPaused": "true",
+ "filter": "grayscale(1) saturate(0.12) brightness(0.97) opacity(0.5)",
+ "valuesN": 80,
+ "status": "计时已暂停（暂停期间不计时；点「继续」接着累计）",
+ "toggleAria": "继续计时"
+}
