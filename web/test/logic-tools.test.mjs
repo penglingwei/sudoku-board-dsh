@@ -557,19 +557,33 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['显性数对']); assert.equal(r.eliminations.length, 8); assert.ok(r.eliminations.some((e) => e.cell === 'r1c6' && e.digit === 5))
   r = strict(st25, 'subsets', ['r3c1:4', 'r3c2:9'])
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['隐性数对']); assert.equal(r.eliminations.length, 4)
+  // 续二十八（12:02 用户「选区要有冗余性，可能把要删除的候选也选进来」）：隐藏数对 4/9 在 r3c1,r3c2，
+  // 待删候选正是 r3c1:6、r3c2:2 —— 用户把要删的候选也选进来时仍应命中并删除它们（旧版当错数字 miss）。
   r = strict(st25, 'subsets', ['r3c1:6', 'r3c2:2'])
-  assert.equal(r.status, 'miss'); assert.equal(r.matched, false); assert.deepEqual(r.foundElsewhere, []); assert.ok(/数对/.test(r.reason))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['隐性数对'])
+  assert.ok(r.eliminations.some((e) => e.cell === 'r3c1' && e.digit === 6))
+  assert.ok(r.eliminations.some((e) => e.cell === 'r3c2' && e.digit === 2))
+  // 而「模式格上的无关错数字」仍不认：隐藏数对格 r3c1 只有 {4,6,9}，选 r3c1:3 这类不在格内的不算；
+  // 用数链错数字（r3c1:4 + r6c3:9）在下面另测（保留 R20「错数字 miss」）。
+  r = strict(st25, 'subsets', ['r3c1:4', 'r3c2:6'])
+  assert.equal(r.status, 'hit', 'hidden pair: one pattern digit + one to-be-deleted candidate → hit')
   assert.equal(strict(st25, 'subsets', ['r6c6:5']).status, 'miss', 'single selected candidate is not a pair')
   // 数链: endpoints (start+end same digit) are enough; 1 endpoint / wrong digit / unrelated extra → miss
   r = strict(st25, 'chains', ['r3c1:9', 'r6c3:9'])
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链', '摩天楼']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
   r = strict(st25, 'chains', ['r6c6:5', 'r8c6:5'])
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.equal(r.eliminations.length, 4)
-  for (const keys of [['r3c1:9'], ['r3c1:4', 'r6c3:9'], ['r3c1:9', 'r6c3:9', 'r1c1:4'], ['r6c6:5', 'r8c6:6']]) {
+  for (const keys of [['r3c1:9'], ['r3c1:4', 'r6c3:9'], ['r6c6:5', 'r8c6:6']]) {
     r = strict(st25, 'chains', keys)
     assert.equal(r.status, 'miss', 'chains ' + keys.join('+') + ' should miss')
     assert.equal(r.matched, false); assert.deepEqual(r.foundElsewhere, [])
   }
+  // 续二十八（12:02 冗余性）：链节点都选对了，额外多选一个无关候选（非链格）不再挡路：仍 hit 同一 X链/摩天楼；
+  // 链格上的错数字（r3c1:4 + r6c3:9）仍 miss（上面 loop）。
+  r = strict(st25, 'chains', ['r3c1:9', 'r6c3:9', 'r1c1:4'])
+  assert.equal(r.status, 'hit', 'extra unrelated candidate outside the chain must not block X链')
+  assert.deepEqual(r.matchedNames, ['X链', '摩天楼'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
   // 翼: two wing endpoints → hit; must lie on the wing; 1 cell / unrelated cell → miss
   r = strict(st34, 'wings', ['r2c5:9', 'r3c4:8'])
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY-Wing']); assert.deepEqual(sortedKeys(r.eliminations), ['r3c2:8', 'r3c3:8'])

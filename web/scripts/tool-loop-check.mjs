@@ -1946,6 +1946,46 @@ loop('logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx
   check('续二十六带鳍鱼（真实页面）：选鱼身 7 格（漏鳍格 r4c2）→ 鱼 hit「带鳍三剑鱼」删 r9c2:9、r5c3:9；候选 -2；时间轴记「逻辑工具：鱼（带鳍三剑鱼） → 删 …」', JSON.stringify(selB.sel.slice().sort()) === JSON.stringify(['r4c6', 'r7c3', 'r7c6', 'r7c7', 'r8c3', 'r8c6', 'r8c7']) && d.result && d.result.status === 'hit' && /带鳍三剑鱼/.test(d.result.matched || '') && keysOf(d.result.elim).join(',') === ['r5c3:9', 'r9c2:9'].join(',') && !candHas(d, 'r9c2:9') && !candHas(d, 'r5c3:9') && d.cands.length === G1 - 2 && d.blocks.some((b) => /^逻辑工具：鱼（带鳍三剑鱼） → 删 /.test(b)), JSON.stringify({ sel: selB.sel, st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, base: G1, last: d.blocks[d.blocks.length - 1] }))
   await p.quick('undo'); await sleep(520); d = await rd()
   check('撤销带鳍鱼：候选回到导入时（r9c2:9、r5c3:9 回来）', d.cands.length === G1 && candHas(d, 'r9c2:9') && candHas(d, 'r5c3:9'), JSON.stringify({ cands: d.cands.length, base: G1 }))
+
+  // ---------- 6) 续二十八（12:17 用户 bug）：Nx57 ad310558 选 4 个 5（摩天楼）→ 数链只报摩天楼删 r1c3:5（旧版报 X链+摩天楼 多删 2）；翼不拿无关 W 翼顶替 → miss ----------
+  const adFull = JSON.parse(readFileSync(new URL('../test/fixtures/r28-nx57-ad310558-state.json', import.meta.url), 'utf8'))
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(adFull))
+  await p.tab('tools'); await sleep(360)
+  ex = (await p.exportState()).state; d = await rd()
+  const GA = d.cands.length
+  check('导入 ad310558（Nx57 37/81·44 候选·3 组双色网）：stateId 保持 ad310558；候选 44 格', ex.puzzle === 'Nx57' && ex.stateId === 'ad310558' && Object.keys(ex.candidates || {}).length === 44 && JSON.stringify(ex.twoNets) === JSON.stringify(adFull.twoNets), JSON.stringify({ puzzle: ex.puzzle, stateId: ex.stateId, candCells: Object.keys(ex.candidates || {}).length, nets: ex.twoNets }))
+  for (const [c, dg] of [['r3c2', 5], ['r9c2', 5], ['r9c9', 5], ['r1c9', 5]]) { await p.cand(c, dg); await sleep(130) }
+  await sleep(220); d = await rd()
+  check('选 r3c2:5 r9c2:5 r9c9:5 r1c9:5：已选 4 个候选', JSON.stringify(d.toolCands.slice().sort()) === JSON.stringify(['r1c9:5', 'r3c2:5', 'r9c2:5', 'r9c9:5']), JSON.stringify(d.toolCands))
+  await clickFam('chains'); d = await rd()
+  check('摩天楼选区 → 数链 hit「摩天楼」只删 r1c3:5（旧版报「X链、摩天楼」多删 r3c1:5、r9c3:5）；候选 -1；r3c1:5/r9c3:5 保留；时间轴记摩天楼', d.result && d.result.status === 'hit' && d.result.matched === '摩天楼' && keysOf(d.result.elim).join(',') === 'r1c3:5' && d.cands.length === GA - 1 && !candHas(d, 'r1c3:5') && candHas(d, 'r3c1:5') && candHas(d, 'r9c3:5') && d.blocks.some((b) => /^逻辑工具：数链（摩天楼） → 删 r1c3:5/.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, blocks: d.blocks.slice(-2) }))
+  await p.quick('undo'); await sleep(540); d = await rd()
+  check('撤销摩天楼：r1c3:5 回来（候选回 44）；时间轴记「撤销：逻辑工具：数链（摩天楼） → 删 r1c3:5」', d.cands.length === GA && candHas(d, 'r1c3:5') && d.blocks.some((b) => /^撤销：逻辑工具：数链（摩天楼） → 删 r1c3:5/.test(b)), JSON.stringify({ cands: d.cands.length, base: GA, blocks: d.blocks.slice(-2) }))
+  await clearSel(); await sleep(200)
+  for (const [c, dg] of [['r3c2', 5], ['r9c2', 5], ['r9c9', 5], ['r1c9', 5]]) { await p.cand(c, dg); await sleep(130) }
+  await sleep(220)
+  await clickFam('wings'); d = await rd()
+  check('同一摩天楼选区 → 翼 miss（旧版拿无关 W-Wing 删 r1c3:5、r8c1:5）：候选仍 44；时间轴无翼/W-Wing 节点；选中保留', d.result && d.result.status === 'miss' && d.cands.length === GA && !d.blocks.some((b) => /翼|W-Wing/.test(b)) && d.toolCands.length === 4, JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, cands: d.cands.length, blocks: d.blocks.slice(-2), toolCands: d.toolCands.length }))
+
+  // ---------- 7) 续二十八 12:02/12:05：冗余选区（把待删候选也选进来）仍命中并只删该技巧的删数；不把无关链带进来 ----------
+  await p.fresh()
+  await p.tab('candidate'); await sleep(220)
+  await p.click('figure [data-sb-option="candidate:fillAll"]'); await sleep(820)
+  await p.tab('tools'); await sleep(320); d = await rd()
+  const GN = d.cands.length
+  await p.cand('r3c1', 6); await sleep(130); await p.cand('r3c2', 2); await sleep(240)
+  await clickFam('subsets'); d = await rd()
+  check('Nx25 选隐藏数对 4/9 的待删候选 r3c1:6 + r3c2:2 → 数对 hit「隐性数对」删 4（含所选两个待删候选；旧版 miss）；候选 -4', d.result && d.result.status === 'hit' && /隐性数对/.test(d.result.matched || '') && d.cands.length === GN - 4 && !candHas(d, 'r3c1:6') && !candHas(d, 'r3c2:2') && d.blocks.some((b) => /^逻辑工具：数对（隐性数对） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, base: GN, blocks: d.blocks.slice(-2) }))
+  await p.quick('undo'); await sleep(540); d = await rd()
+  check('撤销隐性数对：候选回 231（r3c1:6、r3c2:2 回来）', d.cands.length === GN && candHas(d, 'r3c1:6') && candHas(d, 'r3c2:2'), JSON.stringify({ cands: d.cands.length, base: GN }))
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(bug2))
+  await p.tab('tools'); await sleep(340); d = await rd(); const GB = d.cands.length
+  for (const k of ['r2c1:5', 'r2c7:5', 'r3c2:5', 'r8c7:5', 'r9c2:5', 'r9c9:5', 'r5c3:5', 'r6c1:5', 'r1c3:5', 'r3c1:5', 'r9c3:5']) { const [cell, dg] = k.split(':'); await p.cand(cell, +dg); await sleep(85) }
+  await sleep(240); await clickFam('chains'); d = await rd()
+  check('X链 8 个链节点 + 把待删 3 候选 r1c3:5/r3c1:5/r9c3:5 也选进来 → 数链 hit「X链」只删这 3 个（不带强链环 r8c1:5）；候选 -3', d.result && d.result.status === 'hit' && d.result.matched === 'X链' && keysOf(d.result.elim).join(',') === ['r1c3:5', 'r3c1:5', 'r9c3:5'].join(',') && d.cands.length === GB - 3 && candHas(d, 'r8c1:5'), JSON.stringify({ st: d.result && d.result.status, matched: d.result && d.result.matched, elim: d.result && d.result.elim, cands: d.cands.length, base: GB }))
+  await p.quick('undo'); await sleep(540)
 })
 
 
@@ -2268,10 +2308,10 @@ loop('qa 产品实测回归：横屏/短屏棋盘不塌缩、更新条不压快�
     await metrics(320, 568); await p.fresh(); await sleep(500)
     const hdr320 = await p.eval(`(() => { const q = (s, r = document) => r.querySelector(s); const vis = (e) => { if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== 'none' }; const rc = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } }; const hdr = q('.app-header'), brand = q('.brand'), timer = q('[data-web-timer]'), level = q('[data-web-puzzle-picker]'), rnd = q('[data-web-random-mobile]'), more = q('[data-web-more-open]'); const hidden = ['changelog-link', 'help-open', 'export-open', 'state-export-open', 'import-open', 'deploy-prompt-open'].map((c) => ({ c, vis: vis(q('.controls .' + c)) })); hidden.push({ c: 'gh-link', vis: vis(q('.controls .gh-link')) }); return { vw: innerWidth, sw: document.documentElement.scrollWidth, hdr: rc(hdr), brand: rc(brand), timer: rc(timer), level: rc(level), rnd: rc(rnd), more: rc(more), hidden, levelText: (level ? level.innerText : '').replace(/\\s+/g, ''), timerRow: timer ? (timer.closest('[data-web-timer-row]') || {}).getAttribute && timer.closest('[data-web-timer-row]').getAttribute('data-web-timer-row') : null, boardTop: (() => { const b = q('figure [data-sb-web-left]'); return b ? Math.round(b.getBoundingClientRect().top) : null })(), hdrInert: !!(hdr && hdr.hasAttribute('inert')) } })()`)
     check('320×568 手机顶栏（续二十二）：单行 44px 内只留 品牌+计时+关卡胶囊(宗师⑤)+更多(⋯)（随机图标已去掉）；桌面 7 个按钮（更新日志/说明/导出记录/导出状态/导入题目/复制部署 Prompt/GitHub）全部隐藏收进更多；每项都在 header 内且不溢出、互不重叠；棋盘紧贴顶栏（无第二行选关/按钮行）', !!hdr320.hdr && hdr320.hdr.h <= 48 && hdr320.sw <= hdr320.vw && hdr320.brand && hdr320.timer && hdr320.timerRow === 'brand' && hdr320.level && /宗师/.test(hdr320.levelText) && !hdr320.rnd && hdr320.more && hdr320.more.w >= 34 && hdr320.more.h >= 34 && hdr320.level.h >= 34 && hdr320.level.r <= hdr320.more.l - 1 && hdr320.more.r <= hdr320.vw - 8 && hdr320.timer.r <= hdr320.level.l - 1 && hdr320.timer.l >= hdr320.brand.r - 1 && Math.abs((hdr320.timer.t + hdr320.timer.b) / 2 - (hdr320.brand.t + hdr320.brand.b) / 2) <= 8 && hdr320.hidden.every((x) => x.vis === false) && hdr320.boardTop !== null && hdr320.boardTop <= hdr320.hdr.b + 14, JSON.stringify(hdr320))
-    // 更多底部面板：7 项都可达（≥48px 行高、文字不截断）、sheet 贴底且在视口内、打开时页面 inert；点「使用说明」→ 打开说明弹层；Esc 关层并解除 inert
+    // 更多底部面板：8 项都可达（≥48px 行高、文字不截断）、sheet 贴底且在视口内、打开时页面 inert；点「使用说明」→ 打开说明弹层；Esc 关层并解除 inert
     await p.click('[data-web-more-open]'); await sleep(420)
     const moreM = await p.eval(`(() => { const q = (s) => document.querySelector(s); const m = q('[data-web-more-menu]'); if (!m) return null; const rc = (r) => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }); const items = [...m.querySelectorAll('[data-web-more-item]')].map((e) => ({ k: e.getAttribute('data-web-more-item'), t: e.innerText.replace(/\\s+/g, ' ').trim(), ...rc(e.getBoundingClientRect()), sw: e.scrollWidth, cw: e.clientWidth })); return { m: rc(m.getBoundingClientRect()), items, vw: innerWidth, vh: innerHeight, hdrInert: q('.app-header').hasAttribute('inert'), focused: document.activeElement === m } })()`)
-    check('320 更多面板（底部 sheet）：7 项（说明/导出记录/导出状态/导入题目/复制部署 Prompt/更新日志/GitHub 仓库）全在视口内、行高 ≥48、文字不截断；sheet 贴底且不溢出；打开时 header inert 且焦点在面板', !!moreM && moreM.m.l >= 0 && moreM.m.r <= moreM.vw && moreM.m.b === moreM.vh && moreM.m.r - moreM.m.l <= moreM.vw && moreM.items.length === 7 && ['help', 'export', 'state', 'import', 'deploy', 'changelog', 'github'].every((k) => moreM.items.some((x) => x.k === k)) && moreM.items.every((x) => x.h >= 48 && x.sw <= x.cw + 1 && x.l >= moreM.m.l && x.r <= moreM.m.r) && moreM.hdrInert === true && moreM.focused === true, JSON.stringify(moreM))
+    check('320 更多面板（底部 sheet）：8 项（说明/数独求解器/导出记录/导出状态/导入题目/复制部署 Prompt/更新日志/GitHub 仓库）全在视口内、行高 ≥48、文字不截断；sheet 贴底且不溢出；打开时 header inert 且焦点在面板', !!moreM && moreM.m.l >= 0 && moreM.m.r <= moreM.vw && moreM.m.b === moreM.vh && moreM.m.r - moreM.m.l <= moreM.vw && moreM.items.length === 8 && ['help', 'solver', 'export', 'state', 'import', 'deploy', 'changelog', 'github'].every((k) => moreM.items.some((x) => x.k === k)) && moreM.items.every((x) => x.h >= 48 && x.sw <= x.cw + 1 && x.l >= moreM.m.l && x.r <= moreM.m.r) && moreM.hdrInert === true && moreM.focused === true, JSON.stringify(moreM))
     await p.click('[data-web-more-item="help"]'); await sleep(520)
     const helpFromMore = await p.eval(`(() => ({ more: !!document.querySelector('[data-web-more-menu]'), help: !!document.querySelector('[data-web-help-modal]'), inert: document.querySelector('.app-header').hasAttribute('inert') }))()`)
     check('更多 → 点「使用说明与快捷键」：更多面板关闭、说明弹层打开；页面保持 inert', helpFromMore.more === false && helpFromMore.help === true && helpFromMore.inert === true, JSON.stringify(helpFromMore))
@@ -3172,7 +3212,7 @@ loop('testdev 版本预览页 /v2/（正式页同款 + 逻辑工具 + 地址链�
   check('/v2/ 默认落在「逻辑」页签（最后一个、ON；共 8 页签）；选项行 = 7 个逻辑键（数对/数链/翼/鱼/剩余/唯一解/ALS）+ 清空所选（未选时禁用）；选中行=未选候选（先选候选数或格，再点逻辑）；默认多选开启', JSON.stringify(d.tabs) === JSON.stringify(['digit', 'candidate', 'color', 'highlight', 'link', 'candcolor', 'two', 'tools*']) && d.toolMode === 'tools' && JSON.stringify(d.optIds) === JSON.stringify(expectedFamOpts) && JSON.stringify(d.fams) === JSON.stringify(expectedFamIds) && JSON.stringify(d.famLabels) === JSON.stringify(expectedFamLabels) && d.selectedText === '未选候选（先选候选数或格，再点逻辑）' && /先点盘面候选数字或格子多选/.test(d.note) && !/整盘查找/.test(d.note) && d.multi === 'true', JSON.stringify({ tabs: d.tabs, mode: d.toolMode, opts: d.optIds, fams: d.fams }))
   const tg2 = await timerGeo()
   check('/v2/ 电脑端计时器同样贴在右侧工具卡片外上方居中（续二十八）：在 [data-sb-web-right-col] 内、不在卡片内（row=right、inRight=false、inCol=true）、行底 ≤ 卡片顶、药丸中心=卡片中心（±2.5px）、行不压棋盘；/v2/ 保留地址链路条（board-bar 存在、棋盘顶 ≥ 100）', timerOutsideCardOk(tg2, { v2: true }) && d.boardRect && d.boardRect.t >= 100, JSON.stringify(tg2))
-  check('/v2/ 逻辑键就是 7 个：数对 / 数链 / 翼 / 鱼 / 剩余 / 唯一解 / ALS（+清空所选），排在数字键位置；不再有 9 组 18 按钮面板 / 也没有「更多」', d.hasPanel === false && d.oldToolNodes === 0 && d.fams.length === 7 && d.optIds.length === 8 && !/更多/.test(d.note), JSON.stringify({ fams: d.fams, panel: d.hasPanel, old: d.oldToolNodes, opts: d.optIds }))
+  check('/v2/ 逻辑键就是 7 个：数对 / 数链 / 翼 / 鱼 / 剩余 / 唯一解 / ALS（+清空所选），排在数字键位置；不再有 9 组 18 按钮面板 / 也没有「更多」', d.hasPanel === false && d.oldToolNodes === 0 && d.fams.length === 7 && d.optIds.length === 8 && !/更多工具|更多」\)|更多面板/.test(d.note), JSON.stringify({ fams: d.fams, panel: d.hasPanel, old: d.oldToolNodes, opts: d.optIds }))
   check('/v2/ 1280×900 单屏不溢出：scrollW==vw；棋盘在视口内（boardRect 底 ≤ vh 且 board 顶 ≥ 100）；右栏在棋盘右侧且可内部滚动（overflowY=auto）；6 键+清空在工具条里，右栏比棋盘短（无 9 组面板堆积）', d.scrollW === d.vw && d.boardRect && d.boardRect.b <= d.vh && d.boardRect.t >= 100 && d.right && d.right.oy === 'auto' && d.boardRect.r < 900 && d.hasPanel === false, JSON.stringify({ scrollW: d.scrollW, vw: d.vw, board: d.boardRect, right: d.right }))
 
   // ---------- C. 续二十: 工具 = 先选候选数，再点工具判定所选组合（不选不查找；不画 pattern 框） ----------
@@ -3502,6 +3542,41 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await p.fresh(); await sleep(320)
 })
 
+
+loop('solver 数独求解器（续二十八，12:26 用户）：独立入口（说明 / 手机更多）/ 不是逻辑工具文案 / 按题目给定求完整解（Nx57 已知格）/ 只读不改盘面 / 复制答案 / Esc 关闭；逻辑面板提示强调不是求解器', async (p, { check }) => {
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await p.fresh(); await sleep(360)
+  await p.eval(`(() => { window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied.push(String(t)); return Promise.resolve() } } }) } catch (e) {} return true })()`)
+  // 1) 说明里的独立入口 + 术语澄清 + 求解 Nx25
+  await p.click('[data-web-help-open]'); await sleep(520)
+  const helpNotes = await p.eval(`(() => ({ logic: (document.querySelector('[data-web-help-logic-note]') || {}).textContent || '', solver: (document.querySelector('[data-web-help-solver-note]') || {}).textContent || '', btn: !!document.querySelector('[data-web-help-modal] [data-web-solver-open]') }))()`)
+  check('说明弹层明确：逻辑工具不是数独求解器（只按选区识别技巧/没识别到报未命中）+ 独立数独求解器（按给定求完整解/只读不改盘/仅经典 9×9）+ 打开按钮', helpNotes.btn === true && /不是数独求解器/.test(helpNotes.logic) && /没识别到/.test(helpNotes.logic) && /不是逻辑工具/.test(helpNotes.solver) && /只读/.test(helpNotes.solver) && /仅支持经典 9×9/.test(helpNotes.solver), JSON.stringify({ logic: helpNotes.logic.slice(0, 60), solver: helpNotes.solver.slice(0, 60), btn: helpNotes.btn }))
+  await p.click('[data-web-help-modal] [data-web-solver-open]'); await sleep(560)
+  const sol1 = await p.eval(`(() => { const q = (s) => document.querySelector(s); const cells = [...document.querySelectorAll('[data-web-solver-cell]')].map((e) => [e.getAttribute('data-web-solver-cell'), Number(e.textContent)]); const rows = {}; for (const [k, v] of cells) { const r = +k[1], c = +k[3]; (rows[r] = rows[r] || []).push(v) } const okRows = Object.values(rows).every((a) => a.length === 9 && new Set(a).size === 9 && a.every((v) => v >= 1 && v <= 9)); const cols = {}; for (const [k, v] of cells) { const c = +k[3]; (cols[c] = cols[c] || []).push(v) } const okCols = Object.values(cols).every((a) => a.length === 9 && new Set(a).size === 9); return { open: !!q('[data-web-solver-modal]'), helpStill: !!q('[data-web-help-modal]'), n: cells.length, okRows, okCols, title: (q('[data-web-solver-title]') || {}).textContent || '', logicNote: (q('[data-web-solver-logic-note]') || {}).textContent || '', readOnlyNote: (q('.solver-readonly') || {}).textContent || '', values: document.querySelectorAll('figure [data-sb-value]').length, valuesText: '', first: cells.slice(0, 3) } })()`)
+  check('说明 → 点「打开数独求解器」→ 独立求解器弹层（说明关闭）：标题/文案强调不是逻辑工具；Nx25 完整解 81 格、每行每列 1–9；只读不改盘（盘面仍 24 给定）', sol1.open === true && sol1.helpStill === false && /不是逻辑工具/.test(sol1.title) && /不是数独求解器/.test(sol1.logicNote) && /只读/.test(sol1.readOnlyNote) && sol1.n === 81 && sol1.okRows === true && sol1.okCols === true && sol1.values === 24, JSON.stringify({ open: sol1.open, helpStill: sol1.helpStill, n: sol1.n, okRows: sol1.okRows, okCols: sol1.okCols, values: sol1.values, title: sol1.title }))
+  await p.click('[data-web-solver-copy]'); await sleep(420)
+  const copied = await p.eval(`({ copied: window.__copied || [], status: (document.querySelector('.status') || {}).textContent || '', modal: !!document.querySelector('[data-web-solver-modal]') })`)
+  check('求解器弹层点「复制完整解（81 位）」→ 剪贴板拿到 81 位完整解 + 状态提示；弹层保持打开', copied.copied.length === 1 && /[1-9]{81}/.test(copied.copied[0]) && /已复制完整解/.test(copied.status) && copied.modal === true, JSON.stringify({ n: copied.copied[0] ? copied.copied[0].length : 0, status: copied.status, modal: copied.modal }))
+  await p.escape(); await sleep(360)
+  const afterEsc = await p.eval(`({ modal: !!document.querySelector('[data-web-solver-modal]'), trust: !!document.querySelector('[data-web-solver-modal]') && false, values: document.querySelectorAll('figure [data-sb-value]').length, inert: document.querySelector('.app-header').hasAttribute('inert') })`)
+  check('Esc 关闭求解器弹层：弹层消失、header 解除 inert、盘面仍 24 给定（求解器没动过盘）', afterEsc.modal === false && afterEsc.inert === false && afterEsc.values === 24, JSON.stringify(afterEsc))
+  // 2) 手机「更多 → 数独求解器」入口 + Nx57 已知解 r1c3=7/r3c6=2/r8c1=6（与逻辑工具推得的删 r3c6:5 一致）
+  await p.choosePuzzle('Nx57'); await p.tab('digit'); await sleep(360)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await p.fresh(); await sleep(380)
+  if ((await p.eval(`document.querySelector('[data-web-puzzle-picker]')?.textContent || ''`)).indexOf('Nx57') < 0) { await p.choosePuzzle('Nx57'); await sleep(420) }
+  await p.click('[data-web-more-open]'); await sleep(420)
+  const moreHas = await p.eval(`(() => { const it = [...document.querySelectorAll('[data-web-more-item]')].find((e) => e.getAttribute('data-web-more-item') === 'solver'); return !!it && /数独求解器/.test(it.textContent) })()`)
+  check('手机「更多」里有「数独求解器」独立入口（与逻辑工具分开）', moreHas === true)
+  await p.click('[data-web-more-item="solver"]'); await sleep(700)
+  const sol2 = await p.eval(`(() => { const q = (s) => document.querySelector(s); const get = (c) => { const e = q('[data-web-solver-cell="' + c + '"]'); return e ? Number(e.textContent) : 0 }; const cells = [...document.querySelectorAll('[data-web-solver-cell]')].map((e) => Number(e.textContent)); const ok = cells.length === 81 && cells.every((v) => v >= 1 && v <= 9); return { more: !!q('[data-web-more-menu]'), modal: !!q('[data-web-solver-modal]'), title: (q('[data-web-solver-title]') || {}).textContent || '', r1c3: get('r1c3'), r3c6: get('r3c6'), r8c1: get('r8c1'), n: cells.length, ok, values: document.querySelectorAll('figure [data-sb-value]').length } })()`)
+  check('手机更多 → 数独求解器：更多面板关闭、求解器打开；Nx57 完整解 r1c3=7、r3c6=2、r8c1=6（逻辑工具此前删 r3c6:5 与之一致）；81 格全 1–9；盘面仍 24 给定（只读不改盘）', sol2.more === false && sol2.modal === true && sol2.r1c3 === 7 && sol2.r3c6 === 2 && sol2.r8c1 === 6 && sol2.n === 81 && sol2.ok === true && sol2.values === 24, JSON.stringify(sol2))
+  await p.eval(`(() => { const b = document.querySelector('[data-web-solver-close]'); if (b) b.click(); return true })()`); await sleep(320)
+  await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200)
+  // 3) 逻辑面板提示强调不是求解器（工具页签）
+  await p.fresh(); await p.tab('tools'); await sleep(420)
+  const logicNote = await p.eval(`(() => { const n = document.querySelector('figure [data-sb-toolbar-note]'); return n ? n.textContent : '' })()`)
+  check('「逻辑」面板提示写明：只识别选区里成立的技巧/没识别到报未命中可手动删候选/逻辑工具不是数独求解器（求解器在说明·手机更多）', /不是数独求解器/.test(logicNote) && /没识别到/.test(logicNote) && /手动删候选/.test(logicNote) && /求解器/.test(logicNote), JSON.stringify(logicNote.slice(0, 120)))
+})
 
 loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮（≥1040 显示）/说明弹层/页脚（<1040）三处都能复制；提示文案、2.2s 自动复原、盘面不动、复制失败回退；/v2/ 同款；1024/768/390 响应式不溢出', async (p, { check }) => {
   const viewport = async (w, h) => { await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }); await sleep(260) }
