@@ -65,10 +65,17 @@ if (family === 'fish') {
 ## 5. 验证（本轮实际跑过）
 
 - `web/test/logic-tools.test.mjs`：新增 fixture `r26-nx57-finned.json` + 单测：用户 8 格 → hit 带鳍三剑鱼 删 `r5c3:9,r9c2:9`；全选 8 鱼格同样；只选 2 格 → miss 无删数；漏 2 格以上 → 不 hit 无删数。`web npm test` 全绿。
-- 全量 tool-loop 本地：见 `artifacts/tool-loop/r26-full.log` / `r26-full.json`（__FULL__）。
+- 全量 tool-loop 本地：**34/34 loops，629 checks，0 failed**（`artifacts/tool-loop/r26-full.log`、`r26-full.json`；构建 `c7bf6250f3fe` / 代码 `c7bf625`；CI deploy job 重跑同样 34/629 通过）。
 - `v1tools` / `testdev`（鱼选区、Nx36 三剑鱼、带鳍鱼等回归）见全量；CI deploy 再跑全量。
 - Live 复测：见 §6。
 
-## 6. 线上验证（部署后补）
+## 6. 线上验证（2026-12-29 11:12–11:16 CST）
 
-- 待部署后补：PR #54 合并、deploy run、线上 version、live 读数（Before=线上 R25 inert → live R26 hit 删 r9c2:9、r5c3:9）与 compare。
+- PR #54 合并：merge commit **`ffa15627598ff0eae97e069392afc3eef7a9a508`**（11:03:51 CST）；deploy run [`52437976619`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52437976619) **success**（8m33s；workflow `check:tools` 34/629 通过）。
+- 线上 `version.json`：`f419c74db849` → **`ffa15627598f`**（11:12:42 CST 起）。
+- Live 复测（`probe-r26-finned.mjs` 对 `https://penglingwei.github.io/sudoku-board-dsh/`，注入 Nx57 盘面 `3166aabc`、同选区 8 格 `r4c6 r6c9 r7c3 r7c6 r7c7 r8c3 r8c6 r8c7`、点「鱼」；`live-after/` + `live-compare.log`；**5/5 PASS**）：
+  - live：`hit`「命中：带鳍三剑鱼，删 r9c2:9、r5c3:9；已记入时间轴，可撤销」；r9c2 候选 `3 5`、r5c3 候选 `3 5`（r4c2 保持 `7 9`）；时间轴 `["开始","逻辑工具：鱼（带鳍三剑鱼） → 删 r9c2:9、r5c3:9"]`。
+  - 与本地 After（`c7bf6250f3fe`）反馈/状态/候选/时间轴逐项一致。
+  - Before（线上续二十五 `f419c74db849`，10:55 CST 抓）：`inert`「成立但无可排除：带鳍三剑鱼（盘面不变）」、r9c2/r5c3 仍 `3 5 9`、时间轴仅「开始」。
+- 线上 `changelog.html` 复核：`r26=1 c26=1 续二十六=5 r25live_f419=4 r25_live6=1`。
+- 文档：live 读数补记于 main docs commit `__DOCS_LIVE__`（本 README / 根 README / plugin README / SKILL 11av）。
