@@ -432,12 +432,23 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     return true
   }
   // 数链（X链/摩天楼/双线风筝/起重机/XY链）：至少 2 个链上格在所选格内；
-  // 链格里的候选须是链数字/待删候选（错数字仍 miss）；链格外候选容忍；若选了候选至少 1 个相关。
+  // 若选了候选：至少 1 个是链节点/该技巧待删（否则选得不对 → miss，如 R20 错数字 r3c1:4+r6c3:9）；
+  // 链格上的其它错数字按「无关多选」容忍、不驱动链——否则选 4 个 5 的摩天楼顺手点到 r9c2:3 时，
+  // 摩天楼会被错数字判掉，反而从别处 X链 实例漏出 r9c3:5（12:05「不要把无关链搞进来」）。
   if (overlap < 2) return false
-  for (const k of selectedKeys) {
-    if (pat.includes(String(k).split(':')[0]) && !keyRelevant(k)) return false
+  if (selectedKeys.length) {
+    const nonRel = selectedKeys.filter((k) => !keyRelevant(k))
+    // 链格外候选（别的实例的节点/无关候选）容忍；链格内的非节点候选：
+    //  - 若该格同时选了节点（摩天楼 4 个 5 + r9c2:3）→ 当无关多选容忍；
+    //  - 只选错数字/错数字落在没选节点的链格上（R20：r3c1:4 + r6c3:9）→ 不认（诚实 miss）。
+    const badOnPat = nonRel.filter((k) => pat.includes(String(k).split(':')[0]))
+    if (badOnPat.length) {
+      const nodeSelected = selectedKeys.filter((k) => nodeKeys.has(String(k)))
+      if (!nodeSelected.length) return false
+      const nodeCells = new Set(nodeSelected.map((k) => String(k).split(':')[0]))
+      if (!badOnPat.every((k) => nodeCells.has(String(k).split(':')[0]))) return false
+    }
   }
-  if (selectedKeys.length && !selectedKeys.some((k) => keyRelevant(k))) return false
   return true
 }
 

@@ -727,4 +727,84 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.deepEqual(r.eliminations, [])
 }
 
+// ===== 续二十八（2026-12-29 12:26 用户）：「相关程度」单元测试——没识别到就是没识别到； ====="
+// 诚实口径：逻辑工具只按选区识别成立的技巧；选不够/选错/无关候选就 miss（不借别处/无关链/别的技巧硬凑，
+// 可手动删候选）；把该技巧自己的待删候选/格选进来是冗余允许的；无关链不混入。分级：
+//   L0 无关/单候选 → 全家族 miss
+//   L1 完整模式 → hit（ad310558 4 个 5 = 摩天楼）
+//   L2 模式 + 待删候选 → hit 且只删该技巧删数（+r1c3:5 仍只删 r1c3:5；AIC + r3c6:5 只删 r3c6:5）
+//   L3 模式 + 无关候选 → 不改变结论、不把无关链带进来（+r9c2:3 仍摩天楼；AIC+无关 r9c2:3 只删 r3c6:5）
+//   L4 翼对摩天楼选区 → miss（不拿无关 W 翼顶替；越界不认）
+//   L5 X链整条链 + 待删候选 → 只报 X链、只删 3（不带强链环 r8c1:5）
+{
+  const adFull = JSON.parse(fs.readFileSync(new URL('./fixtures/r28-nx57-ad310558-state.json', import.meta.url), 'utf8'))
+  const ad = { variant: 'classic', values: adFull.values, candidates: adFull.candidates }
+  const bug2 = JSON.parse(fs.readFileSync(new URL('./fixtures/r27-nx57-bug2.json', import.meta.url), 'utf8'))
+  const BUG2_NETS = ['r2c1:5', 'r2c1:8', 'r2c4:1', 'r2c4:9', 'r2c7:1', 'r2c7:5', 'r2c8:8', 'r2c8:9', 'r3c1:3', 'r3c1:8', 'r3c2:3', 'r3c2:5', 'r3c4:1', 'r3c5:2', 'r3c6:2', 'r3c8:8', 'r3c8:9', 'r3c9:1', 'r5c3:3', 'r5c3:5', 'r5c5:2', 'r5c5:5', 'r5c6:2', 'r5c6:3', 'r5c6:5', 'r5c7:1', 'r5c7:9', 'r6c1:3', 'r6c1:5', 'r6c4:4', 'r6c4:7', 'r6c5:5', 'r6c5:8', 'r6c6:3', 'r6c6:5', 'r6c6:8', 'r6c7:4', 'r6c7:7', 'r7c1:6', 'r7c1:7', 'r7c2:3', 'r7c2:5', 'r7c3:4', 'r7c3:7', 'r7c3:9', 'r7c5:4', 'r7c5:6', 'r7c6:1', 'r7c6:7', 'r7c6:8', 'r7c6:9', 'r7c7:1', 'r7c7:9', 'r7c9:1', 'r7c9:8', 'r8c1:5', 'r8c1:6', 'r8c3:4', 'r8c3:5', 'r8c3:9', 'r8c5:4', 'r8c5:6', 'r8c6:1', 'r8c6:9', 'r8c7:1', 'r8c7:5', 'r8c7:9', 'r9c2:3', 'r9c2:5', 'r9c3:3', 'r9c3:5', 'r9c3:7', 'r9c3:9', 'r9c5:8', 'r9c5:9', 'r9c6:7', 'r9c6:8', 'r9c6:9', 'r9c9:5', 'r9c9:8']
+  const base = (extra) => Object.assign({ strictSelection: true, includeInert: true, autoCandidates: 'none' }, extra)
+  const keys = (r) => r.eliminations.map((e) => e.cell + ':' + e.digit).sort()
+  // L0 无关候选 / 单候选 → 所有家族 miss（不硬凑；可手动删候选）
+  for (const fam of ['subsets', 'chains', 'wings', 'fish', 'remainders', 'unique']) {
+    const r = runLogicTool(ad, fam, base({ selectedCandidates: ['r9c2:3', 'r4c2:7'] }))
+    assert.equal(r.status, 'miss', 'L0 无关候选 ' + fam + ' 应 miss（诚实未命中）: ' + JSON.stringify({ s: r.status, n: r.matchedNames }))
+    assert.deepEqual(r.eliminations, [], 'L0 无关候选 ' + fam + ' 不能删任何数')
+    assert.equal(r.matched, false, 'L0 无关候选 ' + fam + ' matched=false')
+  }
+  // L0b 单个「与任何模式无关」的候选（r9c5:8）→ 所有家族 miss（不硬凑）
+  for (const fam of ['chains', 'wings', 'subsets', 'fish', 'remainders', 'unique']) {
+    const r = runLogicTool(ad, fam, base({ selectedCandidates: ['r9c5:8'] }))
+    assert.equal(r.status, 'miss', 'L0b 无关单候选 ' + fam + ' 应 miss')
+    assert.deepEqual(r.eliminations, [])
+  }
+  // L1c 相关但无可排除：r4c2:7 在盘面一个（偶）环上 → 数链如实报 inert「成立但无可排除」、0 删数；其它家族 miss
+  {
+    const r = runLogicTool(ad, 'chains', base({ selectedCandidates: ['r4c2:7'] }))
+    assert.equal(r.status, 'inert', 'L1c 相关单节点（在环上）→ 数链如实 inert')
+    assert.deepEqual(r.eliminations, [])
+    for (const fam of ['wings', 'subsets', 'fish']) {
+      const w = runLogicTool(ad, fam, base({ selectedCandidates: ['r4c2:7'] }))
+      assert.equal(w.status, 'miss', 'L1c 单候选 ' + fam + ' 应 miss'); assert.deepEqual(w.eliminations, [])
+    }
+  }
+  // L1b 相关单节点：r3c2:5 本身在盘面强链环上 → 数链命中该环并删环的 2 个待删（相关 ≠ 无关）；
+  // 但同一个单候选对 翼/数对 不成立 → miss。
+  let r1 = runLogicTool(ad, 'chains', base({ selectedCandidates: ['r3c2:5'] }))
+  assert.equal(r1.status, 'hit', 'L1b 相关单节点（在强链环上）→ 数链可命中该环')
+  assert.ok(r1.matchedNames.includes('强链环')); assert.deepEqual(keys(r1), ['r1c3:5', 'r8c1:5'])
+  for (const fam of ['wings', 'subsets']) {
+    const r = runLogicTool(ad, fam, base({ selectedCandidates: ['r3c2:5'] }))
+    assert.equal(r.status, 'miss', 'L1b 单候选 ' + fam + ' 应 miss')
+    assert.deepEqual(r.eliminations, [])
+  }
+  // L1 完整摩天楼模式（4 个 5）→ 只 hit 摩天楼、只删 r1c3:5
+  let r = runLogicTool(ad, 'chains', base({ selectedCandidates: ['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5'] }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['摩天楼']); assert.deepEqual(keys(r), ['r1c3:5'])
+  // L2 模式 + 待删候选 r1c3:5 → 仍只报摩天楼、只删 r1c3:5（待删候选不另生 X链/环）
+  r = runLogicTool(ad, 'chains', base({ selectedCandidates: ['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5', 'r1c3:5'] }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['摩天楼']); assert.deepEqual(keys(r), ['r1c3:5'])
+  // L3 模式 + 无关候选 r9c2:3 → 仍只报摩天楼（无关候选不驱动别的链）
+  r = runLogicTool(ad, 'chains', base({ selectedCandidates: ['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5', 'r9c2:3'] }))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['摩天楼']); assert.deepEqual(keys(r), ['r1c3:5'])
+  // L4 翼 对摩天楼选区 → miss（无关 W 翼不顶替）
+  for (const sel of [['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5'], ['r3c2:5', 'r9c2:5', 'r9c9:5', 'r1c9:5', 'r1c3:5']]) {
+    const w = runLogicTool(ad, 'wings', base({ selectedCandidates: sel }))
+    assert.equal(w.status, 'miss', 'L4 摩天楼选区 → 翼应 miss: ' + sel.join('+'))
+    assert.deepEqual(w.eliminations, [])
+  }
+  // L2/L3/L5 链：AIC + 待删 r3c6:5 → 只删 r3c6:5；AIC + 无关 r9c2:3 → 只删 r3c6:5（不带强链环）
+  const ann = { annotationCandidates: BUG2_NETS, annotationCells: [...new Set(BUG2_NETS.map((k) => k.split(':')[0]))] }
+  for (const cands of [['r3c2:5', 'r3c6:2', 'r3c6:5'], ['r3c2:5', 'r3c6:2', 'r9c2:3']]) {
+    r = runLogicTool(bug2, 'chains', base(Object.assign({ selectedCandidates: cands }, ann)))
+    assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(keys(r), ['r3c6:5'], 'AIC 待删/无关候选 → 只删 r3c6:5: ' + cands.join('+'))
+  }
+  // 无注释 r3c2:5+r3c6:5 → miss（不凑无关链）；有注释才走两格注释兜底 → 异数链 r3c6:5
+  r = runLogicTool(bug2, 'chains', base({ selectedCandidates: ['r3c2:5', 'r3c6:5'] }))
+  assert.equal(r.status, 'miss'); assert.deepEqual(r.eliminations, [])
+  r = runLogicTool(bug2, 'chains', base(Object.assign({ selectedCandidates: ['r3c2:5', 'r3c6:5'] }, ann)))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['异数链']); assert.deepEqual(keys(r), ['r3c6:5'])
+  // L5 X链整条链 8 节点 + 待删 3 候选 → 只报 X链、只删 3（不带强链环 r8c1:5）
+  r = runLogicTool(bug2, 'chains', base(Object.assign({ selectedCandidates: ['r2c1:5', 'r2c7:5', 'r3c2:5', 'r8c7:5', 'r9c2:5', 'r9c9:5', 'r5c3:5', 'r6c1:5', 'r1c3:5', 'r3c1:5', 'r9c3:5'] }, ann)))
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(keys(r), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
+}
+
 console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
