@@ -685,4 +685,32 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.ok(sortedKeys(r.eliminations).includes('r2c5:5'))
 }
 
-console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
+// ===== 续二十六 (2026-12-29 10:46 用户 Nx57): 带鳍鱼漏选 1 格（漏点鳍格/鱼身）也认 =====
+{
+  // 用户盘 Nx57（状态 3166aabc）：8 格带鳍三剑鱼 r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7 有两条有效实例：
+  //   fin r4c2（宫4）→ 删 r5c3:9；fins r7c3,r8c3（宫7）→ 删 r9c2:9。
+  // 用户选 8 格 = 7 个鱼格（漏了 r4c2）+ r6c9；旧版要求 8 格全选 → 有效鱼被滤掉，只剩双色网注释凑出的
+  // 「成鱼但无可排除」inert（带鳍三剑鱼）；现在带鳍鱼漏 ≤1 格也认 → 命中并删 r5c3:9、r9c2:9。
+  const bug = JSON.parse(fs.readFileSync(new URL('./fixtures/r26-nx57-finned.json', import.meta.url), 'utf8'))
+  const sel = bug.selection
+  assert.equal(sel.length, 8)
+  let r = runLogicTool(bug, 'fish', { selection: sel, strictSelection: true, includeInert: true })
+  assert.equal(r.status, 'hit', 'Nx57 finned swordfish should hit with 7/8 pattern cells')
+  assert.deepEqual(r.matchedNames, ['带鳍三剑鱼'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r5c3:9', 'r9c2:9'])
+  // 全选 8 个鱼格（含鳍 r4c2）同样命中两条删数
+  r = runLogicTool(bug, 'fish', { selection: ['r4c2', 'r4c6', 'r7c3', 'r7c6', 'r7c7', 'r8c3', 'r8c6', 'r8c7'], strictSelection: true, includeInert: true })
+  assert.equal(r.status, 'hit')
+  assert.deepEqual(r.matchedNames, ['带鳍三剑鱼'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r5c3:9', 'r9c2:9'])
+  // 只选 2 格仍不命中（不会凭空添删数）
+  r = runLogicTool(bug, 'fish', { selection: ['r4c6', 'r6c9'], strictSelection: true, includeInert: true })
+  assert.equal(r.status, 'miss')
+  assert.deepEqual(r.eliminations, [])
+  // 漏 2 格以上不当作这条鱼命中（最多允许漏 1 格；可能命中别的 inert，但绝不误删 r5c3/r9c2）
+  r = runLogicTool(bug, 'fish', { selection: ['r4c6', 'r6c9', 'r7c3', 'r7c6', 'r8c3'], strictSelection: true, includeInert: true })
+  assert.notEqual(r.status, 'hit')
+  assert.deepEqual(r.eliminations, [])
+}
+
+console.log('web logic-tools: 10 groups / 23 aggregated tools / 37 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')
