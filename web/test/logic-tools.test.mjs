@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
 import { TECHNIQUES } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
+import { findAllTechniques } from '../../dsh/plugins/sudoku-board/lib/techniques.mjs'
 import {
   LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, allLogicTools, getLogicTool, getLogicFamily, isLogicFamily, logicToolTechniqueIds, logicToolHeadline, TECH_SHORT, runLogicTool,
 } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
@@ -874,13 +875,33 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   // 分组单数链（Grouped X-Chain）+ 同数字端点 AIC（用户 15:16/15:27 盘面 a635c6d5）
   const ch = JSON.parse(fs.readFileSync(new URL('./fixtures/r32-chain-state.json', import.meta.url), 'utf8'))
   const stC = { variant: 'classic', values: ch.values, candidates: ch.candidates, links: ch.links, candColors: ch.candColors, twoNets: ch.twoNets }
-  // 用户画的 3 条链：r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9 → 删 r9c2:9（只报 3 链，不自动扩展到 5 链另删 r5c3:9——避免太自作聪明）
+  // 续三十三（2026-12-29 16:53 用户「用户画的 grouped 链不需要限制 3 链」）：分组链不再限 3 链——
+  // 用户选的起点/终点之间，3/5/7/9 链都搜（强-弱交替、首尾强链；两端都须落在所选格上，分组端点选其格即可）。
+  // 选 r4c2:9 + r9c5:9：3 链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5 → 删 r9c2:9；
+  // 同一对端点间的 5 链 r4c2 = r4c6 - r5c4 = {r2c4,r3c4} - r3c5 = r9c5 也命中（旧版只做 3 链会漏掉它）。
+  // 不把「终点在别处、只经过 r9c5」的更长链算进来（保留「两端都落在所选格」与 R27/R28 不凑无关长链的边界）：
+  // r5c3:9 由选 r4c2:9 + {r7c3,r8c3,r9c3}:9（5 链终点=分组）或 r4c2:9 + r5c4:9 得到。
   r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c5:9'], selection: [] })
   assert.equal(r.status, 'hit', 'grouped X-Chain endpoints → hit')
   assert.deepEqual(r.matchedIds, ['x-chain'])
-  assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'], 'grouped chain eliminates only r9c2:9 (no 5-link extras)')
+  assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'], 'endpoint pair r4c2/r9c5: only r9c2:9')
   assert.ok(r.explanation.includes('分组单数链（Grouped X-Chain）'))
-  assert.ok(r.explanation.includes('r4c2 = r4c6 - {r7c6,r8c6} = r9c5'), 'user chain is reported verbatim: ' + r.explanation.slice(0, 160))
+  assert.ok(r.explanation.includes('r4c2 = r4c6 - {r7c6,r8c6} = r9c5'), '3-link user chain is reported verbatim')
+  assert.ok(r.explanation.includes('r4c2 = r4c6 - r5c4 = {r2c4,r3c4} - r3c5 = r9c5'), '5-link grouped chain between the same endpoints is recognised (no 3-link cap): ' + r.explanation.slice(0, 400))
+  // 用户画 5 链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5 - r9c2 = {r7c3,r8c3,r9c3}：选起点 r4c2:9 + 分组终点 {r7c3,r8c3,r9c3}:9 → 删 r5c3:9
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r7c3:9', 'r8c3:9', 'r9c3:9'], selection: [] })
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedIds, ['x-chain']); assert.deepEqual(sortedKeys(r.eliminations), ['r5c3:9'])
+  assert.ok(r.explanation.includes('r4c2 = r4c6 - {r7c6,r8c6} = r9c5 - r9c2 = {r7c3,r8c3,r9c3}'), '5-link grouped chain ending at a group: ' + r.explanation.slice(0, 400))
+  // 选 r4c2:9 + r5c4:9：5 链 {r4c2,r5c2} = r9c2 - r9c5 = r3c5 - {r2c4,r3c4} = r5c4 → 删 r5c3:9
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r5c4:9'], selection: [] })
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedIds, ['x-chain']); assert.deepEqual(sortedKeys(r.eliminations), ['r5c3:9'])
+  assert.ok(r.explanation.includes('{r4c2,r5c2} = r9c2 - r9c5 = r3c5 - {r2c4,r3c4} = r5c4'), '5-link grouped chain with grouped start: ' + r.explanation.slice(0, 300))
+  // 边界（不硬凑）：只选 r4c2:9 + r9c2:9（r9c2 只是长链中间格，不是两端）→ 分组链不命中（两端都须落在所选格）
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c2:9'], selection: [] })
+  assert.equal(r.status, 'miss'); assert.deepEqual(r.eliminations, [])
+  // 只选 1 个候选（r4c2:9）：不够分组链（链上须含 ≥2 所选格）→ miss（不硬凑）
+  r = runLogicTool(stC, 'single-chain', { strictSelection: true, selectedCandidates: ['r4c2:9'], selection: [] })
+  assert.equal(r.status, 'miss'); assert.deepEqual(r.eliminations, [])
   // 选格 r4c2 + r9c5 也命中（起点+终点两格就行）
   r = runLogicTool(stC, 'single-chain', { strictSelection: true, selection: ['r4c2', 'r9c5'] })
   assert.equal(r.status, 'hit'); assert.ok(sortedKeys(r.eliminations).includes('r9c2:9'))
@@ -906,6 +927,68 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   // 纯双值格同数字端点（Nx25 r6c6:5↔r8c6:5）仍只报 XY链 —— 不把同一条 XY 链重复报成异数链
   r = runLogicTool(fullState('Nx25'), 'chains', { strictSelection: true, selectedCandidates: ['r6c6:5', 'r8c6:5'], selection: [] })
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.equal(r.eliminations.length, 4)
+}
+
+
+/* ---- 续三十三（2026-12-29 17:17/17:26 用户 Nx58 反馈）：2 格双数字强链环、异数环（AIC 环）、整条 X链被 XY链顶替的评分修复 ---- */
+{
+  // ① 2 格双数字强链环（ba23e814：列 8 的 5/7 都只在 r1c8、r4c8）：用户画的 3 条链（弱 r4c8:7-5、强 5 r4c8-r1c8、弱 r1c8:5-7）+ 选区（r2c6,r9c4 残留）
+  //    → 数链 命中 强链环（2 格双数字环，等价隐性数对）删 r1c8:2、r4c8:8；数对 也命中 隐性数对 同删数。
+  const ring = JSON.parse(fs.readFileSync(new URL('./fixtures/r33-ring-state.json', import.meta.url), 'utf8'))
+  const stR = { variant: 'classic', values: ring.values, candidates: ring.candidates, links: ring.links, candColors: ring.candColors, twoNets: ring.twoNets }
+  const annR = { annotationCandidates: ['r4c8:7', 'r4c8:5', 'r1c8:5', 'r1c8:7'], annotationCells: ['r1c8', 'r4c8'] }
+  let rr = runLogicTool(stR, 'chains', { strictSelection: true, selection: ['r2c6', 'r9c4'], selectedCandidates: [], ...annR })
+  assert.equal(rr.status, 'hit', 'user links + stale selection → hit')
+  assert.ok(rr.matchedIds.includes('strong-ring'), '2-cell strong ring matches: ' + rr.matchedIds.join(','))
+  assert.deepEqual(sortedKeys(rr.eliminations), ['r1c8:2', 'r4c8:8'], '2-cell 57 ring eliminates r1c8:2, r4c8:8')
+  assert.ok(/2 格双数字强链环/.test(rr.explanation) && /含你画的有效强链/.test(rr.explanation), rr.explanation.slice(0, 200))
+  // 同样选候选 4 个（不靠注释）也命中；两格都选也命中；只选同格弱链对（r4c8:7+r4c8:5）且无链时 miss/不出现强链环
+  rr = runLogicTool(stR, 'chains', { strictSelection: true, selectedCandidates: ['r1c8:5', 'r1c8:7', 'r4c8:5', 'r4c8:7'] })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('strong-ring')); assert.deepEqual(sortedKeys(rr.eliminations), ['r1c8:2', 'r4c8:8'])
+  rr = runLogicTool(stR, 'chains', { strictSelection: true, selection: ['r1c8', 'r4c8'] })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('strong-ring')); assert.deepEqual(sortedKeys(rr.eliminations), ['r1c8:2', 'r4c8:8'])
+  // 无链时只选同格弱链对 r4c8:7+r4c8:5：两格 5/7 都共轭 → 4 节点强-弱交替环（r4c8:7-r4c8:5=r1c8:5-r1c8:7=r4c8:7）
+  // → 异数环（AIC 环）也给出同样删数 r1c8:2、r4c8:8（不靠用户链；强链环仍不报 2 格环，整盘不主动报）。
+  const stNoLinks = { ...stR, links: [] }
+  rr = runLogicTool(stNoLinks, 'chains', { strictSelection: true, selectedCandidates: ['r4c8:7', 'r4c8:5'] })
+  assert.equal(rr.status, 'hit', 'same-cell weak pair without links → AIC ring: ' + rr.status)
+  assert.ok(rr.matchedIds.includes('aic-ring') && !rr.matchedIds.includes('strong-ring'), 'AIC ring (not strong-ring) without links: ' + rr.matchedIds.join(','))
+  assert.deepEqual(sortedKeys(rr.eliminations), ['r1c8:2', 'r4c8:8'], 'same elims as hidden pair')
+  // 整盘不主动报 2 格环（无链时 find 不出现 strong-ring；有用户链时才出现）
+  const wholeNo = findAllTechniques({ variant: 'classic', values: ring.values, candidates: ring.candidates, links: [] }, { autoCandidates: 'none', cleanCandidates: false })
+  assert.equal(wholeNo.techniques.some((t) => t.id === 'strong-ring'), false, 'whole-board without links: no 2-cell ring noise')
+  // 数对（隐性数对）同删数
+  rr = runLogicTool(stR, 'subsets', { strictSelection: true, selection: ['r2c6', 'r9c4'], selectedCandidates: [], ...annR })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('hidden-pair')); assert.deepEqual(sortedKeys(rr.eliminations), ['r1c8:2', 'r4c8:8'])
+
+  // ② 异数环（AIC 环）：c5d1c3a9 选 r6c3:5 + r6c3:1 → 强-弱交替闭环
+  //    r6c3:5 = r3c3:5 - r3c3:9 = r3c9:9 - r3c9:5 = r1c8:5 - r1c8:7 = r4c8:7 - r4c1:7 = r5c1:7 - r5c1:1 = r6c3:1 - r6c3:5
+  //    异色 → 删 r6c3:2、r6c3:9（+ r4c6:7、r5c1:8）
+  const ring2 = JSON.parse(fs.readFileSync(new URL('./fixtures/r33-ring2-state.json', import.meta.url), 'utf8'))
+  const stR2 = { variant: 'classic', values: ring2.values, candidates: ring2.candidates, links: [], candColors: ring2.candColors, twoNets: ring2.twoNets }
+  rr = runLogicTool(stR2, 'chains', { strictSelection: true, selectedCandidates: ['r6c3:5', 'r6c3:1'] })
+  assert.equal(rr.status, 'hit', 'AIC ring r6c3:5+r6c3:1 → hit')
+  assert.ok(rr.matchedIds.includes('aic-ring'), 'aic-ring detected: ' + rr.matchedIds.join(','))
+  assert.ok(rr.matchedNames.includes('异数环'), rr.matchedNames.join(','))
+  assert.deepEqual(sortedKeys(rr.eliminations), ['r4c6:7', 'r5c1:8', 'r6c3:2', 'r6c3:9'], 'AIC ring eliminations')
+  assert.ok(/异数环（AIC 环/.test(rr.explanation) && /r6c3 5 .* r3c3 5/.test(rr.explanation) && /r6c3 1/.test(rr.explanation), rr.explanation.slice(0, 260))
+  // 把待删候选 r6c3:2 也选进来（冗余）→ 仍命中，同删数
+  rr = runLogicTool(stR2, 'chains', { strictSelection: true, selectedCandidates: ['r6c3:5', 'r6c3:1', 'r6c3:2'] })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('aic-ring')); assert.deepEqual(sortedKeys(rr.eliminations), ['r4c6:7', 'r5c1:8', 'r6c3:2', 'r6c3:9'])
+  // 选两个待删候选 r6c3:2+r6c3:9（不在环上）→ 不报异数环、不硬删
+  rr = runLogicTool(stR2, 'chains', { strictSelection: true, selectedCandidates: ['r6c3:2', 'r6c3:9'] })
+  assert.equal(rr.status, 'inert'); assert.equal(rr.matchedIds.includes('aic-ring'), false); assert.deepEqual(rr.eliminations, [])
+
+  // ③ Nx55 第 16 步：选整条 X链 6 格（r1c8,r2c5,r2c9,r4c8,r5c2,r5c5）→ 必须报 X链并删 r4c1:4；
+  //    修复前 XY链 因 r4c8（X链模式格）是它的待删格而 elimExp=1 压过 X链 covExp=6 → 整条 X链被丢弃。
+  const nx55 = JSON.parse(fs.readFileSync(new URL('./fixtures/r33-nx55-xchain-step.json', import.meta.url), 'utf8'))
+  rr = runLogicTool(nx55.state, 'chains', { strictSelection: true, selection: nx55.cells })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('x-chain'), 'X链 kept (not replaced by XY链): ' + rr.matchedIds.join(',') + ' / ' + rr.matchedNames.join(','))
+  assert.ok(sortedKeys(rr.eliminations).includes('r4c1:4'), 'X链 elimination r4c1:4 not lost: ' + sortedKeys(rr.eliminations).join(','))
+  assert.ok(rr.explanation.includes('数字 4 的候选链 r5c2 → r5c5 → r2c5 → r2c9 → r1c8 → r4c8'), rr.explanation.slice(0, 180))
+  // 同一步只选 X链 节点里 2 格（旧行为也可命中 X链？至少不报错）；r4c1:4 保留
+  rr = runLogicTool(nx55.state, 'chains', { strictSelection: true, selection: ['r5c2', 'r5c5'] })
+  assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('x-chain')); assert.ok(sortedKeys(rr.eliminations).includes('r4c1:4'))
 }
 
 console.log('web logic-tools: 10 groups / 24 aggregated tools / 38 techniques covered / 6 family keys (数对·数链·翼·鱼·剩余·唯一解) / endpoint-only chains + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')

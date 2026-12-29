@@ -1,7 +1,7 @@
 // 自动生成：node web/scripts/gen-se-ratings.mjs（续三十一 SE 风格参考分；勿手改）。
 // SE 风格参考分 = 由简到难逻辑求解中「最难技巧权重 + 0.1×(最难技巧多用次数−1)」，夹在 1.0–11.9，保留 1 位小数。
 // 权重表见 web/src/se-rating.js SE_WEIGHTS；这是自算的参考分（SE 风格），不是 Sudoku Explainer 官方逐字实现。
-// 只覆盖内置 40 题（Nx25–Nx65）；自选题/导入题在界面上不显示 SE 参考分。
+// 只覆盖内置 50 题（Nx25–Nx75；Nx35 不在网页内置里）；自选题/导入题在界面上不显示 SE 参考分。
 export const SE_RATINGS = {
   "Nx25": {
     "score": 6.5,
@@ -242,6 +242,66 @@ export const SE_RATINGS = {
     "maxTechnique": "xy-chain",
     "steps": 45,
     "forced": false
+  },
+  "Nx66": {
+    "score": 5.4,
+    "maxTechnique": "finned-swordfish",
+    "steps": 52,
+    "forced": false
+  },
+  "Nx67": {
+    "score": 5.4,
+    "maxTechnique": "finned-swordfish",
+    "steps": 36,
+    "forced": false
+  },
+  "Nx68": {
+    "score": 5.6,
+    "maxTechnique": "bug-plus-one",
+    "steps": 40,
+    "forced": false
+  },
+  "Nx69": {
+    "score": 6,
+    "maxTechnique": "x-chain",
+    "steps": 46,
+    "forced": false
+  },
+  "Nx70": {
+    "score": 6.6,
+    "maxTechnique": "xy-chain",
+    "steps": 56,
+    "forced": false
+  },
+  "Nx71": {
+    "score": 6.7,
+    "maxTechnique": "xy-chain",
+    "steps": 45,
+    "forced": false
+  },
+  "Nx72": {
+    "score": 6.8,
+    "maxTechnique": "strong-ring",
+    "steps": 47,
+    "forced": false
+  },
+  "Nx73": {
+    "score": 8.5,
+    "maxTechnique": "forcing",
+    "steps": 52,
+    "forced": true
+  },
+  "Nx74": {
+    "score": 8.5,
+    "maxTechnique": "forcing",
+    "steps": 48,
+    "forced": true
+  },
+  "Nx75": {
+    "score": 9.9,
+    "maxTechnique": "guess",
+    "steps": 16,
+    "forced": true
   }
 }
 
