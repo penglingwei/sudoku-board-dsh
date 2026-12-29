@@ -78,4 +78,4 @@ if (family === 'fish') {
   - 与本地 After（`c7bf6250f3fe`）反馈/状态/候选/时间轴逐项一致。
   - Before（线上续二十五 `f419c74db849`，10:55 CST 抓）：`inert`「成立但无可排除：带鳍三剑鱼（盘面不变）」、r9c2/r5c3 仍 `3 5 9`、时间轴仅「开始」。
 - 线上 `changelog.html` 复核：`r26=1 c26=1 续二十六=5 r25live_f419=4 r25_live6=1`。
-- 文档：live 读数补记于 main docs commit `__DOCS_LIVE__`（本 README / 根 README / plugin README / SKILL 11av）。
+- 文档：live 读数补记于 main docs commit `8a2e6a1`（main）（本 README / 根 README / plugin README / SKILL 11av）。
