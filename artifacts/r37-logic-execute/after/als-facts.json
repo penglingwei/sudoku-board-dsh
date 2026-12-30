@@ -1,0 +1,25 @@
+{
+ "g": {
+  "notation": 53,
+  "targets": [
+   "r4c3"
+  ],
+  "exec": true,
+  "candr4c3": [],
+  "hist": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8"
+  ]
+ },
+ "e": {
+  "candr4c3": [],
+  "notation": 53,
+  "hist": [
+   "导入记录（导出状态 · 当前盘面）",
+   "ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8",
+   "执行 ALS 删数：r4c3:7、r4c3:8"
+  ],
+  "feedback": "已执行 ALS 删数：r4c3:7、r4c3:8；已记入时间轴，可撤销"
+ }
+}

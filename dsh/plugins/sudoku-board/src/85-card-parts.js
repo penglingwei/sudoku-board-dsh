@@ -73,7 +73,7 @@
           autoSingle: opts.autoSingle, onAutoSingleToggle: opts.onAutoSingleToggle,
           candidateDeleteOnly: opts.candidateDeleteOnly, onCandidateDeleteOnlyToggle: opts.onCandidateDeleteOnlyToggle,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
-          alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls,
+          alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls, onAlsExecute: opts.onAlsExecute,
           alsBuild: opts.alsBuild, alsHasSelection: Boolean(opts.alsHasSelection), onAlsBuildGroup: opts.onAlsBuildGroup, onAlsBuildGenerate: opts.onAlsBuildGenerate, onAlsBuildClear: opts.onAlsBuildClear, onAlsBuildCancel: opts.onAlsBuildCancel,
           onMultiToggle: opts.onMultiToggle,
           undoDisabled: opts.undoDisabled, onUndo: opts.onUndo,

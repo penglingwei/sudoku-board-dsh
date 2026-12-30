@@ -217,6 +217,12 @@ export function nextStepHint(input = {}) {
     const exps = []
     for (const m of (det.matches || [])) if (m && m.explanation && !exps.includes(m.explanation)) exps.push(m.explanation)
     const explanations = exps.slice(0, 3)
+    // 续三十八：提示图用的链信息（链类才带 links/chain/digit；其它技巧只用 patternCells/删/填）。
+    const activeMatches = (det.matches || []).filter((m) => m && (((m.eliminations || []).length) || ((m.placements || []).length)))
+    const m0 = activeMatches[0] || (det.matches || [])[0] || null
+    const hintLinks = m0 && Array.isArray(m0.links) ? m0.links.map((lk) => ({ kind: lk.kind, from: lk.from, to: lk.to })) : []
+    const hintChainDigit = m0 && m0.digit !== undefined && m0.digit !== null ? Number(m0.digit) : null
+    const hintUnits = m0 && Array.isArray(m0.units) ? m0.units.slice(0, 6).map((u) => ({ kind: u.kind, index: u.index })) : []
     const techniqueZh = det.zh || id
     const techniqueEn = det.en || ''
     const weight = SE_WEIGHTS[id] || 0
@@ -226,6 +232,7 @@ export function nextStepHint(input = {}) {
     return finish({
       kind: 'hint', techniqueId: id, techniqueZh, techniqueEn, weight,
       placements, eliminations, patternCells: det.patternCells || [], explanations,
+      links: hintLinks, chainDigit: hintChainDigit, units: hintUnits,
       text: '下一步：' + techniqueZh + (techniqueEn ? '（' + techniqueEn + '）' : '') + (parts.length ? ' → ' + parts.join('；') : '') + (explanations.length ? '。' + explanations[0] : ''),
       source: 'logic-ladder',
     })

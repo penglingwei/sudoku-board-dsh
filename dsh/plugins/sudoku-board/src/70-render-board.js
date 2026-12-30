@@ -1274,10 +1274,75 @@
         })
         return out
       })
+      // 续三十七：逻辑工具预览层（数链画出的链已在 links 层；这里画模式格、待删候选红框/红线、
+      // 未标记目标的幽灵删除线、待填格绿框；全部 pointer-events none、不写入 editor/快照/stateId）。
+      const logicPreviewInfo = cacheGet('logicPreview', [opts.logicPreview, baseInfo, theme, dark], () => {
+        const lp = opts.logicPreview && typeof opts.logicPreview === 'object' ? opts.logicPreview : null
+        if (!lp) return { bg: [], fg: [] }
+        const bg = []
+        const fg = []
+        const amber = dark ? '#fbbf24' : '#b45309'
+        const amberFill = dark ? 'rgba(251,191,36,.13)' : 'rgba(180,83,9,.09)'
+        const elimRed = dark ? '#f87171' : '#dc2626'
+        const elimFill = dark ? 'rgba(248,113,113,.20)' : 'rgba(220,38,38,.12)'
+        const green = dark ? '#86efac' : '#15803d'
+        const greenFill = dark ? 'rgba(134,239,172,.14)' : 'rgba(21,128,61,.09)'
+        for (const cell of (Array.isArray(lp.patternCells) ? lp.patternCells : [])) {
+          const pos = cellXY(cell); if (!pos) continue
+          bg.push(h('path', {
+            key: 'logicpat:' + cell, 'data-sb-logic-pattern-cell': cell,
+            d: alsRoundRect(x0 + pos.c * CELL + 3.2, y0 + pos.r * CELL + 3.2, CELL - 6.4, CELL - 6.4, 9),
+            fill: amberFill, stroke: amber, strokeWidth: 2.2, strokeLinejoin: 'round', opacity: 0.95, style: { pointerEvents: 'none' },
+          }))
+        }
+        for (const pl of (Array.isArray(lp.placements) ? lp.placements : [])) {
+          const pos = cellXY(pl.cell); if (!pos) continue
+          const px = x0 + pos.c * CELL; const py = y0 + pos.r * CELL
+          bg.push(h('path', {
+            key: 'logicplace:' + pl.cell, 'data-sb-logic-place': pl.cell + '=' + String(pl.digit),
+            d: alsRoundRect(px + 3.2, py + 3.2, CELL - 6.4, CELL - 6.4, 9),
+            fill: greenFill, stroke: green, strokeWidth: 2.4, strokeLinejoin: 'round', style: { pointerEvents: 'none' },
+          }))
+          fg.push(h('text', {
+            key: 'logicplace:digit:' + pl.cell, 'data-sb-logic-place-digit': pl.cell + '=' + String(pl.digit),
+            x: px + CELL / 2, y: py + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 30, fontWeight: 900,
+            fill: green, opacity: 0.9, style: { pointerEvents: 'none', userSelect: 'none' },
+          }, String(pl.digit)))
+        }
+        for (const e of (Array.isArray(lp.eliminations) ? lp.eliminations : [])) {
+          const cell = String(e.cell || ''); const digit = Number(e.digit)
+          if (!cell || !Number.isInteger(digit)) continue
+          const pt = boardCandPoint(x0, y0, framed, cell, digit)
+          if (!pt) continue
+          const key = cell + ':' + digit
+          const entry = entries.find((it) => it.key === cell)
+          const present = Boolean(entry && entry.digits.indexOf(digit) >= 0)
+          fg.push(h('path', {
+            key: 'logicelim:box:' + key, 'data-sb-logic-elim': key, 'data-sb-logic-elim-state': present ? 'present' : 'ghost',
+            d: alsRoundRect(pt.x - 9.6, pt.y - 9.6, 19.2, 19.2, 5.6),
+            fill: elimFill, stroke: elimRed, strokeWidth: present ? 2.2 : 1.7, strokeDasharray: present ? undefined : '3 2', strokeLinejoin: 'round',
+            style: { pointerEvents: 'none' },
+          }))
+          fg.push(h('line', {
+            key: 'logicelim:strike:' + key, 'data-sb-logic-elim-strike': key,
+            x1: pt.x - 7.2, y1: pt.y + 6.4, x2: pt.x + 7.2, y2: pt.y - 6.4,
+            stroke: elimRed, strokeWidth: 2.1, strokeLinecap: 'round', style: { pointerEvents: 'none' },
+          }))
+          if (!present) {
+            fg.push(h('text', {
+              key: 'logicelim:ghost:' + key, 'data-sb-logic-elim-ghost': key,
+              x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 14.5, fontWeight: 800,
+              fill: elimRed, opacity: 0.92, style: { pointerEvents: 'none', userSelect: 'none' },
+            }, String(digit)))
+          }
+        }
+        return { bg, fg }
+      })
       const overlay = [
         ...assumeTints,
         ...highlightTints,
         ...baseLayer,
+        ...logicPreviewInfo.bg,
         ...alsBg,
         ...candBoxes,
         ...linkParts.layer,
@@ -1285,6 +1350,7 @@
         ...placedDigits,
         ...candOut,
         ...alsFg,
+        ...logicPreviewInfo.fg,
         ...linkParts.groupOverlay,
         ...linkParts.sourceRing,
         ...rings,

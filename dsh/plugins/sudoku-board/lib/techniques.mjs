@@ -661,8 +661,13 @@ function detectXCycle(board) {
       }
       const edges = comp.reduce((n, u) => n + adj.get(u).size, 0) / 2
       if (comp.length < 3 || edges < comp.length) continue // a ring needs a cycle (E ≥ V)
+      // 续三十七：把环上的强链边作为 links（预览画链 + 相关性打分）；同一环内的边都收集（强关系）。
+      const ringEdges = []
+      const compSet = new Set(comp)
+      for (const u of comp) { for (const v of adj.get(u)) { if (!compSet.has(v)) continue; const a = u < v ? u : v; const b = u < v ? v : u; if (!ringEdges.some((p) => p[0] === a && p[1] === b)) ringEdges.push([a, b]) } }
+      const cycleLinks = ringEdges.map(([a, b]) => ({ kind: 'strong', from: a + ':' + d, to: b + ':' + d }))
       if (odd) {
-        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], odd: true,
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], odd: true, links: cycleLinks,
           explanation: `X环（奇环）：数字 ${d} 的强链在 ${comp.join('、')} 成奇环（同色相冲）→ 这些候选不能同时成立（检查候选是否过期）；本工具不自动删数。` })
         continue
       }
@@ -677,12 +682,12 @@ function detectXCycle(board) {
       }
       const ringTxt = comp.join('、')
       if (elims.length) {
-        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: dedupeElims(elims),
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: dedupeElims(elims), links: cycleLinks,
           explanation: `X环（偶环）：数字 ${d} 的强链环 ${ringTxt}（A=${A.join('、')} / B=${B.join('、')}）；同时看见两种颜色的 ${d} 可排除：${elimText(elims)}。` })
       } else {
         // inert ring (even, no eliminations): surfaced only with includeInert / selection — the
         // 数链 tool then says 「成环（偶环）· 无可排除」 instead of falsely claiming nothing exists.
-        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], inertRing: true,
+        out.push({ digit: d, kind: 'x-cycle', patternCells: comp.slice().sort(), units: [], placements: [], eliminations: [], inertRing: true, links: cycleLinks,
           explanation: `X环（偶环）：数字 ${d} 的强链环 ${ringTxt}（${comp.length} 格偶环，A=${A.join('、')} / B=${B.join('、')}）；环上没有同时看见两种颜色的 ${d}，环本身不产生删数（不是矛盾）。` })
       }
     }
@@ -756,6 +761,10 @@ function detectStrongRing(board) {
     const digits = [...new Set(comp.map((k) => Number(k.split(':')[1])))].sort((a, b) => a - b)
     if (digits.length < 2) continue // single-digit rings belong to X环
     const ringCells = [...new Set(comp.map((k) => k.split(':')[0]))].sort()
+    // 续三十七：环内强关系边（强链环全部是强边）→ 预览画链 + 相关性；按固定顺序去重。
+    const ringLinks = []
+    { const set = new Set(comp); const seenPair = new Set()
+      for (const u of comp) for (const v of adj.get(u)) { if (!set.has(v) || u === v) continue; const pair = u < v ? u + '|' + v : v + '|' + u; if (seenPair.has(pair)) continue; seenPair.add(pair); ringLinks.push({ kind: 'strong', from: u, to: v }) } }
     // 续三十三（2026-12-29 17:17 用户 Nx58 ba23e814「r1c8 和 r4c8 这两个 57 相关的强弱环没有识别出来」）：
     // 2 格双数字强链环（同两格的两个数字都在同一单元共轭：5/7 在列 8，各只有这两格）不经过强关系图的偶环
     // （同格 5/7 是弱关系，不在强边里；两数字各成 2 节点强分量）→ 由下方「2 格双数字强链环」专门补；
@@ -766,7 +775,7 @@ function detectStrongRing(board) {
     const suffix = (userStrong ? `（含你画的 ${userStrong} 条有效强链）` : '') + (ringCells.length === 2 ? '（2 格双数字强链环 = 两数字在同单元共轭 + 同格互斥，等价隐性数对）' : '')
     if (odd) {
       matches.push({
-        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], odd: true, digits,
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: [], odd: true, digits,
         explanation: `强链环（XY环/染色环）：候选 ${comp.join('、')} 的强关系（双值格 + 共轭对${suffix}）成奇环（同色相冲）→ 这些候选不能同时成立（检查候选是否过期）；本工具不自动删数。`,
       })
       continue
@@ -796,7 +805,7 @@ function detectStrongRing(board) {
         // Both colours conflict with themselves → the candidate marks are contradictory (stale /
         // incomplete) — report the contradiction, never auto-delete.
         matches.push({
-          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], odd: true, digits,
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: [], odd: true, digits,
           explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里 A、B 两色都有同色互见（${aConf.concat(bConf).slice(0, 4).map((p) => p.join('~')).join('、')}）→ 候选标记自相矛盾（检查是否过期/未全标）；本工具不自动删数。`,
         })
         continue
@@ -821,12 +830,12 @@ function detectStrongRing(board) {
       }
       if (elims.length) {
         matches.push({
-          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: dedupeElims(elims), digits,
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: dedupeElims(elims), digits,
           explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里 ${aConf.length ? 'A' : 'B'} 色同色互见（${(aConf.length ? aConf : bConf).slice(0, 3).map((p) => p.join('~')).join('、')}）→ 该色全部不成立、另一色全部成立；排除该色候选 + 所有看见真色候选的候选：${elimText(elims)}。`,
         })
       } else {
         matches.push({
-          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
+          digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: [], inertRing: true, digits,
           explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）里有一色同色互见，但按当前候选没有可删项。`,
         })
       }
@@ -840,12 +849,12 @@ function detectStrongRing(board) {
     }
     if (elims.length) {
       matches.push({
-        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: dedupeElims(elims), digits,
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: dedupeElims(elims), digits,
         explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；同时看见 A、B 两色（同格互斥或同数字同单元）的候选可排除：${elimText(elims)}。`,
       })
     } else {
       matches.push({
-        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], placements: [], eliminations: [], inertRing: true, digits,
+        digit: null, kind: 'strong-ring', patternCells: ringCells, ringNodes: comp.slice(), units: [], links: ringLinks, placements: [], eliminations: [], inertRing: true, digits,
         explanation: `强链环（XY环/染色环）：强关系（双值格 + 共轭对${suffix}）成偶环 ${ringCells.join('、')}；A=${A.join('、')} / B=${B.join('、')}；环上没有同时看见 A、B 两色（同格互斥或同数字同单元）的候选 → 成环但无可排除（不是矛盾）。`,
       })
     }
@@ -1072,6 +1081,12 @@ function detectSkyscraper(board) {
           matches.push({
             digit, kind: 'skyscraper', patternCells: pattern,
             units: [{ kind: floorUnit.kind, index: floorUnit.index }, { kind: wallKind, index: wall1.index }, { kind: wallKind, index: wall2.index }],
+            // 续三十七：预览/相关性用链边（强-弱-强）：roof1 强链回 floor1 —弱链— floor2 强链到 roof2。
+            links: [
+              { kind: 'strong', from: r1 + ':' + digit, to: f1 + ':' + digit, unit: { kind: wallKind, index: wall1.index } },
+              { kind: 'weak', from: f1 + ':' + digit, to: f2 + ':' + digit, unit: { kind: floorUnit.kind, index: floorUnit.index } },
+              { kind: 'strong', from: f2 + ':' + digit, to: r2 + ':' + digit, unit: { kind: wallKind, index: wall2.index } },
+            ],
             placements: [], eliminations: dedupeElims(elims),
             explanation: `摩天楼结构：数字 ${digit} 的“地板”${f1}、${f2} 在${fmtUnit(floorUnit)}（弱链）；两堵强链${wall1.index}${wallKind === 'col' ? '列' : '行'}（${f1}–${r1}）与${wall2.index}${wallKind === 'col' ? '列' : '行'}（${f2}–${r2}）的“屋顶”为 ${r1}、${r2}，至少一个为 ${digit}；排除同时看见两屋顶的 ${digit}：${elimText(elims)}。`,
           })
@@ -1108,6 +1123,12 @@ function detectTwoStringKite(board) {
             matches.push({
               digit, kind: 'two-string-kite', patternCells: pattern,
               units: [{ kind: 'row', index: rp.unit.index }, { kind: 'col', index: cp.unit.index }, { kind: 'box', index: B(rc) }],
+              // 续三十七：预览/相关性链边（强-弱-强）：otherRow 强链 row 对 —弱链(同宫 rc-cc)— 强链 col 对到 otherCol。
+              links: [
+                { kind: 'strong', from: otherRow + ':' + digit, to: rc + ':' + digit, unit: { kind: 'row', index: rp.unit.index } },
+                { kind: 'weak', from: rc + ':' + digit, to: cc + ':' + digit, unit: { kind: 'box', index: B(rc) } },
+                { kind: 'strong', from: cc + ':' + digit, to: otherCol + ':' + digit, unit: { kind: 'col', index: cp.unit.index } },
+              ],
               placements: [], eliminations: dedupeElims(elims),
               explanation: `双线风筝结构：数字 ${digit} 在第 ${rp.unit.index} 行强链（${rp.a}–${rp.b}）与第 ${cp.unit.index} 列强链（${cp.a}–${cp.b}）；${rc} 与 ${cc} 同在第 ${B(rc)} 宫（弱链），另两端 ${otherRow}、${otherCol} 至少一个为 ${digit}；排除同时看见这两端的 ${digit}：${elimText(elims)}。`,
             })
@@ -1841,9 +1862,16 @@ function detectXYChain(board) {
     if (seen.has(key)) return
     seen.add(key)
     const safe = path.filter((c) => !board.values.has(c)).sort()
+    // 续三十七：预览/相关性链边——相邻双值格共享 peer 候选（弱链）；首尾候选共同的 startDigit 已由 digit 记录。
+    const xyLinks = []
+    for (let i = 0; i + 1 < path.length; i += 1) {
+      const shared = [...cands(board, path[i])].filter((d) => cands(board, path[i + 1]).has(d))
+      const sd = shared.includes(startDigit) && i > 0 ? shared.find((d) => d !== startDigit) : shared[0]
+      if (sd !== undefined && !(i === 0 && sd === startDigit && path.length > 2)) xyLinks.push({ kind: 'weak', from: path[i] + ':' + sd, to: path[i + 1] + ':' + sd })
+    }
     matches.push({
       digit: startDigit, kind: 'xy-chain', patternCells: path.slice(),
-      units: [], placements: [], eliminations: dedupeElims(elims), chain: path.slice(),
+      units: [], placements: [], eliminations: dedupeElims(elims), chain: path.slice(), links: xyLinks,
       explanation: `XY链：${path.map((c) => `${c}${digitsText([...cands(board, c)])}`).join(' → ')}；若首格 ${startCell} 不是 ${startDigit}，则沿双值格逐个传递可推出末格 ${endCell} 必为 ${startDigit}，故两端至少一个是 ${startDigit}；排除同时看见两端的 ${startDigit}：${elimText(elims)}。`,
     })
   }

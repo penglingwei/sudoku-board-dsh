@@ -2697,6 +2697,14 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
 body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="hit"] {
   color: #7fe0b0;
 }
+.board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="preview"] {
+  color: #8a5a00;
+  cursor: pointer;
+  font-weight: 800;
+}
+body[data-ds-dark-theme] .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="preview"] {
+  color: #fbbf24;
+}
 .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="inert"],
 .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="elsewhere"],
 .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="need"] {
@@ -2831,3 +2839,10 @@ body[data-ds-dark-theme] .finish-verdict-harder { background: #3a2c10; border-co
 body[data-ds-dark-theme] .finish-verdict-simpler { background: #102e20; border-color: #1f5c43; color: #a7e8c4; }
 body[data-ds-dark-theme] .finish-verdict-same { background: #172a4a; border-color: #2c4a7a; color: #bfd3ff; }
 body[data-ds-dark-theme] .finish-verdict-manual, body[data-ds-dark-theme] .finish-verdict-rated { background: #1f2937; border-color: #374151; color: #cbd5e1; }
+
+/* 续三十八：求解器下一步提示图（九宫格 + 标注） */
+.solver-figure { margin: 0 0 10px; }
+.solver-figure img { max-width: 100%; height: auto; }
+@media (max-width: 959px) {
+  .solver-figure img { max-width: 100%; }
+}

@@ -612,8 +612,10 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(r.status, 'hit', 'hidden pair: one pattern digit + one to-be-deleted candidate → hit')
   assert.equal(strict(st25, 'subsets', ['r6c6:5']).status, 'miss', 'single selected candidate is not a pair')
   // 数链: endpoints (start+end same digit) are enough; 1 endpoint / wrong digit / unrelated extra → miss
+  // 续三十七（用户：风筝线/摩天楼等基础被判断成「X+1」，只标开头/结尾节点本来就会多解）：
+  // 只选起点+终点时简单链型（摩天楼）能完整解释选区 → 只报「摩天楼」，不再并列 X链 变成「X链+1」。
   r = strict(st25, 'chains', ['r3c1:9', 'r6c3:9'])
-  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链', '摩天楼']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['摩天楼']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
   r = strict(st25, 'chains', ['r6c6:5', 'r8c6:5'])
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.equal(r.eliminations.length, 4)
   for (const keys of [['r3c1:9'], ['r3c1:4', 'r6c3:9'], ['r6c6:5', 'r8c6:6']]) {
@@ -624,8 +626,8 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   // 续二十八（12:02 冗余性）：链节点都选对了，额外多选一个无关候选（非链格）不再挡路：仍 hit 同一 X链/摩天楼；
   // 链格上的错数字（r3c1:4 + r6c3:9）仍 miss（上面 loop）。
   r = strict(st25, 'chains', ['r3c1:9', 'r6c3:9', 'r1c1:4'])
-  assert.equal(r.status, 'hit', 'extra unrelated candidate outside the chain must not block X链')
-  assert.deepEqual(r.matchedNames, ['X链', '摩天楼'])
+  assert.equal(r.status, 'hit', 'extra unrelated candidate outside the chain must not block 摩天楼')
+  assert.deepEqual(r.matchedNames, ['摩天楼'])
   assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:9', 'r4c1:9'])
   // 翼: two wing endpoints → hit; must lie on the wing; 1 cell / unrelated cell → miss
   r = strict(st34, 'wings', ['r2c5:9', 'r3c4:8'])
@@ -914,9 +916,21 @@ for (const f of LOGIC_FAMILY_TOOLS) {
 
   // 同数字端点 AIC：r4c2:9 ↔ r9c5:9 经 9→5→4→9（r9c5:9 = r3c5:9 - r3c5:5 = r1c6:5 - r1c6:4 = r4c6:4 - r4c6:9 = r4c2:9）→ 删 r9c2:9。
   // chains 家族同时报 X链（grouped）+ 异数链（AIC），都能推 r9c2:9。
+  // 续三十七（用户：数链按染色/强弱链笔记做相关性打分加权，更准确推测意图）：stC 里用户画的链正是
+  // 分组 X链（r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9）→ 画了链时只报 X链（不把 AIC 并列带进来）；
+  // 去掉手画链后两条路线并列（X链 + 异数链），都能推 r9c2:9。
   r = runLogicTool(stC, 'chains', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c5:9'], selection: [] })
   assert.equal(r.status, 'hit')
-  assert.ok(r.matchedIds.includes('x-chain') && r.matchedIds.includes('aic'), 'both x-chain and aic: ' + r.matchedIds.join(','))
+  assert.ok(r.matchedIds.includes('x-chain'), 'user-drawn grouped X-chain links weight X链 first: ' + r.matchedIds.join(','))
+  assert.ok(!r.matchedIds.includes('aic'), 'AIC is dropped when the user drew the grouped X-chain links: ' + r.matchedIds.join(','))
+  assert.deepEqual(r.matchedNames, ['X链'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'])
+  assert.ok(r.explanation.includes('分组单数链') && r.explanation.includes('r9c5'), 'grouped X-chain explanation: ' + r.explanation.slice(0, 200))
+  assert.ok(r.chainPreview && r.chainPreview.links.length >= 3, 'chain preview carries the drawn links')
+  const noLinks = { variant: 'classic', values: ch.values, candidates: ch.candidates }
+  r = runLogicTool(noLinks, 'chains', { strictSelection: true, selectedCandidates: ['r4c2:9', 'r9c5:9'], selection: [] })
+  assert.equal(r.status, 'hit')
+  assert.ok(r.matchedIds.includes('x-chain') && r.matchedIds.includes('aic'), 'without user links both x-chain and aic: ' + r.matchedIds.join(','))
   assert.ok(r.matchedNames.includes('异数链'))
   assert.deepEqual(sortedKeys(r.eliminations), ['r9c2:9'], 'both routes agree on r9c2:9')
   assert.ok(r.explanation.includes('异数链（AIC）') && r.explanation.includes('r9c5 9'), 'AIC explanation names 9→5→4→9 chain: ' + r.explanation.slice(0, 200))
