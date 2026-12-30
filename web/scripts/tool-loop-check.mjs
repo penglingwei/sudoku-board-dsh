@@ -4340,8 +4340,8 @@ loop('r37 续三十七：ALS 执行删数；数链「画链+标删数+执行/取
   const cancelPreviewProbe = await chainsProbe(); const cancelPreviewEx = await p.exportState(); const cancelPreviewDom = await p.dom()
   check('续四十二：预览未执行时按撤销 → 撤销这次识别：预览链/模式框/红框消失、候选 r1c3:9/r4c1:9 仍在、时间轴不新增节点（不往回撤盘面）', cancelPreviewProbe.lelims.length === 0 && cancelPreviewProbe.pat.length === 0 && cancelPreviewProbe.chainLines === 0 && cancelPreviewProbe.status !== 'preview' && cancelPreviewEx.state.candidates.r1c3.indexOf(9) >= 0 && cancelPreviewEx.state.candidates.r4c1.indexOf(9) >= 0 && cancelPreviewDom.history.blocks.length === 2, JSON.stringify({ probe: cancelPreviewProbe, blocks: cancelPreviewDom.history.blocks, r1c3: cancelPreviewEx.state.candidates.r1c3 }))
   // 重新预览 → 点「命中：摩天楼」极简按钮直接执行
-  await p.click('figure [data-sb-candidate-hit="r3c1:9"]'); await sleep(180)
-  await p.click('figure [data-sb-candidate-hit="r6c3:9"]'); await sleep(220)
+  // 续四十六：撤销预览 / 取消都保留选区（r3c1:9 + r6c3:9 仍选中），直接再点数链即可重新预览；
+  // 旧版在这里重选两个候选（因旧版预览会清空选区）→ 现在会把已选候选点掉。
   await p.click('figure [data-sb-option="family:chains"]'); await sleep(900)
   const pv2 = await chainsProbe()
   await p.click('figure [data-sb-logic-hit-mini]'); await sleep(820)
