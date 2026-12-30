@@ -50,7 +50,9 @@ jobs:
       - name: Tool closed-loop checks (headless Chrome)
         working-directory: web
         run: npm run check:tools
-        timeout-minutes: 12
+        # 续三十七/续三十八：全量 E2E 41 loops / 741 checks（新增 r37 + solver 图 + v1tools 等）
+        # 本机约 13 分钟、CI 约 12 分 20 秒，原 12 分钟会刚好把最后一个 r37 loop 截断 → 放宽到 18。
+        timeout-minutes: 18
 
       - name: Publish to gh-pages
         run: |
