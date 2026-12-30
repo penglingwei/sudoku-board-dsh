@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-30 下午（续四十六）</span>
-      <span class="chip g">42 条工具闭环 · 762 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-30 晚上（续四十七）</span>
+      <span class="chip g">43 条工具闭环 · 768 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r47">续四十七（18:40）· Nx66 数字 4 带鳍三剑鱼：只选鱼身（漏两片鳍）也命中删 r2c5:4 + 下一步提示</a>
       <a href="#r46">续四十六（16:06）· Nx65 同格非双值格异数链/异数环（r8c6:1+r8c6:4 → 删 r8c6:6）+ 预览保留选区（同盘再点一致）+ 数链须显式选区</a>
       <a href="#r45">续四十五（15:07–15:49）· 预览「命中：X 执行 ▶」按钮 + 「已执行：X ✓」状态 + 取消点击跳转 + 数环/翼也先笔记后执行 + 逻辑键按难度排序 + 链预览只画相关链</a>
       <a href="#r43">续四十三–续四十四（14:02/14:05）· 体验参考分（多找共识 + 用户体验）· 顶栏「数独求解器」一级入口 · 说明分章节</a>
@@ -127,9 +128,24 @@
     </nav>
   </section>
 
+  <h2 id="r47"><span class="bar"></span>2026-12-30 晚上 · 续四十七</h2>
+  <p class="note">18:40 用户（Nx66 硬核 ㉑ · 状态 <code>e02ab181</code>）：「这个数字4的鱼判断出来了，但是没有正确找到能删的数 r2c5n4: 请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」</p>
+  <article class="item latest" id="c47">
+    <h3>数字 4 带鳍三剑鱼：只选鱼身（漏选两片鳍）也命中并删 r2c5:4</h3>
+    <ul>
+      <li><b>复现（Before 线上 R46 <code>458b932d3883</code>）</b>：用户选区 8 格 = <code>r2c6、r2c8、r3c7、r5c4、r5c8、r8c4、r8c6、r9c9</code>（r9c9 已填 4 冗余）；其中正好是数字 4 <b>带鳍三剑鱼</b>的鱼身 6 格 <code>r2c6/r2c8/r5c4/r5c8/r8c4/r8c6</code>，两片鳍 <code>r1c6、r3c6</code> 没选。点「鱼」→ 只报 <b>「成立：带鳍 X翼」/「成立但无可排除」</b>（4 格 inert X翼 r2c8,r5c4,r5c8,r8c4；候选仍 143、无删数）——用户要的 <code>r2c5:4</code> 没删。</li>
+      <li><b>根因</b>：<code>strictInstanceOk</code> 鱼分支把鱼鳍也算进 <code>patternCells</code> 必选格：<code>missing = pat 未选格数; if (missing &gt; 1) return false</code>。用户选齐鱼身 6 格但没选两片鳍 → <code>missing=2</code> → 真鱼（带鳍三剑鱼，第 4/6/8 列盖第 2/5/8 行，两鳍 r1c6/r3c6 在第 2 宫，删 r2c5:4）被过滤掉；剩下能匹配的只有 inert 带鳍 X翼。</li>
+      <li><b>修（lib/logic-tools.mjs）</b>：带鳍鱼放宽为——<b>鱼身（非鳍格）全选</b> → 鳍格 0..n 个未选都认（鳍只是成鱼条件，不必点选）；<b>鱼身漏 1 格</b> → 仍须鳍格全选（= 整条鱼只漏 1 格，保留 R26 Nx57「漏鳍格/漏 1 格也认」）；<b>鱼身漏 ≥2 格</b> → 不认（只选 2 格不自动补全半条鱼，保留 partial-selection 守卫）。普通鱼（X翼/三剑鱼/水母）仍要求整条鱼都在所选格内。</li>
+      <li><b>After（本批）</b>：只选鱼身 6 格 → <b>命中「带鳍三剑鱼」删 r2c5:4</b>（候选 143→142；时间轴 <code>逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4</code>；撤销回 143）；用户原选区 8 格（含 r3c7/已填 r9c9 冗余）→ 同样命中删 r2c5:4；只选 4 格仍 inert 带鳍 X翼、不误删；只选 2 格仍 miss。Before/After 截图与 facts：<code>artifacts/r47-nx66-finned-fish/</code>（r47-before-after-fish-base.png / r47-before-after-fish-user.png）。</li>
+      <li><b>这盘下一步提示（18:50 已回复用户）</b>：简单优先——<b>第 5 列隐性数对 {2,5} 只在 r2c5、r9c5</b>（同期显性四数组 r1c5/r4c5/r5c5/r6c5={1,3,4,6}）→ 删 <code>r2c5:4、r2c5:6、r9c5:6</code>；锁定/剩余——第 5 宫 1 只在 r4c5/r6c5 → 删 <code>r1c5:1</code>；第 4 列 1 只在 r7c4/r8c4 → 删 <code>r7c6:1、r8c6:1</code>；第 9 宫 5 只在 r7c7/r9c7 → 删 <code>r6c7:5</code>。数字 4 的鱼 = 带鳍三剑鱼 → 删 r2c5:4（同盘另有带鳍三剑鱼列 2/5/8 → 删 r5c4:4、带鳍水母 → 删 r1c5:4/r2c5:4）。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增 Nx66 断言（用户 8 格/鱼身 6 格 → 带鳍三剑鱼删 r2c5:4；4 格 inert；2 格 miss；R26 Nx57 仍双删 r9c2:9、r5c3:9；matrix 79/79）；E2E 新增 <code>r47</code> loop <b>6 checks</b>（导入 Nx66→鱼身 6 格 hit→撤销→用户 8 格 hit→4 格 inert→2 格 miss）；本地 <code>logicsel</code> 39/39、<code>testdev</code> 37/37、<code>v1tools</code> 32/32、<code>r46</code> 9/9、<code>r37</code> 14/14、<code>recordimport</code> 14/14、<code>alswxyz</code> 14/14、<code>update</code> 21/21；全量 <b>43 loops / 768 checks</b>（原 42/762 + r47 6）由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools + Nx66 断言、matrix 79/79）· plugin npm test · E2E r47 6 / logicsel 39 / testdev 37 / v1tools 32 / r46 9 / r37 14 · 全量 43 loops · 768 checks（deploy）</b></span><span>Proof：<code>artifacts/r47-nx66-finned-fish/</code></span><span>PR：#73</span></div>
+  </article>
+
   <h2 id="r46"><span class="bar"></span>2026-12-30 下午 · 续四十六</h2>
   <p class="note">16:06 用户（Nx65 硬核 ⑳ · 状态 <code>fd534ac9</code>）：「『数环』没实现异数环吗？r8c6n1 和 r8c6n4 组成异数环，但是没识别出来，或者说没正确删数（X环 数环 成立但无可排除：X环（X环（偶环））。这两个候选数字点『数链』也不对，没有正确识别出 1 和 4 组成数链，而删掉 r8c6n6。相同盘面下『数链』点一次和点两次应该是一样的，但是现在点第二次会自动出现更多的数链，因为前一个数链的笔记触发了候选更多的数链。这个bug你看看怎么修复，加状态计数吗？」</p>
-  <article class="item latest" id="c46">
+  <article class="item" id="c46">
     <h3>同格非双值格 AIC/异数环 + 预览保留选区（再点一致）+ 数链须显式选区</h3>
     <ul>
       <li><b>数链：同格 1/4 → 异数链删 r8c6:6（16:06）</b>：原来 <code>findAicMatches</code> 只接受<b>不同格</b>的端点对（同格不同数字被当成双值格内部互斥直接排除）→ r8c6:1 与 r8c6:4 不搜 AIC，数链反而报「X链+起重机」删 r7c6:1。修：允许「同格且候选 &gt;2（非双值格）」的两个候选作 AIC 两端——r8c6 有 {1,4,6}，链 <code>r8c6:1–r8c4:1–r2c4:1–r1c6:1–r1c6:5–r5c6:5–r5c6:4–r8c6:4</code>（强-弱-…-强）→ 两端至少一真，同格其它候选 r8c6:6 同时看见两端 → 可删。双值格（恰 2 候选）仍排除（XY链/环/强链环的事；R24 语义保留）。实测：数链预览「命中：异数链 执行 ▶」，删 r8c6:6（7 条链 / 5 模式格）；执行后 130→129、时间轴「逻辑工具：数链（异数链） → 删 r8c6:6」。</li>

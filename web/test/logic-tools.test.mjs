@@ -1039,4 +1039,31 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(rr.status, 'inert'); assert.deepEqual(rr.matchedNames, ['X环', '强链环'])
   assert.equal(runLogicTool(ring, 'chains', { strictSelection: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] }).status, 'miss')
 }
+
+/* ===== 续四十七（12-30 18:38 用户 Nx66 e02ab181）：数字 4 带鳍三剑鱼——只选鱼身（漏两片鳍）仍命中删 r2c5:4 ===== */
+{
+  const nx66 = JSON.parse(fs.readFileSync(new URL('./fixtures/r47-nx66-fish.json', import.meta.url), 'utf8'))
+  const st = { variant: 'classic', values: nx66.values, candidates: nx66.candidates }
+  const base = ['r2c6', 'r2c8', 'r5c4', 'r5c8', 'r8c4', 'r8c6']
+  const opts = { strictSelection: true, includeInert: true, autoCandidates: 'none', selectedCandidates: [] }
+  // ① 用户实际选区（8 格：6 鱼身 + r3c7 + 已填 r9c9）→ 带鳍三剑鱼（第 4/6/8 列盖第 2/5/8 行，鳍 r1c6/r3c6 在第 2 宫）删 r2c5:4
+  let r = runLogicTool(st, 'fish', Object.assign({}, opts, { selection: nx66.selection }))
+  assert.equal(r.status, 'hit', 'Nx66 user selection must hit finned swordfish: ' + r.status + ' ' + r.matchedNames.join(','))
+  assert.deepEqual(r.matchedIds, ['finned-swordfish'])
+  assert.deepEqual(r.matchedNames, ['带鳍三剑鱼'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r2c5:4'])
+  assert.ok(/第 4、6、8 列/.test(r.explanation) && /r2c5:4/.test(r.explanation), r.explanation.slice(0, 200))
+  assert.ok(r.patternCells.includes('r1c6') && r.patternCells.includes('r3c6') && r.patternCells.includes('r2c5') === false)
+  // ② 只选鱼身 6 格（两片鳍 r1c6/r3c6 都没选）→ 同样命中并删 r2c5:4（旧版 missing=2 被拒 → inert 带鳍 X翼无删数）
+  r = runLogicTool(st, 'fish', Object.assign({}, opts, { selection: base }))
+  assert.equal(r.status, 'hit', 'body-only selection must hit: ' + r.status + ' ' + r.matchedNames.join(','))
+  assert.deepEqual(r.matchedIds, ['finned-swordfish'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r2c5:4'])
+  // ③ 只选 4 格（带鳍 X翼 inert）仍 inert、不误删（保留 R26/续二十二 inert 语义）
+  r = runLogicTool(st, 'fish', Object.assign({}, opts, { selection: ['r2c8', 'r5c4', 'r5c8', 'r8c4'] }))
+  assert.equal(r.status, 'inert'); assert.deepEqual(r.matchedIds, ['finned-x-wing']); assert.deepEqual(r.eliminations, [])
+  // ④ 只选 2 格不凑整鱼（partial fish selection 不自动补全）
+  r = runLogicTool(st, 'fish', Object.assign({}, opts, { selection: ['r2c6', 'r2c8'] }))
+  assert.equal(r.status, 'miss', '2-cell partial selection must miss'); assert.deepEqual(r.eliminations, [])
+}
 console.log('web logic-tools: 10 groups / 24 aggregated tools / 38 techniques covered / 7 family keys (数对·数链·数环·翼·鱼·剩余·唯一解) / endpoint-only chains + rings separate + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')

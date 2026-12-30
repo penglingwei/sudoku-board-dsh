@@ -1,0 +1,181 @@
+{
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "tag": "before",
+ "at": "2026-12-30T10:49:42.435Z",
+ "beforeClick": {
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "exec": null,
+   "role": null
+  },
+  "result": null,
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "fish1": {
+  "mini": {
+   "text": "先选候选/格",
+   "tag": "SPAN",
+   "status": "need",
+   "exec": null,
+   "role": null
+  },
+  "result": {
+   "status": "need-selection",
+   "matched": "",
+   "elim": "",
+   "text": "先选候选鱼先选候选数或格（或先做双色染色 / 画强弱链）：在盘面点候选数字或选格（可多选），再点「鱼」判断所选组合（不选不查找）"
+  },
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "baseSel": {
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "exec": null,
+   "role": null
+  },
+  "result": null,
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [
+   "r2c6",
+   "r2c8",
+   "r5c4",
+   "r5c8",
+   "r8c4",
+   "r8c6"
+  ],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "fishBase": {
+  "mini": {
+   "text": "成立：带鳍X翼",
+   "tag": "SPAN",
+   "status": "inert",
+   "exec": null,
+   "role": null
+  },
+  "result": {
+   "status": "inert",
+   "matched": "带鳍 X翼",
+   "elim": "",
+   "text": "成立带鳍 X翼鱼成立但无可排除：带鳍 X翼（带鳍/退化X翼（二阶鱼）：数字 4 在第 4、8 列的候选除第 2、5 行外，还多出“鳍”r8c4（都在第 8 宫）；但第 8 宫的行上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。；带鳍/退化X翼（二阶鱼）：数字 4 在第 4、8 列的候选除第 5、8 行外，还多出“鳍”r2c8（都在第 3 宫）；但第 3 宫的行上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。）所选候选/格上成立，但盘面不变（不是矛盾；已记入时间轴）· 带鳍 X翼：带鳍/退化X翼（"
+  },
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [
+   "r2c6",
+   "r2c8",
+   "r5c4",
+   "r5c8",
+   "r8c4",
+   "r8c6"
+  ],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：鱼（带鳍X翼） · 成立但无可排除"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "userSel": {
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "exec": null,
+   "role": null
+  },
+  "result": null,
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [
+   "r2c6",
+   "r2c8",
+   "r3c7",
+   "r5c4",
+   "r5c8",
+   "r8c4",
+   "r8c6",
+   "r9c9"
+  ],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：鱼（带鳍X翼） · 成立但无可排除"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "fishUser": {
+  "mini": {
+   "text": "成立：带鳍X翼",
+   "tag": "SPAN",
+   "status": "inert",
+   "exec": null,
+   "role": null
+  },
+  "result": {
+   "status": "inert",
+   "matched": "带鳍 X翼",
+   "elim": "",
+   "text": "成立带鳍 X翼鱼成立但无可排除：带鳍 X翼（带鳍/退化X翼（二阶鱼）：数字 4 在第 4、8 列的候选除第 2、5 行外，还多出“鳍”r8c4（都在第 8 宫）；但第 8 宫的行上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。；带鳍/退化X翼（二阶鱼）：数字 4 在第 4、8 列的候选除第 5、8 行外，还多出“鳍”r2c8（都在第 3 宫）；但第 3 宫的行上已没有其它可排除的 4 → 成鱼但无可排除（不是矛盾）。）所选候选/格上成立，但盘面不变（不是矛盾；已记入时间轴）· 带鳍 X翼：带鳍/退化X翼（"
+  },
+  "pat": [],
+  "elims": [],
+  "candN": 143,
+  "sel": [
+   "r2c6",
+   "r2c8",
+   "r3c7",
+   "r5c4",
+   "r5c8",
+   "r8c4",
+   "r8c6",
+   "r9c9"
+  ],
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：鱼（带鳍X翼） · 成立但无可排除 ×2"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ }
+}
