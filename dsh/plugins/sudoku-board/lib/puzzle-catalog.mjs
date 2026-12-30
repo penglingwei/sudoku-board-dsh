@@ -428,13 +428,13 @@ export const PUZZLE_CATALOG = [
     "level": "进阶",
     "givensCount": 28,
     "se": {
-      "score": 4.6,
-      "maxTechnique": "wxyz-wing",
-      "steps": 29,
+      "score": 5.6,
+      "maxTechnique": "bug-plus-one",
+      "steps": 25,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 5.6,
+    "seLevel": "专家",
     "givens": {
       "r1c3": 5,
       "r1c4": 3,
@@ -474,13 +474,13 @@ export const PUZZLE_CATALOG = [
     "level": "挑战",
     "givensCount": 29,
     "se": {
-      "score": 4.7,
+      "score": 6.5,
       "maxTechnique": "wxyz-wing",
       "steps": 34,
       "forced": false
     },
-    "seScore": 4.7,
-    "seLevel": "困难",
+    "seScore": 6.5,
+    "seLevel": "专家",
     "givens": {
       "r1c4": 1,
       "r1c5": 7,
@@ -565,13 +565,13 @@ export const PUZZLE_CATALOG = [
     "level": "大师",
     "givensCount": 26,
     "se": {
-      "score": 4.6,
-      "maxTechnique": "wxyz-wing",
-      "steps": 43,
+      "score": 5.6,
+      "maxTechnique": "bug-plus-one",
+      "steps": 41,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 5.6,
+    "seLevel": "专家",
     "givens": {
       "r1c3": 8,
       "r1c6": 1,
@@ -693,13 +693,13 @@ export const PUZZLE_CATALOG = [
     "level": "大师",
     "givensCount": 25,
     "se": {
-      "score": 4.6,
+      "score": 6.4,
       "maxTechnique": "wxyz-wing",
-      "steps": 38,
+      "steps": 39,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c1": 2,
       "r1c3": 5,
@@ -1121,13 +1121,13 @@ export const PUZZLE_CATALOG = [
     "level": "宗师",
     "givensCount": 24,
     "se": {
-      "score": 4.6,
+      "score": 6.4,
       "maxTechnique": "wxyz-wing",
-      "steps": 35,
+      "steps": 39,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c2": 3,
       "r1c3": 1,
@@ -1206,7 +1206,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.5,
       "maxTechnique": "xy-chain",
-      "steps": 40,
+      "steps": 41,
       "forced": false
     },
     "seScore": 6.5,
@@ -1370,13 +1370,13 @@ export const PUZZLE_CATALOG = [
     "level": "炼狱",
     "givensCount": 23,
     "se": {
-      "score": 4.6,
+      "score": 6.4,
       "maxTechnique": "wxyz-wing",
-      "steps": 33,
+      "steps": 35,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c1": 3,
       "r1c4": 1,
@@ -1452,13 +1452,13 @@ export const PUZZLE_CATALOG = [
     "level": "地狱",
     "givensCount": 23,
     "se": {
-      "score": 4.7,
-      "maxTechnique": "crane",
-      "steps": 44,
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
+      "steps": 45,
       "forced": false
     },
-    "seScore": 4.7,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c1": 7,
       "r1c5": 4,
@@ -1535,12 +1535,12 @@ export const PUZZLE_CATALOG = [
     "level": "奇趣",
     "givensCount": 24,
     "se": {
-      "score": 4.6,
-      "maxTechnique": "wxyz-wing",
-      "steps": 37,
+      "score": 5.4,
+      "maxTechnique": "finned-swordfish",
+      "steps": 38,
       "forced": false
     },
-    "seScore": 4.6,
+    "seScore": 5.4,
     "seLevel": "困难",
     "givens": {
       "r1c4": 2,
@@ -1577,12 +1577,12 @@ export const PUZZLE_CATALOG = [
     "level": "奇趣",
     "givensCount": 24,
     "se": {
-      "score": 6,
-      "maxTechnique": "x-chain",
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
       "steps": 42,
       "forced": false
     },
-    "seScore": 6,
+    "seScore": 6.4,
     "seLevel": "专家",
     "givens": {
       "r1c2": 6,
@@ -1746,7 +1746,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 4.8,
       "maxTechnique": "unique-rectangle",
-      "steps": 34,
+      "steps": 35,
       "forced": false
     },
     "seScore": 4.8,
@@ -1788,7 +1788,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 5.6,
       "maxTechnique": "bug-plus-one",
-      "steps": 41,
+      "steps": 37,
       "forced": false
     },
     "seScore": 5.6,
@@ -1909,13 +1909,13 @@ export const PUZZLE_CATALOG = [
     "level": "奇趣",
     "givensCount": 24,
     "se": {
-      "score": 4.7,
-      "maxTechnique": "crane",
-      "steps": 42,
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
+      "steps": 43,
       "forced": false
     },
-    "seScore": 4.7,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c1": 3,
       "r1c5": 7,
@@ -1951,13 +1951,13 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 5.4,
-      "maxTechnique": "finned-swordfish",
+      "score": 6.5,
+      "maxTechnique": "wxyz-wing",
       "steps": 48,
       "forced": false
     },
-    "seScore": 5.4,
-    "seLevel": "困难",
+    "seScore": 6.5,
+    "seLevel": "专家",
     "givens": {
       "r1c7": 1,
       "r1c9": 2,
@@ -2036,7 +2036,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.5,
       "maxTechnique": "xy-chain",
-      "steps": 45,
+      "steps": 44,
       "forced": false
     },
     "seScore": 6.5,
@@ -2078,7 +2078,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.6,
       "maxTechnique": "xy-chain",
-      "steps": 52,
+      "steps": 53,
       "forced": false
     },
     "seScore": 6.6,
@@ -2118,13 +2118,13 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 5,
-      "maxTechnique": "finned-x-wing",
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
       "steps": 40,
       "forced": false
     },
-    "seScore": 5,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c2": 1,
       "r1c4": 9,
@@ -2160,13 +2160,13 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 4.6,
+      "score": 6.4,
       "maxTechnique": "wxyz-wing",
-      "steps": 44,
+      "steps": 45,
       "forced": false
     },
-    "seScore": 4.6,
-    "seLevel": "困难",
+    "seScore": 6.4,
+    "seLevel": "专家",
     "givens": {
       "r1c3": 8,
       "r1c6": 4,
@@ -2246,7 +2246,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 5.4,
       "maxTechnique": "finned-swordfish",
-      "steps": 46,
+      "steps": 50,
       "forced": false
     },
     "seScore": 5.4,
@@ -2330,7 +2330,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.7,
       "maxTechnique": "xy-chain",
-      "steps": 57,
+      "steps": 55,
       "forced": false
     },
     "seScore": 6.7,
@@ -2412,12 +2412,12 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 6,
-      "maxTechnique": "x-chain",
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
       "steps": 47,
       "forced": false
     },
-    "seScore": 6,
+    "seScore": 6.4,
     "seLevel": "专家",
     "givens": {
       "r1c1": 9,
@@ -2456,7 +2456,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.6,
       "maxTechnique": "xy-chain",
-      "steps": 39,
+      "steps": 40,
       "forced": false
     },
     "seScore": 6.6,
@@ -2496,12 +2496,12 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 6,
-      "maxTechnique": "x-chain",
-      "steps": 47,
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
+      "steps": 46,
       "forced": false
     },
-    "seScore": 6,
+    "seScore": 6.4,
     "seLevel": "专家",
     "givens": {
       "r1c6": 7,
@@ -2580,12 +2580,12 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 5.6,
-      "maxTechnique": "finned-jellyfish",
-      "steps": 52,
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
+      "steps": 45,
       "forced": false
     },
-    "seScore": 5.6,
+    "seScore": 6.4,
     "seLevel": "专家",
     "givens": {
       "r1c3": 3,
@@ -2622,12 +2622,12 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 6,
-      "maxTechnique": "x-chain",
+      "score": 6.4,
+      "maxTechnique": "wxyz-wing",
       "steps": 45,
       "forced": false
     },
-    "seScore": 6,
+    "seScore": 6.4,
     "seLevel": "专家",
     "givens": {
       "r1c3": 9,
@@ -2664,13 +2664,13 @@ export const PUZZLE_CATALOG = [
     "level": "硬核",
     "givensCount": 24,
     "se": {
-      "score": 4.7,
+      "score": 6.5,
       "maxTechnique": "wxyz-wing",
-      "steps": 38,
+      "steps": 46,
       "forced": false
     },
-    "seScore": 4.7,
-    "seLevel": "困难",
+    "seScore": 6.5,
+    "seLevel": "专家",
     "givens": {
       "r1c6": 6,
       "r1c7": 5,
@@ -2750,7 +2750,7 @@ export const PUZZLE_CATALOG = [
     "se": {
       "score": 6.5,
       "maxTechnique": "xy-chain",
-      "steps": 45,
+      "steps": 47,
       "forced": false
     },
     "seScore": 6.5,

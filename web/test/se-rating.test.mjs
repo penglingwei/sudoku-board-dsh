@@ -1,6 +1,7 @@
 // 续三十一（2026-12-29 14:21 用户选 SE 评分）：SE 风格参考分单元测试。
 // 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、50 题生成表范围/精度/确定性、抽查实时计算==生成表、
-// 与关卡/技巧的已知对应（Nx36 用 WXYZ → 4.6，Nx57 x-chain 6.0，Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
+// 与关卡/技巧的已知对应（续三十九 WXYZ 4.6→6.4 后：Nx32/Nx26 用 WXYZ → 6.4，Nx36 改由带鳍三剑鱼 5.4 解出，Nx57 也用到 WXYZ → 6.4，
+// Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
 // seLabel/未知题/两种传参（{givens} 与裸 givens map）。
 import assert from 'node:assert/strict'
 import { seRate, seLevel, seLabel, SE_WEIGHTS, SE_LADDER } from '../src/se-rating.js'
@@ -16,7 +17,9 @@ for (let i = 0; i < SE_LADDER.length; i += 1) {
   assert.ok(typeof SE_WEIGHTS[id] === 'number' && SE_WEIGHTS[id] >= 1.0 && SE_WEIGHTS[id] <= 11.9, id + ' has a 1.0–11.9 weight')
   if (i > 0) assert.ok(SE_WEIGHTS[id] >= SE_WEIGHTS[SE_LADDER[i - 1]], 'SE_LADDER sorted by weight: ' + SE_LADDER[i - 1] + ' (' + SE_WEIGHTS[SE_LADDER[i - 1]] + ') <= ' + id + ' (' + SE_WEIGHTS[id] + ')')
 }
-assert.ok(SE_WEIGHTS['wxyz-wing'] > SE_WEIGHTS['xyz-wing'] && SE_WEIGHTS['wxyz-wing'] < SE_WEIGHTS['x-chain'], 'WXYZ between XYZ and chains')
+// 续三十九（12-30 13:11 用户「WXYZ 比染色/AIC 还难找」+ 网上口径调研）：SudokuWiki 难度分级 Simple Colouring=Tough / WXYZ=Diabolical / AIC=Extreme；
+// 数道场 WXYZ=关卡9 紫带、简单着色=关卡9、X链=关卡9、XY链=关卡10、AIC=关卡12 黑带。WXYZ 必须高于简单着色与 X链，低于 XY链/X环/强链环/AIC。
+assert.ok(SE_WEIGHTS['wxyz-wing'] > SE_WEIGHTS['simple-coloring'] && SE_WEIGHTS['wxyz-wing'] > SE_WEIGHTS['x-chain'] && SE_WEIGHTS['wxyz-wing'] < SE_WEIGHTS['xy-chain'] && SE_WEIGHTS['wxyz-wing'] < 7.0, 'WXYZ above simple-coloring/X-chain, below XY-chain/X-cycle/strong-ring/AIC')
 assert.ok(SE_WEIGHTS.forcing > SE_WEIGHTS['xy-chain'] && SE_WEIGHTS.guess > SE_WEIGHTS.forcing, 'forcing/guess at the top')
 
 /* ---- 构造盘：只差一格（last-digit / naked-single）→ 1.0 ---- */
@@ -57,17 +60,19 @@ assert.match(SE_RATINGS_NOTE, /非官方/)
 
 /* ---- 抽查实时计算 == 生成表（含 WXYZ / x-chain / xy-chain / UR / BUG+1 对应） ---- */
 const spot = [
-  ['Nx36', 'wxyz-wing', 4.6],
-  ['Nx57', 'x-chain', 6.0],
+  // 续三十九：WXYZ 权重 4.6→6.4 后（Nx36 改由 finned-swordfish 5.4 解出；Nx32/Nx57/Nx66–69 等用到 WXYZ）
+  ['Nx36', 'finned-swordfish', 5.4],
+  ['Nx32', 'wxyz-wing', 6.4],
+  ['Nx57', 'wxyz-wing', 6.4],
   ['Nx25', 'xy-chain', 6.5],
   ['Nx41', 'unique-rectangle', 4.8],
   ['Nx42', 'bug-plus-one', 5.6],
   ['Nx65', 'xy-chain', 6.5],
-  // 硬核第三弹（续三十三）：7 道有趣逻辑 + 3 道 7+ 示例
-  ['Nx66', 'finned-swordfish', 5.4],
-  ['Nx67', 'finned-swordfish', 5.4],
-  ['Nx68', 'bug-plus-one', 5.6],
-  ['Nx69', 'x-chain', 6.0],
+  // 硬核第三弹（续三十三）：7 道有趣逻辑 + 3 道 7+ 示例（续三十九后 Nx66–69 均含 WXYZ → 6.4/6.5）
+  ['Nx66', 'wxyz-wing', 6.5],
+  ['Nx67', 'wxyz-wing', 6.5],
+  ['Nx68', 'wxyz-wing', 6.5],
+  ['Nx69', 'wxyz-wing', 6.4],
   ['Nx70', 'xy-chain', 6.6],
   ['Nx71', 'xy-chain', 6.7],
   ['Nx72', 'strong-ring', 6.8],
@@ -85,12 +90,13 @@ for (const [id, maxTech, score] of spot) {
 }
 
 /* ---- 查询/文案 ---- */
-assert.equal(seRatingFor('Nx57').score, 6.0)
-assert.equal(seRatingFor('Nx57').maxTechnique, 'x-chain')
+assert.equal(seRatingFor('Nx57').score, 6.4)
+assert.equal(seRatingFor('Nx57').maxTechnique, 'wxyz-wing')
 assert.equal(seRatingFor('DIY-xxx'), null)
 assert.equal(seLabel(6), 'SE 参考 6.0')
 assert.equal(seLabel(4.6), 'SE 参考 4.6')
+assert.equal(seLabel(6.4), 'SE 参考 6.4')
 assert.equal(seLabel(8.5), 'SE 参考 8.5'); assert.equal(seLabel(9.9), 'SE 参考 9.9')
-assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
+assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(6.4), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
 
 console.log('web se-rating: 50 题 SE 风格参考分（4.5–9.9；含 7+ 示例 8.5/8.5/9.9）+ 权重阶梯 + 构造盘/抽查/确定性 OK')

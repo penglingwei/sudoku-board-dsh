@@ -54,7 +54,7 @@ const mk = (label, state, kind = 'edit') => ({ label, state: stateOf(state), kin
     ['逻辑工具：鱼（三剑鱼） → 删 r9c4:4', '三剑鱼', 4.4],
     ['逻辑工具：翼（W-Wing） → 删 r1c3:5', 'W翼', 4.4],
     ['逻辑工具：翼（Y翼） → 删 r3c2:8', 'Y翼', 4.2],
-    ['逻辑工具：翼（WXYZ翼） → 删 r3c9:5', 'WXYZ翼', 4.6],
+    ['逻辑工具：翼（WXYZ翼） → 删 r3c9:5', 'WXYZ翼', 6.4],
     ['逻辑工具：剩余（宫剩余） → 删 r4c1:9', '宫剩余', 2.2],
     ['逻辑工具：唯一性（UR1） → 删 r1c1:5', 'UR1（唯一矩形 1）', 4.6],
     ['逻辑工具：唯一性（BUG+1） → 填 r1c1=5', 'BUG+1', 5.6],
@@ -100,16 +100,16 @@ const mk = (label, state, kind = 'edit') => ({ label, state: stateOf(state), kin
   assert.ok(m.shareText.length < 260)
 }
 
-// 5) 逻辑工具：Nx57（SE 6.0）用强链环 6.8 → 更高阶；Nx25（SE 6.5）用 X链 6.0 → 更简洁；同权重 → 相当
+// 5) 逻辑工具：Nx57（续三十九后 SE 6.4）用强链环 6.8 → 更高阶；Nx25（SE 6.5）用 X链 6.0 → 更简洁；同权重 → 相当（Nx30 SE 6.0 + X链 6.0）
 {
   const base = mk('开始', givens80, 'start')
   const harder = buildFinishCard({ entries: [base, mk('逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx57', puzzleLabel: 'Nx57', puzzleLevel: '硬核', timeMs: 60000 })
-  assert.equal(harder.puzzleScore, 6.0); assert.equal(harder.userScore, 6.8); assert.equal(harder.verdict.kind, 'harder'); assert.ok(harder.used.some((t) => t.name === '强链环' && t.weight === 6.8))
+  assert.equal(harder.puzzleScore, 6.4); assert.equal(harder.userScore, 6.8); assert.equal(harder.verdict.kind, 'harder'); assert.ok(harder.used.some((t) => t.name === '强链环' && t.weight === 6.8))
   const simpler = buildFinishCard({ entries: [base, mk('逻辑工具：数链（X链） → 删 r1c3:9', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx25', puzzleLabel: 'Nx25', puzzleLevel: '宗师', timeMs: 90000 })
   assert.equal(simpler.puzzleScore, 6.5); assert.equal(simpler.userScore, 6.0); assert.equal(simpler.verdict.kind, 'simpler'); assert.ok(/更简洁/.test(simpler.verdict.title))
   const same = buildFinishCard({ entries: [base, mk('逻辑工具：数链（XY链） → 删 r3c1:7', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx21', puzzleLabel: 'Nx21', puzzleLevel: '硬核', timeMs: 1000 })
   // Nx21 不在 SE_RATINGS（Nx25–75）→ 无内置分数、givens80 为 80 给定 → 现场 seRate=1.0，不是 6.5；改用一个真实内置+同分：用 Nx57(6.0) + X链 6.0
-  const same2 = buildFinishCard({ entries: [base, mk('逻辑工具：数链（X链） → 删 r1c3:9', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx57', puzzleLabel: 'Nx57', puzzleLevel: '硬核', timeMs: 1000 })
+  const same2 = buildFinishCard({ entries: [base, mk('逻辑工具：数链（X链） → 删 r1c3:9', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx30', puzzleLabel: 'Nx30', puzzleLevel: '宗师', timeMs: 1000 })
   assert.equal(same2.puzzleScore, 6.0); assert.equal(same2.userScore, 6.0); assert.equal(same2.verdict.kind, 'same')
   void same
 }
@@ -159,7 +159,7 @@ function afterState(vals, extra) { return { ...vals, ...extra } }
 {
   const r71 = seRate({ values: givens71 }); assert.equal(r71.score, 1.3)
   const r57 = seRate({ values: { ...givens80 } }); assert.equal(r57.score, 1.0)
-  assert.equal(SE_RATINGS.Nx57.score, 6.0)
+  assert.equal(SE_RATINGS.Nx57.score, 6.4)
 }
 
 console.log('web finish-card: 8 groups — 手动填数分类/逻辑标签解析/80给定相当/71给定猜+自动1更高阶/逻辑更高阶·更简洁·相当/撤销重启重放/ALS·自动1·无状态·无评分/SE一致 OK')
