@@ -4458,6 +4458,64 @@ loop('r46 续四十六：Nx65 同格非双值格 AIC/异数环（r8c6:1+r8c6:4 �
   check('重选 r8c6:1+r8c6:4 点数链→执行：只删 r8c6:6（130→129）；「已执行：异数链 ✓」；时间轴「逻辑工具：数链（异数链） → 删 r8c6:6」', d.candN === G0 - 1 && d.mini && d.mini.text === '已执行：异数链 ✓' && d.mini.status === 'executed' && d.blocks.includes('逻辑工具：数链（异数链） → 删 r8c6:6'), JSON.stringify({ candN: d.candN, mini: d.mini, blocks: d.blocks.slice(-2) }))
 })
 
+loop('r47 续四十七：Nx66 数字 4 带鳍三剑鱼——只选鱼身 6 格（漏两片鳍 r1c6/r3c6）也命中删 r2c5:4；用户原选区 8 格（含 r3c7/已填 r9c9）同样；4 格带鳍X翼仍 inert；2 格不凑整鱼', async (p, { check }) => {
+  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r47-nx66-fish.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const tr = q('figure [data-sb-tool-result]'); const m = q('[data-sb-logic-hit-mini]')
+    return {
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
+      mini: m ? { text: m.textContent.trim(), status: m.getAttribute('data-sb-logic-hit-status') } : null,
+      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+      cands: qa('figure [data-sb-candidate]').map((e) => e.getAttribute('data-sb-candidate')),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+    }
+  })()`)
+  const clearSel = async () => {
+    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
+    if (en) { await p.opt('tool:clear'); await sleep(240) }
+  }
+  const selectCells = async (cells) => {
+    await clearSel()
+    for (const c of cells) {
+      const hasVal = await p.eval(`!!document.querySelector('figure [data-sb-value="${c}"]')`)
+      if (hasVal) await p.cell(c); else await p.cellSafe(c)
+      await sleep(110)
+    }
+    await sleep(300)
+  }
+  await p.fresh(); await sleep(280)
+  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(360)
+  const G0 = (await rd()).cands.length
+  check('导入 Nx66 e02ab181（143 候选）', G0 === 143, JSON.stringify({ G0 }))
+
+  // 1) 只选鱼身 6 格（没选鳍格 r1c6/r3c6）→ 旧版只报 inert 带鳍X翼；现在应命中带鳍三剑鱼删 r2c5:4
+  await selectCells(['r2c6', 'r2c8', 'r5c4', 'r5c8', 'r8c4', 'r8c6'])
+  await p.click('figure [data-sb-option="family:fish"]'); await sleep(950)
+  let d = await rd()
+  check('只选鱼身 6 格（漏两片鳍 r1c6/r3c6）→ 鱼 hit「带鳍三剑鱼」删 r2c5:4（旧版只报 inert 带鳍X翼、0 删数）；候选 143→142；结果说明第 4、6、8 列与鳍 r1c6、r3c6；时间轴「逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4」', d.result && d.result.status === 'hit' && d.mini && d.mini.text === '命中：带鳍三剑鱼' && d.result.matched === '带鳍三剑鱼' && d.result.elim === 'r2c5:4' && d.cands.length === G0 - 1 && !d.cands.includes('r2c5:4') && /第 4、6、8 列/.test(d.result.text) && /r1c6、r3c6/.test(d.result.text) && d.blocks.includes('逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4'), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, candN: d.cands.length, blocks: d.blocks.slice(-2) }))
+
+  await p.quick('undo'); await sleep(650); d = await rd()
+  check('撤销带鳍三剑鱼：r2c5:4 恢复（候选回 143）；时间轴记「撤销：逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4」', d.cands.length === G0 && d.cands.includes('r2c5:4') && d.blocks.some((b) => /^撤销：逻辑工具：鱼（带鳍三剑鱼）/.test(b)), JSON.stringify({ candN: d.cands.length, blocks: d.blocks.slice(-2) }))
+
+  // 2) 用户原选区 8 格（6 鱼身 + r3c7 + 已填 r9c9）→ 仍命中删 r2c5:4
+  await selectCells(['r9c9', 'r2c6', 'r2c8', 'r3c7', 'r5c4', 'r5c8', 'r8c4', 'r8c6'])
+  const sels = (await rd()).sel
+  await p.click('figure [data-sb-option="family:fish"]'); await sleep(950); d = await rd()
+  check('用户原选区 8 格（6 鱼身 + r3c7 + 已填 r9c9）→ 仍 hit「带鳍三剑鱼」删 r2c5:4（多余格不挡）；候选 143→142', sels.length === 8 && d.result && d.result.status === 'hit' && d.result.matched === '带鳍三剑鱼' && d.result.elim === 'r2c5:4' && d.cands.length === G0 - 1 && !d.cands.includes('r2c5:4'), JSON.stringify({ sel: sels, r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, candN: d.cands.length }))
+  await p.quick('undo'); await sleep(650)
+
+  // 3) 只选 4 格（带鳍 X翼 inert）→ 仍 inert、不误删（保留 R26/续二十二 inert 语义）
+  await selectCells(['r2c8', 'r5c4', 'r5c8', 'r8c4'])
+  await p.click('figure [data-sb-option="family:fish"]'); await sleep(950); d = await rd()
+  check('只选 4 格（含 r2c8/r5c4/r5c8/r8c4）→ 仍「成立但无可排除：带鳍 X翼」，候选 143 不变（不硬删）', d.result && d.result.status === 'inert' && /带鳍 X翼/.test(d.result.matched || '') && d.cands.length === G0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched }, candN: d.cands.length }))
+
+  // 4) 只选 2 格 → miss（不自动补全整条鱼）
+  await selectCells(['r2c6', 'r2c8'])
+  await p.click('figure [data-sb-option="family:fish"]'); await sleep(900); d = await rd()
+  check('只选 2 格（r2c6/r2c8）→ 鱼 miss（不凑整条鱼；候选 143 不变）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched }, candN: d.cands.length }))
+})
+
 async function main() {
   const only = ONLY_LIST.length ? loops.filter((l) => ONLY_LIST.some((o) => l.name.includes(o) || l.name.split(' ')[0] === o)) : loops
   if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }

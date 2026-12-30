@@ -624,8 +624,21 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
   if (family === 'fish') {
     const isFinned = (Array.isArray(inst.fins) && inst.fins.length > 0) || /^finned-fish-/.test(String(inst.kind || ''))
     if (isFinned) {
-      const missing = pat.filter((c) => !selSet.has(c)).length
-      if (missing > 1) return false
+      // 续四十七（12-30 18:38 用户 Nx66「这个数字 4 的鱼判断出来了，但是没有正确找到能删的数 r2c5n4」）：
+      // 旧版把「鱼鳍格」也当 pattern 必选格，只允许整条鱼漏选 ≤1 格 → 用户选齐鱼身 6 格
+      // （r2c6/r2c8/r5c4/r5c8/r8c4/r8c6）而没选两片鳍 r1c6/r3c6 时 missing=2 被拒，只剩 inert 带鳍 X翼（无删数）；
+      // 其实带鳍三剑鱼（第 4/6/8 列盖第 2/5/8 行，两鳍都在第 2 宫）→ 删 r2c5:4。
+      // 新口径（保留 R26「漏选 1 格也认」且不让只选 2 格的半条鱼凑数）：
+      //  - 鱼身（非鳍）全选 → 鳍格 0..n 个未选都认（鳍只是成鱼条件，用户不必点鳍格）；
+      //  - 鱼身漏 1 格 → 仅当鳍格全选时认（= 整条鱼只漏 1 格，R26 原语义）；
+      //  - 鱼身漏 ≥2 格 → 不认。
+      const finSet = new Set(Array.isArray(inst.fins) ? inst.fins : [])
+      const fins = pat.filter((c) => finSet.has(c))
+      const base = pat.filter((c) => !finSet.has(c))
+      const missingBase = base.filter((c) => !selSet.has(c)).length
+      const missingFins = fins.filter((c) => !selSet.has(c)).length
+      if (missingBase > 1) return false
+      if (missingBase === 1 && missingFins > 0) return false
     } else if (!covers) return false
     for (const k of selectedKeys) {
       const cell = String(k).split(':')[0]
