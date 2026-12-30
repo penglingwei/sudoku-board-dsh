@@ -30,7 +30,7 @@
 ## 3. 自动化验证（实际执行）
 - `cd web && npm test` → EXIT 0：`logic-tools`（7 families；chains 不含 X环、rings 含；R22/R24/R33 环全走 rings；链/环分离；XY链/分组链/AIC 仍过）、`logic-selection-matrix` **79/79**、`finish-card`、`se-rating`、`hint-image` 等。
 - `cd dsh/plugins/sudoku-board && npm test` → EXIT 0（classic ALS 查看态仅 `als:execute`/`命中：ALS-XY-Wing`；puzzle-switch；host-sync 等）。
-- E2E 局部（本地 Chrome，全部 PASS）：`r37` **14/14**（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 仅命中按钮/执行清标注/撤销清标注、部分候选盘）；`alswxyz` **14/14**；`logicsel` **36/36**（环走数环、链走数链、X链 8 格/XY链 9 格/strong-ring/双色网全过）；`recordimport` **14/14**（数环强链环入时间轴）；`testdev` **37/37**；`update` **21/21**；`v1tools` **32/32**（8 键 3×3 + 整行命中、手机 390 布局）。全量 41 loops / 746 checks 由 deploy 验证（R40 首次部署 40/41 因旧 ALS 用例仍点已删的「清除」子菜单失败，修正用例后随续四十三–续四十四一起上线；PR #69 / #70）。
+- E2E 局部（本地 Chrome，全部 PASS）：`r37` **14/14**（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 仅命中按钮/执行清标注/撤销清标注、部分候选盘）；`alswxyz` **14/14**；`logicsel` **36/36**（环走数环、链走数链、X链 8 格/XY链 9 格/strong-ring/双色网全过）；`recordimport` **14/14**（数环强链环入时间轴）；`testdev` **37/37**；`update` **21/21**；`v1tools` **32/32**（8 键 3×3 + 整行命中、手机 390 布局）。全量 41 loops / **750 checks** 由 deploy 验证（R40 批自身为 745；R40 首次部署 40/41 因旧 ALS 用例仍点已删的「清除」子菜单失败，修正用例后随续四十三–续四十四一起上线 —— deploy `52694916980` success 41/41 loops / 750 checks；PR #69 / #70）。
 - 本地 `v1tools` 布局：桌面 8 键+清空=3×3 + 极简命中整行第 4 行（10 items / rows 4 / cols 3）；手机 390 8 键+清空=3×3 + 极简命中整行第 4 行（9 buttons + full-width mini，高 42）。
 
 ## 4. 设计取舍 / 已知边界
@@ -39,3 +39,13 @@
 - 预览未执行按 Z 取消识别不产生历史节点（识别本身未写入时间轴）；`链` 工具的撤销选项（数字键 6）在预览时同走该逻辑。
 - 非预览类逻辑工具（数对/鱼/翼/剩余/唯一解/着色等）命中即自动执行（旧行为），执行后同样清掉工具 notation；未标记目标仍计入删数清单与历史注记。
 - ALS 构建器仅保留给非网页经典卡无标注时的旧入口；网页/侧栏点 ALS 仍按选区自动推断；查看态不再提供分层/隐藏/清除子菜单（撤销或重做可清）。
+
+## 6. 上线验证（live-after）
+
+- 功能随 **PR #70（续四十三–续四十四）** 部署：head `8bc30b0f` → merge `dd9e8439ad04`，deploy `52694916980` **success**（41 loops / **750 checks** / 0 failed）；`version.json` = `dd9e8439ad04`。（R40 首次部署 `52691690984` 40/41 失败根因=旧 `als` 用例仍点已删子菜单，见 PR #69/#70。）
+- live 探针（真实线上页 1280×900；`live-after/live-after-facts.json` + `live-after-*.png`）：
+  - 逻辑键 8 个含 `family:rings`（subsets/chains/rings/wings/fish/remainders/unique/als + clear）。
+  - 数链预览：mini「命中：摩天楼」`exec=mini`、`role=button`、title「点一下直接执行删数…」；`lelims=['r1c3:9:present','r4c1:9:present']`、`pat=4`、`lines=3`；点 mini 执行后 `lelims=[]/pat=[]/lines=0`，结果卡「已执行（摩天楼）：删 r1c3:9、r4c1:9；已记入时间轴，可撤销（标注已清除）」，时间轴 `逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9`。
+  - 环盘 r4c8+nets：点「数链」→ `miss 未命中…所选候选组合不构成「数链」`（时间轴仍只有 `开始/导入记录`）；点「数环」→ `hit 强链环，删 r1c3:5、r8c1:5`，时间轴 `逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5`。
+  - ALS：查看态 `opts=['als:execute']`、按钮文案「命中：ALS-XY-Wing」、notation=32；点按钮执行后 notation=0、时间轴含 `执行 ALS 删数：r4c3:7、r4c3:8`。
+- 结论：R40–R42 功能在 live 上与本地产物一致；本目录 `after/` 截图来自 R40 本地构建，live 截图见 `live-after/`。

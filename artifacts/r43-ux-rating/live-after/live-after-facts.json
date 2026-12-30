@@ -1,0 +1,260 @@
+{
+ "tag": "live-after",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-30T06:43:16.831Z",
+ "header": {
+  "controls": [
+   {
+    "tag": "BUTTON",
+    "text": "宗师 ③Nx25 · 24 给定",
+    "attrs": "data-web-puzzle-picker= data-web-puzzle-id=Nx25",
+    "vis": true
+   },
+   {
+    "tag": "A",
+    "text": "更新日志",
+    "attrs": "class=btn btn-ghost changelog-link data-web-changelog-link= href=changelog.html",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "说明",
+    "attrs": "data-web-help-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "数独求解器",
+    "attrs": "data-web-solver-top=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导出记录记录",
+    "attrs": "data-web-export-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导出状态状态",
+    "attrs": "data-web-state-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导入导入",
+    "attrs": "data-web-import-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "复制部署 Prompt",
+    "attrs": "data-web-deploy-prompt= data-web-deploy-copied=false",
+    "vis": true
+   },
+   {
+    "tag": "A",
+    "text": "",
+    "attrs": "class=gh-link data-web-github-link=",
+    "vis": true
+   }
+  ],
+  "solverTop": {
+   "text": "数独求解器",
+   "vis": true,
+   "x": 763,
+   "w": 89
+  },
+  "scrollW": 1280,
+  "vw": 1280,
+  "headerSW": 1240,
+  "headerCW": 1240
+ },
+ "picker": {
+  "n": 50,
+  "cards": [
+   {
+    "id": "Nx25",
+    "se": "SE 6.5",
+    "ux": "体验 7.7",
+    "aria": "宗师 ③ · Nx25 · 24 给定 · SE 参考 6.5 · 体验参考 7.7（当前）",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx34",
+    "se": "SE 6.4",
+    "ux": "体验 8.0",
+    "aria": "地狱 ⑤ · Nx34 · 23 给定 · SE 参考 6.4 · 体验参考 8.0",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx36",
+    "se": "SE 5.4",
+    "ux": "体验 6.3",
+    "aria": "奇趣 ① · Nx36 · 24 给定 · SE 参考 5.4 · 体验参考 6.3",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx41",
+    "se": "SE 4.8",
+    "ux": "体验 5.7",
+    "aria": "奇趣 ⑥ · Nx41 · 24 给定 · SE 参考 4.8 · 体验参考 5.7",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx57",
+    "se": "SE 6.4",
+    "ux": "体验 8.2",
+    "aria": "硬核 ⑫ · Nx57 · 24 给定 · SE 参考 6.4 · 体验参考 8.2",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx66",
+    "se": "SE 6.5",
+    "ux": "体验 8.7",
+    "aria": "硬核 ㉑ · Nx66 · 24 给定 · SE 参考 6.5 · 体验参考 8.7",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx72",
+    "se": "SE 6.8",
+    "ux": "体验 9.2",
+    "aria": "硬核 ㉗ · Nx72 · 24 给定 · SE 参考 6.8 · 体验参考 9.2",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx75",
+    "se": "SE 9.9",
+    "ux": "体验 11.9",
+    "aria": "硬核 ㉚ · Nx75 · 25 给定 · SE 参考 9.9 · 体验参考 11.9",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   }
+  ],
+  "hint": "进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度） · 卡片右上「体验 x.x」= 体验参考分（技巧共识分 + 卡点/工作量/扫描/找牌负担，更贴近人做起来难不难）；「SE x.x」= SE 风格技巧共识分（按最难技巧自算）；均 1.0–11.9、自算非官方、与关卡标签不一一对应",
+  "gridSW": 738,
+  "gridCW": 738
+ },
+ "finish": {
+  "open": true,
+  "diff": "SE 1.0 · 入门",
+  "user": "1.0 · 入门",
+  "ux": "体验参考 1.0 · 入门 · 体验参考 1.0（技巧共识 1.0；卡点/工作量/扫描/找牌成本，自算非官方）",
+  "compare": "题目 SE 1.0 ↔ 你的技巧 1.0（相当）",
+  "explain": "题目难度 = SE 参考分（技巧共识，自算非官方：标准逻辑路径最难技巧权重 + 0.1×(多用次数−1)）+ 体验参考分（再叠加卡点/工作量/扫描/找牌成本，自算 UX 向参考）；完成卡对比仍按技巧共识口径。 我的技巧难度 = 本局时间轴实际用到的技巧最大权重：逻辑工具命中技巧、自动1、手动单数填数（唯一余数 1.0 / 排除法 1.2–1.4）；手动非单数填数按「假设 / 试填」8.5；纯手填不",
+  "rect": {
+   "w": 540,
+   "h": 526
+  },
+  "sw": 1280,
+  "vw": 1280
+ },
+ "help": {
+  "title": "使用说明 · 分章节",
+  "chapters": [
+   {
+    "id": "start",
+    "open": true,
+    "title": "快速上手 · 选题目 / 导入 / 进度"
+   },
+   {
+    "id": "solver",
+    "open": true,
+    "title": "数独求解器（下一步提示）"
+   },
+   {
+    "id": "logic",
+    "open": true,
+    "title": "逻辑工具（数对 / 数链 / 数环 / 翼 / 鱼 / 剩余 / 唯一解 / ALS）与评分"
+   },
+   {
+    "id": "tools",
+    "open": false,
+    "title": "工具与快捷键 / 时间轴 / 触控"
+   },
+   {
+    "id": "timer",
+    "open": false,
+    "title": "计时、更新与主屏"
+   },
+   {
+    "id": "io",
+    "open": false,
+    "title": "导入 / 导出"
+   },
+   {
+    "id": "deploy",
+    "open": true,
+    "title": "部署你自己的页面（复制 Prompt 给 AI Agent）"
+   }
+  ],
+  "toc": [
+   "快速上手",
+   "求解器",
+   "逻辑与评分",
+   "快捷键",
+   "计时",
+   "导入导出",
+   "部署"
+  ],
+  "paragraphs": 18,
+  "bodyH": 756,
+  "bodySH": 1833,
+  "solverBtn": true,
+  "h2s": [
+   "快速上手 · 选题目 / 导入 / 进度",
+   "数独求解器（下一步提示）",
+   "逻辑工具（数对 / 数链 / 数环 / 翼 / 鱼 / 剩余 / 唯一解 / A",
+   "工具与快捷键 / 时间轴 / 触控",
+   "计时、更新与主屏",
+   "导入 / 导出",
+   "部署你自己的页面（复制 Prompt 给 AI Agent）"
+  ],
+  "sw": 1280,
+  "vw": 1280
+ },
+ "solverFromHelp": {
+  "open": true,
+  "helpOpen": false,
+  "title": "数独求解器 · 下一步提示",
+  "tech": "Nx25 · 当前盘面 24/81 格（含题目给定）只读 · 不改盘面九宫格标注",
+  "rect": {
+   "w": 580,
+   "h": 872,
+   "t": 14,
+   "b": 886
+  },
+  "vh": 900
+ },
+ "solverFromTop": {
+  "open": true,
+  "helpOpen": false,
+  "tech": "Nx25 · 当前盘面 24/81 格（含题目给定）只读 · 不改盘面九宫格标注",
+  "places": [
+   "填 r3c4=6"
+  ]
+ }
+}

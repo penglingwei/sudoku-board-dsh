@@ -1,0 +1,37 @@
+{
+ "at": "2026-12-30T06:43:51.111Z",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "want": "dd9e8439ad04",
+ "version": {
+  "app": "sudoku-board-web",
+  "version": "dd9e8439ad04",
+  "builtAt": "2026-12-30T06:29:18.962Z"
+ },
+ "indexVersion": "",
+ "app": {
+  "status": 200,
+  "bytes": 928447,
+  "checks": {
+   "rings": true,
+   "ux": true,
+   "solverTop": true,
+   "helpChapter": true,
+   "ratingNote": true,
+   "alsHit": true,
+   "mini": true,
+   "topLabel": true
+  }
+ },
+ "changelog": {
+  "status": 200,
+  "bytes": 115600,
+  "c43": true,
+  "ux": true,
+  "solver": true,
+  "liveSha": false,
+  "deployId": false,
+  "placeholders": true,
+  "checks750": false
+ },
+ "versionOk": true
+}

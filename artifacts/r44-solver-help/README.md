@@ -41,7 +41,7 @@
 
 ## 3. 验证
 
-- E2E 本地（全部 PASS）：`solver`（新增：顶栏求解器按钮可见/在 `.controls`；点它直接开求解器且说明不打开；说明分章节/TOC 7 项/7 章/求解器+部署默认展开/评分段含 arXiv 引用）；`deployprompt` 17/17（部署区在分章节后仍可见、复制 Prompt 文本长度 1855 一致、768 折叠 `details.help` 可展开）；`picker` 18/18；`finishcard` 11/11；`als` 8/8（R40 修改后的新 ALS 语义，旧用例修正）；`r37` 14/14、`alswxyz` 14/14、`logicsel` 36/36、`recordimport` 14/14、`v1tools` 32/32、`testdev` 37/37、`update` 21/21（R40 批）。
+- E2E 本地（全部 PASS）：`solver` **20/20**（新增：顶栏求解器按钮可见/在 `.controls`；点它直接开求解器且说明不打开；说明分章节/TOC 7 项/7 章/求解器+部署默认展开/评分段含 arXiv 引用）；`deployprompt` 17/17（部署区在分章节后仍可见、复制 Prompt 文本长度 1855 一致、768 折叠 `details.help` 可展开）；`picker` 18/18；`finishcard` 11/11；`als` 8/8（R40 修改后的新 ALS 语义，旧用例修正）；`r37` 14/14、`alswxyz` 14/14、`logicsel` 36/36、`recordimport` 14/14、`v1tools` 32/32、`testdev` 37/37、`update` 21/21（R40 批）。
 - 全量 41 loops 由部署 CI 验证（见上线记录）。
 - 移动端：≤959 隐藏桌面按钮（`solver-top` 同 `help-open` 仅在 ≥1040 显示），手机仍走「更多 → 数独求解器」；`solver`/`v1tools`/`ui` 等既有手机布局断言不受影响（见 CI）。
 
@@ -50,3 +50,12 @@
 - 分章节把部分长参考内容（快捷键、计时、导入导出）默认折叠，首次找细节需点开或点目录（快速上手/求解器/逻辑与评分/部署默认展开，主路径不受影响）。
 - 顶栏在 1040–1180px 宽度下会同时出现「说明 / 数独求解器 / 复制部署 Prompt」等按钮；1280 实测不溢出，1024 及以下沿用原隐藏规则（求解器在说明/更多里）；未对 1040–1200 每一档做像素断言。
 - 说明正文仍保留原有长文案（只是分组折叠 + 新增评分段），没有逐句改写精简；若还想更短，可下一批把各章正文再压缩成要点列表。
+
+## 5. 上线验证（deploy 52694916980）
+
+- 功能修订：PR #70 head `8bc30b0f` → merge `dd9e8439ad04`；deploy `52694916980` **success**（41 loops / **750 checks** / 0 failed）；`version.json` = `dd9e8439ad04`；`app.js` 含 `data-web-solver-top`/`数独求解器`/`data-web-help-chapter`/`评分（续四十三）`。
+- live 探针（`live-after/live-after-facts.json` + `live-after-*.png`，真实线上页 1280×900）：
+  - 顶栏：`controls` 含「数独求解器」（x=763、w=89、可见）；点它直接开求解器：`solverFromTop = {open:true, helpOpen:false, tech:'Nx25 · 当前盘面 24/81 格…'}`、`places=['填 r3c4=6']`；说明内旧按钮仍可用（`solverFromHelp.open=true`）。
+  - 说明：标题「使用说明 · 分章节」；7 章 `[start(open), solver(open), logic(open), tools, timer, io, deploy(open)]`；目录 7 项 `[快速上手, 求解器, 逻辑与评分, 快捷键, 计时, 导入导出, 部署]`；正文段数 18、滚动高 1833px（Before：17 段/0 章/2195px）。
+  - 求解器弹层 580×872、视口 900 内（`solverFromHelp.rect={t:14,b:886}`）。
+- 回填：`web/changelog.html` 占位/计数修正随 artifact/docs 回填提交上线；最终 live 版本 = 回填提交 sha（见 PR #70 评论）。

@@ -72,7 +72,7 @@ uxScore = clamp(1.0, 11.9, round((baseScore + uxAdd)×10)/10)
 ## 5. 验证
 
 - `cd web && npm test` → EXIT 0：`se-rating` 新增断言（构造简单题 uxAdd=0；50 题 uxScore∈[score,11.9]、1 位小数、=min(11.9, score+uxAdd)；范围 5.4–11.9；WXYZ Nx57 8.2 > Nx25 7.7；Nx72 9.2；Nx73/74 10.7/10.6；Nx75 11.9；live 与生成表一致；`SE_UX.spot['wxyz-wing'] > aic`）；`finish-card` 新增 Nx57 `puzzleUxScore=8.2 / puzzleUxText=体验参考 8.2 · 大师 / note 含体验负担 1.8`；其余全过。
-- E2E 本地：`picker` **18/18**（新增续四十三体验分断言：50 卡 `体验 x.x`、各题值、aria `体验参考 8.2`、title `技巧共识 6.4 + 体验负担 1.8`、底部说明）；`finishcard` **11/11**（新增 `data-web-finish-puzzle-ux`：80 给定 `体验参考 1.0 · 入门`、71 给定 `体验参考 1.3 · 入门`）；全量 41 loops 由部署 CI 验证（见上线记录）。
+- E2E 本地：`picker` **18/18**（新增续四十三体验分断言：50 卡 `体验 x.x`、各题值、aria `体验参考 8.2`、title `技巧共识 6.4 + 体验负担 1.8`、底部说明）；`finishcard` **11/11**（新增 `data-web-finish-puzzle-ux`：80 给定 `体验参考 1.0 · 入门`、71 给定 `体验参考 1.3 · 入门`）；全量 **41 loops / 750 checks** 由 deploy `52694916980` 验证（0 failed；本批新增 5 项：picker +1 / solver +3 / als +1）。
 - 生成器 `--check`：`gen-se-ratings`、`gen-puzzle-catalog` 均可重跑一致。
 
 ## 6. 局限（诚实说明）
@@ -82,3 +82,10 @@ uxScore = clamp(1.0, 11.9, round((baseScore + uxAdd)×10)/10)
 - 扫描负担用开局空格数近似（24 空以下 0，48 空以上封顶 0.30）；内置题多为 56–57 空，所以固定 +0.30。
 - 完成卡对比仍按技巧共识口径（避免 UX 分与用户技巧分混比）；若想让完成卡也按体验分对比，需要给用户侧也做体验负担模型（另案）。
 - 未来可做：开放「体验分怎么算」明细弹层；找牌成本做盘面级估算；用真人用时数据拟合系数。
+
+## 7. 上线验证（deploy 52694916980）
+
+- 功能修订：PR #70 head `8bc30b0f` → merge `dd9e8439ad04`；deploy `52694916980` **success**（41 loops / **750 checks** / 0 failed；含 R43/R44 新增 5 项断言：picker +1、solver +3、als +1）；`version.json` = `dd9e8439ad04`。
+- fetch（`live-after/fetch-verify-r43.json`）：`app.js` 928 KB 含 `体验参考`、`data-web-solver-top`、`data-web-help-chapter`、`评分（续四十三）`、`命中：ALS-XY-Wing`/`als:execute`、`数环`（UTF-8 与 `\u` 转义双查）；`changelog.html` 含 `id="c43"`。
+- live 探针（`live-after/live-after-facts.json` + `live-after-picker.png`、`live-after-finishcard.png`）：选关卡片双徽标实测 Nx57 体验 8.2 / SE 6.4、Nx66 8.7 / 6.5、Nx72 9.2 / 6.8、Nx25 7.7 / 6.5、Nx36 6.3 / 5.4、Nx75 11.9 / 9.9；aria 含「体验参考 8.2」；完成卡 `[data-web-finish-puzzle-ux]` = 「体验参考 1.0 · 入门 · 体验参考 1.0（技巧共识 1.0；…）」；SE 1.0 对比口径不变。
+- 回填：本段/README/`web/changelog.html`（占位 `__LIVE_SHA__/__DEPLOY_ID__` → `dd9e8439ad04`/`52694916980`、断言数 746→**750**、solver 17→**20**）随 artifact/docs 回填提交上线（再次触发部署重新发布静态页，`app.js` 不变；最终 `version.json` = 回填提交 sha，见 PR #70 评论）。
