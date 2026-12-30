@@ -1,5 +1,5 @@
 // 自动生成：node dsh/plugins/sudoku-board/scripts/gen-puzzle-catalog.mjs（续三十六 右边栏选题目录；勿手改）。
-// 目录 = 内置 Nx01–Nx65（reference/Nx*.json 的题面 + 标题/等级 + SE 参考分（seRate 现场算一次固化））。
+// 目录 = 内置 Nx01–Nx65（reference/Nx*.json 的题面 + 标题/等级 + SE 参考分 + 体验参考分（seRate 现场算一次固化））。
 // 只含题面/元信息/SE 参考分；不含答案/求解路径。等级顺序 = 选关 chips 顺序（硬核→奇趣→…→中等）。
 export const PUZZLE_LEVEL_ORDER = ["硬核","奇趣","炼狱","地狱","宗师","大师","挑战","进阶","中等"]
 export const PUZZLE_CATALOG = [
@@ -12,12 +12,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 28,
     "se": {
       "score": 2,
+      "uxScore": 2,
+      "uxAdd": 0,
       "maxTechnique": "locked-candidate",
       "steps": 35,
       "forced": false
     },
     "seScore": 2,
     "seLevel": "简单",
+    "uxScore": 2,
+    "uxAdd": 0,
+    "uxLevel": "简单",
     "givens": {
       "r1c2": 3,
       "r1c6": 7,
@@ -58,12 +63,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 29,
     "se": {
       "score": 3,
+      "uxScore": 3,
+      "uxAdd": 0,
       "maxTechnique": "naked-pair",
       "steps": 26,
       "forced": false
     },
     "seScore": 3,
     "seLevel": "中等",
+    "uxScore": 3,
+    "uxAdd": 0,
+    "uxLevel": "中等",
     "givens": {
       "r1c5": 5,
       "r1c7": 6,
@@ -105,12 +115,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 30,
     "se": {
       "score": 2,
+      "uxScore": 2,
+      "uxAdd": 0,
       "maxTechnique": "locked-candidate",
       "steps": 32,
       "forced": false
     },
     "seScore": 2,
     "seLevel": "简单",
+    "uxScore": 2,
+    "uxAdd": 0,
+    "uxLevel": "简单",
     "givens": {
       "r1c1": 6,
       "r1c2": 1,
@@ -153,12 +168,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 29,
     "se": {
       "score": 4.4,
+      "uxScore": 5.3,
+      "uxAdd": 0.9,
       "maxTechnique": "w-wing",
       "steps": 31,
       "forced": false
     },
     "seScore": 4.4,
     "seLevel": "困难",
+    "uxScore": 5.3,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c6": 5,
       "r1c7": 7,
@@ -200,12 +220,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 26,
     "se": {
       "score": 4,
+      "uxScore": 4.9,
+      "uxAdd": 0.9,
       "maxTechnique": "x-wing",
       "steps": 35,
       "forced": false
     },
     "seScore": 4,
     "seLevel": "困难",
+    "uxScore": 4.9,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r2c7": 8,
       "r2c9": 5,
@@ -244,12 +269,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 27,
     "se": {
       "score": 4.2,
+      "uxScore": 5.1,
+      "uxAdd": 0.9,
       "maxTechnique": "y-wing",
       "steps": 37,
       "forced": false
     },
     "seScore": 4.2,
     "seLevel": "困难",
+    "uxScore": 5.1,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c3": 2,
       "r1c4": 6,
@@ -289,12 +319,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 30,
     "se": {
       "score": 4.4,
+      "uxScore": 5.3,
+      "uxAdd": 0.9,
       "maxTechnique": "w-wing",
       "steps": 32,
       "forced": false
     },
     "seScore": 4.4,
     "seLevel": "困难",
+    "uxScore": 5.3,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c1": 6,
       "r1c2": 3,
@@ -337,12 +372,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 27,
     "se": {
       "score": 4.2,
+      "uxScore": 5.1,
+      "uxAdd": 0.9,
       "maxTechnique": "y-wing",
       "steps": 29,
       "forced": false
     },
     "seScore": 4.2,
     "seLevel": "困难",
+    "uxScore": 5.1,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c2": 8,
       "r1c5": 2,
@@ -382,12 +422,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 29,
     "se": {
       "score": 5,
+      "uxScore": 5.9,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-x-wing",
       "steps": 34,
       "forced": false
     },
     "seScore": 5,
     "seLevel": "困难",
+    "uxScore": 5.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c3": 2,
       "r1c5": 8,
@@ -429,12 +474,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 28,
     "se": {
       "score": 5.6,
+      "uxScore": 6.5,
+      "uxAdd": 0.9,
       "maxTechnique": "bug-plus-one",
       "steps": 25,
       "forced": false
     },
     "seScore": 5.6,
     "seLevel": "专家",
+    "uxScore": 6.5,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c3": 5,
       "r1c4": 3,
@@ -475,12 +525,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 29,
     "se": {
       "score": 6.5,
+      "uxScore": 8.1,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 34,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.1,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c4": 1,
       "r1c5": 7,
@@ -522,12 +577,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 26,
     "se": {
       "score": 5,
+      "uxScore": 5.9,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-x-wing",
       "steps": 37,
       "forced": false
     },
     "seScore": 5,
     "seLevel": "困难",
+    "uxScore": 5.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c4": 3,
       "r1c5": 1,
@@ -566,12 +626,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 26,
     "se": {
       "score": 5.6,
+      "uxScore": 6.5,
+      "uxAdd": 0.9,
       "maxTechnique": "bug-plus-one",
       "steps": 41,
       "forced": false
     },
     "seScore": 5.6,
     "seLevel": "专家",
+    "uxScore": 6.5,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c3": 8,
       "r1c6": 1,
@@ -610,12 +675,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 5,
+      "uxScore": 5.9,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-x-wing",
       "steps": 42,
       "forced": false
     },
     "seScore": 5,
     "seLevel": "困难",
+    "uxScore": 5.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c3": 7,
       "r2c1": 2,
@@ -652,12 +722,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 4.4,
+      "uxScore": 5.3,
+      "uxAdd": 0.9,
       "maxTechnique": "w-wing",
       "steps": 50,
       "forced": false
     },
     "seScore": 4.4,
     "seLevel": "困难",
+    "uxScore": 5.3,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c3": 1,
       "r1c7": 3,
@@ -694,12 +769,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 39,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 2,
       "r1c3": 5,
@@ -737,12 +817,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 4.4,
+      "uxScore": 5.3,
+      "uxAdd": 0.9,
       "maxTechnique": "xyz-wing",
       "steps": 36,
       "forced": false
     },
     "seScore": 4.4,
     "seLevel": "困难",
+    "uxScore": 5.3,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c6": 4,
       "r1c9": 5,
@@ -780,12 +865,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 4.7,
+      "uxScore": 5.6,
+      "uxAdd": 0.9,
       "maxTechnique": "w-wing",
       "steps": 40,
       "forced": false
     },
     "seScore": 4.7,
     "seLevel": "困难",
+    "uxScore": 5.6,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c2": 2,
       "r1c3": 4,
@@ -823,12 +913,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 6.5,
+      "uxScore": 7.7,
+      "uxAdd": 1.2,
       "maxTechnique": "xy-chain",
       "steps": 38,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.7,
+    "uxAdd": 1.2,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 8,
       "r1c8": 7,
@@ -866,12 +961,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 4.6,
+      "uxScore": 5.5,
+      "uxAdd": 0.9,
       "maxTechnique": "xyz-wing",
       "steps": 39,
       "forced": false
     },
     "seScore": 4.6,
     "seLevel": "困难",
+    "uxScore": 5.5,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 2,
       "r2c1": 3,
@@ -909,12 +1009,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 5,
+      "uxScore": 5.9,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-x-wing",
       "steps": 34,
       "forced": false
     },
     "seScore": 5,
     "seLevel": "困难",
+    "uxScore": 5.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c4": 8,
       "r2c2": 5,
@@ -952,12 +1057,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 5.6,
+      "uxScore": 6.5,
+      "uxAdd": 0.9,
       "maxTechnique": "bug-plus-one",
       "steps": 34,
       "forced": false
     },
     "seScore": 5.6,
     "seLevel": "专家",
+    "uxScore": 6.5,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c2": 8,
       "r1c4": 6,
@@ -995,12 +1105,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 4.7,
+      "uxScore": 5.6,
+      "uxAdd": 0.9,
       "maxTechnique": "xyz-wing",
       "steps": 43,
       "forced": false
     },
     "seScore": 4.7,
     "seLevel": "困难",
+    "uxScore": 5.6,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c7": 2,
       "r2c1": 8,
@@ -1037,12 +1152,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 25,
     "se": {
       "score": 5.6,
+      "uxScore": 6.7,
+      "uxAdd": 1.1,
       "maxTechnique": "finned-jellyfish",
       "steps": 33,
       "forced": false
     },
     "seScore": 5.6,
     "seLevel": "专家",
+    "uxScore": 6.7,
+    "uxAdd": 1.1,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 9,
       "r1c3": 1,
@@ -1080,12 +1200,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 7.7,
+      "uxAdd": 1.2,
       "maxTechnique": "xy-chain",
       "steps": 32,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.7,
+    "uxAdd": 1.2,
+    "uxLevel": "大师",
     "givens": {
       "r1c4": 4,
       "r2c3": 8,
@@ -1122,12 +1247,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.2,
+      "uxAdd": 1.8,
       "maxTechnique": "wxyz-wing",
       "steps": 39,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.2,
+    "uxAdd": 1.8,
+    "uxLevel": "大师",
     "givens": {
       "r1c2": 3,
       "r1c3": 1,
@@ -1164,12 +1294,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 4.5,
+      "uxScore": 5.4,
+      "uxAdd": 0.9,
       "maxTechnique": "w-wing",
       "steps": 40,
       "forced": false
     },
     "seScore": 4.5,
     "seLevel": "困难",
+    "uxScore": 5.4,
+    "uxAdd": 0.9,
+    "uxLevel": "困难",
     "givens": {
       "r1c7": 8,
       "r1c9": 4,
@@ -1205,12 +1340,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.5,
+      "uxScore": 8.7,
+      "uxAdd": 2.2,
       "maxTechnique": "xy-chain",
       "steps": 41,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.7,
+    "uxAdd": 2.2,
+    "uxLevel": "极限",
     "givens": {
       "r1c2": 6,
       "r1c3": 3,
@@ -1246,12 +1386,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.1,
+      "uxAdd": 1.6,
       "maxTechnique": "xy-chain",
       "steps": 38,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.1,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 9,
       "r1c3": 1,
@@ -1288,12 +1433,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6,
+      "uxScore": 7.1,
+      "uxAdd": 1.1,
       "maxTechnique": "x-chain",
       "steps": 47,
       "forced": false
     },
     "seScore": 6,
     "seLevel": "专家",
+    "uxScore": 7.1,
+    "uxAdd": 1.1,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 9,
       "r2c2": 8,
@@ -1330,12 +1480,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.5,
+      "uxScore": 7.9,
+      "uxAdd": 1.4,
       "maxTechnique": "xy-chain",
       "steps": 36,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.9,
+    "uxAdd": 1.4,
+    "uxLevel": "大师",
     "givens": {
       "r1c2": 6,
       "r1c5": 1,
@@ -1371,12 +1526,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 35,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 3,
       "r1c4": 1,
@@ -1412,12 +1572,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.5,
+      "uxScore": 8.3,
+      "uxAdd": 1.8,
       "maxTechnique": "xy-chain",
       "steps": 46,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.3,
+    "uxAdd": 1.8,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 4,
       "r1c8": 1,
@@ -1453,12 +1618,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 7,
       "r1c5": 4,
@@ -1494,12 +1664,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 7.9,
+      "uxAdd": 1.4,
       "maxTechnique": "xy-chain",
       "steps": 34,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.9,
+    "uxAdd": 1.4,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 6,
       "r1c6": 8,
@@ -1536,12 +1711,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 5.4,
+      "uxScore": 6.3,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-swordfish",
       "steps": 38,
       "forced": false
     },
     "seScore": 5.4,
     "seLevel": "困难",
+    "uxScore": 6.3,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c4": 2,
       "r1c7": 6,
@@ -1578,12 +1758,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.2,
+      "uxAdd": 1.8,
       "maxTechnique": "wxyz-wing",
       "steps": 42,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.2,
+    "uxAdd": 1.8,
+    "uxLevel": "大师",
     "givens": {
       "r1c2": 6,
       "r1c7": 1,
@@ -1620,12 +1805,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6,
+      "uxScore": 6.9,
+      "uxAdd": 0.9,
       "maxTechnique": "x-chain",
       "steps": 40,
       "forced": false
     },
     "seScore": 6,
     "seLevel": "专家",
+    "uxScore": 6.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 2,
       "r1c6": 3,
@@ -1661,12 +1851,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 4.6,
+      "uxScore": 5.5,
+      "uxAdd": 0.9,
       "maxTechnique": "crane",
       "steps": 41,
       "forced": false
     },
     "seScore": 4.6,
     "seLevel": "困难",
+    "uxScore": 5.5,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 2,
       "r1c7": 9,
@@ -1703,12 +1898,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 5.4,
+      "uxScore": 6.5,
+      "uxAdd": 1.1,
       "maxTechnique": "finned-swordfish",
       "steps": 35,
       "forced": false
     },
     "seScore": 5.4,
     "seLevel": "困难",
+    "uxScore": 6.5,
+    "uxAdd": 1.1,
+    "uxLevel": "专家",
     "givens": {
       "r1c7": 2,
       "r1c9": 7,
@@ -1745,12 +1945,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 4.8,
+      "uxScore": 5.7,
+      "uxAdd": 0.9,
       "maxTechnique": "unique-rectangle",
       "steps": 35,
       "forced": false
     },
     "seScore": 4.8,
     "seLevel": "困难",
+    "uxScore": 5.7,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 5,
       "r1c2": 6,
@@ -1787,12 +1992,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 5.6,
+      "uxScore": 6.7,
+      "uxAdd": 1.1,
       "maxTechnique": "bug-plus-one",
       "steps": 37,
       "forced": false
     },
     "seScore": 5.6,
     "seLevel": "专家",
+    "uxScore": 6.7,
+    "uxAdd": 1.1,
+    "uxLevel": "专家",
     "givens": {
       "r1c4": 9,
       "r2c2": 5,
@@ -1829,12 +2039,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6.5,
+      "uxScore": 7.9,
+      "uxAdd": 1.4,
       "maxTechnique": "xy-chain",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.9,
+    "uxAdd": 1.4,
+    "uxLevel": "大师",
     "givens": {
       "r1c5": 3,
       "r2c3": 8,
@@ -1870,12 +2085,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 22,
     "se": {
       "score": 5,
+      "uxScore": 5.9,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-x-wing",
       "steps": 41,
       "forced": false
     },
     "seScore": 5,
     "seLevel": "困难",
+    "uxScore": 5.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c6": 6,
       "r2c2": 8,
@@ -1910,12 +2130,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 43,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 3,
       "r1c5": 7,
@@ -1952,12 +2177,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.5,
+      "uxAdd": 2,
       "maxTechnique": "wxyz-wing",
       "steps": 48,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.5,
+    "uxAdd": 2,
+    "uxLevel": "极限",
     "givens": {
       "r1c7": 1,
       "r1c9": 2,
@@ -1994,12 +2224,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 23,
     "se": {
       "score": 6,
+      "uxScore": 6.9,
+      "uxAdd": 0.9,
       "maxTechnique": "x-chain",
       "steps": 53,
       "forced": false
     },
     "seScore": 6,
     "seLevel": "专家",
+    "uxScore": 6.9,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c1": 1,
       "r1c2": 3,
@@ -2035,12 +2270,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.1,
+      "uxAdd": 1.6,
       "maxTechnique": "xy-chain",
       "steps": 44,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.1,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r2c2": 2,
       "r2c3": 7,
@@ -2077,12 +2317,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.6,
+      "uxScore": 8.9,
+      "uxAdd": 2.3,
       "maxTechnique": "xy-chain",
       "steps": 53,
       "forced": false
     },
     "seScore": 6.6,
     "seLevel": "专家",
+    "uxScore": 8.9,
+    "uxAdd": 2.3,
+    "uxLevel": "极限",
     "givens": {
       "r1c3": 6,
       "r1c4": 2,
@@ -2119,12 +2364,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 40,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c2": 1,
       "r1c4": 9,
@@ -2161,12 +2411,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8,
+      "uxAdd": 1.6,
       "maxTechnique": "wxyz-wing",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 8,
       "r1c6": 4,
@@ -2203,12 +2458,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.1,
+      "uxAdd": 1.6,
       "maxTechnique": "xy-chain",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.1,
+    "uxAdd": 1.6,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 3,
       "r1c6": 1,
@@ -2245,12 +2505,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 5.4,
+      "uxScore": 6.3,
+      "uxAdd": 0.9,
       "maxTechnique": "finned-swordfish",
       "steps": 50,
       "forced": false
     },
     "seScore": 5.4,
     "seLevel": "困难",
+    "uxScore": 6.3,
+    "uxAdd": 0.9,
+    "uxLevel": "专家",
     "givens": {
       "r1c3": 7,
       "r2c3": 2,
@@ -2287,12 +2552,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.5,
+      "uxAdd": 2,
       "maxTechnique": "xy-chain",
       "steps": 48,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.5,
+    "uxAdd": 2,
+    "uxLevel": "极限",
     "givens": {
       "r1c1": 7,
       "r1c2": 6,
@@ -2329,12 +2599,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.7,
+      "uxScore": 9.1,
+      "uxAdd": 2.4,
       "maxTechnique": "xy-chain",
       "steps": 55,
       "forced": false
     },
     "seScore": 6.7,
     "seLevel": "专家",
+    "uxScore": 9.1,
+    "uxAdd": 2.4,
+    "uxLevel": "极限",
     "givens": {
       "r1c5": 3,
       "r1c9": 6,
@@ -2371,12 +2646,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 7.7,
+      "uxAdd": 1.2,
       "maxTechnique": "xy-chain",
       "steps": 44,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 7.7,
+    "uxAdd": 1.2,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 7,
       "r1c9": 2,
@@ -2413,12 +2693,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.2,
+      "uxAdd": 1.8,
       "maxTechnique": "wxyz-wing",
       "steps": 47,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.2,
+    "uxAdd": 1.8,
+    "uxLevel": "大师",
     "givens": {
       "r1c1": 9,
       "r1c4": 8,
@@ -2455,12 +2740,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.6,
+      "uxScore": 8.7,
+      "uxAdd": 2.1,
       "maxTechnique": "xy-chain",
       "steps": 40,
       "forced": false
     },
     "seScore": 6.6,
     "seLevel": "专家",
+    "uxScore": 8.7,
+    "uxAdd": 2.1,
+    "uxLevel": "极限",
     "givens": {
       "r1c3": 8,
       "r1c5": 1,
@@ -2497,12 +2787,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.6,
+      "uxAdd": 2.2,
       "maxTechnique": "wxyz-wing",
       "steps": 46,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.6,
+    "uxAdd": 2.2,
+    "uxLevel": "极限",
     "givens": {
       "r1c6": 7,
       "r1c7": 1,
@@ -2539,12 +2834,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.6,
+      "uxScore": 8.9,
+      "uxAdd": 2.3,
       "maxTechnique": "xy-chain",
       "steps": 42,
       "forced": false
     },
     "seScore": 6.6,
     "seLevel": "专家",
+    "uxScore": 8.9,
+    "uxAdd": 2.3,
+    "uxLevel": "极限",
     "givens": {
       "r1c1": 7,
       "r2c7": 7,
@@ -2581,12 +2881,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.6,
+      "uxAdd": 2.2,
       "maxTechnique": "wxyz-wing",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.6,
+    "uxAdd": 2.2,
+    "uxLevel": "极限",
     "givens": {
       "r1c3": 3,
       "r1c4": 8,
@@ -2623,12 +2928,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.4,
+      "uxScore": 8.4,
+      "uxAdd": 2,
       "maxTechnique": "wxyz-wing",
       "steps": 45,
       "forced": false
     },
     "seScore": 6.4,
     "seLevel": "专家",
+    "uxScore": 8.4,
+    "uxAdd": 2,
+    "uxLevel": "大师",
     "givens": {
       "r1c3": 9,
       "r1c4": 5,
@@ -2665,12 +2975,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.3,
+      "uxAdd": 1.8,
       "maxTechnique": "wxyz-wing",
       "steps": 46,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.3,
+    "uxAdd": 1.8,
+    "uxLevel": "大师",
     "givens": {
       "r1c6": 6,
       "r1c7": 5,
@@ -2707,12 +3022,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.5,
+      "uxAdd": 2,
       "maxTechnique": "xy-chain",
       "steps": 49,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.5,
+    "uxAdd": 2,
+    "uxLevel": "极限",
     "givens": {
       "r1c1": 9,
       "r1c3": 5,
@@ -2749,12 +3069,17 @@ export const PUZZLE_CATALOG = [
     "givensCount": 24,
     "se": {
       "score": 6.5,
+      "uxScore": 8.5,
+      "uxAdd": 2,
       "maxTechnique": "xy-chain",
       "steps": 47,
       "forced": false
     },
     "seScore": 6.5,
     "seLevel": "专家",
+    "uxScore": 8.5,
+    "uxAdd": 2,
+    "uxLevel": "极限",
     "givens": {
       "r1c1": 3,
       "r1c2": 2,

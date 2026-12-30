@@ -30,7 +30,7 @@
 ## 3. 自动化验证（实际执行）
 - `cd web && npm test` → EXIT 0：`logic-tools`（7 families；chains 不含 X环、rings 含；R22/R24/R33 环全走 rings；链/环分离；XY链/分组链/AIC 仍过）、`logic-selection-matrix` **79/79**、`finish-card`、`se-rating`、`hint-image` 等。
 - `cd dsh/plugins/sudoku-board && npm test` → EXIT 0（classic ALS 查看态仅 `als:execute`/`命中：ALS-XY-Wing`；puzzle-switch；host-sync 等）。
-- E2E 局部（本地 Chrome，全部 PASS）：`r37` **14/14**（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 仅命中按钮/执行清标注/撤销清标注、部分候选盘）；`alswxyz` **14/14**；`logicsel` **36/36**（环走数环、链走数链、X链 8 格/XY链 9 格/strong-ring/双色网全过）；`recordimport` **14/14**（数环强链环入时间轴）；`testdev` **37/37**；`update` **21/21**；`v1tools` **32/32**（8 键 3×3 + 整行命中、手机 390 布局）。全量 41 loops / 745 checks 由 deploy 验证（PR 评论更新）。
+- E2E 局部（本地 Chrome，全部 PASS）：`r37` **14/14**（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 仅命中按钮/执行清标注/撤销清标注、部分候选盘）；`alswxyz` **14/14**；`logicsel` **36/36**（环走数环、链走数链、X链 8 格/XY链 9 格/strong-ring/双色网全过）；`recordimport` **14/14**（数环强链环入时间轴）；`testdev` **37/37**；`update` **21/21**；`v1tools` **32/32**（8 键 3×3 + 整行命中、手机 390 布局）。全量 41 loops / 746 checks 由 deploy 验证（R40 首次部署 40/41 因旧 ALS 用例仍点已删的「清除」子菜单失败，修正用例后随续四十三–续四十四一起上线；PR #69 / #70）。
 - 本地 `v1tools` 布局：桌面 8 键+清空=3×3 + 极简命中整行第 4 行（10 items / rows 4 / cols 3）；手机 390 8 键+清空=3×3 + 极简命中整行第 4 行（9 buttons + full-width mini，高 42）。
 
 ## 4. 设计取舍 / 已知边界

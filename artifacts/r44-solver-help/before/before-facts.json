@@ -1,0 +1,189 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-30T06:20:12.021Z",
+ "header": {
+  "controls": [
+   {
+    "tag": "BUTTON",
+    "text": "宗师 ③Nx25 · 24 给定",
+    "attrs": "data-web-puzzle-picker= data-web-puzzle-id=Nx25",
+    "vis": true
+   },
+   {
+    "tag": "A",
+    "text": "更新日志",
+    "attrs": "class=btn btn-ghost changelog-link data-web-changelog-link= href=changelog.html",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "说明",
+    "attrs": "data-web-help-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导出记录记录",
+    "attrs": "data-web-export-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导出状态状态",
+    "attrs": "data-web-state-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "导入导入",
+    "attrs": "data-web-import-open=",
+    "vis": true
+   },
+   {
+    "tag": "BUTTON",
+    "text": "复制部署 Prompt",
+    "attrs": "data-web-deploy-prompt= data-web-deploy-copied=false",
+    "vis": true
+   },
+   {
+    "tag": "A",
+    "text": "",
+    "attrs": "class=gh-link data-web-github-link=",
+    "vis": true
+   }
+  ],
+  "solverTop": null,
+  "scrollW": 1280,
+  "vw": 1280,
+  "headerSW": 1240,
+  "headerCW": 1240
+ },
+ "picker": {
+  "n": 50,
+  "cards": [
+   {
+    "id": "Nx25",
+    "se": "SE 6.5",
+    "ux": "",
+    "aria": "宗师 ③ · Nx25 · 24 给定 · SE 参考 6.5（当前）",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx34",
+    "se": "SE 6.4",
+    "ux": "",
+    "aria": "地狱 ⑤ · Nx34 · 23 给定 · SE 参考 6.4",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx36",
+    "se": "SE 5.4",
+    "ux": "",
+    "aria": "奇趣 ① · Nx36 · 24 给定 · SE 参考 5.4",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx41",
+    "se": "SE 4.8",
+    "ux": "",
+    "aria": "奇趣 ⑥ · Nx41 · 24 给定 · SE 参考 4.8",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx57",
+    "se": "SE 6.4",
+    "ux": "",
+    "aria": "硬核 ⑫ · Nx57 · 24 给定 · SE 参考 6.4",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx66",
+    "se": "SE 6.5",
+    "ux": "",
+    "aria": "硬核 ㉑ · Nx66 · 24 给定 · SE 参考 6.5",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx72",
+    "se": "SE 6.8",
+    "ux": "",
+    "aria": "硬核 ㉗ · Nx72 · 24 给定 · SE 参考 6.8",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   },
+   {
+    "id": "Nx75",
+    "se": "SE 9.9",
+    "ux": "",
+    "aria": "硬核 ㉚ · Nx75 · 25 给定 · SE 参考 9.9",
+    "h": 108,
+    "w": 177,
+    "sw": 175,
+    "cw": 175
+   }
+  ],
+  "hint": "进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度） · 卡片右上「SE x.x」= SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）",
+  "gridSW": 738,
+  "gridCW": 738
+ },
+ "finish": {
+  "open": true,
+  "diff": "SE 1.0 · 入门",
+  "user": "1.0 · 入门",
+  "ux": "",
+  "compare": "题目 SE 1.0 ↔ 你的技巧 1.0（相当）",
+  "explain": "题目难度 = SE 参考分（自算，非官方）：标准逻辑路径的最难技巧权重（内置题离线预算，自定义题现场估算）。 我的技巧难度 = 本局时间轴实际用到的技巧最大权重：逻辑工具命中技巧、自动1、手动单数填数（唯一余数 1.0 / 排除法 1.2–1.4）；手动非单数填数按「假设 / 试填」8.5；纯手填不编造。 权重沿用 SE 参考权重；异数环（AIC）7.0、ALS 6.5、剩余类 2.2–2.6 为",
+  "rect": {
+   "w": 540,
+   "h": 487
+  },
+  "sw": 1280,
+  "vw": 1280
+ },
+ "help": {
+  "title": "使用说明 · 快捷键",
+  "chapters": [],
+  "toc": [],
+  "paragraphs": 17,
+  "bodyH": 756,
+  "bodySH": 2195,
+  "solverBtn": true,
+  "h2s": [],
+  "sw": 1280,
+  "vw": 1280
+ },
+ "solverFromHelp": {
+  "open": true,
+  "helpOpen": false,
+  "title": "数独求解器 · 下一步提示",
+  "tech": "Nx25 · 当前盘面 24/81 格（含题目给定）只读 · 不改盘面九宫格标注",
+  "rect": {
+   "w": 580,
+   "h": 872,
+   "t": 14,
+   "b": 886
+  },
+  "vh": 900
+ }
+}

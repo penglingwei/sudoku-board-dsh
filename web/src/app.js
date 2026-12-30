@@ -302,7 +302,7 @@ function planRecordImport(det) {
   }
 }
 
-function helpParagraphs(deploy) {
+function helpParagraphsRaw(deploy) {
   const d = deploy || {}
   return [
     h('p', { key: 'p-import' }, '导入（自动识别格式）：点右上角「导入」（手机在更多里），把内容粘贴进来或点「选择 .json / .md 文件」；在页面空白处 Ctrl+V 也可直接识别。支持 4 种，自动判断无需选格式：① 从 sudoku.coach 复制题面（Ctrl+C 压缩文本 SCv7_32_… 或 Ctrl+X 81 位）；② 81 位题面（1–9 给定、0 或 . 空格）与 9 行网格；③ 本页「导出记录」.json（默认含每步完整状态，可连时间轴一起还原；取消勾选则只还原当前盘面）/ .md（回放 JSON 只含当前盘面）；④ 「导出状态」.json / .md（盘面+候选+标注，无时间轴）。'),
@@ -319,10 +319,11 @@ function helpParagraphs(deploy) {
     h('p', { key: 'p-timer' }, '计时：电脑端贴在右侧「工具卡片」外上方居中、手机端在左上角图标下面显示本题累计用时（自动开始）；点「暂停」停止累计、再点「继续」接着计时（暂停期间不计时）。暂停时盘面会变灰、中间出现大「▶ 继续」按钮，点它即可接着计时；页面/PWA 退到后台（切标签页、切 App、锁屏、回到主屏幕）会自动暂停，回到页面后仍保持暂停，点「继续」才继续累计（刷新页面不算退后台，计时继续）。每题用时保存在本机（换题不丢，刷新后接着累计）；题目卡片上会显示该题已记录用时。完成题目（81 格全对）后计时自动停止：胶囊显示「已完成」、按钮禁用，不会灰盘、也不会出现「继续」按钮（「暂停」仍是用户主动暂停：灰盘 + 中间「继续」）；撤销/改盘使题目未完成时计时自动恢复。'),
     IS_V2 ? h('p', { key: 'p-v2' }, 'v2 版本预览（本页 /v2/）：与正式页同一套棋盘/工具条/时间轴，额外多了「逻辑」页签（F，排在最后——原 ALS 位置；正式页也有）与右侧 6 个逻辑键（数对 = 显/隐数对·三/四数对、数链 = 同数链+异数链+X环、翼 = XY/XYZ/W、鱼 = X翼/三剑鱼/水母+带鳍/退化鱼、剩余 = 宫剩余/行列剩余/group剩余、ALS = 构建/查看）：逻辑页默认多选——点候选数字或点空格多选都行（不选 = 整盘不查，先选再判定），选多了/只选格也能识别；命中删数/填数并记入时间轴（可撤销）；成环/成鱼但无可排除时会说「成立但无可排除」而不是未命中。顶部「地址链路」支持 /v2/Nx36/Nx34/Nx25 或输入框载入多题链路（上一题 / 下一题 / 点卡片切换）；Escape 清空所选（保留多选）。') : null,
     h('p', { key: 'p-logic', className: 'help-logic-note', 'data-web-help-logic-note': '' }, h('b', null, '「逻辑」工具不是数独求解器：'), '它只按你选中的候选数/格，判断这组选区构成哪个技巧（数对/数链/翼/鱼/剩余/唯一解/ALS），命中就删该技巧能删的候选或填数，并把识别信息记进时间轴；没识别到就如实报未命中，不会拿别处/无关的 W 翼/强链环硬凑，也不会替你找下一步或整盘求解（选错了/不够就报未命中，你也可以直接手动删候选）。'),
+    h('p', { key: 'p-rating', className: 'help-rating-note', 'data-web-help-rating-note': '' }, h('b', null, '评分（续四十三）：'), '本页同时给两个参考分（1.0–11.9，自算，非官方）：① SE 参考分（技巧共识）＝标准逻辑路径最难技巧权重 + 0.1×(多用次数−1)，用来和「我的技巧难度」同口径对比；② 体验参考分（UX）＝技巧共识分 + 体验负担（连招步数、硬技巧卡点次数、深链/环/AIC 步、开局扫描、找牌成本——WXYZ 多格翼/链网更难一眼看到）。调研：arXiv:1403.7373（1700+ 题/数百人实测：预测人类用时最好的是人解模型，难度来自单步复杂度 + 步骤间依赖/可走选择）；arXiv:2507.21137（5 个网站难度标签：4/5 与「人解 Nishio 步数」/SAT 子句分布对齐，极端站异常；社区没有统一评分）；SudokuWiki / 数道场 / HoDoKu 技巧分级作为技巧共识底表。简单题（技巧共识 <4.0）不加体验负担。'),
     h('p', { key: 'p-solver', className: 'help-solver-note', 'data-web-help-solver-note': '' }, h('b', null, '数独求解器（独立入口，不是逻辑工具）：'), '按当前盘面状态（已填数字 + 候选标记；未标候选的格自动补合法候选）给出下一步提示：技巧/理由/要填的格或要删的候选；只读、不改盘面、不直接给完整答案；逻辑阶梯无单步的 7+ 题回退为唯一解的一格提示；试填错误/矛盾先指出要撤销的格。仅支持经典 9×9。需要「下一步怎么走」时用它，想练「为什么」就继续用逻辑工具按选区识别。'),
     h('div', { key: 'p-solver-btn', className: 'help-solver-actions' },
       h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-open': '', onClick: d.onOpenSolver || (() => {}), title: '打开数独求解器（按当前盘面给下一步提示；与逻辑工具分开）' }, '打开数独求解器（下一步提示）'),
-      h('span', { className: 'help-solver-hint' }, '手机也可从「更多 → 数独求解器」打开；逻辑工具仍只按你选中的候选/格识别技巧。')),
+      h('span', { className: 'help-solver-hint' }, '电脑端顶栏「数独求解器」是一级入口；手机可从「更多 → 数独求解器」打开。逻辑工具仍只按你选中的候选/格识别技巧。')),
     // 续十九 (2026-12-28 晚 18:56 user): one-click "copy deploy prompt" so anyone can hand the repo to their
     // AI agent and get their own GitHub Pages (or run it locally). Same text as the topbar/footer buttons.
     h('div', { key: 'p-deploy', className: 'help-deploy', 'data-web-deploy-help': '' },
@@ -340,6 +341,46 @@ function helpParagraphs(deploy) {
     ),
     h('p', { key: 'p-save', className: 'muted' }, '进度自动保存在本机浏览器（localStorage）；换题不丢、刷新可继续；每题可用工具条里的「重做」：点一次即在时间轴末尾追加一个「重启」环节并回到题目最初（前面的步骤保留在时间轴，可回看；点「撤销」会记「撤销：重启」并退回重启前）。题面与编辑不会上传；本页为静态站点，无后端。'),
   ]
+}
+
+/** 续四十四（12-30 14:05 用户「『说明』太冗长了，结构化一点，分章节」）：
+ * 说明按章节拆成可折叠的 details + 顶部章节目录：快速上手 / 求解器 / 逻辑工具 / 工具与快捷键 /
+ * 计时与更新 / 导入导出 / 部署 Prompt；默认展开常用章节，长参考章节折叠；点目录按钮会打开对应章节并滚过去。 */
+function helpParagraphs(deploy) {
+  const raw = helpParagraphsRaw(deploy)
+  const byKey = {}
+  for (const node of raw) { const k = node && (node.key || (node.props && node.props.key)); if (k) byKey[String(k)] = node }
+  const chapters = [
+    { id: 'start', title: '快速上手 · 选题目 / 导入 / 进度', toc: '快速上手', open: true, keys: ['p-import', 'p-paste', 'p-picker', 'p-builtin', 'p-save'] },
+    { id: 'solver', title: '数独求解器（下一步提示）', toc: '求解器', open: true, keys: ['p-solver', 'p-solver-btn'] },
+    { id: 'logic', title: '逻辑工具（数对 / 数链 / 数环 / 翼 / 鱼 / 剩余 / 唯一解 / ALS）与评分', toc: '逻辑与评分', open: true, keys: ['p-logic', 'p-rating', 'p-v2'] },
+    { id: 'tools', title: '工具与快捷键 / 时间轴 / 触控', toc: '快捷键', open: false, keys: ['p-keys', 'p-redo', 'p-touch'] },
+    { id: 'timer', title: '计时、更新与主屏', toc: '计时', open: false, keys: ['p-timer', 'p-update', 'p-home'] },
+    { id: 'io', title: '导入 / 导出', toc: '导入导出', open: false, keys: ['p-export', 'p-export-state'] },
+    { id: 'deploy', title: '部署你自己的页面（复制 Prompt 给 AI Agent）', toc: '部署', open: true, keys: ['p-deploy'] },
+  ]
+  const goChapter = (id) => {
+    try {
+      const el = document.querySelector('[data-web-help-chapter="' + id + '"]')
+      if (!el) return
+      if (el.tagName === 'DETAILS') el.open = true
+      if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } catch (e) { /* anchor scroll is a convenience */ }
+  }
+  const toc = h('nav', { key: 'help-toc', className: 'help-toc', 'data-web-help-toc': '', 'aria-label': '说明章节目录' },
+    h('span', { className: 'help-toc-label' }, '章节'),
+    chapters.map((c) => h('button', {
+      key: 'toc:' + c.id, type: 'button', className: 'help-toc-btn', 'data-web-help-toc-item': c.id,
+      onClick: () => goChapter(c.id), title: '跳到章节：' + c.title,
+    }, c.toc)),
+  )
+  const sections = chapters.map((c) => h('details', {
+    key: 'chapter:' + c.id, className: 'help-chapter', 'data-web-help-chapter': c.id, open: c.open,
+  },
+    h('summary', { className: 'help-chapter-title' }, c.title),
+    h('div', { className: 'help-chapter-body' }, c.keys.map((k) => byKey[k]).filter(Boolean)),
+  ))
+  return [toc, ...sections]
 }
 
 /** 「新版本已就绪」刷新通知（2026-12-26）：底部浮层卡片（同款卡通棋盘标 + NEW 胶囊 + 立即刷新/稍后）。
@@ -1770,7 +1811,13 @@ function App() {
         ),
         // 更新日志 link (2026-12-28 14:27 user: 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」)
         h('a', { className: 'btn btn-ghost changelog-link', 'data-web-changelog-link': '', href: 'changelog.html', target: '_blank', rel: 'noopener', title: '更新日志：每次更新改了什么、验证与上线版本、已知未做/另案' }, '更新日志'),
-        h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键' }, '说明'),
+        h('button', { type: 'button', className: 'btn btn-ghost help-open', 'data-web-help-open': '', onClick: () => setHelpOpen(true), title: '使用说明与快捷键（分章节：快速上手 / 求解器 / 逻辑工具 / 快捷键 / 导入导出 / 部署）' }, '说明'),
+        // 续四十四（12-30 14:05 用户「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里」）：
+        // 顶栏一级入口「数独求解器」——不用进说明里找；≥1040px 显示（手机在「更多 → 数独求解器」）。
+        h('button', {
+          type: 'button', className: 'btn btn-ghost solver-top', 'data-web-solver-top': '',
+          onClick: openSolver, title: '数独求解器：按当前盘面给下一步提示（技巧/理由/填删；只读；与逻辑工具分开）',
+        }, '数独求解器'),
         h('button', { type: 'button', className: 'btn btn-ghost export-open', 'data-web-export-open': '', disabled: !parsed.ok, onClick: openExport, title: '导出记录：当前盘面 + 标注 + 时间轴/历史（自包含 JSON；复制给助手或下载 .json/.md）' }, h('span', { className: 'btn-full' }, '导出记录'), h('span', { className: 'btn-short' }, '记录')),
         h('button', { type: 'button', className: 'btn btn-ghost state-export-open', 'data-web-state-open': '', disabled: !parsed.ok, onClick: openStateExport, title: '导出状态：当前盘面 + 候选 + 标注 + 完整状态 JSON + 求分析/提示（复制给助手或下载 .md/.json）' }, h('span', { className: 'btn-full' }, '导出状态'), h('span', { className: 'btn-short' }, '状态')),
         h('button', { type: 'button', className: 'btn btn-primary', 'data-web-import-open': '', onClick: openImport, title: '导入：题面 / 导出记录 / 导出状态（自动识别格式；可选 .json / .md 文件）' }, h('span', { className: 'btn-full' }, '导入'), h('span', { className: 'btn-short' }, '导入')),
@@ -1990,6 +2037,9 @@ function App() {
             return base + '（相当）'
           })(),
         ) : null,
+        finishCard.puzzleUxScore !== null ? h('p', { className: 'finish-ux', 'data-web-finish-puzzle-ux': '', title: '体验参考分 = 技巧共识分 + 体验负担（卡点/工作量/扫描/找牌成本）；自算 UX 向参考，非官方' },
+          h('b', null, finishCard.puzzleUxText), finishCard.puzzleUxNote ? ' · ' + finishCard.puzzleUxNote : '',
+        ) : null,
         h('p', { className: 'finish-explain', 'data-web-finish-explain': '' }, finishCard.explain.puzzle + ' ' + finishCard.explain.user + ' ' + finishCard.explain.weights),
         h('div', { className: 'finish-actions' },
           h('button', { type: 'button', className: 'btn btn-primary', 'data-web-finish-share': '', onClick: shareFinishCard }, '分享战绩'),
@@ -2059,6 +2109,8 @@ function App() {
               // 续三十一：SE 风格参考分（1.0–11.9，自算非官方）；只内置 50 题有（续三十三起含 7+ 示例）；标题/aria 说明来源。
               const se = seRatingFor(p.id)
               const seTxt = se ? 'SE ' + se.score.toFixed(1) : ''
+              // 续四十三：体验参考分（技巧共识 + 体验负担：卡点/工作量/扫描/找牌成本）
+              const seUxTxt = se && Number.isFinite(Number(se.uxScore)) ? '体验 ' + Number(se.uxScore).toFixed(1) : ''
               return h('button', {
                 key: p.id,
                 type: 'button',
@@ -2071,14 +2123,15 @@ function App() {
                 'data-progress-candidates': attempted ? String(candidates) : undefined,
                 'data-timer-ms': timed ? String(Math.round(timed)) : undefined,
                 'aria-current': selected ? 'true' : undefined,
-                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (se ? ' · SE 参考 ' + se.score.toFixed(1) : '') + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
+                'aria-label': shortTitle(p) + ' · ' + p.id + ' · ' + String(p.givensCount) + ' 给定' + (se ? ' · SE 参考 ' + se.score.toFixed(1) + ' · 体验参考 ' + Number(se.uxScore != null ? se.uxScore : se.score).toFixed(1) : '') + (attempted ? ' · 做过，已填 ' + String(filled) + '/81' + (candidates ? '，候选 ' + String(candidates) : '') : '') + (selected ? '（当前）' : ''),
                 ref: selected ? pickerSelectedRef : undefined,
                 onClick: () => choosePuzzle(p),
               },
                 h('span', { className: 'level-card-top' },
                   h('span', { className: 'level-card-id' }, p.id),
                   h('span', { className: 'level-card-top-right' },
-                    se ? h('span', { className: 'level-card-se', 'data-web-picker-rating': p.id, 'data-se-score': se.score.toFixed(1), title: 'SE 参考 ' + se.score.toFixed(1) + '（SE 风格参考分，自算非官方 Sudoku Explainer；最难技巧=' + String(se.maxTechnique || '') + '，步数 ' + String(se.steps || 0) + '）' }, seTxt) : null,
+                    se ? h('span', { className: 'level-card-se level-card-ux', 'data-web-picker-rating-ux': p.id, 'data-ux-score': Number(se.uxScore != null ? se.uxScore : se.score).toFixed(1), title: '体验参考 ' + Number(se.uxScore != null ? se.uxScore : se.score).toFixed(1) + '（技巧共识 ' + se.score.toFixed(1) + (Number(se.uxAdd || 0) > 0 ? ' + 体验负担 ' + Number(se.uxAdd).toFixed(1) : '') + '；卡点/工作量/扫描/找牌成本，自算非官方）' }, seUxTxt) : null,
+                    se ? h('span', { className: 'level-card-se', 'data-web-picker-rating': p.id, 'data-se-score': se.score.toFixed(1), title: 'SE 参考 ' + se.score.toFixed(1) + '（SE 风格技巧共识分，自算非官方 Sudoku Explainer；最难技巧=' + String(se.maxTechnique || '') + '，步数 ' + String(se.steps || 0) + '）' }, seTxt) : null,
                     attempted ? h('span', { className: 'level-card-flag' }, '做过') : null,
                     selected ? h('span', { className: 'level-card-check', 'aria-hidden': 'true' }, '✓') : null,
                   ),
@@ -2098,7 +2151,7 @@ function App() {
           ),
         ),
         h('div', { className: 'picker-foot' },
-          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度） · 卡片右上「SE x.x」= SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）'),
+          h('span', { className: 'picker-foot-hint' }, '进度自动保存在本机 · 换题不丢（点上方关卡卡片切换；不提供随机换题，避免误点丢进度） · 卡片右上「体验 x.x」= 体验参考分（技巧共识分 + 卡点/工作量/扫描/找牌负担，更贴近人做起来难不难）；「SE x.x」= SE 风格技巧共识分（按最难技巧自算）；均 1.0–11.9、自算非官方、与关卡标签不一一对应'),
         ),
       ),
     ) : null,
@@ -2168,7 +2221,7 @@ function App() {
     },
       h('div', { className: 'modal modal-help', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'help-title' },
         h('div', { className: 'modal-head' },
-          h('h2', { id: 'help-title' }, '使用说明 · 快捷键'),
+          h('h2', { id: 'help-title' }, '使用说明 · 分章节'),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setHelpOpen(false) }, '×'),
         ),
         h('div', { className: 'help-body help-modal-body' }, helpParagraphs({ prompt: deployPrompt, copied: deployCopied, onCopy: copyDeployPrompt, onOpenSolver: () => { setHelpOpen(false); openSolver() } }),
