@@ -1,0 +1,53 @@
+{
+ "tag": "live-after",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-30T08:22:23.846Z",
+ "selCount": 32,
+ "before": {
+  "mini": {
+   "text": "命中：—",
+   "status": "idle",
+   "exec": null
+  },
+  "result": null,
+  "links": 0,
+  "pat": 0,
+  "elims": [],
+  "candN": 232,
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "selCands": 32,
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "after": {
+  "mini": {
+   "text": "命中：X链+1 执行 ▶",
+   "status": "preview",
+   "exec": "mini"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "X链、起重机",
+   "elim": "r4c6:4 r5c6:4 r6c6:4",
+   "text": "待执行X链、起重机数链预览 · 未写入时间轴命中（所选候选/格）：X链、起重机，删 r4c6:4、r5c6:4、r6c6:4；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：X链+1 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消链已画在盘面，红框/"
+  },
+  "links": 3,
+  "pat": 4,
+  "elims": [
+   "r4c6:4",
+   "r5c6:4",
+   "r6c6:4"
+  ],
+  "candN": 232,
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "selCands": 0,
+  "hasExec": true,
+  "hasCancel": true
+ }
+}

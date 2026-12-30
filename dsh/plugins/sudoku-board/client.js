@@ -9163,6 +9163,10 @@ window.__ModuleLoader__.load({
         // 续四十二（12-30 13:36）：执行后工具产生的 notation（预览链/模式框/幽灵/删除线）一律清掉，不再留 ghost；
         // 删数结果已写入盘面/时间轴，结果卡保留文字说明（不再画在盘面上）。
         clearLogicPreview()
+        // 续四十五：执行成功后清空选区（与自动应用类工具一致；预览/取消阶段保留选区）。
+        toolSelRef.current = []
+        setToolSel([])
+        if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
         const text = '已执行（' + (pv.headline || pv.label || '') + '）：' + (parts.length ? parts.join('、') : '无删/填')
           + (ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记（已计入删数清单）' : '')
           + (changed ? '；已记入时间轴，可撤销（标注已清除）' : '（盘面未变）')
@@ -9237,6 +9241,16 @@ window.__ModuleLoader__.load({
           showFeedback('先选候选数或格（或先染色/画链），再点「' + label + '」判定所选组合（不选 = 不查找）', true, Boolean(pin))
           return
         }
+        // 续四十五（12-30 16:06 用户 Nx65「相同盘面下『数链』点一次和点两次应该是一样的，但是现在点第二次会自动出现更多的数链」）：
+        // 数链（开口链）必须先有显式选区（选候选/格）；不能只靠双色网/链笔记凑候选——否则预览清空选区后
+        // 再点一次数链会走「注释兜底」，把双色网里的所有链都搜出来（实测 24 条链/18 格）。数环保留注释兜底（R22 语义）。
+        const chainsNeedExplicit = toolId === 'chains' || toolId === 'single-chain' || (tool && (tool.id === 'chains' || tool.id === 'single-chain' || tool.group === 'chains'))
+        if (chainsNeedExplicit && !selKeys.length && !selCells.length) {
+          const msg = '数链要先选候选数或格（可多选；只靠双色网/链笔记不自动查找数链）：在盘面点候选数字或选格，再点「' + label + '」判断所选组合'
+          setToolResult({ status: 'need-selection', toolId, label, matchedNames: [], headline: label, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
+          showFeedback('数链要先选候选数或格，再点「' + label + '」判定所选组合（不选 = 不查找；双色网/链笔记不单独触发数链）', true, Boolean(pin))
+          return
+        }
         const values = {}
         Object.keys(cur.values || {}).forEach((c) => { values[c] = Number(cur.values[c]) })
         const candidates = {}
@@ -9296,9 +9310,8 @@ window.__ModuleLoader__.load({
             }
             chainPreviewRef.current = pv
             setChainPreview(pv)
-            toolSelRef.current = []
-            setToolSel([])
-            if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
+            // 续四十五（12-30 16:06 用户 Nx65）：预览态 **保留选区**（不自动清空）——再点数链/数环/翼 用的是同一选区，
+            // 结果一致；执行时才清空选区（见 handleLogicExecute），取消/撤销识别也保留选区，方便改选或重试。
             setToolResult({
               status: 'preview', toolId, label, matchedNames, headline,
               text: '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')

@@ -4340,8 +4340,8 @@ loop('r37 续三十七：ALS 执行删数；数链「画链+标删数+执行/取
   const cancelPreviewProbe = await chainsProbe(); const cancelPreviewEx = await p.exportState(); const cancelPreviewDom = await p.dom()
   check('续四十二：预览未执行时按撤销 → 撤销这次识别：预览链/模式框/红框消失、候选 r1c3:9/r4c1:9 仍在、时间轴不新增节点（不往回撤盘面）', cancelPreviewProbe.lelims.length === 0 && cancelPreviewProbe.pat.length === 0 && cancelPreviewProbe.chainLines === 0 && cancelPreviewProbe.status !== 'preview' && cancelPreviewEx.state.candidates.r1c3.indexOf(9) >= 0 && cancelPreviewEx.state.candidates.r4c1.indexOf(9) >= 0 && cancelPreviewDom.history.blocks.length === 2, JSON.stringify({ probe: cancelPreviewProbe, blocks: cancelPreviewDom.history.blocks, r1c3: cancelPreviewEx.state.candidates.r1c3 }))
   // 重新预览 → 点「命中：摩天楼」极简按钮直接执行
-  await p.click('figure [data-sb-candidate-hit="r3c1:9"]'); await sleep(180)
-  await p.click('figure [data-sb-candidate-hit="r6c3:9"]'); await sleep(220)
+  // 续四十六：撤销预览 / 取消都保留选区（r3c1:9 + r6c3:9 仍选中），直接再点数链即可重新预览；
+  // 旧版在这里重选两个候选（因旧版预览会清空选区）→ 现在会把已选候选点掉。
   await p.click('figure [data-sb-option="family:chains"]'); await sleep(900)
   const pv2 = await chainsProbe()
   await p.click('figure [data-sb-logic-hit-mini]'); await sleep(820)
@@ -4401,6 +4401,61 @@ loop('r37 续三十七：ALS 执行删数；数链「画链+标删数+执行/取
   await p.click('figure [data-sb-logic-hit-mini]'); await sleep(800)
   pv = await chainsProbe(); const partialAfter = await p.exportState(); const partialDom = await p.dom()
   check('部分候选盘执行（点极简「命中：摩天楼」）：目标未标记 → 不算「无删数」：结果卡列出 r1c3:9/r4c1:9 并注明原本未标记、时间轴记注记「目标候选未标记」；已标候选保留；续四十二：执行后幽灵/预览标注清除（lelims=0、无链线）', pv.status === 'hit' && /原本未标记/.test(pv.text) && /r1c3:9/.test(pv.text) && partialAfter.state.candidates.r3c1.includes(9) && partialAfter.state.candidates.r6c3.includes(9) && pv.lelims.length === 0 && pv.chainLines === 0 && partialDom.history.blocks.some((b) => /逻辑工具：数链（摩天楼）/.test(b.label || '') && /目标候选未标记/.test(b.label || '')), JSON.stringify({ elims: pv.lelims, text: pv.text.slice(0, 160), blocks: partialDom.history.blocks.slice(-2) }))
+})
+
+loop('r46 续四十六：Nx65 同格非双值格 AIC/异数环（r8c6:1+r8c6:4 → 数链异数链删 r8c6:6；数环异数环删 r1c6:6/r7c6:1/r8c6:6）；数链/数环连点两次一致；执行后清选区；空选区不再按双色网凑链', async (p, { check }) => {
+  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r46-nx65-fd534ac9.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
+    return {
+      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute'), role: m.getAttribute('role') } : null,
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '' } : null,
+      pat: qa('figure [data-sb-logic-pattern-cell]').length,
+      links: qa('figure [data-sb-link-shape]').length,
+      elims: qa('figure [data-sb-logic-elim]').map((e) => e.getAttribute('data-sb-logic-elim') + ':' + e.getAttribute('data-sb-logic-elim-state')).sort(),
+      candN: qa('figure [data-sb-candidate]').length,
+      tc: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')).sort(),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      hasExec: !!q('[data-sb-tool-execute]'), hasCancel: !!q('[data-sb-tool-cancel]'),
+    }
+  })()`)
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(900) }
+  const clickMini = async () => { await p.click('[data-sb-tool-execute]'); await sleep(900) }
+  const pickPair = async () => { await p.cand('r8c6', 1); await p.cand('r8c6', 4); await sleep(360) }
+  const samePreview = (a, b) => a.mini && b.mini && a.mini.text === b.mini.text && a.mini.tag === b.mini.tag && a.result && b.result && a.result.status === b.result.status && a.result.matched === b.result.matched && a.result.elim === b.result.elim && a.links === b.links && a.pat === b.pat && JSON.stringify(a.tc) === JSON.stringify(b.tc) && a.candN === b.candN && JSON.stringify(a.blocks) === JSON.stringify(b.blocks)
+
+  await p.fresh(); await sleep(300)
+  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(360)
+  const G0 = (await rd()).candN
+  await pickPair()
+  let d = await rd()
+  check('导入 Nx65 fd534ac9（130 候选）并点选 r8c6:1 + r8c6:4', G0 === 130 && JSON.stringify(d.tc) === JSON.stringify(['r8c6:1', 'r8c6:4']) && d.result === null, JSON.stringify({ G0, tc: d.tc }))
+
+  await clickFam('chains'); d = await rd()
+  check('数链：识别同格 1/4 异数链（AIC）→ 预览「命中：异数链 执行 ▶」删 r8c6:6；7 条链/5 模式格；选区保留、未写时间轴', d.result && d.result.status === 'preview' && d.result.matched === '异数链' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r8c6:6']) && d.links === 7 && d.pat === 5 && d.mini && d.mini.text === '命中：异数链 执行 ▶' && d.mini.tag === 'BUTTON' && JSON.stringify(d.tc) === JSON.stringify(['r8c6:1', 'r8c6:4']) && d.candN === G0 && d.blocks.length === 2 && d.hasExec && d.hasCancel, JSON.stringify({ r: d.result, links: d.links, pat: d.pat, mini: d.mini, tc: d.tc, candN: d.candN }))
+  const dChain1 = d
+  await clickFam('chains'); d = await rd()
+  check('同盘再点数链（第二次）：结果完全一致（同异数链/删 r8c6:6/7 链/5 格/选区保留/无新时间轴），不再冒出更多链', JSON.stringify({ mini: d.mini, result: d.result, links: d.links, pat: d.pat, tc: d.tc, candN: d.candN, blocks: d.blocks }) === JSON.stringify({ mini: dChain1.mini, result: dChain1.result, links: dChain1.links, pat: dChain1.pat, tc: dChain1.tc, candN: dChain1.candN, blocks: dChain1.blocks }) && samePreview(dChain1, d), JSON.stringify({ second: { r: d.result, links: d.links, pat: d.pat, tc: d.tc }, first: { r: dChain1.result, links: dChain1.links, pat: dChain1.pat, tc: dChain1.tc } }))
+
+  await clickFam('rings'); d = await rd()
+  check('点数环（同选区）：命中异数环（不再 inert X环）→ 删 r1c6:6、r7c6:1、r8c6:6；8 条环链/5 模式格；预览按钮「命中：异数环 执行 ▶」', d.result && d.result.status === 'preview' && d.result.matched === '异数环' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r1c6:6', 'r7c6:1', 'r8c6:6']) && d.links === 8 && d.pat === 5 && d.mini && d.mini.text === '命中：异数环 执行 ▶' && d.mini.tag === 'BUTTON' && d.candN === G0, JSON.stringify({ r: d.result, links: d.links, pat: d.pat, mini: d.mini }))
+  const dRing1 = d
+  await clickFam('rings'); d = await rd()
+  check('同盘再点数环（第二次）：结果完全一致（同异数环/同 3 删/8 链/5 格/无新时间轴）', JSON.stringify({ mini: d.mini, result: d.result, links: d.links, pat: d.pat, candN: d.candN, blocks: d.blocks }) === JSON.stringify({ mini: dRing1.mini, result: dRing1.result, links: dRing1.links, pat: dRing1.pat, candN: dRing1.candN, blocks: dRing1.blocks }) && samePreview(dRing1, d), JSON.stringify({ second: { r: d.result, links: d.links, pat: d.pat }, first: { r: dRing1.result, links: dRing1.links, pat: dRing1.pat } }))
+
+  await clickMini(); d = await rd()
+  check('执行异数环：候选 130→127；「已执行：异数环 ✓」（status executed、非按钮）；选区清空；时间轴记「逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6」', d.candN === G0 - 3 && d.mini && d.mini.text === '已执行：异数环 ✓' && d.mini.tag === 'SPAN' && d.mini.status === 'executed' && d.mini.exec === null && d.tc.length === 0 && d.blocks.includes('逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6'), JSON.stringify({ candN: d.candN, mini: d.mini, tc: d.tc, blocks: d.blocks }))
+
+  await clickFam('chains'); d = await rd()
+  check('执行后无选区再点数链：提示「先选候选/格」（need-selection），不再按双色网自动凑出更多链；候选/时间轴不变', d.result && d.result.status === 'need-selection' && d.mini && d.mini.text === '先选候选/格' && d.candN === G0 - 3 && d.tc.length === 0 && d.blocks.length === 3 && !d.hasExec, JSON.stringify({ r: d.result, mini: d.mini, candN: d.candN, blocks: d.blocks }))
+
+  await p.quick('undo'); await sleep(720); d = await rd()
+  check('撤销异数环执行：候选回 130、时间轴记「撤销：逻辑工具：数环（异数环） → 删 …」', d.candN === G0 && d.blocks.some((b) => /^撤销：逻辑工具：数环（异数环）/.test(b)), JSON.stringify({ candN: d.candN, blocks: d.blocks.slice(-2) }))
+
+  await pickPair(); await clickFam('chains'); await clickMini(); d = await rd()
+  check('重选 r8c6:1+r8c6:4 点数链→执行：只删 r8c6:6（130→129）；「已执行：异数链 ✓」；时间轴「逻辑工具：数链（异数链） → 删 r8c6:6」', d.candN === G0 - 1 && d.mini && d.mini.text === '已执行：异数链 ✓' && d.mini.status === 'executed' && d.blocks.includes('逻辑工具：数链（异数链） → 删 r8c6:6'), JSON.stringify({ candN: d.candN, mini: d.mini, blocks: d.blocks.slice(-2) }))
 })
 
 async function main() {

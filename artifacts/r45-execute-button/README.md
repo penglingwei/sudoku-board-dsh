@@ -73,7 +73,19 @@
 - E2E 本地（headless Chrome，全量前逐个）：`logicsel` **39/39**（异数链/数环/翼预览三步 + 不滚动）、`r37` **14/14**（摩天楼预览真按钮/已执行/不滚动 + 取消/撤销）、`v1tools` **32/32**（翼预览执行后已执行：Y翼 ✓；手机已执行/点它不滚动）、`testdev` **37/37**（/v2/ 顺序）、`recordimport` 14/14、`alswxyz` 14/14、`update` 21/21；全量 41 loops / **753 checks** 由部署 CI 验证（原 750 + logicsel 3 处预览新增）。
 - 15:49 链修复：Node 复现脚本（Nx34 全选候选 6→3 链/9→4 模式格；环全选 11→9；纯起重机/摩天楼/异数链仍 3）+ 真机 probe（Before `links:6, pat:9` → After `links:3, pat:4`）。
 
-## 5. 边界 / 已知
+## 5. 线上验证（R45 合并 #71 后，deploy `52708759939` success，live 版本 `fc3bda80e1e7`，2026-12-30 16:21–16:23 实测）
+
+合并 commit `fc3bda80e1e7d994e2d641393fd20ede5cd2820d` → deploy run `52708759939` **success**（`Tool closed-loop checks` 41 loops / 753 checks + `Publish to gh-pages` 全绿）→ `version.json` = `fc3bda80e1e7`，`app.js` 含 `logic-hit-exec-go`，`changelog.html` 含续四十五。线上真机复测（`live-after/`）：
+
+- **异数链（AIC）**：预览按钮 `命中：异数链 执行 ▶` = 真 `<button>`、白底 `rgb(255,255,255)`、46px、aria「执行：异数链（点一下直接执行删数）」；点执行 → `已执行：异数链 ✓`（`SPAN`/role=status、绿底 `rgb(220,252,231)`），候选 105→104，时间轴 `逻辑工具：数链（异数链） → 删 r3c6:5`；手机 390×844：预览 `scrollY` 96 → 执行后再点仍 `96`（不滚动；Before 48→489）。
+- **数环**：预览 `命中：强链环 执行 ▶`（8 模式格、15 条环/链线），候选仍 105；执行 → `已执行：强链环 ✓`、候选 103；撤销 → 105。取消 → 盘面/时间轴不变。
+- **翼**：预览 `命中：W翼 执行 ▶`（6 模式格、2 待删），候选仍 105；执行 → `已执行：W翼 ✓`、候选 103；撤销 → 105。
+- **逻辑键顺序**：`剩余/数对/鱼 | 翼/唯一解/数链 | 数环/ALS/清空所选`（`[remainders, subsets, fish, wings, unique, chains, rings, als, clear]`）。
+- **起重机链（15:49）**：Nx34 全选候选 → `命中：X链+1 执行 ▶`，`links:3`、`pat:4`、删 r4c6:4/r5c6:4/r6c6:4（Before 线上 6 链/9 模式格）。
+
+live-after 文件：`live-after/live-after-aic-*.png`、`live-after-mobile-*.png`、`live-after-facts.json`+`live-after-aic-facts.json`（异数链）、`live-after-rings-*.png`/`live-after-wings-*.png`/`live-after-tools-order.png`/`live-after-rings-wings-facts.json`、`live-after-crane-*.png`/`live-after-crane-facts.json`。
+
+## 6. 边界 / 已知
 
 - 数链/数环/翼 走预览→执行；鱼/数对/剩余/唯一解 仍命中即应用（无预览按钮）。
 - 翼的预览笔记 = 模式格框 + 待删红框/删除线 + 结果卡说明（不画链线；W翼强链对/枢轴关系只在文字里）；数环预览会画环/链线。

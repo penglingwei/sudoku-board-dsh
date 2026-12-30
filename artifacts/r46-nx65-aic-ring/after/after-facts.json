@@ -1,0 +1,329 @@
+{
+ "base": "http://127.0.0.1:8810/",
+ "tag": "fix",
+ "at": "2026-12-30T08:16:28.194Z",
+ "chains1": {
+  "mini": {
+   "text": "命中：异数链 执行 ▶",
+   "tag": "BUTTON",
+   "status": "preview",
+   "exec": "mini",
+   "role": "button"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "异数链",
+   "elim": "r8c6:6",
+   "text": "待执行异数链数链预览 · 未写入时间轴命中（所选候选/格）：异数链，删 r8c6:6；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：异数链 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消链已画在盘面，红框/红线 = 待删候选· 异数链：异数链（AIC）：r8c6:1 与 r8c6:4 之间强弱链交替（r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 4 - "
+  },
+  "links": 7,
+  "pat": [
+   "r1c6",
+   "r2c4",
+   "r5c6",
+   "r8c4",
+   "r8c6"
+  ],
+  "elims": [
+   "r8c6:6:present"
+  ],
+  "candN": 130,
+  "sel": 0,
+  "tc": [
+   "r8c6:1",
+   "r8c6:4"
+  ],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": true,
+  "hasCancel": true
+ },
+ "chains2": {
+  "mini": {
+   "text": "命中：异数链 执行 ▶",
+   "tag": "BUTTON",
+   "status": "preview",
+   "exec": "mini",
+   "role": "button"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "异数链",
+   "elim": "r8c6:6",
+   "text": "待执行异数链数链预览 · 未写入时间轴命中（所选候选/格）：异数链，删 r8c6:6；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：异数链 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消链已画在盘面，红框/红线 = 待删候选· 异数链：异数链（AIC）：r8c6:1 与 r8c6:4 之间强弱链交替（r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 4 - "
+  },
+  "links": 7,
+  "pat": [
+   "r1c6",
+   "r2c4",
+   "r5c6",
+   "r8c4",
+   "r8c6"
+  ],
+  "elims": [
+   "r8c6:6:present"
+  ],
+  "candN": 130,
+  "sel": 0,
+  "tc": [
+   "r8c6:1",
+   "r8c6:4"
+  ],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": true,
+  "hasCancel": true
+ },
+ "rings1": {
+  "mini": {
+   "text": "命中：异数环 执行 ▶",
+   "tag": "BUTTON",
+   "status": "preview",
+   "exec": "mini",
+   "role": "button"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "异数环",
+   "elim": "r1c6:6 r7c6:1 r8c6:6",
+   "text": "待执行异数环数环预览 · 未写入时间轴命中（所选候选/格）：异数环，删 r1c6:6、r7c6:1、r8c6:6；已在盘面画出环/链并标出删数（红框/红线）——请检查：点上方「命中：异数环 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消环/链已画在盘面，红框/红线 = 待删候选· 异数环：异数环（AIC 环 / 连续强弱环）：r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 "
+  },
+  "links": 8,
+  "pat": [
+   "r1c6",
+   "r2c4",
+   "r5c6",
+   "r8c4",
+   "r8c6"
+  ],
+  "elims": [
+   "r1c6:6:present",
+   "r7c6:1:present",
+   "r8c6:6:present"
+  ],
+  "candN": 130,
+  "sel": 0,
+  "tc": [
+   "r8c6:1",
+   "r8c6:4"
+  ],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": true,
+  "hasCancel": true
+ },
+ "rings2": {
+  "mini": {
+   "text": "命中：异数环 执行 ▶",
+   "tag": "BUTTON",
+   "status": "preview",
+   "exec": "mini",
+   "role": "button"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "异数环",
+   "elim": "r1c6:6 r7c6:1 r8c6:6",
+   "text": "待执行异数环数环预览 · 未写入时间轴命中（所选候选/格）：异数环，删 r1c6:6、r7c6:1、r8c6:6；已在盘面画出环/链并标出删数（红框/红线）——请检查：点上方「命中：异数环 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消环/链已画在盘面，红框/红线 = 待删候选· 异数环：异数环（AIC 环 / 连续强弱环）：r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 "
+  },
+  "links": 8,
+  "pat": [
+   "r1c6",
+   "r2c4",
+   "r5c6",
+   "r8c4",
+   "r8c6"
+  ],
+  "elims": [
+   "r1c6:6:present",
+   "r7c6:1:present",
+   "r8c6:6:present"
+  ],
+  "candN": 130,
+  "sel": 0,
+  "tc": [
+   "r8c6:1",
+   "r8c6:4"
+  ],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": true,
+  "hasCancel": true
+ },
+ "ringsExec": {
+  "mini": {
+   "text": "已执行：异数环 ✓",
+   "tag": "SPAN",
+   "status": "executed",
+   "exec": null,
+   "role": "status"
+  },
+  "result": {
+   "status": "hit",
+   "matched": "异数环",
+   "elim": "r1c6:6 r7c6:1 r8c6:6",
+   "text": "已执行异数环数环已执行 · 已记入时间轴已执行（异数环）：删 r1c6:6、r7c6:1、r8c6:6；已记入时间轴，可撤销（标注已清除）· 异数环：异数环（AIC 环 / 连续强弱环）：r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 4 - r8c6 4（强-弱交替闭环）；环上 A=r8c6:1、r2c4:1、r1c6:5、r5c6:4 / B=r8c4:1、r1c6:1、r5c6:5、r8c6:4 异色"
+  },
+  "links": 0,
+  "pat": [],
+  "elims": [],
+  "candN": 127,
+  "sel": 0,
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "chainsAfterExec": {
+  "mini": {
+   "text": "先选候选/格",
+   "tag": "SPAN",
+   "status": "need",
+   "exec": null,
+   "role": null
+  },
+  "result": {
+   "status": "need-selection",
+   "matched": "",
+   "elim": "",
+   "text": "先选候选数链数链要先选候选数或格（可多选；只靠双色网/链笔记不自动查找数链）：在盘面点候选数字或选格，再点「数链」判断所选组合"
+  },
+  "links": 0,
+  "pat": [],
+  "elims": [],
+  "candN": 127,
+  "sel": 0,
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "ringsUndo": {
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "exec": null,
+   "role": null
+  },
+  "result": null,
+  "links": 0,
+  "pat": [],
+  "elims": [],
+  "candN": 130,
+  "sel": 0,
+  "tc": [],
+  "blocks": [
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6",
+   "撤销：逻辑工具：数环（异数环） → 删 r1c6:6、r7c6:1、r8c6:6"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "chainPreviewB": {
+  "mini": {
+   "text": "命中：异数链 执行 ▶",
+   "tag": "BUTTON",
+   "status": "preview",
+   "exec": "mini",
+   "role": "button"
+  },
+  "result": {
+   "status": "preview",
+   "matched": "异数链",
+   "elim": "r8c6:6",
+   "text": "待执行异数链数链预览 · 未写入时间轴命中（所选候选/格）：异数链，删 r8c6:6；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：异数链 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消链已画在盘面，红框/红线 = 待删候选· 异数链：异数链（AIC）：r8c6:1 与 r8c6:4 之间强弱链交替（r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 4 - "
+  },
+  "links": 7,
+  "pat": [
+   "r1c6",
+   "r2c4",
+   "r5c6",
+   "r8c4",
+   "r8c6"
+  ],
+  "elims": [
+   "r8c6:6:present"
+  ],
+  "candN": 130,
+  "sel": 0,
+  "tc": [
+   "r8c6:1",
+   "r8c6:4"
+  ],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "hasExec": true,
+  "hasCancel": true
+ },
+ "chainExec": {
+  "mini": {
+   "text": "已执行：异数链 ✓",
+   "tag": "SPAN",
+   "status": "executed",
+   "exec": null,
+   "role": "status"
+  },
+  "result": {
+   "status": "hit",
+   "matched": "异数链",
+   "elim": "r8c6:6",
+   "text": "已执行异数链数链已执行 · 已记入时间轴已执行（异数链）：删 r8c6:6；已记入时间轴，可撤销（标注已清除）· 异数链：异数链（AIC）：r8c6:1 与 r8c6:4 之间强弱链交替（r8c6 1 - r8c4 1 - r2c4 1 - r1c6 1 - r1c6 5 - r5c6 5 - r5c6 4 - r8c6 4）；首尾至少一真 → 删同时看见两端的 r8c6:6"
+  },
+  "links": 0,
+  "pat": [],
+  "elims": [],
+  "candN": 129,
+  "sel": 0,
+  "tc": [],
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数链（异数链） → 删 r8c6:6"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ },
+ "chainUndo": {
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "exec": null,
+   "role": null
+  },
+  "result": null,
+  "links": 0,
+  "pat": [],
+  "elims": [],
+  "candN": 130,
+  "sel": 0,
+  "tc": [],
+  "blocks": [
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数链（异数链） → 删 r8c6:6",
+   "撤销：逻辑工具：数链（异数链） → 删 r8c6:6"
+  ],
+  "hasExec": false,
+  "hasCancel": false
+ }
+}
