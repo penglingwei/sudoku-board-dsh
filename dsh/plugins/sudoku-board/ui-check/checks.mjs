@@ -1893,7 +1893,9 @@ export function checkSidebar({ expected, sidebar, cdpErrors }) {
     if (!String(fit.noteText || '').trim()) errors.push(label + ': toolbar note row is blank; it should show tag feedback, a tool note or a shortcut hint so there is no empty line')
     if (!fit.fillsWidth && !fit.fillsHeight) errors.push(label + ': board must fill either the pane width or the remaining height (adaptive fit); drawn ' + JSON.stringify(fit.drawn) + ' vs content ' + JSON.stringify(fit.content))
     if (!fit.figureRect || !fit.shellRect || fit.figureRect.top < fit.shellRect.top - 0.5 || fit.figureRect.bottom > fit.shellRect.bottom + 0.5) errors.push(label + ': card must fit inside the sidebar pane vertically; figure ' + JSON.stringify(fit.figureRect) + ' vs shell ' + JSON.stringify(fit.shellRect))
-    if (fit.figureRect && fit.shellRect && fit.figureRect.height < fit.shellRect.height - 40) errors.push(label + ': card should fill the sidebar height (figure height ' + r3(fit.figureRect.height) + ' vs shell ' + r3(fit.shellRect.height) + ')')
+    // 续三十六：右边栏顶部新增「选择题目」header 行（[data-sb-sidebar-head]）；卡片仍应填满 header 以下的全部高度（允许 ≤40px 的卡片自身留白/圆角）。
+    const headH = fit.headRect && Number.isFinite(fit.headRect.height) ? fit.headRect.height : 0
+    if (fit.figureRect && fit.shellRect && fit.figureRect.height < fit.shellRect.height - headH - 40) errors.push(label + ': card should fill the sidebar height (figure height ' + r3(fit.figureRect.height) + ' vs shell ' + r3(fit.shellRect.height) + ')')
     if (fit.figureRect && fit.figureRect.width < width - 45) errors.push(label + ': card should fill the sidebar width (figure width ' + r3(fit.figureRect.width) + ' in ' + String(width) + 'px pane)')
     if (width > 600 && fit.figureRect && fit.figureRect.width <= 600) errors.push(label + ': on a wide sidebar (' + String(width) + 'px) the panel must grow beyond 600px, got ' + r3(fit.figureRect.width))
   }

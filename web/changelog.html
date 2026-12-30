@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-29 晚（续三十五）</span>
+      <span class="chip">最近更新：2026-12-30 上午（续三十六）</span>
       <span class="chip g">40 条工具闭环 · 725 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r36">续三十六 · 右边栏对齐第一批：选择题目（Nx01–Nx65）/ 切题 / 每题目进度 / SE 参考分 / 做过 / 随机 + action=puzzle</a>
       <a href="#r35">续三十五 · 完成卡（用时/题目难度/我的技巧难度/正向激励/分享）——评分口径：题目难度 vs 你的实际技巧</a>
       <a href="#r34">续三十四 · 完成题目自动停止计时（只停表，不灰盘/不继续）+ 求解器改为按当前盘面给下一步提示</a>
       <a href="#r33">续三十三 · grouped 长链 + 硬核第三弹 Nx66–Nx75 + Nx58 5/7 强链环与 r6c3 异数环 + 产品测试修复</a>
@@ -119,6 +120,26 @@
       <a href="#gaps">已知未做 / 另案</a>
     </nav>
   </section>
+
+  <h2 id="r36"><span class="bar"></span>2026-12-30 上午 · 续三十六</h2>
+  <p class="note">这一批兑现 12-29 17:24「右边栏插件跟网页功能对齐」里的题库/选关/SE/做过/进度/切题，也回答 12-30 11:47「昨天网络断了导致没有开发完的需求还在开发吗？」：右边栏新增「选择题目」→ Nx01–Nx65 目录 + 切题 + 每题目进度 + 随机一题；其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批。</p>
+
+  <article class="item latest" id="c36">
+    <div class="head"><span class="tag cur">本次更新</span><h3>右边栏「选择题目」+ 切题 + 每题目进度 + SE 参考分 / 做过 / 随机一题 + <code>action=puzzle</code></h3><span class="when">2026-12-30 上午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「数独 dsh 右边栏插件跟 github pages 网页对齐，功能都对齐」（2026-12-29 17:24）「昨天网络断了导致没有开发完的需求还在开发吗？」（2026-12-30 11:47）</span></div>
+    <ul class="did">
+      <li><b>右边栏「选择题目」触发 + 当前题标签</b>：右侧栏顶部新增 <code>选择题目</code> 按钮（<code>data-sb-puzzle-trigger</code>）、当前题标签（如 <code>Nx55 · 硬核 · SE 6.7</code>）与「已做 N」计数；点击打开内置 <b>Nx01–Nx65</b> 选题目录（<code>data-sb-puzzle-picker</code>），Esc / × / 点遮罩关闭，360px 窄侧栏仍完整可滚动。</li>
+      <li><b>选题目录（65 题）</b>：9 个等级筛选 chips（顺序 <b>硬核 → 奇趣 → 炼狱 → 地狱 → 宗师 → 大师 → 挑战 → 进阶 → 中等</b>）+ <b>做过</b> + <b>全部</b>；卡片显示编号、关卡名、等级、<b>SE 参考分</b>（Nx01 2.0 / Nx04 4.4 / Nx25 6.5 / Nx35 6.5 / Nx55 6.7 / Nx65 6.5）、<b>已填 n/81</b>、<b>候选 m</b>、进度条与「当前」徽标；<b>随机一题</b>从目录随机换一题（不含当前题）；<b>做过</b> 实时按 Host 存档/当前题进度筛选。</li>
+      <li><b>Host 路由 + 共享当前盘面同步</b>：新增 <code>GET /sudoku-board/puzzles</code>、<code>GET/POST /sudoku-board/puzzle</code>、<code>POST /sudoku-board/puzzle-progress</code>；切题原子写 <code>current-card.json</code>（含 <code>puzzleSwitch:true</code>）+ <code>sidebar.json</code>/<code>sidebar-&lt;session&gt;.json</code>/<code>live.json</code>/<code>live-&lt;session&gt;.json</code>，其他设备/侧栏轮询 current-card 自动跟随并重挂到目标题；<code>GET /current-card</code> 旧字段 <code>card/ok/source/updatedAt</code> 保持不变（<code>puzzleSwitch</code> 由 <code>/puzzle</code> 读）；切回同一题是 no-op（<code>puzzleSwitch:false, unchanged:true</code>）；MaEw/Mefr/导入题不保存 base。「随机一题/切题」选中的 Nx55 首次 <code>restored:false</code>，离开再回 <code>restored:true</code>。</li>
+      <li><b>每题目进度 + 切回恢复 marks/timeline</b>：离开有进度的题时把 base card + 最近 live state 存 <code>puzzle-progress/&lt;id&gt;.json</code>；侧栏草稿 scope 改为题目稳定的 <code>sidebar:&lt;puzzleId&gt;</code>（旧 <code>sidebar:&lt;updatedAt&gt;</code> 自动迁移，裁剪保留全部 sidebar 草稿）；切题 remount 跳过「旧草稿过期」守卫（<code>skipStaleDraftGuard</code>，来自 <code>puzzleSwitch</code>）→ 切回 Nx55 实测恢复 r1c1=1、25 值、stateId <code>ca3fe8ca</code>；<b>重做</b>到题目最初会清掉该题存档（离开时题目最初也不存档）；切走 MaEw 不存档。</li>
+      <li><b><code>sudoku_board</code> 工具新增 <code>action:"puzzle"</code>（别名 <code>switch-puzzle</code>）</b>：用户说「切到 Nx55 / 换到 Nx…」时直接 <code>{"action":"puzzle","id":"Nx55"}</code>，不需要 tag、不发新 card fence；返回 <code>ok/id/title/card/updatedAt/puzzleSwitch/restored/stateId</code>；之后 <code>sidebar</code>/<code>current</code> 反映新题；非法 id 提示 Nx01–Nx65。</li>
+      <li><b>SE / 目录生成</b>：新增 <code>lib/puzzle-catalog.mjs</code>（<code>scripts/gen-puzzle-catalog.mjs</code> 从 reference/Nx*.json + web <code>seRate</code> 生成 65 题，不写答案/求解路径）；<code>lib/puzzle-catalog.mjs</code> 与 reference 的 id/level/SE 一致性由测试钉住。</li>
+      <li><b>测试 / 证据</b>：新增 <code>test/puzzle-switch.test.mjs</code>（8 组：目录 65/等级顺序/SE/进度 · <code>/puzzle?id</code> 与 Client <code>parseSpec</code> stateId 一致 · 切题写 current-card + sidebar/live 且旧字段不变 · 编辑后离开存档 + <code>restored:true</code> · 同题 no-op · clear/重做/题目最初不存档 · MaEw 不存/非法/跨域 · action=puzzle）；真实 Chrome 侧栏 harness 13 项（65 卡 / 9+做过+全部 chips / 硬核 20 / 中等 3 / 做过 1 / 切 Nx55→Nx56→带旧草稿切回恢复 25 值 / 重做清档回 24 值 / 随机 / Esc / 360 宽不溢出 / close）；插件 <code>npm test</code>（含新测试）EXIT 0；<code>ui-check</code> 全量见 PR；截图与 before/after 见 <code>artifacts/r36-sidebar-picker/</code>。</li>
+      <li><b>Before / After</b>：Before = 线上续三十五 <code>6e445f08</code> 的右边栏（只有「记录/分析/提示」与 8 个编辑工具，无「选择题目」/目录/切题）；After = 续三十六本地树（同 420×780 侧栏：顶部「选择题目 Nx55 · 硬核 · SE 6.7 已做 1」，目录 65 卡、筛选、切题、切回草稿恢复、重做清档）。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：右边栏其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批；题库范围差异（侧栏 Nx01–Nx65 vs 网页 50 题 Nx25–34,36–75）待统一；进度跨设备仅 base card + 最近 live state，marks/timeline 依赖本机 localStorage 草稿；真机触摸待手测；12-30 11:57 新需求（ALS「执行」/数链画链+删数+执行+加权/风筝线/摩天楼误判 X+1）列为续三十七。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>plugin npm test（含 puzzle-switch 8 组）· 侧栏真实 Chrome 13 项 · ui-check · web npm test/build · 全量 E2E 40 loops / 725 checks</b></span><span>Proof：<code>artifacts/r36-sidebar-picker/r36-before-after-1.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：待合并</span></div>
+  </article>
 
   <h2 id="r35"><span class="bar"></span>2026-12-29 晚 · 续三十五</h2>
   <p class="note">这一批对应 19:56 的提问与设计请求：难度评分和所用技巧是什么关系？做完后评估我的策略对应多少评分、弹窗显示用时/题目难度/我的技巧难度/分享按钮——设计「完成卡」，正向激励。</p>

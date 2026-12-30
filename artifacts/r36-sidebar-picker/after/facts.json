@@ -1,0 +1,175 @@
+{
+ "A render": {
+  "ready": true,
+  "trigger": "选择题目",
+  "currentId": "MaEw",
+  "currentText": "MaEw",
+  "picker": false,
+  "cards": 0,
+  "filters": [],
+  "switches": [],
+  "clears": [],
+  "posts": 1,
+  "lastPost": {
+   "puzzle": "MaEw",
+   "values": 12,
+   "cell": "r1c1",
+   "stateId": "7678caad"
+  },
+  "currentCard": "MaEw",
+  "updatedAt": "",
+  "errors": []
+ },
+ "B picker all": {
+  "picker": true,
+  "cards": 65,
+  "first": "Nx01",
+  "last": "Nx65",
+  "filters": [
+   "硬核:硬核",
+   "奇趣:奇趣",
+   "炼狱:炼狱",
+   "地狱:地狱",
+   "宗师:宗师",
+   "大师:大师",
+   "挑战:挑战",
+   "进阶:进阶",
+   "中等:中等",
+   "做过:做过",
+   "all:全部*"
+  ],
+  "c55": {
+   "level": "硬核",
+   "se": "6.7",
+   "filled": "24",
+   "cand": "0",
+   "progress": "30",
+   "text": "Nx55硬核硬核练习 ⑩SE 6.7已填 24/81候选 0"
+  },
+  "random": true,
+  "count": true
+ },
+ "C filter 硬核": {
+  "cards": 20,
+  "allHard": true,
+  "pressed": [
+   "硬核"
+  ]
+ },
+ "D filter 中等": {
+  "cards": 3,
+  "ids": [
+   "Nx01",
+   "Nx02",
+   "Nx03"
+  ]
+ },
+ "E filter 做过": {
+  "cards": 1,
+  "ids": [
+   "Nx56"
+  ],
+  "text": "Nx56硬核硬核练习 ⑪SE 6.5已填 30/81候选 12"
+ },
+ "F switch Nx55": {
+  "ready": true,
+  "trigger": "选择题目",
+  "currentId": "Nx55",
+  "currentText": "Nx55 · 硬核 · SE 6.7",
+  "picker": false,
+  "cards": 0,
+  "filters": [],
+  "switches": [
+   "Nx55"
+  ],
+  "clears": [],
+  "posts": 2,
+  "lastPost": {
+   "puzzle": "Nx55",
+   "values": 24,
+   "cell": "r1c1",
+   "stateId": "76481cb7"
+  },
+  "currentCard": "Nx55",
+  "updatedAt": "2026-12-30T04:00:01.000Z",
+  "errors": []
+ },
+ "G switch Nx56": {
+  "ready": true,
+  "trigger": "选择题目",
+  "currentId": "Nx56",
+  "currentText": "Nx56 · 硬核 · SE 6.5",
+  "picker": false,
+  "cards": 0,
+  "filters": [],
+  "switches": [
+   "Nx55",
+   "Nx56"
+  ],
+  "clears": [],
+  "posts": 3,
+  "lastPost": {
+   "puzzle": "Nx56",
+   "values": 24,
+   "cell": "r1c1",
+   "stateId": "0060db5a"
+  },
+  "currentCard": "Nx56",
+  "updatedAt": "2026-12-30T04:00:02.000Z",
+  "errors": []
+ },
+ "H restore Nx55 draft": {
+  "currentId": "Nx55",
+  "lastPost": {
+   "puzzle": "Nx55",
+   "values": 25,
+   "cell": "r1c1",
+   "val": 1,
+   "stateId": "ca3fe8ca"
+  },
+  "errors": []
+ },
+ "I after reset": {
+  "clears": [
+   "Nx55"
+  ],
+  "lastPost": {
+   "puzzle": "Nx55",
+   "values": 24,
+   "cell": "r1c1",
+   "stateId": "76481cb7"
+  },
+  "currentId": "Nx55",
+  "errors": []
+ },
+ "J random": {
+  "before": 3,
+  "switches": [
+   "Nx55",
+   "Nx56",
+   "Nx55",
+   "Nx41"
+  ],
+  "currentId": "Nx41",
+  "picker": false
+ },
+ "K esc close": {
+  "picker": false
+ },
+ "L narrow picker": {
+  "picker": true,
+  "rect": {
+   "l": 310,
+   "r": 670,
+   "t": 41,
+   "b": 761
+  },
+  "vw": 980,
+  "vh": 2121,
+  "sw": 980,
+  "cards": 65
+ },
+ "M close": {
+  "picker": false
+ }
+}

@@ -1927,6 +1927,7 @@ async function runSidebarTest(cdp, { card, width }) {
         overflowY: wrap.scrollHeight > wrap.clientHeight + 1,
         figureRect: r(fig),
         shellRect: r(shell),
+        headRect: r(wrap.querySelector('[data-sb-sidebar-head]')),
         metaRect: r(fig.querySelector('[data-sb-meta]')),
         boardRect: r(boardEl),
         svgRect: sr ? { ...r(svg), width: Math.round(sr.width * 100) / 100, height: Math.round(sr.height * 100) / 100 } : null,

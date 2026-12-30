@@ -6375,6 +6375,11 @@ window.__ModuleLoader__.load({
         const keep = new Set()
         if (keepMainKey) keep.add(keepMainKey)
         if (keepUiKey) keep.add(keepUiKey)
+        // 续三十六：右边栏每题目草稿（scope 固定为 sidebar:<puzzleId>）全部保留，
+        // 不参与「只留 4 个最新」的通用淘汰——切题回来仍能恢复 marks + timeline。
+        for (const k of keys) {
+          if (k.indexOf(DRAFT_PREFIX + 'sidebar:') === 0 || k.indexOf(DRAFT_UI_PREFIX + 'sidebar:') === 0) keep.add(k)
+        }
         const others = []
         for (const k of keys) {
           if (keep.has(k)) continue
@@ -6408,6 +6413,54 @@ window.__ModuleLoader__.load({
             }
           }
         } catch { ui = null }
+        // 续三十六：旧版右边栏草稿 scope 是 sidebar:<updatedAt>（非题目稳定）；迁移到
+        // 新的题目稳定 scope（sidebar:<puzzleId>），避免升级后丢掉当前题目的进度。
+        const tail = ':' + String(sessionId || 'local') + ':' + String(model.state.stateId)
+        if (!main) {
+          let best = null
+          for (let i = 0; i < ls.length; i += 1) {
+            const k = ls.key(i)
+            if (typeof k !== 'string' || k.indexOf(DRAFT_PREFIX + 'sidebar:') !== 0 || k === mainKey || !k.endsWith(tail)) continue
+            let at = 0
+            try { const p = JSON.parse(ls.getItem(k) || 'null'); at = Number(p && p.savedAt) || 0 } catch { at = 0 }
+            if (!best || at > best.at) best = { key: k, at, raw: (() => { try { return ls.getItem(k) } catch { return null } })() }
+          }
+          if (best && best.raw) {
+            const parsed = parseDraftPayload(best.raw, model)
+            if (parsed) {
+              main = parsed
+              try { ls.setItem(mainKey, best.raw); ls.removeItem(best.key) } catch { /* ignore */ }
+              if (!ui) {
+                const legacyUi = ls.getItem(DRAFT_UI_PREFIX + best.key.slice(DRAFT_PREFIX.length))
+                if (legacyUi) {
+                  try {
+                    const p = JSON.parse(legacyUi)
+                    if (p && p.v === 1 && p.base === model.state.stateId) {
+                      const sel = normalizeSelectedCells(p.selection)
+                      const multi = Boolean(p.multi)
+                      if (multi || sel.length > 1) ui = { selection: sel, multi, savedAt: Number(p.savedAt) || 0 }
+                      ls.setItem(uiKey, legacyUi); ls.removeItem(DRAFT_UI_PREFIX + best.key.slice(DRAFT_PREFIX.length))
+                    }
+                  } catch { /* ignore */ }
+                }
+              }
+            }
+          }
+        } else if (!ui) {
+          const legacyUiKey = DRAFT_UI_PREFIX + mainKey.slice(DRAFT_PREFIX.length)
+          try {
+            const rawUi = ls.getItem(legacyUiKey)
+            if (rawUi) {
+              const p = JSON.parse(rawUi)
+              if (p && p.v === 1 && p.base === model.state.stateId) {
+                const sel = normalizeSelectedCells(p.selection)
+                const multi = Boolean(p.multi)
+                if (multi || sel.length > 1) ui = { selection: sel, multi, savedAt: Number(p.savedAt) || 0 }
+                ls.setItem(uiKey, rawUi); ls.removeItem(legacyUiKey)
+              }
+            }
+          } catch { /* ignore */ }
+        }
         if (!main && !ui) {
           // P1.2 cleanup on load: even a clean card prunes old-base / old-scope draft keys
           // (keeps the 4 newest other keys + any current keys).
@@ -6963,6 +7016,9 @@ window.__ModuleLoader__.load({
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const webPanel = Boolean(props && props.webPanel === true)
+      // 续三十六：切题（puzzleSwitch）后返回某题时，current-card.updatedAt 是新的，但本地草稿是旧的；
+      // 此时跳过「旧草稿过期」守卫，让每题目草稿恢复 marks + timeline。
+      const skipStaleDraftGuard = Boolean(props && props.skipStaleDraftGuard === true)
       // 续二十三 (2026-12-29): web timer pause overlay marks the board as blocked so board keyboard
       // shortcuts (digits / Z / X / …) cannot edit behind the gray overlay. DSH cards never pass it.
       const inputBlocked = Boolean(props && props.inputBlocked === true)
@@ -7843,6 +7899,7 @@ window.__ModuleLoader__.load({
       // Fetches only when a draft was actually loaded; offline/failed fetch keeps the draft.
       React.useEffect(() => {
         const loaded = loadedDraftRef.current
+        if (skipStaleDraftGuard) return undefined
         if (!loaded || !loaded.savedAt || typeof fetch !== 'function') return undefined
         let cancelled = false
         fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })
@@ -9800,6 +9857,13 @@ window.__ModuleLoader__.load({
       const selfSyncTimerRef = React.useRef(null)
       const paneRef = React.useRef(null)
       const [paneWidth, setPaneWidth] = React.useState(0)
+      // 续三十六：右边栏对齐网页 —— 选题目录（Nx01–Nx65）/ 切题 / 每题目进度 / SE 参考分。
+      const [pickerOpen, setPickerOpen] = React.useState(false)
+      const [pickerFilter, setPickerFilter] = React.useState('all')
+      const [pickerBusy, setPickerBusy] = React.useState(false)
+      const [pickerError, setPickerError] = React.useState('')
+      const [catalog, setCatalog] = React.useState(null)
+      const currentPuzzleIdRef = React.useRef('')
 
       // Track the pane width (ResizeObserver) for large/compact toolbar controls.
       React.useEffect(() => {
@@ -9861,6 +9925,16 @@ window.__ModuleLoader__.load({
         }
       }, [load.status, reloadKey])
 
+      // 续三十六：current-card GET 保持旧字段（card/ok/source/updatedAt）；puzzleSwitch 标记从 /puzzle 读，
+      // 用于让切题后的 remount 跳过旧草稿过期守卫（GET /current-card 的 legacy 形状不被破坏）。
+      const fetchPuzzleSwitch = async () => {
+        try {
+          if (typeof fetch !== 'function') return false
+          const res = await fetch('/sudoku-board/puzzle', { credentials: 'same-origin', cache: 'no-store' })
+          const body = await res.json()
+          return Boolean(body && body.ok === true && body.puzzleSwitch === true)
+        } catch { return false }
+      }
       React.useEffect(() => {
         let cancelled = false
         setLoad({ status: 'loading' })
@@ -9873,7 +9947,7 @@ window.__ModuleLoader__.load({
           const text = JSON.stringify(body.card)
           const model = parseSpec(text)
           followedAtRef.current = String(body.updatedAt || '')
-          if (!cancelled) setLoad({ status: 'ready', model, text, updatedAt: String(body.updatedAt || '') })
+          if (!cancelled) setLoad({ status: 'ready', model, text, updatedAt: String(body.updatedAt || ''), puzzleSwitch: await fetchPuzzleSwitch() })
         }
         run().catch((error) => { if (!cancelled) setLoad({ status: 'error', error: error && error.message ? error.message : String(error) }) })
         return () => { cancelled = true }
@@ -9936,7 +10010,7 @@ window.__ModuleLoader__.load({
             followedAtRef.current = nextUpdatedAt
             const text = JSON.stringify(body.card)
             const model = parseSpec(text)
-            setLoad({ status: 'ready', model, text, updatedAt: nextUpdatedAt })
+            setLoad({ status: 'ready', model, text, updatedAt: nextUpdatedAt, puzzleSwitch: await fetchPuzzleSwitch() })
           } catch { /* transient; retry on the next tick */ }
         }
         const timer = setInterval(() => { check(false) }, SIDEBAR_FOLLOW_POLL_MS)
@@ -9969,6 +10043,174 @@ window.__ModuleLoader__.load({
         if (selfSyncTimerRef.current) { clearTimeout(selfSyncTimerRef.current); selfSyncTimerRef.current = null }
       }, [])
 
+      // ---- 续三十六：选题目录 / 切题 / 每题目进度 ----------------------------------
+      const puzzleId = load.status === 'ready' ? String(load.model.id || (load.model.state && load.model.state.puzzle) || '') : ''
+      currentPuzzleIdRef.current = puzzleId
+      const refreshCatalog = React.useCallback(async () => {
+        if (typeof fetch !== 'function') return
+        try {
+          const res = await fetch('/sudoku-board/puzzles?sessionId=' + encodeURIComponent(String(sessionId || 'sidebar')), { credentials: 'same-origin', cache: 'no-store' })
+          const body = await res.json()
+          if (body && body.ok === true && Array.isArray(body.puzzles)) setCatalog(body)
+        } catch { /* transient: keep previous catalog */ }
+      }, [sessionId])
+      React.useEffect(() => {
+        if (load.status !== 'ready') return undefined
+        refreshCatalog()
+        return undefined
+      }, [load.status, load.updatedAt, refreshCatalog])
+      React.useEffect(() => {
+        if (!pickerOpen) return undefined
+        refreshCatalog()
+        const onKey = (e) => {
+          if (e.key !== 'Escape') return
+          e.preventDefault(); e.stopPropagation()
+          setPickerOpen(false)
+        }
+        window.addEventListener('keydown', onKey, true)
+        return () => window.removeEventListener('keydown', onKey, true)
+      }, [pickerOpen, refreshCatalog])
+      // 重做 (重启) at 题目最初 → 清掉该题 Host 保存的 base（puzzle-progress/<id>.json）。
+      const onEditorState = React.useCallback((info) => {
+        const id = currentPuzzleIdRef.current
+        if (!id) return
+        const hist = info && info.history
+        const entries = hist && Array.isArray(hist.entries) ? hist.entries : []
+        const last = entries[entries.length - 1] || {}
+        if (last.kind === 'restart' || last.label === '重启') {
+          try {
+            fetch('/sudoku-board/puzzle-progress', {
+              method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+              body: JSON.stringify({ id, clear: true }),
+            }).catch(() => {})
+          } catch { /* ignore */ }
+        }
+      }, [])
+      const openPicker = () => {
+        setPickerError('')
+        setPickerFilter('all')
+        setPickerOpen(true)
+        refreshCatalog()
+      }
+      const switchToPuzzle = async (rawId) => {
+        const id = String(rawId || '').trim()
+        if (!id || pickerBusy) return
+        setPickerBusy(true); setPickerError('')
+        try {
+          const res = await fetch('/sudoku-board/puzzle', {
+            method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+            body: JSON.stringify({ id, sessionId: String(sessionId || 'sidebar') }),
+          })
+          let body = null
+          try { body = await res.json() } catch { body = null }
+          if (!res.ok || !body || body.ok !== true || !body.card) {
+            setPickerError((body && body.error) || ('切题失败（HTTP ' + String(res.status) + '）'))
+            setPickerBusy(false)
+            return
+          }
+          const text = JSON.stringify(body.card)
+          const model = parseSpec(text)
+          followedAtRef.current = String(body.updatedAt || '')
+          setPickerOpen(false)
+          setPickerBusy(false)
+          setLoad({ status: 'ready', model, text, updatedAt: String(body.updatedAt || ''), puzzleSwitch: true })
+          refreshCatalog()
+        } catch (error) {
+          setPickerError(String(error && error.message ? error.message : error))
+          setPickerBusy(false)
+        }
+      }
+      const pickRandomPuzzle = () => {
+        const list = catalog && Array.isArray(catalog.puzzles) ? catalog.puzzles : []
+        if (!list.length) return
+        const pool = list.filter((p) => p.id !== puzzleId)
+        const from = pool.length ? pool : list
+        const pick = from[Math.floor(Math.random() * from.length)]
+        if (pick) switchToPuzzle(pick.id)
+      }
+      const currentEntry = catalog && Array.isArray(catalog.puzzles) ? catalog.puzzles.find((p) => p.id === puzzleId) : null
+      const currentLabel = puzzleId
+        ? (currentEntry ? (puzzleId + ' · ' + currentEntry.level + ' · SE ' + Number(currentEntry.seScore).toFixed(1)) : (puzzleId === 'MaEw' ? 'MaEw' : puzzleId))
+        : '题目'
+      const filterLevels = catalog && Array.isArray(catalog.levels) && catalog.levels.length
+        ? catalog.levels
+        : ['硬核', '奇趣', '炼狱', '地狱', '宗师', '大师', '挑战', '进阶', '中等']
+      const filterValues = filterLevels.concat(['做过', 'all'])
+      const allPuzzles = catalog && Array.isArray(catalog.puzzles) ? catalog.puzzles : []
+      const filteredPuzzles = allPuzzles.filter((p) => {
+        if (pickerFilter === 'all') return true
+        if (pickerFilter === '做过') return Boolean(p.progress && p.progress.hasProgress)
+        return p.level === pickerFilter
+      })
+      const pickerNode = pickerOpen ? h('div', {
+        key: 'sb-picker', 'data-sb-puzzle-picker': '', role: 'dialog', 'aria-modal': 'true', 'aria-label': '选择题目',
+        onClick: (e) => { if (e.target === e.currentTarget) setPickerOpen(false) },
+        style: { position: 'absolute', inset: 0, zIndex: 60, background: 'rgba(15,23,42,.42)', display: 'flex', flexDirection: 'column', padding: '8px', boxSizing: 'border-box' },
+      }, h('div', {
+        'data-sb-puzzle-panel': '',
+        style: { flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', background: dark ? '#151517' : '#ffffff', color: TEXT_PRIMARY, borderRadius: '14px', border: '1px solid ' + CARD_BORDER, overflow: 'hidden', boxShadow: '0 18px 44px -16px rgba(15,23,42,.55)' },
+      },
+        h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 10px', borderBottom: '1px solid ' + CARD_BORDER, flex: '0 0 auto' } },
+          h('strong', { style: { fontSize: '13px', fontWeight: 800 } }, '选择题目'),
+          h('span', { 'data-sb-puzzle-count': '', style: { fontSize: '11px', color: TEXT_SECONDARY } }, String(filteredPuzzles.length) + ' / ' + String(catalog ? catalog.total : 65) + ' 题'),
+          h('button', {
+            type: 'button', 'data-sb-puzzle-random': '', disabled: pickerBusy || !allPuzzles.length, onClick: pickRandomPuzzle,
+            title: '随机一题（Nx01–Nx65 中随机）',
+            style: { marginLeft: 'auto', padding: '4px 9px', borderRadius: '999px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '11px', fontWeight: 700, cursor: pickerBusy ? 'default' : 'pointer', whiteSpace: 'nowrap' },
+          }, '随机一题'),
+          h('button', {
+            type: 'button', 'data-sb-puzzle-close': '', 'aria-label': '关闭选题目录', onClick: () => setPickerOpen(false),
+            style: { width: '28px', height: '28px', borderRadius: '999px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '15px', lineHeight: 1, cursor: 'pointer', flex: '0 0 auto' },
+          }, '×'),
+        ),
+        h('div', { key: 'filters', 'data-sb-puzzle-filters': '', style: { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '7px 10px', borderBottom: '1px solid ' + CARD_BORDER, flex: '0 0 auto' } },
+          filterValues.map((f) => h('button', {
+            key: 'f:' + f, type: 'button', 'data-sb-puzzle-filter': f === 'all' ? 'all' : f,
+            'aria-pressed': pickerFilter === f ? 'true' : 'false',
+            onClick: () => setPickerFilter(f),
+            style: { padding: '3px 9px', borderRadius: '999px', fontFamily: 'inherit', fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
+              border: '1px solid ' + (pickerFilter === f ? 'var(--sb-active-bg, #0b4fbd)' : CARD_BORDER),
+              background: pickerFilter === f ? 'var(--sb-active-bg, rgba(11,79,189,.10))' : 'transparent',
+              color: pickerFilter === f ? 'var(--sb-active-text, #0b4fbd)' : TEXT_PRIMARY },
+          }, f === 'all' ? '全部' : f)),
+        ),
+        pickerError ? h('div', { key: 'err', 'data-sb-puzzle-error': '', role: 'alert', style: { margin: '6px 10px 0', padding: '6px 8px', borderRadius: '8px', background: 'rgba(178,58,48,.10)', color: 'var(--sb-feedback-err)', fontSize: '11px', fontWeight: 650, flex: '0 0 auto' } }, pickerError) : null,
+        h('div', {
+          key: 'list', 'data-sb-puzzle-list': '',
+          style: { flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '8px 9px 12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: '7px', alignContent: 'start' },
+        }, filteredPuzzles.map((p) => {
+          const filled = p.progress ? Number(p.progress.filled) || 0 : Number(p.givensCount) || 0
+          const cands = p.progress ? Number(p.progress.candidates) || 0 : 0
+          const percent = p.progress ? Number(p.progress.percent) || Math.round((filled / 81) * 100) : Math.round((filled / 81) * 100)
+          const isCurrent = p.id === puzzleId
+          const hasProgress = Boolean(p.progress && p.progress.hasProgress)
+          return h('button', {
+            key: p.id, type: 'button', 'data-sb-puzzle-card': p.id, 'data-sb-puzzle-level': p.level,
+            'data-sb-puzzle-se': Number(p.seScore).toFixed(1), 'data-sb-puzzle-filled': String(filled),
+            'data-sb-puzzle-candidates': String(cands), 'data-sb-puzzle-progress': String(percent),
+            'data-sb-puzzle-current': isCurrent ? 'true' : 'false', 'aria-pressed': isCurrent ? 'true' : 'false',
+            disabled: pickerBusy, onClick: () => switchToPuzzle(p.id),
+            title: p.id + ' · ' + p.title + ' · ' + p.level + ' · SE ' + Number(p.seScore).toFixed(1) + (hasProgress ? ' · 已填 ' + filled + '/81 · 候选 ' + cands : ''),
+            style: { textAlign: 'left', padding: '7px 8px', borderRadius: '10px', border: '1px solid ' + (isCurrent ? 'var(--sb-active-bg, #0b4fbd)' : CARD_BORDER), background: isCurrent ? 'var(--sb-active-bg, rgba(11,79,189,.08))' : CARD_BG, cursor: pickerBusy ? 'default' : 'pointer', fontFamily: 'inherit', color: TEXT_PRIMARY, display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0, opacity: pickerBusy ? 0.72 : 1 },
+          },
+            h('span', { key: 'l1', style: { display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 } },
+              h('strong', { key: 'id', 'data-sb-puzzle-card-id': '', style: { fontSize: '12px', fontWeight: 800 } }, p.id),
+              isCurrent ? h('span', { key: 'cur', 'data-sb-puzzle-card-current-badge': '', style: { fontSize: '9px', fontWeight: 800, padding: '0 4px', borderRadius: '999px', background: 'var(--sb-active-bg, #0b4fbd)', color: '#fff', lineHeight: '14px' } }, '当前') : null,
+              h('span', { key: 'lv', 'data-sb-puzzle-card-level': '', style: { marginLeft: 'auto', fontSize: '9.5px', fontWeight: 700, color: TEXT_SECONDARY } }, p.level),
+            ),
+            h('span', { key: 't', 'data-sb-puzzle-card-title': '', style: { fontSize: '11px', color: TEXT_SECONDARY, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, String(p.title || '').replace(/^经典 9×9 · /, '')),
+            h('span', { key: 'l2', style: { display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: TEXT_SECONDARY, whiteSpace: 'nowrap' } },
+              h('span', { key: 'se', 'data-sb-puzzle-card-se': '', style: { fontWeight: 750, color: dark ? '#a9c7ff' : '#17408a' } }, 'SE ' + Number(p.seScore).toFixed(1)),
+              h('span', { key: 'fl', 'data-sb-puzzle-card-filled': '' }, '已填 ' + String(filled) + '/81'),
+              h('span', { key: 'cd', 'data-sb-puzzle-card-candidates': '' }, '候选 ' + String(cands)),
+            ),
+            h('span', { key: 'bar', 'data-sb-puzzle-card-progress': String(percent), role: 'progressbar', 'aria-valuenow': String(percent), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': '已填进度 ' + String(percent) + '%', style: { display: 'block', height: '4px', borderRadius: '999px', background: 'rgba(100,116,139,.18)', overflow: 'hidden' } },
+              h('span', { key: 'fill', style: { display: 'block', height: '100%', width: Math.max(2, Math.min(100, percent)) + '%', background: hasProgress ? '#14603c' : '#94a3b8', borderRadius: '999px' } }),
+            ),
+          )
+        })),
+      )) : null
+
       if (load.status === 'loading') {
         return h('div', { 'data-sb-sidebar': 'loading', style: { height: '100%', boxSizing: 'border-box', padding: '18px 14px', fontFamily: 'inherit', fontSize: '12.5px', color: TEXT_SECONDARY, background: SIDEBAR_BG } }, '载入最新盘面…')
       }
@@ -9981,15 +10223,36 @@ window.__ModuleLoader__.load({
       const largeControls = paneWidth >= 480 || (paneWidth >= 400 && typeof window !== 'undefined' && (window.innerWidth || 0) >= 1024)
       return h('div', {
         ref: paneRef, 'data-sb-sidebar': 'ready',
-        style: { height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '5px 4px 7px', background: SIDEBAR_BG },
-      }, h(BoardCard, {
-        key: load.model.state.stateId + ':' + String(load.updatedAt || ''), model: load.model, code: load.text, sessionId: sessionId || 'sidebar', draftScope: 'sidebar:' + String(load.updatedAt || '0'),
-        pinEnabled: false, liveSync: true, sidebarMode: true, largeControls,
-        onTagSyncStart, onTagSyncCancel,
-        insertBoardTag: props && props.insertBoardTag,
-        insertSelectionQuote: props && props.insertSelectionQuote,
-        inputActions: props && props.inputActions,
-      }))
+        style: { position: 'relative', height: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', padding: '5px 4px 7px', background: SIDEBAR_BG },
+      },
+        h('div', { key: 'sb-head', 'data-sb-sidebar-head': '', style: { flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '1px 3px 5px', minWidth: 0 } },
+          h('button', {
+            type: 'button', 'data-sb-puzzle-trigger': '', 'aria-haspopup': 'dialog', 'aria-expanded': pickerOpen ? 'true' : 'false',
+            onClick: openPicker, title: '选择题目：内置 Nx01–Nx65 目录（等级/SE 参考分/已填/候选/progress/做过/随机）',
+            style: { flex: '0 0 auto', padding: '4px 10px', borderRadius: '999px', border: '1px solid ' + CARD_BORDER, background: CARD_BG, color: TEXT_PRIMARY, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 750, cursor: 'pointer', whiteSpace: 'nowrap' },
+          }, '选择题目'),
+          h('span', {
+            key: 'cur', 'data-sb-puzzle-current': puzzleId, title: '当前题目：' + currentLabel,
+            style: { minWidth: 0, flex: '1 1 auto', fontSize: '11px', fontWeight: 650, color: TEXT_SECONDARY, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          }, currentLabel),
+          catalog ? h('span', { key: 'cnt', 'data-sb-puzzle-done-count': '', style: { flex: '0 0 auto', fontSize: '10px', color: TEXT_SECONDARY, whiteSpace: 'nowrap' } }, '已做 ' + String(allPuzzles.filter((p) => p.progress && p.progress.hasProgress).length)) : null,
+        ),
+        h(BoardCard, {
+          key: load.model.state.stateId + ':' + String(load.updatedAt || ''),
+          model: load.model, code: load.text, sessionId: sessionId || 'sidebar',
+          // 续三十六：每题目进度用题目稳定 scope（sidebar:<puzzleId>），配合 Host puzzle-progress 存档；
+          // 切题后的 remount 跳过旧草稿过期守卫，返回该题时恢复 marks + timeline。
+          draftScope: 'sidebar:' + (puzzleId || 'puzzle'),
+          skipStaleDraftGuard: Boolean(load.puzzleSwitch),
+          pinEnabled: false, liveSync: true, sidebarMode: true, largeControls,
+          onEditorState,
+          onTagSyncStart, onTagSyncCancel,
+          insertBoardTag: props && props.insertBoardTag,
+          insertSelectionQuote: props && props.insertSelectionQuote,
+          inputActions: props && props.inputActions,
+        }),
+        pickerNode,
+      )
     }
 
     /* ===== src/95-apply.js — vibe quote/tag insertion + plugin apply() registration ===== */
