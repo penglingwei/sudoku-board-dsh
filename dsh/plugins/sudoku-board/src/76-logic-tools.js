@@ -31,7 +31,10 @@
       const accent = hit ? '#177a4c' : preview ? '#8a5a00' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
       const tint = hit ? 'rgba(23,122,76,.07)' : preview ? 'rgba(202,138,4,.09)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
       const border = hit ? 'rgba(23,122,76,.30)' : preview ? 'rgba(202,138,4,.42)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
-      const pill = hit ? '命中' : preview ? '待执行' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
+      const pill = hit ? (result.executed ? '已执行' : '命中') : preview ? '待执行' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
+      // 续四十五（15:37 用户「『数环』和『翼』也实现成类似『数链』和『ALS』一样的模式，先显示笔记和执行按钮」）：
+      // 预览态结果卡提示按家族区分（链 / 环 / 翼），其余不变。
+      const previewHint = family === '翼' ? '模式格已框出，红框/红线 = 待删候选' : family === '数环' ? '环/链已画在盘面，红框/红线 = 待删候选' : '链已画在盘面，红框/红线 = 待删候选'
       return h('div', {
         key: 'logic-result', className: 'sb-logic-result-card', 'data-sb-logic-result': '', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
         'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': names.join('、'),
@@ -79,7 +82,7 @@
             title: '取消本次预览（盘面不变）',
             style: { padding: '4px 10px', borderRadius: '999px', border: '1px solid var(--sb-toolbar-border)', background: 'transparent', color: 'var(--sb-muted)', fontFamily: 'inherit', fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
           }, '取消'),
-          h('span', { key: 'hint', style: { fontSize: '9.5px', color: 'var(--sb-muted)' } }, '链已画在盘面，红框/红线 = 待删候选'),
+          h('span', { key: 'hint', 'data-sb-preview-hint': '', style: { fontSize: '9.5px', color: 'var(--sb-muted)' } }, previewHint),
         ) : null,
         whys.length ? h('div', { key: 'whys', style: { marginTop: '1px', color: 'var(--sb-muted)', fontSize: '10px', lineHeight: 1.5 } },
           whys.map((w, i) => h('div', { key: 'w:' + i, 'data-sb-tool-why': '' }, '· ' + w.name + '：' + w.explanation))) : null

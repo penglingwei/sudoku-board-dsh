@@ -1,0 +1,391 @@
+{
+ "tag": "before",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "at": "2026-12-30T07:48:50.026Z",
+ "order": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "role": null,
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(82, 96, 116)",
+   "cursor": "default",
+   "h": 46,
+   "go": ""
+  },
+  "result": null,
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 105,
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sy": 0
+ },
+ "ringsPreview": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：强链环",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "强链环",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中强链环数环已执行 · 已记入时间轴命中（所选候选/格）：强链环，删 r1c3:5、r8c1:5（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c1、r3c2、r5c3、r5c6、r6c1、r6c6、r9c2、r9c3；A=r3c1:3、r5c3:3、r9c2:3、r3c2:5、r6c6:3、r6"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "ringsAfterMini": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：强链环",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "强链环",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中强链环数环已执行 · 已记入时间轴命中（所选候选/格）：强链环，删 r1c3:5、r8c1:5（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c1、r3c2、r5c3、r5c6、r6c1、r6c6、r9c2、r9c3；A=r3c1:3、r5c3:3、r9c2:3、r3c2:5、r6c6:3、r6"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "ringsUndo": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "role": null,
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(82, 96, 116)",
+   "cursor": "default",
+   "h": 46,
+   "go": ""
+  },
+  "result": null,
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 105,
+  "blocks": [
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "wingsPreview": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：W翼",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "W-Wing",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中W-Wing翼已执行 · 已记入时间轴命中（所选候选/格）：W-Wing，删 r1c3:5、r8c1:5（已应用）· W-Wing：W翼：两个双值格 r3c2、r5c3 都是 [3,5]；数字 3 的强链 r9c2–r9c3（第 9 行）两端分别看见这两个格；两格至少一个是 5，排除同时看见两格的 5：r1c3:5。；W翼：两个双值格"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "wingsAfterMini": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：W翼",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "W-Wing",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中W-Wing翼已执行 · 已记入时间轴命中（所选候选/格）：W-Wing，删 r1c3:5、r8c1:5（已应用）· W-Wing：W翼：两个双值格 r3c2、r5c3 都是 [3,5]；数字 3 的强链 r9c2–r9c3（第 9 行）两端分别看见这两个格；两格至少一个是 5，排除同时看见两格的 5：r1c3:5。；W翼：两个双值格"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "wingsUndo": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：—",
+   "tag": "SPAN",
+   "status": "idle",
+   "role": null,
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(82, 96, 116)",
+   "cursor": "default",
+   "h": 46,
+   "go": ""
+  },
+  "result": null,
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 105,
+  "blocks": [
+   "撤销：逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5",
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "ringsCancelBefore": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：强链环",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "强链环",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中强链环数环已执行 · 已记入时间轴命中（所选候选/格）：强链环，删 r1c3:5、r8c1:5（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c1、r3c2、r5c3、r5c6、r6c1、r6c6、r9c2、r9c3；A=r3c1:3、r5c3:3、r9c2:3、r3c2:5、r6c6:3、r6"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5",
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ },
+ "ringsCancel": {
+  "opts": [
+   "family:subsets",
+   "family:chains",
+   "family:rings",
+   "family:wings",
+   "family:fish",
+   "family:remainders",
+   "family:unique",
+   "family:als",
+   "tool:clear"
+  ],
+  "mini": {
+   "text": "命中：强链环",
+   "tag": "SPAN",
+   "status": "hit",
+   "role": "button",
+   "exec": null,
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(15, 93, 56)",
+   "cursor": "pointer",
+   "h": 46,
+   "go": ""
+  },
+  "result": {
+   "status": "hit",
+   "matched": "强链环",
+   "elim": "r1c3:5 r8c1:5",
+   "place": "",
+   "text": "命中强链环数环已执行 · 已记入时间轴命中（所选候选/格）：强链环，删 r1c3:5、r8c1:5（已应用）· 强链环：强链环（XY环/染色环）：强关系（双值格 + 共轭对）成偶环 r3c1、r3c2、r5c3、r5c6、r6c1、r6c6、r9c2、r9c3；A=r3c1:3、r5c3:3、r9c2:3、r3c2:5、r6c6:3、r6"
+  },
+  "hasExec": false,
+  "hasCancel": false,
+  "hint": "",
+  "pat": [],
+  "elims": [],
+  "chainLines": 0,
+  "candN": 103,
+  "blocks": [
+   "逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5",
+   "撤销：逻辑工具：翼（W翼） → 删 r1c3:5、r8c1:5",
+   "逻辑工具：数环（强链环） → 删 r1c3:5、r8c1:5"
+  ],
+  "sy": 0
+ }
+}
