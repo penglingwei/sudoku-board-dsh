@@ -5331,10 +5331,75 @@ window.__ModuleLoader__.load({
         })
         return out
       })
+      // 续三十七：逻辑工具预览层（数链画出的链已在 links 层；这里画模式格、待删候选红框/红线、
+      // 未标记目标的幽灵删除线、待填格绿框；全部 pointer-events none、不写入 editor/快照/stateId）。
+      const logicPreviewInfo = cacheGet('logicPreview', [opts.logicPreview, baseInfo, theme, dark], () => {
+        const lp = opts.logicPreview && typeof opts.logicPreview === 'object' ? opts.logicPreview : null
+        if (!lp) return { bg: [], fg: [] }
+        const bg = []
+        const fg = []
+        const amber = dark ? '#fbbf24' : '#b45309'
+        const amberFill = dark ? 'rgba(251,191,36,.13)' : 'rgba(180,83,9,.09)'
+        const elimRed = dark ? '#f87171' : '#dc2626'
+        const elimFill = dark ? 'rgba(248,113,113,.20)' : 'rgba(220,38,38,.12)'
+        const green = dark ? '#86efac' : '#15803d'
+        const greenFill = dark ? 'rgba(134,239,172,.14)' : 'rgba(21,128,61,.09)'
+        for (const cell of (Array.isArray(lp.patternCells) ? lp.patternCells : [])) {
+          const pos = cellXY(cell); if (!pos) continue
+          bg.push(h('path', {
+            key: 'logicpat:' + cell, 'data-sb-logic-pattern-cell': cell,
+            d: alsRoundRect(x0 + pos.c * CELL + 3.2, y0 + pos.r * CELL + 3.2, CELL - 6.4, CELL - 6.4, 9),
+            fill: amberFill, stroke: amber, strokeWidth: 2.2, strokeLinejoin: 'round', opacity: 0.95, style: { pointerEvents: 'none' },
+          }))
+        }
+        for (const pl of (Array.isArray(lp.placements) ? lp.placements : [])) {
+          const pos = cellXY(pl.cell); if (!pos) continue
+          const px = x0 + pos.c * CELL; const py = y0 + pos.r * CELL
+          bg.push(h('path', {
+            key: 'logicplace:' + pl.cell, 'data-sb-logic-place': pl.cell + '=' + String(pl.digit),
+            d: alsRoundRect(px + 3.2, py + 3.2, CELL - 6.4, CELL - 6.4, 9),
+            fill: greenFill, stroke: green, strokeWidth: 2.4, strokeLinejoin: 'round', style: { pointerEvents: 'none' },
+          }))
+          fg.push(h('text', {
+            key: 'logicplace:digit:' + pl.cell, 'data-sb-logic-place-digit': pl.cell + '=' + String(pl.digit),
+            x: px + CELL / 2, y: py + CELL / 2 + 1, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 30, fontWeight: 900,
+            fill: green, opacity: 0.9, style: { pointerEvents: 'none', userSelect: 'none' },
+          }, String(pl.digit)))
+        }
+        for (const e of (Array.isArray(lp.eliminations) ? lp.eliminations : [])) {
+          const cell = String(e.cell || ''); const digit = Number(e.digit)
+          if (!cell || !Number.isInteger(digit)) continue
+          const pt = boardCandPoint(x0, y0, framed, cell, digit)
+          if (!pt) continue
+          const key = cell + ':' + digit
+          const entry = entries.find((it) => it.key === cell)
+          const present = Boolean(entry && entry.digits.indexOf(digit) >= 0)
+          fg.push(h('path', {
+            key: 'logicelim:box:' + key, 'data-sb-logic-elim': key, 'data-sb-logic-elim-state': present ? 'present' : 'ghost',
+            d: alsRoundRect(pt.x - 9.6, pt.y - 9.6, 19.2, 19.2, 5.6),
+            fill: elimFill, stroke: elimRed, strokeWidth: present ? 2.2 : 1.7, strokeDasharray: present ? undefined : '3 2', strokeLinejoin: 'round',
+            style: { pointerEvents: 'none' },
+          }))
+          fg.push(h('line', {
+            key: 'logicelim:strike:' + key, 'data-sb-logic-elim-strike': key,
+            x1: pt.x - 7.2, y1: pt.y + 6.4, x2: pt.x + 7.2, y2: pt.y - 6.4,
+            stroke: elimRed, strokeWidth: 2.1, strokeLinecap: 'round', style: { pointerEvents: 'none' },
+          }))
+          if (!present) {
+            fg.push(h('text', {
+              key: 'logicelim:ghost:' + key, 'data-sb-logic-elim-ghost': key,
+              x: pt.x, y: pt.y, textAnchor: 'middle', dominantBaseline: 'central', fontSize: 14.5, fontWeight: 800,
+              fill: elimRed, opacity: 0.92, style: { pointerEvents: 'none', userSelect: 'none' },
+            }, String(digit)))
+          }
+        }
+        return { bg, fg }
+      })
       const overlay = [
         ...assumeTints,
         ...highlightTints,
         ...baseLayer,
+        ...logicPreviewInfo.bg,
         ...alsBg,
         ...candBoxes,
         ...linkParts.layer,
@@ -5342,6 +5407,7 @@ window.__ModuleLoader__.load({
         ...placedDigits,
         ...candOut,
         ...alsFg,
+        ...logicPreviewInfo.fg,
         ...linkParts.groupOverlay,
         ...linkParts.sourceRing,
         ...rings,
@@ -5574,6 +5640,7 @@ window.__ModuleLoader__.load({
       const onAlsHideAll = typeof props.onAlsHideAll === 'function' ? props.onAlsHideAll : () => {}
       const onAlsShowAll = typeof props.onAlsShowAll === 'function' ? props.onAlsShowAll : () => {}
       const onClearAls = typeof props.onClearAls === 'function' ? props.onClearAls : () => {}
+      const onAlsExecute = typeof props.onAlsExecute === 'function' ? props.onAlsExecute : () => {}
       const alsBuild = props.alsBuild && typeof props.alsBuild === 'object' ? props.alsBuild : null
       const alsBuildOn = Boolean(alsBuild)
       const alsBuildActive = alsBuildOn && ALS_GROUP_IDS.indexOf(alsBuild.active) >= 0 ? alsBuild.active : 'A'
@@ -5739,6 +5806,7 @@ window.__ModuleLoader__.load({
         const trShort = trNames.slice(0, 1).join('') + (trMore > 0 ? '+' + trMore : '')
         const hitMini = (() => {
           if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中策略：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
+          if (trStatus === 'preview') return { text: '待执行：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'preview', title: '数链已画出并标出删数，等待「执行」确认；点这里滚到下方详细卡' }
           if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
           if (trStatus === 'miss') return { text: '未命中' + (trShort ? '：' + trShort : ''), kind: 'miss', title: '所选组合未命中；点这里滚到下方详细命中卡' }
           if (trStatus === 'elsewhere') return { text: '不在所选' + (trShort ? '：' + trShort : ''), kind: 'elsewhere', title: '技巧在盘面别处成立（不在所选）；点这里滚到下方详细命中卡' }
@@ -5959,6 +6027,9 @@ window.__ModuleLoader__.load({
               : hasSel && !manualReady
                 ? '按当前选区自动推断并画出 ALS XY-Wing（数字键 4）：把所选格/候选分成 A/B/C 三组 ALS，自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'
                 : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option('执行', 'als:execute', false, alsCount === 0, () => onAlsExecute(), alsCount === 0
+              ? '执行 ALS 删数：先生成/推断出 ALS 标注后才能执行'
+              : '执行 ALS 删数：把当前 ALS 标注的目标候选真正删掉（一步记入统一时间轴，可撤销）；保留 ALS 标注（已删目标显示红色删除线/幽灵）'),
             option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
             option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
           ]
@@ -5981,6 +6052,7 @@ window.__ModuleLoader__.load({
           option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
             (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
           ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
+          option('执行', 'als:execute', false, alsCount === 0, () => onAlsExecute(), '执行 ALS 删数：把当前 ALS 标注的目标候选真正删掉（一步记入统一时间轴，可撤销）；保留 ALS 标注（已删目标显示红色删除线/幽灵）'),
           clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
         ]
         note = alsHiddenAll
@@ -6137,6 +6209,7 @@ window.__ModuleLoader__.load({
       if (!result) return null
       const status = String(result.status || '')
       const hit = status === 'hit'
+      const preview = status === 'preview'
       const bad = status === 'miss' || status === 'elsewhere' || status === 'error'
       const whys = Array.isArray(result.whys) ? result.whys : []
       const names = Array.isArray(result.matchedNames) ? result.matchedNames : []
@@ -6145,16 +6218,18 @@ window.__ModuleLoader__.load({
       // title of the result card; the family/button name (数对/数链/翼/鱼) becomes a small tag.
       const strategy = names.join('、')
       const family = String(result.label || '')
-      const accent = hit ? '#177a4c' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
-      const tint = hit ? 'rgba(23,122,76,.07)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
-      const border = hit ? 'rgba(23,122,76,.30)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
-      const pill = hit ? '命中' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
+      const accent = hit ? '#177a4c' : preview ? '#8a5a00' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
+      const tint = hit ? 'rgba(23,122,76,.07)' : preview ? 'rgba(202,138,4,.09)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
+      const border = hit ? 'rgba(23,122,76,.30)' : preview ? 'rgba(202,138,4,.42)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
+      const pill = hit ? '命中' : preview ? '待执行' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
       return h('div', {
         key: 'logic-result', className: 'sb-logic-result-card', 'data-sb-logic-result': '', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
         'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': names.join('、'),
         'data-sb-tool-elim': (result.eliminations || []).map((e) => e.cell + ':' + e.digit).join(' '),
         'data-sb-tool-place': (result.placements || []).map((p) => p.cell + '=' + p.digit).join(' '),
         'data-sb-tool-pattern': (result.patternCells || []).join(' '),
+        'data-sb-tool-executed': result.executed ? 'true' : undefined,
+        'data-sb-tool-ghost': (result.ghostE || []).map((e) => e.cell + ':' + e.digit).join(' '),
         role: 'status', 'aria-live': 'polite',
         style: {
           marginTop: '8px', padding: '9px 10px 8px', borderRadius: '14px', border: '1px solid ' + border, borderLeft: '3px solid ' + accent,
@@ -6176,9 +6251,26 @@ window.__ModuleLoader__.load({
               style: { fontSize: '10px', fontWeight: 700, color: 'var(--sb-muted)', border: '1px solid var(--sb-toolbar-border)', borderRadius: '999px', padding: '0 6px', lineHeight: '1.65', flex: '0 0 auto' },
             }, family)
             : (!strategy ? h('span', { key: 'label', style: { fontSize: '11.5px', fontWeight: 800, letterSpacing: '.02em' } }, family) : null),
-          hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '已记入时间轴 · 可撤销') : null,
+          preview
+            ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '预览 · 未写入时间轴')
+            : (hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, result.executed ? '已执行 · 已记入时间轴' : '已记入时间轴 · 可撤销') : null),
         ),
-        h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
+        h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit || preview ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
+        preview ? h('div', { key: 'actions', 'data-sb-tool-actions': '', style: { display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' } },
+          h('button', {
+            key: 'exec', type: 'button', 'data-sb-tool-execute': '',
+            onClick: () => { if (typeof props.onExecute === 'function') props.onExecute() },
+            title: '按当前预览执行删数/填数（记入时间轴，可撤销）',
+            style: { padding: '4px 12px', borderRadius: '999px', border: '1px solid #8a5a00', background: '#a86b00', color: '#fff', fontFamily: 'inherit', fontSize: '11px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' },
+          }, '执行'),
+          h('button', {
+            key: 'cancel', type: 'button', 'data-sb-tool-cancel': '',
+            onClick: () => { if (typeof props.onCancel === 'function') props.onCancel() },
+            title: '取消本次预览（盘面不变）',
+            style: { padding: '4px 10px', borderRadius: '999px', border: '1px solid var(--sb-toolbar-border)', background: 'transparent', color: 'var(--sb-muted)', fontFamily: 'inherit', fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
+          }, '取消'),
+          h('span', { key: 'hint', style: { fontSize: '9.5px', color: 'var(--sb-muted)' } }, '链已画在盘面，红框/红线 = 待删候选'),
+        ) : null,
         whys.length ? h('div', { key: 'whys', style: { marginTop: '1px', color: 'var(--sb-muted)', fontSize: '10px', lineHeight: 1.5 } },
           whys.map((w, i) => h('div', { key: 'w:' + i, 'data-sb-tool-why': '' }, '· ' + w.name + '：' + w.explanation))) : null
       )
@@ -6810,7 +6902,7 @@ window.__ModuleLoader__.load({
           autoSingle: opts.autoSingle, onAutoSingleToggle: opts.onAutoSingleToggle,
           candidateDeleteOnly: opts.candidateDeleteOnly, onCandidateDeleteOnlyToggle: opts.onCandidateDeleteOnlyToggle,
           twoPair: opts.twoPair, twoLayers: opts.twoLayers, twoOverlapCount: opts.twoOverlapCount, twoHidden: opts.twoHidden, onTwoPair: opts.onTwoPair,
-          alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls,
+          alsCount: opts.alsCount, alsLayers: opts.alsLayers, onAlsToggleLayer: opts.onAlsToggleLayer, onAlsHideAll: opts.onAlsHideAll, onAlsShowAll: opts.onAlsShowAll, onClearAls: opts.onClearAls, onAlsExecute: opts.onAlsExecute,
           alsBuild: opts.alsBuild, alsHasSelection: Boolean(opts.alsHasSelection), onAlsBuildGroup: opts.onAlsBuildGroup, onAlsBuildGenerate: opts.onAlsBuildGenerate, onAlsBuildClear: opts.onAlsBuildClear, onAlsBuildCancel: opts.onAlsBuildCancel,
           onMultiToggle: opts.onMultiToggle,
           undoDisabled: opts.undoDisabled, onUndo: opts.onUndo,
@@ -7271,6 +7363,10 @@ window.__ModuleLoader__.load({
       // if we turned it on ourselves we restore it when leaving 工具.
       const multiToolAutoRef = React.useRef(false)
       const [toolResult, setToolResult] = React.useState(null)
+      // 续三十七：逻辑工具预览层（数链：画出链 + 标删数 + 执行；其它工具：命中后红线/幽灵删除线保留到下一次编辑）。
+      const [chainPreview, setChainPreview] = React.useState(null)
+      const chainPreviewRef = React.useRef(null)
+      chainPreviewRef.current = chainPreview
       const [highlightDigit, setHighlightDigit] = React.useState(0)
       const [candBrush, setCandBrush] = React.useState('blue')
       const [twoPair, setTwoPair] = React.useState(TWO_COLOR_PRESETS[0].id)
@@ -7415,6 +7511,46 @@ window.__ModuleLoader__.load({
         }
         showFeedback('ALS 构建失败：请先选候选/格（按选区自动推断 A/B/C），或手动选 A/B/C 三组后点「生成」', false, Boolean(pin))
       }
+      // 续三十七（用户 11:57：「ALS 子菜单里加一个『执行』按钮，执行删数操作」）：
+      // 生成/推断只画 ALS 标注；「执行」把 notation.targets 的候选真正删掉（一步记入统一时间轴，可撤销）。
+      // 保留 ALS 标注（目标候选删掉后以 ghost/删除线继续显示）；不动其它候选色/链/双色。
+      const handleAlsExecute = () => {
+        const cur = editorRef.current
+        if (!cur || !Array.isArray(cur.als) || !cur.als.length) {
+          showFeedback('ALS 执行：还没有 ALS 标注——先按选区「推断」或选 A/B/C 组「生成」，再点「执行」删数', false, Boolean(pin))
+          return
+        }
+        const pairs = []
+        const seenPair = new Set()
+        for (const notation of cur.als) {
+          for (const p of (alsEliminationPairs(notation) || [])) {
+            const key = p.cell + ':' + Number(p.digit)
+            if (!seenPair.has(key)) { seenPair.add(key); pairs.push({ cell: p.cell, digit: Number(p.digit) }) }
+          }
+        }
+        if (!pairs.length) {
+          showFeedback('ALS 执行：当前 ALS 标注没有目标删数（无 targets）', false, Boolean(pin))
+          return
+        }
+        let next = cur
+        const applied = []
+        for (const p of pairs) {
+          const before = next
+          next = applyEditorAction(next, { type: 'candidate', cell: p.cell, digit: p.digit, removeOnly: true })
+          if (next !== before) applied.push(p)
+        }
+        if (!applied.length) {
+          showFeedback('ALS 执行：目标候选已不存在（已删/未标记），没有可删项；可点「清除」移除 ALS 标注后重建', true, Boolean(pin))
+          return
+        }
+        const keptAls = Array.isArray(next.als) && next.als.length ? next.als : cur.als
+        if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
+        next = Object.assign({}, next, { als: keptAls })
+        const listTxt = applied.map((p) => p.cell + ':' + String(p.digit)).join('、')
+        commitHistory(next, '执行 ALS 删数：' + listTxt)
+        const left = pairs.length - applied.length
+        showFeedback('已执行 ALS 删数：' + listTxt + (left > 0 ? '（其余 ' + String(left) + ' 个目标候选已不存在）' : '') + '；已记入时间轴，可撤销', true, Boolean(pin))
+      }
       // ALS 清除: removes ONLY the `als` annotation layer (A/B/C, X/Y, Z, target/ghosts);
       // candColors/links/twoNets/fills/values/candidates stay. On classic the tab remains
       // and switches to the builder; on chaos the tab disappears with the last notation.
@@ -7473,6 +7609,15 @@ window.__ModuleLoader__.load({
       const zoomRef = React.useRef(pinZoom)
       const pinchRef = React.useRef(false)
       const displayModel = React.useMemo(() => editorToModel(base, editor), [base, editor])
+      // 续三十七：盘面状态变了（编辑/撤销/重做/回看）→ 清掉逻辑工具预览层（含已执行后的删除线标记）；
+      // 执行预览时 pv.stateId 已设为执行后的 stateId，所以本次只清旧预览、不破坏刚执行的标记。
+      React.useEffect(() => {
+        const pv = chainPreviewRef.current
+        if (!pv) return
+        if (pv.stateId === displayModel.state.stateId) return
+        chainPreviewRef.current = null
+        setChainPreview(null)
+      }, [displayModel.state.stateId])
       // 续十八 (v2 逻辑工具): drop selected candidates that disappeared (filled / removed / undo look-back).
       React.useEffect(() => {
         if (!toolSelRef.current.length) return
@@ -8468,7 +8613,8 @@ window.__ModuleLoader__.load({
 
       const changeMode = (next) => {
         // 续三十三：离开逻辑工具页签时清掉旧结果卡（回到工具页不再显示过期命中）。
-        if (next !== 'tools' && logicToolsActive) setToolResult(null)
+        if (next !== 'tools' && logicToolsActive) { clearLogicPreview(); setToolResult(null) }
+        if (next !== 'tools') clearLogicPreview()
         if (next !== 'digit' && next !== 'candidate' && next !== 'color' && next !== 'border' && next !== 'highlight' && next !== 'link' && next !== 'candcolor' && next !== 'two' && next !== 'als' && next !== 'tools') return
         if (next === 'tools' && !logicToolsActive) return
         if (isClassic && next === 'border') return
@@ -8944,7 +9090,74 @@ window.__ModuleLoader__.load({
       // the detector, preserving existing marks), (b) remove the eliminations, (c) place the
       // fills (fill auto-cleans peers), (d) prune stale links/colours/twoNets/ALS. The
       // result panel shows which technique hit and why; pattern cells get a violet outline.
+      // ---- 续三十七：数链预览 / 执行 / 取消 + 命中删数幽灵展示 --------------------------------
+      const clearLogicPreview = () => {
+        chainPreviewRef.current = null
+        setChainPreview(null)
+      }
+      const previewLinksOf = (res) => {
+        const cp = res && res.chainPreview && Array.isArray(res.chainPreview.links) ? res.chainPreview.links : []
+        return cp.map((lk) => ({ kind: lk.kind === 'strong' ? 'strong' : 'weak', from: lk.from, to: lk.to }))
+      }
+      const previewStateIdAfter = (nextEditor) => {
+        try { return editorToModel(base, nextEditor).state.stateId } catch (err) { return '' }
+      }
+      const handleLogicExecute = () => {
+        const pv = chainPreviewRef.current
+        const cur = editorRef.current
+        if (!pv || !cur) return
+        let next = cur
+        const appliedE = []
+        const ghostE = []
+        const seenE = new Set()
+        for (const e of (pv.eliminations || [])) {
+          const key = e.cell + ':' + Number(e.digit)
+          if (seenE.has(key)) continue
+          seenE.add(key)
+          const exists = (next.candidates[e.cell] || []).indexOf(Number(e.digit)) >= 0
+          const before = next
+          next = applyEditorAction(next, { type: 'candidate', cell: e.cell, digit: Number(e.digit), removeOnly: true })
+          if (next !== before) appliedE.push({ cell: e.cell, digit: Number(e.digit) })
+          else if (!exists) ghostE.push({ cell: e.cell, digit: Number(e.digit) })
+        }
+        const appliedP = []
+        for (const pl of (pv.placements || [])) {
+          if (next.values[pl.cell] !== undefined) continue
+          const before = next
+          next = applyEditorAction(next, { type: 'fill', cell: pl.cell, digit: Number(pl.digit) })
+          if (next !== before) appliedP.push({ cell: pl.cell, digit: Number(pl.digit) })
+        }
+        if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
+        const allE = appliedE.concat(ghostE)
+        const elimTxt = allE.map((e) => e.cell + ':' + String(e.digit)).join('、')
+        const placeTxt = appliedP.map((pl) => pl.cell + '=' + String(pl.digit)).join('、')
+        const parts = []
+        if (elimTxt) parts.push('删 ' + elimTxt)
+        if (placeTxt) parts.push('填 ' + placeTxt)
+        const SHORT_MAP = { 'XY-Wing': 'Y翼', 'XYZ-Wing': 'XYZ翼', 'WXYZ-Wing': 'WXYZ翼', 'W-Wing': 'W翼', 'X翼（二阶鱼）': 'X翼', '水母（四阶鱼）': '水母', '带鳍 X翼': '带鳍X翼', '带鳍三剑鱼': '带鳍三剑鱼', '带鳍水母': '带鳍水母', '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色' }
+        const shortName = (() => { const ns = (pv.matchedNames || []).map((n) => SHORT_MAP[String(n)] || String(n)).filter(Boolean); return ns.length ? ns[0] + (ns.length > 1 ? '+' + String(ns.length - 1) : '') : '' })()
+        const nameTxt = shortName && shortName !== pv.label ? '（' + shortName + '）' : ''
+        const nodeLabel = '逻辑工具：' + pv.label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（无可应用项）')
+        const changed = next !== cur
+        if (changed) commitHistory(next, nodeLabel)
+        else appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记（幽灵删除线）' : ' · 成立但无可应用项'))
+        const nextSid = previewStateIdAfter(next)
+        const nextPv = Object.assign({}, pv, { executed: true, stateId: nextSid || pv.stateId, ghostE: ghostE.slice() })
+        chainPreviewRef.current = nextPv
+        setChainPreview(nextPv)
+        const text = '已执行（' + (pv.headline || pv.label || '') + '）：' + (parts.length ? parts.join('、') : '无删/填')
+          + (ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记，已在盘面用幽灵删除线标出' : '')
+          + (changed ? '；已记入时间轴，可撤销' : '（盘面未变）')
+        setToolResult({ status: allE.length || appliedP.length ? 'hit' : 'inert', toolId: pv.toolId, label: pv.label, matchedNames: pv.matchedNames || [], headline: pv.headline || '', text, eliminations: allE, placements: appliedP, patternCells: pv.patternCells || [], ghostE, executed: true, whys: Array.isArray(pv.whys) ? pv.whys : [] })
+        showFeedback('命中：' + (pv.headline || pv.label || '') + (parts.length ? '，' + parts.join('、') : '') + '；已执行' + (changed ? '，已记入时间轴，可撤销' : '（盘面未变）'), true, Boolean(pin))
+      }
+      const handleLogicCancel = () => {
+        clearLogicPreview()
+        setToolResult({ status: 'miss', toolId: '', label: '', matchedNames: [], headline: '', text: '已取消数链预览（盘面未改）', eliminations: [], placements: [], patternCells: [], whys: [] })
+        showFeedback('已取消数链预览（盘面未改）', true, Boolean(pin))
+      }
       const handleToolClear = () => {
+        clearLogicPreview()
         toolSelRef.current = []
         setToolSel([])
         // 续二十二: 工具页的选区 = 候选 + 格；「清空所选」/0/Backspace 两者一起清（多选保持）。
@@ -8953,6 +9166,7 @@ window.__ModuleLoader__.load({
       }
       const handleToolRun = (toolId) => {
         if (!logicTools) return
+        clearLogicPreview()
         const cur = editorRef.current
         let tool = null
         for (const g of (logicTools.groups || [])) {
@@ -9031,19 +9245,62 @@ window.__ModuleLoader__.load({
           return ns[0] + (ns.length > 1 ? '+' + String(ns.length - 1) : '')
         }
         const fail = (msg, st) => {
+          clearLogicPreview()
           setToolResult({ status: st || 'miss', toolId, label, matchedNames, headline, text: msg, eliminations: [], placements: [], patternCells: [], whys: [] })
           showFeedback(msg, false, Boolean(pin))
         }
         if (status === 'hit') {
+          // 续三十七（用户 11:57）：数链（chains 家族）命中后不自动应用——先把链画在盘面上、
+          // 标出待删候选（红框/红线），结果卡出现「执行 / 取消」；点「执行」才真正删数并记入时间轴。
+          const isChainTool = toolId === 'chains' || toolId === 'single-chain' || (tool && (tool.id === 'chains' || tool.id === 'single-chain' || tool.group === 'chains'))
+          if (isChainTool && res.chainPreview) {
+            const elimKeys = (res.eliminations || []).map((e) => e.cell + ':' + String(e.digit))
+            const placeKeys = (res.placements || []).map((pl) => pl.cell + '=' + String(pl.digit))
+            const parts = []
+            if (elimKeys.length) parts.push('删 ' + elimKeys.join('、'))
+            if (placeKeys.length) parts.push('填 ' + placeKeys.join('、'))
+            const pvLinks = previewLinksOf(res)
+            const pv = {
+              toolId, label, matchedNames: matchedNames.slice(), headline,
+              patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [],
+              eliminations: (res.eliminations || []).slice(), placements: (res.placements || []).slice(),
+              links: pvLinks, stateId: displayModel.state.stateId, executed: false,
+              // 执行后仍保留技巧说明（结果卡 whys）；预览阶段也拿来渲染详细卡。
+              whys: Array.isArray(whys) ? whys.slice() : [],
+            }
+            chainPreviewRef.current = pv
+            setChainPreview(pv)
+            toolSelRef.current = []
+            setToolSel([])
+            if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
+            setToolResult({
+              status: 'preview', toolId, label, matchedNames, headline,
+              text: '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')
+                + '；已在盘面画出链并标出删数（红框/红线）——请检查，点「执行」确认（记入时间轴，可撤销），或点「取消」放弃',
+              eliminations: (res.eliminations || []).slice(), placements: (res.placements || []).slice(),
+              patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys,
+            })
+            showFeedback('命中：' + headline + (parts.length ? '，' + parts.join('，') : '') + '；预览已画出链与删数，点「执行」确认删数', true, Boolean(pin))
+            return
+          }
           let next = cur
           // 续二十: no whole-board auto-fill of missing candidates — only apply the pattern's
           // eliminations (removeOnly, never adds) and placements to the current marks.
-          // (a) eliminations: removeOnly never adds / never converts a fill
+          // 续三十七：若检测器补全的候选中，待删候选在当前盘面未标记（部分候选盘），removeOnly 不会
+          // 产生变化 → 记入 ghostE，盘面用幽灵红框/删除线标出，并把它们列入「删」清单（不再出现
+          // 「判断出来策略却完全没有删数」）。真正已标记的候选照常删除。
           const appliedE = []
+          const ghostE = []
+          const seenE = new Set()
           ;(res.eliminations || []).forEach((e) => {
+            const key = e.cell + ':' + Number(e.digit)
+            if (seenE.has(key)) return
+            seenE.add(key)
+            const exists = (next.candidates[e.cell] || []).indexOf(Number(e.digit)) >= 0
             const before = next
             next = applyEditorAction(next, { type: 'candidate', cell: e.cell, digit: Number(e.digit), removeOnly: true })
             if (next !== before) appliedE.push({ cell: e.cell, digit: Number(e.digit) })
+            else if (!exists) ghostE.push({ cell: e.cell, digit: Number(e.digit) })
           })
           // (b) placements: fill + auto-clean peers
           const appliedP = []
@@ -9054,7 +9311,8 @@ window.__ModuleLoader__.load({
             if (next !== before) appliedP.push({ cell: pl.cell, digit: Number(pl.digit) })
           })
           if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
-          const elimTxt = appliedE.map((e) => e.cell + ':' + String(e.digit)).join('、')
+          const allE = appliedE.concat(ghostE)
+          const elimTxt = allE.map((e) => e.cell + ':' + String(e.digit)).join('、')
           const placeTxt = appliedP.map((pl) => pl.cell + '=' + String(pl.digit)).join('、')
           const applied = appliedE.length > 0 || appliedP.length > 0
           const parts = []
@@ -9064,13 +9322,28 @@ window.__ModuleLoader__.load({
           const nameTxt = shortName && shortName !== label ? '（' + shortName + '）' : ''
           const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）')
           if (applied && next !== cur) commitHistory(next, nodeLabel)
-          else if (parts.length) appendHistoryNote(nodeLabel + ' · 成立但无可排除')
+          else if (parts.length) appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记（幽灵删除线）' : ' · 成立但无可应用项'))
           toolSelRef.current = []
           setToolSel([])
           if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
-          const text = '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '') + '（已应用）'
-          setToolResult({ status: applied ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: appliedE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys })
-          showFeedback((applied ? '命中：' : '成立但无可应用项：') + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销' : ''), true, Boolean(pin))
+          // 命中后在盘面保留删除标记（已删候选或未标记的幽灵目标 → 红框/红线）直到下一次编辑；撤销/编辑即清。
+          if (allE.length || appliedP.length) {
+            const pv = {
+              toolId, label, matchedNames: matchedNames.slice(), headline,
+              patternCells: [], eliminations: allE.slice(), placements: appliedP.slice(), links: [],
+              stateId: (applied && next !== cur) ? previewStateIdAfter(next) : displayModel.state.stateId,
+              executed: true, ghostE: ghostE.slice(),
+            }
+            chainPreviewRef.current = pv
+            setChainPreview(pv)
+          } else {
+            clearLogicPreview()
+          }
+          const ghostNote = ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记，已在盘面用幽灵删除线标出' : ''
+          const text = '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')
+            + (applied ? '（已应用' + ghostNote + '）' : (parts.length ? '（目标候选未标记，已在盘面用幽灵删除线标出）' : '（成立但无可应用项）'))
+          setToolResult({ status: parts.length ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: allE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], ghostE, executed: applied && next !== cur, whys })
+          showFeedback((applied ? '命中：' : (parts.length ? '命中（幽灵标记）：' : '成立但无可应用项：')) + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销' : (parts.length ? '；目标候选未标记，盘面以幽灵删除线标出' : '')), true, Boolean(pin))
           return
         }
         if (status === 'inert') {
@@ -9675,8 +9948,19 @@ window.__ModuleLoader__.load({
       // renderBoardSvg's per-BoardCard element cache reuses every unchanged layer/element
       // so React bails out of unchanged static/candidate nodes (P1.3). Hover/focus/
       // feedback/selection changes no longer rebuild base/digits/candidates.
+      // 续三十七：预览链（数链画出的强/弱链）临时并入 links 层（不写入 editor.links / 快照）；
+      // logicPreview 层画模式格框、待删候选红框/红线/幽灵与待填格。
+      const previewLinksSvg = React.useMemo(() => (chainPreview && Array.isArray(chainPreview.links) ? chainPreview.links.map((lk) => ({ kind: lk.kind === 'strong' ? 'strong' : 'weak', from: lk.from, to: lk.to })) : []), [chainPreview])
+      const boardLinksSvg = React.useMemo(() => (previewLinksSvg.length ? previewLinksSvg.concat(visibleLinks) : visibleLinks), [previewLinksSvg, visibleLinks])
+      const boardLogicPreview = React.useMemo(() => (chainPreview ? {
+        patternCells: chainPreview.patternCells || [],
+        eliminations: chainPreview.eliminations || [],
+        placements: chainPreview.placements || [],
+        executed: Boolean(chainPreview.executed),
+      } : null), [chainPreview])
       const boardSvg = React.useMemo(() => renderBoardSvg(displayModel, {
-        selectedCells: effectiveSelection, highlightDigit, links: visibleLinks, candColors: editor.candColors, twoNets: visibleTwoNets,
+        selectedCells: effectiveSelection, highlightDigit, links: boardLinksSvg, candColors: editor.candColors, twoNets: visibleTwoNets,
+        logicPreview: boardLogicPreview,
         linkSource: linksHidden ? null : linkFrom, linkGroupDraft: linksHidden ? null : groupDraft,
         alsLayers, assumeView, alsDraft: alsDraftRender,
         toolCands: toolsMode ? toolSel : null,
@@ -9684,7 +9968,7 @@ window.__ModuleLoader__.load({
         touchAction: 'none', fit: sidebarMode, theme, dark,
         onSelectCell: boardHandlers.onSelectCell, onCellPointerDown: boardHandlers.onCellPointerDown,
         cache: boardSvgCacheRef.current,
-      }), [displayModel, effectiveSelection, highlightDigit, visibleLinks, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive, toolsMode, toolSel])
+      }), [displayModel, effectiveSelection, highlightDigit, boardLinksSvg, boardLogicPreview, editor.candColors, visibleTwoNets, linksHidden, linkFrom, groupDraft, alsLayers, assumeView, alsDraftRender, cardHitEnabled, cardCandHit, multiMode, sidebarMode, boardHandlers, theme, dark, alsBuildActive, toolsMode, toolSel])
       const board = h('div', {
         key: 'board', ref: boardRef, 'data-sb-board': '', 'data-sb-board-pinned': pin ? 'true' : 'false',
         onClick: handleBoardBlankClick,
@@ -9714,7 +9998,7 @@ window.__ModuleLoader__.load({
         onLinkKind: handleLinkKind, onClearLinks: handleLinkClear, onToggleLinksHidden: handleLinkHideToggle, onUndoLink: handleLinkUndo, onLinkGroupedToggle: handleLinkGroupedToggle,
         onCandBrush: handleCandBrush, onClearCandColors: handleCandColorClear, onBiLocalColor: handleBiLocalColor, onAutoSingleToggle: handleAutoSingleToggle,
         onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
-        onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
+        onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsExecute: handleAlsExecute, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
         onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
         onToolClear: handleToolClear, onToolRun: handleToolRun, onToolAls: () => changeMode('als'),
       }
@@ -9767,7 +10051,7 @@ window.__ModuleLoader__.load({
       // page's app bar / picker), so the board is optically centred with symmetric padding.
       const webLeft = webPanel ? h('div', { key: 'web-left', 'data-sb-web-left': '', style: { minWidth: 0 } }, board) : null
       const logicResult = webPanel && logicToolsActive && toolResult
-        ? h(LogicResultView, { result: toolResult })
+        ? h(LogicResultView, { result: toolResult, onExecute: handleLogicExecute, onCancel: handleLogicCancel })
         : null
       // 续二十: optional header slot above the toolbar in the right column (the web shell puts
       // the per-puzzle timer there on desktop; mobile renders it under the brand instead).
@@ -9809,7 +10093,7 @@ window.__ModuleLoader__.load({
             autoSingle, onAutoSingleToggle: handleAutoSingleToggle,
             candidateDeleteOnly, onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle,
             twoPair, twoLayers: twoResolved.layers, twoOverlapCount: twoVisibleResolved.overlaps.length, twoHidden, onTwoPair: handleTwoPair,
-            alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear,
+            alsCount: alsNotationCount, alsLayers, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll, onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsExecute: handleAlsExecute,
             alsBuild: alsBuildToolbar, alsHasSelection: Boolean(selectedCells.length || toolSel.length),
             onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate, onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel,
             alsDraft: alsDraftRender,

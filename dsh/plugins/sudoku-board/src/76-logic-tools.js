@@ -19,6 +19,7 @@
       if (!result) return null
       const status = String(result.status || '')
       const hit = status === 'hit'
+      const preview = status === 'preview'
       const bad = status === 'miss' || status === 'elsewhere' || status === 'error'
       const whys = Array.isArray(result.whys) ? result.whys : []
       const names = Array.isArray(result.matchedNames) ? result.matchedNames : []
@@ -27,16 +28,18 @@
       // title of the result card; the family/button name (数对/数链/翼/鱼) becomes a small tag.
       const strategy = names.join('、')
       const family = String(result.label || '')
-      const accent = hit ? '#177a4c' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
-      const tint = hit ? 'rgba(23,122,76,.07)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
-      const border = hit ? 'rgba(23,122,76,.30)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
-      const pill = hit ? '命中' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
+      const accent = hit ? '#177a4c' : preview ? '#8a5a00' : bad ? 'var(--sb-feedback-err)' : 'var(--sb-muted)'
+      const tint = hit ? 'rgba(23,122,76,.07)' : preview ? 'rgba(202,138,4,.09)' : bad ? 'rgba(178,58,48,.07)' : 'var(--sb-toolbar-bg)'
+      const border = hit ? 'rgba(23,122,76,.30)' : preview ? 'rgba(202,138,4,.42)' : bad ? 'rgba(178,58,48,.28)' : 'var(--sb-toolbar-border)'
+      const pill = hit ? '命中' : preview ? '待执行' : status === 'inert' ? '成立' : status === 'need-selection' ? '先选候选' : status === 'elsewhere' ? '不在所选' : status === 'error' ? '出错' : '未命中'
       return h('div', {
         key: 'logic-result', className: 'sb-logic-result-card', 'data-sb-logic-result': '', 'data-sb-tool-result': '', 'data-sb-tool-status': status,
         'data-sb-tool-label': String(result.label || ''), 'data-sb-tool-matched': names.join('、'),
         'data-sb-tool-elim': (result.eliminations || []).map((e) => e.cell + ':' + e.digit).join(' '),
         'data-sb-tool-place': (result.placements || []).map((p) => p.cell + '=' + p.digit).join(' '),
         'data-sb-tool-pattern': (result.patternCells || []).join(' '),
+        'data-sb-tool-executed': result.executed ? 'true' : undefined,
+        'data-sb-tool-ghost': (result.ghostE || []).map((e) => e.cell + ':' + e.digit).join(' '),
         role: 'status', 'aria-live': 'polite',
         style: {
           marginTop: '8px', padding: '9px 10px 8px', borderRadius: '14px', border: '1px solid ' + border, borderLeft: '3px solid ' + accent,
@@ -58,9 +61,26 @@
               style: { fontSize: '10px', fontWeight: 700, color: 'var(--sb-muted)', border: '1px solid var(--sb-toolbar-border)', borderRadius: '999px', padding: '0 6px', lineHeight: '1.65', flex: '0 0 auto' },
             }, family)
             : (!strategy ? h('span', { key: 'label', style: { fontSize: '11.5px', fontWeight: 800, letterSpacing: '.02em' } }, family) : null),
-          hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '已记入时间轴 · 可撤销') : null,
+          preview
+            ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, '预览 · 未写入时间轴')
+            : (hit ? h('span', { key: 'undoHint', style: { marginLeft: 'auto', fontSize: '9.5px', color: 'var(--sb-muted)', whiteSpace: 'nowrap' } }, result.executed ? '已执行 · 已记入时间轴' : '已记入时间轴 · 可撤销') : null),
         ),
-        h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
+        h('div', { key: 'tx', 'data-sb-tool-text': '', style: { fontSize: '11px', lineHeight: 1.55, fontWeight: hit || preview ? 650 : 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, result.text || ''),
+        preview ? h('div', { key: 'actions', 'data-sb-tool-actions': '', style: { display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' } },
+          h('button', {
+            key: 'exec', type: 'button', 'data-sb-tool-execute': '',
+            onClick: () => { if (typeof props.onExecute === 'function') props.onExecute() },
+            title: '按当前预览执行删数/填数（记入时间轴，可撤销）',
+            style: { padding: '4px 12px', borderRadius: '999px', border: '1px solid #8a5a00', background: '#a86b00', color: '#fff', fontFamily: 'inherit', fontSize: '11px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' },
+          }, '执行'),
+          h('button', {
+            key: 'cancel', type: 'button', 'data-sb-tool-cancel': '',
+            onClick: () => { if (typeof props.onCancel === 'function') props.onCancel() },
+            title: '取消本次预览（盘面不变）',
+            style: { padding: '4px 10px', borderRadius: '999px', border: '1px solid var(--sb-toolbar-border)', background: 'transparent', color: 'var(--sb-muted)', fontFamily: 'inherit', fontSize: '11px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' },
+          }, '取消'),
+          h('span', { key: 'hint', style: { fontSize: '9.5px', color: 'var(--sb-muted)' } }, '链已画在盘面，红框/红线 = 待删候选'),
+        ) : null,
         whys.length ? h('div', { key: 'whys', style: { marginTop: '1px', color: 'var(--sb-muted)', fontSize: '10px', lineHeight: 1.5 } },
           whys.map((w, i) => h('div', { key: 'w:' + i, 'data-sb-tool-why': '' }, '· ' + w.name + '：' + w.explanation))) : null
       )

@@ -209,6 +209,7 @@
       const onAlsHideAll = typeof props.onAlsHideAll === 'function' ? props.onAlsHideAll : () => {}
       const onAlsShowAll = typeof props.onAlsShowAll === 'function' ? props.onAlsShowAll : () => {}
       const onClearAls = typeof props.onClearAls === 'function' ? props.onClearAls : () => {}
+      const onAlsExecute = typeof props.onAlsExecute === 'function' ? props.onAlsExecute : () => {}
       const alsBuild = props.alsBuild && typeof props.alsBuild === 'object' ? props.alsBuild : null
       const alsBuildOn = Boolean(alsBuild)
       const alsBuildActive = alsBuildOn && ALS_GROUP_IDS.indexOf(alsBuild.active) >= 0 ? alsBuild.active : 'A'
@@ -374,6 +375,7 @@
         const trShort = trNames.slice(0, 1).join('') + (trMore > 0 ? '+' + trMore : '')
         const hitMini = (() => {
           if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中策略：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
+          if (trStatus === 'preview') return { text: '待执行：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'preview', title: '数链已画出并标出删数，等待「执行」确认；点这里滚到下方详细卡' }
           if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
           if (trStatus === 'miss') return { text: '未命中' + (trShort ? '：' + trShort : ''), kind: 'miss', title: '所选组合未命中；点这里滚到下方详细命中卡' }
           if (trStatus === 'elsewhere') return { text: '不在所选' + (trShort ? '：' + trShort : ''), kind: 'elsewhere', title: '技巧在盘面别处成立（不在所选）；点这里滚到下方详细命中卡' }
@@ -594,6 +596,9 @@
               : hasSel && !manualReady
                 ? '按当前选区自动推断并画出 ALS XY-Wing（数字键 4）：把所选格/候选分成 A/B/C 三组 ALS，自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'
                 : '自动补全并画出 ALS XY-Wing（数字键 4）：digits = 各组候选并集；自动推导受限公共候选 X/Y、Z、目标格与删数；不改候选/填数'),
+            option('执行', 'als:execute', false, alsCount === 0, () => onAlsExecute(), alsCount === 0
+              ? '执行 ALS 删数：先生成/推断出 ALS 标注后才能执行'
+              : '执行 ALS 删数：把当前 ALS 标注的目标候选真正删掉（一步记入统一时间轴，可撤销）；保留 ALS 标注（已删目标显示红色删除线/幽灵）'),
             option('清空', 'als:clearDraft', false, allEmpty, () => onAlsBuildClear(), '清空 A/B/C 三组已选格（数字键 5 / 0）'),
             option('取消', 'als:cancelBuild', false, false, () => onAlsBuildCancel(), '取消构建并回到默认工具（数字键 6；Escape 同）'),
           ]
@@ -616,6 +621,7 @@
           option(alsHiddenAll ? '显示' : '隐藏', 'als:hide', alsHiddenAll, false, () => { if (alsHiddenAll) onAlsShowAll(); else onAlsHideAll() },
             (alsHiddenAll ? '显示全部 ALS 标记（数字键 1；A/B/C + X/Y + Z + 目标；只恢复显示，不改盘/快照）' : '隐藏全部 ALS 标记（数字键 1；只隐藏显示；不改盘、不进快照、不改 stateId；点「显示」恢复）')),
           ...ALS_LAYER_KEYS.map((key, ki) => option(key === 'target' ? '目标' : key, 'als:' + key, alsLayers[key] !== false, false, () => onAlsToggleLayer(key), toggleTitle(key) + '（数字键 ' + String(ki + 2) + '）')),
+          option('执行', 'als:execute', false, alsCount === 0, () => onAlsExecute(), '执行 ALS 删数：把当前 ALS 标注的目标候选真正删掉（一步记入统一时间轴，可撤销）；保留 ALS 标注（已删目标显示红色删除线/幽灵）'),
           clearButton('清除', 'als:clear', alsCount === 0, () => onClearAls(), '清除全部 ALS 标注（数字键 9 / 0；A/B/C 组框/水印、X/Y 金框+徽标、Z 红环、目标红框/幽灵/删除线）；不动候选色/链/双色/填数；经典盘清除后 ALS 变成构建器（可直接重建），也可用「撤销」或「重做」还原'),
         ]
         note = alsHiddenAll

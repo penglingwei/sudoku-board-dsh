@@ -1,0 +1,33 @@
+{
+ "solverBefore": {
+  "hasImage": false,
+  "hasSave": false,
+  "tech": "下一步：唯一余数（Naked Single）",
+  "text": "Nx25 · 当前盘面 24/81 格（含题目给定）\n只读 · 不改盘面\n下一步：唯一余数（Naked Single）\n\n唯一余数：r3c4 只剩候选 6，填 r3c4=6。\n\n填 r3c4=6\n\n在盘面应用这一步（删候选/填数）后再打开，会继续给出后面的下一步。\n\n复制下一步提示\n关闭"
+ },
+ "chainOpts": [
+  "family:subsets",
+  "family:chains",
+  "family:wings",
+  "family:fish",
+  "family:remainders",
+  "family:unique",
+  "family:als",
+  "tool:clear"
+ ],
+ "chainBefore": {
+  "status": "hit",
+  "matched": "X链、摩天楼",
+  "elim": "r1c3:9 r4c1:9",
+  "exec": false,
+  "cancel": false,
+  "cand1": false,
+  "cand2": false,
+  "hist": [
+   "开始",
+   "全标候选",
+   "逻辑工具：数链（X链+1） → 删 r1c3:9、r4c1:9"
+  ],
+  "text": "命中 X链、摩天楼 数链 已记入时间轴 · 可撤销 命中（所选候选/格）：X链、摩天楼，删 r1c3:9、r4c1:9（已应用） · X链：三链强-弱-强：数字 9 的候选链 r3c1 → r3c2 → r6c2 → r6c3 首尾都落在强链上，两端至少一个为 9；排除同时看见两端的 9：r1c3:9、r4c1:9。 · 摩天楼：摩天楼结构：数字 9 的“地板”r3c2、r6c2 在第 2 列（弱链）；两堵强链3行（r3c2–r3c1）与6行（r6c2–r6c3）的“屋顶”为 r3c1、r6c3，至少一个为 9；排"
+ }
+}

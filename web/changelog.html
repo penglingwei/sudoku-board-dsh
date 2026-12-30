@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-30 上午（续三十六）</span>
-      <span class="chip g">40 条工具闭环 · 725 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-30 中午（续三十七/续三十八）</span>
+      <span class="chip g">41 条工具闭环 · 741 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r37">续三十七 / 续三十八 · ALS「执行」+ 数链先画链/标删数/执行·取消 + 标注相关性 + 幽灵删数 + 求解器九宫格提示图</a>
       <a href="#r36">续三十六 · 右边栏对齐第一批：选择题目（Nx01–Nx65）/ 切题 / 每题目进度 / SE 参考分 / 做过 / 随机 + action=puzzle</a>
       <a href="#r35">续三十五 · 完成卡（用时/题目难度/我的技巧难度/正向激励/分享）——评分口径：题目难度 vs 你的实际技巧</a>
       <a href="#r34">续三十四 · 完成题目自动停止计时（只停表，不灰盘/不继续）+ 求解器改为按当前盘面给下一步提示</a>
@@ -121,11 +122,42 @@
     </nav>
   </section>
 
+  <h2 id="r37"><span class="bar"></span>2026-12-30 中午 · 续三十七 / 续三十八</h2>
+  <p class="note">这一批兑现 12-30 11:57「ALS 加执行 / 数链先画链+标删数+执行 / 按染色强弱链笔记加权 / 风筝线·摩天楼不再 X+1 / 判断出策略却无删数」与 12:08「求解器的提示请用图片表示，九宫格加上标注」：逻辑工具从「一命中就自动删」改成「先画出来看，确认后再执行」，并把数链按用户画的链/颜色加权；求解器下一步提示改画成九宫格标注图。</p>
+
+  <article class="item latest" id="c37">
+    <div class="head"><span class="tag cur">本次更新</span><h3>逻辑工具：ALS「执行」/ 数链预览+执行·取消 / 基础链不再 X链+1 / 标注相关性加权 / 幽灵删数</h3><span class="when">2026-12-30 中午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「ALS 子菜单里加一个『执行』按钮，执行删数操作；数链先显式画出来结果，再执行；按染色/强弱链笔记做相关性加权；怎么把风筝线·摩天楼判断成 X+1 了；判断出来可以用的策略，但没有删数」（2026-12-30 11:57）</span></div>
+    <ul class="did">
+      <li><b>ALS「执行」</b>：ALS 工具条（查看态与构建器）新增「执行」按钮（<code>als:execute</code>）——把当前 ALS 标注 <code>targets</code> 的候选真正删掉（如 r4c3:7、r4c3:8），一步记入统一时间轴「执行 ALS 删数：r4c3:7、r4c3:8」，撤销一次整步回退；保留 ALS 标注（已删目标以 ghost/删除线继续显示）；没有可删目标时明确提示、不写盘。</li>
+      <li><b>数链先画链、标删数，再「执行 / 取消」</b>：数链命中不再自动删数——盘面先画出链（强链蓝实线 / 弱链橙虚线；分组链按组画）、模式格框、待删候选红框/红线；结果卡状态「待执行」并出现「执行 / 取消」按钮；点「执行」才删候选并记「逻辑工具：数链（摩天楼） → 删 …」；点「取消」盘面不变、不写时间轴；第一次编辑/撤销即清预览，已执行位置保留幽灵红框/删除线直到下一次编辑。</li>
+      <li><b>基础链名修正 + 相关性加权</b>：只选起点+终点（Nx25 r3c1:9 + r6c3:9）只报「摩天楼」（不再报成 X链+1）；双线风筝/起重机/X链同理；额外误选无关格/候选或错数字候选不再把简单链挤掉；按用户手画的强/弱链（含分组端点）与候选色/双色网给链实例打分——画了分组 X链笔记就只报 X链、不把 AIC 并列带进来；没画笔记时仍并列所有成立路线（X链+异数链）；同一策略多实例优先与笔记吻合的。</li>
+      <li><b>命中不再「无删数」</b>：其它逻辑工具（鱼/翼/数对/剩余/唯一解）命中时，若检测器补全出的待删候选在当前盘面未标记（部分候选盘），未标记目标以幽灵红框/虚线删除线标出、计入「删 …」清单，并在时间轴注记「目标候选未标记（幽灵删除线）」；只标了链两端时也能清楚看到要删的 r1c3:9/r4c1:9。</li>
+      <li><b>测试 / 证据</b>：逻辑单测（严格链名/端点只报摩天楼/分组链按手画链只报 X链/无关误选容忍/幽灵）、选区矩阵 79/79；E2E 新增 <code>r37</code> loop 12 checks（预览不删→执行→幽灵→撤销→取消；ALS 推断→执行→撤销；部分候选盘幽灵删数），并适配 <code>v1tools</code>（32）、<code>logicsel</code>（34）、<code>recordimport</code>（14）；全量 E2E 41 loops / 741 checks。</li>
+      <li><b>Before / After</b>：Before = 线上续三十六 <code>08c9ac89</code>（<code>artifacts/r37-logic-execute/before/r37-chain-before-live.png</code>：数链一点就自动删、报「X链、摩天楼」/ 时间轴 X链+1）；After = 续三十七本地树（<code>after/r37-chain-preview.png</code>：先画 3 条链 + 4 模式格 + 2 红框，结果卡待执行 + 执行/取消、只报「摩天楼」；<code>after/r37-chain-executed.png</code>：执行后才删；ALS 执行见 <code>after/r37-als-*.png</code>）；并排见 <code>r37-before-after-chain.png</code>。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：数链预览一次显示命中集合的并集（多实例/多策略并列时全部删数）；想只执行某一条链可取消后只选该链节点再跑；ALS 执行只删已标记候选（不补标）；12:19「wxyz-wings 比染色/AIC 还难找」的权重口径留待确认（本轮回复说明，不擅自改全库 SE）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>plugin npm test · web npm test（logic-tools/matrix 79/79/hint-image）· E2E r37 12 · logicsel 34 · v1tools 32 · recordimport 14 · 全量 41 loops / 741 checks 0 失败</b></span><span>Proof：<code>artifacts/r37-logic-execute/r37-before-after-chain.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#66</span></div>
+  </article>
+
+  <article class="item latest" id="c38">
+    <div class="head"><span class="tag cur">本次更新</span><h3>求解器下一步提示 → 九宫格标注图片（蓝框技巧格 / 红框红线待删候选 / 绿框可填格 / 强链实线·弱链虚线）</h3><span class="when">2026-12-30 中午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「求解器的提示请用图片表示，九宫格加上标注」（2026-12-30 12:08）</span></div>
+    <ul class="did">
+      <li><b>九宫格标注图</b>：新增 <code>web/src/hint-image.js</code>（纯函数 <code>buildHintFigure</code>，输出独立 SVG → <code>data:image/svg+xml</code> 的 <code>&lt;img&gt;</code>）：已填数字（给定加粗）；蓝框+淡蓝底=技巧涉及格；红框 + 红字删除线/红环=待删候选（该格候选表里被删数字红字划线）；绿框 + 绿字=可填格；试填错误红框红字；链类（X链/XY链/摩天楼/双线风筝/起重机/环）画强链蓝实线、弱链橙虚线；标题「下一步：技巧名」+ 底部图例；浅色/深色两套配色。</li>
+      <li><b>求解器弹层</b>：<code>nextStepHint</code> 给链类提示附带 <code>links/chainDigit/units</code>；弹层在 meta 下渲染 <code>&lt;img data-web-solver-image&gt;</code>（含 pattern/elim/place/links 数据属性方便测试）+ 图注；<b>保留</b>文字技巧名/理由/填删 chip 与「复制下一步提示」（可访问性/复制）；新增「保存提示图」按钮（canvas → PNG，失败回退 SVG）；7+ 回退唯一解的一格提示也画图（绿框）；试填错误画红框；手机 390 自适应不溢出。</li>
+      <li><b>测试 / 证据</b>：新增 <code>web/test/hint-image.test.mjs</code> 7 组（W-Wing 红框/红线/红环+蓝框模式格、XY 链弱链虚线、唯一余数绿框、回退、试填错误、深色、转义、完成）；E2E <code>solver</code> loop 扩到 17 checks（图片为 data URL 且加载 naturalWidth&gt;0、绿框 r3c4=6、回退有图、移动端宽≤366）；全量 E2E 41 loops / 741 checks。</li>
+      <li><b>Before / After</b>：Before = 线上续三十六 <code>08c9ac89</code> 纯文字求解器（<code>artifacts/r38-solver-image/before/r38-solver-before-live.png</code>，无 image/保存按钮）；After = 续三十八本地树（<code>after/r38-solver-hint-nx25.png</code>：Nx25 唯一余数九宫格图，绿框 r3c4=6 + 图例 + 文字/复制/保存提示图）；并排见 <code>r38-before-after-solver.png</code>。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：仅经典 9×9（混沌盘仍不支持求解器）；图片不替代文字/复制；深色模式取打开求解器时的主题（打开期间切主题需重开）；右边栏与网页的其余对齐（计时/完成卡/求解器/导入导出/更新说明/逻辑工具页签）继续下一批。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（含 hint-image 7 组）· E2E solver 17 checks · 全量 41 loops / 741 checks 0 失败</b></span><span>Proof：<code>artifacts/r38-solver-image/r38-before-after-solver.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#66</span></div>
+  </article>
+
   <h2 id="r36"><span class="bar"></span>2026-12-30 上午 · 续三十六</h2>
   <p class="note">这一批兑现 12-29 17:24「右边栏插件跟网页功能对齐」里的题库/选关/SE/做过/进度/切题，也回答 12-30 11:47「昨天网络断了导致没有开发完的需求还在开发吗？」：右边栏新增「选择题目」→ Nx01–Nx65 目录 + 切题 + 每题目进度 + 随机一题；其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批。</p>
 
   <article class="item latest" id="c36">
-    <div class="head"><span class="tag cur">本次更新</span><h3>右边栏「选择题目」+ 切题 + 每题目进度 + SE 参考分 / 做过 / 随机一题 + <code>action=puzzle</code></h3><span class="when">2026-12-30 上午 · 本页上线版本</span></div>
+    <div class="head"><span class="tag">上次更新</span><h3>右边栏「选择题目」+ 切题 + 每题目进度 + SE 参考分 / 做过 / 随机一题 + <code>action=puzzle</code></h3><span class="when">2026-12-30 上午 · 已上线 08c9ac89c60b</span></div>
     <div class="say"><b>你说：</b><span class="q">「数独 dsh 右边栏插件跟 github pages 网页对齐，功能都对齐」（2026-12-29 17:24）「昨天网络断了导致没有开发完的需求还在开发吗？」（2026-12-30 11:47）</span></div>
     <ul class="did">
       <li><b>右边栏「选择题目」触发 + 当前题标签</b>：右侧栏顶部新增 <code>选择题目</code> 按钮（<code>data-sb-puzzle-trigger</code>）、当前题标签（如 <code>Nx55 · 硬核 · SE 6.7</code>）与「已做 N」计数；点击打开内置 <b>Nx01–Nx65</b> 选题目录（<code>data-sb-puzzle-picker</code>），Esc / × / 点遮罩关闭，360px 窄侧栏仍完整可滚动。</li>
@@ -138,7 +170,7 @@
       <li><b>Before / After</b>：Before = 线上续三十五 <code>6e445f08</code> 的右边栏（只有「记录/分析/提示」与 8 个编辑工具，无「选择题目」/目录/切题）；After = 续三十六本地树（同 420×780 侧栏：顶部「选择题目 Nx55 · 硬核 · SE 6.7 已做 1」，目录 65 卡、筛选、切题、切回草稿恢复、重做清档）。</li>
       <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：右边栏其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批；题库范围差异（侧栏 Nx01–Nx65 vs 网页 50 题 Nx25–34,36–75）待统一；进度跨设备仅 base card + 最近 live state，marks/timeline 依赖本机 localStorage 草稿；真机触摸待手测；12-30 11:57 新需求（ALS「执行」/数链画链+删数+执行+加权/风筝线/摩天楼误判 X+1）列为续三十七。</li>
     </ul>
-    <div class="meta"><span>验证：<b>plugin npm test（含 puzzle-switch 8 组）· 侧栏真实 Chrome 13 项 · ui-check · web npm test/build · 全量 E2E 40 loops / 725 checks</b></span><span>Proof：<code>artifacts/r36-sidebar-picker/r36-before-after-1.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：待合并</span></div>
+    <div class="meta"><span>验证：<b>plugin npm test（含 puzzle-switch 8 组）· 侧栏真实 Chrome 13 项 · ui-check · web npm test/build · 全量 E2E 40 loops / 725 checks</b></span><span>Proof：<code>artifacts/r36-sidebar-picker/r36-before-after-1.png</code></span><span>线上：已上线 <code>08c9ac89c60b</code>（deploy 52677134285 · 40 loops / 725 checks 全绿）</span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/65">#65</a>（已合并）</span></div>
   </article>
 
   <h2 id="r35"><span class="bar"></span>2026-12-29 晚 · 续三十五</h2>

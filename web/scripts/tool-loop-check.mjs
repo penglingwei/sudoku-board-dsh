@@ -1851,7 +1851,11 @@ loop('logicsel 逻辑工具选区→命中→删数矩阵（续二十七）：Nx
       activePill: q('[data-web-puzzle-picker]') ? q('[data-web-puzzle-picker]').textContent : '',
     }
   })()`)
-  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720) }
+  // 续三十七：数链命中先预览（画链+标删数），点「执行」才真正删数；矩阵测试里按旧语义自动点执行（预览/取消另由 r37 loop 覆盖）。
+  const clickFam = async (id) => {
+    await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720)
+    if (id === 'chains' && await p.eval(`!!document.querySelector('[data-sb-tool-execute]')`)) { await p.click('[data-sb-tool-execute]'); await sleep(760) }
+  }
   const clearSel = async () => {
     const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
     if (en) { await p.opt('tool:clear'); await sleep(220) }
@@ -2034,6 +2038,7 @@ loop('recordimport 导入记录/状态（续二十七）：自动识别格式—
   await p.tab('tools'); await sleep(300)
   await p.cell('r4c8'); await sleep(280)
   await p.click('figure [data-sb-option="family:chains"]'); await sleep(760)
+  if (await p.eval(`!!document.querySelector('[data-sb-tool-execute]')`)) { await p.click('[data-sb-tool-execute]'); await sleep(760) }
   let d = await rd()
   check('准备：选区 r4c8 + 双色网 → 数链 hit 强链环（逻辑节点入时间轴）', d.result && d.result.status === 'hit' && /强链环/.test(d.result.matched || '') && d.blocks.some((b) => /^逻辑工具：数链（强链环） → 删 /.test(b)), JSON.stringify({ st: d.result && d.result.status, blocks: d.blocks }))
   await p.tab('digit'); await sleep(200); await p.cell('r2c1'); await p.opt('digit:8'); await sleep(420)
@@ -3446,7 +3451,11 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
     return { tr: rc(pillR), row: row ? row.getAttribute('data-web-timer-row') : null, rowBottom: rr ? Math.round(rr.bottom) : null, tbTop: tr ? Math.round(tr.top) : null, inRight: !!(right && right.contains(t)), inCol: !!(col && col.contains(t)), inHeader: !!(hdr && hdr.contains(t)), rightRect: rc(cardR), colRect: rc(colR), cardTop: cardR ? Math.round(cardR.top) : null, cardCenterX: cardCx == null ? null : px(cardCx), pillCenterX: px(pillCx), pillCenterOffset: cardCx == null ? null : px(pillCx - cardCx), rowCenterOffset: (rr && cardCx != null) ? px(rowCx - cardCx) : null, rowBottomToCardTop: (rr && cardR) ? px(cardR.top - rr.bottom) : null, timerRowOverBoard: !!(rr && boardR && rr.left < boardR.right - 0.5 && rr.right > boardR.left + 0.5 && rr.bottom > boardR.top + 0.5 && rr.top < boardR.bottom - 0.5), rowRightOfBoard: !!(rr && boardR && rr.left >= boardR.right - 1), timerCardRadius: cs ? parseFloat(cs.borderTopLeftRadius) || 0 : 0, timerCardBg: cs ? cs.backgroundColor : '', timerCardShadow: cs ? cs.boxShadow : '', timerCardBorderW: cs ? parseFloat(cs.borderTopWidth) || 0 : 0, barAbsent: !document.querySelector('[data-web-board-bar]'), brandBottom: br ? Math.round(br.bottom) : null, ctrlLeft: cr ? Math.round(cr.left) : null, hdrBottom: hr ? Math.round(hr.bottom) : null, brandTop: br ? Math.round(br.top) : null, brandRight: br ? Math.round(br.right) : null, hdrTop: hr ? Math.round(hr.top) : null, hdrH: hr ? Math.round(hr.height) : null, boardTop: (() => { const b = document.querySelector('figure [data-sb-web-left]'); return b ? Math.round(b.getBoundingClientRect().top) : null })(), mobRandom: (() => { const e = document.querySelector('[data-web-random-mobile]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), mobMore: (() => { const e = document.querySelector('[data-web-more-open]'); if (!e) return null; const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right), vis: !!(b.width && b.height) } })(), desktopVis: [...document.querySelectorAll('.controls .btn:not(.mob-only), .controls > .gh-link, .controls > .changelog-link')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).display !== 'none' }).length }
   })()`)
   const selKey = async (key) => { await p.click(`figure [data-sb-candidate-hit="${key}"]`); await sleep(110) }
-  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720) }
+  // 续三十七：数链先预览（画链+标删数）再点「执行」；v1tools 按新语义自动点执行（预览/取消细节由 r37 loop 覆盖）。
+  const clickFam = async (id) => {
+    await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(720)
+    if (id === 'chains' && await p.eval(`!!document.querySelector('[data-sb-tool-execute]')`)) { await p.click('[data-sb-tool-execute]'); await sleep(760) }
+  }
   const fillAll = async () => { await p.tab('candidate'); await sleep(220); await p.opt('candidate:fillAll'); await sleep(980); await p.tab('tools'); await sleep(280) }
   const expectedFams = ['subsets', 'chains', 'wings', 'fish', 'remainders', 'unique', 'als']
   const expectedOpts = ['family:subsets', 'family:chains', 'family:wings', 'family:fish', 'family:remainders', 'family:unique', 'family:als', 'tool:clear:dis']
@@ -3491,11 +3500,11 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await selKey('r6c3:9')
   await clickFam('chains')
   d = await read()
-  check('选 r3c1:9 + r6c3:9（起点+终点）→ 数链 命中「X链、摩天楼」（结果卡主标题=细粒度技巧 X链、摩天楼 + 副标签 数链）：删 r1c3:9、r4c1:9（候选 -2）；不圈 pattern（toolPat=0）；选中候选清空', d.result && d.result.status === 'hit' && d.result.label === '数链' && d.result.matched === 'X链、摩天楼' && d.result.strategy === 'X链、摩天楼' && d.result.famTag === '数链' && /r1c3:9/.test(d.result.elim) && /r4c1:9/.test(d.result.elim) && d.toolPat.length === 0 && d.toolCands.length === 0 && d.cands === nx25Cands - 2, JSON.stringify({ result: d.result, pat: d.toolPat.length, cands: d.cands }))
-  check('数链命中时间轴：「逻辑工具：数链（X链\+1） → 删 r1c3:9、r4c1:9」；无补全缺失候选；反馈含命中 + 已记入时间轴', d.blocks.some((b) => /^逻辑工具：数链（X链\+1） → 删 r1c3:9、r4c1:9/.test(b)) && !d.blocks.some((b) => /补全缺失候选/.test(b)) && /命中/.test(d.fb) && /已记入时间轴/.test(d.fb), JSON.stringify({ blocks: d.blocks.slice(-3), fb: d.fb.slice(0, 80) }))
+  check('选 r3c1:9 + r6c3:9（起点+终点）→ 数链 命中「摩天楼」（续三十七：基础链型不再报成 X链+1）+ 副标签 数链；执行后删 r1c3:9、r4c1:9（候选 -2）；不圈 pattern（toolPat=0）；选中候选清空', d.result && d.result.status === 'hit' && d.result.label === '数链' && d.result.matched === '摩天楼' && d.result.strategy === '摩天楼' && d.result.famTag === '数链' && /r1c3:9/.test(d.result.elim) && /r4c1:9/.test(d.result.elim) && d.toolPat.length === 0 && d.toolCands.length === 0 && d.cands === nx25Cands - 2, JSON.stringify({ result: d.result, pat: d.toolPat.length, cands: d.cands }))
+  check('数链命中时间轴：「逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9」；无补全缺失候选；反馈含命中 + 已记入时间轴', d.blocks.some((b) => /^逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9/.test(b)) && !d.blocks.some((b) => /补全缺失候选/.test(b)) && /命中/.test(d.fb) && /已记入时间轴/.test(d.fb), JSON.stringify({ blocks: d.blocks.slice(-3), fb: d.fb.slice(0, 80) }))
   await p.quick('undo'); await sleep(560)
   d = await read()
-  check('撤销 数链：r1c3:9、r4c1:9 回来（候选回到全标值）；时间轴记「撤销：逻辑工具：数链（X链+1） → 删 …」', d.cands === nx25Cands && d.candKeys.includes('r1c3:9') && d.candKeys.includes('r4c1:9') && d.blocks.some((b) => /^撤销：逻辑工具：数链（X链\+1） → 删 /.test(b)), JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2) }))
+  check('撤销 数链：r1c3:9、r4c1:9 回来（候选回到全标值）；时间轴记「撤销：逻辑工具：数链（摩天楼） → 删 …」', d.cands === nx25Cands && d.candKeys.includes('r1c3:9') && d.candKeys.includes('r4c1:9') && d.blocks.some((b) => /^撤销：逻辑工具：数链（摩天楼） → 删 /.test(b)), JSON.stringify({ cands: d.cands, blocks: d.blocks.slice(-2) }))
   // 错数字组合：r3c1:4 + r6c3:9（不是同一条 9 链）→ miss
   await selKey('r3c1:4'); await selKey('r6c3:9')
   const beforeWrong = await read()
@@ -3597,10 +3606,10 @@ loop('v1tools 正式页 / 工具键（续二十）：8 页签（工具在最后�
   await clickFam('chains')
   const mh = await read()
   const mGeo = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY) } })()`)
-  check('手机 390 命中（续二十五）：数链命中 X链、摩天楼 → 同行标签「命中：X链+1」（极简：首个策略名 +N，完整名单在 title/详细卡；status=hit/role=button、占 1/3 行）；标签完整在首屏内；详细命中卡超出首屏底部（res.b > vh，需下滑）', mh.result && mh.result.status === 'hit' && mh.result.matched === 'X链、摩天楼' && mh.mini && mh.mini.text === '命中：X链+1' && mh.mini.status === 'hit' && mh.mini.role === 'button' && mh.mini.names === 'X链 摩天楼' && mGeo.chip && mGeo.chip.t >= 0 && mGeo.chip.b <= mGeo.vh && mGeo.res && mGeo.res.b > mGeo.vh, JSON.stringify({ mini: mh.mini, mGeo }))
+  check('手机 390 命中（续二十五/续三十七）：数链命中摩天楼 → 同行标签「命中：摩天楼」（续三十七：基础链型不再报成 X链+1；极简=首个策略名，完整名单在 title/详细卡；status=hit/role=button、占 1/3 行）；标签完整在首屏内；详细命中卡可见（执行后卡更紧凑，已在首屏内）', mh.result && mh.result.status === 'hit' && mh.result.matched === '摩天楼' && mh.mini && mh.mini.text === '命中：摩天楼' && mh.mini.status === 'hit' && mh.mini.role === 'button' && mh.mini.names === '摩天楼' && mGeo.chip && mGeo.chip.t >= 0 && mGeo.chip.b <= mGeo.vh && mGeo.res && mGeo.res.t >= 0 && mGeo.res.b <= mGeo.vh, JSON.stringify({ mini: mh.mini, mGeo }))
   await p.click('figure [data-sb-logic-hit-mini]'); await sleep(900)
   const mGeo2 = await p.eval(`(() => { const g = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) } }; return { chip: g('figure [data-sb-logic-hit-mini]'), res: g('figure [data-sb-logic-result]'), vh: innerHeight, scrollY: Math.round(scrollY), text: (document.querySelector('figure [data-sb-logic-hit-mini]') || {}).textContent || '' } })()`)
-  check('手机 390 点极简命中标签 → 平滑滚到详细命中卡：确实向下滚动、结果卡完整进入首屏（t≥0 且 b≤vh）、标签文字不变（无需手动下滑找详细卡）', mGeo2.scrollY > mGeo.scrollY + 50 && mGeo2.res && mGeo2.res.t >= 0 && mGeo2.res.b <= mGeo2.vh && mGeo2.text.trim() === '命中：X链+1', JSON.stringify({ before: mGeo, after: mGeo2 }))
+  check('手机 390 点极简命中标签 → 详细命中卡完整在首屏内（t≥0 且 b≤vh；卡已在首屏时不强求滚动）、标签文字不变「命中：摩天楼」', mGeo2.res && mGeo2.res.t >= 0 && mGeo2.res.b <= mGeo2.vh && mGeo2.text.trim() === '命中：摩天楼', JSON.stringify({ before: mGeo, after: mGeo2 }))
 
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await p.fresh(); await sleep(320)
@@ -3637,6 +3646,18 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
       helpOpen: !!q('[data-web-help-modal]'), moreOpen: !!q('[data-web-more-menu]'),
       inert: !!q('.app-header[inert]'),
       copied: window.__copied || [], status: (q('.status') || {}).textContent || '',
+      image: (() => {
+        const img = q('[data-web-solver-image]')
+        if (!img) return null
+        const r = img.getBoundingClientRect()
+        return {
+          src: (img.getAttribute('src') || '').slice(0, 64), complete: !!img.complete, naturalW: img.naturalWidth, naturalH: img.naturalHeight,
+          w: Math.round(r.width), h: Math.round(r.height), kind: img.getAttribute('data-web-solver-image-kind') || '',
+          pattern: img.getAttribute('data-web-solver-image-pattern') || '', elim: img.getAttribute('data-web-solver-image-elim') || '',
+          place: img.getAttribute('data-web-solver-image-place') || '', links: img.getAttribute('data-web-solver-image-links') || '',
+          wrong: img.getAttribute('data-web-solver-image-wrong') || '', save: !!q('[data-web-solver-save-image]'),
+        }
+      })(),
     }
   })()`)
   const openFromHelp = async () => {
@@ -3658,6 +3679,11 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
   let d = await readSolver()
   check('Nx25 当前盘面（24/81）→ 求解器打开：下一步提示 = 唯一余数 填 r3c4=6（技巧名+引擎理由+填格 chip）；不展示完整解/81 位答案（cells=0、fullAnswer=false）；只读不改盘（仍 24 格）；说明弹层已关闭、header inert', d.open === true && d.helpOpen === false && d.inert === true && d.result === 'hint' && d.technique === 'naked-single' && /下一步：唯一余数/.test(d.techName) && d.places.includes('r3c4=6') && d.explain.some((x) => /r3c4 只剩候选 6/.test(x)) && /24\/81/.test(d.meta) && /只读/.test(d.modalText) && d.cells === 0 && d.fullAnswer === false && d.boardValues === 24 && d.hasCopy === true, JSON.stringify({ result: d.result, tech: d.technique, places: d.places, explain: d.explain, meta: d.meta, cells: d.cells, board: d.boardValues }))
   check('求解器弹层文案：标题=下一步提示；明确不是逻辑工具 + 按当前盘面（已填+候选；未标自动补合法候选）+ 不直接给完整答案；不再有「复制完整解（81 位）」', /下一步提示/.test(d.title) && /不是数独求解器/.test(d.modalText) && /当前盘面状态/.test(d.modalText) && /不直接给完整答案/.test(d.modalText) && /复制下一步提示/.test(d.modalText) && !/复制完整解|完整解 81 位/.test(d.modalText), JSON.stringify({ title: d.title }))
+
+  // 2b) 续三十八（用户 12:08）：「求解器的提示请用图片表示，九宫格加上标注」——提示以 <img>（SVG data URL）展示：
+  // 九宫格 + 蓝框技巧格 / 绿框绿字可填格 / 红框红线待删候选 / 链；仍保留文字说明与复制/保存按钮。
+  check('求解器提示改用图片（续三十八）：<img data-web-solver-image> 为 data:image/svg+xml 图片且已加载（naturalWidth>0）；Nx25 唯一余数提示图标出绿框/绿字 r3c4=6 + 模式格；有保存提示图按钮；图片完整在弹层内（w≤400）', d.image && /^data:image\/svg\+xml/.test(d.image.src) && d.image.complete && d.image.naturalW > 0 && d.image.naturalH > 0 && d.image.kind === 'hint' && d.image.place === 'r3c4=6' && /r3c4/.test(d.image.pattern) && d.image.save === true && d.image.w > 100 && d.image.w <= 402, JSON.stringify(d.image))
+  check('提示图不替代文字：技巧名/理由/填格 chip 仍可见（可访问性/复制），图下有九宫格标注图例', /唯一余数/.test(d.techName) && d.places.includes('r3c4=6') && /蓝框=技巧涉及格/.test(d.modalText) && /红框\/红线=待删候选/.test(d.modalText) && /绿框\/绿字=可填格/.test(d.modalText), JSON.stringify({ tech: d.techName, places: d.places }))
 
   // 3) 复制提示：剪贴板拿到下一步提示（非 81 位完整解）；状态提示；弹层保持
   await p.click('[data-web-solver-copy]'); await sleep(420)
@@ -3683,7 +3709,7 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
   const wrongVals = await p.eval(`document.querySelectorAll('figure [data-sb-value]').length`)
   await openFromHelp()
   d = await readSolver()
-  check('Nx57 试填 r1c3=5（25 格）→ 求解器先报「1 格试填与唯一解不符」（wrong）：指出 r1c3=5、建议先撤销；不输出下一步技巧/填删 chip、不泄露正确数字（无 r1c3=7）、无 81 位答案；盘面仍 25 格', wrongVals === 25 && d.result === 'wrong' && d.wrong.includes('r1c3=5') && /试填与本题唯一解不符/.test(d.modalText) && /撤销/.test(d.modalText) && d.techName === '' && d.places.length === 0 && d.elims.length === 0 && !/r1c3=7/.test(d.modalText) && d.fullAnswer === false && d.boardValues === 25 && d.hasCopy === true, JSON.stringify({ result: d.result, wrong: d.wrong, tech: d.techName, text: d.explain.map((x) => x.slice(0, 60)) }))
+  check('Nx57 试填 r1c3=5（25 格）→ 求解器先报「1 格试填与唯一解不符」（wrong）：指出 r1c3=5、建议先撤销；提示图标红 r1c3；不输出下一步技巧/填删 chip、不泄露正确数字（无 r1c3=7）、无 81 位答案；盘面仍 25 格', wrongVals === 25 && d.result === 'wrong' && d.wrong.includes('r1c3=5') && /试填与本题唯一解不符/.test(d.modalText) && /撤销/.test(d.modalText) && d.techName === '' && d.places.length === 0 && d.elims.length === 0 && !/r1c3=7/.test(d.modalText) && d.fullAnswer === false && d.boardValues === 25 && d.hasCopy === true, JSON.stringify({ result: d.result, wrong: d.wrong, tech: d.techName, text: d.explain.map((x) => x.slice(0, 60)) }))
   await p.eval(`(() => { window.__copied = []; return true })()`)
   await p.click('[data-web-solver-copy]'); await sleep(380)
   d = await readSolver()
@@ -3703,6 +3729,7 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
   await openFromHelp()
   d = await readSolver()
   const fbCell = d.places[0] || ''
+  check('7+ fallback 也画提示图：<img> 为 data:image/svg+xml、kind=fallback、绿框绿字标出该格；仍只给一格', d.image && /^data:image\/svg\+xml/.test(d.image.src) && d.image.complete && d.image.naturalW > 0 && d.image.kind === 'fallback' && d.image.place === fbCell, JSON.stringify({ fbCell, image: d.image }))
   check('7+ 逻辑卡死态（Nx73 前缀 38 格）→ 求解器：逻辑阶梯暂无单步（7+ 强制链/回溯级）→ fallback 只给唯一解的一格提示（1 个填格 chip、说明不是完整答案；无 81 位答案；盘面只读仍 38 格）', stalledVals === 38 && d.result === 'fallback' && d.places.length === 1 && /^r[1-9]c[1-9]=[1-9]$/.test(fbCell) && /逻辑阶梯暂无单步/.test(d.modalText) && /7\+/.test(d.modalText) && /只给这一格/.test(d.modalText) && d.fullAnswer === false && d.boardValues === 38 && d.hasCopy === true, JSON.stringify({ stalledVals, result: d.result, places: d.places, text: d.explain.map((x) => x.slice(0, 80)) }))
   await p.eval(`(() => { window.__copied = []; return true })()`)
   await p.click('[data-web-solver-copy]'); await sleep(380)
@@ -3718,6 +3745,7 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
   const moreHas = await p.eval(`(() => { const it = [...document.querySelectorAll('[data-web-more-item]')].find((e) => e.getAttribute('data-web-more-item') === 'solver'); return !!it && /数独求解器/.test(it.textContent) })()`)
   await p.click('[data-web-more-item="solver"]'); await sleep(640)
   d = await readSolver()
+  check('手机 390 求解器提示图自适应：<img> 已加载且不溢出（w≤366、h>0）；仍显示文字与保存按钮', d.image && d.image.complete && d.image.naturalW > 0 && d.image.w > 120 && d.image.w <= 366 && d.image.h > 100 && d.image.save === true, JSON.stringify(d.image))
   check('手机「更多 → 数独求解器」：更多面板关闭、求解器打开；Nx57 初始下一步提示 = 唯一余数 填 r4c8=5（hint，非完整解）；盘面仍 24 格、只读', moreHas === true && d.moreOpen === false && d.open === true && d.result === 'hint' && d.places.includes('r4c8=5') && d.techName.indexOf('唯一余数') >= 0 && d.cells === 0 && d.fullAnswer === false && d.boardValues === 24, JSON.stringify({ moreHas, result: d.result, places: d.places, tech: d.technique, board: d.boardValues }))
   await p.click('[data-web-solver-close]'); await sleep(320)
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(220)
@@ -4046,7 +4074,10 @@ loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；�
   for (let k = 0; k < 45; k += 1) { if (!(await p.eval(`!!document.querySelector('.status')`))) break; await sleep(200) }
   for (const [c, dg] of [['r4c2', 9], ['r9c5', 9]]) { await p.cand(c, dg); await sleep(200) }
   await sleep(240); d = await p.dom()
-  await clickFam('chains'); await sleep(560); d = await p.dom()
+  await clickFam('chains'); await sleep(560)
+  // 续三十七：数链先预览（画链+标删数），点「执行」才真正删数；这里按新语义执行后再断言。
+  if (await p.eval(`!!document.querySelector('[data-sb-tool-execute]')`)) { await p.click('[data-sb-tool-execute]'); await sleep(760) }
+  d = await p.dom()
   const resCH = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-tool-result]'); return e ? e.textContent : '' })()`)
   check('grouped 单数链（续三十三）：选 r4c2:9 + r9c5:9 → 数链 hit：3 链 r4c2 = r4c6 - {r7c6,r8c6} = r9c5 删 r9c2:9，且同端点 5 链（r4c2 = r4c6 - r5c4 = {r2c4,r3c4} - r3c5 = r9c5）也被识别（不再限 3 链）；候选 -1', /分组单数链|Grouped X-Chain/.test(resCH) && /r4c2 = r4c6 - \{r7c6,r8c6\} = r9c5/.test(resCH) && /r4c2 = r4c6 - r5c4 = \{r2c4,r3c4\} - r3c5 = r9c5/.test(resCH) && !d.candidates.includes('r9c2:9') && d.candidates.includes('r5c3:9') && d.candidates.length === G2 - 1 && d.candidates.includes('r1c3:5'), JSON.stringify({ res: resCH.slice(0, 360), cands: d.candidates.length, before: G2 }))
 })
@@ -4184,6 +4215,114 @@ loop('deployprompt 一键复制部署 Prompt（续十九 18:56）：顶栏按钮
   check('剪贴板不可用（writeText 拒绝 + execCommand 返回 false）：状态提示「复制失败：已打开『说明』…手动全选复制」；说明弹层自动打开并滚到部署区（textarea 可见、1855 字）；按钮「复制部署 Prompt」仍可用', /复制失败/.test(d.status) && /说明/.test(d.status) && /手动全选复制|全选复制/.test(d.status) && d.modalOpen && d.help && d.help.vis && d.help.taLen === prompt.length && d.helpBtn && d.helpBtn.vis && d.helpBtn.text === '复制部署 Prompt', JSON.stringify({ status: d.status, modalOpen: d.modalOpen, help: d.help && { vis: d.help.vis, taLen: d.help.taLen, y: d.help.y }, btn: d.helpBtn && { vis: d.helpBtn.vis, text: d.helpBtn.text } }))
   await closeModal()
   await p.fresh(); await sleep(300)
+})
+
+
+// ===== 续三十七（2026-12-30 11:57 用户）：ALS「执行」真实删数 · 数链先画链+标删数+「执行」/「取消」· 基础链不再 X+1 · 标注相关性 · 其它工具命中不再无删数（幽灵删数） =====
+loop('r37 续三十七：ALS 执行删数；数链「画链+标删数+执行/取消」（摩天楼不再 X+1）；其它工具命中目标未标候选时幽灵删数不再无删数', async (p, { check }) => {
+  const readFileSync = (await import('node:fs')).readFileSync
+  const alsPre = JSON.parse(readFileSync(new URL('../test/fixtures/r30-als-pre-state.json', import.meta.url), 'utf8'))
+  const clickCell = async (cell) => {
+    const r = await p.eval(`(() => { const e = document.querySelector('figure [data-cell="${cell}"]'); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height } })()`)
+    if (!r) throw new Error('missing cell ' + cell)
+    const pts = [[r.x + r.w / 2, r.y + r.h / 2], [r.x + 3, r.y + 3], [r.x + r.w - 3, r.y + 3], [r.x + 3, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3]]
+    let pick = pts[0]
+    for (const [x, y] of pts) {
+      const onCand = await p.eval(`(() => { const e = document.elementFromPoint(${x}, ${y}); return !!(e && e.closest && e.closest('[data-sb-candidate-hit]')) })()`)
+      if (!onCand) { pick = [x, y]; break }
+    }
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pick[0], y: pick[1], button: 'none' })
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pick[0], y: pick[1], button: 'left', buttons: 1, clickCount: 1 })
+    await sleep(30)
+    await p.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pick[0], y: pick[1], button: 'left', buttons: 0, clickCount: 1 })
+    await sleep(150)
+  }
+  const chainsProbe = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s)
+    const f = document.querySelector('figure')
+    const tr = q('[data-sb-tool-result]')
+    return {
+      status: tr && tr.getAttribute('data-sb-tool-status'), names: tr && tr.getAttribute('data-sb-tool-matched'),
+      elim: tr && tr.getAttribute('data-sb-tool-elim'), exec: tr && tr.getAttribute('data-sb-tool-executed'),
+      text: tr ? tr.textContent.replace(/\\s+/g, ' ').trim() : '',
+      hasExecBtn: !!q('[data-sb-tool-execute]'), hasCancelBtn: !!q('[data-sb-tool-cancel]'),
+      lelims: [...f.querySelectorAll('[data-sb-logic-elim]')].map((e) => e.getAttribute('data-sb-logic-elim') + ':' + e.getAttribute('data-sb-logic-elim-state')).sort(),
+      pat: [...f.querySelectorAll('[data-sb-logic-pattern-cell]')].map((e) => e.getAttribute('data-sb-logic-pattern-cell')).sort(),
+      chainLines: f.querySelectorAll('[data-sb-link-shape]').length,
+      cand1: !!f.querySelector('[data-sb-candidate-hit="r1c3:9"]'), cand2: !!f.querySelector('[data-sb-candidate-hit="r4c1:9"]'),
+    }
+  })()`)
+
+  // A) 数链：Nx25 全标，选起点 r3c1:9 + 终点 r6c3:9 → 只命中「摩天楼」（不再 X链+1），先预览不删数
+  await p.fresh(); await sleep(280)
+  await p.tab('candidate'); await sleep(300)
+  await p.click('figure [data-sb-option="candidate:fillAll"]'); await sleep(760)
+  await p.tab('tools'); await sleep(420)
+  await p.click('figure [data-sb-candidate-hit="r3c1:9"]'); await sleep(180)
+  await p.click('figure [data-sb-candidate-hit="r6c3:9"]'); await sleep(240)
+  await p.click('figure [data-sb-option="family:chains"]'); await sleep(900)
+  let pv = await chainsProbe()
+  let ex = await p.exportState()
+  let d = await p.dom()
+  check('数链基础名修复（续三十七）：只选起点+终点（Nx25 r3c1:9 + r6c3:9）→ 只报「摩天楼」（不再 X链+1 / 不并列 X链/AIC）', pv.status === 'preview' && pv.names === '摩天楼' && /摩天楼/.test(pv.text) && !/X链\+1|X链、/.test(pv.text), JSON.stringify({ status: pv.status, names: pv.names, text: pv.text.slice(0, 140) }))
+  check('数链先画链+标删数（预览，不自动应用）：3 条链线 + 4 个模式格框 + 2 个待删候选红框/红线；候选仍在（r1c3:9/r4c1:9 未删）；时间轴无「逻辑工具」节点', pv.hasExecBtn && pv.hasCancelBtn && pv.chainLines >= 3 && pv.pat.length === 4 && pv.lelims.join(',') === 'r1c3:9:present,r4c1:9:present' && pv.cand1 && pv.cand2 && !d.history.blocks.some((b) => /逻辑工具：/.test(b.label || '')), JSON.stringify({ lines: pv.chainLines, pat: pv.pat, elims: pv.lelims, cand1: pv.cand1, cand2: pv.cand2, hist: d.history.blocks.map((b) => b.label) }))
+  check('数链预览结果卡：状态「待执行」+ 文案含删 r1c3:9、r4c1:9 + 执行/取消按钮；有说明（摩天楼结构）', /删 r1c3:9/.test(pv.text) && /r4c1:9/.test(pv.text) && /执行/.test(pv.text) && /摩天楼结构/.test(pv.text), pv.text.slice(0, 220))
+  // 执行
+  await p.click('[data-sb-tool-execute]'); await sleep(820)
+  pv = await chainsProbe(); ex = await p.exportState(); d = await p.dom()
+  check('点「执行」：真实删数（r1c3/r4c1 的候选 9 消失；候选数 223→221）；结果卡「已执行」；时间轴记「逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9」', pv.status === 'hit' && pv.exec === 'true' && !pv.cand1 && !pv.cand2 && pv.lelims.join(',') === 'r1c3:9:ghost,r4c1:9:ghost' && d.history.blocks.some((b) => /^逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9/.test(b.label || '')), JSON.stringify({ status: pv.status, exec: pv.exec, cand1: pv.cand1, cand2: pv.cand2, elims: pv.lelims, hist: d.history.blocks.map((b) => b.label) }))
+  check('执行后保留已删位置幽灵删除线（ghost 红框+删除线+幽灵数字，直到下一次编辑/撤销）；盘面候选 9 已删', pv.lelims.every((x) => /:ghost$/.test(x)) && ex.state.candidates.r1c3 && ex.state.candidates.r1c3.indexOf(9) < 0, JSON.stringify({ elims: pv.lelims }))
+  // 撤销 → 恢复候选 & 清预览标记
+  await p.quick('undo'); await sleep(700)
+  const undoEx = await p.exportState(); const undoProbe = await p.eval(`(() => { const f = document.querySelector('figure'); return { lelims: f.querySelectorAll('[data-sb-logic-elim]').length, c1: !!f.querySelector('[data-sb-candidate-hit="r1c3:9"]'), c2: !!f.querySelector('[data-sb-candidate-hit="r4c1:9"]') } })()`)
+  check('撤销「执行」：候选 r1c3:9/r4c1:9 恢复；预览/幽灵删除线清除；时间轴出现「撤销：逻辑工具：数链（摩天楼）…」', undoEx.state.candidates.r1c3.indexOf(9) >= 0 && undoEx.state.candidates.r4c1.indexOf(9) >= 0 && undoProbe.lelims === 0 && undoProbe.c1 && undoProbe.c2, JSON.stringify({ probe: undoProbe, r1c3: undoEx.state.candidates.r1c3 }))
+  // B) 取消：预览后点取消 → 盘面不变、无逻辑工具节点
+  await p.click('figure [data-sb-candidate-hit="r3c1:9"]'); await sleep(180)
+  await p.click('figure [data-sb-candidate-hit="r6c3:9"]'); await sleep(220)
+  await p.click('figure [data-sb-option="family:chains"]'); await sleep(900)
+  pv = await chainsProbe()
+  const histBeforeCancel = (await p.dom()).history.blocks.length
+  await p.click('[data-sb-tool-cancel]'); await sleep(650)
+  const cancelEx = await p.exportState(); const cancelProbe = await chainsProbe(); const cancelDom = await p.dom()
+  check('点「取消」：盘面候选不变（r1c3:9/r4c1:9 仍在）、链/红框预览消失、无新时间轴节点', cancelEx.state.candidates.r1c3.indexOf(9) >= 0 && cancelEx.state.candidates.r4c1.indexOf(9) >= 0 && cancelProbe.lelims.length === 0 && cancelDom.history.blocks.length === histBeforeCancel && /取消/.test(cancelProbe.text), JSON.stringify({ elims: cancelProbe.lelims, hist: cancelDom.history.blocks.length, before: histBeforeCancel, text: cancelProbe.text.slice(0, 80) }))
+
+  // C) ALS：r30 fixture 选 16 格 → 推断 ALS；点工具条「执行」→ 真正删 r4c3:7、r4c3:8；保留标注；撤销恢复
+  const knownA = ['r4c1', 'r4c4', 'r4c6', 'r4c8']
+  const knownB = ['r1c3', 'r3c3', 'r5c3', 'r6c3', 'r8c3', 'r9c3']
+  const knownC = ['r2c1', 'r2c2', 'r2c4', 'r2c7', 'r2c8', 'r2c9']
+  const allCells = [...knownA, ...knownB, ...knownC]
+  await p.fresh()
+  await p.importPuzzle(JSON.stringify(alsPre))
+  await p.tab('tools'); await sleep(360)
+  const d0 = await p.dom()
+  for (const c of allCells) await clickCell(c)
+  await sleep(300)
+  await p.click('figure [data-sb-option="family:als"]'); await sleep(880)
+  const alsBefore = await p.dom(); const exAls0 = (await p.exportState()).state
+  const alsCands0 = exAls0.candidates.r4c3 ? exAls0.candidates.r4c3.slice() : []
+  check('ALS 推断后：标注存在（1 个 ALS 标注，目标 r4c3:7/r4c3:8）、候选尚未删除（r4c3 仍含 7、8）；工具条出现「执行」按钮（als:execute）', Array.isArray(exAls0.als) && exAls0.als.length === 1 && alsBefore.als.targets.includes('r4c3') && alsBefore.als.notation > 0 && alsCands0.includes(7) && alsCands0.includes(8) && (await p.eval(`!!document.querySelector('figure [data-sb-option="als:execute"]')`)) === true, JSON.stringify({ als: exAls0.als && exAls0.als.length, notation: alsBefore.als.notation, targets: alsBefore.als.targets, r4c3: alsCands0 }))
+  await p.click('figure [data-sb-option="als:execute"]'); await sleep(860)
+  const exAls1 = (await p.exportState()).state; const alsAfter = await p.dom()
+  check('ALS 子菜单「执行」：真实删数——r4c3 的 7/8 候选消失（r4c3 候选 31 个中少 2 个）；时间轴记「执行 ALS 删数：r4c3:7、r4c3:8」；ALS 标注保留（目标成幽灵/删除线）', Array.isArray(exAls1.candidates.r4c3) && exAls1.candidates.r4c3.indexOf(7) < 0 && exAls1.candidates.r4c3.indexOf(8) < 0 && Array.isArray(exAls1.als) && exAls1.als.length === 1 && alsAfter.als.notation > 0 && alsAfter.history.blocks.some((b) => /^执行 ALS 删数：r4c3:7、r4c3:8/.test(b.label || '')), JSON.stringify({ r4c3: exAls1.candidates.r4c3, als: exAls1.als && exAls1.als.length, notation: alsAfter.als.notation, hist: alsAfter.history.blocks.map((b) => b.label) }))
+  await p.quick('undo'); await sleep(700)
+  const exAls2 = (await p.exportState()).state; const alsUndo = await p.dom()
+  check('ALS 执行可撤销：撤销后 r4c3 的 7/8 候选恢复、ALS 标注仍在', exAls2.candidates.r4c3.includes(7) && exAls2.candidates.r4c3.includes(8) && Array.isArray(exAls2.als) && exAls2.als.length === 1 && alsUndo.als.notation > 0, JSON.stringify({ r4c3: exAls2.candidates.r4c3, als: exAls2.als && exAls2.als.length, notation: alsUndo.als.notation }))
+
+  // D) 其它工具：部分候选盘（只标了链两端）→ 命中不再「无删数」：目标未标候选以幽灵红框/删除线标出并计入删数清单/时间轴注记
+  await p.fresh(); await sleep(280)
+  await p.tab('candidate'); await sleep(300)
+  await clickCell('r3c1'); await p.key('9'); await sleep(160)
+  await clickCell('r6c3'); await p.key('9'); await sleep(220)
+  const partial0 = await p.dom()
+  await p.tab('tools'); await sleep(360)
+  await p.click('figure [data-sb-candidate-hit="r3c1:9"]'); await sleep(170)
+  await p.click('figure [data-sb-candidate-hit="r6c3:9"]'); await sleep(220)
+  await p.click('figure [data-sb-option="family:chains"]'); await sleep(900)
+  pv = await chainsProbe()
+  check('部分候选盘（只标 r3c1:9/r6c3:9）数链预览：待删目标 r1c3:9/r4c1:9 未标记 → 以幽灵红框/虚线删除线标出（ghost，state=ghost），不再无标记无提示', pv.status === 'preview' && pv.lelims.join(',') === 'r1c3:9:ghost,r4c1:9:ghost' && /删 r1c3:9/.test(pv.text) && /r4c1:9/.test(pv.text), JSON.stringify({ elims: pv.lelims, text: pv.text.slice(0, 180) }))
+  await p.click('[data-sb-tool-execute]'); await sleep(800)
+  pv = await chainsProbe(); const partialAfter = await p.exportState(); const partialDom = await p.dom()
+  check('部分候选盘执行：目标未标记 → 不算「无删数」：结果卡命中含幽灵提示、删数清单列出 r1c3:9/r4c1:9、时间轴记注记「目标候选未标记（幽灵删除线）」；已标候选保留、幽灵删除线保留', pv.status === 'hit' && /幽灵/.test(pv.text) && /r1c3:9/.test(pv.text) && partialAfter.state.candidates.r3c1.includes(9) && partialAfter.state.candidates.r6c3.includes(9) && pv.lelims.join(',') === 'r1c3:9:ghost,r4c1:9:ghost' && partialDom.history.blocks.some((b) => /逻辑工具：数链（摩天楼）/.test(b.label || '') && /目标候选未标记/.test(b.label || '')), JSON.stringify({ status: pv.status, elims: pv.lelims, hist: partialDom.history.blocks.map((b) => b.label), text: pv.text.slice(0, 180) }))
 })
 
 async function main() {

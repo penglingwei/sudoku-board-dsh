@@ -16,6 +16,7 @@ import { buildRecordDoc, buildStateExport } from './export-docs.js'
 import { detectImportPayload, cleanGivens, sameGivens, valuesFromRecord, fillsFromRecord, recordTimelineInfo } from './record-import.js'
 import { UPDATE_NOTES } from './update-notes.js'
 import { nextStepHint, isBoardSolved } from './next-hint.js'
+import { buildHintFigure } from './hint-image.js'
 import { buildFinishCard } from './finish-card.js'
 import { buildDeployPrompt, DEPLOY_PROMPT_VERSION } from './deploy-prompt.js'
 import { LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, runLogicTool } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
@@ -1343,11 +1344,49 @@ function App() {
       const candidates = (ed && ed.candidates) || {}
       const hint = nextStepHint({ values, candidates, givens: Object.keys(givens).length ? givens : null })
       const puzzleLabel = (parsed.active && parsed.active.id) || (model.id || '')
-      setSolverInfo(Object.assign({ puzzleLabel }, hint))
+      // 续三十八（用户 12:08：「求解器的提示请用图片表示，九宫格加上标注」）：把下一步提示画成
+      // 九宫格图（SVG data URL → <img>）：蓝框=技巧格、红框/红线=待删候选、绿框/绿字=可填格、
+      // 链类画强链实线/弱链虚线；图片下方保留文字说明与复制/保存按钮；只读不改盘面。
+      let hintFigure = null
+      try {
+        const darkNow = typeof document !== 'undefined' && document.body && document.body.hasAttribute('data-ds-dark-theme')
+        hintFigure = buildHintFigure({ values, candidates, givens, hint, dark: darkNow })
+      } catch (err) { hintFigure = null }
+      setSolverInfo(Object.assign({ puzzleLabel, hintFigure }, hint))
       setSolverOpen(true)
     } catch (err) {
       setSolverInfo({ ok: false, reason: '读取当前盘面失败：' + String(err && err.message ? err.message : err) })
       setSolverOpen(true)
+    }
+  }
+  const saveSolverHintImage = async () => {
+    const r = solverInfo
+    if (!r || !r.ok || !r.hintFigure) { setStatus('暂无可保存的提示图'); return }
+    const fig = r.hintFigure
+    const name = 'sudoku-hint-' + (r.techniqueId || r.kind || 'hint') + '.png'
+    try {
+      const img = new Image()
+      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('image load failed')); img.src = fig.dataUrl })
+      const scale = 2
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(fig.width * scale); canvas.height = Math.round(fig.height * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('canvas unavailable')
+      ctx.scale(scale, scale)
+      ctx.drawImage(img, 0, 0)
+      const a = document.createElement('a')
+      a.href = canvas.toDataURL('image/png')
+      a.download = name
+      document.body.appendChild(a); a.click(); a.remove()
+      setStatus('已保存提示图：' + name)
+    } catch (err) {
+      // fallback: download the SVG itself
+      try {
+        const a = document.createElement('a')
+        a.href = fig.dataUrl; a.download = name.replace(/\.png$/, '.svg')
+        document.body.appendChild(a); a.click(); a.remove()
+        setStatus('已保存提示图（SVG）：' + a.download)
+      } catch (e2) { setStatus('保存提示图失败：' + String(err && err.message ? err.message : err)) }
     }
   }
   const copySolverHint = async () => {
@@ -1878,9 +1917,24 @@ function App() {
               h('span', { 'data-web-solver-meta': '' }, metaLine),
               h('span', { className: 'solver-readonly' }, '只读 · 不改盘面'),
             ),
+            info.hintFigure ? h('figure', { className: 'solver-figure', 'data-web-solver-figure': '', style: { margin: '0 0 10px', padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' } },
+              h('img', {
+                src: info.hintFigure.dataUrl, alt: info.hintFigure.alt, draggable: false,
+                'data-web-solver-image': '',
+                'data-web-solver-image-kind': resultKind,
+                'data-web-solver-image-pattern': info.hintFigure.annotations.patternCells.join(' '),
+                'data-web-solver-image-elim': info.hintFigure.annotations.eliminations.join(' '),
+                'data-web-solver-image-place': info.hintFigure.annotations.placements.join(' '),
+                'data-web-solver-image-links': String(info.hintFigure.annotations.links),
+                'data-web-solver-image-wrong': info.hintFigure.annotations.wrongCells.join(' '),
+                style: { width: '100%', maxWidth: '400px', height: 'auto', display: 'block', borderRadius: '12px', border: '1px solid var(--border, rgba(148,163,184,.35))', background: '#fff' },
+              }),
+              h('figcaption', { 'data-web-solver-figure-caption': '', style: { fontSize: '10.5px', color: 'var(--muted, #64748b)', textAlign: 'center', lineHeight: 1.5 } }, '九宫格标注：蓝框=技巧涉及格 · 红框/红线=待删候选 · 绿框/绿字=可填格 · 蓝实线=强链 / 橙虚线=弱链'),
+            ) : null,
             hintBody,
             h('div', { className: 'solver-actions' },
               resultKind === 'done' ? null : h('button', { type: 'button', className: 'btn btn-primary', 'data-web-solver-copy': '', onClick: copySolverHint }, resultKind === 'hint' || resultKind === 'fallback' ? '复制下一步提示' : '复制提示'),
+              info.hintFigure ? h('button', { type: 'button', className: 'btn', 'data-web-solver-save-image': '', onClick: saveSolverHintImage, title: '把这张九宫格标注提示图保存为 PNG（失败则回退 SVG）' }, '保存提示图') : null,
               h('button', { type: 'button', className: 'btn', 'data-web-solver-close': '', onClick: () => setSolverOpen(false) }, '关闭'),
             ),
           )

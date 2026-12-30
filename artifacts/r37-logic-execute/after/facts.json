@@ -1,0 +1,62 @@
+{
+ "before": {
+  "tab": "tools",
+  "sel": [],
+  "toolCands": [
+   "r3c1:9",
+   "r6c3:9"
+  ],
+  "has51": true
+ },
+ "opts": [
+  "family:subsets",
+  "family:chains",
+  "family:wings",
+  "family:fish",
+  "family:remainders",
+  "family:unique",
+  "family:als",
+  "tool:clear"
+ ],
+ "preview": {
+  "status": "preview",
+  "text": "待执行摩天楼数链预览 · 未写入时间轴命中（所选候选/格）：摩天楼，删 r1c3:9、r4c1:9；已在盘面画出链并标出删数（红框/红线）——请检查，点「执行」确认（记入时间轴，可撤销），或点「取消」放弃执行取消链已画在盘面，红框/红线 = 待删候选· 摩天楼：摩天楼结构：数字 9 的“地板”r3c2、r6c2 在第 2 列（弱链）；两堵强链3行（r3c2–r3c1）与6行（r6c2–r6c3）的“屋顶”为 r3c1、r6c3，至少一个为 9；排除同时看见两屋顶的 9：r1c3:9、r4c1:9。",
+  "elim": "r1c3:9 r4c1:9",
+  "names": null,
+  "exec": true,
+  "cancel": true,
+  "logicElims": [
+   "r1c3:9:present",
+   "r4c1:9:present"
+  ],
+  "logicPat": [
+   "r3c1",
+   "r3c2",
+   "r6c2",
+   "r6c3"
+  ],
+  "chainLines": 3,
+  "candR1C3": true,
+  "candR4C1": true,
+  "hist": ""
+ },
+ "executed": {
+  "status": "hit",
+  "execAttr": "true",
+  "text": "命中摩天楼数链已执行 · 已记入时间轴已执行（摩天楼）：删 r1c3:9、r4c1:9；已记入时间轴，可撤销",
+  "logicElims": [
+   "r1c3:9:ghost",
+   "r4c1:9:ghost"
+  ],
+  "candR1C3": false,
+  "candR4C1": false,
+  "hist": "",
+  "fb": ""
+ },
+ "undo": {
+  "candR1C3": true,
+  "candR4C1": true,
+  "logicElims": 0,
+  "hist": ""
+ }
+}

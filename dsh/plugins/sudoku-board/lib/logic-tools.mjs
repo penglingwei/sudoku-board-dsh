@@ -310,6 +310,186 @@ function joinedExplanation(det) {
  *     「成环无可排除」（不报 miss / 不当矛盾）；奇环报同色相冲。
  * 严格模式仍不整盘查找、不提示别处；选得不够（1 格/单端点/只 2 个鱼格）或数字明显不对 → miss。
  */
+/* ===== 续三十七：链预览 / 标注相关性打分工具 ===== */
+
+/** Candidate endpoint string from {cell,digit} or "r1c2:3"; grouped → ''. */
+function annotationCandKey(value) {
+  if (typeof value === 'string') return /^r[1-9]c[1-9]:[1-9]$/.test(value) ? value : ''
+  if (value && typeof value === 'object' && /^r[1-9]c[1-9]$/.test(String(value.cell || ''))) {
+    const d = Number(value.digit)
+    if (Number.isInteger(d) && d >= 1 && d <= 9) return String(value.cell) + ':' + String(d)
+  }
+  return ''
+}
+/** Normalise a chain link endpoint to {cell,digit} or {cells,digit} (grouped X-chain node keys like "r7c6,r8c6"). */
+function normalizePreviewEndpoint(ep, digitHint) {
+  if (typeof ep === 'string') {
+    if (/^r[1-9]c[1-9]:[1-9]$/.test(ep)) {
+      const [cell, d] = ep.split(':')
+      return { cell, digit: Number(d) }
+    }
+    if (/^r[1-9]c[1-9](,r[1-9]c[1-9])+$/.test(ep) && digitHint !== undefined && digitHint !== null && Number.isFinite(Number(digitHint))) {
+      return { cells: ep.split(','), digit: Number(digitHint) }
+    }
+    // 单数链（X链/塔/风筝/起重机/分组链）的 links.from/to 是格 key（单格 "r4c2" 或分组 "r7c6,r8c6"），数字取 inst.digit。
+    if (/^r[1-9]c[1-9]$/.test(ep) && digitHint !== undefined && digitHint !== null && Number.isFinite(Number(digitHint))) {
+      return { cell: ep, digit: Number(digitHint) }
+    }
+    return null
+  }
+  if (ep && typeof ep === 'object') {
+    const d = Number(ep.digit !== undefined ? ep.digit : digitHint)
+    if (!Number.isInteger(d) || d < 1 || d > 9) return null
+    if (Array.isArray(ep.cells) && ep.cells.length) return { cells: ep.cells.map(String), digit: d }
+    if (ep.cell && /^r[1-9]c[1-9]$/.test(String(ep.cell))) return { cell: String(ep.cell), digit: d }
+  }
+  return null
+}
+/** Canonical endpoint key for annotation matching: "c:r1c2:3" or "g:r7c6:9,r8c6:9". */
+function endpointKey(ep) {
+  if (!ep) return ''
+  if (ep.cell) return 'c:' + ep.cell + ':' + ep.digit
+  if (Array.isArray(ep.cells)) return 'g:' + ep.cells.slice().sort().join(',') + ':' + ep.digit
+  return ''
+}
+/** Normalise a raw link into {kind, from, to} endpoints (candidate objects) or null. */
+function normalizePreviewLink(lk, digitHint) {
+  if (!lk || typeof lk !== 'object') return null
+  const from = normalizePreviewEndpoint(lk.from, digitHint)
+  const to = normalizePreviewEndpoint(lk.to, digitHint)
+  if (!from || !to) return null
+  if (endpointKey(from) === endpointKey(to)) return null
+  return { kind: lk.kind === 'strong' ? 'strong' : 'weak', from, to }
+}
+/** All candidate keys covered by a link endpoint. */
+function endpointCandidateKeys(ep) {
+  if (!ep) return []
+  if (ep.cell) return [ep.cell + ':' + ep.digit]
+  if (Array.isArray(ep.cells)) return ep.cells.map((c) => c + ':' + ep.digit)
+  return []
+}
+function linkPairKey(fromEp, toEp) {
+  const a = endpointKey(fromEp); const b = endpointKey(toEp)
+  return a < b ? a + '|' + b : b + '|' + a
+}
+/** User-drawn link map: pairKey → Set('strong'|'weak'). From explicit options.annotationLinks or state.links. */
+function annotationLinkMapOf(state, options) {
+  const map = new Map()
+  const src = Array.isArray(options && options.annotationLinks)
+    ? options.annotationLinks
+    : (Array.isArray(state && state.links) ? state.links : [])
+  for (const raw of src) {
+    const lk = normalizePreviewLink(raw, raw && raw.digit)
+    if (!lk) continue
+    const key = linkPairKey(lk.from, lk.to)
+    if (!map.has(key)) map.set(key, new Set())
+    map.get(key).add(lk.kind)
+  }
+  return map
+}
+/** User-coloured / annotated candidate keys (non-white candColors + visible twoNets nodes + link endpoints). */
+function annotationColoredSet(state, options, annotationCandidates) {
+  const set = new Set()
+  if (Array.isArray(options && options.annotationColored)) for (const k of options.annotationColored) { const c = annotationCandKey(k); if (c) set.add(c) }
+  if (Array.isArray(annotationCandidates)) for (const k of annotationCandidates) { const c = annotationCandKey(k); if (c) set.add(c) }
+  if (!set.size) {
+    const cc = state && state.candColors && typeof state.candColors === 'object' ? state.candColors : {}
+    for (const cell of Object.keys(cc)) {
+      const map = cc[cell]; if (!map || typeof map !== 'object') continue
+      for (const d of Object.keys(map)) if (map[d] && map[d] !== 'white') set.add(cell + ':' + Number(d))
+    }
+  }
+  return set
+}
+/** Instance chain links (normalised endpoints). X链/crane/塔/风筝/XY链/环带 links；AIC 由 chain/ringNodes 推。 */
+function instanceChainLinks(inst) {
+  const out = []
+  const digitHint = inst && inst.digit !== undefined && inst.digit !== null ? Number(inst.digit) : null
+  if (inst && Array.isArray(inst.links)) {
+    for (const lk of inst.links) {
+      const n = normalizePreviewLink(lk, digitHint)
+      if (n) out.push(n)
+    }
+    return out
+  }
+  if (inst && Array.isArray(inst.chain) && inst.chain.length >= 2) {
+    for (let i = 0; i + 1 < inst.chain.length; i += 1) {
+      const from = normalizePreviewEndpoint(inst.chain[i], digitHint); const to = normalizePreviewEndpoint(inst.chain[i + 1], digitHint)
+      if (from && to) out.push({ kind: i % 2 === 0 ? 'strong' : 'weak', from, to })
+    }
+    return out
+  }
+  if (inst && Array.isArray(inst.ringNodes) && inst.ringNodes.length >= 2) {
+    const ring = inst.ringNodes
+    for (let i = 0; i < ring.length; i += 1) {
+      const from = normalizePreviewEndpoint(ring[i], digitHint); const to = normalizePreviewEndpoint(ring[(i + 1) % ring.length], digitHint)
+      if (from && to) out.push({ kind: i % 2 === 0 ? 'strong' : 'weak', from, to })
+    }
+    return out
+  }
+  return out
+}
+/** Normalise one raw inst.links entry (without using chain fallback) for preview union. */
+function rawInstanceLinks(inst) {
+  if (!inst || !Array.isArray(inst.links)) return []
+  const digitHint = inst.digit !== undefined && inst.digit !== null ? Number(inst.digit) : null
+  const out = []
+  for (const lk of inst.links) { const n = normalizePreviewLink(lk, digitHint); if (n) out.push(n) }
+  return out
+}
+/** Relevance score from user annotations: drawn strong/weak links along the instance + coloured chain nodes/elims. */
+function instanceAnnotationScore(inst, annCands, annLinkMap) {
+  const links = instanceChainLinks(inst)
+  let strongHit = 0; let weakHit = 0
+  for (const lk of links) {
+    const m = annLinkMap.get(linkPairKey(lk.from, lk.to))
+    if (!m) continue
+    if (m.has('strong')) strongHit += 1
+    if (m.has('weak')) weakHit += 1
+  }
+  const nodeKeys = new Set()
+  if (inst && inst.digit !== undefined && inst.digit !== null && Array.isArray(inst.patternCells)) {
+    for (const c of inst.patternCells) nodeKeys.add(String(c) + ':' + Number(inst.digit))
+  }
+  if (inst && Array.isArray(inst.patternCells) && Array.isArray(inst.digits)) {
+    for (const c of inst.patternCells) for (const d of inst.digits) nodeKeys.add(String(c) + ':' + Number(d))
+  }
+  for (const lk of links) { for (const k of endpointCandidateKeys(lk.from)) nodeKeys.add(k); for (const k of endpointCandidateKeys(lk.to)) nodeKeys.add(k) }
+  if (inst && Array.isArray(inst.ringNodes)) for (const k of inst.ringNodes) nodeKeys.add(String(k))
+  if (inst && Array.isArray(inst.endpoints)) for (const k of inst.endpoints) nodeKeys.add(String(k))
+  let colored = 0
+  for (const k of nodeKeys) if (annCands.has(k)) colored += 1
+  let elimColored = 0
+  for (const e of (inst && inst.eliminations) || []) if (annCands.has(e.cell + ':' + e.digit)) elimColored += 1
+  return {
+    links: links.length, strongHit, weakHit, colored, elimColored,
+    score: strongHit * 1200 + weakHit * 700 + colored * 90 + elimColored * 30,
+  }
+}
+/** Union of preview links/patterns/elims for the matched chain techniques (for BoardCard preview overlay). */
+function buildChainPreview(techniqueMatches) {
+  const links = []
+  const seen = new Set()
+  const seenLink = new Set()
+  for (const m of (techniqueMatches || [])) {
+    for (const inst of (m.matches || [])) {
+      const raw = rawInstanceLinks(inst)
+      const list = raw.length ? raw : instanceChainLinks(inst)
+      for (const lk of list) {
+        const key = lk.kind + '|' + linkPairKey(lk.from, lk.to)
+        if (seenLink.has(key)) continue
+        seenLink.add(key)
+        links.push(lk)
+      }
+    }
+  }
+  const eliminations = dedupeElims((techniqueMatches || []).flatMap((m) => m.eliminations || []))
+  const placements = dedupePlacements((techniqueMatches || []).flatMap((m) => m.placements || []))
+  const patternCells = uniq((techniqueMatches || []).flatMap((m) => m.patternCells || []))
+  for (const e of eliminations) seen.add(e.cell + ':' + e.digit)
+  return { links, eliminations, placements, patternCells }
+}
+
 function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells, uiSelCells) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
@@ -648,6 +828,7 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
     const cells = uniq(found.chain.map((k) => aicCellOf(k)))
     out.push({
       techniqueId: 'aic', kind: 'aic', digit: null, patternCells: cells, endpoints: [A, B],
+      links: found.chain.slice(0, -1).map((k, i) => ({ kind: i % 2 === 0 ? 'strong' : 'weak', from: k, to: found.chain[i + 1] })),
       eliminations: found.eliminations, placements: [],
       explanation: '异数链（AIC）：' + A + ' 与 ' + B + ' 之间强弱链交替（' + chainTxt + '）；首尾至少一真 → 删同时看见两端的 ' + elimTxt,
     })
@@ -761,6 +942,7 @@ function findAicRingMatches(state, selectedCandidates, hint = {}) {
     const cells = uniq(s.ring.map((k) => aicCellOf(k))).sort()
     out.push({
       techniqueId: 'aic-ring', kind: 'aic-ring', digit: null, patternCells: cells, ringNodes: s.ring.slice(), endpoints: [],
+      links: s.ring.map((k, i) => ({ kind: i % 2 === 0 ? 'strong' : 'weak', from: k, to: s.ring[(i + 1) % s.ring.length] })),
       eliminations: s.elims, placements: [],
       explanation: `异数环（AIC 环 / 连续强弱环）：${chainTxt}（强-弱交替闭环）；环上 A=${s.A.join('、')} / B=${s.B.join('、')} 异色 → 同时看见两色的候选可删：${elimTxt}`,
     })
@@ -825,6 +1007,9 @@ export function runLogicTool(state, toolId, options = {}) {
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
   if (options.cleanCandidates !== undefined) baseOpts.cleanCandidates = Boolean(options.cleanCandidates)
+  // 续三十七：用户染色/双色网/画的强弱链 → 相关性打分（链类在同等显式覆盖下优先用户标注的那条）。
+  const annCands = annotationColoredSet(state, options, annotationCandidates)
+  const annLinkMap = annotationLinkMapOf(state, options)
   const techniqueMatches = []
   const foundElsewhere = []
   const warnings = []
@@ -1021,10 +1206,14 @@ export function runLogicTool(state, toolId, options = {}) {
         // 压过 X链 covExp=6（+600）→ 整条 X链被丢弃、漏删 r4c1:4。修：链类里「模式格全在显式选区内」
         // 加 full-cover 权重（3000），整条被选中的链/环优先于只擦到部分选区的实例；仍不会带出无关实例。
         const fullCoverBonus = family === 'chains' && patMiss === 0 ? 3000 : 0
+        // 续三十七：用户画的强/弱链 + 染色/双色网/链端候选的相关性加权（显式覆盖为主，标注用来在并
+        // 列候选里偏向用户正在看的那条链；也用于在多个简单链型间选更符合意图的那个）。
+        const ann = instanceAnnotationScore(inst, annCands, annLinkMap)
+        const annBonus = family === 'chains' ? ann.score : Math.round(ann.score * 0.25)
         const rank = family === 'fish'
-          ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5
-          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus
-        allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn, rank, relExp, selElim, elimExp, patSize })
+          ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5 + annBonus
+          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus + annBonus
+        allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn, rank, relExp, selElim, elimExp, patSize, ann })
       }
     }
     // 续二十八 12:17（用户：r3c2/r9c2/r9c9/r1c9 的「摩天楼」被判成 X链，简单技巧被复杂的替代）：
@@ -1032,21 +1221,60 @@ export function runLogicTool(state, toolId, options = {}) {
     // pattern∪待删格解释（候选也都在它的 pattern 格/待删里）时，优先报简单技巧，不再用 X链 顶替/加删数；
     // 选 X链 整条链（多出几个链格）时简单技巧解释不了整个选区 → 仍报 X链。
     const SIMPLE_CHAIN_IDS = new Set(['skyscraper', 'two-string-kite', 'crane'])
+    const SIMPLE_CHAIN_PRIORITY = ['skyscraper', 'two-string-kite', 'crane']
     let simpleExplains = new Set()
-    if (family === 'chains') {
+    if (family === 'chains' && (explicitCells.length > 0 || selectedCandidates.length > 0)) {
+      // 续三十七（用户：风筝线/摩天楼等基础被判断成「X+1」；只标开头/结尾节点本来就会多解）：
+      // 以前要求简单链型 pattern 全部被显式选中，只选起点+终点时永远不满足 → X链 与 摩天楼 并列、
+      // 极简标签成了「X链+1」。现在只要「显式选区（格/候选）能被简单链型完整解释」——选中的格都在
+      // 它的 pattern（或待删格）里、选中的候选都是它的数字/待删候选——就当简单链型命中，只用简单链型
+      // 作为结果（不再并列 X链/AIC/异环）；用户选整条更长的 X链（多出链格）时简单链解释不了 → 仍报 X链。
       for (const x of allInsts) {
         if (!SIMPLE_CHAIN_IDS.has(x.techId) || !x.active) continue
         const pat = Array.isArray(x.inst.patternCells) ? x.inst.patternCells : []
         const eCells = new Set((x.inst.eliminations || []).map((e) => String(e.cell)))
         const eKeys = new Set((x.inst.eliminations || []).map((e) => e.cell + ':' + e.digit))
-        if (!pat.length || !pat.every((c) => explicitCells.includes(c))) continue
-        if (!explicitCells.every((c) => pat.includes(c) || eCells.has(c))) continue
-        if (selectedCandidates.length && !selectedCandidates.every((k) => pat.includes(String(k).split(':')[0]) || eKeys.has(String(k)))) continue
+        if (!pat.length) continue
+        // 至少 2 个显式所选格/待删格落在该简单链上（只选 1 格 + 双色网注释时不算简单链解释——仍按注释走强链环等）。
+        if (explicitCells.filter((c) => pat.includes(c) || eCells.has(c)).length < 2) continue
+        // 其它链候选实例的格/候选：用来区分「简单链解释不了的链格」和「顺手多选的无关格/候选」。
+        // 例如只选起点+终点 + 一个无关候选 r1c1:4 → 无关候选忽略，简单链仍解释选区；
+        // 选了整条更长 X链（多出的链格属于 X链实例）→ 简单链解释不了 → 仍报 X链。
+        const otherCells = new Set()
+        const otherKeys = new Set()
+        for (const o of allInsts) {
+          if (o === x) continue
+          for (const c of (o.inst.patternCells || [])) otherCells.add(String(c))
+          for (const e of (o.inst.eliminations || [])) { otherCells.add(String(e.cell)); otherKeys.add(e.cell + ':' + e.digit) }
+        }
+        if (explicitCells.some((c) => !pat.includes(c) && !eCells.has(c) && otherCells.has(c))) continue
+        const simpleDigit = x.inst.digit !== undefined && x.inst.digit !== null ? Number(x.inst.digit) : null
+        // 先找出「属于这条简单链」的所选候选：同格/待删且数字对得上。
+        const correctCells = new Set()
+        for (const k of selectedCandidates) {
+          if (eKeys.has(k)) { correctCells.add(String(k).split(':')[0]); continue }
+          const [cell, d] = String(k).split(':')
+          if (pat.includes(cell) && (simpleDigit === null || Number(d) === simpleDigit)) correctCells.add(cell)
+        }
+        let bad = false
+        for (const k of selectedCandidates) {
+          if (eKeys.has(k)) continue
+          const [cell, d] = String(k).split(':')
+          if (pat.includes(cell) && (simpleDigit === null || Number(d) === simpleDigit)) continue
+          // 续三十三：以选格/节点为主时，顺手点到同一格里的错候选（格内正确节点已选）只当无关多选。
+          if (correctCells.has(cell) && pat.includes(cell)) continue
+          if (otherKeys.has(k) || otherCells.has(cell)) { bad = true; break }
+          // 完全无关的候选（不在任何链实例上）忽略
+        }
+        if (bad) continue
         simpleExplains.add(x.techId)
       }
     }
     let pool = allInsts
-    if (simpleExplains.size && !simpleExplains.has('x-chain')) pool = pool.filter((x) => x.techId !== 'x-chain')
+    if (simpleExplains.size) {
+      const simpleActive = allInsts.filter((x) => simpleExplains.has(x.techId) && x.active)
+      if (simpleActive.length) pool = simpleActive
+    }
     const activePool = pool.filter((x) => x.active)
     if (activePool.length) pool = activePool
     // Scoring: explicit selection first; if the explicit selection touches none of the active
@@ -1071,6 +1299,19 @@ export function runLogicTool(state, toolId, options = {}) {
       // 显式有效命中时，不带入完全不沾显式选区的同技巧实例（避免注释-only 实例的额外删数）。
       const isExplicitScored = explicitActive.length > 0
       kept = scored.filter((y) => keptTechs.has(y.x.techId) && (!isExplicitScored || y.x.covExp > 0 || y.x.selElim > 0)).map((y) => y.x)
+      // 续三十七：简单链型已能解释选区时，不再并列其它简单链型：按相关性/覆盖排名（同分按
+      // 摩天楼→双线风筝→起重机）只保留最优的一个简单链型，避免极简标签出现第二个名字。
+      if (simpleExplains.size && kept.length) {
+        const simpleKept = kept.filter((x) => simpleExplains.has(x.techId))
+        if (simpleKept.length) {
+          const bestRank = Math.max(...simpleKept.map((x) => x.rank))
+          const bestTechs = simpleKept.filter((x) => x.rank === bestRank)
+          const prio = (x) => { const i = SIMPLE_CHAIN_PRIORITY.indexOf(x.techId); return i < 0 ? 99 : i }
+          bestTechs.sort((a, b) => prio(a) - prio(b))
+          const winTech = bestTechs[0].techId
+          kept = kept.filter((x) => x.techId === winTech)
+        }
+      }
     }
     if (!kept.length) {
       // strict selection mode: no whole-board "elsewhere" hints (R20 contract) — nothing fits → miss.
@@ -1138,6 +1379,10 @@ export function runLogicTool(state, toolId, options = {}) {
     annotationUsed: annotationCandidates.length > 0 || annotationCells.length > 0,
     strictSelection,
     wholeBoard: selection.length === 0,
+    // 续三十七：数链预览（盘面画链 + 标删数 + 执行按钮都用这一份；链类才有 links）。
+    chainPreview: tool.id === 'chains' || tool.group === 'chains' || tool.id === 'single-chain' || String(tool.id).indexOf('chain') >= 0
+      ? buildChainPreview(techniqueMatches)
+      : null,
     eliminations,
     placements,
     patternCells,
