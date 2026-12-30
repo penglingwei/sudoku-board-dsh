@@ -2050,13 +2050,13 @@
         const text = '已执行（' + (pv.headline || pv.label || '') + '）：' + (parts.length ? parts.join('、') : '无删/填')
           + (ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记（已计入删数清单）' : '')
           + (changed ? '；已记入时间轴，可撤销（标注已清除）' : '（盘面未变）')
-        setToolResult({ status: allE.length || appliedP.length ? 'hit' : 'inert', toolId: pv.toolId, label: pv.label, matchedNames: pv.matchedNames || [], headline: pv.headline || '', text, eliminations: allE, placements: appliedP, patternCells: pv.patternCells || [], whys: Array.isArray(pv.whys) ? pv.whys : [], ghostE, executed: true })
+        setToolResult({ status: allE.length || appliedP.length ? 'hit' : 'inert', toolId: pv.toolId, label: pv.label, matchedNames: pv.matchedNames || [], headline: pv.headline || '', text, eliminations: allE, placements: appliedP, patternCells: pv.patternCells || [], whys: Array.isArray(pv.whys) ? pv.whys : [], ghostE, executed: true, fromPreview: true })
         showFeedback('命中：' + (pv.headline || pv.label || '') + (parts.length ? '，' + parts.join('、') : '') + '；已执行' + (changed ? '，已记入时间轴，可撤销；工具标注已清除' : '（盘面未变）'), true, Boolean(pin))
       }
       const handleLogicCancel = () => {
         clearLogicPreview()
-        setToolResult({ status: 'miss', toolId: '', label: '', matchedNames: [], headline: '', text: '已取消数链预览（盘面未改）', eliminations: [], placements: [], patternCells: [], whys: [] })
-        showFeedback('已取消数链预览（盘面未改）', true, Boolean(pin))
+        setToolResult({ status: 'miss', toolId: '', label: '', matchedNames: [], headline: '', text: '已取消预览（盘面未改）', eliminations: [], placements: [], patternCells: [], whys: [] })
+        showFeedback('已取消预览（盘面未改）', true, Boolean(pin))
       }
       const handleToolClear = () => {
         clearLogicPreview()
@@ -2154,17 +2154,25 @@
         if (status === 'hit') {
           // 续三十七（用户 11:57）：数链（chains 家族）命中后不自动应用——先把链画在盘面上、
           // 标出待删候选（红框/红线），结果卡出现「执行 / 取消」；点「执行」才真正删数并记入时间轴。
-          const isChainTool = toolId === 'chains' || toolId === 'single-chain' || (tool && (tool.id === 'chains' || tool.id === 'single-chain' || tool.group === 'chains'))
-          if (isChainTool && res.chainPreview) {
+          // 续四十五（15:37 用户「『数环』和『翼』也实现成类似『数链』和『ALS』一样的模式，先显示笔记和执行按钮」）：
+          // 数环（环/链 + 删数）与翼（模式格 + 删数）同样走预览 → 执行/取消，不再命中即删。
+          const isPreviewTool = toolId === 'chains' || toolId === 'rings' || toolId === 'wings' || toolId === 'single-chain'
+            || (tool && (tool.id === 'chains' || tool.id === 'rings' || tool.id === 'wings' || tool.id === 'single-chain' || tool.group === 'chains' || tool.group === 'rings' || tool.group === 'wings'))
+          if (isPreviewTool && res.chainPreview) {
+            const pvKind = toolId === 'wings' ? '翼的模式格' : toolId === 'rings' ? '环/链' : '链'
+            const pvVerb = toolId === 'wings' ? '框出' : '画出'
+            const pvShort = logicShort(matchedNames) || headline
             const elimKeys = (res.eliminations || []).map((e) => e.cell + ':' + String(e.digit))
             const placeKeys = (res.placements || []).map((pl) => pl.cell + '=' + String(pl.digit))
             const parts = []
             if (elimKeys.length) parts.push('删 ' + elimKeys.join('、'))
             if (placeKeys.length) parts.push('填 ' + placeKeys.join('、'))
             const pvLinks = previewLinksOf(res)
+            // 续四十五（15:49）：预览笔记只画与当前删数相关的实例模式格（chainPreview.patternCells），不再用 res.patternCells 的全并集。
+            const pvPattern = res.chainPreview && Array.isArray(res.chainPreview.patternCells) ? res.chainPreview.patternCells.slice() : (Array.isArray(res.patternCells) ? res.patternCells.slice() : [])
             const pv = {
               toolId, label, matchedNames: matchedNames.slice(), headline,
-              patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [],
+              patternCells: pvPattern,
               eliminations: (res.eliminations || []).slice(), placements: (res.placements || []).slice(),
               links: pvLinks, stateId: displayModel.state.stateId, executed: false,
               // 执行后仍保留技巧说明（结果卡 whys）；预览阶段也拿来渲染详细卡。
@@ -2178,11 +2186,11 @@
             setToolResult({
               status: 'preview', toolId, label, matchedNames, headline,
               text: '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')
-                + '；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：' + (logicShort(matchedNames) || headline) + '」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃',
+                + '；已在盘面' + pvVerb + pvKind + '并标出删数（红框/红线）——请检查：点上方「命中：' + pvShort + ' 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃',
               eliminations: (res.eliminations || []).slice(), placements: (res.placements || []).slice(),
-              patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys,
+              patternCells: pvPattern.slice(), whys,
             })
-            showFeedback('命中：' + headline + (parts.length ? '，' + parts.join('，') : '') + '；预览已画出链与删数——点上方「命中：' + (logicShort(matchedNames) || headline) + '」直接执行（或下方「执行」）', true, Boolean(pin))
+            showFeedback('命中：' + headline + (parts.length ? '，' + parts.join('，') : '') + '；预览已' + (toolId === 'wings' ? '框出模式格与删数' : '画出' + pvKind + '与删数') + '——点上方「命中：' + pvShort + ' 执行 ▶」直接执行（或下方「执行」）', true, Boolean(pin))
             return
           }
           let next = cur
@@ -2359,7 +2367,7 @@
           clearLogicPreview()
           setToolResult(null)
           setHistoryVersion((v) => v + 1)
-          showFeedback('已撤销识别：取消当前数链预览（盘面未改；未记入时间轴）', true, Boolean(pin))
+          showFeedback('已撤销识别：取消当前预览（盘面未改；未记入时间轴）', true, Boolean(pin))
           return
         }
         const h = historyRef.current
@@ -2860,7 +2868,9 @@
       // 续三十七：预览链（数链画出的强/弱链）临时并入 links 层（不写入 editor.links / 快照）；
       // logicPreview 层画模式格框、待删候选红框/红线/幽灵与待填格。
       const previewLinksSvg = React.useMemo(() => (chainPreview && Array.isArray(chainPreview.links) ? chainPreview.links.map((lk) => ({ kind: lk.kind === 'strong' ? 'strong' : 'weak', from: lk.from, to: lk.to })) : []), [chainPreview])
-      const boardLinksSvg = React.useMemo(() => (previewLinksSvg.length ? previewLinksSvg.concat(visibleLinks) : visibleLinks), [previewLinksSvg, visibleLinks])
+      // 续四十五（15:49 用户「『数链』会画出和当前删数无关的链」）：预览有匹配链时只画匹配链（临时不叠用户自己画的链备注，
+      // 避免把无关链画进来）；取消/执行后自动恢复用户链（执行时按标注清理规则剪掉失效端点）。无匹配链的预览（如翼）照旧显示用户链。
+      const boardLinksSvg = React.useMemo(() => (previewLinksSvg.length ? previewLinksSvg : visibleLinks), [previewLinksSvg, visibleLinks])
       const boardLogicPreview = React.useMemo(() => (chainPreview ? {
         patternCells: chainPreview.patternCells || [],
         eliminations: chainPreview.eliminations || [],

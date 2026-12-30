@@ -470,10 +470,58 @@ function instanceAnnotationScore(inst, annCands, annLinkMap) {
   }
 }
 /** Union of preview links/patterns/elims for the matched chain techniques (for BoardCard preview overlay). */
-function buildChainPreview(techniqueMatches) {
+function buildChainPreview(techniqueMatches, keptInstances) {
   const links = []
   const seen = new Set()
   const seenLink = new Set()
+  const eliminations = dedupeElims((techniqueMatches || []).flatMap((m) => m.eliminations || []))
+  const placements = dedupePlacements((techniqueMatches || []).flatMap((m) => m.placements || []))
+  let patternCells = uniq((techniqueMatches || []).flatMap((m) => m.patternCells || []))
+  // 续四十五（15:49 用户「『数链』会画出和当前删数无关的链…比如『起重机』只需要三条链，但是现在的代码会把其他链画进来」）：
+  // 预览只画「与当前删数/填数相关」的链：从 kept 实例里按「非分组优先 → 链更短优先 → 原顺序」贪心挑，
+  // 只保留能覆盖至少一个尚未覆盖删数/填数的实例（同一组删数的其它等价/更复杂路线不再并入）；
+  // 预览模式格也只取这些实例的并集（不再把其它实例的模式格框进来）。无 kept 信息时退回旧并集（兼容非 strict 调用）。
+  const candidates = []
+  if (Array.isArray(keptInstances) && keptInstances.length) {
+    keptInstances.forEach((x, i) => {
+      const inst = x && x.inst ? x.inst : x
+      if (!inst) return
+      const raw = rawInstanceLinks(inst)
+      const lks = raw.length ? raw : instanceChainLinks(inst)
+      const elims = (inst.eliminations || []).map((e) => e.cell + ':' + e.digit)
+      const places = (inst.placements || []).map((e) => e.cell + '=' + e.digit)
+      const grouped = lks.some((lk) => (lk.from && Array.isArray(lk.from.cells)) || (lk.to && Array.isArray(lk.to.cells)))
+      candidates.push({ inst, lks, elims, places, grouped, order: i })
+    })
+  }
+  const contributing = candidates.filter((c) => c.elims.length || c.places.length)
+  if (contributing.length) {
+    contributing.sort((a, b) => (Number(a.grouped) - Number(b.grouped)) || (a.lks.length - b.lks.length) || (a.order - b.order))
+    const coveredE = new Set()
+    const coveredP = new Set()
+    const picked = []
+    for (const c of contributing) {
+      const addsE = c.elims.some((k) => !coveredE.has(k))
+      const addsP = c.places.some((k) => !coveredP.has(k))
+      if (!addsE && !addsP) continue
+      picked.push(c)
+      c.elims.forEach((k) => coveredE.add(k))
+      c.places.forEach((k) => coveredP.add(k))
+    }
+    if (picked.length) {
+      patternCells = uniq(picked.flatMap((c) => c.inst.patternCells || []))
+      for (const c of picked) {
+        for (const lk of c.lks) {
+          const key = lk.kind + '|' + linkPairKey(lk.from, lk.to)
+          if (seenLink.has(key)) continue
+          seenLink.add(key)
+          links.push(lk)
+        }
+      }
+      for (const e of eliminations) seen.add(e.cell + ':' + e.digit)
+      return { links, eliminations, placements, patternCells }
+    }
+  }
   for (const m of (techniqueMatches || [])) {
     for (const inst of (m.matches || [])) {
       const raw = rawInstanceLinks(inst)
@@ -486,9 +534,6 @@ function buildChainPreview(techniqueMatches) {
       }
     }
   }
-  const eliminations = dedupeElims((techniqueMatches || []).flatMap((m) => m.eliminations || []))
-  const placements = dedupePlacements((techniqueMatches || []).flatMap((m) => m.placements || []))
-  const patternCells = uniq((techniqueMatches || []).flatMap((m) => m.patternCells || []))
   for (const e of eliminations) seen.add(e.cell + ':' + e.digit)
   return { links, eliminations, placements, patternCells }
 }
@@ -1030,6 +1075,7 @@ export function runLogicTool(state, toolId, options = {}) {
   const annotationCandidates = Array.isArray(options.annotationCandidates) ? options.annotationCandidates.filter((k) => /^r[1-9]c[1-9]:[1-9]$/.test(String(k))) : []
   const annotationCells = Array.isArray(options.annotationCells) ? options.annotationCells.filter((c) => /^r[1-9]c[1-9]$/.test(String(c))) : annotationCandidates.map((k) => String(k).split(':')[0])
   const strictSelection = options.strictSelection === true
+  let previewKept = null
   // 续二十 strict tool mode: NO selection → do nothing (no whole-board detection at all).
   // 续二十二: 选区 = 点选的格（多选格）∪ 所选候选所在的格（candidate multi-select 也保留）。
   if (strictSelection && !selectedCandidates.length && !selection.length && !annotationCandidates.length && !annotationCells.length) {
@@ -1388,6 +1434,7 @@ export function runLogicTool(state, toolId, options = {}) {
       })
       // 过滤后若全部实例都没有删数/填数，但原实例是成立（inert）：保留 inert 识别（例如两端成立但无可删）。
     }
+    previewKept = kept.slice()
     if (!kept.length) {
       // strict selection mode: no whole-board "elsewhere" hints (R20 contract) — nothing fits → miss.
       techniqueMatches.length = 0
@@ -1455,8 +1502,12 @@ export function runLogicTool(state, toolId, options = {}) {
     strictSelection,
     wholeBoard: selection.length === 0,
     // 续三十七：数链预览（盘面画链 + 标删数 + 执行按钮都用这一份；链类才有 links）。
-    chainPreview: tool.id === 'chains' || tool.group === 'chains' || tool.id === 'single-chain' || String(tool.id).indexOf('chain') >= 0
-      ? buildChainPreview(techniqueMatches)
+    // 续四十五（15:37 用户「『数环』和『翼』也实现成类似『数链』和『ALS』一样的模式，先显示笔记和执行按钮」）：
+    // 数环（X环/强链环/异数环：有环 links）与翼（Y翼/XYZ翼/W翼/WXYZ翼：模式格 + 待删候选；无 links）同样先出预览，
+    // 点「执行/命中：X 执行 ▶」才真正删数；预览覆盖层复用同一份 { links, patternCells, eliminations, placements }。
+    chainPreview: (tool.id === 'chains' || tool.group === 'chains' || tool.id === 'single-chain' || String(tool.id).indexOf('chain') >= 0
+      || tool.id === 'rings' || tool.group === 'rings' || tool.id === 'wings' || tool.group === 'wings')
+      ? buildChainPreview(techniqueMatches, previewKept)
       : null,
     eliminations,
     placements,

@@ -359,7 +359,14 @@
           h('span', { className: 'sb-tool-opt' }, toolIcon(kind), h('span', { key: 'l' }, label)),
           key, false, false, onClick, title, family ? { 'data-sb-logic-family': family } : undefined
         )
-        options = toolFamilies.map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
+        // 续四十五（12-30 15:39 用户「『逻辑』按钮也根据难度排序，现在的顺序是开发顺序」）：
+        // 逻辑家族键按难度由易到难排（依据 web/src/se-rating.js 的 SE 技巧共识权重均值/区间，开发顺序见 LOGIC_FAMILY_TOOLS）：
+        // 剩余（宫/行列/group剩余 ≈ 锁定候选 2.0）→ 数对（3.0–4.2，均 3.5）→ 鱼（4.0–5.6，均 4.8）→
+        // 翼（4.2–6.4，均 4.9）→ 唯一解（4.6–5.6，均 5.0）→ 数链（4.4–7.0，均 5.5）→ 数环（6.5–7.0，均 6.8）→ ALS（>7.0，最难）。
+        // ALS 键与「清空所选」仍固定排在最后；不传 family id 的旧调用保持原顺序。
+        const TOOL_FAMILY_RANK = ['remainders', 'subsets', 'fish', 'wings', 'unique', 'chains', 'rings']
+        const familyRank = (id) => { const i = TOOL_FAMILY_RANK.indexOf(String(id || '')); return i < 0 ? 99 : i }
+        options = toolFamilies.slice().sort((a, b) => familyRank(a && a.id) - familyRank(b && b.id)).map((f) => toolOpt(f.label, f.id, 'family:' + f.id, () => onToolRun(f.id), f.hint || f.label, f.id))
         options.push(toolOpt('ALS', 'als', 'family:als', onToolAls, 'ALS（Almost Locked Set）XY-Wing：点它进入 ALS 构建（指定 A/B/C 三组即可自动补全 X/Y/Z/目标）；已有 ALS 标注时在此查看/显隐/清除；再点「逻辑」页签（F）回家族键', 'als'))
         options.push(option(h('span', { className: 'sb-tool-opt' }, toolIcon('clear'), h('span', { key: 'l' }, '清空所选')), 'tool:clear', undefined, toolSelCount === 0 && toolCellCount === 0, onToolClear, '清空已选格/候选（先选候选数或格，再点工具；数字键 0 / 退格、Escape 也可清空）'))
         // 续二十四 (2026-12-29 09:36 user): 手机端「清空所选」收窄到 1/3 行，右侧同一行显示极简命中策略
@@ -371,50 +378,57 @@
           '唯一矩形 1': 'UR1', '唯一矩形 2': 'UR2', '简单着色': '染色',
         }
         const trStatus = toolResult ? String(toolResult.status || '') : ''
+        const trFromPreview = Boolean(toolResult && toolResult.fromPreview)
         const trRaw = toolResult && Array.isArray(toolResult.matchedNames) ? toolResult.matchedNames : []
         const trNames = trRaw.map((n) => COMPACT_TECH[n] || n)
-        // 续二十五：3×3 网格里策略标签只占 1/3 行 → 极简只显示第一个策略名，多个时「X链+1」（完整名单在 title 与详细卡）。
+        // 续二十五：极简只显示第一个策略名，多个时「X链+1」（完整名单在 title 与详细卡）。
         const trMore = trNames.length - Math.min(1, trNames.length)
         const trShort = trNames.slice(0, 1).join('') + (trMore > 0 ? '+' + trMore : '')
+        const detailHint = '（详情可下滑查看结果卡，不会自动跳转）'
         const hitMini = (() => {
-          if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中策略：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
+          // 续四十五（12-30 15:24 用户「UI 样式重新设计一下，让人知道『可以点击』以及『点过』了；取消跳转到下面的完整版介绍卡片，手机不需要跳转」）：
+          // 预览 = 琥珀底「命中：X 执行 ▶」按钮；点过 = 绿色「已执行：X ✓」状态；其余状态均为纯状态标签，全部不再点击跳转/滚动。
           if (trStatus === 'preview') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'preview', title: '点一下直接执行删数（' + (trRaw.join('、') || '—') + '）；取消/详情见下方结果卡' }
-          if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；点这里滚到下方详细命中卡' }
-          if (trStatus === 'miss') return { text: '未命中' + (trShort ? '：' + trShort : ''), kind: 'miss', title: '所选组合未命中；点这里滚到下方详细命中卡' }
-          if (trStatus === 'elsewhere') return { text: '不在所选' + (trShort ? '：' + trShort : ''), kind: 'elsewhere', title: '技巧在盘面别处成立（不在所选）；点这里滚到下方详细命中卡' }
-          if (trStatus === 'need-selection') return { text: '先选候选/格', kind: 'need', title: '先点盘面候选数字或格子，再点逻辑键；点这里滚到下方详细卡' }
-          if (trStatus === 'error') return { text: '出错', kind: 'error', title: '运行出错；点这里滚到下方详细卡' }
-          return { text: '命中：—', kind: 'idle', title: '点「数对/数链/翼/鱼/剩余」后这里显示极简命中策略；点它可滚到下方详细命中卡' }
+          if (trStatus === 'hit' && trFromPreview) return { text: '已执行：' + (trShort || String(toolResult && toolResult.headline || '')) + ' ✓', kind: 'executed', title: '已执行并记入时间轴（' + (trRaw.join('、') || '—') + '）；可继续做题' + detailHint }
+          if (trStatus === 'hit') return { text: '命中：' + (trShort || String(toolResult && toolResult.headline || '')), kind: 'hit', title: '命中已应用（' + (trRaw.join('、') || '—') + '）；可继续做题' + detailHint }
+          if (trStatus === 'inert') return { text: '成立：' + (trShort || '无可排除'), kind: 'inert', title: '成立但无可排除：' + (trRaw.join('、') || '—') + '；可继续做题' + detailHint }
+          if (trStatus === 'miss') return { text: '未命中' + (trShort ? '：' + trShort : ''), kind: 'miss', title: '所选组合未命中；可继续做题' + detailHint }
+          if (trStatus === 'elsewhere') return { text: '不在所选' + (trShort ? '：' + trShort : ''), kind: 'elsewhere', title: '技巧在盘面别处成立（不在所选）；可继续做题' + detailHint }
+          if (trStatus === 'need-selection') return { text: '先选候选/格', kind: 'need', title: '先点盘面候选数字或格子，再点逻辑键；可继续做题' + detailHint }
+          if (trStatus === 'error') return { text: '出错', kind: 'error', title: '运行出错；可继续做题' + detailHint }
+          return { text: '命中：—', kind: 'idle', title: '点「数对/数链/翼/鱼/剩余」后这里显示极简命中策略；数链预览时这里会变成「命中：X 执行 ▶」按钮，点一下直接删数；执行后显示「已执行：X ✓」' }
         })()
-        const showMiniResult = (ev) => {
-          try {
-            const btn = ev && ev.currentTarget ? ev.currentTarget : null
-            const card = btn && btn.closest ? btn.closest('[data-sb-card]') : null
-            const el = (card || document).querySelector('[data-sb-logic-result]')
-            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          } catch (e) { /* scroll is a convenience; never break the toolbar */ }
-        }
-        // 续四十一（12-30 13:34 用户「『执行』按钮做到『命中：起重机』这里，直接把『命中：起重机』给做成按钮」）：
-        // 预览中的极简命中标签本身就是「执行」按钮——点一下直接删数（不是滚到结果卡）；非预览命中仍滚到结果卡。
+        // 续四十一（12-30 13:34）+ 续四十五（15:07/15:24）：
+        // 预览中的「命中：X」= 真正的 <button> 执行按钮（琥珀底 + 独立「执行 ▶」徽标，点一下直接删数）；
+        // 执行后变成「已执行：X ✓」绿色状态（非按钮、不跳转）；其它状态只是状态标签，点击/Enter 都不再滚动到下方详情卡——手机留在盘面继续做题。
         const miniIsExecute = hitMini.kind === 'preview'
         const runMini = (ev) => {
-          if (miniIsExecute) {
-            ev && ev.preventDefault && ev.preventDefault()
-            if (onToolExecute) { onToolExecute(); return }
-          }
-          showMiniResult(ev)
+          ev && ev.preventDefault && ev.preventDefault()
+          if (onToolExecute) onToolExecute()
         }
         const miniProps = {
           key: 'logic-hit-mini', 'data-sb-logic-hit-mini': '', 'data-sb-logic-hit-status': hitMini.kind, 'data-sb-logic-hit-names': trRaw.join(' '),
           title: hitMini.title, 'aria-label': hitMini.title,
           'data-sb-tool-execute': miniIsExecute ? 'mini' : undefined,
         }
-        if (hitMini.kind !== 'idle') {
-          miniProps.role = 'button'; miniProps.tabIndex = 0; miniProps.onClick = runMini
-          miniProps.onKeyDown = (ev) => { if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); runMini(ev) } }
+        if (miniIsExecute) {
+          options.push(h('button', Object.assign({}, miniProps, {
+            type: 'button', className: 'logic-hit-mini logic-hit-exec', role: 'button',
+            'aria-label': '执行：' + (trRaw.join('、') || hitMini.text.replace(/^命中：/, '')) + '（点一下直接执行删数）',
+            onClick: runMini,
+          }),
+            h('span', { key: 'label', className: 'logic-hit-exec-label' }, hitMini.text),
+            ' ',
+            h('span', { key: 'go', className: 'logic-hit-exec-go', 'aria-hidden': 'true' }, '执行 ▶'),
+          ))
+        } else if (hitMini.kind === 'executed') {
+          options.push(h('span', Object.assign({}, miniProps, {
+            className: 'logic-hit-mini logic-hit-done', role: 'status', 'aria-live': 'polite', 'data-sb-logic-hit-executed': 'true',
+          }), hitMini.text))
+        } else {
+          options.push(h('span', Object.assign({}, miniProps, { className: 'logic-hit-mini' }), hitMini.text))
         }
-        options.push(h('span', miniProps, hitMini.text))
-        note = '先点盘面候选数字或格子多选（默认都开多选，选多了也认），再点上面逻辑判断所选组合；只识别选区里成立的技巧，没识别到就报未命中（可手动删候选）；逻辑工具不是数独求解器、不替你解题/找下一步（求解器在「说明」/手机「更多」里单独入口）；数链=开口链（只删首尾两端都冲突的候选）；数环=X环/强链环/异数环；剩余=宫/行列/group 剩余；ALS 点「ALS」按选区自动推断，命中：ALS-XY-Wing 本身是执行按钮；Escape 清空所选'
+        note = '先点盘面候选数字或格子多选（默认都开多选，选多了也认），再点上面逻辑判断所选组合；只识别选区里成立的技巧，没识别到就报未命中（可手动删候选）；逻辑工具不是数独求解器、不替你解题/找下一步（求解器在「说明」/手机「更多」里单独入口）；数链=开口链（只删首尾两端都冲突的候选）；数环=X环/强链环/异数环；剩余=宫/行列/group 剩余；ALS 点「ALS」按选区自动推断，命中：ALS-XY-Wing 本身是执行按钮；数链预览时「命中：X 执行 ▶」是执行按钮，点它直接删数，执行后显示「已执行：X ✓」，不自动跳转下方详情卡（可自行下滑）；Escape 清空所选'
       } else if (mode === 'digit') {
         // 填数 = 假设 by default: every fill/clear is one unified-history node; the shared
         // 撤销 button (info row) / timeline nodes roll back; contradictions are flagged
