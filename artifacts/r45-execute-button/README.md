@@ -83,7 +83,7 @@
 - **逻辑键顺序**：`剩余/数对/鱼 | 翼/唯一解/数链 | 数环/ALS/清空所选`（`[remainders, subsets, fish, wings, unique, chains, rings, als, clear]`）。
 - **起重机链（15:49）**：Nx34 全选候选 → `命中：X链+1 执行 ▶`，`links:3`、`pat:4`、删 r4c6:4/r5c6:4/r6c6:4（Before 线上 6 链/9 模式格）。
 
-live-after 文件：`live-after/live-after-aic-*.png`、`live-after-mobile-*.png`、`live-after-facts.json`+`live-after-aic-facts.json`（异数链）、`live-after-rings-*.png`/`live-after-wings-*.png`/`live-after-tools-order.png`/`live-after-rings-wings-facts.json`、`live-after-crane-*.png`/`live-after-crane-facts.json`。
+live-after 文件（均在 `live-after/`）：`live-after-aic-*.png`、`live-after-mobile-*.png`、`live-after-tools-order.png`、`live-after-rings-*.png`、`live-after-wings-*.png`、`live-after-crane-preview.png`、`live-after-aic-facts.json`（异数链）、`live-after-rings-wings-facts.json`（数环/翼/顺序）、`live-after-crane-facts.json`。
 
 ## 6. 边界 / 已知
 
