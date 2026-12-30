@@ -748,6 +748,28 @@ kbd {
 }
 .modal-help { max-width: 600px; }
 .help-modal-body { border-top: none; padding: 4px 0 0; font-size: 12.5px; line-height: 1.68; }
+
+/* 续四十四（12-30 14:05 用户）：顶栏一级「数独求解器」+「说明」分章节（可折叠 details + 顶部章节导航）。 */
+.solver-top { display: none !important; }
+@media (min-width: 1040px) and (min-height: 560px) { .solver-top { display: inline-flex !important; } }
+.help-toc { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 9px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft, rgba(0, 0, 0, .02)); position: sticky; top: 0; z-index: 2; }
+.help-toc-label { font-size: 11px; font-weight: 800; color: var(--muted); margin-right: 2px; }
+.help-toc-btn { font-family: inherit; font-size: 11.5px; font-weight: 700; line-height: 1; padding: 6px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.help-toc-btn:hover { border-color: var(--accent); color: var(--accent); }
+.help-toc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.help-chapter { margin: 7px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.help-chapter > summary.help-chapter-title { cursor: pointer; list-style: none; padding: 8px 11px; font-size: 12.5px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 6px; user-select: none; }
+.help-chapter > summary.help-chapter-title::-webkit-details-marker { display: none; }
+.help-chapter > summary.help-chapter-title::before { content: '▸'; font-size: 10px; color: var(--muted); transition: transform .15s; }
+.help-chapter[open] > summary.help-chapter-title::before { transform: rotate(90deg); }
+.help-chapter > summary.help-chapter-title:hover { color: var(--accent); }
+.help-chapter-body { padding: 2px 12px 8px; border-top: 1px dashed var(--border); }
+.help-chapter-body p:first-child { margin-top: 7px; }
+@media (max-width: 599px) {
+  .help-toc { gap: 4px; padding: 6px 6px; }
+  .help-toc-btn { padding: 5px 8px; font-size: 11px; }
+  .help-chapter > summary.help-chapter-title { padding: 8px 9px; font-size: 12px; }
+}
 .help-modal-body p { margin: 9px 0; }
 
 /* export modal (self-contained snapshot + timeline for the assistant) */
@@ -936,6 +958,14 @@ body[data-ds-dark-theme] .level-card.is-selected {
   white-space: nowrap; flex: 0 0 auto;
 }
 :root[data-theme="dark"] .level-card-se, .dark .level-card-se { background: #312e81; color: #e0e7ff; border-color: #4338ca; }
+
+/* 续四十三：体验参考分（UX）徽标 + 完成卡体验行（与 SE 技巧共识分并列）。 */
+.level-card-se.level-card-ux { background: #e7f6ee; color: #166534; border-color: #b7e4c7; font-size: 9.5px; padding: 1px 4px; }
+:root[data-theme="dark"] .level-card-se.level-card-ux, .dark .level-card-se.level-card-ux { background: #0f3b2a; color: #b7f0d0; border-color: #1f6f4c; }
+.finish-ux { margin: 7px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--ink); background: rgba(23, 122, 76, .07); border: 1px solid rgba(23, 122, 76, .22); border-radius: 10px; padding: 6px 9px; }
+.finish-ux b { font-weight: 800; color: #0f5d38; }
+body[data-ds-dark-theme] .finish-ux { background: rgba(31, 157, 99, .12); border-color: rgba(31, 157, 99, .35); }
+body[data-ds-dark-theme] .finish-ux b { color: #7ee2b0; }
 .level-card-flag {
   display: inline-flex; align-items: center; gap: 4px;
   height: 18px; padding: 0 6px;

@@ -31,13 +31,13 @@ for (const id of ids) {
   const rate = seRate({ values: givens })
   catalog.push({
     id, n: Number(id.slice(2)), title, subtitle: String(ref.subtitle || ''), level, givensCount,
-    se: { score: rate.score, maxTechnique: rate.maxTechnique || '', steps: rate.steps || 0, forced: Boolean(rate.forced) },
-    seScore: rate.score, seLevel: seLevel(rate.score), givens,
+    se: { score: rate.score, uxScore: rate.uxScore, uxAdd: rate.uxAdd, maxTechnique: rate.maxTechnique || '', steps: rate.steps || 0, forced: Boolean(rate.forced) },
+    seScore: rate.score, seLevel: seLevel(rate.score), uxScore: rate.uxScore, uxAdd: rate.uxAdd, uxLevel: seLevel(rate.uxScore), givens,
   })
 }
 const levels = LEVEL_ORDER.filter((l) => catalog.some((p) => p.level === l))
 const out = `// 自动生成：node dsh/plugins/sudoku-board/scripts/gen-puzzle-catalog.mjs（续三十六 右边栏选题目录；勿手改）。
-// 目录 = 内置 Nx01–Nx65（reference/Nx*.json 的题面 + 标题/等级 + SE 参考分（seRate 现场算一次固化））。
+// 目录 = 内置 Nx01–Nx65（reference/Nx*.json 的题面 + 标题/等级 + SE 参考分 + 体验参考分（seRate 现场算一次固化））。
 // 只含题面/元信息/SE 参考分；不含答案/求解路径。等级顺序 = 选关 chips 顺序（硬核→奇趣→…→中等）。
 export const PUZZLE_LEVEL_ORDER = ${JSON.stringify(LEVEL_ORDER)}
 export const PUZZLE_CATALOG = ${JSON.stringify(catalog, null, 2)}

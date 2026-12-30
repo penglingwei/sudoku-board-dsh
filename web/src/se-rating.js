@@ -84,6 +84,45 @@ export const SE_LADDER = [
   'x-chain', 'wxyz-wing', 'x-cycle', 'xy-chain', 'strong-ring',
 ]
 
+/**
+ * 续四十三（12-30 14:02 用户「多找点共识…现有的评分系统也完全不考虑用户体验」）：
+ * 体验参考分（UX）——在 SE 技巧共识分（baseScore）之上，按「人做起来累不累」加体验负担：
+ *  - 参考 arXiv:1403.7373（1700+ 题/数百人实测：预测人类用时最好的是「人解模型」——单步逻辑复杂度 + 步骤间依赖结构，
+ *    「还能往哪走/是否被迫顺序推进」；现有按最难技巧打分的指标只是其中一部分）；
+ *  - arXiv:2507.21137（5 个网站难度标签对比：4/5 与「人解 Nishio 步数」和 SAT 子句分布对齐，Exreme Sudoku 异常；
+ *    社区没有统一评分，网站等级更多是各自口径）；
+ *  - 本页把可解释的体验负担拆成：连招步数（work）+ 硬技巧卡点次数（gates）+ 深链/环/AIC 步（deep）+
+ *    开局扫描负担（scan：空格越多扫描越大）+ 找牌成本（spot：多格翼/链网/长链更难一眼看到，WXYZ 最明显）。
+ *    体验分 = 技巧共识分 + uxAdd，夹在 1.0–11.9，保留 1 位小数；baseScore < 4.0 的简单题不做体验加成（保持 1.0–3.x 口径）。
+ * 体验参考分是本站自算的 UX 向参考分（非官方、非统一标准），用于和 SE 技巧共识分并列展示。
+ */
+export const SE_UX = {
+  spot: { 'wxyz-wing': 0.5, 'aic': 0.3, 'aic-ring': 0.3, 'xy-chain': 0.25, 'strong-ring': 0.25, 'x-cycle': 0.15, 'simple-coloring': 0.15, 'forcing': 0.3, 'guess': 0.3 },
+  workPerStep: 0.04, workCap: 15,
+  gateExtra: 0.20, gateCap: 4,
+  deepExtra: 0.10, deepCap: 3,
+  scanBase: 24, scanSpan: 24, scanExtra: 0.30,
+  minBase: 4.0,
+}
+function uxLoadOf(seq, emptyStart, baseScore) {
+  const U = SE_UX
+  const zero = { steps: seq.length, hardSteps: 0, deepSteps: 0, emptyStart, work: 0, gates: 0, deep: 0, scan: 0, spot: 0 }
+  if (!(baseScore >= U.minBase)) return { uxAdd: 0, ux: zero }
+  const hardSteps = seq.filter((s) => s.weight >= 5.0).length
+  const deepSteps = seq.filter((s) => s.weight >= 6.5).length
+  const work = U.workPerStep * Math.min(Math.max(0, seq.length - 1), U.workCap)
+  const gates = U.gateExtra * Math.min(Math.max(0, hardSteps - 1), U.gateCap)
+  const deep = U.deepExtra * Math.min(Math.max(0, deepSteps - 1), U.deepCap)
+  const scan = U.scanExtra * Math.min(1, Math.max(0, (emptyStart - U.scanBase) / U.scanSpan))
+  let spot = 0
+  for (const s of seq) spot = Math.max(spot, Number(U.spot[s.id] || 0))
+  const uxAdd = Math.max(0, Math.round((work + gates + deep + scan + spot) * 10) / 10)
+  return {
+    uxAdd,
+    ux: { steps: seq.length, hardSteps, deepSteps, emptyStart, work: +work.toFixed(2), gates: +gates.toFixed(2), deep: +deep.toFixed(2), scan: +scan.toFixed(2), spot: +spot.toFixed(2) },
+  }
+}
+
 const cloneCands = (c) => { const out = {}; for (const k of Object.keys(c)) out[k] = c[k].slice(); return out }
 const cloneVals = (v) => Object.assign({}, v)
 
@@ -269,8 +308,16 @@ export function seRate(input) {
   if (maxWeight > 0) score = maxWeight + 0.1 * Math.max(0, maxCount - 1)
   score = Math.max(1.0, Math.min(11.9, Math.round(score * 10) / 10))
   if (!solved) { score = 11.9; maxTechnique = 'unsolved' }
+  // 续四十三：体验参考分（技巧共识 baseScore + 体验负担 uxAdd）；简单题（base<4.0）不加成。
+  const emptyStart = 81 - Object.keys(givenVals).length
+  const uxLoad = uxLoadOf(seq, emptyStart, score)
+  const uxScore = Math.max(1.0, Math.min(11.9, Math.round((score + uxLoad.uxAdd) * 10) / 10))
   return {
     score,
+    baseScore: score,
+    uxScore,
+    uxAdd: uxLoad.uxAdd,
+    ux: uxLoad.ux,
     maxTechnique,
     maxWeight,
     maxCount,
@@ -300,4 +347,8 @@ export function seLabel(score) {
   return 'SE 参考 ' + Number(score).toFixed(1)
 }
 
-export default { seRate, seLevel, seLabel, SE_WEIGHTS, SE_LADDER }
+export function seUxLabel(score) {
+  return '体验参考 ' + Number(score).toFixed(1)
+}
+
+export default { seRate, seLevel, seLabel, seUxLabel, SE_WEIGHTS, SE_LADDER, SE_UX }

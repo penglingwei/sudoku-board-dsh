@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-30 下午（续四十–续四十二）</span>
-      <span class="chip g">41 条工具闭环 · 745 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-30 下午（续四十–续四十四）</span>
+      <span class="chip g">41 条工具闭环 · 746 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r43">续四十三–续四十四（14:02/14:05）· 体验参考分（多找共识 + 用户体验）· 顶栏「数独求解器」一级入口 · 说明分章节</a>
       <a href="#r40">续四十–续四十二 · 数链/数环拆开 + 「命中：X」即执行（含 ALS 命中按钮）+ 执行/撤销清工具标注</a>
       <a href="#r39">续三十九 · WXYZ-Wing 难度调研（SudokuWiki/数道场/HoDoKu）+ SE 权重 4.6→6.4 + 18 题重算</a>
       <a href="#r37">续三十七 / 续三十八 · ALS「执行」+ 数链先画链/标删数/执行·取消 + 标注相关性 + 幽灵删数 + 求解器九宫格提示图</a>
@@ -124,11 +125,30 @@
     </nav>
   </section>
 
+  <h2 id="r43"><span class="bar"></span>2026-12-30 下午 · 续四十三–续四十四</h2>
+  <p class="note">这一批回答 14:02「多找点共识…数独圈太老气了，统一的评分系统也没有，现有的评分系统也完全不考虑用户体验」与 14:05「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里。『说明』太冗长了，结构化一点，分章节」：新增<b>体验参考分</b>（技巧共识 + 体验负担，调研 arXiv 两篇 + 技巧分级共识），顶栏加一级<b>「数独求解器」</b>，说明重排 7 章 + 目录。Before 为线上续三十九（<code>ecc41249f4b0</code>），After 为本批；对照见 <code>artifacts/r43-ux-rating/</code>、<code>artifacts/r44-solver-help/</code>。同批还含续四十–续四十二（R40 首次部署因旧 ALS 用例失败，修正用例后随本批一起上线）。</p>
+
+  <article class="item latest" id="c43">
+    <div class="head"><span class="tag cur">本次更新</span><h3>体验参考分（技巧共识 + 卡点/工作量/扫描/找牌成本）· 顶栏一级「数独求解器」· 说明分 7 章 + 目录</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「你改一下，多找点共识，我感觉数独圈太老气了，统一的评分系统也没有，现有的评分系统也完全不考虑用户体验。」（14:02）<br>「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里。『说明』太冗长了，结构化一点，分章节。」（14:05）</span></div>
+    <ul class="did">
+      <li><b>调研共识（不是只调一个权重）</b>：<a href="https://arxiv.org/abs/1403.7373">arXiv:1403.7373</a>（Pelánek 2014；1700+ 题、数百真人）：现有难度指标多是经验口径，预测人类用时最好的是「人解模型」——难度 = <b>单步逻辑复杂度</b> + <b>步骤间依赖结构</b>（是否被迫顺序推进），只取最难技巧只解释一部分。<a href="https://arxiv.org/abs/2507.21137">arXiv:2507.21137</a>（2025）：对比 5 个网站——<b>没有统一评分</b>，4/5 站与「人解 Nishio 步数」「SAT 子句长度分布」对齐，Extreme Sudoku 甚至同构造题标不同级；论文自己也只能给 3 档启发分箱。再结合 SudokuWiki / 数道场 / HoDoKu 技巧分级：技巧顺序有共识（WXYZ &lt; AIC），但 WXYZ 是 4 格多格翼、找牌成本高。另引 arXiv:1208.0370 / 1810.03742（算法难度≠人类体感、相变峰值）。</li>
+      <li><b>体验参考分（UX）= 技巧共识分 + 体验负担</b>：<code>work 0.04×min(步数−1,15) + gates 0.20×min(硬技巧次数−1,4) + deep 0.10×min(深链/环/AIC 步−1,3) + scan 0.30×clamp((空格−24)/24) + spot 找牌成本（WXYZ 0.50 / AIC·强制·回溯 0.30 / XY链·强链环 0.25 / X环·着色 0.15）</code>，夹 1.0–11.9、1 位小数；技巧共识 &lt;4.0 的简单题不加成；与既有 SE 共识分并列（<b>SE 权重不变</b>：WXYZ 6.4 / AIC 7.0 / 强制 8.5 / 回溯 9.6）。</li>
+      <li><b>结果</b>：Nx57（WXYZ）6.4→<b>8.2</b>、Nx66 6.5→<b>8.7</b>、Nx69 6.4→8.2；Nx25（XY链）6.5→7.7；Nx36 5.4→6.3；Nx41 4.8→5.7；Nx72 6.8→9.2；强制链 Nx73/74 8.5→10.7/10.6；回溯 Nx75 9.9→11.9；全程 5.4–11.9。WXYZ 题体验分现在高于纯 XY链/部分 AIC 题——把「难找 + 卡点多」算进去，而不是把 WXYZ 技巧权重硬抬过 AIC。</li>
+      <li><b>展示</b>：选关卡片右上绿色「体验 x.x」+ 蓝色「SE x.x」并排（title 写明「技巧共识 6.4 + 体验负担 1.8」；aria 带两个参考值；底部说明两分来源/自算非官方）；完成卡新增绿色「体验参考 x.x · 等级 · 技巧共识… 体验负担…」行；<b>完成卡判定口径不变</b>——「更高阶/更简洁/相当」仍按 SE 技巧共识 ↔ 你的技巧难度同口径对比；说明新增「评分」段（含两篇 arXiv 来源）。</li>
+      <li><b>顶栏一级「数独求解器」</b>：桌面顶栏「说明」右侧新增按钮，点一下直接打开求解器（不经过说明里的二级按钮；≥1040px 显示，手机仍在「更多 → 数独求解器」；说明内按钮保留）。</li>
+      <li><b>「说明」分章节</b>：17 段平铺 → 7 个可折叠章节 + 顶部 7 项目录（快速上手 / 求解器 / 逻辑与评分 / 快捷键 / 计时 / 导入导出 / 部署）——点目录自动展开并滚动；快速上手、求解器、逻辑与评分、部署默认展开，快捷键/计时/导入导出默认折叠；原有内容、部署复制按钮、求解器按钮与所有 data 锚点保留；正文滚动高 2195→1833px。</li>
+      <li><b>同批修复</b>：R40 首次部署 40/41 loops 因旧 ALS 用例仍点已删除的「清除」子菜单失败（产品行为已按 13:34 改为单按钮「命中：ALS-XY-Wing」）；更新 <code>als</code> loop 为 8 checks（自动推断→只剩命中按钮→点它执行→候选删/notation 0→撤销恢复候选且标注仍清→再推断刷新持久）；本地 8/8 通过。</li>
+      <li><b>测试 / 证据</b>：<code>web npm test</code> EXIT 0（<code>se-rating</code> 新增体验分/范围/live 一致/spot 断言；<code>finish-card</code> 新增 Nx57 ux 8.2 断言）；<code>plugin npm test</code> EXIT 0；E2E 局部 <code>picker</code> 18/18（新增体验徽标/值/aria/title/说明）、<code>finishcard</code> 11/11（新增体验行 1.0/1.3）、<code>solver</code> 17/17（新增顶栏求解器直达 + 说明 7 章/TOC/评分段）、<code>deployprompt</code> 17/17、<code>als</code> 8/8、<code>r37</code> 14/14、<code>alswxyz</code> 14/14、<code>logicsel</code> 36/36、<code>recordimport</code> 14/14、<code>v1tools</code> 32/32、<code>testdev</code> 37/37、<code>update</code> 21/21；全量 41 loops / 746 checks 由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E picker 18 / finishcard 11 / solver 17 / deployprompt 17 / als 8 / 全量 41 loops · 746 checks（deploy）</b></span><span>Proof：<code>artifacts/r43-ux-rating/</code>（调研+Before/After 选关卡/完成卡）· <code>artifacts/r44-solver-help/</code>（Before/After 顶栏/说明/求解器）</span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#70</span></div>
+  </article>
+
   <h2 id="r40"><span class="bar"></span>2026-12-30 下午 · 续四十–续四十二</h2>
   <p class="note">这一批兑现 13:30 / 13:34 / 13:36 三条：<b>数链/数环拆开</b>、<b>「命中：X」即执行（含 ALS 无子菜单）</b>、<b>执行/撤销都清掉工具标注</b>。Before 为线上续三十九（<code>ecc41249f4b0</code>），After 为本批；对照见 <code>artifacts/r40-ring-execute/</code>。</p>
 
-  <article class="item latest" id="c40">
-    <div class="head"><span class="tag cur">本次更新</span><h3>数链/数环拆开（数环单独一键）·「命中：摩天楼」与「命中：ALS-XY-Wing」本身就是执行按钮 · 执行/撤销清掉工具 notation</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+  <article class="item" id="c40">
+    <div class="head"><span class="tag">上次更新</span><h3>数链/数环拆开（数环单独一键）·「命中：摩天楼」与「命中：ALS-XY-Wing」本身就是执行按钮 · 执行/撤销清掉工具 notation</h3><span class="when">2026-12-30 下午 · 已上线 __LIVE_SHA__</span></div>
     <div class="say"><b>你说：</b><span class="q">「我想到数链跟数环能不能分开，这样的话数链我标注了开头跟结尾，如果它确实是一个数链，那你就把数链开头结尾相关的冲突候选数给删掉。我想到的就是超出我预期的删除可能是因为组成了数环」（13:30）<br>「『执行』按钮做到『命中：起重机』这里，直接把『命中：起重机』给做成按钮。『ALS』也不需要子菜单了，也就是『命中：ALSxxx』然后本身就是按钮，按一下就执行」（13:34）<br>「点『撤销』应该是撤销这个识别出来的策略。无论是执行完还是撤销，工具产生的 notation 都清掉。」（13:36）</span></div>
     <ul class="did">
       <li><b>数链 / 数环拆开（新增「数环」键）</b>：逻辑键 7→<b>8</b>：数对 / 数链 / <b>数环</b> / 翼 / 鱼 / 剩余 / 唯一解 / ALS + 清空所选 = 3×3；极简命中标签独占<b>第 4 行整行</b>（桌面与手机 390 同款）。<b>数链=开口链</b>（X链/摩天楼/双线风筝/起重机/XY链/异数链 open）：只认你选的开口链，选环格/填格+双色网点「数链」→ <b>miss</b>（不写时间轴）；<b>数环</b>单独一键跑 X环/强链环/异数环（双色网、8 格强链环、环盘 inert 都走数环，时间轴记「逻辑工具：数环（强链环） → 删 …」）。环盘 r4c4:3+r4c4:9：点「数链」→ miss；点「数环」→ inert「X环、强链环」。</li>
@@ -139,7 +159,7 @@
       <li><b>撤销优先撤「这次识别 / 执行」并清标注</b>：数链预览还没执行时按 Z（或链工具撤销）→ <b>取消本次识别</b>（盘面不变、不写时间轴、不往回撤盘面）；执行/ALS 推断后按 Z → 撤销该节点并清掉工具标注（ALS 清空、预览/幽灵/模式框全清；时间轴仍记 <code>撤销：…</code>）；ALS 执行后撤销不回到识别态标注。</li>
       <li><b>测试 / 证据</b>：<code>logic-tools</code>（7 families；chains 不含环、rings 含；R22/R24/R33 环全走 rings；链/环分离；XY链/分组链/AIC 仍过）、<code>logic-selection-matrix</code> 79/79、<code>classic</code>（ALS 单按钮）<code>web npm test</code>/<code>plugin npm test</code> EXIT 0；E2E 局部 <code>r37</code> 14/14（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 命中按钮/执行清标注/撤销清标注、部分候选盘）、<code>alswxyz</code> 14/14、<code>logicsel</code> 36/36、<code>v1tools</code> 32/32；全量 41 loops / 745 checks 由 deploy 验证。Before/After 真实页面截图见 <code>artifacts/r40-ring-execute/</code>：<code>r40-before-after-keys.png</code>（7 键→8 键 3×3+整行）、<code>r40-before-after-chain-preview.png</code>（待执行→命中即执行）、<code>r40-before-after-chain-executed.png</code>（ghost→清空）、<code>r40-before-after-ring.png</code>（环在数链→数链 miss/数环命中）、<code>r40-before-after-als.png</code>（10 项子菜单→命中按钮→执行清标注）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E r37 14 / alswxyz 14 / logicsel 36 / v1tools 32 / 全量 41 loops · 745 checks（deploy）</b></span><span>Proof：<code>artifacts/r40-ring-execute/</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#69</span></div>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E r37 14 / alswxyz 14 / logicsel 36 / v1tools 32 / 全量 41 loops · 745 checks（deploy）</b></span><span>Proof：<code>artifacts/r40-ring-execute/</code></span><span>线上：__LIVE_SHA__（deploy __DEPLOY_ID__ success）</span><span>PR：#69（首次部署因旧 ALS 用例失败，随续四十三–四十四 PR 修正后上线）</span></div>
   </article>
 
   <h2 id="r39"><span class="bar"></span>2026-12-30 下午 · 续三十九</h2>

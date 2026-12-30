@@ -17,15 +17,16 @@ const ALL = [...BUILTIN_PUZZLES, ...EXTRA_PUZZLES]
 const ratings = {}
 for (const p of ALL) {
   const r = seRate({ givens: p.givens })
-  ratings[p.id] = { score: r.score, maxTechnique: r.maxTechnique, steps: r.steps, forced: r.forcingUsed > 0 || r.guesses > 0 }
+  ratings[p.id] = { score: r.score, uxScore: r.uxScore, uxAdd: r.uxAdd, maxTechnique: r.maxTechnique, steps: r.steps, forced: r.forcingUsed > 0 || r.guesses > 0 }
 }
-const body = `// 自动生成：node web/scripts/gen-se-ratings.mjs（续三十一 SE 风格参考分；勿手改）。
-// SE 风格参考分 = 由简到难逻辑求解中「最难技巧权重 + 0.1×(最难技巧多用次数−1)」，夹在 1.0–11.9，保留 1 位小数。
-// 权重表见 web/src/se-rating.js SE_WEIGHTS；这是自算的参考分（SE 风格），不是 Sudoku Explainer 官方逐字实现。
-// 只覆盖内置 50 题（Nx25–Nx75；Nx35 不在网页内置里）；自选题/导入题在界面上不显示 SE 参考分。
+const body = `// 自动生成：node web/scripts/gen-se-ratings.mjs（续三十一 SE 风格参考分 + 续四十三 体验参考分；勿手改）。
+// SE 风格参考分（score，技巧共识）= 由简到难逻辑求解中「最难技巧权重 + 0.1×(最难技巧多用次数−1)」，夹在 1.0–11.9，保留 1 位小数。
+// 体验参考分（uxScore）= 技巧共识 + 体验负担 uxAdd（连招步数/硬技巧卡点/深链/AIC/扫描/找牌成本；见 SE_UX）；简单题（base<4）不加成。
+// 权重表见 web/src/se-rating.js SE_WEIGHTS / SE_UX；自算参考分（非官方），不是 Sudoku Explainer 官方逐字实现。
+// 只覆盖内置 50 题（Nx25–Nx75；Nx35 不在网页内置里）；自选题/导入题在界面上现场估算。
 export const SE_RATINGS = ${JSON.stringify(ratings, null, 2)}
 
-export const SE_RATINGS_NOTE = 'SE 参考分（自算，非官方 Sudoku Explainer）：按最难技巧权重 + 0.1×(多用次数−1)，1.0–11.9；与关卡标签不一一对应'
+export const SE_RATINGS_NOTE = 'SE 参考分（自算，非官方 Sudoku Explainer）= 最难技巧权重 + 0.1×(多用次数−1)；体验参考分 = 技巧共识分 + 体验负担（卡点/工作量/扫描/找牌成本）；均 1.0–11.9，与关卡标签不一一对应'
 
 export function seRatingFor(id) {
   return SE_RATINGS[String(id || '')] || null

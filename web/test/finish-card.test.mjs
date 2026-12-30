@@ -105,6 +105,8 @@ const mk = (label, state, kind = 'edit') => ({ label, state: stateOf(state), kin
   const base = mk('开始', givens80, 'start')
   const harder = buildFinishCard({ entries: [base, mk('逻辑工具：数链（强链环） → 删 r1c3:5、r8c1:5', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx57', puzzleLabel: 'Nx57', puzzleLevel: '硬核', timeMs: 60000 })
   assert.equal(harder.puzzleScore, 6.4); assert.equal(harder.userScore, 6.8); assert.equal(harder.verdict.kind, 'harder'); assert.ok(harder.used.some((t) => t.name === '强链环' && t.weight === 6.8))
+  // 续四十三：完成卡另给体验参考分（技巧共识 + 体验负担）；对比仍按技巧共识口径（puzzleScore=base）
+  assert.equal(harder.puzzleUxScore, 8.2); assert.equal(harder.puzzleUxText, '体验参考 8.2 · 大师'); assert.match(harder.puzzleUxNote, /体验参考 8\.2.*技巧共识 6\.4.*体验负担 1\.8/); assert.match(harder.explain.puzzle, /体验参考分/)
   const simpler = buildFinishCard({ entries: [base, mk('逻辑工具：数链（X链） → 删 r1c3:9', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx25', puzzleLabel: 'Nx25', puzzleLevel: '宗师', timeMs: 90000 })
   assert.equal(simpler.puzzleScore, 6.5); assert.equal(simpler.userScore, 6.0); assert.equal(simpler.verdict.kind, 'simpler'); assert.ok(/更简洁/.test(simpler.verdict.title))
   const same = buildFinishCard({ entries: [base, mk('逻辑工具：数链（XY链） → 删 r3c1:7', afterState(givens80, {})), mk('填 r1c1=5', full)], current: 2, puzzleId: 'Nx21', puzzleLabel: 'Nx21', puzzleLevel: '硬核', timeMs: 1000 })

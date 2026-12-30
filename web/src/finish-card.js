@@ -252,14 +252,20 @@ export function buildFinishCard(input = {}) {
 
   // 题目 SE 参考分：内置题用离线预算；自定义/导入题用同一 seRate 现场估算（givens ≥17）
   let puzzleScore = null
+  let puzzleUxScore = null
   let puzzleMax = null
   let puzzleScoreSource = ''
   const stored = input.puzzleId ? seRatingFor(input.puzzleId) : null
-  if (stored && Number.isFinite(Number(stored.score))) { puzzleScore = Number(stored.score); puzzleMax = stored.maxTechnique || null; puzzleScoreSource = 'stored' }
-  else if (input.givens && Object.keys(input.givens).length >= 17) {
+  if (stored && Number.isFinite(Number(stored.score))) {
+    puzzleScore = Number(stored.score); puzzleMax = stored.maxTechnique || null; puzzleScoreSource = 'stored'
+    puzzleUxScore = Number.isFinite(Number(stored.uxScore)) ? Number(stored.uxScore) : puzzleScore
+  } else if (input.givens && Object.keys(input.givens).length >= 17) {
     try {
       const r = seRate({ values: input.givens })
-      if (r && Number.isFinite(Number(r.score))) { puzzleScore = Number(r.score); puzzleMax = r.maxTechnique || null; puzzleScoreSource = 'computed' }
+      if (r && Number.isFinite(Number(r.score))) {
+        puzzleScore = Number(r.score); puzzleMax = r.maxTechnique || null; puzzleScoreSource = 'computed'
+        puzzleUxScore = Number.isFinite(Number(r.uxScore)) ? Number(r.uxScore) : puzzleScore
+      }
     } catch { /* ignore */ }
   }
 
@@ -272,6 +278,11 @@ export function buildFinishCard(input = {}) {
   const puzzleLabel = String(input.puzzleLabel || input.puzzleId || '数独')
   const puzzleLevel = String(input.puzzleLevel || '')
   const puzzleScoreText = puzzleScore !== null ? 'SE ' + puzzleScore.toFixed(1) + ' · ' + seLevel(puzzleScore) : '未评分'
+  // 续四十三：体验参考分（技巧共识 + 体验负担；与 SE 并列展示，不改变对比口径——对比仍按技巧共识既有口径）。
+  const puzzleUxText = puzzleUxScore !== null ? '体验参考 ' + puzzleUxScore.toFixed(1) + ' · ' + seLevel(puzzleUxScore) : ''
+  const puzzleUxNote = puzzleUxScore !== null && puzzleScore !== null
+    ? '体验参考 ' + puzzleUxScore.toFixed(1) + '（技巧共识 ' + puzzleScore.toFixed(1) + (puzzleUxScore - puzzleScore > 0.05 ? ' + 体验负担 ' + (puzzleUxScore - puzzleScore).toFixed(1) : '') + '；卡点/工作量/扫描/找牌成本，自算非官方）'
+    : ''
   const puzzleDiffText = puzzleScore !== null
     ? puzzleScoreText + (puzzleLevel ? ' · ' + puzzleLevel : '')
     : (puzzleLevel || '未评分')
@@ -334,13 +345,13 @@ export function buildFinishCard(input = {}) {
 
   return {
     timeText, timeMs,
-    puzzleLabel, puzzleLevel, puzzleScore, puzzleMax, puzzleScoreSource, puzzleDiffText, puzzleScoreText,
+    puzzleLabel, puzzleLevel, puzzleScore, puzzleUxScore, puzzleMax, puzzleScoreSource, puzzleDiffText, puzzleScoreText, puzzleUxText, puzzleUxNote,
     userScore, userDiffText, used, top, manualCount, guessCount, auto1Count, otherOpsCount: otherOps.length,
     verdict,
     shareText: shareLines.join('\n'),
     siteUrl,
     explain: {
-      puzzle: '题目难度 = SE 参考分（自算，非官方）：标准逻辑路径的最难技巧权重（内置题离线预算，自定义题现场估算）。',
+      puzzle: '题目难度 = SE 参考分（技巧共识，自算非官方：标准逻辑路径最难技巧权重 + 0.1×(多用次数−1)）+ 体验参考分（再叠加卡点/工作量/扫描/找牌成本，自算 UX 向参考）；完成卡对比仍按技巧共识口径。',
       user: '我的技巧难度 = 本局时间轴实际用到的技巧最大权重：逻辑工具命中技巧、自动1、手动单数填数（唯一余数 1.0 / 排除法 1.2–1.4）；手动非单数填数按「假设 / 试填」8.5；纯手填不编造。',
       weights: '权重沿用 SE 参考权重；异数环（AIC）7.0、ALS 6.5、剩余类 2.2–2.6 为扩展近似；同技巧多次只计最大权重、列表显示次数。',
     },

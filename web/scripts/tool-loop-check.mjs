@@ -1343,7 +1343,7 @@ loop('two 双色：4 对预设/起点/网络/隐藏/显示/取消/K 清除保留
   check('refresh: twoNets start & paint persist', (reloadEx.twoNets || {})['pine-pink'] === otherCell + ':' + otherDigit && reloadDom.twoNets.length > 0, JSON.stringify({ nets: reloadEx.twoNets, paint: reloadDom.twoNets.length }))
 })
 
-loop('als ALS：按选区自动推断（不再手动分组）/notation+legend+export/清除/撤销/刷新', async (p, { check }) => {
+loop('als ALS：按选区自动推断（不再手动分组）/命中：ALS-XY-Wing 即执行按钮/执行清标注/撤销清标注/刷新', async (p, { check }) => {
   await p.fresh()
   await p.choosePuzzle('Nx34') // 地狱练习 ⑤ — full candidates contain an ALS XY-Wing
   await p.tab('candidate'); await p.opt('candidate:fillAll'); await sleep(220)
@@ -1361,21 +1361,36 @@ loop('als ALS：按选区自动推断（不再手动分组）/notation+legend+ex
   const als0 = Array.isArray(ex.als) && ex.als.length === 1 ? ex.als[0] : null
   const exTargets = als0 ? (als0.targets || []).map((t) => t.cell).sort() : []
   const optsA = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
-  check('ALS 自动推断：选 A/B/C 全部格 → 点 ALS 直接落标注（不跳 A/B/C 构建页：无 als:group 选项；选项是 ALS 图层 隐藏/A/B/C/X/Y/Z/目标/清除）；notation+legend+target 渲染', st.als.notation > 0 && st.als.legendRows > 0 && st.als.targets.length === exTargets.length && JSON.stringify(st.als.targets.slice().sort()) === JSON.stringify(exTargets) && !optsA.some((o) => String(o).startsWith('als:group')) && optsA.includes('als:hide') && optsA.includes('als:clear'), JSON.stringify({ notation: st.als.notation, legend: st.als.legendRows, targets: st.als.targets, opts: optsA.slice(0, 4) }))
+  // 续四十–续四十二（13:30/13:34/13:36）：ALS 查看态不再有 隐藏/A/B/C/X/Y/Z/目标/清除 子菜单，只剩一个「命中：ALS-XY-Wing」按钮（als:execute）
+  check('ALS 自动推断：选 A/B/C 全部格 → 点 ALS 直接落标注（不跳 A/B/C 构建页：无 als:group 选项；子菜单只剩「命中：ALS-XY-Wing」= als:execute）；notation+legend+target 渲染', st.als.notation > 0 && st.als.legendRows > 0 && st.als.targets.length === exTargets.length && JSON.stringify(st.als.targets.slice().sort()) === JSON.stringify(exTargets) && JSON.stringify(optsA) === JSON.stringify(['als:execute']) && !(await noGroupOpt()), JSON.stringify({ opts: optsA, notation: st.als.notation, targets: st.als.targets }))
   const gA = als0 ? als0.groups.A.cells : []; const gB = als0 ? als0.groups.B.cells : []; const gC = als0 ? als0.groups.C.cells : []
   const gUnion = [...new Set([...gA, ...gB, ...gC])].sort()
   const gDisjoint = !gA.some((c) => gB.includes(c) || gC.includes(c)) && !gB.some((c) => gC.includes(c))
-  check('ALS 自动推断：export als[0] 为 als-xy-wing；A/B/C 互不相交且合起来=所选的 16 格；时间轴记「ALS：按选区推断 ALS-XY-Wing：X=… Y=… Z=…」；stateId/候选不变（标注层）', !!als0 && als0.type === 'als-xy-wing' && gDisjoint && JSON.stringify(gUnion) === JSON.stringify(all) && ex.stateId === baseId && st.history.blocks.some((b) => /^ALS：按选区推断 ALS-XY-Wing：X=\d+ Y=\d+ Z=/.test(b.label)), JSON.stringify({ stateId: ex.stateId, baseId, union: gUnion.length, blocks: st.history.blocks.map((b) => b.label).slice(-2) }))
+  check('ALS 自动推断：export als[0] 为 als-xy-wing；A/B/C 互不相交且合起来=所选的 16 格；时间轴记「ALS：按选区推断 ALS-XY-Wing：X=… Y=… Z=…」；stateId/候选不变（标注层）', !!als0 && als0.type === 'als-xy-wing' && gDisjoint && JSON.stringify(gUnion) === JSON.stringify(all) && ex.stateId === baseId && st.history.blocks.some((b) => /^ALS：按选区推断 ALS-XY-Wing：X=\d+ Y=\d+ Z=/.test(b.label)), JSON.stringify({ disjoint: gDisjoint, union: gUnion.length, blocks: st.history.blocks.map((b) => b.label.slice(0, 30)) }))
   await p.quick('undo'); await sleep(380)
   const undoDom = await p.dom(); const undoEx = (await p.exportState()).state
-  check('ALS 撤销：notation 消失、export als 空；退回工具页（不变成 A/B/C 构建器：无 als:group 选项）', undoDom.als.notation === 0 && (undoEx.als || []).length === 0 && !(await noGroupOpt()), JSON.stringify({ notation: undoDom.als.notation, tab: undoDom.activeTab, als: (undoEx.als || []).length }))
+  check('ALS 撤销：notation 消失、export als 空；退回工具页（不变成 A/B/C 构建器：无 als:group 选项）；时间轴记「撤销：ALS：按选区推断…」', undoDom.als.notation === 0 && (undoEx.als || []).length === 0 && !(await noGroupOpt()), JSON.stringify({ notation: undoDom.als.notation, tab: undoDom.activeTab, als: (undoEx.als || []).length }))
+  // 撤销后重选全部 A/B/C 再点 ALS → 再次自动推断（命中按钮回来）；点「命中：ALS-XY-Wing」= 执行删数并清标注
   await selectAll()
   await p.click('figure [data-sb-option="family:als"]'); await sleep(720)
-  const reDom = await p.dom()
-  check('ALS 撤销后重选全部 A/B/C 再点 ALS → 再次自动推断成功（notation 回来）', reDom.als.notation > 0 && (await p.eval(`!!document.querySelector('figure [data-sb-option="als:clear"]')`)), JSON.stringify({ notation: reDom.als.notation }))
-  const clearClicked = await p.opt('als:clear'); await sleep(340)
-  const clearedDom = await p.dom(); const clearedEx = (await p.exportState()).state
-  check('ALS 清除：点清除 → notation 消失、export als 空、stateId 不变；退回工具页（不变成构建器：无 als:group 选项）', clearClicked === true && clearedDom.als.notation === 0 && (clearedEx.als || []).length === 0 && clearedEx.stateId === baseId && !(await noGroupOpt()), JSON.stringify({ clicked: clearClicked, notation: clearedDom.als.notation, tab: clearedDom.activeTab }))
+  const reDom = await p.dom(); const reEx = (await p.exportState()).state
+  const reOpts = await p.eval(`[...document.querySelectorAll('figure [data-sb-option]')].map((e) => e.getAttribute('data-sb-option'))`)
+  check('ALS 撤销后重选全部 A/B/C 再点 ALS → 再次自动推断成功（notation 回来；只剩「命中：ALS-XY-Wing」按钮）', reDom.als.notation > 0 && JSON.stringify(reOpts) === JSON.stringify(['als:execute']), JSON.stringify({ notation: reDom.als.notation, opts: reOpts }))
+  const targetPairs = (als0 && als0.targets || []).flatMap((t) => (t.digits || []).map((d) => [t.cell, String(d)]))
+  const reCand = reEx.candidates || {}
+  const markedTargets = targetPairs.filter(([c, d]) => Array.isArray(reCand[c]) && reCand[c].map(String).includes(d))
+  await p.click('figure [data-sb-option="als:execute"]'); await sleep(900)
+  const execDom = await p.dom(); const execEx = (await p.exportState()).state
+  const execCand = execEx.candidates || {}
+  const removed = markedTargets.filter(([c, d]) => !(Array.isArray(execCand[c]) && execCand[c].map(String).includes(d)))
+  check('点「命中：ALS-XY-Wing」直接执行：目标删数已删（候选移除）、notation 清 0、export als 空、工具标注清掉（无 ghost 层）、时间轴记「执行 ALS 删数：…」、反馈「ALS 标注已清除」；stateId 变化（候选已改）', markedTargets.length > 0 && removed.length === markedTargets.length && execDom.als.notation === 0 && (execEx.als || []).length === 0 && execEx.stateId !== reEx.stateId && execDom.history.blocks.some((b) => /^执行 ALS 删数：/.test(b.label)) && execDom.history.blocks.some((b) => /^执行 ALS 删数：/.test(b.label) && b.label.length > 8), JSON.stringify({ markedTargets, removed, notation: execDom.als.notation, als: (execEx.als || []).length, blocks: execDom.history.blocks.map((b) => b.label.slice(0, 36)) }))
+  // 撤销执行：候选恢复、时间轴记「撤销：执行 ALS 删数…」；工具标注仍为清空（不回到识别态标注）
+  await p.quick('undo'); await sleep(420)
+  const undoExecDom = await p.dom(); const undoExecEx = (await p.exportState()).state
+  const undoExecCand = undoExecEx.candidates || {}
+  const restored = markedTargets.filter(([c, d]) => Array.isArray(undoExecCand[c]) && undoExecCand[c].map(String).includes(d))
+  check('撤销执行 ALS：候选恢复（保留执行前的删数状态）、stateId 回到执行前、notation 仍 0/export als 空（撤销后工具标注也清掉，不回到 ALS 识别态）、时间轴记「撤销：执行 ALS 删数…」', restored.length === markedTargets.length && undoExecEx.stateId === reEx.stateId && undoExecDom.als.notation === 0 && (undoExecEx.als || []).length === 0 && undoExecDom.history.blocks.some((b) => /^撤销：执行 ALS 删数/.test(b.label)), JSON.stringify({ restored: restored.length, stateIdSame: undoExecEx.stateId === reEx.stateId, notation: undoExecDom.als.notation, blocks: undoExecDom.history.blocks.map((b) => b.label.slice(0, 36)) }))
+  // 再推断一次 → 刷新后 ALS notation + export als persist
   await selectAll()
   await p.click('figure [data-sb-option="family:als"]'); await sleep(720)
   const beforeReload = (await p.exportState()).state
@@ -2525,11 +2540,14 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const centered = (g) => !!g && g.scrollTop > 0 && Math.abs(g.centerDiff) <= 30 && g.selVisible === true && g.nextVisible === true
   // ---- 续三十一（2026-12-29 14:21 用户选 SE 评分）：选关卡片显示 SE 参考分（1.0–11.9，自算非官方） ----
   await p.click('[data-web-puzzle-picker]'); await sleep(420)
-  const seCards = await p.eval(`(() => { const cards = [...document.querySelectorAll('[data-web-picker-card]')].map((e) => ({ id: e.getAttribute('data-puzzle-id'), se: ((e.querySelector('[data-web-picker-rating]') || {}).textContent || '').trim(), aria: e.getAttribute('aria-label') || '', title: ((e.querySelector('[data-web-picker-rating]') || {}).title || '') })); const hint = (document.querySelector('.picker-foot-hint') || {}).textContent || ''; return { cards, hint }; })()`)
+  const seCards = await p.eval(`(() => { const cards = [...document.querySelectorAll('[data-web-picker-card]')].map((e) => ({ id: e.getAttribute('data-puzzle-id'), se: ((e.querySelector('[data-web-picker-rating]') || {}).textContent || '').trim(), ux: ((e.querySelector('[data-web-picker-rating-ux]') || {}).textContent || '').trim(), aria: e.getAttribute('aria-label') || '', title: ((e.querySelector('[data-web-picker-rating]') || {}).title || ''), uxTitle: ((e.querySelector('[data-web-picker-rating-ux]') || {}).title || '') })); const hint = (document.querySelector('.picker-foot-hint') || {}).textContent || ''; return { cards, hint }; })()`)
   const seMap = Object.fromEntries(seCards.cards.map((c) => [c.id, c.se]))
+  const uxMap = Object.fromEntries(seCards.cards.map((c) => [c.id, c.ux]))
   // 续三十九：WXYZ 权重 4.6→6.4（SudokuWiki Diabolical / 数道场 关卡9 紫带；高于简单着色 5.0、低于 AIC 7.0）后，
   // Nx57=6.4（用 WXYZ）、Nx36=5.4（改由带鳍三剑鱼解出）、Nx66=6.5（用 WXYZ）；Nx25/Nx72/Nx73–75 不变。
-  check('续三十一+三十三+三十九 选关卡片显示 SE 参考分：50 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && /SE 风格参考分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, hint: seCards.hint.slice(0, 60) }))
+  check('续三十一+三十三+三十九 选关卡片显示 SE 技巧共识分：50 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && /技巧共识分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, hint: seCards.hint.slice(0, 60) }))
+  // 续四十三（14:02 用户「多找点共识…现有评分完全不考虑用户体验」）：选关卡片同时显示「体验 x.x」= 技巧共识 + 体验负担（卡点/工作量/扫描/找牌成本）
+  check('续四十三 选关卡片同时显示「体验 x.x」体验参考分（50 张都有；Nx57=8.2、Nx66=8.7、Nx72=9.2、Nx25=7.7、Nx36=6.3、Nx73=10.7、Nx74=10.6、Nx75=11.9；WXYZ 题体验分高于其技巧共识分）；aria 带「体验参考 8.2」；标题写明技巧共识+体验负担；底部说明写明体验参考分/自算非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^体验 \d+\.\d$/.test(c.ux)) && uxMap.Nx57 === '体验 8.2' && uxMap.Nx66 === '体验 8.7' && uxMap.Nx72 === '体验 9.2' && uxMap.Nx25 === '体验 7.7' && uxMap.Nx36 === '体验 6.3' && uxMap.Nx73 === '体验 10.7' && uxMap.Nx74 === '体验 10.6' && uxMap.Nx75 === '体验 11.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('体验参考 8.2') && /技巧共识 6\.4 \+ 体验负担 1\.8/.test(seCards.cards.find((c) => c.id === 'Nx57').uxTitle) && /体验参考分/.test(seCards.hint) && /体验负担|卡点/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ nx57: uxMap.Nx57, nx66: uxMap.Nx66, nx72: uxMap.Nx72, nx25: uxMap.Nx25, nx36: uxMap.Nx36, nx73: uxMap.Nx73, nx75: uxMap.Nx75, title: seCards.cards.find((c) => c.id === 'Nx57').uxTitle }))
   const seTip = seCards.cards.find((c) => c.id === 'Nx36').title
   await p.escape(); await sleep(300)
   // choose a low-in-list puzzle (Nx57 硬核 ⑫) — picker starts at top, click scrolls into view
@@ -3675,9 +3693,19 @@ loop('solver 数独求解器 = 当前盘面下一步提示（续三十四，19:0
   await p.fresh(); await p.choosePuzzle('Nx25'); await sleep(260)
   await p.eval(`(() => { window.__copied = []; try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied.push(String(t)); return Promise.resolve() } } }) } catch (e) {} return true })()`)
 
+  // 续四十四（14:05 用户「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里」）：顶栏一级入口「数独求解器」直接打开
+  const topSolver = await p.eval(`(() => { const b = document.querySelector('[data-web-solver-top]'); if (!b) return null; const r = b.getBoundingClientRect(); const c = getComputedStyle(b); return { text: b.textContent.trim(), vis: r.width > 0 && r.height > 0 && c.display !== 'none', inControls: !!b.closest('.controls'), h: Math.round(r.height) } })()`)
+  check('续四十四：电脑端顶栏一级菜单有「数独求解器」按钮（在 .controls 一级栏、≥1040px 可见、非隐藏；不用进「说明」里找）', topSolver && topSolver.text === '数独求解器' && topSolver.vis === true && topSolver.inControls === true, JSON.stringify(topSolver))
+  await p.click('[data-web-solver-top]'); await sleep(600)
+  let dTop = await readSolver()
+  check('点顶栏「数独求解器」直接打开求解器弹层（不经过说明）：下一步提示正常（唯一余数 填 r3c4=6）、说明弹层未同时打开、header inert、只读', dTop.open === true && dTop.helpOpen === false && dTop.inert === true && dTop.result === 'hint' && dTop.places.includes('r3c4=6'), JSON.stringify({ open: dTop.open, helpOpen: dTop.helpOpen, result: dTop.result, places: dTop.places }))
+  await closeSolver()
+
   // 1) 说明弹层：求解器新语义（按当前盘面下一步提示，不是完整答案）+ 不是逻辑工具
   await p.click('[data-web-help-open]'); await sleep(480)
   const helpNotes = await p.eval(`(() => ({ logic: (document.querySelector('[data-web-help-logic-note]') || {}).textContent || '', solver: (document.querySelector('[data-web-help-solver-note]') || {}).textContent || '', btn: !!document.querySelector('[data-web-help-modal] [data-web-solver-open]'), btnText: (document.querySelector('[data-web-help-modal] [data-web-solver-open]') || {}).textContent || '' }))()`)
+  const helpStruct = await p.eval(`(() => { const m = document.querySelector('[data-web-help-modal]'); if (!m) return null; const toc = [...m.querySelectorAll('[data-web-help-toc-item]')].map((e) => ({ id: e.getAttribute('data-web-help-toc-item'), text: e.textContent.trim() })); const chapters = [...m.querySelectorAll('[data-web-help-chapter]')].map((e) => ({ id: e.getAttribute('data-web-help-chapter'), open: e.open, title: ((e.querySelector('summary') || {}).textContent || '').trim() })); return { toc, chapters, rating: (m.querySelector('[data-web-help-rating-note]') || {}).textContent || '', solverOpen: !!m.querySelector('[data-web-help-chapter="solver"][open]'), deployOpen: !!m.querySelector('[data-web-help-chapter="deploy"][open]') } })()`)
+  check('续四十四：「说明」重排成分章节——顶部章节目录 7 项（快速上手/求解器/逻辑与评分/快捷键与时间轴/计时与更新/导入导出/部署 Prompt）+ 7 个可折叠 details 章节；求解器/逻辑与评分/部署章节默认展开（可直接点按钮）；评分说明含「体验参考分」与 arXiv:1403.7373 / arXiv:2507.21137 来源', helpStruct && helpStruct.toc.length === 7 && helpStruct.chapters.length === 7 && helpStruct.chapters.every((c) => c.title.length > 0) && helpStruct.solverOpen === true && helpStruct.deployOpen === true && /体验参考分/.test(helpStruct.rating) && /1403\.7373/.test(helpStruct.rating) && /2507\.21137/.test(helpStruct.rating), JSON.stringify(helpStruct && { toc: helpStruct.toc.map((x) => x.id), chapters: helpStruct.chapters, solverOpen: helpStruct.solverOpen, deployOpen: helpStruct.deployOpen }))
   check('说明弹层：逻辑工具不是数独求解器 + 求解器改为「按当前盘面状态给下一步提示（技巧/理由/要填或要删；只读；不直接给完整答案；7+ 回退一格）」', helpNotes.btn === true && /不是数独求解器/.test(helpNotes.logic) && /没识别到/.test(helpNotes.logic) && /不是逻辑工具/.test(helpNotes.solver) && /按当前盘面状态/.test(helpNotes.solver) && /下一步提示/.test(helpNotes.solver) && /不直接给完整答案/.test(helpNotes.solver) && /只读/.test(helpNotes.solver) && /7\+/.test(helpNotes.solver) && /下一步提示/.test(helpNotes.btnText), JSON.stringify({ solver: helpNotes.solver.slice(0, 90), btn: helpNotes.btnText }))
 
   // 2) Nx25 初始盘：下一步 = 唯一余数 填 r3c4=6；无完整解网格、无 81 位答案；只读不改盘
@@ -3880,7 +3908,7 @@ loop('finishcard 完成卡（续三十五，19:56 用户「完成卡片，正向
     const v = q('[data-web-finish-verdict]')
     return {
       open: !!m, title: t('[data-web-finish-title]'), sub: t('[data-web-finish-puzzle]'), time: t('[data-web-finish-time]'),
-      puzzleDiff: t('[data-web-finish-puzzle-diff]'), userDiff: t('[data-web-finish-user-diff]'),
+      puzzleDiff: t('[data-web-finish-puzzle-diff]'), userDiff: t('[data-web-finish-user-diff]'), ux: t('[data-web-finish-puzzle-ux]'),
       verdict: v ? v.getAttribute('data-web-finish-verdict') : '', verdictTitle: t('[data-web-finish-verdict-title]'), verdictText: t('[data-web-finish-verdict-text]'),
       chips: [...document.querySelectorAll('[data-web-finish-technique]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()),
       compare: t('[data-web-finish-compare]'), explain: t('[data-web-finish-explain]'),
@@ -3903,7 +3931,7 @@ loop('finishcard 完成卡（续三十五，19:56 用户「完成卡片，正向
   await p.importPuzzle(rows.join('\n')); await sleep(700); await sleep(300)
   await p.tab('digit'); await sleep(240); await p.cell('r1c1'); await pressKey('5', 'Digit5', 53); await sleep(950)
   let c = await readCard()
-  check('填最后一格（81 格全对）→ 自动弹完成卡：标题「完成！」、用时=冻结用时 mm:ss、题目难度 SE 1.0 · 入门（自定义题现场估算）、我的技巧难度 1.0 · 入门、技巧 chip「唯一余数 1.0」、判定 same（相当）、对比行相当、分享战绩/关闭按钮；header inert；计时仍已完成/不灰盘/无继续覆盖层', c.open === true && /完成！/.test(c.title) && /^\d{2}:\d{2}$/.test(c.time) && c.puzzleDiff === 'SE 1.0 · 入门' && c.userDiff === '1.0 · 入门' && c.chips.includes('唯一余数 1.0') && c.verdict === 'same' && /与标准解难度相当/.test(c.verdictTitle) && /相当/.test(c.compare) && /SE 1\.0/.test(c.compare) && /标准逻辑路径/.test(c.explain) && /实际用到的技巧/.test(c.explain) && c.hasShare === true && c.hasClose === true && c.inert === true && c.finished === 'true' && c.timerPaused === 'false' && c.overlay === false && c.timerState === '已完成', JSON.stringify(c))
+  check('填最后一格（81 格全对）→ 自动弹完成卡：标题「完成！」、用时=冻结用时 mm:ss、题目难度 SE 1.0 · 入门（自定义题现场估算）、我的技巧难度 1.0 · 入门、技巧 chip「唯一余数 1.0」、判定 same（相当）、对比行相当、分享战绩/关闭按钮；header inert；计时仍已完成/不灰盘/无继续覆盖层', c.open === true && /完成！/.test(c.title) && /^\d{2}:\d{2}$/.test(c.time) && c.puzzleDiff === 'SE 1.0 · 入门' && c.userDiff === '1.0 · 入门' && c.chips.includes('唯一余数 1.0') && /体验参考 1\.0 · 入门/.test(c.ux) && /技巧共识 1\.0/.test(c.ux) && c.verdict === 'same' && /与标准解难度相当/.test(c.verdictTitle) && /相当/.test(c.compare) && /SE 1\.0/.test(c.compare) && /标准逻辑路径/.test(c.explain) && /实际用到的技巧/.test(c.explain) && c.hasShare === true && c.hasClose === true && c.inert === true && c.finished === 'true' && c.timerPaused === 'false' && c.overlay === false && c.timerState === '已完成', JSON.stringify(c))
   // 分享：复制分享文案
   await resetClip()
   await p.click('[data-web-finish-share]'); await sleep(480)
@@ -3943,7 +3971,7 @@ loop('finishcard 完成卡（续三十五，19:56 用户「完成卡片，正向
   await p.quick('auto1'); await sleep(1200)
   await p.waitFor(`!!document.querySelector('[data-web-finish-modal]')`, 8000, 'finish card after auto1 completes')
   const hard = await readCard()
-  check('71 给定题：先手动填 r5c7=7（候选 [1,7] 非单数 → 假设/试填 8.5）再自动1 填完 → 自动弹完成卡：标题含「硬核挑战成功」、题目难度 SE 1.3 · 入门、我的技巧难度 8.5 · 极限、技巧 chips「假设 / 试填 8.5」「自动1（唯一余数） 1.0」、判定 harder（你用了更高阶的技巧！/更简单的路）、对比「更高阶 +7.2」；用时 mm:ss；header inert；盘面 81', hard.open === true && /硬核挑战成功/.test(hard.title) && hard.puzzleDiff === 'SE 1.3 · 入门' && hard.userDiff === '8.5 · 极限' && hard.chips.some((x) => /假设 \/ 试填 8\.5/.test(x)) && hard.chips.some((x) => /自动1（唯一余数） 1\.0/.test(x)) && hard.verdict === 'harder' && /更高阶的技巧/.test(hard.verdictTitle) && /更简单的路/.test(hard.verdictText) && /假设 \/ 试填/.test(hard.verdictText) && /更高阶 \+7\.2/.test(hard.compare) && /^\d{2}:\d{2}$/.test(hard.time) && hard.inert === true, JSON.stringify(hard))
+  check('71 给定题：先手动填 r5c7=7（候选 [1,7] 非单数 → 假设/试填 8.5）再自动1 填完 → 自动弹完成卡：标题含「硬核挑战成功」、题目难度 SE 1.3 · 入门、我的技巧难度 8.5 · 极限、技巧 chips「假设 / 试填 8.5」「自动1（唯一余数） 1.0」、判定 harder（你用了更高阶的技巧！/更简单的路）、对比「更高阶 +7.2」；用时 mm:ss；header inert；盘面 81', hard.open === true && /硬核挑战成功/.test(hard.title) && hard.puzzleDiff === 'SE 1.3 · 入门' && hard.userDiff === '8.5 · 极限' && /体验参考 1\.3 · 入门/.test(hard.ux) && /技巧共识 1\.3/.test(hard.ux) && hard.chips.some((x) => /假设 \/ 试填 8\.5/.test(x)) && hard.chips.some((x) => /自动1（唯一余数） 1\.0/.test(x)) && hard.verdict === 'harder' && /更高阶的技巧/.test(hard.verdictTitle) && /更简单的路/.test(hard.verdictText) && /假设 \/ 试填/.test(hard.verdictText) && /更高阶 \+7\.2/.test(hard.compare) && /^\d{2}:\d{2}$/.test(hard.time) && hard.inert === true, JSON.stringify(hard))
   await resetClip()
   await p.click('[data-web-finish-share]'); await sleep(480)
   const sh2 = await p.eval(`(() => ({ copied: window.__copied || [], note: (document.querySelector('[data-web-finish-share-note]') || {}).textContent || '' }))()`)
