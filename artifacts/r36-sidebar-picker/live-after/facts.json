@@ -1,0 +1,49 @@
+{
+ "at": "2026-12-30T04:32:47.750Z",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "version": "08c9ac89c60b",
+ "checks": [
+  {
+   "name": "version.json 200 + version 08c9ac89c60b",
+   "ok": true,
+   "detail": "{\"app\":\"sudoku-board-web\",\"version\":\"08c9ac89c60b\",\"builtAt\":\"2026-12-30T04:14:00.410Z\"}"
+  },
+  {
+   "name": "index 200 + meta sb-version=08c9ac89c60b",
+   "ok": true,
+   "detail": "sb-version\" content=\"08c9ac89c60b\""
+  },
+  {
+   "name": "index app.js?v=08c9ac89c60b",
+   "ok": true,
+   "detail": "app.js?v=<new version> arrives (GitHub Pages can take 5–7s\n       for the new app.js; without this the reload looked like a blank page and clicking\n       「立即刷新」 felt like nothing happened). Only show"
+  },
+  {
+   "name": "app.js 200 + 续三十六 update-notes text (decoded)",
+   "ok": true,
+   "detail": "bytes 871697"
+  },
+  {
+   "name": "app.js includes 右边栏 picker code (data-sb-puzzle-trigger / puzzleSwitch)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app.js includes 续三十六 update-notes/README text (decoded)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "v2/ 200 + app bundle",
+   "ok": true,
+   "detail": "bytes 8275"
+  },
+  {
+   "name": "styles.css 200",
+   "ok": true,
+   "detail": "bytes 126802"
+  }
+ ],
+ "pass": 8,
+ "total": 8
+}

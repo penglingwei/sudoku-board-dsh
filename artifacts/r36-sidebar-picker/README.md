@@ -39,3 +39,9 @@
 - 切回恢复 marks/timeline 依赖本机 localStorage 草稿；Host 只存 base card + 最近 live state（用于进度/已做/镜像）；换设备/清缓存回到 base card（该题 live state 仍保留供已填/候选展示）。
 - 真机触摸未手测；360px 窄侧栏用真实 Chrome 鼠标验证。
 - 11:57 用户新需求（ALS 子菜单「执行」真实删数；数链先画链+标删数+「执行」按钮，染色/强弱链笔记相关性加权；风筝线/摩天楼误报 X+1 与命中策略却无删数）→ 续三十七；12:08 求解器提示图片化 → 续三十八。
+
+## 5. 线上验证（2026-12-30 12:25 CST）
+- 合并：PR #65 → merge commit `08c9ac89c60b28af2aa7d76a1e017b0bad440079`；deploy run [`52677134285`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52677134285) **success**：全量 **40 loops / 725 checks / 0 failed**（含 finishcard/timerfinish/alswxyz/deployprompt 等，04:25:37 UTC 发布）。
+- 线上 `version.json` = **`08c9ac89c60b`**（builtAt `2026-12-30T04:14:00.410Z`）；`index.html` meta `sb-version=08c9ac89c60b` + `app.js?v=08c9ac89c60b`；live-after 探针 **8/8 PASS**（version/index/app.js/v2/styles + 解码 app.js 含续三十六 update-notes 与「选择题目/切题/Nx01–Nx65」+ `data-sb-puzzle-trigger`/`puzzleSwitch`；见 `live-after/facts.json`）。
+- 说明：侧栏选题目/切题逻辑在 DSH 插件 `client.js`/`index.js`（本 PR 已合入仓库 main；DSH 侧栏使用本地插件，需刷新 DSH Web 页面/重载插件后生效）；GitHub Pages 线上为同版本 `08c9ac89c60b` 的网页端（update-notes 续三十六已随本次上线）。
+- 证据提交：本批 artifacts/live-after 为合并后回填（artifact-only 提交，不改 `web/**`/`client.js`/`src/**`，不触发重新部署）。
