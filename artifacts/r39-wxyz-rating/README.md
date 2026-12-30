@@ -48,3 +48,8 @@
 ## 6. 结论 / 待确认
 - 已按共识实现：WXYZ 4.6→6.4（> 染色 5.0、> X链 6.0，< XY链/X环 6.5、强链环 6.8、AIC 7.0）。
 - 若仍觉得 WXYZ 比 AIC 难找：可再调到 7.2（高于 AIC 7.0）并重算，等一句确认。
+
+
+## 7. 线上验证（2026-12-30 13:42 CST）
+- PR #68 合并 `ecc41249f4b0d48f0c2c85f8c01b34d5fdc37489` → deploy run [`52687125198`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52687125198) **success**：全量 **41 loops / 741 checks / 0 failed**（含 `picker` 17 checks），05:42:55 UTC 发布 `Deploy web from ecc4124`。
+- 线上 `version.json` = **`ecc41249f4b0`**（builtAt `2026-12-30T05:30:24.777Z`）；Chrome 线上实测（`live-after/facts.json` + `live-after/r39-live-picker-*.png`，1280×900，奇趣/硬核筛选）：奇趣 **Nx36 = SE 5.4**、Nx37 = 6.4、Nx45 = 6.4；硬核 **Nx57 = SE 6.4**、Nx66 = 6.5、Nx69 = 6.4；未变项 Nx39 4.6 / Nx40 5.4 / Nx41 4.8 / Nx42 5.6 / Nx43 6.5 / Nx44 5.0 / Nx72 6.8 / Nx73 8.5 ✓ 与本地 After 一致。

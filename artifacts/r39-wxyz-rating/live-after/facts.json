@@ -1,0 +1,57 @@
+{
+ "at": "2026-12-30T05:44:02.806Z",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "checks": {
+  "version": "ecc41249f4b0",
+  "builtAt": "2026-12-30T05:30:24.777Z",
+  "qiqu": [
+   {
+    "id": "Nx36",
+    "se": "SE 5.4"
+   },
+   {
+    "id": "Nx37",
+    "se": "SE 6.4"
+   },
+   {
+    "id": "Nx38",
+    "se": "SE 6.0"
+   },
+   {
+    "id": "Nx39",
+    "se": "SE 4.6"
+   },
+   {
+    "id": "Nx40",
+    "se": "SE 5.4"
+   },
+   {
+    "id": "Nx41",
+    "se": "SE 4.8"
+   },
+   {
+    "id": "Nx42",
+    "se": "SE 5.6"
+   },
+   {
+    "id": "Nx43",
+    "se": "SE 6.5"
+   },
+   {
+    "id": "Nx44",
+    "se": "SE 5.0"
+   },
+   {
+    "id": "Nx45",
+    "se": "SE 6.4"
+   }
+  ],
+  "hard": {
+   "Nx57": "SE 6.4",
+   "Nx66": "SE 6.5",
+   "Nx69": "SE 6.4",
+   "Nx72": "SE 6.8",
+   "Nx73": "SE 8.5"
+  }
+ }
+}
