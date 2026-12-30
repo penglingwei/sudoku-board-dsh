@@ -1,0 +1,50 @@
+{
+ "solver": {
+  "hasImage": true,
+  "complete": true,
+  "naturalW": 424,
+  "naturalH": 498,
+  "w": 400,
+  "h": 469,
+  "kind": "hint",
+  "place": "r3c4=6",
+  "pattern": "r3c4",
+  "save": true,
+  "tech": "下一步：唯一余数（Naked Single）"
+ },
+ "preview": {
+  "status": "preview",
+  "matched": "摩天楼",
+  "elim": "r1c3:9 r4c1:9",
+  "exec": true,
+  "cancel": true,
+  "lelims": [
+   "r1c3:9:present",
+   "r4c1:9:present"
+  ],
+  "pat": [
+   "r3c1",
+   "r3c2",
+   "r6c2",
+   "r6c3"
+  ],
+  "links": 3,
+  "c1": true,
+  "c2": true
+ },
+ "executed": {
+  "status": "hit",
+  "executed": "true",
+  "lelims": [
+   "r1c3:9:ghost",
+   "r4c1:9:ghost"
+  ],
+  "c1": false,
+  "c2": false,
+  "hist": [
+   "开始",
+   "全标候选",
+   "逻辑工具：数链（摩天楼） → 删 r1c3:9、r4c1:9"
+  ]
+ }
+}

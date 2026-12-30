@@ -1,0 +1,49 @@
+{
+ "at": "2026-12-30T05:28:26.819Z",
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "version": "8d031bc0c0b6",
+ "checks": [
+  {
+   "name": "version.json 200 & 新版本（非 08c9ac89c60b）",
+   "ok": true,
+   "detail": "{\"app\":\"sudoku-board-web\",\"version\":\"8d031bc0c0b6\",\"builtAt\":\"2026-12-30T05:14:06.952Z\"}"
+  },
+  {
+   "name": "index 200 + meta sb-version 与 version 一致",
+   "ok": true,
+   "detail": "8d031bc0c0b6"
+  },
+  {
+   "name": "app.js 200 + 续三十七/续三十八 update-notes（解码）",
+   "ok": true,
+   "detail": "bytes 907077"
+  },
+  {
+   "name": "app.js 含求解器提示图代码/数据属性（data-web-solver-image / save-image / 保存提示图 / 九宫格标注）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app.js 含续三十七 UI（data-sb-tool-execute / als:execute / 待执行 / 幽灵删除线 / 执行 ALS 删数）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app.js 含逻辑工具预览层（logicPreview / 幽灵 / 摩天楼）与 hint-image 模块痕迹",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "styles.css 200 + .solver-figure",
+   "ok": true,
+   "detail": "bytes 127351"
+  },
+  {
+   "name": "v2/ 200",
+   "ok": true,
+   "detail": "bytes 8275"
+  }
+ ],
+ "pass": 8,
+ "total": 8
+}
