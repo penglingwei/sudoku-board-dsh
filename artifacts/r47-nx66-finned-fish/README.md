@@ -62,10 +62,12 @@ if (isFinned) {
 - 鱼身漏 1 格仍须鳍格全选（整条鱼只漏 1 格）；鱼身漏 ≥2 格不算（不自动补全半条鱼）。
 - 带鳍鱼的可删数仍是「鳍宫 ∩ 覆盖线」上的该数字候选；无候选时保留 inert「成鱼但无可排除」。
 
-## 线上真机复测（live `3fb53db978b3`，deploy `52735876091` success，2026-12-30 19:1x 实测）
+## 线上真机复测（live `3fb53db978b3`，deploy `52735876091` success，2026-12-30 19:14 实测）
 
 合并后线上版本 `3fb53db978b3`（PR #73 merge `3fb53db`；deploy `52735876091` success，CI `PASS: 43/43 loops, 768 checks, 0 failed`）真机复测（`probe-nx66.mjs`，新 Nx66 导入 `e02ab181`，1280×900，与 Before/After 同场景）：
 
 - **只选鱼身 6 格**（`r2c6,r2c8,r5c4,r5c8,r8c4,r8c6`；漏两片鳍 r1c6/r3c6）：`命中：带鳍三剑鱼`，删 **`r2c5:4`**（候选 143→142）；时间轴 `逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4`；撤销回 143（`撤销：逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4`）。与本地 After 一致（Before 线上 R46 同选区为 inert `带鳍 X翼`）。
 - **用户原选区 8 格**（`r9c9` 先选 + `r2c6,r2c8,r3c7,r5c4,r5c8,r8c4,r8c6`，共 8 格）：`命中：带鳍三剑鱼`，删 **`r2c5:4`**（候选 143→142）；多余 r3c7/已填 r9c9 不挡。
 - 证据：`live-after/live-after-fish-base.png`、`live-after/live-after-fish-user.png`、`live-after/live-after-facts.json`。
+
+> 上线回填：`0a8e80e`（本 README live 段 + `live-after/` 证据 + README/changelog 线上记录）→ 再部署；live 版本以 `version.json` 为准（功能代码同 `3fb53db`）。
