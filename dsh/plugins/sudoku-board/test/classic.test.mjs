@@ -1009,49 +1009,28 @@ assert.equal(T.compactCells(['r1c1', 'r2c2']), 'r1c1,r2c2', 'non-aligned cells s
   assert.deepEqual(alsToolbar.filter((n) => n.props && n.props['data-sb-tool-key']).map((n) => n.props['data-sb-tool-key']), ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'], 'ALS card keys: Q/W/E/R/A/S/D/F')
   assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-pressed'], true)
   assert.equal(alsToolbar.find((n) => hasAttr(n, 'data-sb-tool') && n.props['data-sb-tool'] === 'als').props['aria-keyshortcuts'], 'F')
+  // 续四十一/四十二（12-30 13:34/13:36 用户）：ALS 查看态不再有子菜单（隐藏/A/B/C/X/Y/Z/目标/执行/清除），
+  // 只留「命中：ALS-XY-Wing」一个按钮——点一下直接执行删数；执行/撤销后标注清除（撤销优先取消识别）。
   const alsOpts = alsToolbar.filter((n) => hasAttr(n, 'data-sb-option'))
-  assert.deepEqual(alsOpts.map((n) => n.props['data-sb-option']), ['als:hide', 'als:A', 'als:B', 'als:C', 'als:X', 'als:Y', 'als:Z', 'als:target', 'als:execute', 'als:clear'], 'ALS options: 隐藏/显示 + A B C + X Y Z + 目标 + 执行 + 清除')
-  assert.deepEqual(alsOpts.map((n) => textOf(n)), ['隐藏', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '执行', '清除'])
-  assert.deepEqual(alsOpts.map((n) => n.props['aria-pressed']), [false, true, true, true, true, true, true, true, false, undefined], 'all layers visible by default → hide button unpressed, A/B/C/X/Y/Z/目标 pressed; 执行 button unpressed, 清除 is an action (no pressed)')
-  assert.equal(alsOpts[8].props.disabled, false, '执行 enabled while ALS notation exists')
-  assert.match(String(alsOpts[8].props.title || ''), /执行 ALS 删数.*目标候选真正删掉/, '执行 tooltip says it applies the ALS targets')
-  assert.equal(alsOpts[9].props.disabled, false, '清除 enabled while ALS notation exists')
-  assert.match(String(alsOpts[9].props.title || ''), /清除全部 ALS 标注.*不动候选色\/链\/双色\/填数/, '清除 tooltip says it only removes the ALS layer')
+  assert.deepEqual(alsOpts.map((n) => n.props['data-sb-option']), ['als:execute'], 'ALS view: only the 命中：ALS-XY-Wing execute button')
+  assert.deepEqual(alsOpts.map((n) => textOf(n)), ['命中：ALS-XY-Wing'], 'ALS hit chip is itself the execute button')
+  assert.equal(alsOpts[0].props.disabled, false, '命中：ALS-XY-Wing enabled while ALS notation exists')
+  assert.match(String(alsOpts[0].props.title || ''), /点一下执行 ALS-XY-Wing 删数.*目标候选真正删掉/, 'hit-button tooltip says clicking executes the ALS targets')
   alsOpts.forEach((n) => n.props.onClick())
-  assert.deepEqual(alsCalls, ['hide', 'toggle:A', 'toggle:B', 'toggle:C', 'toggle:X', 'toggle:Y', 'toggle:Z', 'toggle:target', 'execute', 'clear'], 'each ALS option calls its handler (执行 → onAlsExecute; 清除 → onClearAls)')
+  assert.deepEqual(alsCalls, ['execute'], 'clicking 命中：ALS-XY-Wing calls onAlsExecute')
   alsCalls.length = 0
   alsToolbar.filter((n) => hasAttr(n, 'data-sb-tool')).forEach((n) => n.props.onClick())
   assert.ok(alsCalls.includes('mode:two') && alsCalls.includes('mode:als'), 'tab buttons still switch tools')
-  // all hidden → first option becomes 显示 (pressed), layers unpressed, note says hidden.
-  const alsHiddenBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.alsAllLayers(false) }, alsHandlers))
-  let hOpts = alsHiddenBar.filter((n) => hasAttr(n, 'data-sb-option'))
-  assert.deepEqual(hOpts.map((n) => textOf(n)), ['显示', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '执行', '清除'], '隐藏 ↔ 显示 label reflects state')
-  assert.deepEqual(hOpts.map((n) => n.props['aria-pressed']), [true, false, false, false, false, false, false, false, false, undefined], 'all hidden: 显示 pressed; A/B/C/X/Y/Z/目标 unpressed; 执行 unpressed, 清除 action')
-  alsCalls.length = 0; hOpts[0].props.onClick(); assert.deepEqual(alsCalls, ['show'], 'clicking 显示 restores all layers')
-  assert.match(textOf(alsHiddenBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /标记已隐藏.*「显示」恢复/, 'hidden note explains how to restore')
-  // partial hidden: 隐藏 stays label; hidden layers unpressed; note lists them.
-  const alsPartialBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.normalizeAlsLayers({ A: false, target: false }) }, alsHandlers))
-  hOpts = alsPartialBar.filter((n) => hasAttr(n, 'data-sb-option'))
-  assert.equal(textOf(hOpts[0]), '隐藏', 'partially hidden → button still says 隐藏 (hides the rest)')
-  assert.equal(hOpts[0].props['aria-pressed'], false)
-  assert.deepEqual(hOpts.map((n) => n.props['aria-pressed']), [false, false, true, true, true, true, true, false, false, undefined])
-  assert.match(textOf(alsPartialBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /已隐藏 A 组、目标/)
-  alsCalls.length = 0; hOpts[0].props.onClick(); assert.deepEqual(alsCalls, ['hide'], '部分隐藏时点「隐藏」= 全部隐藏')
-  // A/B/C + target off while X/Y/Z flags stay on → effective all hidden → 显示 pressed + hidden note.
-  const alsNoGroupsBar = renderToolbar('r4c8', 'als', alsEd, Object.assign({ alsCount: 1, alsLayers: T.normalizeAlsLayers({ A: false, B: false, C: false, target: false }) }, alsHandlers))
-  hOpts = alsNoGroupsBar.filter((n) => hasAttr(n, 'data-sb-option'))
-  assert.deepEqual(hOpts.map((n) => textOf(n)), ['显示', 'A', 'B', 'C', 'X', 'Y', 'Z', '目标', '执行', '清除'])
-  assert.equal(hOpts[0].props['aria-pressed'], true, 'no group + no target → effective all hidden → 显示 pressed')
-  assert.match(textOf(alsNoGroupsBar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /标记已隐藏/)
-  // sidebar: 10 ALS options → 5-col grid (2 rows, fixed height); ALS tab fits; hint advertises /A only on ALS cards.
+  assert.doesNotMatch(textOf(alsToolbar.find((n) => hasAttr(n, 'data-sb-toolbar-note'))), /隐藏|分层/, 'ALS view note no longer advertises a layer submenu')
+  // sidebar: 1 ALS option → 2-col grid; ALS tab fits; hint advertises /A only on ALS cards.
   const alsSideTb = walk(T.renderEditorToolbar(Object.assign({
     editor: alsEd, selected: 'r4c8', selectedCells: ['r4c8'], mode: 'als', edited: false, resetArmed: false,
     colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,
     onMode() {}, onAction() {}, onReset() {},
   }, { alsCount: 1, alsLayers: T.alsAllLayers() }, alsHandlers)))
   assert.equal(alsSideTb.filter((n) => hasAttr(n, 'data-sb-tool')).length, 8)
-  assert.equal(alsSideTb.find((n) => hasAttr(n, 'data-sb-options')).props['data-sb-options-cols'], '5')
-  assert.equal(alsSideTb.filter((n) => hasAttr(n, 'data-sb-option')).length, 10)
+  assert.equal(alsSideTb.find((n) => hasAttr(n, 'data-sb-options')).props['data-sb-options-cols'], '2')
+  assert.equal(alsSideTb.filter((n) => hasAttr(n, 'data-sb-option')).length, 1)
   const alsHintTb = walk(T.renderEditorToolbar(Object.assign({
     editor: alsEd, selected: null, selectedCells: [], mode: 'candidate', edited: false, resetArmed: false,
     colorOptions: base.colorOptions, classic: true, dark: false, sidebarLayout: true, largeControls: false,

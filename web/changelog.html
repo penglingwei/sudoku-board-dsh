@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-30 下午（续三十九）</span>
-      <span class="chip g">41 条工具闭环 · 741 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-30 下午（续四十–续四十二）</span>
+      <span class="chip g">41 条工具闭环 · 745 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r40">续四十–续四十二 · 数链/数环拆开 + 「命中：X」即执行（含 ALS 命中按钮）+ 执行/撤销清工具标注</a>
       <a href="#r39">续三十九 · WXYZ-Wing 难度调研（SudokuWiki/数道场/HoDoKu）+ SE 权重 4.6→6.4 + 18 题重算</a>
       <a href="#r37">续三十七 / 续三十八 · ALS「执行」+ 数链先画链/标删数/执行·取消 + 标注相关性 + 幽灵删数 + 求解器九宫格提示图</a>
       <a href="#r36">续三十六 · 右边栏对齐第一批：选择题目（Nx01–Nx65）/ 切题 / 每题目进度 / SE 参考分 / 做过 / 随机 + action=puzzle</a>
@@ -123,11 +124,29 @@
     </nav>
   </section>
 
+  <h2 id="r40"><span class="bar"></span>2026-12-30 下午 · 续四十–续四十二</h2>
+  <p class="note">这一批兑现 13:30 / 13:34 / 13:36 三条：<b>数链/数环拆开</b>、<b>「命中：X」即执行（含 ALS 无子菜单）</b>、<b>执行/撤销都清掉工具标注</b>。Before 为线上续三十九（<code>ecc41249f4b0</code>），After 为本批；对照见 <code>artifacts/r40-ring-execute/</code>。</p>
+
+  <article class="item latest" id="c40">
+    <div class="head"><span class="tag cur">本次更新</span><h3>数链/数环拆开（数环单独一键）·「命中：摩天楼」与「命中：ALS-XY-Wing」本身就是执行按钮 · 执行/撤销清掉工具 notation</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我想到数链跟数环能不能分开，这样的话数链我标注了开头跟结尾，如果它确实是一个数链，那你就把数链开头结尾相关的冲突候选数给删掉。我想到的就是超出我预期的删除可能是因为组成了数环」（13:30）<br>「『执行』按钮做到『命中：起重机』这里，直接把『命中：起重机』给做成按钮。『ALS』也不需要子菜单了，也就是『命中：ALSxxx』然后本身就是按钮，按一下就执行」（13:34）<br>「点『撤销』应该是撤销这个识别出来的策略。无论是执行完还是撤销，工具产生的 notation 都清掉。」（13:36）</span></div>
+    <ul class="did">
+      <li><b>数链 / 数环拆开（新增「数环」键）</b>：逻辑键 7→<b>8</b>：数对 / 数链 / <b>数环</b> / 翼 / 鱼 / 剩余 / 唯一解 / ALS + 清空所选 = 3×3；极简命中标签独占<b>第 4 行整行</b>（桌面与手机 390 同款）。<b>数链=开口链</b>（X链/摩天楼/双线风筝/起重机/XY链/异数链 open）：只认你选的开口链，选环格/填格+双色网点「数链」→ <b>miss</b>（不写时间轴）；<b>数环</b>单独一键跑 X环/强链环/异数环（双色网、8 格强链环、环盘 inert 都走数环，时间轴记「逻辑工具：数环（强链环） → 删 …」）。环盘 r4c4:3+r4c4:9：点「数链」→ miss；点「数环」→ inert「X环、强链环」。</li>
+      <li><b>数链只删「开头跟结尾相关的冲突候选」</b>：数链命中后只保留<b>同时与链首尾两端冲突</b>的候选（同格或同数字同行/列/宫互见）——AIC 用两端候选，X链/XY链/摩天楼/风筝/起重机用链首尾；环上的额外删数不会再混进数链（Nx25 摩天楼 r3c1:9+r6c3:9 仍只删 r1c3:9、r4c1:9；矩阵 79/79 中 XY链 9 格等仍删全 3 个）。显式选了填格/环格（不在任何开口链上）时不回退到双色网凑无关 X链。</li>
+      <li><b>「命中：X」极简标签就是执行按钮</b>：数链预览时极简标签从「待执行：摩天楼」改为 <b>「命中：摩天楼」本身就是按钮</b>（role=button、<code>data-sb-tool-execute="mini"</code>、title 写明点一下执行）——点一下直接删数，不再先滚到结果卡；下方结果卡仍保留「执行 / 取消」；执行后的命中标签点击仍滚到详细卡。</li>
+      <li><b>ALS 无子菜单：「命中：ALS-XY-Wing」本身就是按钮</b>：ALS 查看态去掉 隐藏/显示/A/B/C/X/Y/Z/目标/执行/清除 整排 10 项子菜单，只剩一个 <b>「命中：ALS-XY-Wing」</b> 按钮（<code>als:execute</code>）——点一下直接执行删数（时间轴记「执行 ALS 删数：r4c3:7、r4c3:8」，可撤销）。</li>
+      <li><b>执行后清掉工具标注</b>：数链预览执行、非预览工具自动执行、ALS 命中执行后，工具产生的 notation 一律清除——不再保留 ghost 红框/虚线删除线、预览链/模式格框、ALS 标注；未标记的目标候选仍计入删数清单、结果卡注明「原本未标记」、时间轴记「目标候选未标记」。</li>
+      <li><b>撤销优先撤「这次识别 / 执行」并清标注</b>：数链预览还没执行时按 Z（或链工具撤销）→ <b>取消本次识别</b>（盘面不变、不写时间轴、不往回撤盘面）；执行/ALS 推断后按 Z → 撤销该节点并清掉工具标注（ALS 清空、预览/幽灵/模式框全清；时间轴仍记 <code>撤销：…</code>）；ALS 执行后撤销不回到识别态标注。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools</code>（7 families；chains 不含环、rings 含；R22/R24/R33 环全走 rings；链/环分离；XY链/分组链/AIC 仍过）、<code>logic-selection-matrix</code> 79/79、<code>classic</code>（ALS 单按钮）<code>web npm test</code>/<code>plugin npm test</code> EXIT 0；E2E 局部 <code>r37</code> 14/14（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 命中按钮/执行清标注/撤销清标注、部分候选盘）、<code>alswxyz</code> 14/14、<code>logicsel</code> 36/36、<code>v1tools</code> 32/32；全量 41 loops / 745 checks 由 deploy 验证。Before/After 真实页面截图见 <code>artifacts/r40-ring-execute/</code>：<code>r40-before-after-keys.png</code>（7 键→8 键 3×3+整行）、<code>r40-before-after-chain-preview.png</code>（待执行→命中即执行）、<code>r40-before-after-chain-executed.png</code>（ghost→清空）、<code>r40-before-after-ring.png</code>（环在数链→数链 miss/数环命中）、<code>r40-before-after-als.png</code>（10 项子菜单→命中按钮→执行清标注）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E r37 14 / alswxyz 14 / logicsel 36 / v1tools 32 / 全量 41 loops · 745 checks（deploy）</b></span><span>Proof：<code>artifacts/r40-ring-execute/</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#69</span></div>
+  </article>
+
   <h2 id="r39"><span class="bar"></span>2026-12-30 下午 · 续三十九</h2>
   <p class="note">这一批回答 12:19「wxyz-wings 比染色 aic 链还难找」与 13:11「你调研一下网上的说法，我个人感觉大概率也是大家的感觉吧」：查 SudokuWiki / 数道场 / HoDoKu 的难度分级，确认「WXYZ 比简单着色难找」是主流口径（原表 WXYZ 4.6 &lt; 染色 5.0 排反了），把 WXYZ 权重调到 6.4（高于染色 5.0 / X链 6.0，低于 XY链·X环 6.5 / 强链环 6.8 / AIC 7.0），并重算 50 题 SE 与 65 题目录。</p>
 
   <article class="item latest" id="c39">
-    <div class="head"><span class="tag cur">本次更新</span><h3>WXYZ-Wing 4.6 → 6.4：高于简单着色/AIC 之间按社区口径重排（18 题 SE 上调）</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+    <div class="head"><span class="tag">上次更新</span><h3>WXYZ-Wing 4.6 → 6.4：高于简单着色/AIC 之间按社区口径重排（18 题 SE 上调）</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
     <div class="say"><b>你说：</b><span class="q">「我怎么感觉 wxyz-wings 比染色 aic链还难找」（12:19）「你调研一下网上的说法，我个人感觉大概率也是大家的感觉吧」（13:11）</span></div>
     <ul class="did">
       <li><b>调研结论（实际抓取）</b>：① <b>SudokuWiki</b> Strategy Families：Simple Colouring = <b>Tough</b>(#13)、WXYZ-Wing = <b>Diabolical</b>(#25，排在 X-Cycles/XY-Chain/3D Medusa/Jellyfish/UR 之后)、Inference Chains/AIC = <b>Extreme</b>(#32)；② <b>数道场 sudojo</b>：WXYZ-Wing = <b>关卡9 · 紫带</b>（策略: 翼；前置 XYZ-Wing）、简单着色 = 关卡9 紫带、X链 = 关卡9 紫带、XY链 = 关卡10 棕带、<b>AIC = 关卡12 · 黑带</b>；③ <b>HoDoKu</b> 基础 Wings 只列 XY-Wing/XYZ-Wing/W-Wing，<b>没有 WXYZ-Wing</b>（属 ALS/链系，ALS-XZ/ALS-XY-Wing/ALS Chain 在靠后章节）。⇒ 「WXYZ 比染色难」成立；「WXYZ 比 AIC 难」不是主流口径（AIC 通常更高一档）。</li>
@@ -136,7 +155,7 @@
       <li><b>测试 / 证据</b>：`se-rating`（WXYZ &gt; 简单着色/X链 且 &lt; XY链；Nx36/Nx32/Nx57/Nx66–69 抽查）、`finish-card`（WXYZ 6.4、Nx57 6.4、Nx30+X链同分）、`puzzle-switch`、E2E `picker` 17/17（选关卡片 Nx57=SE 6.4、Nx36=SE 5.4、Nx66=SE 6.5、aria `SE 参考 6.4`）；Before/After 见 `artifacts/r39-wxyz-rating/`（线上旧权重 Nx36=4.6/Nx57=6.0 → 新权重 Nx36=5.4/Nx57=6.4；来源摘录与旧/新 SE 表）。</li>
       <li><b>仍待确认</b>：按共识 AIC（7.0）仍高于 WXYZ（6.4）；若你体感仍觉得 WXYZ 比 AIC 难找，可再上调到 7.2 并重算（会再改题分/完成卡）。</li>
     </ul>
-    <div class="meta"><span>验证：<b>web npm test（se-rating/finish-card/matrix）· plugin npm test（puzzle-switch 等）· E2E picker 17/17 · 全量 41 loops / 741 checks（deploy）</b></span><span>Proof：<code>artifacts/r39-wxyz-rating/</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#68</span></div>
+    <div class="meta"><span>验证：<b>web npm test（se-rating/finish-card/matrix）· plugin npm test（puzzle-switch 等）· E2E picker 17/17 · 全量 41 loops / 741 checks（deploy）</b></span><span>Proof：<code>artifacts/r39-wxyz-rating/</code></span><span>线上：<code>ecc41249f4b0</code>（deploy 52687125198 success · 41 loops / 741 checks）</span><span>PR：#68</span></div>
   </article>
 
   <h2 id="r37"><span class="bar"></span>2026-12-30 中午 · 续三十七 / 续三十八</h2>
