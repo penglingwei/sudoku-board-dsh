@@ -444,13 +444,15 @@
           showFeedback('ALS 执行：目标候选已不存在（已删/未标记），没有可删项；可点「清除」移除 ALS 标注后重建', true, Boolean(pin))
           return
         }
-        const keptAls = Array.isArray(next.als) && next.als.length ? next.als : cur.als
         if (typeof pruneEditorAnnotations === 'function') next = pruneEditorAnnotations(next)
-        next = Object.assign({}, next, { als: keptAls })
+        // 续四十二（12-30 13:36 用户「无论是执行完还是撤销，工具产生的 notation 都清掉」）：
+        // 执行 ALS 删数后不再保留 ALS 标注/ghost——同一历史节点里把 als 清掉；撤销可回到执行前。
+        next = Object.assign({}, next, { als: [] })
         const listTxt = applied.map((p) => p.cell + ':' + String(p.digit)).join('、')
         commitHistory(next, '执行 ALS 删数：' + listTxt)
+        setAlsBuild(null)
         const left = pairs.length - applied.length
-        showFeedback('已执行 ALS 删数：' + listTxt + (left > 0 ? '（其余 ' + String(left) + ' 个目标候选已不存在）' : '') + '；已记入时间轴，可撤销', true, Boolean(pin))
+        showFeedback('已执行 ALS 删数：' + listTxt + (left > 0 ? '（其余 ' + String(left) + ' 个目标候选已不存在）' : '') + '；已记入时间轴，可撤销；ALS 标注已清除', true, Boolean(pin))
       }
       // ALS 清除: removes ONLY the `als` annotation layer (A/B/C, X/Y, Z, target/ghosts);
       // candColors/links/twoNets/fills/values/candidates stay. On classic the tab remains
@@ -2041,16 +2043,15 @@
         const nodeLabel = '逻辑工具：' + pv.label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（无可应用项）')
         const changed = next !== cur
         if (changed) commitHistory(next, nodeLabel)
-        else appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记（幽灵删除线）' : ' · 成立但无可应用项'))
-        const nextSid = previewStateIdAfter(next)
-        const nextPv = Object.assign({}, pv, { executed: true, stateId: nextSid || pv.stateId, ghostE: ghostE.slice() })
-        chainPreviewRef.current = nextPv
-        setChainPreview(nextPv)
+        else appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记' : ' · 成立但无可应用项'))
+        // 续四十二（12-30 13:36）：执行后工具产生的 notation（预览链/模式框/幽灵/删除线）一律清掉，不再留 ghost；
+        // 删数结果已写入盘面/时间轴，结果卡保留文字说明（不再画在盘面上）。
+        clearLogicPreview()
         const text = '已执行（' + (pv.headline || pv.label || '') + '）：' + (parts.length ? parts.join('、') : '无删/填')
-          + (ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记，已在盘面用幽灵删除线标出' : '')
-          + (changed ? '；已记入时间轴，可撤销' : '（盘面未变）')
-        setToolResult({ status: allE.length || appliedP.length ? 'hit' : 'inert', toolId: pv.toolId, label: pv.label, matchedNames: pv.matchedNames || [], headline: pv.headline || '', text, eliminations: allE, placements: appliedP, patternCells: pv.patternCells || [], ghostE, executed: true, whys: Array.isArray(pv.whys) ? pv.whys : [] })
-        showFeedback('命中：' + (pv.headline || pv.label || '') + (parts.length ? '，' + parts.join('、') : '') + '；已执行' + (changed ? '，已记入时间轴，可撤销' : '（盘面未变）'), true, Boolean(pin))
+          + (ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记（已计入删数清单）' : '')
+          + (changed ? '；已记入时间轴，可撤销（标注已清除）' : '（盘面未变）')
+        setToolResult({ status: allE.length || appliedP.length ? 'hit' : 'inert', toolId: pv.toolId, label: pv.label, matchedNames: pv.matchedNames || [], headline: pv.headline || '', text, eliminations: allE, placements: appliedP, patternCells: pv.patternCells || [], whys: Array.isArray(pv.whys) ? pv.whys : [], ghostE, executed: true })
+        showFeedback('命中：' + (pv.headline || pv.label || '') + (parts.length ? '，' + parts.join('、') : '') + '；已执行' + (changed ? '，已记入时间轴，可撤销；工具标注已清除' : '（盘面未变）'), true, Boolean(pin))
       }
       const handleLogicCancel = () => {
         clearLogicPreview()
@@ -2177,11 +2178,11 @@
             setToolResult({
               status: 'preview', toolId, label, matchedNames, headline,
               text: '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')
-                + '；已在盘面画出链并标出删数（红框/红线）——请检查，点「执行」确认（记入时间轴，可撤销），或点「取消」放弃',
+                + '；已在盘面画出链并标出删数（红框/红线）——请检查：点上方「命中：' + (logicShort(matchedNames) || headline) + '」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃',
               eliminations: (res.eliminations || []).slice(), placements: (res.placements || []).slice(),
               patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], whys,
             })
-            showFeedback('命中：' + headline + (parts.length ? '，' + parts.join('，') : '') + '；预览已画出链与删数，点「执行」确认删数', true, Boolean(pin))
+            showFeedback('命中：' + headline + (parts.length ? '，' + parts.join('，') : '') + '；预览已画出链与删数——点上方「命中：' + (logicShort(matchedNames) || headline) + '」直接执行（或下方「执行」）', true, Boolean(pin))
             return
           }
           let next = cur
@@ -2223,28 +2224,18 @@
           const nameTxt = shortName && shortName !== label ? '（' + shortName + '）' : ''
           const nodeLabel = '逻辑工具：' + label + nameTxt + (parts.length ? ' → ' + parts.join('；') : '（成立但无可应用项）')
           if (applied && next !== cur) commitHistory(next, nodeLabel)
-          else if (parts.length) appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记（幽灵删除线）' : ' · 成立但无可应用项'))
+          else if (parts.length) appendHistoryNote(nodeLabel + (ghostE.length ? ' · 目标候选未标记' : ' · 成立但无可应用项'))
           toolSelRef.current = []
           setToolSel([])
           if (selectedCellsRef.current.length) setSelectionState([], { anchor: null, multi: multiModeRef.current })
-          // 命中后在盘面保留删除标记（已删候选或未标记的幽灵目标 → 红框/红线）直到下一次编辑；撤销/编辑即清。
-          if (allE.length || appliedP.length) {
-            const pv = {
-              toolId, label, matchedNames: matchedNames.slice(), headline,
-              patternCells: [], eliminations: allE.slice(), placements: appliedP.slice(), links: [],
-              stateId: (applied && next !== cur) ? previewStateIdAfter(next) : displayModel.state.stateId,
-              executed: true, ghostE: ghostE.slice(),
-            }
-            chainPreviewRef.current = pv
-            setChainPreview(pv)
-          } else {
-            clearLogicPreview()
-          }
-          const ghostNote = ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记，已在盘面用幽灵删除线标出' : ''
+          // 续四十二：非预览类工具直接执行的，执行后同样清掉工具产生的 notation（不再保留幽灵红框/删除线）；
+          // 未标记的幽灵目标仍计入删数清单/结果卡与历史文字。
+          clearLogicPreview()
+          const ghostNote = ghostE.length ? '；其中 ' + String(ghostE.length) + ' 个目标候选原本未标记（已计入删数清单）' : ''
           const text = '命中（所选候选/格）：' + headline + (parts.length ? '，' + parts.join('，') : '')
-            + (applied ? '（已应用' + ghostNote + '）' : (parts.length ? '（目标候选未标记，已在盘面用幽灵删除线标出）' : '（成立但无可应用项）'))
-          setToolResult({ status: parts.length ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: allE, placements: appliedP, patternCells: Array.isArray(res.patternCells) ? res.patternCells.slice() : [], ghostE, executed: applied && next !== cur, whys })
-          showFeedback((applied ? '命中：' : (parts.length ? '命中（幽灵标记）：' : '成立但无可应用项：')) + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销' : (parts.length ? '；目标候选未标记，盘面以幽灵删除线标出' : '')), true, Boolean(pin))
+            + (applied ? '（已应用' + ghostNote + '）' : (parts.length ? '（目标候选未标记，已计入删数清单）' : '（成立但无可应用项）'))
+          setToolResult({ status: parts.length ? 'hit' : 'inert', toolId, label, matchedNames, headline, text, eliminations: allE, placements: appliedP, patternCells: [], ghostE, executed: applied && next !== cur, whys })
+          showFeedback((applied ? '命中：' : (parts.length ? '命中（目标未标记）：' : '成立但无可应用项：')) + headline + (parts.length ? '，' + parts.join('，') : '') + (applied ? '；已记入时间轴，可撤销（标注已清除）' : (parts.length ? '；目标候选未标记，已计入删数清单' : '')), true, Boolean(pin))
           return
         }
         if (status === 'inert') {
@@ -2360,18 +2351,35 @@
         else showFeedback((i === 0 ? '已回到「开始」' : '已回到：' + label) + '（后面 ' + String(later) + ' 个历史节点保留为灰色，可点灰色节点前进；新操作会丢弃后面的节点）', true, Boolean(pin))
       }
       const handleUndo = () => {
+        // 续四十二（12-30 13:36 用户「点撤销应该是撤销这个识别出来的策略。无论是执行完还是撤销，工具产生的 notation 都清掉」）：
+        // 1) 数链预览还没执行时，撤销优先「取消这次识别」——不往回撤盘面、不记历史节点，清掉预览/结果。
+        const pendingPv = chainPreviewRef.current
+        const pendingPreview = (pendingPv && !pendingPv.executed) || (toolResult && toolResult.status === 'preview')
+        if (pendingPreview) {
+          clearLogicPreview()
+          setToolResult(null)
+          setHistoryVersion((v) => v + 1)
+          showFeedback('已撤销识别：取消当前数链预览（盘面未改；未记入时间轴）', true, Boolean(pin))
+          return
+        }
         const h = historyRef.current
         const target = historyUndoTarget(h)
         if (!target) { showFeedback('已经在时间轴起点，没有可撤销的操作', true, Boolean(pin)); return }
         const droppedFuture = Math.max(0, h.entries.length - 1 - h.current)
+        // 2) 撤销工具识别/执行后，工具产生的 notation（ALS 标注、预览链、幽灵/结果卡）一律清掉。
+        const undoneState = historyCloneState(target.state)
+        if (Array.isArray(undoneState.als) && undoneState.als.length) undoneState.als = []
         if (droppedFuture > 0) h.entries = h.entries.slice(0, h.current + 1)
-        h.entries.push({ label: '撤销：' + target.undoneLabel, state: historyCloneState(target.state), kind: 'undo', of: target.undoneLabel })
+        h.entries.push({ label: '撤销：' + target.undoneLabel, state: historyCloneState(undoneState), kind: 'undo', of: target.undoneLabel })
         while (h.entries.length > HISTORY_MAX + 1) h.entries.shift()
         h.current = h.entries.length - 1
-        applyHistoryState(historyCloneState(target.state))
+        applyHistoryState(undoneState)
+        clearLogicPreview()
         setToolResult(null)
+        setAlsBuild(null)
+        if (mode === 'als') setMode(fallbackMode)
         setHistoryVersion((v) => v + 1)
-        showFeedback('已撤销：' + target.undoneLabel + '（已记入时间轴' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '）', true, Boolean(pin))
+        showFeedback('已撤销：' + target.undoneLabel + '（已记入时间轴' + (droppedFuture > 0 ? '；已丢弃后面的 ' + String(droppedFuture) + ' 个后续节点' : '') + '；工具标注已清除）', true, Boolean(pin))
       }
       const actionLabel = (action, cells) => {
         const one = cells.length === 1
@@ -2901,7 +2909,7 @@
         onCandidateDeleteOnlyToggle: handleCandidateDeleteOnlyToggle, onTwoPair: handleTwoPair, onAlsToggleLayer: handleAlsToggleLayer, onAlsHideAll: handleAlsHideAll,
         onAlsShowAll: handleAlsShowAll, onClearAls: handleAlsClear, onAlsExecute: handleAlsExecute, onAlsBuildGroup: handleAlsBuildGroup, onAlsBuildGenerate: handleAlsBuildGenerate,
         onAlsBuildClear: handleAlsBuildClear, onAlsBuildCancel: handleAlsBuildCancel, onMultiToggle: handleMultiToggle, onUndo: handleUndo, onFillAllCandidates: handleFillAllCandidates,
-        onToolClear: handleToolClear, onToolRun: handleToolRun, onToolAls: () => changeMode('als'),
+        onToolClear: handleToolClear, onToolRun: handleToolRun, onToolExecute: handleLogicExecute, onToolAls: () => changeMode('als'),
       }
       const tbActions = React.useMemo(() => {
         const out = {}

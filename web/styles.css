@@ -2650,6 +2650,11 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
     height: 42px !important;
     padding: 0 6px !important;
   }
+  .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
+    grid-column: span 3 !important;
+    height: 42px !important;
+    line-height: 42px !important;
+  }
 }
 @media (max-width: 339px) {
   .level-trigger { padding: 0 2px 0 5px; gap: 2px; }
@@ -2689,6 +2694,10 @@ body[data-ds-dark-theme] .footer-deploy-btn:hover { color: var(--ink); }
   cursor: default;
   user-select: none;
   box-sizing: border-box;
+}
+/* 续四十/四十一：8 个逻辑键（数对/数链/数环/翼/鱼/剩余/唯一解/ALS）+ 清空所选 = 3×3，极简命中标签单独占第 4 行整行（它是「命中即执行」按钮，整行更好点）。 */
+.board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini] {
+  grid-column: span 6 !important;
 }
 .board-host [data-sb-options][data-sb-options-mode="tools"] > [data-sb-logic-hit-mini][data-sb-logic-hit-status="hit"] {
   color: #0f5d38;

@@ -180,7 +180,10 @@ export const LOGIC_TOOL_GROUPS = [
  */
 export const LOGIC_FAMILY_TOOLS = [
   { id: 'subsets', label: '数对', hint: '数对：先点选候选数（如显性数对的两格）→ 再点它判断所选组合（显性 / 隐性 数对 · 三数对 · 四数对）', members: ['pair', 'triple', 'quad'] },
-  { id: 'chains', label: '数链', hint: '数链：先点选候选数或格（起点+终点、多选、环上格都行）→ 判断所选组合（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + 异数链 XY链 + X环）', members: ['single-chain', 'xy-chain', 'x-cycle', 'strong-ring'] },
+  // 续四十（12-30 13:30 用户「数链跟数环能不能分开…我标注了开头跟结尾，如果它确实是一个数链，那你就把数链开头结尾相关的冲突候选数给删掉；超出预期的删除可能是因为组成了数环」）：
+  // 数链 = 开口链（X链/摩天楼/双线风筝/起重机/XY链/异数链 open），只保留「同时与链首尾两端冲突」的删数；数环 = X环/强链环/异数环（闭环），单独一键。
+  { id: 'chains', label: '数链', hint: '数链（开口链）：先点选候选数或格（起点+终点候选，或链上节点）→ 只删「与首尾两端都冲突」的候选（同数链 X链 / 摩天楼 / 双线风筝 / 起重机 + XY链 + 异数链）；若所选组成环，请点「数环」', members: ['single-chain', 'xy-chain'] },
+  { id: 'rings', label: '数环', hint: '数环（闭环）：先点选候选数或格（环上的候选/格，或已填格+双色网/链笔记）→ X环 / 强链环 / 异数环；按环的异色/同色规则删数（比数链多出环上的删数）；开口链请点「数链」', members: ['x-cycle', 'strong-ring'] },
   { id: 'wings', label: '翼', hint: '翼：先点选候选数或格（如两翼端点/4 格 WXYZ）→ 再点它判断所选组合（XY-Wing / XYZ-Wing / WXYZ-Wing / W-Wing）', members: ['y-wing', 'xyz-wing', 'wxyz-wing', 'w-wing'] },
   { id: 'fish', label: '鱼', hint: '鱼：先点选候选数（把整条鱼 / 带鳍的候选都点上；带鳍鱼漏选 1 格、如漏点鳍格也认）→ 再点它判断所选组合（X翼 / 三剑鱼 / 水母，带鳍退化鱼也算鱼）', members: ['x-wing', 'swordfish', 'jellyfish', 'finned'] },
   { id: 'remainders', label: '剩余', hint: '剩余：先点选候选数或格（如一组剩余格 r7c9、r9c9）→ 再点它判断（宫剩余 / 行列剩余 / group剩余）', members: ['remainder-box', 'remainder-line', 'remainder-group'] },
@@ -950,6 +953,63 @@ function findAicRingMatches(state, selectedCandidates, hint = {}) {
   return out
 }
 
+/** 续四十：链首尾两端（single 候选）——AIC 用 endpoints；其它链用 links 首尾 / chain 首尾；分组的组端点返回 null。 */
+function chainEndpointKeys(inst) {
+  if (!inst) return null
+  const norm = (ep, digit) => {
+    const n = normalizePreviewEndpoint(ep, digit)
+    if (!n || n.group || !n.cell || !n.digit) return null
+    const d = Number(n.digit)
+    return Number.isInteger(d) && d >= 1 && d <= 9 ? n.cell + ':' + d : null
+  }
+  if (Array.isArray(inst.endpoints) && inst.endpoints.length === 2) {
+    const a = norm(inst.endpoints[0], inst.digit); const b = norm(inst.endpoints[1], inst.digit)
+    if (a && b) return [a, b]
+  }
+  // XY链/X链：chain 是格序列，端点候选数字 = inst.digit（XY链的 digit 是待删/两端数字，不是逐格链接数字）。
+  const chain = Array.isArray(inst.chain) ? inst.chain : []
+  if (chain.length >= 2) {
+    const a = norm(chain[0], inst.digit); const b = norm(chain[chain.length - 1], inst.digit)
+    if (a && b) return [a, b]
+    // 端点/链路含分组（数组或逗号格集）→ 无法归约为两个单候选端点
+    const flat = (x) => (Array.isArray(x) ? x.join(',') : String(x))
+    if (flat(chain[0]).includes(',') || flat(chain[chain.length - 1]).includes(',')) return null
+  }
+  // 摩天楼/双线风筝/起重机：links 首尾直接是候选 key（同数字）。
+  const links = Array.isArray(inst.links) ? inst.links : []
+  if (links.length) {
+    const a = norm(links[0].from, inst.digit); const b = norm(links[links.length - 1].to, inst.digit)
+    if (a && b) return [a, b]
+  }
+  return null
+}
+function candConflictsBoth(cell, digit, a, b) {
+  const k = cell + ':' + Number(digit)
+  const hits = (ep) => {
+    if (k === ep) return false
+    const [ec, ed] = ep.split(':')
+    if (cell === ec) return true
+    if (String(Number(digit)) !== ed) return false
+    const r1 = +cell[1], c1 = +cell[3], r2 = +ec[1], c2 = +ec[3]
+    if (r1 === r2 || c1 === c2) return true
+    return Math.floor((r1 - 1) / 3) === Math.floor((r2 - 1) / 3) && Math.floor((c1 - 1) / 3) === Math.floor((c2 - 1) / 3)
+  }
+  return hits(a) && hits(b)
+}
+/** 只保留「同时与链首尾两端冲突」的删数（续四十：数链不再带入环上的额外删数/无关删数）。
+ *  2 个所选候选端点且链自身端点未知（如分组端）时，以所选两端为准；其余情况用链自身首尾两端。 */
+function filterChainEndpoints(inst, selectedCandidates) {
+  const ends = chainEndpointKeys(inst)
+  let a = ends ? ends[0] : null
+  let b = ends ? ends[1] : null
+  if ((!a || !b) && Array.isArray(selectedCandidates) && selectedCandidates.length === 2 && /^r[1-9]c[1-9]:[1-9]$/.test(String(selectedCandidates[0])) && /^r[1-9]c[1-9]:[1-9]$/.test(String(selectedCandidates[1]))) {
+    a = String(selectedCandidates[0]); b = String(selectedCandidates[1])
+  }
+  if (!a || !b) return inst
+  const elims = (inst.eliminations || []).filter((e) => candConflictsBoth(e.cell, e.digit, a, b))
+  return Object.assign({}, inst, { eliminations: elims })
+}
+
 export function runLogicTool(state, toolId, options = {}) {
   const tool = getLogicTool(toolId) || getLogicFamily(toolId)
   if (!tool) {
@@ -1057,7 +1117,7 @@ export function runLogicTool(state, toolId, options = {}) {
       }
     }
   }
-  // 续二十七/三十二: AIC/异数链 — only for the 数链 family, from candidate endpoints (different digits, or same digit when the chain leaves the digit via bivalue links).
+  // 续二十七/三十二: AIC/异数链（开口链）— only for the 数链 family, from candidate endpoints (different digits, or same digit when the chain leaves the digit via bivalue links).
   if (tool.id === 'chains' && (selectedCandidates.length >= 2 || (explicitSelection.length >= 2 && explicitSelection.length <= 2))) {
     try {
       const aicRaw = findAicMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
@@ -1073,8 +1133,10 @@ export function runLogicTool(state, toolId, options = {}) {
         })
       }
     } catch (err) { /* AIC is additive; never break the existing chain tools */ }
-    // 续三十三：异数环（AIC 环 / 连续强弱环）——用户选中的候选在强-弱交替闭环上（如 r6c3:5 与 r6c3:1）。
-    // 若强链环/X环已经给出活动删数（R24 同色强链环、2 格双数字环等），不再让异数环抢答/重复报。
+  }
+  // 续三十三/续四十：异数环（AIC 环 / 连续强弱环）——只属于「数环」家族（闭环），不再混进「数链」。
+  // 若强链环/X环已经给出活动删数（R24 同色强链环、2 格双数字环等），不再让异数环抢答/重复报。
+  if (tool.id === 'rings') {
     const ringAlreadyActive = techniqueMatches.some((m) => (m.techniqueId === 'strong-ring' || m.techniqueId === 'x-cycle') && (m.eliminations || []).length > 0)
     try {
       const ringRaw = ringAlreadyActive ? [] : findAicRingMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
@@ -1205,11 +1267,11 @@ export function runLogicTool(state, toolId, options = {}) {
         // 另一条 XY链实例只因它的待删格 r4c8 恰是 X链自己的模式格而 elimExp=1（+1000），
         // 压过 X链 covExp=6（+600）→ 整条 X链被丢弃、漏删 r4c1:4。修：链类里「模式格全在显式选区内」
         // 加 full-cover 权重（3000），整条被选中的链/环优先于只擦到部分选区的实例；仍不会带出无关实例。
-        const fullCoverBonus = family === 'chains' && patMiss === 0 ? 3000 : 0
+        const fullCoverBonus = (family === 'chains' || family === 'rings') && patMiss === 0 ? 3000 : 0
         // 续三十七：用户画的强/弱链 + 染色/双色网/链端候选的相关性加权（显式覆盖为主，标注用来在并
         // 列候选里偏向用户正在看的那条链；也用于在多个简单链型间选更符合意图的那个）。
         const ann = instanceAnnotationScore(inst, annCands, annLinkMap)
-        const annBonus = family === 'chains' ? ann.score : Math.round(ann.score * 0.25)
+        const annBonus = family === 'chains' || family === 'rings' ? ann.score : Math.round(ann.score * 0.25)
         const rank = family === 'fish'
           ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5 + annBonus
           : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus + annBonus
@@ -1285,6 +1347,9 @@ export function runLogicTool(state, toolId, options = {}) {
     const explicitActive = activePool.filter((x) => x.covExp > 0)
     if (activePool.length) {
       if (explicitActive.length) scored = activePool.map((x) => ({ x, score: x.rank }))
+      // 续四十：数链 = 开口链，只在显式选区真正落在链实例上时命中；显式选了填格/环格（不在任何开口链模式里）时
+      // 不回退到注释网（否则「填格 + 双色网」会把环盘凑成无关 X链；环归「数环」）。数环/翼/鱼等仍保留注释兜底。
+      else if (family === 'chains') scored = []
       else scored = activePool.filter((x) => x.covAnn > 0).map((x) => ({ x, score: x.covAnn }))
     } else {
       scored = pool.map((x) => ({ x, score: x.covExp })).filter((y) => y.score > 0)
@@ -1312,6 +1377,16 @@ export function runLogicTool(state, toolId, options = {}) {
           kept = kept.filter((x) => x.techId === winTech)
         }
       }
+    }
+    // 续四十：数链 = 开口链，只保留「与链首尾两端都冲突」的删数（filterChainEndpoints）；数环走 rings 家族，不受此限。
+    if (kept.length && family === 'chains') {
+      kept = kept.map((x) => {
+        const inst = filterChainEndpoints(x.inst, selectedCandidates)
+        const eliminations = (inst.eliminations || [])
+        const active = eliminations.length > 0 || (inst.placements || []).length > 0
+        return Object.assign({}, x, { inst, active })
+      })
+      // 过滤后若全部实例都没有删数/填数，但原实例是成立（inert）：保留 inert 识别（例如两端成立但无可删）。
     }
     if (!kept.length) {
       // strict selection mode: no whole-board "elsewhere" hints (R20 contract) — nothing fits → miss.

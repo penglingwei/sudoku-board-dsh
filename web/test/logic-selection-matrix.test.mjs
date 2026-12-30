@@ -167,7 +167,7 @@ assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' +
   r = runLogicTool(bug2, 'chains', opts(x8.concat(['r1c3', 'r3c1', 'r9c3']), BUG2_NETS))
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['X链']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r3c1:5', 'r9c3:5'])
   // 强链环 8 格 + 把 2 个待删候选也选进来 → 只报强链环、只删 2 个
-  r = runLogicTool(bug2, 'chains', Object.assign({}, opts(['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3'], BUG2_NETS), { selectedCandidates: ['r1c3:5', 'r8c1:5'] }))
+  r = runLogicTool(bug2, 'rings', Object.assign({}, opts(['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3'], BUG2_NETS), { selectedCandidates: ['r1c3:5', 'r8c1:5'] }))
   assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['强链环']); assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r8c1:5'])
   // 数对：选隐藏数对 4/9 的格 + 把「待删候选」r3c1:6 + r3c2:2 也选进来 → 仍 hit 隐性数对并删它们
   const nx25 = fullState('Nx25')
@@ -202,8 +202,11 @@ assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' +
     assert.deepEqual(r.eliminations, [])
     assert.equal(r.matched, false)
   }
-  const ch = runLogicTool(bug2, 'chains', r4)
-  assert.equal(ch.status, 'hit', 'r4c8 + nets → chains still finds the active ring through the nets')
+  // 续四十：数链/数环分开——环（含 r4c8+网）归「数环」；点「数链」不再报环
+  const chChain = runLogicTool(bug2, 'chains', r4)
+  assert.notEqual(chChain.matchedNames.includes('强链环'), true, 'chains must not report 强链环: ' + chChain.matchedNames.join(','))
+  const ch = runLogicTool(bug2, 'rings', r4)
+  assert.equal(ch.status, 'hit', 'r4c8 + nets → rings finds the active ring through the nets')
   assert.deepEqual(ch.matchedNames, ['强链环'])
   assert.deepEqual(sortedKeys(ch.eliminations), ['r1c3:5', 'r8c1:5'])
   const wg = runLogicTool(bug2, 'wings', r4)
@@ -215,12 +218,12 @@ assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' +
 // ---- bug2 选强链环 8 格 + 双色网：必须 hit 强链环（不能 inert X环 / 不能丢删数）----
 {
   const sr = ['r3c1', 'r3c2', 'r5c3', 'r5c6', 'r6c1', 'r6c6', 'r9c2', 'r9c3']
-  const r = runLogicTool(bug2, 'chains', opts(sr, BUG2_NETS))
+  const r = runLogicTool(bug2, 'rings', opts(sr, BUG2_NETS))
   assert.equal(r.status, 'hit', 'strong-ring cells + nets must hit, got ' + r.status + ' ' + JSON.stringify(r.matchedNames))
   assert.ok(r.matchedNames.includes('强链环'), 'strong-ring must be reported: ' + r.matchedNames.join(','))
   assert.deepEqual(sortedKeys(r.eliminations), ['r1c3:5', 'r8c1:5'])
   // 显式选强链环格、不加注释也一样命中
-  const rNoAnn = runLogicTool(bug2, 'chains', { selection: sr, selectedCandidates: [], strictSelection: true, includeInert: true, autoCandidates: 'none' })
+  const rNoAnn = runLogicTool(bug2, 'rings', { selection: sr, selectedCandidates: [], strictSelection: true, includeInert: true, autoCandidates: 'none' })
   assert.equal(rNoAnn.status, 'hit')
   assert.ok(rNoAnn.matchedNames.includes('强链环'))
 }
@@ -291,7 +294,7 @@ assert.ok(matrixHits >= 15, 'matrix should cover many active techniques, got ' +
 {
   const annKeys = ['r2c4:6', 'r2c4:9', 'r2c6:6', 'r2c6:9', 'r4c1:3', 'r4c4:3', 'r4c4:9', 'r5c2:3', 'r5c2:4', 'r5c5:1', 'r5c5:4', 'r5c6:3', 'r5c6:9', 'r5c7:1', 'r5c7:9', 'r7c6:6', 'r8c4:3']
   const annCells = cellsOf(annKeys)
-  const r = runLogicTool(ring, 'chains', { selection: [], selectedCandidates: [], annotationCandidates: annKeys, annotationCells: annCells, strictSelection: true, includeInert: true, autoCandidates: 'none' })
+  const r = runLogicTool(ring, 'rings', { selection: [], selectedCandidates: [], annotationCandidates: annKeys, annotationCells: annCells, strictSelection: true, includeInert: true, autoCandidates: 'none' })
   assert.equal(r.status, 'inert', 'coloring-only ring must stay inert (R22)')
   assert.deepEqual(r.matchedNames, ['强链环'])
 }
