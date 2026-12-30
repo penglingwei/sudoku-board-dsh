@@ -11,7 +11,7 @@
 ## 自动化验证
 - `cd web && npm test`（新增 `test/hint-image.test.mjs` 7 组）EXIT 0。
 - `node web/scripts/tool-loop-check.mjs --only solver` → **17 checks / 0 failed**（新增 4 项：提示图为 data:image/svg+xml 且已加载/naturalWidth>0、绿框 r3c4=6、回退也有图、移动端不溢出）。
-- 全量 E2E：见 PR（41 loops / 741 checks，0 failed）。
+- 全量 E2E：本地全量共 741 checks；首轮 40/41 loops，唯一失败是 `alswxyz` 里 grouped 链的旧断言（与求解器无关，已适配并 `--only alswxyz` 14/14）；CI deploy 运行全量 41 loops / 741 checks 作为最终门禁（结果见 PR 评论与 live-after）。
 
 ## 说明 / 边界
 - 仅经典 9×9；混沌盘仍不支持求解器。

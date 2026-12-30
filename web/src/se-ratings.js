@@ -10,9 +10,9 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx26": {
-    "score": 4.6,
+    "score": 6.4,
     "maxTechnique": "wxyz-wing",
-    "steps": 35,
+    "steps": 39,
     "forced": false
   },
   "Nx27": {
@@ -24,7 +24,7 @@ export const SE_RATINGS = {
   "Nx28": {
     "score": 6.5,
     "maxTechnique": "xy-chain",
-    "steps": 40,
+    "steps": 41,
     "forced": false
   },
   "Nx29": {
@@ -46,9 +46,9 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx34": {
-    "score": 4.7,
-    "maxTechnique": "crane",
-    "steps": 44,
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 45,
     "forced": false
   },
   "Nx31": {
@@ -58,20 +58,20 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx32": {
-    "score": 4.6,
+    "score": 6.4,
     "maxTechnique": "wxyz-wing",
-    "steps": 33,
+    "steps": 35,
     "forced": false
   },
   "Nx36": {
-    "score": 4.6,
-    "maxTechnique": "wxyz-wing",
-    "steps": 37,
+    "score": 5.4,
+    "maxTechnique": "finned-swordfish",
+    "steps": 38,
     "forced": false
   },
   "Nx37": {
-    "score": 6,
-    "maxTechnique": "x-chain",
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
     "steps": 42,
     "forced": false
   },
@@ -96,13 +96,13 @@ export const SE_RATINGS = {
   "Nx41": {
     "score": 4.8,
     "maxTechnique": "unique-rectangle",
-    "steps": 34,
+    "steps": 35,
     "forced": false
   },
   "Nx42": {
     "score": 5.6,
     "maxTechnique": "bug-plus-one",
-    "steps": 41,
+    "steps": 37,
     "forced": false
   },
   "Nx43": {
@@ -118,14 +118,14 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx45": {
-    "score": 4.7,
-    "maxTechnique": "crane",
-    "steps": 42,
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 43,
     "forced": false
   },
   "Nx46": {
-    "score": 5.4,
-    "maxTechnique": "finned-swordfish",
+    "score": 6.5,
+    "maxTechnique": "wxyz-wing",
     "steps": 48,
     "forced": false
   },
@@ -138,25 +138,25 @@ export const SE_RATINGS = {
   "Nx48": {
     "score": 6.5,
     "maxTechnique": "xy-chain",
-    "steps": 45,
+    "steps": 44,
     "forced": false
   },
   "Nx49": {
     "score": 6.6,
     "maxTechnique": "xy-chain",
-    "steps": 52,
+    "steps": 53,
     "forced": false
   },
   "Nx50": {
-    "score": 5,
-    "maxTechnique": "finned-x-wing",
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
     "steps": 40,
     "forced": false
   },
   "Nx51": {
-    "score": 4.6,
+    "score": 6.4,
     "maxTechnique": "wxyz-wing",
-    "steps": 44,
+    "steps": 45,
     "forced": false
   },
   "Nx52": {
@@ -168,7 +168,7 @@ export const SE_RATINGS = {
   "Nx53": {
     "score": 5.4,
     "maxTechnique": "finned-swordfish",
-    "steps": 46,
+    "steps": 50,
     "forced": false
   },
   "Nx54": {
@@ -180,7 +180,7 @@ export const SE_RATINGS = {
   "Nx55": {
     "score": 6.7,
     "maxTechnique": "xy-chain",
-    "steps": 57,
+    "steps": 55,
     "forced": false
   },
   "Nx56": {
@@ -190,21 +190,21 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx57": {
-    "score": 6,
-    "maxTechnique": "x-chain",
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
     "steps": 47,
     "forced": false
   },
   "Nx58": {
     "score": 6.6,
     "maxTechnique": "xy-chain",
-    "steps": 39,
+    "steps": 40,
     "forced": false
   },
   "Nx59": {
-    "score": 6,
-    "maxTechnique": "x-chain",
-    "steps": 47,
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 46,
     "forced": false
   },
   "Nx60": {
@@ -214,21 +214,21 @@ export const SE_RATINGS = {
     "forced": false
   },
   "Nx61": {
-    "score": 5.6,
-    "maxTechnique": "finned-jellyfish",
-    "steps": 52,
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 45,
     "forced": false
   },
   "Nx62": {
-    "score": 6,
-    "maxTechnique": "x-chain",
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
     "steps": 45,
     "forced": false
   },
   "Nx63": {
-    "score": 4.7,
+    "score": 6.5,
     "maxTechnique": "wxyz-wing",
-    "steps": 38,
+    "steps": 46,
     "forced": false
   },
   "Nx64": {
@@ -240,31 +240,31 @@ export const SE_RATINGS = {
   "Nx65": {
     "score": 6.5,
     "maxTechnique": "xy-chain",
-    "steps": 45,
+    "steps": 47,
     "forced": false
   },
   "Nx66": {
-    "score": 5.4,
-    "maxTechnique": "finned-swordfish",
-    "steps": 52,
+    "score": 6.5,
+    "maxTechnique": "wxyz-wing",
+    "steps": 56,
     "forced": false
   },
   "Nx67": {
-    "score": 5.4,
-    "maxTechnique": "finned-swordfish",
-    "steps": 36,
+    "score": 6.5,
+    "maxTechnique": "wxyz-wing",
+    "steps": 37,
     "forced": false
   },
   "Nx68": {
-    "score": 5.6,
-    "maxTechnique": "bug-plus-one",
+    "score": 6.5,
+    "maxTechnique": "wxyz-wing",
     "steps": 40,
     "forced": false
   },
   "Nx69": {
-    "score": 6,
-    "maxTechnique": "x-chain",
-    "steps": 46,
+    "score": 6.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 42,
     "forced": false
   },
   "Nx70": {
@@ -294,7 +294,7 @@ export const SE_RATINGS = {
   "Nx74": {
     "score": 8.5,
     "maxTechnique": "forcing",
-    "steps": 48,
+    "steps": 51,
     "forced": true
   },
   "Nx75": {

@@ -13,7 +13,7 @@
 - `cd web && npm test`（含 logic-tools 10 组、logic-selection-matrix 79/79、hint-image 等）EXIT 0。
 - `node web/scripts/tool-loop-check.mjs --only r37` → **12 checks / 0 failed**：数链预览不自动删/链线 3+模式格 4+红框 2/执行后删 2 + 历史 `逻辑工具：数链（摩天楼）→ 删 …`/幽灵删除线/撤销恢复/取消不改盘/ALS 推断→执行→撤销/部分候选盘幽灵删数（不再无删数）。
 - 适配回归：`--only logicsel` 34/34、`--only recordimport` 14/14、`--only v1tools` 32/32（旧断言按续三十七新语义更新：摩天楼、自动点执行、移动端标签 `命中：摩天楼`）。
-- 全量 E2E：见 PR（41 loops / 741 checks，0 failed）。
+- 全量 E2E：本地全量 `tool-loop-check.mjs` 共 **741 checks**；首轮 40/41 loops（唯一失败是 `alswxyz` 里 grouped 链旧断言仍按「自动删」，已改为「预览→执行」并把技巧说明 `whys` 带入执行结果；修后 `--only alswxyz` 14/14、`--only r37` 12/12）；其余 40 loops 全过（含 solver 17、v1tools 32、logicsel 34、recordimport 14、hlsw 106）。CI deploy 运行全量作为最终门禁（结果见 PR 评论与 `live-after/`）。
 
 ## 说明 / 边界
 - 数链预览显示本次命中集合（同一策略多实例/多策略并列时为其并集）；想只执行某一条链可取消后只选该链的起点+终点或节点再跑。

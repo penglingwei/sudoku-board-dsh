@@ -49,7 +49,6 @@ export const SE_WEIGHTS = {
   'two-string-kite': 4.4,
   'jellyfish': 4.6,
   'crane': 4.6,
-  'wxyz-wing': 4.6,
   'unique-rectangle-1': 4.6,
   'unique-rectangle': 4.8,
   'finned-x-wing': 5.0,
@@ -59,6 +58,12 @@ export const SE_WEIGHTS = {
   'bug-plus-one': 5.6,
   'finned-jellyfish': 5.6,
   'x-chain': 6.0,
+  // 续三十九（12-30 13:11 用户「wxyz-wings 比染色/AIC 还难找」→ 查社区口径）：
+  // SudokuWiki 难度分级：Simple Colouring = Tough(#13)、WXYZ-Wing = Diabolical(#25)、
+  // Inference Chains/AIC = Extreme(#32)；数道场：WXYZ = 关卡9 紫带、简单着色 = 关卡9、X链 = 关卡9、XY链 = 关卡10、AIC = 关卡12 黑带；
+  // HoDoKu 基础翼只列 XY/XYZ/W-Wing，WXYZ 归 ALS/链系。结论：WXYZ 明确高于简单着色（原 4.6 < 5.0 不合理），
+  // 一般低于 AIC（7.0）；取 6.4：高于染色 5.0 / X链 6.0，低于 XY链·X环 6.5 / 强链环 6.8 / AIC 7.0。
+  'wxyz-wing': 6.4,
   'x-cycle': 6.5,
   'xy-chain': 6.5,
   'strong-ring': 6.8,
@@ -74,9 +79,9 @@ export const SE_LADDER = [
   'locked-candidate',
   'naked-pair', 'naked-triple', 'hidden-pair', 'hidden-triple', 'naked-quad',
   'x-wing', 'hidden-quad', 'y-wing', 'swordfish', 'xyz-wing', 'w-wing', 'skyscraper', 'two-string-kite',
-  'jellyfish', 'crane', 'wxyz-wing', 'unique-rectangle-1', 'unique-rectangle',
+  'jellyfish', 'crane', 'unique-rectangle-1', 'unique-rectangle',
   'finned-x-wing', 'simple-coloring', 'unique-rectangle-2', 'finned-swordfish', 'bug-plus-one', 'finned-jellyfish',
-  'x-chain', 'x-cycle', 'xy-chain', 'strong-ring',
+  'x-chain', 'wxyz-wing', 'x-cycle', 'xy-chain', 'strong-ring',
 ]
 
 const cloneCands = (c) => { const out = {}; for (const k of Object.keys(c)) out[k] = c[k].slice(); return out }
