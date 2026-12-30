@@ -1013,4 +1013,30 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(rr.status, 'hit'); assert.ok(rr.matchedIds.includes('x-chain')); assert.ok(sortedKeys(rr.eliminations).includes('r4c1:4'))
 }
 
+
+/* ===== 续四十五（12-30 16:06 用户 Nx65 fd534ac9）：同格非双值格 AIC / 异数环；同盘再点一致 ===== */
+{
+  const nx65 = JSON.parse(fs.readFileSync(new URL('./fixtures/r46-nx65-fd534ac9.json', import.meta.url), 'utf8'))
+  const st = { variant: 'classic', values: nx65.values, candidates: nx65.candidates, twoNets: nx65.twoNets || {} }
+  // ① 选 r8c6:1 + r8c6:4（同格 3 候选的非双值格）：数链 → 异数链（AIC），删格内其它候选 r8c6:6
+  let r = runLogicTool(st, 'chains', { strictSelection: true, selection: ['r8c6'], selectedCandidates: ['r8c6:1', 'r8c6:4'] })
+  assert.equal(r.status, 'hit', 'same-cell non-bivalue AIC must hit: ' + r.status + ' ' + r.matchedNames.join(','))
+  assert.deepEqual(r.matchedNames, ['异数链'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r8c6:6'])
+  assert.equal(r.patternCells.length, 5, 'AIC pattern cells: ' + r.patternCells.join(','))
+  assert.equal((r.chainPreview && r.chainPreview.links || []).length, 7, 'AIC preview links 7')
+  // ② 同选区点数环 → 异数环（AIC 环），而不是 inert X环；含 r8c6:6（并删 r1c6:6、r7c6:1）
+  r = runLogicTool(st, 'rings', { strictSelection: true, selection: ['r8c6'], selectedCandidates: ['r8c6:1', 'r8c6:4'] })
+  assert.equal(r.status, 'hit', 'AIC ring must hit: ' + r.status + ' ' + r.matchedNames.join(','))
+  assert.deepEqual(r.matchedNames, ['异数环'])
+  assert.ok(sortedKeys(r.eliminations).includes('r8c6:6'), 'AIC ring eliminates r8c6:6: ' + sortedKeys(r.eliminations).join(','))
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c6:6', 'r7c6:1', 'r8c6:6'])
+  assert.equal(r.patternCells.length, 5)
+  assert.equal((r.chainPreview && r.chainPreview.links || []).length, 8, 'AIC ring preview links 8')
+  // ③ 双值格同格两候选不被 AIC 抢答（r4c4:3+r4c4:9 仍不是 AIC/异数环；R22 语义保留）
+  const ring = JSON.parse(fs.readFileSync(new URL('./fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const rr = runLogicTool(ring, 'rings', { strictSelection: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] })
+  assert.equal(rr.status, 'inert'); assert.deepEqual(rr.matchedNames, ['X环', '强链环'])
+  assert.equal(runLogicTool(ring, 'chains', { strictSelection: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] }).status, 'miss')
+}
 console.log('web logic-tools: 10 groups / 24 aggregated tools / 38 techniques covered / 7 family keys (数对·数链·数环·翼·鱼·剩余·唯一解) / endpoint-only chains + rings separate + 宽容匹配/多选格 / X环·强链环·剩余 / 单数链·数对·带鳍鱼·唯一矩形 union + selection/inert/elsewhere / 带鳍鱼漏 1 格宽容 / strict candidate-selection (need-selection · 数对/鱼 full set · 数链/翼 endpoints · wrong digit/partial miss) OK')

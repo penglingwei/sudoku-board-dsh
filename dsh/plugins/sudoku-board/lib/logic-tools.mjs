@@ -855,7 +855,11 @@ function findAicMatches(state, selectedCandidates, hint = {}) {
     // 续三十二（2026-12-29 15:27 用户 Nx57「染色能判断冲突，非 grouped 的异数链也能推出矛盾 9」）：
     // 端点可以是同数字（如 r4c2:9 ↔ r9c5:9，链经 5、4 的双值格/共轭对 9→5→4→9 绕回来）——原规则只允许不同数字，
     // 把这条 AIC 直接排除了；现在同数字端点也搜，但要求链里至少有一个异数字节点（纯单数字链仍归 X链/摩天楼等）。
-    if (aicCellOf(valid[i]) !== aicCellOf(valid[j])) pairs.push([valid[i], valid[j]])
+    // 续四十五（12-30 16:06 用户 Nx65「r8c6n1 和 r8c6n4 组成…数链…删掉 r8c6n6」）：同格非双值格（候选 >2）
+    // 的两个候选也能作 AIC 两端——若它们之间有强-弱-…-强链，则两端至少一真，格内其它候选（r8c6:6）同时看见两端 → 可删。
+    // 双值格（候选恰 2）仍排除（那是 XY链/环的事；R24 r2c5:2+r2c5:4 不被 AIC 抢答）。
+    const sameCellNonBivalue = (a, b) => aicCellOf(a) === aicCellOf(b) && ((state && state.candidates && state.candidates[aicCellOf(a)] || []).length > 2)
+    if (aicCellOf(valid[i]) !== aicCellOf(valid[j]) || sameCellNonBivalue(valid[i], valid[j])) pairs.push([valid[i], valid[j]])
   }
   const seen = new Set()
   for (const [A, B] of pairs) {
@@ -1183,7 +1187,20 @@ export function runLogicTool(state, toolId, options = {}) {
   // 续三十三/续四十：异数环（AIC 环 / 连续强弱环）——只属于「数环」家族（闭环），不再混进「数链」。
   // 若强链环/X环已经给出活动删数（R24 同色强链环、2 格双数字环等），不再让异数环抢答/重复报。
   if (tool.id === 'rings') {
-    const ringAlreadyActive = techniqueMatches.some((m) => (m.techniqueId === 'strong-ring' || m.techniqueId === 'x-cycle') && (m.eliminations || []).length > 0)
+    // 续四十五（12-30 16:06 用户 Nx65「r8c6n1 和 r8c6n4 组成异数环…只报 X环 成立但无可排除」）：
+    // 原实现按「原始命中里有没有带删数的强链环/X环」就跳过异数环——但那些强链环可能根本不匹配当前显式选区
+    // （Nx65 选 r8c6:1+r8c6:4 时 raw strong-ring 的环都不含这两个候选；严格过滤后只剩 inert X环，异数环却被提前跳过）。
+    // 修：只有「严格匹配当前选区/候选」的 active 强链环/X环 才压制异数环；否则照常让异数环参与评分。
+    const filledCellsR = new Set(Object.keys((state && state.values) || {}))
+    const ringAlreadyActive = techniqueMatches.some((m) => {
+      if (!(m.techniqueId === 'strong-ring' || m.techniqueId === 'x-cycle')) return false
+      // 注意要看「具体实例」是否有删数/填数：technique 级并集可能有删数，但匹配当前选区的实例却是 inert（偶环无删数）。
+      return (m.matches || []).some((inst) => {
+        if (!((inst.eliminations || []).length || (inst.placements || []).length)) return false
+        if (!strictSelection || annotationOnly) return true
+        return strictInstanceOk(inst, selectedCandidates, selection, 'rings', annotationCandidates, undefined, undefined, explicitSelection, filledCellsR, uiSelectedCells)
+      })
+    })
     try {
       const ringRaw = ringAlreadyActive ? [] : findAicRingMatches(state, selectedCandidates, { selection: explicitSelection, annotationCandidates })
       if (ringRaw.length) {
@@ -1272,6 +1289,11 @@ export function runLogicTool(state, toolId, options = {}) {
       techRel.set(m.techniqueId, explicitCells.filter((c) => cells.has(c)).length)
       techAggElim.set(m.techniqueId, selectedCandidates.filter((k) => aggElimKeys.has(String(k))).length)
     }
+    // 续四十五（Nx65 r8c6:1+r8c6:4）：同一格（候选 >2，非双值格）选了 2 个候选 = AIC/异数环的端点选择信号；
+    // 此时单数字简单链（X链/摩天楼/起重机）只是「擦到同一格里的一个节点」，不应把 AIC 挤掉。
+    const selByCell = new Map()
+    for (const k of selectedCandidates) { const c = aicCellOf(k); if (!selByCell.has(c)) selByCell.set(c, []); selByCell.get(c).push(k) }
+    const sameCellPairSel = [...selByCell.entries()].some(([c, ks]) => ks.length >= 2 && ((state && state.candidates && state.candidates[c]) || []).length > 2)
     const allInsts = []
     for (const m of techniqueMatches) {
       const insts = Array.isArray(m.matches) ? m.matches : []
@@ -1318,9 +1340,15 @@ export function runLogicTool(state, toolId, options = {}) {
         // 列候选里偏向用户正在看的那条链；也用于在多个简单链型间选更符合意图的那个）。
         const ann = instanceAnnotationScore(inst, annCands, annLinkMap)
         const annBonus = family === 'chains' || family === 'rings' ? ann.score : Math.round(ann.score * 0.25)
+        // 续四十五（12-30 16:06 用户 Nx65）：有效删数/填数（active）优先于「成立但无可排除」的 inert 形状
+        // （例：选 r8c6:1+r8c6:4 时，X环 inert 只擦到格；异数环/AIC 有删数 r8c6:6 → 应报异数环，不再被 inert X环挤掉）。
+        const activeBonus = active ? 20000 : 0
+        // 同格非双值格的 AIC 端点对：明确是异数链选择 → 压过只是擦到同格一个节点的 X链/起重机。
+        const sameCellAic = inst.kind === 'aic' && Array.isArray(inst.endpoints) && inst.endpoints.length === 2 && aicCellOf(inst.endpoints[0]) === aicCellOf(inst.endpoints[1]) && inst.endpoints.every((k) => selectedCandidates.includes(String(k))) && ((state && state.candidates && state.candidates[aicCellOf(inst.endpoints[0])]) || []).length > 2
+        const sameCellAicBonus = sameCellAic ? 50000 : 0
         const rank = family === 'fish'
-          ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5 + annBonus
-          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus + annBonus
+          ? baseRel + covExp * 1000 - patMiss * 1500 + elimExp * 300 - patSize * 5 + annBonus + activeBonus
+          : baseRel + elimExp * 1000 + covExp * 100 - patMiss * 500 - patSize * 5 + fullCoverBonus + annBonus + activeBonus + sameCellAicBonus
         allInsts.push({ techId: m.techniqueId, meta: m, inst, active, covExp, covAnn, rank, relExp, selElim, elimExp, patSize, ann })
       }
     }
@@ -1331,7 +1359,7 @@ export function runLogicTool(state, toolId, options = {}) {
     const SIMPLE_CHAIN_IDS = new Set(['skyscraper', 'two-string-kite', 'crane'])
     const SIMPLE_CHAIN_PRIORITY = ['skyscraper', 'two-string-kite', 'crane']
     let simpleExplains = new Set()
-    if (family === 'chains' && (explicitCells.length > 0 || selectedCandidates.length > 0)) {
+    if (family === 'chains' && !sameCellPairSel && (explicitCells.length > 0 || selectedCandidates.length > 0)) {
       // 续三十七（用户：风筝线/摩天楼等基础被判断成「X+1」；只标开头/结尾节点本来就会多解）：
       // 以前要求简单链型 pattern 全部被显式选中，只选起点+终点时永远不满足 → X链 与 摩天楼 并列、
       // 极简标签成了「X链+1」。现在只要「显式选区（格/候选）能被简单链型完整解释」——选中的格都在
