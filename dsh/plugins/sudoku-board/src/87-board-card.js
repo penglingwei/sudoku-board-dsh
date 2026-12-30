@@ -9,6 +9,9 @@
       const liveSync = Boolean(props && props.liveSync === true)
       const sidebarMode = Boolean(props && props.sidebarMode === true)
       const webPanel = Boolean(props && props.webPanel === true)
+      // 续三十六：切题（puzzleSwitch）后返回某题时，current-card.updatedAt 是新的，但本地草稿是旧的；
+      // 此时跳过「旧草稿过期」守卫，让每题目草稿恢复 marks + timeline。
+      const skipStaleDraftGuard = Boolean(props && props.skipStaleDraftGuard === true)
       // 续二十三 (2026-12-29): web timer pause overlay marks the board as blocked so board keyboard
       // shortcuts (digits / Z / X / …) cannot edit behind the gray overlay. DSH cards never pass it.
       const inputBlocked = Boolean(props && props.inputBlocked === true)
@@ -889,6 +892,7 @@
       // Fetches only when a draft was actually loaded; offline/failed fetch keeps the draft.
       React.useEffect(() => {
         const loaded = loadedDraftRef.current
+        if (skipStaleDraftGuard) return undefined
         if (!loaded || !loaded.savedAt || typeof fetch !== 'function') return undefined
         let cancelled = false
         fetch('/sudoku-board/current-card', { credentials: 'same-origin', cache: 'no-store' })

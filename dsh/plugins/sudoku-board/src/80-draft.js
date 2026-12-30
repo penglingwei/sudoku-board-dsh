@@ -189,6 +189,11 @@
         const keep = new Set()
         if (keepMainKey) keep.add(keepMainKey)
         if (keepUiKey) keep.add(keepUiKey)
+        // 续三十六：右边栏每题目草稿（scope 固定为 sidebar:<puzzleId>）全部保留，
+        // 不参与「只留 4 个最新」的通用淘汰——切题回来仍能恢复 marks + timeline。
+        for (const k of keys) {
+          if (k.indexOf(DRAFT_PREFIX + 'sidebar:') === 0 || k.indexOf(DRAFT_UI_PREFIX + 'sidebar:') === 0) keep.add(k)
+        }
         const others = []
         for (const k of keys) {
           if (keep.has(k)) continue
@@ -222,6 +227,54 @@
             }
           }
         } catch { ui = null }
+        // 续三十六：旧版右边栏草稿 scope 是 sidebar:<updatedAt>（非题目稳定）；迁移到
+        // 新的题目稳定 scope（sidebar:<puzzleId>），避免升级后丢掉当前题目的进度。
+        const tail = ':' + String(sessionId || 'local') + ':' + String(model.state.stateId)
+        if (!main) {
+          let best = null
+          for (let i = 0; i < ls.length; i += 1) {
+            const k = ls.key(i)
+            if (typeof k !== 'string' || k.indexOf(DRAFT_PREFIX + 'sidebar:') !== 0 || k === mainKey || !k.endsWith(tail)) continue
+            let at = 0
+            try { const p = JSON.parse(ls.getItem(k) || 'null'); at = Number(p && p.savedAt) || 0 } catch { at = 0 }
+            if (!best || at > best.at) best = { key: k, at, raw: (() => { try { return ls.getItem(k) } catch { return null } })() }
+          }
+          if (best && best.raw) {
+            const parsed = parseDraftPayload(best.raw, model)
+            if (parsed) {
+              main = parsed
+              try { ls.setItem(mainKey, best.raw); ls.removeItem(best.key) } catch { /* ignore */ }
+              if (!ui) {
+                const legacyUi = ls.getItem(DRAFT_UI_PREFIX + best.key.slice(DRAFT_PREFIX.length))
+                if (legacyUi) {
+                  try {
+                    const p = JSON.parse(legacyUi)
+                    if (p && p.v === 1 && p.base === model.state.stateId) {
+                      const sel = normalizeSelectedCells(p.selection)
+                      const multi = Boolean(p.multi)
+                      if (multi || sel.length > 1) ui = { selection: sel, multi, savedAt: Number(p.savedAt) || 0 }
+                      ls.setItem(uiKey, legacyUi); ls.removeItem(DRAFT_UI_PREFIX + best.key.slice(DRAFT_PREFIX.length))
+                    }
+                  } catch { /* ignore */ }
+                }
+              }
+            }
+          }
+        } else if (!ui) {
+          const legacyUiKey = DRAFT_UI_PREFIX + mainKey.slice(DRAFT_PREFIX.length)
+          try {
+            const rawUi = ls.getItem(legacyUiKey)
+            if (rawUi) {
+              const p = JSON.parse(rawUi)
+              if (p && p.v === 1 && p.base === model.state.stateId) {
+                const sel = normalizeSelectedCells(p.selection)
+                const multi = Boolean(p.multi)
+                if (multi || sel.length > 1) ui = { selection: sel, multi, savedAt: Number(p.savedAt) || 0 }
+                ls.setItem(uiKey, rawUi); ls.removeItem(legacyUiKey)
+              }
+            }
+          } catch { /* ignore */ }
+        }
         if (!main && !ui) {
           // P1.2 cleanup on load: even a clean card prunes old-base / old-scope draft keys
           // (keeps the 4 newest other keys + any current keys).

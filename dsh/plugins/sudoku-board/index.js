@@ -27,7 +27,8 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { applyOpsToState } from './lib/vibe-ops.mjs'
+import { applyOpsToState, stateIdOfState } from './lib/vibe-ops.mjs'
+import { PUZZLE_CATALOG, PUZZLE_BY_ID, PUZZLE_LEVEL_ORDER, PUZZLE_LEVELS } from './lib/puzzle-catalog.mjs'
 import { cleanupStateStore, STORE_LIMITS } from './lib/store.mjs'
 import { planFastTurn, classifyFastText, findCurrentUserText, FAST_AGENT, FAST_THINK_VERSION } from './lib/fast-think.mjs'
 import { buildTestPageReply } from './lib/test-chain.mjs'
@@ -41,6 +42,7 @@ const SNAPSHOT_DIR = join(STATE_DIR, 'snapshots')
 const LATEST_FILE = join(STATE_DIR, 'latest.json')
 const HISTORY_FILE = join(STATE_DIR, 'history.jsonl')
 const CURRENT_CARD_FILE = join(STATE_DIR, 'current-card.json')
+const PUZZLE_PROGRESS_DIR = join(STATE_DIR, 'puzzle-progress')
 const SIDEBAR_FILE = join(STATE_DIR, 'sidebar.json')
 const SEED_CARD_FILE = join(PLUGIN_DIR, 'seed', 'current-board.json')
 const REFERENCE_DIR = join(PLUGIN_DIR, 'reference')
@@ -526,7 +528,7 @@ function loadCurrentCard() {
     } else {
       card = stored
     }
-    if (card) return { card, source: 'state', updatedAt }
+    if (card) return { card, source: 'state', updatedAt, puzzleSwitch: stored.puzzleSwitch === true }
   }
   // Only when no current-card file exists: newest tag snapshot (converted) is the
   // fallback board. A tag snapshot saved by 记录/分析/提示 must NOT override an existing
@@ -537,11 +539,11 @@ function loadCurrentCard() {
   const latest = loadLatest()
   if (latest) {
     const converted = snapshotToCard(latest)
-    if (converted) return { card: converted, source: 'snapshot', updatedAt: latest.receivedAt || latest.savedAt || '' }
+    if (converted) return { card: converted, source: 'snapshot', updatedAt: latest.receivedAt || latest.savedAt || '', puzzleSwitch: false }
   }
   const seed = readJson(SEED_CARD_FILE)
-  if (seed && typeof seed === 'object' && !Array.isArray(seed)) return { card: seed, source: 'seed', updatedAt: '' }
-  return { card: { id: 'MaEw', title: 'MaEw · 当前盘面' }, source: 'empty', updatedAt: '' }
+  if (seed && typeof seed === 'object' && !Array.isArray(seed)) return { card: seed, source: 'seed', updatedAt: '', puzzleSwitch: false }
+  return { card: { id: 'MaEw', title: 'MaEw · 当前盘面' }, source: 'empty', updatedAt: '', puzzleSwitch: false }
 }
 
 function validLiveState(state) {
@@ -936,6 +938,329 @@ function writeCurrentStateMirror(state, card, session, now) {
   entries.push({ file: LIVE_FILE, text: liveText })
   entries.push({ file: CURRENT_CARD_FILE, text: JSON.stringify({ updatedAt: now, card }, null, 2) + '\n' })
   writeStateFiles(entries)
+}
+
+/* ===== 续三十六：右边栏选题目录 / 切题 / 每题目进度（Nx01–Nx65） ===== */
+
+/** Normalize user/agent puzzle id: Nx55 / nx5 / Nx05 → Nx05 / Nx55; only catalog ids (Nx01–Nx65) pass. */
+function normalizePuzzleId(raw) {
+  const text = String(raw === undefined || raw === null ? '' : raw).trim()
+  const m = /^nx\s*0*(\d{1,2})$/i.exec(text)
+  if (m) {
+    const n = Number(m[1])
+    if (n >= 1 && n <= 65) return 'Nx' + String(n).padStart(2, '0')
+  }
+  return PUZZLE_BY_ID.has(text) ? text : ''
+}
+
+function puzzleProgressFile(id) {
+  return join(PUZZLE_PROGRESS_DIR, String(id) + '.json')
+}
+
+/** Read puzzle-progress/<id>.json; accept {id,card,state,...} or a bare card spec. */
+function readPuzzleProgress(id) {
+  const rec = readJson(puzzleProgressFile(id))
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return null
+  if (rec.card && typeof rec.card === 'object' && !Array.isArray(rec.card)) {
+    const card = rec.card
+    if (card.id !== id) return null
+    return {
+      id, card,
+      state: rec.state && typeof rec.state === 'object' && !Array.isArray(rec.state) ? rec.state : null,
+      stateId: typeof rec.stateId === 'string' ? rec.stateId : '',
+      savedAt: typeof rec.savedAt === 'string' ? rec.savedAt : '',
+      updatedAt: typeof rec.updatedAt === 'string' ? rec.updatedAt : '',
+    }
+  }
+  if (rec.id === id && rec.givens && typeof rec.givens === 'object') {
+    const card = { id: rec.id, title: rec.title || id, subtitle: rec.subtitle || '' }
+    if (rec.variant) card.variant = rec.variant
+    card.givens = rec.givens
+    return { id, card, state: null, stateId: '', savedAt: typeof rec.savedAt === 'string' ? rec.savedAt : '', updatedAt: '' }
+  }
+  return null
+}
+
+function writePuzzleProgress(id, rec) {
+  if (!ensureDir(PUZZLE_PROGRESS_DIR)) return false
+  try { writeStateJson(puzzleProgressFile(id), rec); return true } catch { return false }
+}
+
+function removePuzzleProgress(id) {
+  try { unlinkSync(puzzleProgressFile(id)); return true } catch { return false }
+}
+
+function puzzleGivensOf(card) {
+  const raw = card && card.givens && typeof card.givens === 'object' && !Array.isArray(card.givens) ? card.givens : {}
+  const out = {}
+  for (const cell of Object.keys(raw).sort()) {
+    const digit = Number(raw[cell])
+    if (/^r[1-9]c[1-9]$/.test(cell) && Number.isInteger(digit) && digit >= 1 && digit <= 9) out[cell] = digit
+  }
+  return out
+}
+
+/** Card spec → {givens, values, candidates} (values include givens; candidates only on empty cells). */
+function puzzleMarksOfCard(card) {
+  const givens = puzzleGivensOf(card)
+  const values = Object.assign({}, givens)
+  if (card && card.values && typeof card.values === 'object' && !Array.isArray(card.values)) {
+    for (const cell of Object.keys(card.values)) {
+      const digit = Number(card.values[cell])
+      if (/^r[1-9]c[1-9]$/.test(cell) && Number.isInteger(digit) && digit >= 1 && digit <= 9) values[cell] = digit
+    }
+  }
+  const candidates = {}
+  if (card && card.candidates && typeof card.candidates === 'object' && !Array.isArray(card.candidates)) {
+    for (const cell of Object.keys(card.candidates)) {
+      if (values[cell] !== undefined) continue
+      const raw = card.candidates[cell]
+      if (!Array.isArray(raw)) continue
+      const list = [...new Set(raw.map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 9))].sort((a, b) => a - b)
+      if (list.length) candidates[cell] = list
+    }
+  }
+  return { givens, values, candidates }
+}
+
+/** Catalog entry or restored base card → initial live state record (stateId matches the Client's computeState for a pristine card). */
+function puzzleStateForCard(card, now) {
+  const { givens, values, candidates } = puzzleMarksOfCard(card)
+  const id = String(card && card.id || '')
+  const filled = Object.keys(values).length
+  const candidateCells = Object.keys(candidates).length
+  const hashSeed = {
+    puzzle: id,
+    ...(card && card.variant ? { variant: card.variant } : {}),
+    givens, values, candidates,
+    newCells: [], fills: '', borders: [], frames: [], clues: null, borderColor: '#b23a30',
+  }
+  const stateId = stateIdOfState(hashSeed)
+  let valuesText = ''
+  for (let i = 0; i < 81; i += 1) {
+    const cell = 'r' + String(Math.floor(i / 9) + 1) + 'c' + String((i % 9) + 1)
+    valuesText += values[cell] !== undefined ? String(values[cell]) : '0'
+  }
+  const statusText = filled === 81 ? '已完成' : filled === 0 ? '空盘' : '进行中'
+  const summary = statusText + ' · ' + String(filled) + '/81 格 · 候选 ' + String(candidateCells) + ' 格 · 边界 0 条'
+  const state = {
+    schema: 'sudoku-board/snapshot@1',
+    puzzle: id,
+    stateId,
+    tag: '@' + id + '#' + stateId,
+    ref: '@' + id + '#' + stateId + ':live',
+    purpose: 'live',
+    summary,
+    originalTag: '@' + id + '#' + stateId,
+    edited: false,
+    newCells: [],
+    values,
+    valuesText,
+    candidates,
+    colors: {},
+    colorGroups: {},
+    fills: '',
+    borders: [],
+    frames: [],
+    clues: card && card.clues ? card.clues : null,
+    borderColor: card && card.borderColor ? card.borderColor : '#b23a30',
+    title: card && card.title ? card.title : id,
+    subtitle: card && card.subtitle ? card.subtitle : '',
+    savedAt: now,
+  }
+  if (card && card.variant) state.variant = card.variant
+  if (Object.keys(givens).length) state.givens = givens
+  if (card && Array.isArray(card.links) && card.links.length) state.links = card.links
+  if (card && card.candColors && typeof card.candColors === 'object' && Object.keys(card.candColors).length) state.candColors = card.candColors
+  if (card && card.twoNets && typeof card.twoNets === 'object' && Object.keys(card.twoNets).length) state.twoNets = card.twoNets
+  if (card && Array.isArray(card.als) && card.als.length) state.als = card.als
+  return { state, stateId, summary, filled, candidateCells }
+}
+
+function puzzleCatalogCard(entry) {
+  return { id: entry.id, title: entry.title, subtitle: entry.subtitle, variant: 'classic', givens: Object.assign({}, entry.givens) }
+}
+
+/** Progress counts for a live/snapshot state relative to the puzzle's fixed givens (题目最初 = givens only, no marks). */
+function puzzleProgressOfState(state, fallbackCard) {
+  const values = state && isPlainObject(state.values) ? state.values : {}
+  const candidates = state && isPlainObject(state.candidates) ? state.candidates : {}
+  const givens = state && isPlainObject(state.givens) && Object.keys(state.givens).length ? state.givens : puzzleGivensOf(fallbackCard)
+  let candidateCells = 0
+  let candidateMarks = 0
+  for (const cell of Object.keys(candidates)) {
+    const list = Array.isArray(candidates[cell]) ? candidates[cell] : []
+    if (list.length) { candidateCells += 1; candidateMarks += list.length }
+  }
+  const filled = Object.keys(values).length
+  const givenKeys = Object.keys(givens)
+  const sameAsGivens = filled === givenKeys.length && givenKeys.every((cell) => Number(values[cell]) === Number(givens[cell]))
+  const hasAnnotations = Boolean(
+    (typeof state?.fills === 'string' && state.fills.replace(/[./\s]/g, '') !== '') ||
+    (Array.isArray(state?.borders) && state.borders.length > 0) ||
+    (Array.isArray(state?.links) && state.links.length > 0) ||
+    (isPlainObject(state?.candColors) && Object.keys(state.candColors).length > 0) ||
+    (isPlainObject(state?.twoNets) && Object.keys(state.twoNets).length > 0) ||
+    (Array.isArray(state?.als) && state.als.length > 0) ||
+    (Array.isArray(state?.frames) && state.frames.length > 0),
+  )
+  const atInitial = sameAsGivens && candidateCells === 0 && !hasAnnotations
+  const hasProgress = !atInitial
+  return {
+    filled, candidates: candidateMarks, candidateCells,
+    hasProgress, atInitial, edited: state?.edited === true && hasProgress,
+    percent: Math.round((filled / 81) * 100),
+    stateId: typeof state?.stateId === 'string' ? state.stateId : '',
+  }
+}
+
+function puzzleProgressOfCard(card) {
+  const { givens, values, candidates } = puzzleMarksOfCard(card)
+  return puzzleProgressOfState({ values, candidates, givens, edited: false }, card)
+}
+
+/** Latest sidebar/live state for one puzzle (for progress capture on leave and /puzzles). */
+function latestStateForPuzzle(id, session) {
+  const rows = []
+  const sessions = []
+  if (session && safeSession(session)) sessions.push(safeSession(session))
+  sessions.push('')
+  for (const sess of sessions) {
+    const sb = loadSidebar(sess)
+    if (sb && sb.state && String(sb.state.puzzle || '') === id) rows.push({ at: Date.parse(sb.at || '') || 0, state: sb.state })
+    const lv = loadLiveState(sess)
+    if (lv && lv.state && String(lv.state.puzzle || '') === id) rows.push({ at: Date.parse(lv.at || '') || 0, state: lv.state })
+  }
+  rows.sort((a, b) => b.at - a.at)
+  return rows.length ? rows[0].state : null
+}
+
+function writePuzzleSwitchMirrors(targetState, card, session, now, restoredState) {
+  const safe = safeSession(session) || 'sidebar'
+  const state = restoredState && typeof restoredState === 'object' && String(restoredState.puzzle || '') === String(card.id)
+    ? Object.assign({}, restoredState, { purpose: 'live', ref: '@' + card.id + '#' + String(restoredState.stateId || '') + ':live' })
+    : targetState
+  const text = JSON.stringify({ sessionId: safe, at: now, state }, null, 2) + '\n'
+  const liveText = JSON.stringify({ sessionId: safe, at: now, source: 'puzzle', state }, null, 2) + '\n'
+  const sidebarPerSession = sidebarFileFor(safe)
+  const livePerSession = liveFileFor(safe)
+  const entries = []
+  if (sidebarPerSession) entries.push({ file: sidebarPerSession, text })
+  entries.push({ file: SIDEBAR_FILE, text })
+  if (livePerSession) entries.push({ file: livePerSession, text: liveText })
+  entries.push({ file: LIVE_FILE, text: liveText })
+  entries.push({ file: CURRENT_CARD_FILE, text: JSON.stringify({ updatedAt: now, card, puzzleSwitch: true }, null, 2) + '\n' })
+  writeStateFiles(entries)
+  return state
+}
+
+/** Save the puzzle being left (base card + latest live state/progress) under puzzle-progress/<id>.json; delete when at 题目最初. */
+function saveProgressOnLeave(currentCard, session, now, nextId) {
+  const curId = currentCard && currentCard.id ? String(currentCard.id) : ''
+  if (!curId || !PUZZLE_BY_ID.has(curId) || curId === nextId) return { saved: false }
+  const entry = PUZZLE_BY_ID.get(curId)
+  const live = latestStateForPuzzle(curId, session)
+  const fromLive = live ? puzzleProgressOfState(live, currentCard) : null
+  const fromCard = puzzleProgressOfCard(currentCard)
+  const progress = fromLive || fromCard
+  if (!progress.hasProgress) { removePuzzleProgress(curId); return { saved: false, cleared: true } }
+  const card = currentCard && typeof currentCard === 'object' ? currentCard : puzzleCatalogCard(entry)
+  const rec = {
+    id: curId,
+    card,
+    state: live || null,
+    stateId: progress.stateId || (live && live.stateId) || '',
+    savedAt: now,
+    updatedAt: now,
+    progress: { filled: progress.filled, candidates: progress.candidates, candidateCells: progress.candidateCells, percent: progress.percent, hasProgress: true },
+  }
+  return { saved: writePuzzleProgress(curId, rec), progress }
+}
+
+/** Switch the shared current board to a built-in catalog puzzle (Nx01–Nx65); writes current-card + sidebar/live mirrors with puzzleSwitch:true. */
+function switchPuzzle(rawId, session, nowOverride) {
+  const id = normalizePuzzleId(rawId)
+  if (!id) return { ok: false, error: 'unknown puzzle id; available: Nx01–Nx65 (e.g. "Nx55")' }
+  const entry = PUZZLE_BY_ID.get(id)
+  const now = nowOverride || new Date().toISOString()
+  const current = loadCurrentCard()
+  const curId = current && current.card && current.card.id ? String(current.card.id) : ''
+  if (curId === id) {
+    const live = latestStateForPuzzle(id, session)
+    const initial = puzzleStateForCard(current.card, now)
+    return {
+      ok: true, id, title: (current.card && current.card.title) || entry.title, card: current.card,
+      updatedAt: current.updatedAt || '', puzzleSwitch: false, unchanged: true, restored: Boolean(readPuzzleProgress(id)),
+      stateId: (live && live.stateId) || initial.stateId, level: entry.level, seScore: entry.seScore, seLevel: entry.seLevel,
+    }
+  }
+  // 1) leaving the current puzzle: save its base card/progress (catalog puzzles only; MaEw/Mefr/imported are not saved).
+  const leave = saveProgressOnLeave(current.card, session, now, id)
+  // 2) target: restore saved base card when present, otherwise build a pristine card from the catalog.
+  const saved = readPuzzleProgress(id)
+  const restored = Boolean(saved && saved.card)
+  const card = restored ? saved.card : puzzleCatalogCard(entry)
+  const initial = puzzleStateForCard(card, now)
+  const restoredState = restored && saved.state && String(saved.state.puzzle || '') === id ? saved.state : null
+  const state = writePuzzleSwitchMirrors(initial.state, card, session, now, restoredState)
+  return {
+    ok: true, id, title: card.title || entry.title, card,
+    updatedAt: now, puzzleSwitch: true, restored,
+    stateId: String(state.stateId || initial.stateId),
+    level: entry.level, seScore: entry.seScore, seLevel: entry.seLevel,
+    leftPuzzle: leave.saved ? curId : (leave.cleared ? curId : ''),
+  }
+}
+
+/** GET /sudoku-board/puzzles payload: catalog + SE + progress (已填/候选/做过) for the picker. */
+function puzzlesPayload(session) {
+  const current = loadCurrentCard()
+  const currentId = current && current.card ? String(current.card.id || '') : ''
+  const currentLive = currentId ? latestStateForPuzzle(currentId, session) : null
+  const currentState = currentLive || null
+  const list = PUZZLE_CATALOG.map((entry) => {
+    const saved = readPuzzleProgress(entry.id)
+    const isCurrent = entry.id === currentId
+    const state = isCurrent ? (currentState || null) : (saved && saved.state ? saved.state : null)
+    const card = isCurrent ? current.card : (saved && saved.card ? saved.card : null)
+    let progress
+    if (state) progress = puzzleProgressOfState(state, card || puzzleCatalogCard(entry))
+    else if (card) progress = puzzleProgressOfCard(card)
+    else progress = puzzleProgressOfState({ values: entry.givens, candidates: {}, givens: entry.givens, edited: false }, null)
+    if (saved && !isCurrent && !progress.hasProgress) progress = Object.assign({}, progress, { hasProgress: true, edited: true })
+    return {
+      id: entry.id, n: entry.n, title: entry.title, subtitle: entry.subtitle, level: entry.level,
+      givensCount: entry.givensCount,
+      se: entry.se, seScore: entry.seScore, seLevel: entry.seLevel,
+      current: isCurrent,
+      progress: Object.assign({}, progress, {
+        hasProgress: Boolean(progress.hasProgress || (saved && progress.hasProgress)),
+        saved: Boolean(saved),
+        savedAt: saved ? (saved.savedAt || '') : '',
+        atInitial: Boolean(progress.atInitial && !saved),
+      }),
+    }
+  })
+  const currentEntry = PUZZLE_BY_ID.get(currentId) || null
+  return {
+    ok: true,
+    total: list.length,
+    levels: PUZZLE_LEVELS.slice(),
+    levelOrder: PUZZLE_LEVEL_ORDER.slice(),
+    currentId,
+    puzzleSwitch: current.puzzleSwitch === true,
+    current: {
+      id: currentId,
+      title: current.card && current.card.title ? current.card.title : currentId,
+      inCatalog: Boolean(currentEntry),
+      level: currentEntry ? currentEntry.level : '',
+      seScore: currentEntry ? currentEntry.seScore : null,
+      seLevel: currentEntry ? currentEntry.seLevel : '',
+      updatedAt: current.updatedAt || '',
+    },
+    puzzles: list,
+    generatedAt: new Date().toISOString(),
+  }
 }
 
 function applyAction(args, session) {
@@ -2098,6 +2423,66 @@ export function apply(ctx) {
         }
         return
       }
+      if (pathname === PREFIX + '/puzzles' && req.method === 'GET') {
+        const session = url.searchParams.get('sessionId') || ''
+        sendJson(res, 200, puzzlesPayload(session))
+        return
+      }
+      if (pathname === PREFIX + '/puzzle' && req.method === 'GET') {
+        const rawId = url.searchParams.get('id') || ''
+        if (rawId) {
+          const id = normalizePuzzleId(rawId)
+          if (!id) { sendJson(res, 404, { ok: false, error: 'unknown puzzle id; available: Nx01–Nx65' }); return }
+          const entry = PUZZLE_BY_ID.get(id)
+          const saved = readPuzzleProgress(id)
+          const card = saved && saved.card ? saved.card : puzzleCatalogCard(entry)
+          sendJson(res, 200, {
+            ok: true, id, title: card.title || entry.title, card,
+            restored: Boolean(saved && saved.card), source: saved && saved.card ? 'saved' : 'catalog',
+            stateId: saved && saved.stateId ? saved.stateId : puzzleStateForCard(card, new Date().toISOString()).stateId,
+            level: entry.level, seScore: entry.seScore, seLevel: entry.seLevel,
+          })
+          return
+        }
+        const current = loadCurrentCard()
+        const cid = current.card && current.card.id ? String(current.card.id) : ''
+        const entry = PUZZLE_BY_ID.get(cid) || null
+        sendJson(res, 200, {
+          ok: true, id: cid, title: (current.card && current.card.title) || cid, card: current.card,
+          updatedAt: current.updatedAt || '', puzzleSwitch: current.puzzleSwitch === true,
+          inCatalog: Boolean(entry), restored: Boolean(readPuzzleProgress(cid)),
+          level: entry ? entry.level : '', seScore: entry ? entry.seScore : null, seLevel: entry ? entry.seLevel : '',
+        })
+        return
+      }
+      if (pathname === PREFIX + '/puzzle' && req.method === 'POST') {
+        if (!sameOrigin(req)) { sendJson(res, 403, { ok: false, error: 'cross-origin' }); return }
+        try {
+          const body = JSON.parse(await readBody(req) || '{}')
+          const id = normalizePuzzleId(body && (body.id || body.puzzle || body.puzzleId))
+          if (!id) { sendJson(res, 400, { ok: false, error: 'body.id must be a built-in catalog id Nx01–Nx65 (e.g. "Nx55")' }); return }
+          const session = body && typeof body.sessionId === 'string' ? body.sessionId : ''
+          const result = switchPuzzle(id, session)
+          if (!result.ok) { sendJson(res, 400, result); return }
+          sendJson(res, 200, result)
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
+        }
+        return
+      }
+      if (pathname === PREFIX + '/puzzle-progress' && req.method === 'POST') {
+        if (!sameOrigin(req)) { sendJson(res, 403, { ok: false, error: 'cross-origin' }); return }
+        try {
+          const body = JSON.parse(await readBody(req) || '{}')
+          const id = normalizePuzzleId(body && (body.id || body.puzzle || body.puzzleId))
+          if (!id) { sendJson(res, 400, { ok: false, error: 'body.id must be a built-in catalog id Nx01–Nx65' }); return }
+          const cleared = removePuzzleProgress(id)
+          sendJson(res, 200, { ok: true, id, cleared, clearedAt: new Date().toISOString() })
+        } catch (error) {
+          sendJson(res, 400, { ok: false, error: String(error && error.message ? error.message : error) })
+        }
+        return
+      }
       if (pathname === PREFIX + '/current-card' && req.method === 'GET') {
         const current = loadCurrentCard()
         const updatedAt = current.updatedAt || ''
@@ -2254,12 +2639,12 @@ export function apply(ctx) {
       + 'Snapshots/sidebar states include values, candidates, colours, borders, clues, summary, edited/originalTag, plus annotation layers links/candColors/twoNets/als and the unified-history record `history` ({nodes:[label...], current}; all tools share one timeline and one 撤销 button; 填数 is 假设 by default; no 假设 button) — legacy `assumptions` records may still appear in old snapshots. '
       + 'VIBE SUDOKU (Mefr demo): the user marks 2+ cells with 多选 (marking only — the card no longer auto-inserts a composer quote/reference and never steals focus), then clicks 记录/分析/提示; the inserted tag carries the cells, e.g. `@Mefr#1a2b3c4d:analyze[r3c1,r3c2,r3c3]`. A legacy selection quote `[cells@Mefr#<stateId>]` (possibly inside a Markdown blockquote) is still accepted. Read the exact board + selection with action "reference" (pass the whole tag or the stateId; selection = cells in the tag/quote, else tag snapshot.selection, else reference selection; for tags/plain stateIds the key snapshot snapshots/<stateId>.json is the current board — a same-stateId selection reference may carry stale annotations; only a legacy [cells@Puzzle#stateId] quote prefers its saved reference; NEVER substitute the sidebar/live board when a tag/quote is present). Action "current" gives the latest card/sidebar state when there is no tag/quote. '
       + 'Then verify any claimed technique on the current candidates; if it does not hold, explain and do NOT change the board. To change the board call action "apply" with base=<stateId or tag from the user (cells in the tag are used as selection) or "current">, ops=[...] and optional meta={intent,technique,selection,label}. Ops: fill{cell,digit} (auto-cleans peer candidates), candidate{cell,digit,on}, addCandidates/removeCandidates{cells,digits}, clearCell{cells}, autoCandidates{mode:"fill"|"replace"}, cleanCandidates{}, color{cells,color}, candColor{cell,digit,color}, link{from:{cell,digit}|{cells:[...],digit},to:{cell,digit}|{cells:[...],digit},kind:"auto"|"strong"|"weak"} (grouped endpoints: 2+ same-digit cells, Grouped X-Chain), clearLinks, clearCandColors, clearTwoNets, clearFills, als{notation} (ALS XY-Wing notation: groups A/B/C, rc X/Y, z, targets → drawn on the board + legend; annotation only), clearAls, restore (with base=previous stateId to undo). Colours: blue/magenta/green/orange/yellow/red/purple/grey/lime or "". Apply hard-validates (givens locked, 1–9, row/column/3×3 duplicates, valid cells/links); stale candidates are warnings. On ok:true + changed:true, reply with a short reason + the returned `cardFence` VERBATIM (new `sudoku-board` card; it becomes the latest card; do not hand-edit it). On ok:false nothing was written — explain and stop. For pure questions/hints reply text only. Never reveal the complete solution; hints give at most one logical step. Hints/explanations are read-only by default; only act when the user asks for an operation. Undo: apply base=<undoStateId> with ops:[{op:"restore"}]. '
-      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag, with/without [cells]), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), reference (pass id: stateId, a tag with/without [cells], or a legacy quote; reads the pinned board + selection; tags/bare ids use the key snapshot first, legacy quotes use the selection reference first), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, cleanup (prune/compact the bounded key-state store; dryRun:"true" to inspect), '
+      + 'Actions: latest (default; most recent tag snapshot), snapshot (pass id: stateId such as 1a2b3c4d, or the whole tag, with/without [cells]), sidebar (live right-sidebar state; alias live), current (newest of latest-card live + sidebar + selection reference), puzzle (alias switch-puzzle; pass id=Nx01–Nx65 e.g. {action:"puzzle",id:"Nx55"} when the user says 切到/换到 Nx.. with no tag: switches the shared current board to that built-in catalog puzzle, writes current-card + sidebar/live mirrors with puzzleSwitch:true so the right sidebar remounts and other devices follow, saves the previous puzzle base under puzzle-progress/<id>.json; returns ok/id/title/card/updatedAt/puzzleSwitch/restored/stateId; do NOT emit a new card fence unless the user asks for a chat board; after switching, sidebar/current reflect the new puzzle), reference (pass id: stateId, a tag with/without [cells], or a legacy quote; reads the pinned board + selection; tags/bare ids use the key snapshot first, legacy quotes use the selection reference first), apply (apply ops to a base state and return a new card fence), history (last N clicks), status, cleanup (prune/compact the bounded key-state store; dryRun:"true" to inspect), '
       + 'backtrack (alias rollback/restore; when the user asks to go back to a previous error-free board: scans the record/analyze/hint tag snapshots of the current puzzle newest-first, validates each for errors (classic: givens unchanged + row/column/3×3 box duplicates + stale candidates; chaos: clues/borders/colour groups too), restores the most recent error-free one to the live board by rewriting current-card.json + sidebar live state; pass id to target a specific tag, dryRun:"true" to inspect only). '
       + 'Files fallback: ~/.dsh/state/sudoku-board/snapshots/<stateId>.json, latest.json, history.jsonl, sidebar.json, sidebar-<sessionId>.json, references/<stateId>.json, live.json, vibe-log.jsonl, current-card.json, backtrack.json. Bounded key-state store: snapshots max 40 (only states referenced by retained history + latest/backtrack anchors), history max 120 compact lines, references max 8 (selection pointers; full state only when not in snapshots), per-session caches max 8 per kind, logs 100 lines; cleanup runs at load + on an idle coalesced timer after tag/apply/backtrack/sidebar/live/reference writes (never on the request path; \`GET /current-card\` supports ETag/304 + \`?since\` tiny unchanged, as do \`GET /live\`/\`GET /sidebar\`), and immediately for action cleanup or scripts/cleanup.mjs.',
     parameters: {
-      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | cleanup | backtrack (alias rollback/restore; restores the most recent error-free tag board)' },
-      id: { type: 'string', description: 'For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze) — tags with multi-selected cells like @Mefr#1a2b3c4d:analyze[r2c1,r2c8] are accepted too. For action=reference: the 8-hex stateId, a tag with/without [cells], or the whole legacy selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId (tag-with-cells accepted) to restore instead of the automatic newest error-free pick for the current puzzle' },
+      action: { type: 'string', description: 'latest (default) | snapshot | sidebar (alias live) | current | reference | apply | history | status | cleanup | backtrack (alias rollback/restore; restores the most recent error-free tag board) | puzzle (alias switch-puzzle; pass id=Nx01–Nx65; switches the shared current board to a built-in catalog puzzle and writes current-card + sidebar/live mirrors with puzzleSwitch:true)' },
+      id: { type: 'string', description: 'For action=puzzle/switch-puzzle: built-in catalog id Nx01–Nx65 (e.g. Nx55). For action=snapshot: the 8-hex stateId or a full tag @<puzzle>#<stateId>:<purpose> (e.g. @MaEw#1a2b3c4d:record, @Mefr#1a2b3c4d:analyze) — tags with multi-selected cells like @Mefr#1a2b3c4d:analyze[r2c1,r2c8] are accepted too. For action=reference: the 8-hex stateId, a tag with/without [cells], or the whole legacy selection quote [cells@<puzzle>#<stateId>]. For action=backtrack: optional specific tag/stateId (tag-with-cells accepted) to restore instead of the automatic newest error-free pick for the current puzzle' },
       base: { type: 'string', description: 'For action=apply: stateId or tag (with/without [cells], e.g. @Mefr#1a2b3c4d:analyze[r2c1,r2c8]) from the user, or "current"/"latest" to use the newest live/reference state. Cells in the tag/quote become the selection. Required when the tag/quote pins a specific board; omit only for plain commands.' },
       ops: { type: 'array', description: 'For action=apply: non-empty ops array, e.g. [{"op":"removeCandidates","cells":["r2c4"],"digits":[5]}, {"op":"candColor","cell":"r3c1","digit":5,"color":"red"}, {"op":"als","notation":{"type":"als-xy-wing","groups":{"A":{"cells":[...],"digits":[...]},"B":{...},"C":{...}},"rc":[{"id":"X","digit":5,"between":["A","C"]},{"id":"Y","digit":9,"between":["B","C"]}],"z":[7,8],"targets":[{"cell":"r4c3","digits":[7,8]}]}}]. Supported: fill, candidate, addCandidates, removeCandidates, clearCell, autoCandidates, cleanCandidates, color, candColor, link, clearLinks, clearCandColors, clearTwoNets, clearFills, als, clearAls, restore.' },
       meta: { type: 'object', description: 'For action=apply: optional provenance, e.g. {"intent":"eliminate","technique":"swordfish","selection":["r3c1","r3c2","r3c3"],"label":"三剑鱼/三数对"} (does not affect validation).' },
@@ -2304,6 +2689,12 @@ export function apply(ctx) {
           if (!dryRun) { try { flushScheduledCleanup() } catch { /* ignore */ } }
           const report = runStoreCleanup({ dryRun, keepSessions: session ? [safeSession(session)] : [] })
           return JSON.stringify(Object.assign({ ok: Boolean(report) }, report || { error: 'cleanup failed' }))
+        }
+        if (action === 'puzzle' || action === 'switch-puzzle') {
+          const rawId = args && (args.id || args.puzzle || args.puzzleId || args.target)
+          const result = switchPuzzle(rawId, session)
+          if (result.ok) result.note = '已切换共享当前盘面（写 current-card + sidebar/live 镜像，puzzleSwitch:true）；右侧栏/当前盘面已跟随；除非用户要求聊天卡，不要发新 card fence。'
+          return JSON.stringify(result)
         }
         if (action === 'backtrack' || action === 'rollback' || action === 'restore') {
           return JSON.stringify(backtrackAction(args, session))
@@ -2402,7 +2793,7 @@ export function apply(ctx) {
           const limit = Number.isFinite(raw) && raw > 0 ? Math.min(100, Math.floor(raw)) : 20
           return JSON.stringify({ ok: true, history: loadHistory(limit) })
         }
-        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | current | reference | apply | history | status | backtrack)' })
+        return JSON.stringify({ ok: false, error: 'unknown action "' + action + '" (use latest | snapshot | sidebar | current | reference | apply | history | status | backtrack | puzzle)' })
       } catch (error) {
         return JSON.stringify({ ok: false, error: String(error && error.message ? error.message : error) })
       }

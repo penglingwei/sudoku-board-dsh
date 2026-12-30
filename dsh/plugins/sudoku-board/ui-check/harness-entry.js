@@ -46,7 +46,7 @@ window.__sudokuBoardSaveSnapshot = async function saveSnapshot(payload) {
 // returns the test card; POST /sudoku-board/sidebar records live-sync payloads.
 // Anything else falls through to the native fetch.
 const nativeFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null
-window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok', updatedAt: '', notModified304: 0, conditionalGets: 0, etag: '' }
+window.__sidebarState = { currentCard: null, gets: 0, posts: [], mode: 'ok', updatedAt: '', notModified304: 0, conditionalGets: 0, etag: '', puzzles: [], puzzleCards: {}, puzzleSwitches: [], progressClears: [], puzzleSwitch: false }
 function fakeJson(body, ok = true, status = 200, headers = null) {
   const hdrs = headers || {}
   const res = { ok, status, json: async () => body }
@@ -83,7 +83,35 @@ window.fetch = function stubbedFetch(url, init) {
       window.__sidebarState.notModified304 += 1
       return fakeJson({ ok: true, unchanged: true, updatedAt }, true, 200, { etag })
     }
-    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test', updatedAt }, true, 200, { etag })
+    return fakeJson({ ok: true, card: window.__sidebarState.currentCard, source: 'test', updatedAt, puzzleSwitch: Boolean(window.__sidebarState.puzzleSwitch) }, true, 200, { etag })
+  }
+  if (u === '/sudoku-board/puzzles' || u.indexOf('/sudoku-board/puzzles?') === 0) {
+    const cards = Array.isArray(window.__sidebarState.puzzles) ? window.__sidebarState.puzzles : []
+    const levels = Array.isArray(window.__sidebarState.levels) && window.__sidebarState.levels.length ? window.__sidebarState.levels.slice() : []
+    if (!levels.length) for (const c of cards) if (c && c.level && levels.indexOf(c.level) === -1) levels.push(c.level)
+    return fakeJson({
+      ok: true, total: cards.length, levels, levelOrder: levels,
+      currentId: window.__sidebarState.currentCard ? String(window.__sidebarState.currentCard.id || '') : '',
+      puzzles: cards,
+    }, true, 200)
+  }
+  if (u === '/sudoku-board/puzzle' && init && String(init.method || '').toUpperCase() === 'POST') {
+    let payload = null
+    try { payload = JSON.parse(init.body) } catch { payload = null }
+    window.__sidebarState.puzzleSwitches.push(payload)
+    const id = payload && payload.id
+    const card = (window.__sidebarState.puzzleCards && window.__sidebarState.puzzleCards[id]) || { id, title: '题目 ' + id, subtitle: '', variant: 'classic', givens: {} }
+    const restored = Boolean(window.__sidebarState.restoredIds && window.__sidebarState.restoredIds.indexOf(id) >= 0)
+    window.__sidebarState.puzzleSwitch = true
+    window.__sidebarState.currentCard = card
+    window.__sidebarState.updatedAt = new Date(Date.UTC(2026, 11, 30, 4, 0, 0) + (window.__sidebarState.puzzleSwitches.length * 1000)).toISOString()
+    return fakeJson({ ok: true, id, title: card.title || id, card, updatedAt: window.__sidebarState.updatedAt, puzzleSwitch: true, restored, stateId: id + '-state' }, true, 200)
+  }
+  if (u === '/sudoku-board/puzzle-progress' && init && String(init.method || '').toUpperCase() === 'POST') {
+    let payload = null
+    try { payload = JSON.parse(init.body) } catch { payload = null }
+    window.__sidebarState.progressClears.push(payload)
+    return fakeJson({ ok: true, id: payload && payload.id, cleared: true }, true, 200)
   }
   if (u === '/sudoku-board/sidebar' && init && String(init.method || '').toUpperCase() === 'POST') {
     let payload = null
@@ -228,6 +256,13 @@ window.__renderSidebar = async function renderSidebar(card, opts) {
   window.__sidebarState.conditionalGets = 0
   window.__sidebarState.bumpSeq = 0
   window.__sidebarState.mode = opts && opts.mode === 'fail' ? 'fail' : 'ok'
+  window.__sidebarState.puzzles = opts && Array.isArray(opts.puzzles) ? opts.puzzles : []
+  window.__sidebarState.levels = opts && Array.isArray(opts.levels) ? opts.levels.slice() : []
+  window.__sidebarState.puzzleCards = opts && opts.puzzleCards && typeof opts.puzzleCards === 'object' ? opts.puzzleCards : {}
+  window.__sidebarState.restoredIds = opts && Array.isArray(opts.restoredIds) ? opts.restoredIds : []
+  window.__sidebarState.puzzleSwitches = []
+  window.__sidebarState.puzzleSwitch = false
+  window.__sidebarState.progressClears = []
   root.render(React.createElement('div', {
     id: 'sidebar-shell',
     style: {

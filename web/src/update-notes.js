@@ -1,26 +1,29 @@
-// 续三十五（2026-12-29 19:56 用户）· 更新说明面板内容。
-// 用户：现在网站的难度评分和用到的技巧有关系吗？做完之后评估一下我用的策略对应多少评分；比标准解答评分高说明用了更高难度技巧、其实有简单解；
-// 弹窗显示：用了多少时间 / 这数独是什么难度 / 我的技巧对应什么难度 / 一个分享按钮 —— 设计完成卡片，正向激励。
+// 续三十六（2026-12-30 上午 · 右边栏对齐第一批）· 更新说明面板内容。
+// 来源：12-29 17:24 用户「数独 dsh 右边栏插件跟 github pages 网页对齐，功能都对齐」顺延项；
+// 12-30 11:47 用户「昨天网络断了导致没有开发完的需求还在开发吗？」→ 继续做并上线右边栏「选择题目 / 切题 / 每题目进度 / SE 参考分 / 做过 / 随机一题」。
 // 随每次发布手工维护；updatedAt 用于面板/确认条显示（本地时区 CST 文案）。纯数据模块，方便单测/审阅。
 export const UPDATE_NOTES = {
-  updatedAt: '20:55 CST',
-  title: '续三十五 · 2026-12-29 晚',
-  intro: '这一批对应 19:56 的提问与设计请求：难度评分和技巧是什么关系？完成题目后自动弹一张正向激励「完成卡」——用时、题目难度、我的技巧难度、对比结论与分享按钮。',
+  updatedAt: '12:20 CST',
+  title: '续三十六 · 2026-12-30 上午',
+  intro: '这一批兑现 12-29 17:24「右边栏插件跟网页功能对齐」里的题库/选关/SE/做过/进度/切题：右边栏新增「选择题目」按钮 → 内置 Nx01–Nx65 目录（9 个等级筛选 + 做过 + 全部 + 随机一题 + SE 参考分 + 已填/候选/进度条）；切题写共享当前盘面并让右侧栏/其他设备跟随；每题目进度（marks + timeline）本地保留，重做回题目最初会清掉该题存档。',
   implemented: [
-    '先回答「难度评分和技巧有关系吗」：有，但现在的 SE 参考分是「题目标准难度」，不是按你的实际下法——用已实现检测器按 SE 参考阶梯由简到难模拟一条标准逻辑解，题目参考分 = 路径里最难技巧的权重 + 0.1×(该最难技巧多用次数−1)，夹 1.0–11.9（内置 50 题离线预算 4.5–9.9；自定义/导入题在卡片里用同一算法现场估算，80 给定约 0ms、易题约 5ms、7+ 约 0.2s）。它回答「这题按标准逻辑解有多难」，不回答「你用了什么技巧」。',
-    '完成题目自动弹「完成卡」（19:56 用户「完成卡片，正向激励」）：81 格全对（手动/自动1/逻辑工具完成）→ 自动弹卡，正向激励、不打扰：完成即冻计时用时的同时展示——用时（冻结 mm:ss）、题目难度（SE 参考分 + 档位，如「SE 6.0 · 专家 · 硬核」；自定义题现场估算并注明）、我的技巧难度（实际用到的技巧最大权重 + 档位 + 本局技巧 chips 与次数）、对比结论、计分口径小字说明；header inert / Esc / × / 关闭 / 点遮罩关闭，焦点进卡；手机 390×844 不溢出。',
-    '「我的技巧难度」= 本局时间轴里实际用到的技巧的最大权重（不是题目难度）：① 逻辑工具命中应用的技巧按 SE 参考权重——强链环 6.8、异数环/AIC 7.0、XY链/X环 6.5、X链 6.0、带鳍鱼 5.0–5.6、BUG+1 5.6、UR 4.6–5.0、翼 4.2–4.6、鱼 4.0–4.6、数对 3.0–4.2、区块排除 2.0、排除法 1.4、唯一余数 1.0；ALS 6.5、剩余 2.2–2.6 为扩展近似（卡片说明里写明）；② 自动1（唯一余数 1.0 / 含区块唯一位置 1.4）；③ 手动填数：该格只剩 1 个合法候选 → 唯一余数 1.0；该数字在宫/行列只剩 1 个位置 → 排除法 1.2–1.4；其余手动非单数填数 → 假设 / 试填 8.5（填数默认就是假设；对应「我用高难度猜法/试数、其实有简单解」）；④ 撤销/重启/回看：被撤销或被重启清掉的操作不计，回看保留未来按当前指针重放；被撤销的「重启」恢复重启前的栈。',
-    '对比 + 正向激励：你的技巧难度 > 题目 SE → 「挑战成功：你用了更高阶的技巧！」并点明「这题其实有更简单的路，你却硬核推完了」；< → 「漂亮：比标准解更简洁！」；≈ → 「稳：与标准解难度相当！」；纯手填/无技巧记录 → 「全程独立完成！」（手动填数步数如实展示，不编造技巧分）；自定义题若无法评 SE → 「完成！」+ 你的技巧难度，不做比较。例：Nx57（SE 6.0）用强链环（6.8）→ 更高阶；Nx25（SE 6.5）用 X链（6.0）→ 更简洁。',
-    '分享按钮「分享战绩」：有 navigator.share 时调用系统分享，否则复制分享文案（题目 + 用时 + 题目难度 + 我的技巧难度与技巧 + 结论 + 站点 URL）并在卡内提示「已复制分享文案 ✓」+ 状态提示；分享文案与完成卡同源，不含完整答案。',
-    '完成卡出现/重开规则：只在本局「刚做完」的 0→1 完成瞬间自动弹（手动填最后一格、自动1 填完、逻辑工具完成都走同一完成检测）；关闭后计时条保留「完成卡」按钮可随时重开（含刷新后）；刷新已完成盘面 / 切题到已完成盘面不自动弹；撤销/改盘回未完成自动关闭完成卡、解除完成态并恢复计时；「重做」回题目最初同样关闭。',
-    '测试/文档：新增 web/test/finish-card.test.mjs（8 组：手动填数分类/逻辑标签解析/80 给定相当/71 给定猜+自动1 更高阶/逻辑更高阶·更简洁·相当/撤销·重启·回看重放/ALS·自动1·无状态·无评分/SE 一致）并接入 web npm test；E2E 新增 finishcard loop（11 checks：80 给定相当卡/分享复制/关闭重开/撤销关闭/再次完成/刷新不自动弹+可重开；71 给定猜+自动1 更高阶卡/分享/手机不溢出）；timerfinish 扩到 16 checks（自动弹卡、刷新不自动弹、完成卡入口）；全量 40 loops / 725 checks / 0 failed；artifacts/r35-finish-card/（Before=线上续三十四 d567b2266444 / After=本地续三十五 + live-after）。',
+    '右边栏顶部新增「选择题目」触发按钮（data-sb-puzzle-trigger）+ 当前题标签（Nx55 · 硬核 · SE 6.7 / 已做 N 道）：点开内置 Nx01–Nx65 选题目录（data-sb-puzzle-picker）；再次点击当前题、Esc、×、点遮罩均可关闭；窄到 360px 仍完整可滚动。',
+    '选题目录：65 题 = Nx01–Nx65（reference/Nx*.json 题面 + 标题/副标题/等级）；筛选胶囊按 硬核 → 奇趣 → 炼狱 → 地狱 → 宗师 → 大师 → 挑战 → 进阶 → 中等 顺序 + 做过 + 全部；每张卡显示 编号/关卡名/等级/SE 参考分（SE 6.7）/已填 n/81/候选 m/进度条/当前徽标；右上「随机一题」（从当前全部目录随机换一题，不含当前题）；做过 = Host 存档或当前题有 marks/进度（filter 实时过滤）。',
+    'SE 参考分：新增 lib/puzzle-catalog.mjs（scripts/gen-puzzle-catalog.mjs 生成，65 题 + SE 现场按 web/src/se-rating.js seRate 算一次固化；不写答案/求解路径）；Nx01 2.0、Nx04 4.4、Nx25 6.5、Nx35 6.5、Nx55 6.7、Nx65 6.5。',
+    'Host 新路由：GET /sudoku-board/puzzles（65 题目录 + levels + currentId + 每题 progress{filled,candidates,candidateCells,percent,hasProgress,edited,saved,atInitial}）；GET /sudoku-board/puzzle（当前题或 ?id=Nx55 预览：card/restored/source/stateId）；POST /sudoku-board/puzzle {id, sessionId} 切题（校验 Nx01–Nx65）；POST /sudoku-board/puzzle-progress {id, clear:true} 清该题存档；current-card GET 保持旧字段 card/ok/source/updatedAt 不变（puzzleSwitch 标记走 /puzzle 与文件）。',
+    '切题写入：POST /puzzle 原子写 current-card.json（含 puzzleSwitch:true）+ 右侧栏/实时镜像（sidebar.json、sidebar-<session>.json、live.json、live-<session>.json）；返回 {ok,id,title,card,updatedAt,puzzleSwitch:true,restored,stateId}；其他设备/右侧栏轮询 current-card 自动跟随；切回同一题是 no-op（puzzleSwitch:false, unchanged:true）；MaEw/Mefr/导入题不保存 base。',
+    '每题目进度：离开某题时若该题有 marks/进度（填数/候选/颜色/链/候选色/双色/ALS/假设等）→ 把当前 base card + 最近 live state 存到 puzzle-progress/<id>.json；返回该题时 restored:true 并还原 base card（草稿里 marks + timeline 一起恢复）；题目最初（只剩 givens）不存档；「重做」到题目最初会 POST 清掉该题存档（sidebar onEditorState 检测重启节点）→ 再离开不会存；puzzle-progress 目录自动创建，损坏/旧格式安全忽略。',
+    '右边栏草稿按题目稳定 scope：sidebar:<puzzleId>（原来 sidebar:<updatedAt>）；旧版 sidebar:<updatedAt> 草稿在加载时自动迁移到新 scope；裁剪时保留所有 sidebar:* 草稿（不再只留 4 个）；切题 remount 跳过「旧草稿过期」守卫（skipStaleDraftGuard，puzzleSwitch 标记由 /puzzle 读；current-card GET 不在响应里加字段）→ 切回 Nx55 时旧 savedAt 草稿也能恢复 marks + timeline（实测 r1c1=1、25 值、stateId ca3fe8ca 恢复）；其他设备跟随 puzzleSwitch 时同样跳过。',
+    'sudoku_board 工具新增 action "puzzle"（别名 "switch-puzzle"）：{"action":"puzzle","id":"Nx55"} 直接切共享当前盘面，不需要 tag、也不发新 card fence；返回 ok/id/title/card/updatedAt/puzzleSwitch/restored/stateId；之后 sidebar/current 反映新题；未知 id 返回 ok:false + 提示 Nx01–Nx65。',
+    '测试/证据：新增 test/puzzle-switch.test.mjs（8 组：65 题目录/等级顺序/SE/进度 · /puzzle?id 与 Client parseSpec stateId 一致 · 切题写 current-card+sidebar/live 且旧 current-card 字段不变 · 编辑后离开存 puzzle-progress/<id>.json 并 restored:true · 同题 no-op · clear/重做/题目最初离开不存档 · MaEw 不存/非法 id/跨域拒 · action puzzle）；真实浏览器侧栏 harness 13 项（选择题目/65 卡/9+做过+全部 chips/硬核 20 中等 3 做过 1/切 Nx55→切 Nx56→带旧草稿切回恢复 25 值/重做清档回 24 值/随机/ Esc 关闭/360 宽不溢出/close），截图见 artifacts/r36-sidebar-picker/。',
   ],
   pending: [
-    '「我的技巧难度」按本局时间轴可记录的操作统计：心里想但没在逻辑工具/自动1/填数里体现的技巧不会被算入；纯手填单数仍按唯一余数/排除法，手动非单数按假设/试填 8.5；状态导入/刷新后时间轴从导入起算，历史不完整时只统计可追溯部分（不编造）。',
-    '题目 SE 是自算参考分（非官方 Sudoku Explainer 实现）；自定义题现场 seRate 估算正常 ≤0.3s，极端自定义盘可能更慢；SE 权重表之外的新技巧（异数环 7.0、ALS 6.5、剩余 2.2–2.6）为完成卡扩展近似。',
-    '完成卡在桌面/手机已测（1280×900、390×844）；真机触摸仍待手测；分享使用系统分享或复制文案，未生成图片卡片。',
-    '右边栏插件与网页功能对齐（含计时/完成卡/求解器/题库/SE 分/导入导出等）顺延为续三十六；本批只改网页端。',
-    '续三十三已列仍待处理沿用：显性四数组被报成三数组、强链环点节点候选被异数链抢先、无选区+注释提示文案、刷新后 toolCands 不保留、WXYZ 待删格、多实例多删但合法、Nx35 不在网页内置、M/S-Wing/VWXYZ 按用户 16:54 不加。',
+    '右边栏与网页的其余对齐继续下一批：计时/暂停、完成卡、数独求解器（下一步提示）、导入/导出（记录/状态/题面）、说明/帮助、更新说明面板、部署 Prompt、以及右边栏的逻辑工具页签（当前仍只在网页端）；本批只上线题库/选关/SE/做过/进度/切题与 action=puzzle。',
+    '题库范围差异：右边栏选题目录 = Nx01–Nx65（65 题，含 Nx01–Nx24 入门/进阶/挑战/大师与 Nx34/35 等）；网页选关仍是 50 题（Nx25–Nx34、Nx36–Nx75，Nx35 不在网页内置）——是否统一到同一题库留待下一批确认。',
+    '切题进度恢复依赖本机 localStorage 草稿（marks + timeline）；Host 侧只存 base card + 最近 live state 用于进度/已填展示与跨端跟随；换浏览器/清 localStorage 后会回到 base card（Host 的 live state 仍保留供当前题显示）；坏草稿/配额满时保留 base card 不阻塞切题。',
+    '今天 11:57 新需求（ALS 子菜单「执行」真实删数；数链先画链 + 标删数 + 「执行」按钮，并按染色/强弱链笔记做相关性加权；风筝线/摩天楼误报 X+1 与「命中策略却无删数」）作为续三十七单独立项处理，不在本批范围内。',
+    '真机触摸手测仍待补；360px 窄侧栏与 420px 桌面侧栏已用真实 Chrome 鼠标验证；选题目录 65 卡一次性渲染、窄屏自动 2 列、无横向溢出。',
+    '续三十五已列仍待处理沿用：我的技巧难度按时间轴可记录操作统计；题目 SE 为自算参考分（非官方）；分享为系统分享/复制文案未生成图片卡；续三十三待处理项沿用。',
   ],
 }
 
