@@ -50,3 +50,13 @@
 - `web/test/logic-tools.test.mjs`：`r49-nx73-wwing.json` fixture——`r1c6+r7c8` / 4 格 → inert W-Wing、0 删数；`r1c7+r7c8` / `r1c7+r7c8+r2c4+r7c4` / `r1c6+r1c7` → miss；下一步提示仍 `hidden-pair`；保留 WXYZ 3 格 miss / 摩天楼选中翼 miss 回归。
 - E2E 新增 `r49` loop **7 checks**（导入 9fe11230 → r1c6+r7c8 inert W-Wing + 时间轴 → 撤销 inert → r1c7+r7c8 miss 不写时间轴 → 4 格 inert → 单格 miss → r1c6+r1c7 miss）；全量 E2E 结果见根 README / 上线记录（本地 44 loops / 776 checks）。
 - 真机 Before/After：见上；`before/before-facts.json` 记录线上 `version=727bc3743aba`、`after/after-facts.json` 记录本地构建。
+
+## 线上真机复测（live-after，18:27 CST）
+
+- 部署：PR #75 合并 `870c924e543934ab6db376ca33693b78d95273dc` → `Deploy web to GitHub Pages` run `52945735796` success（44 loops / 776 checks）；线上 `version.json` = `870c924e5439`（与 merge 一致）。
+- 同 `probe-r49.mjs`（`BASE=https://penglingwei.github.io/sudoku-board-dsh/ OUT=<输出目录> TAG=live-after node artifacts/r49-nx73-wwing/probe-r49.mjs`，fixture 相对脚本路径 `../../web/test/fixtures/r49-nx73-wwing.json`）、同 Nx73 `9fe11230` fixture 在线上复测（1280×900 真实 Chrome 鼠标点击 + DOM 读取，`live-after/live-after-facts.json` + 截图）：
+  - 选 `r1c6+r7c8` 点翼 → **inert W-Wing**（`matched=W-Wing`、0 删数、候选 202 不变、反馈「成立但无可排除：W-Wing（盘面不变；已记入时间轴）」、时间轴 `逻辑工具：翼（W翼） · 成立但无可排除`）
+  - 选 `r1c7+r7c8` 点翼 → **仍 miss**（不构成 W 翼；不写时间轴）
+  - 选整只 4 格 `r1c6/r7c8/r2c4/r7c4` → **仍 inert W-Wing**
+  - 数独求解器下一步提示 → **仍隐性数对**（第 7 列/第 3 宫 `r2c7、r3c7=[3,8]` → 删 `r2c7:4,5,7,9、r3c7:4,5,7,9`）
+- 回填：本 commit（父 = merge）改根 `README.md`、`artifacts/r49-nx73-wwing/live-after/`、`probe-r49.mjs`、`web/changelog.html`（c49 `latest` 高亮 + 上线/回填记录）、`web/src/update-notes.js`（时间）；功能代码与 merge 完全相同 → 再次部署；线上最终版本为回填 commit（`version.json` 实测；行为与 live-after 实测一致）。

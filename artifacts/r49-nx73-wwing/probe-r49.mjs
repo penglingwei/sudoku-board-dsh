@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { openAgent, sleep } from '/tmp/sudoku-test-agents/harness.mjs';
 const base=process.env.BASE; const out=process.env.OUT||'/tmp/sudoku-r49/shots'; const tag=process.env.TAG||'before';
 fs.mkdirSync(out,{recursive:true});
 const a=await openAgent({base,tag:'r49'+tag,port: Number(process.env.PORT||19549),outDir:out});
 const facts={base,tag,at:new Date().toISOString()};
-const st=JSON.parse(fs.readFileSync('/tmp/sudoku-r35/web/test/fixtures/r49-nx73-wwing.json','utf8'));
+const FX=process.env.FIXTURE||fileURLToPath(new URL('../../web/test/fixtures/r49-nx73-wwing.json', import.meta.url));
+const st=JSON.parse(fs.readFileSync(FX,'utf8'));
 const resOf=(r)=>({status:r.status, matched:r.matched, elim:r.elim, place:r.place||'', text:(r.text||'').replace(/\s+/g,' ').slice(0,260)});
 try{
   await a.fresh(); await sleep(700);
