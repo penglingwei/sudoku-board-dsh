@@ -2,7 +2,7 @@
 // SE 风格参考分（score，技巧共识）= 由简到难逻辑求解中「最难技巧权重 + 0.1×(最难技巧多用次数−1)」，夹在 1.0–11.9，保留 1 位小数。
 // 体验参考分（uxScore）= 技巧共识 + 体验负担 uxAdd（连招步数/硬技巧卡点/深链/AIC/扫描/找牌成本；见 SE_UX）；简单题（base<4）不加成。
 // 权重表见 web/src/se-rating.js SE_WEIGHTS / SE_UX；自算参考分（非官方），不是 Sudoku Explainer 官方逐字实现。
-// 只覆盖内置 50 题（Nx25–Nx75；Nx35 不在网页内置里）；自选题/导入题在界面上现场估算。
+// 只覆盖内置 60 题（Nx25–Nx85；Nx35 不在网页内置里）；自选题/导入题在界面上现场估算。
 export const SE_RATINGS = {
   "Nx25": {
     "score": 6.5,
@@ -403,6 +403,86 @@ export const SE_RATINGS = {
     "maxTechnique": "guess",
     "steps": 16,
     "forced": true
+  },
+  "Nx76": {
+    "score": 5.4,
+    "uxScore": 6.5,
+    "uxAdd": 1.1,
+    "maxTechnique": "finned-swordfish",
+    "steps": 50,
+    "forced": false
+  },
+  "Nx77": {
+    "score": 5.4,
+    "uxScore": 6.7,
+    "uxAdd": 1.3,
+    "maxTechnique": "finned-swordfish",
+    "steps": 49,
+    "forced": false
+  },
+  "Nx78": {
+    "score": 6.1,
+    "uxScore": 7.2,
+    "uxAdd": 1.1,
+    "maxTechnique": "x-chain",
+    "steps": 41,
+    "forced": false
+  },
+  "Nx79": {
+    "score": 6.4,
+    "uxScore": 7.8,
+    "uxAdd": 1.4,
+    "maxTechnique": "wxyz-wing",
+    "steps": 57,
+    "forced": false
+  },
+  "Nx80": {
+    "score": 6.5,
+    "uxScore": 8.1,
+    "uxAdd": 1.6,
+    "maxTechnique": "xy-chain",
+    "steps": 39,
+    "forced": false
+  },
+  "Nx81": {
+    "score": 6.5,
+    "uxScore": 8.7,
+    "uxAdd": 2.2,
+    "maxTechnique": "wxyz-wing",
+    "steps": 52,
+    "forced": false
+  },
+  "Nx82": {
+    "score": 6.6,
+    "uxScore": 8.7,
+    "uxAdd": 2.1,
+    "maxTechnique": "xy-chain",
+    "steps": 40,
+    "forced": false
+  },
+  "Nx83": {
+    "score": 6.8,
+    "uxScore": 9.1,
+    "uxAdd": 2.3,
+    "maxTechnique": "strong-ring",
+    "steps": 51,
+    "forced": false
+  },
+  "Nx84": {
+    "score": 6.8,
+    "uxScore": 9.1,
+    "uxAdd": 2.3,
+    "maxTechnique": "strong-ring",
+    "steps": 50,
+    "forced": false
+  },
+  "Nx85": {
+    "score": 6.8,
+    "uxScore": 9.2,
+    "uxAdd": 2.4,
+    "maxTechnique": "strong-ring",
+    "steps": 52,
+    "forced": false
   }
 }
 

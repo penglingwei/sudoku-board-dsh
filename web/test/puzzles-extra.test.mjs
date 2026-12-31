@@ -1,18 +1,21 @@
-// 硬核第二弹 + 第三弹守卫：EXTRA_PUZZLES（web/src/puzzles-extra.js，由 puzzles/hard2-bank.json + hard3-bank.json 生成）的结构、
-// 不含答案/技巧元数据（防泄露）、给定合法性、唯一解、与 bank 同步；网页总题数 = 30 + 20 = 50。
+// 硬核第二弹 + 第三弹 + 第四弹守卫：EXTRA_PUZZLES（web/src/puzzles-extra.js，由 puzzles/hard2-bank.json + hard3-bank.json + hard4-bank.json 生成）的结构、
+// 不含答案/技巧元数据（防泄露）、给定合法性、唯一解、与 bank 同步；网页总题数 = 30 + 30 = 60。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { EXTRA_PUZZLES } from '../src/puzzles-extra.js'
+import { SE_RATINGS } from '../src/se-ratings.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const bank2 = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard2-bank.json'), 'utf8'))
 const bank3 = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard3-bank.json'), 'utf8'))
+const bank4 = JSON.parse(readFileSync(join(HERE, '..', '..', 'puzzles', 'hard4-bank.json'), 'utf8'))
 const IDS2 = ['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65']
 const IDS3 = ['Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75']
-const IDS = [...IDS2, ...IDS3]
-const CN = ['⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳', '㉑', '㉒', '㉓', '㉔', '㉕', '㉖', '㉗', '㉘', '㉙', '㉚']
+const IDS4 = ['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85']
+const IDS = [...IDS2, ...IDS3, ...IDS4]
+const CN = ['⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳', '㉑', '㉒', '㉓', '㉔', '㉕', '㉖', '㉗', '㉘', '㉙', '㉚', '㉛', '㉜', '㉝', '㉞', '㉟', '㊱', '㊲', '㊳', '㊴', '㊵']
 const rc = (k) => { const m = /^r([1-9])c([1-9])$/.exec(k); return m ? [Number(m[1]), Number(m[2])] : null }
 
 function countSolutions(givens, limit = 2) {
@@ -50,20 +53,26 @@ function countSolutions(givens, limit = 2) {
   return count
 }
 
-assert.equal(EXTRA_PUZZLES.length, 20, '硬核第二弹+第三弹应为 20 道')
-assert.deepEqual(EXTRA_PUZZLES.map((p) => p.id), IDS, '顺序 Nx56–Nx75')
+assert.equal(EXTRA_PUZZLES.length, 30, '硬核第二/三/四弹应为 30 道')
+assert.deepEqual(EXTRA_PUZZLES.map((p) => p.id), IDS, '顺序 Nx56–Nx85')
 assert.equal(bank2.puzzles.length, 10, 'hard2-bank 应为 10 道')
 assert.equal(bank3.puzzles.length, 10, 'hard3-bank 应为 10 道')
+assert.equal(bank4.puzzles.length, 10, 'hard4-bank 应为 10 道')
 assert.deepEqual(bank2.puzzles.map((p) => p.id), IDS2, 'hard2-bank 顺序 Nx56–Nx65')
 assert.deepEqual(bank3.puzzles.map((p) => p.id), IDS3, 'hard3-bank 顺序 Nx66–Nx75')
+assert.deepEqual(bank4.puzzles.map((p) => p.id), IDS4, 'hard4-bank 顺序 Nx76–Nx85')
 assert.deepEqual(bank2.served, IDS2, 'hard2-bank.served 应含 Nx56–Nx65')
 assert.deepEqual(Object.keys(bank3.servedAt).sort(), IDS3.slice().sort(), 'hard3-bank.servedAt 应含 Nx66–Nx75')
 assert.deepEqual(bank3.restock['2026-12-29'].added, IDS3, 'hard3-bank.restock 2026-12-29')
+assert.deepEqual(Object.keys(bank4.servedAt).sort(), IDS4.slice().sort(), 'hard4-bank.servedAt 应含 Nx76–Nx85')
+assert.deepEqual(bank4.restock['2026-12-31'].added, IDS4, 'hard4-bank.restock 2026-12-31')
+assert.equal(bank4.kind, 'sudoku-classic-hard-bank-4', 'hard4-bank.kind')
 assert.equal(bank2.puzzles.filter((p) => p.level === '硬核').length, 10, '第二弹应全部为硬核')
 assert.equal(bank3.puzzles.filter((p) => p.level === '硬核').length, 10, '第三弹应全部为硬核')
+assert.equal(bank4.puzzles.filter((p) => p.level === '硬核').length, 10, '第四弹应全部为硬核')
 
 const FORBIDDEN = ['solution', 'path', 'focus', 'focusZh', 'tags', 'grid', 'stats', 'oneFill', 'hook', 'why', 'scan', 'signature', 'se', 'seMaxTechnique']
-const byId = new Map([...bank2.puzzles, ...bank3.puzzles].map((p) => [p.id, p]))
+const byId = new Map([...bank2.puzzles, ...bank3.puzzles, ...bank4.puzzles].map((p) => [p.id, p]))
 EXTRA_PUZZLES.forEach((p, i) => {
   const bp = byId.get(p.id)
   assert.ok(bp, p.id + ' 应存在于对应 bank')
@@ -71,7 +80,7 @@ EXTRA_PUZZLES.forEach((p, i) => {
   assert.equal(p.level, '硬核', p.id + ' 级别')
   const gc = Number(bp.givensCount)
   assert.equal(p.givensCount, gc, p.id + ' 给定数')
-  assert.ok(gc === 24 || gc === 25, p.id + ' 给定数应为 24 或 25: ' + gc)
+  assert.ok(gc >= 23 && gc <= 25, p.id + ' 给定数应为 23–25: ' + gc)
   assert.equal(p.subtitle, '经典 9×9 · 3×3 宫 · ' + gc + ' 给定 · 唯一解', p.id + ' 副标题')
   for (const k of FORBIDDEN) assert.equal(Object.prototype.hasOwnProperty.call(p, k), false, p.id + ' 不应导出 ' + k + '（防泄露）')
   assert.equal(Object.keys(p).sort().join(','), 'givens,givensCount,id,level,subtitle,title', p.id + ' 只导出白名单字段')
@@ -100,7 +109,7 @@ EXTRA_PUZZLES.forEach((p, i) => {
     assert.equal(bp.stats.oneFillCount, bp.oneFill.length, p.id + ' oneFillCount 与 oneFill 一致')
     assert.ok(bp.stats.hardSteps >= 8 && bp.stats.hardSteps <= 12, p.id + ' 硬步应在 8–12: ' + bp.stats.hardSteps)
     assert.ok(bp.signature.length >= 6 && bp.signature.length <= 9, p.id + ' 硬技巧类数应在 6–9: ' + bp.signature.length)
-  } else {
+  } else if (i < 20) {
     // 第三弹：7 道有趣逻辑硬核（5.4–6.8；8–12 硬步 / 6–9 类）+ 3 道 7+ 示例（Nx73/74=8.5 强制链、Nx75=9.9 回溯）
     const SEVEN_PLUS = ['Nx73', 'Nx74', 'Nx75']
     const is7p = SEVEN_PLUS.includes(p.id)
@@ -118,10 +127,28 @@ EXTRA_PUZZLES.forEach((p, i) => {
     }
     assert.ok(bp.stats.openingKnown >= 24 && bp.stats.openingKnown <= 32, p.id + ' K 应在 24–32: ' + bp.stats.openingKnown)
     assert.ok(bp.why && bp.why.includes(is7p ? '7+' : '硬招'), p.id + ' why 应说明看点/7+ 示例')
+  } else {
+    // 第四弹：10 道纯逻辑有趣硬核（SE 5.4–6.8 / 体验 6.5–9.2 由易到难；0 强制链/0 回溯；23–25 给定；K=23–31）
+    assert.ok(bp.se >= 5.4 && bp.se <= 6.8, p.id + ' 逻辑题 SE 5.4–6.8: ' + bp.se)
+    assert.equal(bp.stats.logicalStatus, 'logical', p.id + ' logicalStatus')
+    assert.equal(bp.stats.seForcingUsed + bp.stats.seGuesses, 0, p.id + ' 不应 forcing/guess')
+    assert.ok(bp.stats.openingKnown >= 23 && bp.stats.openingKnown <= 31, p.id + ' K 应在 23–31: ' + bp.stats.openingKnown)
+    assert.ok(bp.stats.hardSteps >= 8 && bp.stats.hardSteps <= 12, p.id + ' 硬步应在 8–12: ' + bp.stats.hardSteps)
+    assert.ok(bp.signature.length >= 6 && bp.signature.length <= 9, p.id + ' 硬技巧类数应在 6–9: ' + bp.signature.length)
+    assert.equal(bp.focus, bp.hook, p.id + ' focus === hook')
+    assert.equal(bp.signature[0], bp.focus, p.id + ' signature[0] === focus')
+    assert.ok(bp.focusZh && bp.hookZh, p.id + ' focusZh/hookZh')
+    assert.ok(!bp.stats.techniques.includes('simple-coloring'), p.id + ' 应 0 步基础染色')
+    assert.ok((bp.stats.xyChainSteps || 0) <= 1, p.id + ' XY链 ≤1: ' + bp.stats.xyChainSteps)
+    assert.equal(bp.se, SE_RATINGS[p.id].score, p.id + ' bank.se 与 SE_RATINGS score 一致')
+    assert.equal(bp.seMaxTechnique, SE_RATINGS[p.id].maxTechnique, p.id + ' bank.seMaxTechnique 与 SE_RATINGS 一致')
+    assert.ok(SE_RATINGS[p.id].uxScore >= 6.5 && SE_RATINGS[p.id].uxScore <= 9.2, p.id + ' 体验分 6.5–9.2: ' + SE_RATINGS[p.id].uxScore)
+    assert.ok(bp.why && bp.why.length >= 40, p.id + ' why 应说明看点')
+    assert.ok(Object.keys(bp.givens).length === bp.givensCount, p.id + ' givensCount 与 givens 一致')
   }
 })
 
-// 第二弹 10 个主看家技巧互不相同；第三弹 7 道逻辑题主看家互不相同、7+ 为 3 道
+// 第二弹 10 个主看家技巧互不相同；第三弹 7 道逻辑题主看家互不相同、7+ 为 3 道；第四弹 10 个主看家互不相同、全纯逻辑
 assert.equal(new Set(bank2.puzzles.map((p) => p.hook)).size, 10, '第二弹 10 个 hook 互不相同')
 const logical3 = bank3.puzzles.filter((p) => !['Nx73', 'Nx74', 'Nx75'].includes(p.id))
 assert.equal(logical3.length, 7, '第三弹 7 道逻辑硬核')
@@ -132,7 +159,22 @@ assert.deepEqual(bank3.puzzles.filter((p) => ['Nx73', 'Nx74', 'Nx75'].includes(p
 assert.equal(IDS3.filter((id) => IDS2.includes(id) || ['Nx46', 'Nx47', 'Nx48', 'Nx49', 'Nx50', 'Nx51', 'Nx52', 'Nx53', 'Nx54', 'Nx55'].includes(id)).length, 0, '第三弹不应与第一/二弹 ID 冲突')
 const gkey = (p) => Object.keys(p.givens).sort().map((k) => k + '=' + p.givens[k]).join(',')
 assert.equal(new Set([...bank2.puzzles, ...bank3.puzzles].map(gkey)).size, 20, '20 道题面互不相同')
+// 第四弹：10 个 hook 互不相同；体验分严格由易到难（6.5→9.2）；两题自动1 零落子冷开局（K=23/24）、一题 K=25；全库最冷 K=23
+assert.equal(bank4.puzzles.length, 10, '第四弹 10 道')
+assert.equal(new Set(bank4.puzzles.map((p) => p.hook)).size, 10, '第四弹 10 个 hook 互不相同')
+const ux4 = bank4.puzzles.map((p) => SE_RATINGS[p.id].uxScore)
+assert.deepEqual(ux4, ux4.slice().sort((a, b) => a - b), '第四弹体验分应按 Nx76→Nx85 由易到难: ' + ux4.join(','))
+assert.equal(ux4[0], 6.5, '第四弹最易 UX 6.5')
+assert.equal(ux4[9], 9.2, '第四弹最硬 UX 9.2')
+const cold4 = bank4.puzzles.filter((p) => p.stats.openingAuto1.naked + p.stats.openingAuto1.hidden === 0)
+assert.deepEqual(cold4.map((p) => p.id), ['Nx77', 'Nx80'], '第四弹自动1 零落子冷开局 Nx77(K=24)/Nx80(K=23)')
+assert.equal(bank4.puzzles.find((p) => p.id === 'Nx80').stats.openingKnown, 23, 'Nx80 K=23（全库最冷）')
+assert.equal(bank4.puzzles.find((p) => p.id === 'Nx77').stats.openingKnown, 24, 'Nx77 K=24')
+assert.equal(bank4.puzzles.filter((p) => p.stats.openingKnown === 25).length, 1, '一题 K=25（Nx83）')
+// 第四弹与前三弹/内置 30 题题面与解均不重复
+assert.equal(new Set([...bank2.puzzles, ...bank3.puzzles, ...bank4.puzzles].map(gkey)).size, 30, '30 道硬核题面互不相同')
+assert.equal(IDS4.filter((id) => [...IDS2, ...IDS3].includes(id)).length, 0, '第四弹不应与前两弹 ID 冲突')
 const fills = bank2.puzzles.map((p) => p.stats.oneFillCount)
 assert.ok(Math.min(...fills) >= 3 && Math.max(...fills) <= 20, '第二弹一招格范围异常: ' + fills.join(','))
 
-console.log('PASS: puzzles-extra.test — 硬核第二弹+第三弹 20 道（Nx56–Nx75）结构与 hard2/hard3-bank 同步、无答案泄露、给定合法、唯一解、SE/硬步/类数/7+ 示例 OK · 网页内置 50 题（30+20）')
+console.log('PASS: puzzles-extra.test — 硬核第二/三/四弹 30 道（Nx56–Nx85）结构与 hard2/hard3/hard4-bank 同步、无答案泄露、给定合法、唯一解、SE/硬步/类数/7+ 示例/第四弹零落子冷开局 OK · 网页内置 60 题（30+30）')

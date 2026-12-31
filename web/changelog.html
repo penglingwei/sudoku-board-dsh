@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2026-12-30 晚上（续四十七）</span>
-      <span class="chip g">43 条工具闭环 · 768 断言 · 0 失败</span>
+      <span class="chip">最近更新：2026-12-31 上午（续四十八）</span>
+      <span class="chip g">43 条工具闭环 · 769 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r48">续四十八（09:17）· 硬核第四弹 Nx76–Nx85：10 道纯逻辑有趣硬核（网页 60 题 / 硬核 40 道；含 K=23/K=24 零落子冷开局）</a>
       <a href="#r47">续四十七（18:40）· Nx66 数字 4 带鳍三剑鱼：只选鱼身（漏两片鳍）也命中删 r2c5:4 + 下一步提示</a>
       <a href="#r46">续四十六（16:06）· Nx65 同格非双值格异数链/异数环（r8c6:1+r8c6:4 → 删 r8c6:6）+ 预览保留选区（同盘再点一致）+ 数链须显式选区</a>
       <a href="#r45">续四十五（15:07–15:49）· 预览「命中：X 执行 ▶」按钮 + 「已执行：X ✓」状态 + 取消点击跳转 + 数环/翼也先笔记后执行 + 逻辑键按难度排序 + 链预览只画相关链</a>
@@ -128,9 +129,24 @@
     </nav>
   </section>
 
+  <h2 id="r48"><span class="bar"></span>2026-12-31 上午 · 续四十八</h2>
+  <p class="note">09:17 用户：「你再出一些题目」</p>
+  <article class="item latest" id="c48">
+    <h3>硬核第四弹 Nx76–Nx85：10 道纯逻辑有趣硬核（网页 60 题 / 硬核 40 道）</h3>
+    <ul>
+      <li><b>来源与定位</b>：12-31 09:17 用户「你再出一些题目」→ 按原题单「再加 10 道有意思的题」精神再上 10 道<b>全新纯逻辑硬核</b>：0 强制链、0 回溯；SE 参考分 5.4–6.8、<b>体验参考分 6.5–9.2 按 Nx76→Nx85 由易到难</b>（比第三弹 7 道逻辑 8.2–9.2 多 3 道 6.5–8.1 的入口题）；23–25 给定、K=23–31、8–11 步硬招、6–9 类、0 步基础染色、≤1 条 XY 链；<b>10 题主看家技巧互不相同</b>：带鳍X翼 / X链 / 双线风筝 / X翼 / 第一类唯一矩形 / BUG+1 / XYZ翼 / 剑鱼 / 带鳍剑鱼 / XY链。没有再加 7+ 示例（第三弹已有 Nx73–Nx75 三道 8.5/8.5/9.9）；未改评分公式/权重/关卡档位。</li>
+      <li><b>10 题一览（后台上看，勿提前剧透）</b>：<b>Nx76</b> 纯翼鱼无链（带鳍X翼+带鳍剑鱼+X翼，配 W翼×3/双线风筝/Y翼；8 硬 6 类、18 步非单步；5.4 / 6.5）· <b>Nx77</b> <b>K=24 自动1 一格不填</b>冷开局（24 给定、留 57 格；X链+WXYZ+带鳍X翼×2+双线风筝×2+XYZ翼+Y翼，9 步区块排除+24 步非单步；5.4 / 6.7）· <b>Nx78</b> 双线风筝+X链（X链×2+双线风筝×2+W翼/Y翼/X翼/摩天楼；8 硬 6 类、仅 2 步区块排除、0 XY；6.1 / 7.2）· <b>Nx79</b> X翼+WXYZ（10 硬 6 类、0 链、仅 2 步区块排除；6.4 / 7.8）· <b>Nx80</b> <b>K=23 全库最冷</b>（23 给定+自动1 0 格、留 58 格；第一类唯一矩形+强链环×2+WXYZ×3+Y翼×2+XYZ翼+双线风筝；7 步区块排除、19 步非单步；6.5 / 8.1）· <b>Nx81</b> BUG+1 收尾·8 类 10 硬步（X翼+WXYZ×2+W翼×2+带鳍剑鱼+摩天楼+XYZ翼+双线风筝；0 XY；6.5 / 8.7）· <b>Nx82</b> 8 类 10 硬步（XYZ翼+Y翼×2+带鳍X翼+WXYZ×2+双线风筝+W翼+强链环+XY链；仅 2 步区块排除；6.6 / 8.7）· <b>Nx83</b> 剑鱼领衔·K=25·8 类 11 硬步（带鳍X翼+摩天楼+WXYZ×2+强链环×2+W翼×2+Y翼+XY链；6.8 / 9.1）· <b>Nx84</b> <b>九类全明星</b>（带鳍剑鱼+带鳍X翼+X翼+强链环+WXYZ+W翼+Y翼+双线风筝+XY链，9 步 9 类全不重复；K=26 自动1 只填 2 格；6.8 / 9.1）· <b>Nx85</b> UR 双连+强链环+XY链（第一类唯一矩形×2+第二类唯一矩形+带鳍剑鱼+强链环×2+XY链+双线风筝+WXYZ×2；21 步非单步；6.8 / 9.2，本题最硬）。</li>
+      <li><b>生成与选源</b>：R48 新扫 14 组定向 hunt（低难鱼翼 low24/low25、冷开局 cold24/k24b/k24c、硬核 hard23/24a/24b/25、深链 deep24、低难带鳍 jelly、补扫 low24b/low25b）共 <b>277,480 attempts</b> → 29 条新候选 + R33 未用逻辑池 85 条对照 → 合并去重 114 条 → 人工精选 10 条（<b>全部来自本次新扫</b>）；独立复核唯一解、SE 重算、规范路径逐步 replay、与 Nx25–Nx75 题面/解均不重复（`verify-hard4` PASS）。</li>
+      <li><b>网站集成</b>：新增 <code>puzzles/hard4-bank.json</code>；<code>gen-puzzles-extra.mjs</code> 合并 hard2+3+4 → <code>puzzles-extra.js</code> 30 道（网页 <b>60 题</b> = 原 30 + 硬核 30；全部 60 / 硬核 40）；<code>gen-se-ratings.mjs</code> 重算 60 题 → <code>se-ratings.js</code>（Nx76–Nx85 SE 5.4/5.4/6.1/6.4/6.5/6.5/6.6/6.8/6.8/6.8；体验 6.5/6.7/7.2/7.8/8.1/8.7/8.7/9.1/9.1/9.2）；选关标题/说明/页脚/帮助「60 题 / 40 道硬核 / Nx36–Nx85」同步；文档（puzzles/README、web/README、根 README、插件 README、SKILL、update-notes）与测试同步。</li>
+      <li><b>Before / After</b>：Before = 线上 R47 <code>eed88e81adcd</code>（选关 50 张 / 硬核 30 张、最后一张 Nx75）；After = 本批（60 张 / 硬核 40 张、最后 Nx76–Nx85；Nx85 载入 24 给定、硬核 ㊵；Nx80 载入 23 给定、K=23）。截图与 facts：<code>artifacts/r48-hard4-bank/</code>（before/after 选关硬核末段对比 + after Nx85/Nx80 盘面 + r48-before-after-picker.png）。</li>
+      <li><b>测试 / 证据</b>：<code>web npm test</code> 全绿（<code>puzzles-extra.test</code> 30 题/第四弹 10 hook/体验由易到难/两题零落子冷开局；<code>se-rating.test</code> 60 题/Nx76–Nx85 抽查）；<code>tool-loop-check</code> picker 18→<b>19 checks</b>（60 卡、30 张第二/三/四弹卡、Nx85 载入、硬核 40、SE/体验 60 卡、第四弹 Nx76 6.5→Nx85 9.2）；本地全量 <b>43 loops / 769 checks / 0 failed</b>；PR #74 合并后 deploy 成功、线上复测（version = 合并提交 short、60 卡 / 硬核 40 / Nx85 载入 / 无 JS 报错）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · 全量 E2E 43 loops / 769 checks / 0 failed · 线上真机 After（60 卡 / 硬核 40 / Nx85/Nx80 载入）</b></span><span>Proof：<code>artifacts/r48-hard4-bank/</code></span><span>PR：#74</span><span>上线：2026-12-31 上午（GitHub Pages 自动部署）</span></div>
+  </article>
+
   <h2 id="r47"><span class="bar"></span>2026-12-30 晚上 · 续四十七</h2>
   <p class="note">18:40 用户（Nx66 硬核 ㉑ · 状态 <code>e02ab181</code>）：「这个数字4的鱼判断出来了，但是没有正确找到能删的数 r2c5n4: 请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」</p>
-  <article class="item latest" id="c47">
+  <article class="item" id="c47">
     <h3>数字 4 带鳍三剑鱼：只选鱼身（漏选两片鳍）也命中并删 r2c5:4</h3>
     <ul>
       <li><b>复现（Before 线上 R46 <code>458b932d3883</code>）</b>：用户选区 8 格 = <code>r2c6、r2c8、r3c7、r5c4、r5c8、r8c4、r8c6、r9c9</code>（r9c9 已填 4 冗余）；其中正好是数字 4 <b>带鳍三剑鱼</b>的鱼身 6 格 <code>r2c6/r2c8/r5c4/r5c8/r8c4/r8c6</code>，两片鳍 <code>r1c6、r3c6</code> 没选。点「鱼」→ 只报 <b>「成立：带鳍 X翼」/「成立但无可排除」</b>（4 格 inert X翼 r2c8,r5c4,r5c8,r8c4；候选仍 143、无删数）——用户要的 <code>r2c5:4</code> 没删。</li>
