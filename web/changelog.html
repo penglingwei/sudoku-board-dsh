@@ -129,6 +129,21 @@
     </nav>
   </section>
 
+  <h2 id="r49"><span class="bar"></span>2026-12-31 傍晚 · 续四十九</h2>
+  <p class="note">17:07 用户（Nx73 硬核 ㉘ · 状态 <code>9fe11230</code>）：「BUG反馈，r1c7和r7c8的w-wings没识别出来：请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」</p>
+  <article class="item" id="c49">
+    <h3>Nx73 的 W 翼核查 + 惰性 W 翼识别：r1c6+r7c8 成立但无可排除；r1c7+r7c8 不是 W 翼</h3>
+    <ul>
+      <li><b>核查（r1c7/r7c8 不是 W 翼）</b>：两者都是 {4,7}，但全盘 4/7 强链只有 <b>4·第 1 行 r1c6–r1c7</b>、<b>7·第 1 行 r1c6–r1c7</b>、<b>7·第 4 列 r2c4–r7c4</b>；r1c7 只看见 r1c6（同行），r7c8 只看见 r7c4（同行），没有一条强链两端分别被两格看见（r1c7 看不到 r2c4/r7c4，r7c8 看不到 r1c6/r1c7）→ 不能按 W 翼删 <code>r7c7:7</code> 等。真正成形的是 <b>r1c6 + r7c8</b>（都 {4,7}；7 强链 r2c4–r7c4，r1c6 同宫看 r2c4、r7c8 同行看 r7c4）；但共同可见格只有 <code>r1c8</code>（已填 1）与 <code>r7c6</code>（已填 5）→ 无可删的 4，是<b>惰性 W 翼（成立但无可删）</b>。</li>
+      <li><b>根因</b>：<code>detectWWing</code> 旧版 <code>if (!elims.length) continue</code> 把无可删的 W 翼直接丢掉（WXYZ翼/带鳍鱼/环都支持 inert）→ 选 r1c6+r7c8 点翼只报「未命中」，看起来像「W 翼没识别出来」；而用户点名的 r1c7+r7c8 本身不构成 W 翼，miss 是对的。</li>
+      <li><b>修</b>：① <code>lib/techniques.mjs</code> <code>detectWWing</code>：无删数时也产出 <code>inert:true</code> 匹配（<code>pair:[A,B]</code> 记两个双值格；说明列「同时看见两格的格（r1c8、r7c6）都不能放 4 → 结构成立但无可排除」）；默认 / <code>findAllTechniques</code> / <code>nextStepHint</code> 仍只取 active，下一步提示不变。② <code>lib/logic-tools.mjs</code> <code>strictInstanceOk</code> 翼分支：惰性 W 翼要求<b>两个双值格都被选中</b>（或 4 格模式全选），额外未填显式格须在这 4 格内；且惰性 W 翼<b>不参与翼聚合格</b>——否则一张盘十几只惰性 W 翼会把无关格算进聚合范围，让 active W 翼在「摩天楼 4 格 / WXYZ 3 格」选区上被误判命中（保留 R28/R32 边界）。③ <code>lib/techniques.mjs</code> <code>preferMatches</code>：惰性 W 翼的选区覆盖按「两个双值格都选中」计（fast-think/match：选 r1c7+r7c8 不误报成立，而是 <code>foundElsewhere</code> 指向真正的 r1c6+r7c8；选 r1c6+r7c8 / 4 格 → inert 命中）。</li>
+      <li><b>Before / After</b>：Before = 线上 R48 <code>727bc3743aba</code>（17:38 CST 真机，同状态/同选区/同操作）：选 r1c6+r7c8、r1c7+r7c8、整只 4 格（r1c6/r7c8/r2c4/r7c4）点翼<b>全 miss</b>，候选 202 不变；After = 本批：选 r1c6+r7c8（或 4 格）点翼 → <b><code>status=inert</code> / <code>matched=W-Wing</code> / 0 删数 / 候选 202</b> / 反馈「成立但无可排除：W-Wing（盘面不变；已记入时间轴）」/ 时间轴 <code>逻辑工具：翼（W翼） · 成立但无可排除</code>（连续相同合并 ×2）；选 <b>r1c7+r7c8</b>、r1c6+r1c7 或单格 → 仍 <b>miss</b>（不硬凑、不写时间轴）。截图/facts：<code>artifacts/r49-nx73-wwing/</code>（before/after + <code>r49-before-after-wing.png</code>）。</li>
+      <li><b>这盘下一步提示（同盘，不剧透完整答案）</b>：<b>隐性数对</b>——第 7 列（同时第 3 宫）数字 [3,8] 只出现在 <b>r2c7、r3c7</b> → 删 <code>r2c7:4、r2c7:5、r2c7:7、r2c7:9、r3c7:4、r3c7:5、r3c7:7、r3c7:9</code>；之后按阶梯：区块排除法（9：第 3 宫 9 只在第 9 列 / 第 7 列 9 只在第 9 宫 → 删 r7c9:9、r9c9:9）→ 第 7 列隐性三数组 [2,6,9]（r7c7/r8c7/r9c7）→ 区块排除（5）→ 排除法 r3c8=5 → 带鳍X翼（r6c6:4）→ X链（r4c7:7、r6c7:7）→ 排除法 r6c8=7 → 最后数 r7c8=4 → 排除法 r1c7=7 → r1c6=4……；r7c8=4 / r1c7=7 都不是 W 翼推出来的。另：候选标记里 r7c7 少 1、7，r8c7/r9c7 少 1；r7c7:7 不是 W 翼能删的（后续隐性三数组会连 r8c7:7、r9c7:7 一起删）。</li>
+      <li><b>测试 / 证据</b>：<code>techniques.test</code> 惰性 W 翼（active-only / includeInert / 选区 / Nx73 同形）；<code>logic-tools.test</code> Nx73 fixture（r1c6+r7c8 与 4 格 → inert W-Wing；r1c7+r7c8、r1c7+r7c8+r2c4+r7c4、r1c6+r1c7 → miss；nextStepHint 仍 hidden-pair；保留 WXYZ 3 格 miss / 摩天楼选区翼 miss）；E2E 新增 <code>r49</code> <b>7 checks</b>；全量 <b>44 loops / 776 checks</b>。证据：<code>artifacts/r49-nx73-wwing/</code>（before/after facts + 截图 + probe 脚本）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools/next-hint/matrix 79/79 等）· plugin npm test（techniques 惰性 W 翼）· E2E r49 7 + 全量 44 loops / 776 checks</b></span><span>Proof：<code>artifacts/r49-nx73-wwing/</code></span><span>PR：#75</span><span>上线：2026-12-31 傍晚（GitHub Pages 自动部署）</span></div>
+  </article>
+
   <h2 id="r48"><span class="bar"></span>2026-12-31 上午 · 续四十八</h2>
   <p class="note">09:17 用户：「你再出一些题目」</p>
   <article class="item latest" id="c48">

@@ -4525,6 +4525,67 @@ loop('r47 续四十七：Nx66 数字 4 带鳍三剑鱼——只选鱼身 6 格�
   check('只选 2 格（r2c6/r2c8）→ 鱼 miss（不凑整条鱼；候选 143 不变）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched }, candN: d.cands.length }))
 })
 
+loop('r49 续四十九：Nx73 当前盘面 9fe11230 的惰性 W 翼——r1c6+r7c8（都 {4,7}；7 强链 r2c4–r7c4，共同可见格 r1c8/r7c6 已填）点翼 → inert「成立但无可排除」不删数、记时间轴；r1c7+r7c8 不是 W 翼 → miss；单格/两格不凑；下一步提示仍为隐性数对', async (p, { check }) => {
+  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r49-nx73-wwing.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const tr = q('figure [data-sb-tool-result]'); const m = q('[data-sb-logic-hit-mini]')
+    return {
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched') || '', elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
+      mini: m ? { text: m.textContent.trim(), status: m.getAttribute('data-sb-logic-hit-status') } : null,
+      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+      cands: qa('figure [data-sb-candidate]').map((e) => e.getAttribute('data-sb-candidate')),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+    }
+  })()`)
+  const clearSel = async () => {
+    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
+    if (en) { await p.opt('tool:clear'); await sleep(240) }
+  }
+  const selectCells = async (cells) => {
+    await clearSel()
+    for (const c of cells) {
+      const hasVal = await p.eval(`!!document.querySelector('figure [data-sb-value="${c}"]')`)
+      if (hasVal) await p.cell(c); else await p.cellSafe(c)
+      await sleep(110)
+    }
+    await sleep(300)
+  }
+  await p.fresh(); await sleep(280)
+  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(360)
+  const G0 = (await rd()).cands.length
+  check('导入 Nx73 9fe11230（53 格 / 202 候选）：r1c6/r1c7/r7c8 都是 {4,7}', G0 === 202, JSON.stringify({ G0 }))
+
+  // 1) r1c6 + r7c8 → 惰性 W 翼（旧版 miss）
+  await selectCells(['r1c6', 'r7c8'])
+  await p.click('figure [data-sb-option="family:wings"]'); await sleep(950)
+  let d = await rd()
+  check('选 r1c6+r7c8 点翼 → inert W 翼（不是 miss）：结果 status=inert、matched 含 W-Wing、0 删数；候选仍 202；反馈「成立但无可排除」；时间轴记「逻辑工具：翼（W翼） · 成立但无可排除」', d.result && d.result.status === 'inert' && /W-Wing/.test(d.result.matched) && !/WXYZ/.test(d.result.matched) && d.result.elim === '' && d.cands.length === G0 && /成立但无可排除/.test(d.result.text) && d.blocks.some((b) => /^逻辑工具：翼（W翼） · 成立但无可排除/.test(b)), JSON.stringify({ r: d.result, n: d.cands.length, blocks: d.blocks.slice(-2), mini: d.mini }))
+
+  // 2) 撤销 inert 识别（盘面不变；时间轴记撤销）
+  await p.quick('undo'); await sleep(650); d = await rd()
+  check('撤销 inert W 翼识别：候选仍 202（无删数）；时间轴记「撤销：逻辑工具：翼（W翼） · 成立但无可排除」', d.cands.length === G0 && d.blocks.some((b) => /^撤销：逻辑工具：翼（W翼） · 成立但无可排除/.test(b)), JSON.stringify({ n: d.cands.length, blocks: d.blocks.slice(-2) }))
+
+  // 3) 用户所报 r1c7 + r7c8 → 不是 W 翼（r1c7 看不到强链端 r2c4/r7c4）→ miss；候选不变
+  const blocksBefore = (await rd()).blocks.length
+  await selectCells(['r1c7', 'r7c8'])
+  await p.click('figure [data-sb-option="family:wings"]'); await sleep(950); d = await rd()
+  check('选 r1c7+r7c8 点翼 → miss（不构成 W 翼；WXYZ 也不完整）；候选仍 202；不新增时间轴节点；选区保留', d.result && d.result.status === 'miss' && !/Wing|翼|WXYZ/.test(d.result.matched || '') && d.cands.length === G0 && d.blocks.length === blocksBefore, JSON.stringify({ r: d.result, n: d.cands.length, blocks: d.blocks.slice(-2), sel: d.sel }))
+
+  // 4) 4 个模式格全选（r1c6,r7c8,r2c4,r7c4）→ 仍 inert W 翼
+  await selectCells(['r1c6', 'r7c8', 'r2c4', 'r7c4'])
+  await p.click('figure [data-sb-option="family:wings"]'); await sleep(950); d = await rd()
+  check('选整只 W 翼 4 格（r1c6/r7c8/r2c4/r7c4）→ 仍 inert W 翼、0 删数、候选 202', d.result && d.result.status === 'inert' && /W-Wing/.test(d.result.matched) && d.result.elim === '' && d.cands.length === G0, JSON.stringify({ r: d.result, n: d.cands.length }))
+
+  // 5) 只选 1 格 / r1c6+r1c7（同行双值对，不是 W 翼）→ miss
+  await selectCells(['r1c6'])
+  await p.click('figure [data-sb-option="family:wings"]'); await sleep(900); d = await rd()
+  check('只选 r1c6 → miss（不凑 W 翼）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result }))
+  await selectCells(['r1c6', 'r1c7'])
+  await p.click('figure [data-sb-option="family:wings"]'); await sleep(900); d = await rd()
+  check('选 r1c6+r1c7（同行双值对 {4,7}）→ miss（无强链→不是 W 翼）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result }))
+})
+
 async function main() {
   const only = ONLY_LIST.length ? loops.filter((l) => ONLY_LIST.some((o) => l.name.includes(o) || l.name.split(' ')[0] === o)) : loops
   if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }

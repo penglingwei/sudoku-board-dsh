@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
 import { TECHNIQUES } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
 import { findAllTechniques } from '../../dsh/plugins/sudoku-board/lib/techniques.mjs'
+import { nextStepHint } from '../src/next-hint.js'
 import {
   LOGIC_TOOL_GROUPS, LOGIC_FAMILY_TOOLS, allLogicTools, getLogicTool, getLogicFamily, isLogicFamily, logicToolTechniqueIds, logicToolHeadline, TECH_SHORT, runLogicTool,
 } from '../../dsh/plugins/sudoku-board/lib/logic-tools.mjs'
@@ -861,6 +862,35 @@ for (const f of LOGIC_FAMILY_TOOLS) {
 }
 
 
+/* ---- 续四十九（12-31 17:07 用户 Nx73 状态 9fe11230）：惰性 W 翼可识别；r1c7+r7c8 不是 W 翼 ---- */
+{
+  // 用户报「r1c7 和 r7c8 的 W-Wings 没识别出来」：当前盘面其实是
+  //  - r1c7 {4,7}、r7c8 {4,7}：不构成 W 翼（4/7 强链只有第 1 行 r1c6–r1c7、第 4 列 7 的 r2c4–r7c4；r1c7 看不到 r2c4/r7c4）→ miss；
+  //  - r1c6 {4,7}、r7c8 {4,7} + 7 强链 r2c4–r7c4 → 真 W 翼，但共同可见格 r1c8/r7c6 已填 → 无可删（惰性）；
+  //    旧版检测器把无删数的 W 翼直接丢掉 → 选 r1c6+r7c8 报 miss；续四十九改为 inert「成立但无可排除」。
+  const nx = JSON.parse(fs.readFileSync(new URL('./fixtures/r49-nx73-wwing.json', import.meta.url), 'utf8'))
+  const stN = { variant: 'classic', values: nx.values, candidates: nx.candidates, givens: nx.givens }
+  let r = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r7c8'] })
+  assert.equal(r.status, 'inert', 'r1c6+r7c8 → inert W-Wing: ' + JSON.stringify({ s: r.status, m: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['w-wing']); assert.deepEqual(r.matchedNames, ['W-Wing'])
+  assert.deepEqual(r.eliminations, [])
+  assert.deepEqual(r.patternCells.slice().sort(), ['r1c6', 'r2c4', 'r7c4', 'r7c8'])
+  assert.match(r.explanation, /r1c8、r7c6/); assert.match(r.explanation, /无可排除/)
+  r = runLogicTool(stN, 'w-wing', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r7c8'] })
+  assert.equal(r.status, 'inert'); assert.deepEqual(r.matchedIds, ['w-wing'])
+  r = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r7c8', 'r2c4', 'r7c4'] })
+  assert.equal(r.status, 'inert', 'W 翼 4 个模式格全选 → 仍 inert')
+  assert.deepEqual(r.patternCells.slice().sort(), ['r1c6', 'r2c4', 'r7c4', 'r7c8'])
+  // 用户所报 r1c7+r7c8：不是 W 翼（r1c7 不在模式里）→ miss，不硬凑、不改盘面。
+  for (const sel of [['r1c7', 'r7c8'], ['r1c7', 'r7c8', 'r2c4', 'r7c4'], ['r1c6', 'r1c7']]) {
+    r = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: sel })
+    assert.equal(r.status, 'miss', 'not a W-Wing: ' + sel.join('+') + ' → ' + r.status + ' ' + JSON.stringify(r.matchedIds))
+    assert.deepEqual(r.eliminations, [])
+  }
+  // 下一步提示仍取 active 阶梯：隐性数对（不是惰性 W 翼）。
+  const hint = nextStepHint(stN)
+  assert.equal(hint.techniqueId, 'hidden-pair')
+}
 /* ---- 续三十二（2026-12-29 15:16–15:31 用户 Nx57）：W-Wing 选区含已填格 / grouped 单数链 / 同数字端点 AIC ---- */
 {
   // W-Wing：r3c2、r5c3 都是 [3,5]；数字 3 的强链 r9c2–r9c3（行9）或 r3c1–r6c1（列1）→ 删 r1c3:5。
