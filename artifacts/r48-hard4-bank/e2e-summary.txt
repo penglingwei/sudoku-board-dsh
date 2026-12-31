@@ -1,0 +1,48 @@
+# R48 全量 E2E 本地结果（最终 build；2026-12-31 01:55:33Z）
+PASS: 43/43 loops, 769 checks, 0 failed
+[PASS] picker 选关/随机/做过：切题→编辑→做过标记/筛选→随机→刷新保持 — 19 checks, 0 failed (17123ms)
+
+## 每 loop checks
+fill 28
+candidate 20
+candhl 21
+auto1 11
+a1hl 8
+color 10
+highlight 7
+link 14
+linkarc 7
+chainundo 4
+candcolor 7
+bilocal 11
+two 14
+als 8
+multi 10
+cmdclick 12
+toolkeys 13
+quickkeys 19
+timeline 10
+redo 14
+export 7
+import 5
+logicsel 39
+recordimport 14
+linkgroup 10
+update 21
+qa 23
+picker 19
+hlsw 106
+quick2 14
+hlclick 57
+peer 6
+timerpause 24
+testdev 37
+v1tools 32
+solver 20
+timerfinish 16
+finishcard 11
+alswxyz 14
+deployprompt 17
+r37 14
+r46 9
+r47 6

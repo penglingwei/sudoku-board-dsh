@@ -35,8 +35,15 @@
 
 ## 生成与验证
 
-- 来源：R48 新扫 14 组定向 hunt（`/tmp/sudoku-r48-hunt/`）共 **277,480 attempts** → 29 条新候选；与 R33 未用逻辑池 85 条对照 → 合并去重 114 条 → 人工 10 选（全部来自本次新扫）。
-- `verify-hard4` PASS（`verify-hard4.log`）：独立回溯唯一解 10/10、与 Nx25–Nx75 题面/解无重复、`seRate` 实时重算 = 候选 `se`、规范逻辑路径逐步 replay 终盘一致且不删真解数字、硬步 8–11/类 6–9/SE 5.4–6.8/无染色/≤1 XY、10 hook 互异、两题自动1 零落子。
+- 来源：R48 新扫 14 组定向 hunt（`/tmp/sudoku-r48-hunt/`）共 **277,480 attempts** → 29 条新候选；与 R33 未用逻辑池 85 条对照 → 合并去重 114 条 → 人工 10 选（全部来自本次新扫）；统计见 `hunt-stats.txt`。
+- `verify-hard4` PASS（`verify-hard4.txt`）：独立回溯唯一解 10/10、与 Nx25–Nx75 题面/解无重复、`seRate` 实时重算 = 候选 `se`、规范逻辑路径逐步 replay 终盘一致且不删真解数字、硬步 8–11/类 6–9/SE 5.4–6.8/无染色/≤1 XY、10 hook 互异、两题自动1 零落子。
 - `web npm test`：全绿（`puzzles-extra.test` 30 题 / 第四弹 10 hook / 体验由易到难 / 两题零落子冷开局；`se-rating.test` 60 题 / Nx76–Nx85 抽查）。
-- E2E `picker`：18 → **19 checks**（60 卡、Nx56–Nx85 30 张、Nx85 载入 24 给定/硬核 ㊵、硬核 40 张、SE/体验 60 卡 + 第四弹 Nx76–Nx85、无随机按钮、做过/刷新/居中）；全量 `tool-loop-check` 见下（上线记录）。
+- E2E `picker`：18 → **19 checks**（60 卡、Nx56–Nx85 30 张、Nx85 载入 24 给定/硬核 ㊵、硬核 40 张、SE/体验 60 卡 + 第四弹 Nx76–Nx85、无随机按钮、做过/刷新/居中）；本地全量 `tool-loop-check`：**43/43 loops · 769 checks · 0 failed**（`e2e-summary.txt`）；上线记录见下。
 - 线上 After（deploy 后补）：见 `live-after/` 与 PR 评论。
+
+## 线上真机复测（live-after）
+
+- 上线：PR #74 合并 `30779dec69a2` → deploy `52882365169` **success**（43 loops / 769 checks / 0 failed）；live-after 于 2026-12-31 10:11 CST 对线上 <https://penglingwei.github.io/sudoku-board-dsh/> 真机复测（`meta sb-version` / facts：`30779dec69a2`；回填文档 commit 后 `version.json` = 最终 main head，功能代码同 merge commit）。
+- 实测（1280×900 / 浅色 / 默认无草稿 / 清空 localStorage）：选关「全部 **60** / 硬核 **40**」；硬核末段 Nx70–Nx85（新增 Nx76–Nx85，硬核 ㉛–㊵）；Nx85 载入 24 给定、顶部「硬核 ㊵ · Nx85 · 24 给定」；Nx80 载入 23 给定、顶部「硬核 ㉟ · Nx80 · 23 给定」；无 Nx75 之后缺卡/错位；SE/体验分与 `se-ratings.js` 一致（Nx76 体验 6.5 … Nx85 9.2）。
+- 证据：`live-after/live-after-picker-all-top.png`、`live-after-picker-hard-end.png`（Nx70–Nx85）、`live-after-picker-hard4.png`（Nx76 起）、`live-after-board-nx85.png`、`live-after-board-nx80-k23.png`、`live-after-facts.json`。
+- 既有功能回归：deploy 工作流同轮跑 `web npm test` + 全量 `check:tools` 43 loops / 769 checks 全绿；live-after 选关/切题无 JS 报错（与本地 E2E 一致）。
