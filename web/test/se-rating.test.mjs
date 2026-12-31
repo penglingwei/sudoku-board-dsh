@@ -1,5 +1,5 @@
 // 续三十一（2026-12-29 14:21 用户选 SE 评分）：SE 风格参考分单元测试。
-// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、50 题生成表范围/精度/确定性、抽查实时计算==生成表、
+// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、60 题生成表范围/精度/确定性、抽查实时计算==生成表、
 // 与关卡/技巧的已知对应（续三十九 WXYZ 4.6→6.4 后：Nx32/Nx26 用 WXYZ → 6.4，Nx36 改由带鳍三剑鱼 5.4 解出，Nx57 也用到 WXYZ → 6.4，
 // Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
 // 续四十三（2026-12-30 14:02 用户「多找点共识…现有评分完全不考虑用户体验」）：体验参考分 uxScore = 技巧共识 score + 体验负担 uxAdd
@@ -40,11 +40,12 @@ assert.ok(SE_WEIGHTS.forcing > SE_WEIGHTS['xy-chain'] && SE_WEIGHTS.guess > SE_W
   assert.deepEqual(seRate({ values }), r, 'deterministic')
 }
 
-/* ---- 生成表：50 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
+/* ---- 生成表：60 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
 // 续三十三：硬核第三弹 Nx66–Nx72 为 5.4–6.8 逻辑硬招；Nx73/Nx74 为 8.5 强制链、Nx75 为 9.9 回溯（7+ 示例，forced=true）。
+// 续四十八：硬核第四弹 Nx76–Nx85 全为纯逻辑（5.4–6.8；UX 6.5–9.2 由易到难），forced 仍只有 Nx73–Nx75。
 const FORCED_IDS = ['Nx73', 'Nx74', 'Nx75']
-assert.equal(ALL.length, 50)
-assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 50 built-in puzzles')
+assert.equal(ALL.length, 60)
+assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 60 built-in puzzles')
 for (const p of ALL) {
   const row = SE_RATINGS[p.id]
   assert.ok(row && typeof row.score === 'number', p.id + ' has score')
@@ -91,6 +92,17 @@ const spot = [
   ['Nx73', 'forcing', 8.5],
   ['Nx74', 'forcing', 8.5],
   ['Nx75', 'guess', 9.9],
+  // 硬核第四弹（续四十八）：10 道纯逻辑有趣硬核（SE 5.4–6.8 / UX 6.5–9.2 由易到难）
+  ['Nx76', 'finned-swordfish', 5.4],
+  ['Nx77', 'finned-swordfish', 5.4],
+  ['Nx78', 'x-chain', 6.1],
+  ['Nx79', 'wxyz-wing', 6.4],
+  ['Nx80', 'xy-chain', 6.5],
+  ['Nx81', 'wxyz-wing', 6.5],
+  ['Nx82', 'xy-chain', 6.6],
+  ['Nx83', 'strong-ring', 6.8],
+  ['Nx84', 'strong-ring', 6.8],
+  ['Nx85', 'strong-ring', 6.8],
 ]
 for (const [id, maxTech, score] of spot) {
   const p = ALL.find((x) => x.id === id)
@@ -117,10 +129,17 @@ assert.ok(SE_RATINGS.Nx57.uxScore > SE_RATINGS.Nx25.uxScore, 'WXYZ Nx57 UX 8.2 >
 assert.equal(SE_RATINGS.Nx72.uxScore, 9.2)
 assert.equal(SE_RATINGS.Nx73.uxScore, 10.7); assert.equal(SE_RATINGS.Nx74.uxScore, 10.6)
 assert.equal(SE_RATINGS.Nx75.uxScore, 11.9); assert.equal(SE_RATINGS.Nx75.score, 9.9)
+// 续四十八：硬核第四弹 UX 6.5–9.2 由易到难；全为纯逻辑（forced=false）；Nx77/Nx80 自动1 零落子冷开局（K=24/23）
+assert.deepEqual(['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85'].map((id) => SE_RATINGS[id].uxScore), [6.5, 6.7, 7.2, 7.8, 8.1, 8.7, 8.7, 9.1, 9.1, 9.2])
+assert.deepEqual(['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85'].map((id) => SE_RATINGS[id].score), [5.4, 5.4, 6.1, 6.4, 6.5, 6.5, 6.6, 6.8, 6.8, 6.8])
+for (const id of ['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85']) assert.equal(SE_RATINGS[id].forced, false, id + ' 第四弹应纯逻辑')
+const uxHard4 = ['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85'].map((id) => SE_RATINGS[id].uxScore)
+assert.deepEqual(uxHard4, uxHard4.slice().sort((a, b) => a - b), '第四弹体验分应由易到难')
+assert.ok(uxHard4[0] === 6.5 && uxHard4[9] === 9.2, '第四弹体验分 6.5→9.2')
 assert.ok(SE_UX.spot['wxyz-wing'] > SE_UX.spot['aic'], 'WXYZ 找牌成本最高（多格翼更难一眼看到）')
 assert.equal(seLabel(4.6), 'SE 参考 4.6')
 assert.equal(seLabel(6.4), 'SE 参考 6.4')
 assert.equal(seLabel(8.5), 'SE 参考 8.5'); assert.equal(seLabel(9.9), 'SE 参考 9.9')
 assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(6.4), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
 
-console.log('web se-rating: 50 题 SE 技巧共识分（4.5–9.9；含 7 示例 8.5/8.5/9.9）+ 体验参考分（5.4–11.9；WXYZ Nx57 8.2 / Nx66 8.7 / Nx72 9.2 / 强制 10.6–10.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')
+console.log('web se-rating: 60 题 SE 技巧共识分（4.5–9.9；含 7 示例 8.5/8.5/9.9）+ 体验参考分（5.4–11.9；WXYZ Nx57 8.2 / Nx66 8.7 / Nx72 9.2 / 第四弹 Nx76 6.5–Nx85 9.2 / 强制 10.6–10.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')

@@ -2516,9 +2516,9 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
   const cards = await p.eval(`document.querySelectorAll('[data-web-picker-card]').length`)
-  check('选关: picker opens with 50 builtin cards', cards === 50, JSON.stringify({ cards }))
-  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-9]|7[0-5])$/.test(id))`)
-  check('选关: 硬核第二弹+第三弹 20 cards Nx56–Nx75 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65', 'Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75']), JSON.stringify(extraIds))
+  check('选关: picker opens with 60 builtin cards', cards === 60, JSON.stringify({ cards }))
+  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-9]|7[0-9]|8[0-5])$/.test(id))`)
+  check('选关: 硬核第二弹+第三弹+第四弹 30 cards Nx56–Nx85 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65', 'Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75', 'Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85']), JSON.stringify(extraIds))
   // 先载入第二弹首题 Nx56：应只含 24 给定（题面/机制与原 30 题走同一条加载路径）
   await p.click('[data-puzzle-id="Nx56"]')
   await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
@@ -2534,6 +2534,15 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const nx75 = (await p.exportState()).state
   const nx75Title = await p.eval(`(() => { const t = document.querySelector('[data-web-puzzle-picker]'); const ti = document.querySelector('[data-puzzle-title]'); return (ti || {}).textContent || '' })()`)
   check('续三十三 硬核第三弹 Nx75 载入：25 给定、标题硬核练习 ㉚（9.9 回溯示例）', nx75.puzzle === 'Nx75' && Object.keys(nx75.values).length === 25 && Object.keys(nx75.candidates || {}).length === 0, JSON.stringify({ puzzle: nx75.puzzle, values: Object.keys(nx75.values).length }))
+  // 续四十八：硬核第四弹 Nx76–Nx85（10 道纯逻辑有趣硬核）——选最硬的 Nx85（体验 9.2、24 给定、硬核练习 ㊵）走同一加载路径
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal for Nx85')
+  await p.click('[data-puzzle-id="Nx85"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed Nx85')
+  await p.waitBoard(); await sleep(300)
+  const nx85 = (await p.exportState()).state
+  const nx85Title = await p.eval(`(() => { const b = document.querySelector('[data-web-puzzle-picker]'); return b ? ((b.getAttribute('aria-label') || '') + ' | ' + b.textContent) : '' })()`)
+  check('续四十八 硬核第四弹 Nx85 载入：24 给定、顶部标签「硬核 ㊵ · Nx85 · 24 给定」（体验 9.2 纯逻辑）', nx85.puzzle === 'Nx85' && Object.keys(nx85.values).length === 24 && Object.keys(nx85.candidates || {}).length === 0 && /硬核 ㊵/.test(nx85Title) && /Nx85 · 24 给定/.test(nx85Title), JSON.stringify({ puzzle: nx85.puzzle, values: Object.keys(nx85.values).length, title: nx85Title.slice(0, 90) }))
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal after Nx56')
   await p.click('[data-puzzle-id="Nx26"]')
@@ -2572,9 +2581,9 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const uxMap = Object.fromEntries(seCards.cards.map((c) => [c.id, c.ux]))
   // 续三十九：WXYZ 权重 4.6→6.4（SudokuWiki Diabolical / 数道场 关卡9 紫带；高于简单着色 5.0、低于 AIC 7.0）后，
   // Nx57=6.4（用 WXYZ）、Nx36=5.4（改由带鳍三剑鱼解出）、Nx66=6.5（用 WXYZ）；Nx25/Nx72/Nx73–75 不变。
-  check('续三十一+三十三+三十九 选关卡片显示 SE 技巧共识分：50 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && /技巧共识分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, hint: seCards.hint.slice(0, 60) }))
+  check('续三十一+三十三+三十九+四十八 选关卡片显示 SE 技巧共识分：60 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9；第四弹 Nx76=5.4、Nx77=5.4、Nx78=6.1、Nx79=6.4、Nx80=6.5、Nx81=6.5、Nx82=6.6、Nx83/84/85=6.8）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 60 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seMap.Nx76 === 'SE 5.4' && seMap.Nx77 === 'SE 5.4' && seMap.Nx78 === 'SE 6.1' && seMap.Nx79 === 'SE 6.4' && seMap.Nx80 === 'SE 6.5' && seMap.Nx81 === 'SE 6.5' && seMap.Nx82 === 'SE 6.6' && seMap.Nx83 === 'SE 6.8' && seMap.Nx84 === 'SE 6.8' && seMap.Nx85 === 'SE 6.8' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && /技巧共识分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, nx76: seMap.Nx76, nx85: seMap.Nx85, hint: seCards.hint.slice(0, 60) }))
   // 续四十三（14:02 用户「多找点共识…现有评分完全不考虑用户体验」）：选关卡片同时显示「体验 x.x」= 技巧共识 + 体验负担（卡点/工作量/扫描/找牌成本）
-  check('续四十三 选关卡片同时显示「体验 x.x」体验参考分（50 张都有；Nx57=8.2、Nx66=8.7、Nx72=9.2、Nx25=7.7、Nx36=6.3、Nx73=10.7、Nx74=10.6、Nx75=11.9；WXYZ 题体验分高于其技巧共识分）；aria 带「体验参考 8.2」；标题写明技巧共识+体验负担；底部说明写明体验参考分/自算非官方', seCards.cards.length === 50 && seCards.cards.every((c) => /^体验 \d+\.\d$/.test(c.ux)) && uxMap.Nx57 === '体验 8.2' && uxMap.Nx66 === '体验 8.7' && uxMap.Nx72 === '体验 9.2' && uxMap.Nx25 === '体验 7.7' && uxMap.Nx36 === '体验 6.3' && uxMap.Nx73 === '体验 10.7' && uxMap.Nx74 === '体验 10.6' && uxMap.Nx75 === '体验 11.9' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('体验参考 8.2') && /技巧共识 6\.4 \+ 体验负担 1\.8/.test(seCards.cards.find((c) => c.id === 'Nx57').uxTitle) && /体验参考分/.test(seCards.hint) && /体验负担|卡点/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ nx57: uxMap.Nx57, nx66: uxMap.Nx66, nx72: uxMap.Nx72, nx25: uxMap.Nx25, nx36: uxMap.Nx36, nx73: uxMap.Nx73, nx75: uxMap.Nx75, title: seCards.cards.find((c) => c.id === 'Nx57').uxTitle }))
+  check('续四十三+四十八 选关卡片同时显示「体验 x.x」体验参考分（60 张都有；Nx57=8.2、Nx66=8.7、Nx72=9.2、Nx25=7.7、Nx36=6.3、Nx73=10.7、Nx74=10.6、Nx75=11.9；第四弹 Nx76=6.5、Nx77=6.7、Nx78=7.2、Nx79=7.8、Nx80=8.1、Nx81=8.7、Nx82=8.7、Nx83=9.1、Nx84=9.1、Nx85=9.2 由易到难；WXYZ 题体验分高于其技巧共识分）；aria 带「体验参考 8.2」；标题写明技巧共识+体验负担；底部说明写明体验参考分/自算非官方', seCards.cards.length === 60 && seCards.cards.every((c) => /^体验 \d+\.\d$/.test(c.ux)) && uxMap.Nx57 === '体验 8.2' && uxMap.Nx66 === '体验 8.7' && uxMap.Nx72 === '体验 9.2' && uxMap.Nx25 === '体验 7.7' && uxMap.Nx36 === '体验 6.3' && uxMap.Nx73 === '体验 10.7' && uxMap.Nx74 === '体验 10.6' && uxMap.Nx75 === '体验 11.9' && uxMap.Nx76 === '体验 6.5' && uxMap.Nx77 === '体验 6.7' && uxMap.Nx78 === '体验 7.2' && uxMap.Nx79 === '体验 7.8' && uxMap.Nx80 === '体验 8.1' && uxMap.Nx81 === '体验 8.7' && uxMap.Nx82 === '体验 8.7' && uxMap.Nx83 === '体验 9.1' && uxMap.Nx84 === '体验 9.1' && uxMap.Nx85 === '体验 9.2' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('体验参考 8.2') && /技巧共识 6\.4 \+ 体验负担 1\.8/.test(seCards.cards.find((c) => c.id === 'Nx57').uxTitle) && /体验参考分/.test(seCards.hint) && /体验负担|卡点/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ nx57: uxMap.Nx57, nx66: uxMap.Nx66, nx72: uxMap.Nx72, nx25: uxMap.Nx25, nx36: uxMap.Nx36, nx73: uxMap.Nx73, nx75: uxMap.Nx75, nx76: uxMap.Nx76, nx85: uxMap.Nx85, title: seCards.cards.find((c) => c.id === 'Nx57').uxTitle }))
   const seTip = seCards.cards.find((c) => c.id === 'Nx36').title
   await p.escape(); await sleep(300)
   // choose a low-in-list puzzle (Nx57 硬核 ⑫) — picker starts at top, click scrolls into view
@@ -2592,7 +2601,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   // filter 硬核 → current still centered; filter 宗师 (current absent) → back to top; filter 全部 → re-center current
   await p.click('[data-web-picker-filter="硬核"]'); await sleep(420)
   const hardIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id'))`)
-  check('续三十三 筛「硬核」= 30 张（Nx46–Nx75，含第三弹 Nx66–Nx75），Nx57 仍在其中', hardIds.length === 30 && hardIds.includes('Nx46') && hardIds.includes('Nx57') && hardIds.includes('Nx66') && hardIds.includes('Nx75'), JSON.stringify({ n: hardIds.length, first: hardIds[0], last: hardIds[hardIds.length - 1] }))
+  check('续四十八 筛「硬核」= 40 张（Nx46–Nx85，含第三弹 Nx66–Nx75 与第四弹 Nx76–Nx85），Nx57 仍在其中', hardIds.length === 40 && hardIds.includes('Nx46') && hardIds.includes('Nx57') && hardIds.includes('Nx66') && hardIds.includes('Nx75') && hardIds.includes('Nx76') && hardIds.includes('Nx80') && hardIds.includes('Nx85'), JSON.stringify({ n: hardIds.length, first: hardIds[0], last: hardIds[hardIds.length - 1] }))
   g = await pickerGeo()
   check('续二十九 筛到「硬核」（含当前 Nx57）：仍停在当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
   await p.click('[data-web-picker-filter="宗师"]'); await sleep(420); g = await pickerGeo()
