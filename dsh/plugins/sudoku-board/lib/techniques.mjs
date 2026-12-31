@@ -1509,15 +1509,27 @@ function detectWWing(board) {
           const match2 = isPeer(pair.a, Bc) && isPeer(pair.b, A)
           if (!match1 && !match2) continue
           const elims = commonPeerElims(board, [A, Bc], other, [A, Bc, pair.a, pair.b])
-          if (!elims.length) continue
+          // 续四十九（12-31 17:07 用户 Nx73 反馈「r1c7 和 r7c8 的 W-Wings 没识别出来」）：
+          // 旧版 `if (!elims.length) continue` 把「成立但无可删」的惰性 W 翼直接丢掉 → 选
+          // r1c6+r7c8（{4,7}，7 强链 r2c4–r7c4）点翼只报未命中。WXYZ 翼/带鳍鱼/环都支持
+          // inert（「成立但无可排除」），W 翼补上；有删数时文案不变（find / 下一步提示仍只取 active）。
+          const inert = elims.length === 0
           const pattern = [A, Bc, pair.a, pair.b].sort()
           const key = digit + '|' + other + '|' + pattern.join(',') + '|' + eliminationsSignature(elims)
           if (seen.has(key)) continue
           seen.add(key)
+          const commonPeers = commonPeerCells([A, Bc], [A, Bc, pair.a, pair.b])
+          const peerDesc = commonPeers.length ? commonPeers.join('、') : '无'
+          const why = inert
+            ? `同时看见两格的格（${peerDesc}）都不能放 ${other}（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。`
+            : `排除同时看见两格的 ${other}：${elimText(elims)}。`
           matches.push({
             digit: other, kind: 'w-wing', patternCells: [A, Bc, pair.a, pair.b],
             units: [{ kind: pair.unit.kind, index: pair.unit.index }], placements: [], eliminations: dedupeElims(elims),
-            explanation: `W翼：两个双值格 ${A}、${Bc} 都是 ${digitsText(ca)}；数字 ${digit} 的强链 ${pair.a}–${pair.b}（${fmtUnit(pair.unit)}）两端分别看见这两个格；两格至少一个是 ${other}，排除同时看见两格的 ${other}：${elimText(elims)}。`,
+            // pair = 两个双值格（惰性 W 翼选区判定要求两格都被选中，见 logic-tools strictInstanceOk）。
+            pair: [A, Bc],
+            ...(inert ? { inert: true } : {}),
+            explanation: `W翼：两个双值格 ${A}、${Bc} 都是 ${digitsText(ca)}；数字 ${digit} 的强链 ${pair.a}–${pair.b}（${fmtUnit(pair.unit)}）两端分别看见这两个格；两格至少一个是 ${other}，${why}`,
           })
         }
       }
@@ -2007,7 +2019,16 @@ function makeOps({ eliminations, placements }) {
  */
 function preferMatches(allMatches, selection) {
   if (!selection.length || !allMatches.length) return { used: allMatches, selectionMatched: null, foundElsewhere: null }
-  const cov = allMatches.map((m) => selection.filter((c) => m.patternCells.includes(c)).length)
+  // 续四十九：惰性 W 翼的选区覆盖按「两个双值格都要选中」计（与 logic-tools strictInstanceOk 一致）；
+  // 否则选 r1c7+r7c8 只擦到惰性 W 翼的 r7c8（覆盖 1）也会被当成命中（实际模式在 r1c6+r7c8）。
+  const matchCov = (m) => {
+    if (m.kind === 'w-wing' && m.inert) {
+      const biv = Array.isArray(m.pair) ? m.pair : []
+      if (!(biv.length === 2 && biv.every((c) => selection.includes(c)))) return 0
+    }
+    return selection.filter((c) => m.patternCells.includes(c)).length
+  }
+  const cov = allMatches.map(matchCov)
   const maxCov = Math.max(...cov)
   let used = []
   if (maxCov > 0) {

@@ -666,6 +666,17 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     // 选摩天楼 4 个空格时它们都未填、仍落在 wingAgg 之外 → 继续拒；已填格只当无关冗余。
     const filledSet = filledCells instanceof Set ? filledCells : new Set()
     const expSel = Array.isArray(explicitCells) ? explicitCells.filter((c) => !filledSet.has(c)) : []
+    // 续四十九：惰性 W 翼（成立但无可删）数量多（一张盘可十几只），不能按聚合格/重叠 2 格放宽：
+    // 必须同时选中该实例的两个双值格（或整只 4 格全选），额外未填显式格也只能在 4 格模式内；
+    // 否则「只选 WXYZ 3 格 / 摩天楼 4 格」会被一堆无关惰性 W 翼带成 inert（选中 r1c6+r7c8 才算）。
+    if (inst.kind === 'w-wing' && inst.inert) {
+      const biv = Array.isArray(inst.pair) ? inst.pair : []
+      if (!(biv.length === 2 && biv.every((c) => expSel.includes(c)))) return false
+      const own = new Set(pat)
+      if (expSel.some((c) => !own.has(c))) return false
+      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]))) return false
+      return true
+    }
     if (inst.kind === 'wxyz-wing') {
       // 4 格模式必须都被显式选上（可再带目标格/候选）；否则「3 个模式格 + 别的格恰好是某实例待删格」的
       // 无关实例也会被带进来。显式选区里额外的格只能是该实例的待删格（目标）；双色网/链等注释格
@@ -1315,6 +1326,9 @@ export function runLogicTool(state, toolId, options = {}) {
       const aggKeys = new Set()
       const aggCells = new Set()
       for (const inst of insts) {
+        // 续四十九：惰性 W 翼数量多，不参与「聚合相关格」——否则一堆惰性形态会把无关格算进
+        // 翼聚合范围，让 active W 翼/其它翼在「摩天楼 4 格」等选区上被误判命中。
+        if (inst.kind === 'w-wing' && inst.inert) continue
         for (const c of (inst.patternCells || [])) aggCells.add(String(c))
         for (const e of (inst.eliminations || [])) { aggKeys.add(String(e.cell) + ':' + String(e.digit)); aggCells.add(String(e.cell)) }
       }

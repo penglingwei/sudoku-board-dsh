@@ -369,6 +369,40 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
   assert.ok(hasElim(r, 'r7c1', 2) && hasElim(r, 'r1c9', 2), 'W-Wing eliminates the other candidate 2 from cells seeing both bivalue cells')
   assert.ok(/W翼/.test(r.matches[0].explanation))
 }
+{
+  // 续四十九（12-31 17:07 用户 Nx73 反馈「W-Wings 没识别出来」）：
+  // 成立但无可删的惰性 W 翼不再被丢弃（与 WXYZ翼 / 带鳍鱼 / 环一致）：默认/下一步提示/find 仍只取 active；
+  // includeInert 或选区命中时返回 inert 匹配 + 「成立但无可排除」说明。
+  const inertState = candState({ r1c1: [1, 2], r7c9: [1, 2], r1c5: [1], r7c5: [1] })
+  assert.equal(det(inertState, 'w-wing').matched, false, '默认（不要求 inert / 无选区）不把惰性 W 翼当 active')
+  const r = det(inertState, 'w-wing', { includeInert: true })
+  assert.equal(r.matched, true)
+  assert.equal(r.inert, true)
+  assert.deepEqual(r.eliminations, [])
+  assert.equal(r.matches.length, 1)
+  patSet(r, ['r1c1', 'r7c9', 'r1c5', 'r7c5'])
+  assert.ok(/W翼/.test(r.matches[0].explanation) && /无可排除/.test(r.matches[0].explanation), 'inert 说明带「成立但无可排除」')
+  const sel = det(inertState, 'w-wing', { selection: ['r1c1', 'r7c9'] })
+  assert.equal(sel.matched, true)
+  assert.equal(sel.inert, true)
+  // Nx73 盘面同形：r1c6/r7c8 都是 {4,7}，7 的强链 r2c4–r7c4；共同可见格 r1c8/r7c6 已填 → 无可删。
+  const nx73 = candState({ r1c6: [4, 7], r7c8: [4, 7], r2c4: [3, 4, 7], r7c4: [3, 4, 7] }, { r1c8: 1, r7c6: 5 })
+  const r2 = det(nx73, 'w-wing', { includeInert: true })
+  assert.equal(r2.matched, true)
+  assert.equal(r2.inert, true)
+  assert.deepEqual(r2.eliminations, [])
+  patSet(r2, ['r1c6', 'r7c8', 'r2c4', 'r7c4'])
+  assert.ok(/r1c8、r7c6/.test(r2.matches[0].explanation), 'inert 说明列出无候选可放的其他共同可见格')
+  // fast-think / match：选 r1c6+r7c8 → 命中惰性 W 翼；选 r1c7+r7c8（只擦到 r7c8）→ 不算命中（在别处，不误报成立）。
+  const mHit = match(nx73, 'W-Wing', { selection: ['r1c6', 'r7c8'] })
+  assert.equal(mHit.matched, true)
+  assert.equal(mHit.matchedTechniques[0].inert, true)
+  assert.deepEqual(mHit.eliminations, [])
+  assert.deepEqual(mHit.ops, [])
+  const mMiss = match(nx73, 'W-Wing', { selection: ['r1c7', 'r7c8'] })
+  assert.equal(mMiss.matched, false, 'r1c7+r7c8 不是 W 翼：match 不应报 inert 命中')
+  assert.ok((mMiss.techniques[0].foundElsewhere || []).some((f) => f.patternCells.includes('r1c6')), 'foundElsewhere 指出真正的 W 翼在 r1c6+r7c8')
+}
 
 /* ------------------------------------------------------------- uniqueness */
 

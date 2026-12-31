@@ -205,7 +205,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 | **XY链（进阶Y翼）** | XY-Chain | `xy-chain` | XY Chain · XY链 · 进阶Y翼 · XY链（Y翼链） · XY链（XY-Chain） | ✅ 已实现 |
 | **Y翼** | Y-Wing | `y-wing` | Y Wing · XY-Wing · XY Wing · XY翼 · XY-Wing（XY翼） · Y形翼 · Y翼（XY-Wing） · XY翼（Y翼） | ✅ 已实现 |
 | **XYZ翼（弱化Y翼）** | XYZ-Wing | `xyz-wing` | XYZ Wing · XYZ翼 · 弱化Y翼 · XYZ-Wing（XYZ翼） · XYZ翼（XYZ-Wing） | ✅ 已实现 |
-| **W翼** | W-Wing | `w-wing` | W Wing · W-Wing（W翼） | ✅ 已实现 |
+| **W翼** | W-Wing | `w-wing` | W Wing · W-Wing（W翼） | ✅ 已实现（续四十九：惰性无删数也识别为「成立但无可排除」；find/下一步提示仍只取 active） |
 | **WXYZ翼（4Y翼）** | WXYZ-Wing | `wxyz-wing` | WXYZ Wing · WXYZ翼 · WXYZ-Wings · 4Y翼 · 4-Y-Wing · WXYZ翼（WXYZ-Wing） | ✅ 已实现（续三十：2+2/1+3 单元内 ALS；无目标格 inert） |
 | **唯一矩形** | Unique Rectangle | `unique-rectangle` | 唯一矩形（通用） · 唯一矩形通用 · 致命矩形 · UR | ✅ 已实现 |
 | **第一类唯一矩形** | Unique Rectangle Type 1 | `unique-rectangle-1` | Unique Rectangle (Type 1) · UR Type 1 · UR1 · 唯一矩形第一类 · 唯一矩形（第一类） · 标准型唯一矩形 · 第一类唯一矩形（标准型） | ✅ 已实现 |
