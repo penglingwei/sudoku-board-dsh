@@ -308,7 +308,7 @@ function helpParagraphsRaw(deploy) {
     h('p', { key: 'p-import' }, '导入（自动识别格式）：点右上角「导入」（手机在更多里），把内容粘贴进来或点「选择 .json / .md 文件」；在页面空白处 Ctrl+V 也可直接识别。支持 4 种，自动判断无需选格式：① 从 sudoku.coach 复制题面（Ctrl+C 压缩文本 SCv7_32_… 或 Ctrl+X 81 位）；② 81 位题面（1–9 给定、0 或 . 空格）与 9 行网格；③ 本页「导出记录」.json（默认含每步完整状态，可连时间轴一起还原；取消勾选则只还原当前盘面）/ .md（回放 JSON 只含当前盘面）；④ 「导出状态」.json / .md（盘面+候选+标注，无时间轴）。'),
     h('p', { key: 'p-paste' }, '也可以直接在本页按 ', h('kbd', null, 'Ctrl'), '+', h('kbd', null, 'V'), ' 粘贴：题面（81 位 / 9 行网格 / sudoku.coach 压缩文本）→ 载入为自定义题目；导出记录 / 导出状态的 JSON 或整段文字 → 还原盘面、候选、标注（.json 记录可连时间轴；导出状态与 .md 记录时间轴为「开始 → 导入记录」）。'),
     h('p', { key: 'p-update' }, '更新说明：点更新提示里的「更新 / 立即刷新」重新加载后，会自动弹出「更新说明」面板，列出这一批实现了什么、还有什么没实现/已知限制（完整记录见更新日志）；「已更新到最新版本」确认条上也能再打开。'),
-    h('p', { key: 'p-builtin' }, '本页自带 60 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 40 道「硬核」题（Nx46–Nx85：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 23–31、留 50+ 格；前 10 道 Nx46–Nx55 需 8–15 步硬技巧，第二弹 Nx56–Nx65 需 8–12 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；第三弹 Nx66–Nx75 为 7 道有趣逻辑硬核（SE 5.4–6.8：带鳍剑鱼 / WXYZ翼 / BUG+1 / X链 / 第二类唯一矩形 / 摩天楼 / 强链环）+ 3 道 7 分以上示例（SE 8.5 强制链 ×2、9.9 回溯 ×1）；第四弹 Nx76–Nx85 为 10 道纯逻辑有趣硬核（SE 5.4–6.8、体验 6.5–9.2 由易到难，0 强制链/0 回溯；含 K=23/K=24 两题自动1 零落子冷开局）；均来自同一个题库，不含答案显示）。'),
+    h('p', { key: 'p-builtin' }, '本页自带 70 道高难题：宗师③–⑤、地狱①–⑤、炼狱①–②，10 道「奇趣」精选（Nx36–Nx45：每题一个看家技巧——鱼/翼/唯一矩形/四数组/双色链等，难度约地狱–炼狱），以及 50 道「硬核」题（Nx46–Nx95：按默认「全标 + 双值 + 自动1」开局验收——自动落子后已知数只 23–31、留 50+ 格；前 10 道 Nx46–Nx55 需 8–15 步硬技巧，第二弹 Nx56–Nx65 需 8–12 步硬技巧、6–9 类、0 步基础染色、无强制链/试数；第三弹 Nx66–Nx75 为 7 道有趣逻辑硬核（SE 5.4–6.8：带鳍剑鱼 / WXYZ翼 / BUG+1 / X链 / 第二类唯一矩形 / 摩天楼 / 强链环）+ 3 道 7 分以上示例（SE 8.5 强制链 ×2、9.9 回溯 ×1）；第四弹 Nx76–Nx85 为 10 道纯逻辑有趣硬核（SE 5.4–6.8、体验 6.5–9.2 由易到难，0 强制链/0 回溯；含 K=23/K=24 两题自动1 零落子冷开局）；第五弹 Nx86–Nx95 为 10 道纯逻辑高难有趣硬核（SE 6.6–7.1、体验 8.4–9.6 由易到难，0 强制链/0 回溯；含 K=23–26 冷开局与强链环多连 / 带鳍水母 / 第二类唯一矩形 / WXYZ翼等看点）；均来自同一个题库，不含答案显示）。'),
     h('p', { key: 'p-picker' }, '选题目：点顶部关卡选择器会弹出关卡卡片列表（多行多列，按难度/系列「宗师 / 地狱 / 炼狱 / 奇趣 / 硬核 / 自定义」筛选）；点击卡片立即切换题目。题目后续增多时列表自动换行并在弹窗内滚动，不需要展开下拉长列表。做过的题会在卡片上标「做过」并显示已填/候选进度（本地缓存；「重做」回到题目最初后当前进度清零、时间轴保留 开始 → … → 重启 记录）。'),
     h('p', { key: 'p-export' }, '导出记录：点右上角「导出记录」，会把当前盘面、标注、时间轴记录（含撤销/回看/灰色未来节点）打包成与 DSH snapshot 同结构的自包含 JSON；点「复制给助手」后直接粘贴到对话里说「分析校验」即可；也可「下载 .json」，或「下载 .md」得到一份可读的做题记录（题目/盘面/时间轴/回放 JSON）。「附带每步完整状态」默认勾选（导出的 .json 可回本页「导入」连时间轴一起还原；取消勾选可减小体积，但导入只还原当前盘面）。'),
     h('p', { key: 'p-export-state' }, '导出状态：点右上角「导出状态」，会把当前盘面、候选、标注、完整状态 JSON 和一句「想请教」（请分析当前盘面并给下一步提示，优先简单技巧/可能漏看的技巧，不直接给完整答案）整理成一段文本——点「复制给助手」直接粘贴到对话里即可，适合卡住时求分析/提示；也可下载 .md / .json。不含时间轴（要时间轴用「导出记录」）。导出的 .json / .md 也可回本页「导入」还原盘面/候选/标注（时间轴为「开始 → 导入记录」）。纯本地导出：不跳 GitHub、不需要登录或网络；标注再多也不会截断。'),
@@ -837,14 +837,14 @@ function App() {
   const loadChain = (text) => {
     const parsedTokens = parseTestAddressTokens(String(text || ''))
     const ids = knownChainIds(parsedTokens.addresses, ALL_PUZZLES)
-    if (!ids.length) { setStatus('没识别到内置题号（内置：Nx25–Nx34、Nx36–Nx85，如 Nx36/Nx34/Nx25/Nx85；Nx35 不在网页内置；可斜杠或空格分隔）'); return }
+    if (!ids.length) { setStatus('没识别到内置题号（内置：Nx25–Nx34、Nx36–Nx95，如 Nx36/Nx34/Nx25/Nx95；Nx35 不在网页内置；可斜杠或空格分隔）'); return }
     setChain(ids)
     syncChainUrl(ids)
     if (ids.indexOf(active.id) < 0) setActiveId(ids[0])
     setStatus('已载入地址链路：' + ids.join(' / ') + (parsedTokens.unknown.length ? '（忽略未识别：' + parsedTokens.unknown.join('、') + '）' : ''))
   }
   React.useEffect(() => {
-    if (IS_V2 && chainInit.unknown && chainInit.unknown.length) setStatus('忽略了未识别地址：' + chainInit.unknown.join('、') + '（内置可用 Nx25–Nx34、Nx36–Nx85；Nx35 不在网页内置）')
+    if (IS_V2 && chainInit.unknown && chainInit.unknown.length) setStatus('忽略了未识别地址：' + chainInit.unknown.join('、') + '（内置可用 Nx25–Nx34、Nx36–Nx95；Nx35 不在网页内置）')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   React.useEffect(() => () => { if (deployTimerRef.current) clearTimeout(deployTimerRef.current) }, [])
@@ -1858,7 +1858,7 @@ function App() {
     ),
     h('footer', { className: 'app-footer', 'inert': anyModal ? '' : undefined },
       h('span', null, 'Sudoku Board · 开源静态页'),
-      h('span', null, '内置 60 题 · 支持 sudoku.coach 题面导入' + (IS_V2 ? ' · v2 预览（正式页 + 逻辑工具）' : '')),
+      h('span', null, '内置 70 题 · 支持 sudoku.coach 题面导入' + (IS_V2 ? ' · v2 预览（正式页 + 逻辑工具）' : '')),
       h('span', { className: 'footer-deploy' }, '自建同款：', h('button', {
         type: 'button', className: 'footer-deploy-btn', 'data-web-deploy-prompt-footer': '', 'data-web-deploy-copied': deployCopied ? 'true' : 'false',
         onClick: copyDeployPrompt, title: '复制部署 Prompt：发给你的 AI Agent，部署到你自己的 GitHub Pages（或本地运行）',
@@ -2057,7 +2057,7 @@ function App() {
           h('div', { className: 'picker-head-text' },
             h('p', { className: 'picker-eyebrow' }, '题目库'),
             h('h2', { id: 'picker-title' }, '选择关卡'),
-            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : pickerFilter === '硬核' ? ' · 硬核 = 按默认 全标+双值+自动1 开局验收（Nx46–Nx85：自动落子后已知数 23–31、仍需 8–15 步硬技巧、0 步基础染色；Nx56–Nx65 为 2026-12-27 第二弹；Nx66–Nx75 为 2026-12-29 第三弹：7 道有趣逻辑硬核 5.4–6.8 + 3 道 7 分以上示例 8.5/8.5/9.9；Nx76–Nx85 为 2026-12-31 第四弹：10 道纯逻辑有趣硬核 5.4–6.8 / 体验 6.5–9.2 由易到难，含 K=23/K=24 零落子冷开局），点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
+            h('p', { className: 'picker-sub' }, '共 ' + String(puzzles.length) + ' 道题' + (levelCounts['自定义'] ? '（含 ' + String(levelCounts['自定义']) + ' 道自定义）' : '') + (attemptedCount ? ' · 做过 ' + String(attemptedCount) + ' 道' : '') + (pickerFilter === '奇趣' ? ' · 奇趣 = 技巧看点精选（鱼/翼/唯一矩形/四数组/双色链…），点击卡片切换' : pickerFilter === '硬核' ? ' · 硬核 = 按默认 全标+双值+自动1 开局验收（Nx46–Nx95：自动落子后已知数 23–31、仍需 8–15 步硬技巧、0 步基础染色；Nx56–Nx65 为 2026-12-27 第二弹；Nx66–Nx75 为 2026-12-29 第三弹：7 道有趣逻辑硬核 5.4–6.8 + 3 道 7 分以上示例 8.5/8.5/9.9；Nx76–Nx85 为 2026-12-31 第四弹：10 道纯逻辑有趣硬核 5.4–6.8 / 体验 6.5–9.2 由易到难，含 K=23/K=24 零落子冷开局；Nx86–Nx95 为 2027-01-01 第五弹：10 道纯逻辑高难有趣硬核 SE 6.6–7.1 / 体验 8.4–9.6 由易到难，含 K=23–26 冷开局与强链环多连/带鳍水母/第二类唯一矩形/WXYZ翼），点击卡片切换' : ' · 按难度/系列筛选，点击卡片切换')),
           ),
           h('button', { type: 'button', className: 'modal-close', 'aria-label': '关闭', onClick: () => setPickerOpen(false) }, '×'),
         ),
@@ -2106,7 +2106,7 @@ function App() {
               const candidates = attempted ? prog.candidates : 0
               const timed = Number(timerMap[p.id]) || 0
               const pct = attempted ? Math.max(0, Math.min(100, Math.round((filled / 81) * 100))) : 0
-              // 续三十一：SE 风格参考分（1.0–11.9，自算非官方）；只内置 60 题有（续三十三起含 7+ 示例、续四十八起含第四弹）；标题/aria 说明来源。
+              // 续三十一：SE 风格参考分（1.0–11.9，自算非官方）；只内置 70 题有（续三十三起含 7+ 示例、续四十八起含第四弹、续五十一含第五弹）；标题/aria 说明来源。
               const se = seRatingFor(p.id)
               const seTxt = se ? 'SE ' + se.score.toFixed(1) : ''
               // 续四十三：体验参考分（技巧共识 + 体验负担：卡点/工作量/扫描/找牌成本）

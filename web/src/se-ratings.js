@@ -2,7 +2,7 @@
 // SE 风格参考分（score，技巧共识）= 由简到难逻辑求解中「最难技巧权重 + 0.1×(最难技巧多用次数−1)」，夹在 1.0–11.9，保留 1 位小数。
 // 体验参考分（uxScore）= 技巧共识 + 体验负担 uxAdd（连招步数/硬技巧卡点/深链/AIC/扫描/找牌成本；见 SE_UX）；简单题（base<4）不加成。
 // 权重表见 web/src/se-rating.js SE_WEIGHTS / SE_UX；自算参考分（非官方），不是 Sudoku Explainer 官方逐字实现。
-// 只覆盖内置 60 题（Nx25–Nx85；Nx35 不在网页内置里）；自选题/导入题在界面上现场估算。
+// 只覆盖内置 70 题（Nx25–Nx34、Nx36–Nx95；Nx35 不在网页内置里）；自选题/导入题在界面上现场估算。
 export const SE_RATINGS = {
   "Nx25": {
     "score": 6.5,
@@ -482,6 +482,86 @@ export const SE_RATINGS = {
     "uxAdd": 2.4,
     "maxTechnique": "strong-ring",
     "steps": 52,
+    "forced": false
+  },
+  "Nx86": {
+    "score": 6.8,
+    "uxScore": 8.4,
+    "uxAdd": 1.6,
+    "maxTechnique": "strong-ring",
+    "steps": 55,
+    "forced": false
+  },
+  "Nx87": {
+    "score": 6.8,
+    "uxScore": 8.6,
+    "uxAdd": 1.8,
+    "maxTechnique": "strong-ring",
+    "steps": 42,
+    "forced": false
+  },
+  "Nx88": {
+    "score": 6.8,
+    "uxScore": 8.9,
+    "uxAdd": 2.1,
+    "maxTechnique": "strong-ring",
+    "steps": 42,
+    "forced": false
+  },
+  "Nx89": {
+    "score": 6.8,
+    "uxScore": 9.2,
+    "uxAdd": 2.4,
+    "maxTechnique": "strong-ring",
+    "steps": 51,
+    "forced": false
+  },
+  "Nx90": {
+    "score": 6.8,
+    "uxScore": 9.2,
+    "uxAdd": 2.4,
+    "maxTechnique": "strong-ring",
+    "steps": 51,
+    "forced": false
+  },
+  "Nx91": {
+    "score": 6.8,
+    "uxScore": 9.2,
+    "uxAdd": 2.4,
+    "maxTechnique": "strong-ring",
+    "steps": 49,
+    "forced": false
+  },
+  "Nx92": {
+    "score": 6.9,
+    "uxScore": 9.4,
+    "uxAdd": 2.5,
+    "maxTechnique": "strong-ring",
+    "steps": 39,
+    "forced": false
+  },
+  "Nx93": {
+    "score": 7,
+    "uxScore": 9.4,
+    "uxAdd": 2.4,
+    "maxTechnique": "strong-ring",
+    "steps": 42,
+    "forced": false
+  },
+  "Nx94": {
+    "score": 7.1,
+    "uxScore": 9.4,
+    "uxAdd": 2.3,
+    "maxTechnique": "strong-ring",
+    "steps": 50,
+    "forced": false
+  },
+  "Nx95": {
+    "score": 7,
+    "uxScore": 9.5,
+    "uxAdd": 2.5,
+    "maxTechnique": "strong-ring",
+    "steps": 41,
     "forced": false
   }
 }
