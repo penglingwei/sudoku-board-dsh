@@ -982,6 +982,85 @@ for (const f of LOGIC_FAMILY_TOOLS) {
 }
 
 
+/* ---- 续五十（2027-01-01 19:41 用户 Nx76 状态 858a5812）：「r2c3n8 和 r2c4n8 的数链没有找出来」——同数字端点 XY链 ---- */
+{
+  // 用户选了候选 r2c3:8 + r2c4:8 点「数链」（并已用双色网把强关系染成 r1c4:7 navy / r1c4:8 yellow 等）→ 旧版 miss：
+  //  - 没有纯 8 的 X链（r2c4:8 的 8 强链只到 r1c4:8，r2c3 与 r2c4 不相连）；
+  //  - 真正的链是 XY链：r2c3[7,8] → r8c3[7,8] → r8c5[7,8] → r7c4[3,7] → r2c4[3,8]
+  //    （若 r2c3 不是 8 → r2c3=7 → r8c3=8 → r8c5=7 → r7c4=3 → r2c4=8；两端至少一个 8，且同在第 2 行 →
+  //     同时看见两端的 r2c8:8、r2c9:8 可删）；
+  //  - 旧 detectXYChain 的 dfs 在 r8c3 处 other=8=startDigit 就收尾不再延长（2 格链无删数）→ 漏掉整条链；
+  //    AIC 又把「整条链全双值格」的同数字端点交给 XY链 → 数链整体 miss。修：other===startDigit 时 evaluate 后继续延长。
+  const nx = JSON.parse(fs.readFileSync(new URL('./fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
+  const stN = { variant: 'classic', values: nx.values, candidates: nx.candidates, givens: nx.givens, twoNets: nx.twoNets, candColors: nx.candColors }
+  // ① 用户操作：选候选 r2c3:8 + r2c4:8 点「数链」→ XY链，删 r2c8:8、r2c9:8（不误带旧链的 r2c8:5）
+  let r = runLogicTool(stN, 'chains', { strictSelection: true, includeInert: true, selectedCandidates: ['r2c3:8', 'r2c4:8'] })
+  assert.equal(r.status, 'hit', 'Nx76 r2c3:8+r2c4:8 chains → hit: ' + JSON.stringify({ s: r.status, n: r.matchedNames, e: (r.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
+  assert.deepEqual(r.matchedNames, ['XY链'])
+  assert.deepEqual(sortedKeys(r.eliminations), ['r2c8:8', 'r2c9:8'])
+  assert.match(r.explanation, /r2c3\[7,8\] → r8c3\[7,8\] → r8c5\[7,8\] → r7c4\[3,7\] → r2c4\[3,8\]/)
+  assert.match(r.explanation, /r2c8:8、r2c9:8/)
+  // ② 带用户的 3 双色网/候选色标注（强链环 A/B）：仍只由显式两候选决定 → 同样 XY链 删 r2c8:8、r2c9:8
+  const ann = ['r1c4:7', 'r8c5:7', 'r2c3:7', 'r8c3:8', 'r6c1:8', 'r6c2:7', 'r9c5:8', 'r9c1:3', 'r7c1:7', 'r7c4:3', 'r3c6:3', 'r8c6:4', 'r2c4:8', 'r1c4:8']
+  const annCells = [...new Set(ann.map((k) => k.split(':')[0]))]
+  r = runLogicTool(stN, 'chains', { strictSelection: true, includeInert: true, selectedCandidates: ['r2c3:8', 'r2c4:8'], annotationCandidates: ann, annotationCells: annCells })
+  assert.equal(r.status, 'hit'); assert.deepEqual(r.matchedNames, ['XY链']); assert.deepEqual(sortedKeys(r.eliminations), ['r2c8:8', 'r2c9:8'])
+  // ③ 选格 r2c3 + r2c4 点「数链」→ 仍命中 XY链，删数含 r2c8:8、r2c9:8（另有经过这两格的旧 XY链删 r2c8:5，合法）
+  r = runLogicTool(stN, 'chains', { strictSelection: true, includeInert: true, selection: ['r2c3', 'r2c4'] })
+  assert.equal(r.status, 'hit'); assert.ok(r.matchedNames.includes('XY链'))
+  const cellsElims = sortedKeys(r.eliminations); assert.ok(cellsElims.includes('r2c8:8') && cellsElims.includes('r2c9:8'), 'cell selection keeps r2c8:8/r2c9:8: ' + cellsElims.join(','))
+  // ④ 数环（用户双色网 r1c4:7 的强关系环）：本来就命中强链环，删 r1c4:2、r2c8:8、r2c9:8、r9c5:6（与 XY链 的 r2c8:8/r2c9:8 一致；数链不再抢报环的额外删数）
+  r = runLogicTool(stN, 'rings', { strictSelection: true, includeInert: true, selectedCandidates: ['r2c3:8', 'r2c4:8'] })
+  assert.equal(r.status, 'hit'); assert.ok(r.matchedNames.includes('强链环'))
+  assert.deepEqual(sortedKeys(r.eliminations), ['r1c4:2', 'r2c8:8', 'r2c9:8', 'r9c5:6'])
+  // ⑤ 下一步提示仍是简单技巧：唯一余数 r9c4=6（优先简单，不把 XY链当唯一下一步）
+  const hint = nextStepHint(stN)
+  assert.equal(hint.techniqueId, 'naked-single'); assert.deepEqual(hint.placements, [{ cell: 'r9c4', digit: 6 }])
+
+  // ⑥ W 翼（20:53 用户「W-wings 好多没识别出来，判断脚本有问题」）：六个 {7,8} 双值格一起选 → 3 条 active W 翼
+  //    （r1c9+r2c3 两条强链 r3c2–r3c8 / r1c4–r2c4 + r1c9+r6c2 一条）→ 删 r1c2:7、r2c7:7、r2c9:7。
+  //    旧版聚合只含 active 模式（r1c9,r2c3,r6c2,r3c2,r3c8,r1c4,r2c4），而 r6c1/r8c3/r8c5 只在惰性 W 翼里 →
+  //    「显式格超出聚合」把全部 W 翼否掉 → miss。修：把「两双值格都被选区选中的 W 翼（active+inert）」的
+  //    模式∪待删格并入 coverCells，额外格落在这里就放行（无关格仍否决：R28/R32 边界不变）。
+  const b78 = ['r1c9', 'r2c3', 'r6c1', 'r6c2', 'r8c3', 'r8c5']
+  let w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: b78 })
+  assert.equal(w.status, 'hit', '6 {7,8} bivalue cells → W-Wing: ' + JSON.stringify({ s: w.status, n: w.matchedNames, e: (w.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
+  assert.deepEqual(w.matchedNames, ['W-Wing'])
+  assert.deepEqual(sortedKeys(w.eliminations), ['r1c2:7', 'r2c7:7', 'r2c9:7'])
+  for (const d of [8, 7]) {
+    w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selectedCandidates: b78.map((c) => c + ':' + d) })
+    assert.equal(w.status, 'hit', 'six ' + d + ' candidates → W-Wing')
+    assert.deepEqual(sortedKeys(w.eliminations), ['r1c2:7', 'r2c7:7', 'r2c9:7'])
+  }
+  // 惰性 W 翼 r1c6+r2c6：双值格 + 两条强链（r1c7–r2c7、r1c8–r2c8）6 格全选 → inert W-Wing（旧版单模式 own → miss）
+  w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r2c6', 'r1c7', 'r2c7', 'r1c8', 'r2c8'] })
+  assert.equal(w.status, 'inert', 'inert W-Wing with both links → inert: ' + JSON.stringify({ s: w.status, n: w.matchedNames }))
+  assert.deepEqual(w.matchedIds, ['w-wing']); assert.deepEqual(w.eliminations, [])
+  // 惰性 W 翼 r6c1+r8c5：双值格 + 四条强链全选（7 格）→ 仍 inert
+  w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r6c1', 'r8c5', 'r7c1', 'r7c4', 'r8c3', 'r9c1', 'r9c5'] })
+  assert.equal(w.status, 'inert', 'inert r6c1+r8c5 with all 4 links → inert'); assert.deepEqual(w.matchedIds, ['w-wing'])
+  // 带用户双色网注释时：显式选惰性 W 翼（双值格 + 两条强链 6 格）仍报 inert，不被注释覆盖的 active W 翼（r1c9+r2c3）抢走
+  w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r2c6', 'r1c7', 'r2c7', 'r1c8', 'r2c8'], annotationCandidates: ann, annotationCells: annCells })
+  assert.equal(w.status, 'inert', 'explicit inert multi-link W-Wing + net annotations → inert (not active hijack): ' + JSON.stringify({ s: w.status, n: w.matchedNames, e: (w.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
+  assert.deepEqual(w.matchedIds, ['w-wing']); assert.deepEqual(w.eliminations, [])
+  // 边界不回退：R32 无关空格 r9c9 仍否决；单对 W 翼/已有选区行为不变
+  const ww = JSON.parse(fs.readFileSync(new URL('./fixtures/r32-wwing-state.json', import.meta.url), 'utf8'))
+  const stW = { variant: 'classic', values: ww.values, candidates: ww.candidates }
+  assert.equal(runLogicTool(stW, 'wings', { strictSelection: true, includeInert: true, selection: ['r9c9', 'r3c2', 'r5c3'] }).status, 'miss', 'R32 无关空格 r9c9 仍否决 W 翼')
+  w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c9', 'r2c3'] })
+  assert.equal(w.status, 'hit'); assert.deepEqual(sortedKeys(w.eliminations), ['r1c2:7', 'r2c7:7', 'r2c9:7'])
+  // 同格候选对不是开口链端点：R40 环盘选双值格 r4c4:3+r4c4:9（带双色网注释）→ 数链仍 miss（同数字端点延长关闭；环归数环）
+  const ring = JSON.parse(fs.readFileSync(new URL('./fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const stRing = { variant: 'classic', values: ring.values, candidates: ring.candidates, twoNets: ring.twoNets }
+  const annRing = ['r1c8:9', 'r2c9:9', 'r2c5:5', 'r5c5:1', 'r5c7:9', 'r5c6:9', 'r4c4:9']
+  const rRing = runLogicTool(stRing, 'chains', { strictSelection: true, includeInert: true, selectedCandidates: ['r4c4:3', 'r4c4:9'], annotationCandidates: annRing, annotationCells: [...new Set(annRing.map((k) => k.split(':')[0]))] })
+  assert.equal(rRing.status, 'miss', 'same-cell candidate pair r4c4:3+r4c4:9 on ring board → chains must miss (R40 boundary): ' + JSON.stringify({ s: rRing.status, n: rRing.matchedNames, e: (rRing.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
+  assert.deepEqual(rRing.eliminations, [])
+  const rRing2 = runLogicTool(stRing, 'rings', { strictSelection: true, includeInert: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] })
+  assert.equal(rRing2.status, 'inert', 'same selection on rings → inert X环/强链环/异数环: ' + JSON.stringify({ s: rRing2.status, n: rRing2.matchedNames }))
+  assert.deepEqual(rRing2.eliminations, [])
+}
+
 /* ---- 续三十三（2026-12-29 17:17/17:26 用户 Nx58 反馈）：2 格双数字强链环、异数环（AIC 环）、整条 X链被 XY链顶替的评分修复 ---- */
 {
   // ① 2 格双数字强链环（ba23e814：列 8 的 5/7 都只在 r1c8、r4c8）：用户画的 3 条链（弱 r4c8:7-5、强 5 r4c8-r1c8、弱 r1c8:5-7）+ 选区（r2c6,r9c4 残留）

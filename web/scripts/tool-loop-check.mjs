@@ -4586,6 +4586,124 @@ loop('r49 续四十九：Nx73 当前盘面 9fe11230 的惰性 W 翼——r1c6+r7
   check('选 r1c6+r1c7（同行双值对 {4,7}）→ miss（无强链→不是 W 翼）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result }))
 })
 
+loop('r50 续五十：Nx76 当前盘面 858a5812 的 r2c3:8↔r2c4:8 同数字端点 XY链——选候选 r2c3:8+r2c4:8 点数链 → 预览「命中：XY链 执行 ▶」删 r2c8:8、r2c9:8（旧版 miss）；执行 114→112 + 时间轴；撤销回 114；数环（双色网 r1c4:7 强链环）本就命中；下一步提示仍唯一余数 r9c4=6', async (p, { check }) => {
+  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
+    return {
+      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute') } : null,
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
+      pat: qa('figure [data-sb-logic-pattern-cell]').length,
+      links: qa('figure [data-sb-link-shape]').length,
+      elims: qa('figure [data-sb-logic-elim]').map((e) => e.getAttribute('data-sb-logic-elim') + ':' + e.getAttribute('data-sb-logic-elim-state')).sort(),
+      cands: qa('figure [data-sb-candidate-hit]').map((e) => e.getAttribute('data-sb-candidate-hit')),
+      tc: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')).sort(),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      nets: qa('figure [data-sb-two-net]').length,
+      candBoxes: qa('figure [data-sb-cand-box]').map((e) => e.getAttribute('data-sb-cand-box') + '=' + e.getAttribute('data-sb-cand-box-color')),
+      hasExec: !!q('[data-sb-tool-execute]'), hasCancel: !!q('[data-sb-tool-cancel]'),
+    }
+  })()`)
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(950) }
+  const pickPair = async () => { await p.cand('r2c3', 8); await p.cand('r2c4', 8); await sleep(360) }
+  await p.fresh(); await sleep(300)
+  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(420)
+  const d0 = await rd()
+  check('导入 Nx76 858a5812（34 格 / 114 候选 / 双色网 r1c4:7 navy + r1c4:8 yellow + 白框）', d0.cands.length === 114 && d0.nets > 0 && d0.candBoxes.includes('r1c4:7=navy') && d0.candBoxes.includes('r1c4:8=yellow'), JSON.stringify({ cands: d0.cands.length, nets: d0.nets, boxes: d0.candBoxes.slice(0, 4) }))
+
+  // 0) 下一步提示：简单优先 → 唯一余数 r9c4=6（顶栏一级入口「数独求解器」）
+  await p.click('[data-web-solver-top]'); await sleep(1000)
+  const hint = await p.eval(`(() => { const p = document.querySelector('[data-web-solver-panel]'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : '' })()`)
+  check('求解器下一步提示：唯一余数 r9c4=6（简单优先；不剧透完整答案）', /唯一余数/.test(hint) && /r9c4/.test(hint) && /6/.test(hint), JSON.stringify({ hint: hint.slice(-160) }))
+  if (await p.eval(`!!document.querySelector('[data-web-solver-close]')`)) { await p.click('[data-web-solver-close]'); await sleep(550) }
+  await p.waitFor(`!document.querySelector('[data-web-solver-modal]')`, 4000, 'solver closed')
+
+  // 1) 用户操作：选候选 r2c3:8 + r2c4:8 → 数链（旧版 miss；现在 XY链 预览）
+  await pickPair(); let d = await rd()
+  check('点选候选 r2c3:8 + r2c4:8；候选仍 114', JSON.stringify(d.tc) === JSON.stringify(['r2c3:8', 'r2c4:8']) && d.cands.length === 114, JSON.stringify({ tc: d.tc, n: d.cands.length }))
+  const blocks0 = d.blocks.length
+  await clickFam('chains'); d = await rd()
+  check('选 r2c3:8+r2c4:8 点数链 → 预览命中 XY链（旧版 miss）：matched=XY链、删 r2c8:8、r2c9:8；模式/链线已画；候选仍 114；不写时间轴；极简标签是「命中：XY链 执行 ▶」按钮', d.result && d.result.status === 'preview' && d.result.matched === 'XY链' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r2c8:8', 'r2c9:8']) && d.mini && d.mini.exec === 'mini' && /XY链/.test(d.mini.text) && /执行/.test(d.mini.text) && d.cands.length === 114 && d.blocks.length === blocks0 && d.links > 0 && d.pat > 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, links: d.links, pat: d.pat, blocks: d.blocks.length }))
+
+  // 2) 执行 → 删 r2c8:8/r2c9:8（114→112）+ 时间轴
+  await p.click('[data-sb-tool-execute]'); await sleep(900); d = await rd()
+  check('点执行：删 r2c8:8、r2c9:8（候选 114→112）；结果 hit；时间轴「逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8」；极简标签绿色「已执行：XY链 ✓」；链/模式标注清除', d.result && d.result.status === 'hit' && d.result.matched === 'XY链' && d.cands.length === 112 && !d.cands.includes('r2c8:8') && !d.cands.includes('r2c9:8') && d.blocks.some((b) => /^逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8/.test(b)) && d.mini && d.mini.text === '已执行：XY链 ✓' && d.mini.status === 'executed' && d.mini.tag === 'SPAN' && d.pat === 0 && d.links === 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
+
+  // 3) 撤销 → 候选回 114
+  await p.quick('undo'); await sleep(700); d = await rd()
+  check('撤销 XY链执行：r2c8:8、r2c9:8 恢复（候选回 114）；时间轴「撤销：逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8」', d.cands.length === 114 && d.cands.includes('r2c8:8') && d.cands.includes('r2c9:8') && d.blocks.some((b) => /^撤销：逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8/.test(b)), JSON.stringify({ n: d.cands.length, blocks: d.blocks.slice(-2) }))
+
+  // 4) 数环（用户双色网 r1c4:7 → 强链环）：同选区本来就命中（含 r2c8:8/r2c9:8 + r1c4:2/r9c5:6）
+  await pickPair(); await clickFam('rings'); d = await rd()
+  check('同选区点数环：命中强链环预览，删数含 r2c8:8、r2c9:8（另 r1c4:2、r9c5:6）；候选仍 114、不写时间轴（数链/数环分工不变）', d.result && d.result.status === 'preview' && /强链环/.test(d.result.matched || '') && keysOf(d.result.elim).includes('r2c8:8') && keysOf(d.result.elim).includes('r2c9:8') && d.cands.length === 114, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim } }))
+})
+
+loop('r50w 续五十：Nx76 858a5812 W 翼多选/多强链——六个 {7,8} 双值格一起选（选格或选 8 候选）点翼 → 预览 W 翼删 r1c2:7、r2c7:7、r2c9:7（旧版 miss）；执行 114→111 + 时间轴；撤销回 114；惰性 W 翼 r1c6+r2c6 + 两条强链 6 格 → inert「成立但无可排除」（旧版 miss）', async (p, { check }) => {
+  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
+    return {
+      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute') } : null,
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
+      pat: qa('figure [data-sb-logic-pattern-cell]').length,
+      cands: qa('figure [data-sb-candidate-hit]').map((e) => e.getAttribute('data-sb-candidate-hit')),
+      tc: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')).sort(),
+      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      fb: ((q('[data-sb-tag-feedback]') || {}).textContent || '').trim(),
+      hasExec: !!q('[data-sb-tool-execute]'),
+    }
+  })()`)
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+  const clearSel = async () => {
+    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
+    if (en) { await p.opt('tool:clear'); await sleep(260) }
+  }
+  const selectCells = async (cells) => {
+    await clearSel()
+    for (const c of cells) { await p.cellSafe(c); await sleep(120) }
+    await sleep(300)
+  }
+  const clickWings = async () => { await p.click('figure [data-sb-option="family:wings"]'); await sleep(1000) }
+  await p.fresh(); await sleep(300)
+  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(420)
+  const d0 = await rd()
+  check('导入 Nx76 858a5812（34 格 / 114 候选）', d0.cands.length === 114, JSON.stringify({ cands: d0.cands.length }))
+
+  // 1) 选 6 个 {7,8} 双值格 → 翼（旧版 miss）
+  const B78 = ['r1c9', 'r2c3', 'r6c1', 'r6c2', 'r8c3', 'r8c5']
+  await selectCells(B78); let d = await rd()
+  check('选 6 个 {7,8} 双值格 r1c9/r2c3/r6c1/r6c2/r8c3/r8c5', d.sel.length === 6 && d.cands.length === 114, JSON.stringify({ sel: d.sel }))
+  const blocks0 = d.blocks.length
+  await clickWings(); d = await rd()
+  check('点翼 → 预览 W 翼（旧版 miss）：matched=W-Wing、删 r1c2:7、r2c7:7、r2c9:7；3 条 active W 翼并集（r1c9+r2c3 两条强链 + r1c9+r6c2）；候选仍 114；不写时间轴；极简标签「命中：W翼 执行 ▶」', d.result && d.result.status === 'preview' && d.result.matched === 'W-Wing' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r1c2:7', 'r2c7:7', 'r2c9:7']) && d.mini && d.mini.exec === 'mini' && /W翼/.test(d.mini.text) && /执行/.test(d.mini.text) && d.cands.length === 114 && d.blocks.length === blocks0 && d.pat > 0 && /r1c9、r2c3/.test(d.result.text) && /r1c9、r6c2/.test(d.result.text), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, pat: d.pat, blocks: d.blocks.length }))
+
+  // 2) 执行 → 删 r1c2:7/r2c7:7/r2c9:7（114→111）+ 时间轴
+  await p.click('[data-sb-tool-execute]'); await sleep(950); d = await rd()
+  check('点执行：删 r1c2:7、r2c7:7、r2c9:7（候选 114→111）；结果 hit；时间轴「逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7」；极简标签绿色「已执行：W翼 ✓」；模式标注清除', d.result && d.result.status === 'hit' && /W-Wing/.test(d.result.matched || '') && d.cands.length === 111 && !d.cands.includes('r1c2:7') && !d.cands.includes('r2c7:7') && !d.cands.includes('r2c9:7') && d.blocks.some((b) => /^逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7/.test(b)) && d.mini && d.mini.text === '已执行：W翼 ✓' && d.mini.status === 'executed' && d.mini.tag === 'SPAN' && d.pat === 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
+
+  // 3) 撤销 → 回 114
+  await p.quick('undo'); await sleep(720); d = await rd()
+  check('撤销 W 翼执行：r1c2:7、r2c7:7、r2c9:7 恢复（候选 111→114）；时间轴「撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7」', d.cands.length === 114 && d.cands.includes('r1c2:7') && d.cands.includes('r2c7:7') && d.cands.includes('r2c9:7') && d.blocks.some((b) => /^撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7/.test(b)), JSON.stringify({ n: d.cands.length, blocks: d.blocks.slice(-2) }))
+
+  // 4) 选 6 个候选（各格 8）→ 翼（旧版 miss；候选多选也认）
+  await clearSel()
+  for (const c of B78) { await p.cand(c, 8); await sleep(110) }
+  await sleep(300); d = await rd()
+  check('改选 6 个 8 候选（r1c9:8 等）', JSON.stringify(d.tc) === JSON.stringify(B78.map((c) => c + ':8')) && d.cands.length === 114, JSON.stringify({ tc: d.tc }))
+  await clickWings(); d = await rd()
+  check('选 6 个 8 候选点翼 → 预览 W 翼、删 r1c2:7、r2c7:7、r2c9:7（旧版 miss）', d.result && d.result.status === 'preview' && d.result.matched === 'W-Wing' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r1c2:7', 'r2c7:7', 'r2c9:7']) && d.cands.length === 114, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim } }))
+  if (d.hasExec || (await p.eval(`!!document.querySelector('[data-sb-tool-cancel]')`))) { await p.click('[data-sb-tool-cancel]'); await sleep(550) }
+
+  // 5) 惰性 W 翼 r1c6+r2c6 的双值格 + 两条强链（r1c7–r2c7、r1c8–r2c8）6 格 → inert（旧版 miss）
+  await selectCells(['r1c6', 'r2c6', 'r1c7', 'r2c7', 'r1c8', 'r2c8']); d = await rd()
+  await clickWings(); d = await rd()
+  check('选惰性 W 翼 6 格（r1c6/r2c6 + r1c7/r2c7 + r1c8/r2c8 两条强链）点翼 → inert W 翼（旧版 miss）：matched=W-Wing、0 删数、候选仍 114、反馈「成立但无可排除」、时间轴末块「逻辑工具：翼（W翼） · 成立但无可排除」（最近 3 块折叠，旧节点在更早里）', d.result && d.result.status === 'inert' && /W-Wing/.test(d.result.matched || '') && d.result.elim === '' && d.cands.length === 114 && /成立但无可排除/.test(d.fb) && d.blocks[d.blocks.length - 1] === '逻辑工具：翼（W翼） · 成立但无可排除' && d.blocks.includes('撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7'), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, fb: d.fb, blocks: d.blocks.slice(-3) }))
+})
+
 async function main() {
   const only = ONLY_LIST.length ? loops.filter((l) => ONLY_LIST.some((o) => l.name.includes(o) || l.name.split(' ')[0] === o)) : loops
   if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }
