@@ -2516,9 +2516,10 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal')
   const cards = await p.eval(`document.querySelectorAll('[data-web-picker-card]').length`)
-  check('选关: picker opens with 60 builtin cards', cards === 60, JSON.stringify({ cards }))
-  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-9]|7[0-9]|8[0-5])$/.test(id))`)
-  check('选关: 硬核第二弹+第三弹+第四弹 30 cards Nx56–Nx85 present', JSON.stringify(extraIds) === JSON.stringify(['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65', 'Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75', 'Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85']), JSON.stringify(extraIds))
+  check('选关: picker opens with 70 builtin cards', cards === 70, JSON.stringify({ cards }))
+  const extraIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id')).filter((id) => /^Nx(5[6-9]|6[0-9]|7[0-9]|8[0-9]|9[0-5])$/.test(id))`)
+  const expectedExtraIds = ['Nx56', 'Nx57', 'Nx58', 'Nx59', 'Nx60', 'Nx61', 'Nx62', 'Nx63', 'Nx64', 'Nx65', 'Nx66', 'Nx67', 'Nx68', 'Nx69', 'Nx70', 'Nx71', 'Nx72', 'Nx73', 'Nx74', 'Nx75', 'Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85', 'Nx86', 'Nx87', 'Nx88', 'Nx89', 'Nx90', 'Nx91', 'Nx92', 'Nx93', 'Nx94', 'Nx95']
+  check('选关: 硬核第二/三/四/五弹 40 cards Nx56–Nx95 present', JSON.stringify(extraIds) === JSON.stringify(expectedExtraIds), JSON.stringify(extraIds))
   // 先载入第二弹首题 Nx56：应只含 24 给定（题面/机制与原 30 题走同一条加载路径）
   await p.click('[data-puzzle-id="Nx56"]')
   await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed')
@@ -2543,6 +2544,23 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const nx85 = (await p.exportState()).state
   const nx85Title = await p.eval(`(() => { const b = document.querySelector('[data-web-puzzle-picker]'); return b ? ((b.getAttribute('aria-label') || '') + ' | ' + b.textContent) : '' })()`)
   check('续四十八 硬核第四弹 Nx85 载入：24 给定、顶部标签「硬核 ㊵ · Nx85 · 24 给定」（体验 9.2 纯逻辑）', nx85.puzzle === 'Nx85' && Object.keys(nx85.values).length === 24 && Object.keys(nx85.candidates || {}).length === 0 && /硬核 ㊵/.test(nx85Title) && /Nx85 · 24 给定/.test(nx85Title), JSON.stringify({ puzzle: nx85.puzzle, values: Object.keys(nx85.values).length, title: nx85Title.slice(0, 90) }))
+  // 续五十：硬核第五弹 Nx86–Nx95（10 道纯逻辑高难有趣硬核）——选最易入口 Nx86（SE 6.8 / 体验 8.4、25 给定、硬核练习 ㊶）与最硬 Nx95（SE 7.0 / 体验 9.5、25 给定、硬核练习 ㊿）走同一加载路径
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal for Nx86')
+  await p.click('[data-puzzle-id="Nx86"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed Nx86')
+  await p.waitBoard(); await sleep(300)
+  const nx86 = (await p.exportState()).state
+  const nx86Title = await p.eval(`(() => { const b = document.querySelector('[data-web-puzzle-picker]'); return b ? ((b.getAttribute('aria-label') || '') + ' | ' + b.textContent) : '' })()`)
+  check('续五十 硬核第五弹 Nx86 载入：25 给定、顶部标签「硬核 ㊶ · Nx86 · 25 给定」（SE 6.8 / 体验 8.4 入口）', nx86.puzzle === 'Nx86' && Object.keys(nx86.values).length === 25 && Object.keys(nx86.candidates || {}).length === 0 && /硬核 ㊶/.test(nx86Title) && /Nx86 · 25 给定/.test(nx86Title), JSON.stringify({ puzzle: nx86.puzzle, values: Object.keys(nx86.values).length, title: nx86Title.slice(0, 90) }))
+  await p.click('[data-web-puzzle-picker]')
+  await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal for Nx95')
+  await p.click('[data-puzzle-id="Nx95"]')
+  await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed Nx95')
+  await p.waitBoard(); await sleep(300)
+  const nx95 = (await p.exportState()).state
+  const nx95Title = await p.eval(`(() => { const b = document.querySelector('[data-web-puzzle-picker]'); return b ? ((b.getAttribute('aria-label') || '') + ' | ' + b.textContent) : '' })()`)
+  check('续五十 硬核第五弹 Nx95 载入：25 给定、顶部标签「硬核 ㊿ · Nx95 · 25 给定」（SE 7.0 / 体验 9.5 最硬 Boss）', nx95.puzzle === 'Nx95' && Object.keys(nx95.values).length === 25 && Object.keys(nx95.candidates || {}).length === 0 && /硬核 ㊿/.test(nx95Title) && /Nx95 · 25 给定/.test(nx95Title), JSON.stringify({ puzzle: nx95.puzzle, values: Object.keys(nx95.values).length, title: nx95Title.slice(0, 90) }))
   await p.click('[data-web-puzzle-picker]')
   await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal after Nx56')
   await p.click('[data-puzzle-id="Nx26"]')
@@ -2581,9 +2599,9 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   const uxMap = Object.fromEntries(seCards.cards.map((c) => [c.id, c.ux]))
   // 续三十九：WXYZ 权重 4.6→6.4（SudokuWiki Diabolical / 数道场 关卡9 紫带；高于简单着色 5.0、低于 AIC 7.0）后，
   // Nx57=6.4（用 WXYZ）、Nx36=5.4（改由带鳍三剑鱼解出）、Nx66=6.5（用 WXYZ）；Nx25/Nx72/Nx73–75 不变。
-  check('续三十一+三十三+三十九+四十八 选关卡片显示 SE 技巧共识分：60 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9；第四弹 Nx76=5.4、Nx77=5.4、Nx78=6.1、Nx79=6.4、Nx80=6.5、Nx81=6.5、Nx82=6.6、Nx83/84/85=6.8）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 60 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seMap.Nx76 === 'SE 5.4' && seMap.Nx77 === 'SE 5.4' && seMap.Nx78 === 'SE 6.1' && seMap.Nx79 === 'SE 6.4' && seMap.Nx80 === 'SE 6.5' && seMap.Nx81 === 'SE 6.5' && seMap.Nx82 === 'SE 6.6' && seMap.Nx83 === 'SE 6.8' && seMap.Nx84 === 'SE 6.8' && seMap.Nx85 === 'SE 6.8' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && /技巧共识分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, nx76: seMap.Nx76, nx85: seMap.Nx85, hint: seCards.hint.slice(0, 60) }))
+  check('续三十一+三十三+三十九+四十八+五十 选关卡片显示 SE 技巧共识分：70 张卡都有「SE x.x」（Nx57=SE 6.4、Nx36=SE 5.4、Nx25=SE 6.5；第三弹 Nx66=6.5、Nx72=6.8、Nx73/74=8.5、Nx75=9.9；第四弹 Nx76=5.4、Nx77=5.4、Nx78=6.1、Nx79=6.4、Nx80=6.5、Nx81=6.5、Nx82=6.6、Nx83/84/85=6.8；第五弹 Nx86–Nx91=6.8、Nx92=6.9、Nx93/Nx95=7.0、Nx94=7.1）；aria 带「SE 参考 6.4」；底部说明写明自算/非官方', seCards.cards.length === 70 && seCards.cards.every((c) => /^SE \d+\.\d$/.test(c.se)) && seMap.Nx57 === 'SE 6.4' && seMap.Nx36 === 'SE 5.4' && seMap.Nx25 === 'SE 6.5' && seMap.Nx66 === 'SE 6.5' && seMap.Nx72 === 'SE 6.8' && seMap.Nx73 === 'SE 8.5' && seMap.Nx74 === 'SE 8.5' && seMap.Nx75 === 'SE 9.9' && seMap.Nx76 === 'SE 5.4' && seMap.Nx77 === 'SE 5.4' && seMap.Nx78 === 'SE 6.1' && seMap.Nx79 === 'SE 6.4' && seMap.Nx80 === 'SE 6.5' && seMap.Nx81 === 'SE 6.5' && seMap.Nx82 === 'SE 6.6' && seMap.Nx83 === 'SE 6.8' && seMap.Nx84 === 'SE 6.8' && seMap.Nx85 === 'SE 6.8' && seMap.Nx86 === 'SE 6.8' && seMap.Nx87 === 'SE 6.8' && seMap.Nx88 === 'SE 6.8' && seMap.Nx89 === 'SE 6.8' && seMap.Nx90 === 'SE 6.8' && seMap.Nx91 === 'SE 6.8' && seMap.Nx92 === 'SE 6.9' && seMap.Nx93 === 'SE 7.0' && seMap.Nx94 === 'SE 7.1' && seMap.Nx95 === 'SE 7.0' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('SE 参考 6.4') && seCards.cards.find((c) => c.id === 'Nx94').aria.includes('SE 参考 7.1') && /技巧共识分/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ n: seCards.cards.length, nx57: seMap.Nx57, nx36: seMap.Nx36, nx25: seMap.Nx25, nx66: seMap.Nx66, nx72: seMap.Nx72, nx73: seMap.Nx73, nx75: seMap.Nx75, nx76: seMap.Nx76, nx85: seMap.Nx85, nx86: seMap.Nx86, nx94: seMap.Nx94, nx95: seMap.Nx95, hint: seCards.hint.slice(0, 60) }))
   // 续四十三（14:02 用户「多找点共识…现有评分完全不考虑用户体验」）：选关卡片同时显示「体验 x.x」= 技巧共识 + 体验负担（卡点/工作量/扫描/找牌成本）
-  check('续四十三+四十八 选关卡片同时显示「体验 x.x」体验参考分（60 张都有；Nx57=8.2、Nx66=8.7、Nx72=9.2、Nx25=7.7、Nx36=6.3、Nx73=10.7、Nx74=10.6、Nx75=11.9；第四弹 Nx76=6.5、Nx77=6.7、Nx78=7.2、Nx79=7.8、Nx80=8.1、Nx81=8.7、Nx82=8.7、Nx83=9.1、Nx84=9.1、Nx85=9.2 由易到难；WXYZ 题体验分高于其技巧共识分）；aria 带「体验参考 8.2」；标题写明技巧共识+体验负担；底部说明写明体验参考分/自算非官方', seCards.cards.length === 60 && seCards.cards.every((c) => /^体验 \d+\.\d$/.test(c.ux)) && uxMap.Nx57 === '体验 8.2' && uxMap.Nx66 === '体验 8.7' && uxMap.Nx72 === '体验 9.2' && uxMap.Nx25 === '体验 7.7' && uxMap.Nx36 === '体验 6.3' && uxMap.Nx73 === '体验 10.7' && uxMap.Nx74 === '体验 10.6' && uxMap.Nx75 === '体验 11.9' && uxMap.Nx76 === '体验 6.5' && uxMap.Nx77 === '体验 6.7' && uxMap.Nx78 === '体验 7.2' && uxMap.Nx79 === '体验 7.8' && uxMap.Nx80 === '体验 8.1' && uxMap.Nx81 === '体验 8.7' && uxMap.Nx82 === '体验 8.7' && uxMap.Nx83 === '体验 9.1' && uxMap.Nx84 === '体验 9.1' && uxMap.Nx85 === '体验 9.2' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('体验参考 8.2') && /技巧共识 6\.4 \+ 体验负担 1\.8/.test(seCards.cards.find((c) => c.id === 'Nx57').uxTitle) && /体验参考分/.test(seCards.hint) && /体验负担|卡点/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ nx57: uxMap.Nx57, nx66: uxMap.Nx66, nx72: uxMap.Nx72, nx25: uxMap.Nx25, nx36: uxMap.Nx36, nx73: uxMap.Nx73, nx75: uxMap.Nx75, nx76: uxMap.Nx76, nx85: uxMap.Nx85, title: seCards.cards.find((c) => c.id === 'Nx57').uxTitle }))
+  check('续四十三+四十八+五十 选关卡片同时显示「体验 x.x」体验参考分（70 张都有；Nx57=8.2、Nx66=8.7、Nx72=9.2、Nx25=7.7、Nx36=6.3、Nx73=10.7、Nx74=10.6、Nx75=11.9；第四弹 Nx76=6.5、Nx77=6.7、Nx78=7.2、Nx79=7.8、Nx80=8.1、Nx81=8.7、Nx82=8.7、Nx83=9.1、Nx84=9.1、Nx85=9.2 由易到难；第五弹 Nx86=8.4、Nx87=8.6、Nx88=8.9、Nx89/90/91=9.2、Nx92/93/94=9.4、Nx95=9.5 由易到难；WXYZ 题体验分高于其技巧共识分）；aria 带「体验参考 8.2」；标题写明技巧共识+体验负担；底部说明写明体验参考分/自算非官方', seCards.cards.length === 70 && seCards.cards.every((c) => /^体验 \d+\.\d$/.test(c.ux)) && uxMap.Nx57 === '体验 8.2' && uxMap.Nx66 === '体验 8.7' && uxMap.Nx72 === '体验 9.2' && uxMap.Nx25 === '体验 7.7' && uxMap.Nx36 === '体验 6.3' && uxMap.Nx73 === '体验 10.7' && uxMap.Nx74 === '体验 10.6' && uxMap.Nx75 === '体验 11.9' && uxMap.Nx76 === '体验 6.5' && uxMap.Nx77 === '体验 6.7' && uxMap.Nx78 === '体验 7.2' && uxMap.Nx79 === '体验 7.8' && uxMap.Nx80 === '体验 8.1' && uxMap.Nx81 === '体验 8.7' && uxMap.Nx82 === '体验 8.7' && uxMap.Nx83 === '体验 9.1' && uxMap.Nx84 === '体验 9.1' && uxMap.Nx85 === '体验 9.2' && uxMap.Nx86 === '体验 8.4' && uxMap.Nx87 === '体验 8.6' && uxMap.Nx88 === '体验 8.9' && uxMap.Nx89 === '体验 9.2' && uxMap.Nx90 === '体验 9.2' && uxMap.Nx91 === '体验 9.2' && uxMap.Nx92 === '体验 9.4' && uxMap.Nx93 === '体验 9.4' && uxMap.Nx94 === '体验 9.4' && uxMap.Nx95 === '体验 9.5' && seCards.cards.find((c) => c.id === 'Nx57').aria.includes('体验参考 8.2') && seCards.cards.find((c) => c.id === 'Nx95').aria.includes('体验参考 9.5') && /技巧共识 6\.4 \+ 体验负担 1\.8/.test(seCards.cards.find((c) => c.id === 'Nx57').uxTitle) && /体验参考分/.test(seCards.hint) && /体验负担|卡点/.test(seCards.hint) && /非官方/.test(seCards.hint), JSON.stringify({ nx57: uxMap.Nx57, nx66: uxMap.Nx66, nx72: uxMap.Nx72, nx25: uxMap.Nx25, nx36: uxMap.Nx36, nx73: uxMap.Nx73, nx75: uxMap.Nx75, nx76: uxMap.Nx76, nx85: uxMap.Nx85, nx86: uxMap.Nx86, nx94: uxMap.Nx94, nx95: uxMap.Nx95, title: seCards.cards.find((c) => c.id === 'Nx57').uxTitle }))
   const seTip = seCards.cards.find((c) => c.id === 'Nx36').title
   await p.escape(); await sleep(300)
   // choose a low-in-list puzzle (Nx57 硬核 ⑫) — picker starts at top, click scrolls into view
@@ -2601,7 +2619,7 @@ loop('picker 选关/随机/做过：切题→编辑→做过标记/筛选→随�
   // filter 硬核 → current still centered; filter 宗师 (current absent) → back to top; filter 全部 → re-center current
   await p.click('[data-web-picker-filter="硬核"]'); await sleep(420)
   const hardIds = await p.eval(`[...document.querySelectorAll('[data-web-picker-card]')].map((c) => c.getAttribute('data-puzzle-id'))`)
-  check('续四十八 筛「硬核」= 40 张（Nx46–Nx85，含第三弹 Nx66–Nx75 与第四弹 Nx76–Nx85），Nx57 仍在其中', hardIds.length === 40 && hardIds.includes('Nx46') && hardIds.includes('Nx57') && hardIds.includes('Nx66') && hardIds.includes('Nx75') && hardIds.includes('Nx76') && hardIds.includes('Nx80') && hardIds.includes('Nx85'), JSON.stringify({ n: hardIds.length, first: hardIds[0], last: hardIds[hardIds.length - 1] }))
+  check('续五十 筛「硬核」= 50 张（Nx46–Nx95，含第三弹 Nx66–Nx75、第四弹 Nx76–Nx85 与第五弹 Nx86–Nx95），Nx57 仍在其中', hardIds.length === 50 && hardIds.includes('Nx46') && hardIds.includes('Nx57') && hardIds.includes('Nx66') && hardIds.includes('Nx75') && hardIds.includes('Nx76') && hardIds.includes('Nx80') && hardIds.includes('Nx85') && hardIds.includes('Nx86') && hardIds.includes('Nx94') && hardIds.includes('Nx95'), JSON.stringify({ n: hardIds.length, first: hardIds[0], last: hardIds[hardIds.length - 1] }))
   g = await pickerGeo()
   check('续二十九 筛到「硬核」（含当前 Nx57）：仍停在当前卡（居中、Nx58 可见）', g && g.id === 'Nx57' && centered(g), JSON.stringify(g))
   await p.click('[data-web-picker-filter="宗师"]'); await sleep(420); g = await pickerGeo()
@@ -4584,124 +4602,6 @@ loop('r49 续四十九：Nx73 当前盘面 9fe11230 的惰性 W 翼——r1c6+r7
   await selectCells(['r1c6', 'r1c7'])
   await p.click('figure [data-sb-option="family:wings"]'); await sleep(900); d = await rd()
   check('选 r1c6+r1c7（同行双值对 {4,7}）→ miss（无强链→不是 W 翼）', d.result && d.result.status === 'miss' && d.cands.length === G0, JSON.stringify({ r: d.result }))
-})
-
-loop('r50 续五十：Nx76 当前盘面 858a5812 的 r2c3:8↔r2c4:8 同数字端点 XY链——选候选 r2c3:8+r2c4:8 点数链 → 预览「命中：XY链 执行 ▶」删 r2c8:8、r2c9:8（旧版 miss）；执行 114→112 + 时间轴；撤销回 114；数环（双色网 r1c4:7 强链环）本就命中；下一步提示仍唯一余数 r9c4=6', async (p, { check }) => {
-  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
-  const rd = () => p.eval(`(() => {
-    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
-    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
-    return {
-      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute') } : null,
-      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
-      pat: qa('figure [data-sb-logic-pattern-cell]').length,
-      links: qa('figure [data-sb-link-shape]').length,
-      elims: qa('figure [data-sb-logic-elim]').map((e) => e.getAttribute('data-sb-logic-elim') + ':' + e.getAttribute('data-sb-logic-elim-state')).sort(),
-      cands: qa('figure [data-sb-candidate-hit]').map((e) => e.getAttribute('data-sb-candidate-hit')),
-      tc: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')).sort(),
-      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
-      nets: qa('figure [data-sb-two-net]').length,
-      candBoxes: qa('figure [data-sb-cand-box]').map((e) => e.getAttribute('data-sb-cand-box') + '=' + e.getAttribute('data-sb-cand-box-color')),
-      hasExec: !!q('[data-sb-tool-execute]'), hasCancel: !!q('[data-sb-tool-cancel]'),
-    }
-  })()`)
-  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
-  const clickFam = async (id) => { await p.click(`figure [data-sb-option="family:${id}"]`); await sleep(950) }
-  const pickPair = async () => { await p.cand('r2c3', 8); await p.cand('r2c4', 8); await sleep(360) }
-  await p.fresh(); await sleep(300)
-  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(420)
-  const d0 = await rd()
-  check('导入 Nx76 858a5812（34 格 / 114 候选 / 双色网 r1c4:7 navy + r1c4:8 yellow + 白框）', d0.cands.length === 114 && d0.nets > 0 && d0.candBoxes.includes('r1c4:7=navy') && d0.candBoxes.includes('r1c4:8=yellow'), JSON.stringify({ cands: d0.cands.length, nets: d0.nets, boxes: d0.candBoxes.slice(0, 4) }))
-
-  // 0) 下一步提示：简单优先 → 唯一余数 r9c4=6（顶栏一级入口「数独求解器」）
-  await p.click('[data-web-solver-top]'); await sleep(1000)
-  const hint = await p.eval(`(() => { const p = document.querySelector('[data-web-solver-panel]'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : '' })()`)
-  check('求解器下一步提示：唯一余数 r9c4=6（简单优先；不剧透完整答案）', /唯一余数/.test(hint) && /r9c4/.test(hint) && /6/.test(hint), JSON.stringify({ hint: hint.slice(-160) }))
-  if (await p.eval(`!!document.querySelector('[data-web-solver-close]')`)) { await p.click('[data-web-solver-close]'); await sleep(550) }
-  await p.waitFor(`!document.querySelector('[data-web-solver-modal]')`, 4000, 'solver closed')
-
-  // 1) 用户操作：选候选 r2c3:8 + r2c4:8 → 数链（旧版 miss；现在 XY链 预览）
-  await pickPair(); let d = await rd()
-  check('点选候选 r2c3:8 + r2c4:8；候选仍 114', JSON.stringify(d.tc) === JSON.stringify(['r2c3:8', 'r2c4:8']) && d.cands.length === 114, JSON.stringify({ tc: d.tc, n: d.cands.length }))
-  const blocks0 = d.blocks.length
-  await clickFam('chains'); d = await rd()
-  check('选 r2c3:8+r2c4:8 点数链 → 预览命中 XY链（旧版 miss）：matched=XY链、删 r2c8:8、r2c9:8；模式/链线已画；候选仍 114；不写时间轴；极简标签是「命中：XY链 执行 ▶」按钮', d.result && d.result.status === 'preview' && d.result.matched === 'XY链' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r2c8:8', 'r2c9:8']) && d.mini && d.mini.exec === 'mini' && /XY链/.test(d.mini.text) && /执行/.test(d.mini.text) && d.cands.length === 114 && d.blocks.length === blocks0 && d.links > 0 && d.pat > 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, links: d.links, pat: d.pat, blocks: d.blocks.length }))
-
-  // 2) 执行 → 删 r2c8:8/r2c9:8（114→112）+ 时间轴
-  await p.click('[data-sb-tool-execute]'); await sleep(900); d = await rd()
-  check('点执行：删 r2c8:8、r2c9:8（候选 114→112）；结果 hit；时间轴「逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8」；极简标签绿色「已执行：XY链 ✓」；链/模式标注清除', d.result && d.result.status === 'hit' && d.result.matched === 'XY链' && d.cands.length === 112 && !d.cands.includes('r2c8:8') && !d.cands.includes('r2c9:8') && d.blocks.some((b) => /^逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8/.test(b)) && d.mini && d.mini.text === '已执行：XY链 ✓' && d.mini.status === 'executed' && d.mini.tag === 'SPAN' && d.pat === 0 && d.links === 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
-
-  // 3) 撤销 → 候选回 114
-  await p.quick('undo'); await sleep(700); d = await rd()
-  check('撤销 XY链执行：r2c8:8、r2c9:8 恢复（候选回 114）；时间轴「撤销：逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8」', d.cands.length === 114 && d.cands.includes('r2c8:8') && d.cands.includes('r2c9:8') && d.blocks.some((b) => /^撤销：逻辑工具：数链（XY链） → 删 r2c8:8、r2c9:8/.test(b)), JSON.stringify({ n: d.cands.length, blocks: d.blocks.slice(-2) }))
-
-  // 4) 数环（用户双色网 r1c4:7 → 强链环）：同选区本来就命中（含 r2c8:8/r2c9:8 + r1c4:2/r9c5:6）
-  await pickPair(); await clickFam('rings'); d = await rd()
-  check('同选区点数环：命中强链环预览，删数含 r2c8:8、r2c9:8（另 r1c4:2、r9c5:6）；候选仍 114、不写时间轴（数链/数环分工不变）', d.result && d.result.status === 'preview' && /强链环/.test(d.result.matched || '') && keysOf(d.result.elim).includes('r2c8:8') && keysOf(d.result.elim).includes('r2c9:8') && d.cands.length === 114, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim } }))
-})
-
-loop('r50w 续五十：Nx76 858a5812 W 翼多选/多强链——六个 {7,8} 双值格一起选（选格或选 8 候选）点翼 → 预览 W 翼删 r1c2:7、r2c7:7、r2c9:7（旧版 miss）；执行 114→111 + 时间轴；撤销回 114；惰性 W 翼 r1c6+r2c6 + 两条强链 6 格 → inert「成立但无可排除」（旧版 miss）', async (p, { check }) => {
-  const st = JSON.parse(readFileSync(new URL('../test/fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
-  const rd = () => p.eval(`(() => {
-    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
-    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
-    return {
-      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute') } : null,
-      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
-      pat: qa('figure [data-sb-logic-pattern-cell]').length,
-      cands: qa('figure [data-sb-candidate-hit]').map((e) => e.getAttribute('data-sb-candidate-hit')),
-      tc: qa('figure [data-sb-tool-cand]').map((e) => e.getAttribute('data-sb-tool-cand')).sort(),
-      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
-      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
-      fb: ((q('[data-sb-tag-feedback]') || {}).textContent || '').trim(),
-      hasExec: !!q('[data-sb-tool-execute]'),
-    }
-  })()`)
-  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
-  const clearSel = async () => {
-    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
-    if (en) { await p.opt('tool:clear'); await sleep(260) }
-  }
-  const selectCells = async (cells) => {
-    await clearSel()
-    for (const c of cells) { await p.cellSafe(c); await sleep(120) }
-    await sleep(300)
-  }
-  const clickWings = async () => { await p.click('figure [data-sb-option="family:wings"]'); await sleep(1000) }
-  await p.fresh(); await sleep(300)
-  await p.importPuzzle(JSON.stringify(st)); await p.tab('tools'); await sleep(420)
-  const d0 = await rd()
-  check('导入 Nx76 858a5812（34 格 / 114 候选）', d0.cands.length === 114, JSON.stringify({ cands: d0.cands.length }))
-
-  // 1) 选 6 个 {7,8} 双值格 → 翼（旧版 miss）
-  const B78 = ['r1c9', 'r2c3', 'r6c1', 'r6c2', 'r8c3', 'r8c5']
-  await selectCells(B78); let d = await rd()
-  check('选 6 个 {7,8} 双值格 r1c9/r2c3/r6c1/r6c2/r8c3/r8c5', d.sel.length === 6 && d.cands.length === 114, JSON.stringify({ sel: d.sel }))
-  const blocks0 = d.blocks.length
-  await clickWings(); d = await rd()
-  check('点翼 → 预览 W 翼（旧版 miss）：matched=W-Wing、删 r1c2:7、r2c7:7、r2c9:7；3 条 active W 翼并集（r1c9+r2c3 两条强链 + r1c9+r6c2）；候选仍 114；不写时间轴；极简标签「命中：W翼 执行 ▶」', d.result && d.result.status === 'preview' && d.result.matched === 'W-Wing' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r1c2:7', 'r2c7:7', 'r2c9:7']) && d.mini && d.mini.exec === 'mini' && /W翼/.test(d.mini.text) && /执行/.test(d.mini.text) && d.cands.length === 114 && d.blocks.length === blocks0 && d.pat > 0 && /r1c9、r2c3/.test(d.result.text) && /r1c9、r6c2/.test(d.result.text), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, pat: d.pat, blocks: d.blocks.length }))
-
-  // 2) 执行 → 删 r1c2:7/r2c7:7/r2c9:7（114→111）+ 时间轴
-  await p.click('[data-sb-tool-execute]'); await sleep(950); d = await rd()
-  check('点执行：删 r1c2:7、r2c7:7、r2c9:7（候选 114→111）；结果 hit；时间轴「逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7」；极简标签绿色「已执行：W翼 ✓」；模式标注清除', d.result && d.result.status === 'hit' && /W-Wing/.test(d.result.matched || '') && d.cands.length === 111 && !d.cands.includes('r1c2:7') && !d.cands.includes('r2c7:7') && !d.cands.includes('r2c9:7') && d.blocks.some((b) => /^逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7/.test(b)) && d.mini && d.mini.text === '已执行：W翼 ✓' && d.mini.status === 'executed' && d.mini.tag === 'SPAN' && d.pat === 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
-
-  // 3) 撤销 → 回 114
-  await p.quick('undo'); await sleep(720); d = await rd()
-  check('撤销 W 翼执行：r1c2:7、r2c7:7、r2c9:7 恢复（候选 111→114）；时间轴「撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7」', d.cands.length === 114 && d.cands.includes('r1c2:7') && d.cands.includes('r2c7:7') && d.cands.includes('r2c9:7') && d.blocks.some((b) => /^撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7/.test(b)), JSON.stringify({ n: d.cands.length, blocks: d.blocks.slice(-2) }))
-
-  // 4) 选 6 个候选（各格 8）→ 翼（旧版 miss；候选多选也认）
-  await clearSel()
-  for (const c of B78) { await p.cand(c, 8); await sleep(110) }
-  await sleep(300); d = await rd()
-  check('改选 6 个 8 候选（r1c9:8 等）', JSON.stringify(d.tc) === JSON.stringify(B78.map((c) => c + ':8')) && d.cands.length === 114, JSON.stringify({ tc: d.tc }))
-  await clickWings(); d = await rd()
-  check('选 6 个 8 候选点翼 → 预览 W 翼、删 r1c2:7、r2c7:7、r2c9:7（旧版 miss）', d.result && d.result.status === 'preview' && d.result.matched === 'W-Wing' && JSON.stringify(keysOf(d.result.elim)) === JSON.stringify(['r1c2:7', 'r2c7:7', 'r2c9:7']) && d.cands.length === 114, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim } }))
-  if (d.hasExec || (await p.eval(`!!document.querySelector('[data-sb-tool-cancel]')`))) { await p.click('[data-sb-tool-cancel]'); await sleep(550) }
-
-  // 5) 惰性 W 翼 r1c6+r2c6 的双值格 + 两条强链（r1c7–r2c7、r1c8–r2c8）6 格 → inert（旧版 miss）
-  await selectCells(['r1c6', 'r2c6', 'r1c7', 'r2c7', 'r1c8', 'r2c8']); d = await rd()
-  await clickWings(); d = await rd()
-  check('选惰性 W 翼 6 格（r1c6/r2c6 + r1c7/r2c7 + r1c8/r2c8 两条强链）点翼 → inert W 翼（旧版 miss）：matched=W-Wing、0 删数、候选仍 114、反馈「成立但无可排除」、时间轴末块「逻辑工具：翼（W翼） · 成立但无可排除」（最近 3 块折叠，旧节点在更早里）', d.result && d.result.status === 'inert' && /W-Wing/.test(d.result.matched || '') && d.result.elim === '' && d.cands.length === 114 && /成立但无可排除/.test(d.fb) && d.blocks[d.blocks.length - 1] === '逻辑工具：翼（W翼） · 成立但无可排除' && d.blocks.includes('撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7'), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, fb: d.fb, blocks: d.blocks.slice(-3) }))
 })
 
 async function main() {

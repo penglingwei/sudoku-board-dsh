@@ -1,0 +1,11 @@
+PASS: build-hard5 verify — 10 硬核第五弹（Nx86–Nx95）纯逻辑高难：唯一解/独立解一致 · 规范路径 + 逐步 replay · SE 6.8–7.1 / UX 8.4–9.5 由易到难 · K 27–31 · 8–15 硬步 / 6–9 类 / 0 染色 / ≤2 XY · 10 看家互异 · 与旧题无重复 · web 40 额外题/70 题/无泄露 · SE_RATINGS 同步 OK
+  Nx86 硬核练习 ㊶ | 25给定 +自动1 2 = 27 已知（留 54 格） | SE 6.8 / 体验 8.4 | nb19 硬10 类8 | hook=Y翼 | y-wing / skyscraper / wxyz-wing / strong-ring / two-string-kite / xyz-wing / w-wing / x-wing
+  Nx87 硬核练习 ㊷ | 24给定 +自动1 6 = 30 已知（留 51 格） | SE 6.8 / 体验 8.6 | nb17 硬8 类7 | hook=双线风筝结构 | two-string-kite / wxyz-wing / x-chain / finned-swordfish / skyscraper / swordfish / strong-ring
+  Nx88 硬核练习 ㊸ | 24给定 +自动1 6 = 30 已知（留 51 格） | SE 6.8 / 体验 8.9 | nb14 硬11 类9 | hook=剑鱼（三阶鱼） | swordfish / skyscraper / xyz-wing / wxyz-wing / two-string-kite / finned-x-wing / strong-ring / y-wing / xy-chain
+  Nx89 硬核练习 ㊹ | 24给定 +自动1 7 = 31 已知（留 50 格） | SE 6.8 / 体验 9.2 | nb18 硬11 类9 | hook=摩天楼结构 | skyscraper / wxyz-wing / finned-x-wing / x-wing / xyz-wing / w-wing / strong-ring / y-wing / xy-chain
+  Nx90 硬核练习 ㊺ | 24给定 +自动1 4 = 28 已知（留 53 格） | SE 6.8 / 体验 9.2 | nb17 硬10 类8 | hook=第一类唯一矩形 | unique-rectangle-1 / two-string-kite / wxyz-wing / skyscraper / xyz-wing / finned-x-wing / strong-ring / w-wing
+  Nx91 硬核练习 ㊻ | 23给定 +自动1 5 = 28 已知（留 53 格） | SE 6.8 / 体验 9.2 | nb22 硬11 类8 | hook=XY链（进阶Y翼） | xy-chain / w-wing / finned-x-wing / strong-ring / x-chain / xyz-wing / x-wing / wxyz-wing
+  Nx92 硬核练习 ㊼ | 24给定 +自动1 7 = 31 已知（留 50 格） | SE 6.9 / 体验 9.4 | nb18 硬10 类6 | hook=WXYZ翼（4Y翼） | wxyz-wing / skyscraper / two-string-kite / finned-x-wing / strong-ring / xy-chain
+  Nx93 硬核练习 ㊽ | 24给定 +自动1 7 = 31 已知（留 50 格） | SE 7 / 体验 9.4 | nb14 硬11 类7 | hook=X链（同数链） | x-chain / two-string-kite / xyz-wing / wxyz-wing / y-wing / strong-ring / skyscraper
+  Nx94 硬核练习 ㊾ | 24给定 +自动1 6 = 30 已知（留 51 格） | SE 7.1 / 体验 9.4 | nb25 硬15 类8 | hook=强链环 | strong-ring / two-string-kite / xyz-wing / finned-x-wing / x-chain / w-wing / x-wing / xy-chain
+  Nx95 硬核练习 ㊿ | 25给定 +自动1 5 = 30 已知（留 51 格） | SE 7 / 体验 9.5 | nb20 硬13 类9 | hook=带鳍/退化剑鱼（三阶鱼） | finned-swordfish / two-string-kite / w-wing / swordfish / finned-x-wing / strong-ring / y-wing / wxyz-wing / xy-chain

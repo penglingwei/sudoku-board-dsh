@@ -1,5 +1,5 @@
 // 续三十一（2026-12-29 14:21 用户选 SE 评分）：SE 风格参考分单元测试。
-// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、60 题生成表范围/精度/确定性、抽查实时计算==生成表、
+// 覆盖：构造盘（单空 → 1.0）、权重阶梯单调、70 题生成表范围/精度/确定性、抽查实时计算==生成表、
 // 与关卡/技巧的已知对应（续三十九 WXYZ 4.6→6.4 后：Nx32/Nx26 用 WXYZ → 6.4，Nx36 改由带鳍三剑鱼 5.4 解出，Nx57 也用到 WXYZ → 6.4，
 // Nx25 xy-chain 6.5，Nx41 UR 4.8，Nx42 BUG+1 5.6）、
 // 续四十三（2026-12-30 14:02 用户「多找点共识…现有评分完全不考虑用户体验」）：体验参考分 uxScore = 技巧共识 score + 体验负担 uxAdd
@@ -40,12 +40,13 @@ assert.ok(SE_WEIGHTS.forcing > SE_WEIGHTS['xy-chain'] && SE_WEIGHTS.guess > SE_W
   assert.deepEqual(seRate({ values }), r, 'deterministic')
 }
 
-/* ---- 生成表：60 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
+/* ---- 生成表：70 题全覆盖、1.0–11.9 一位小数、有 maxTechnique/steps ---- */
 // 续三十三：硬核第三弹 Nx66–Nx72 为 5.4–6.8 逻辑硬招；Nx73/Nx74 为 8.5 强制链、Nx75 为 9.9 回溯（7+ 示例，forced=true）。
 // 续四十八：硬核第四弹 Nx76–Nx85 全为纯逻辑（5.4–6.8；UX 6.5–9.2 由易到难），forced 仍只有 Nx73–Nx75。
+// 续五十：硬核第五弹 Nx86–Nx95 全为纯逻辑高难（SE 6.8–7.1 / UX 8.4–9.5 由易到难），forced 仍只有 Nx73–Nx75。
 const FORCED_IDS = ['Nx73', 'Nx74', 'Nx75']
-assert.equal(ALL.length, 60)
-assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 60 built-in puzzles')
+assert.equal(ALL.length, 70)
+assert.deepEqual(Object.keys(SE_RATINGS).sort(), ALL.map((p) => p.id).sort(), 'SE_RATINGS covers all 70 built-in puzzles')
 for (const p of ALL) {
   const row = SE_RATINGS[p.id]
   assert.ok(row && typeof row.score === 'number', p.id + ' has score')
@@ -103,6 +104,17 @@ const spot = [
   ['Nx83', 'strong-ring', 6.8],
   ['Nx84', 'strong-ring', 6.8],
   ['Nx85', 'strong-ring', 6.8],
+  // 硬核第五弹（续五十）：10 道纯逻辑高难有趣硬核（SE 6.8–7.1 / UX 8.4–9.5 由易到难；全 10 题 maxTechnique = 强链环 6.8+）
+  ['Nx86', 'strong-ring', 6.8],
+  ['Nx87', 'strong-ring', 6.8],
+  ['Nx88', 'strong-ring', 6.8],
+  ['Nx89', 'strong-ring', 6.8],
+  ['Nx90', 'strong-ring', 6.8],
+  ['Nx91', 'strong-ring', 6.8],
+  ['Nx92', 'strong-ring', 6.9],
+  ['Nx93', 'strong-ring', 7.0],
+  ['Nx94', 'strong-ring', 7.1],
+  ['Nx95', 'strong-ring', 7.0],
 ]
 for (const [id, maxTech, score] of spot) {
   const p = ALL.find((x) => x.id === id)
@@ -136,10 +148,19 @@ for (const id of ['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83'
 const uxHard4 = ['Nx76', 'Nx77', 'Nx78', 'Nx79', 'Nx80', 'Nx81', 'Nx82', 'Nx83', 'Nx84', 'Nx85'].map((id) => SE_RATINGS[id].uxScore)
 assert.deepEqual(uxHard4, uxHard4.slice().sort((a, b) => a - b), '第四弹体验分应由易到难')
 assert.ok(uxHard4[0] === 6.5 && uxHard4[9] === 9.2, '第四弹体验分 6.5→9.2')
+// 续五十：硬核第五弹 UX 8.4–9.5 由易到难；全为纯逻辑（forced=false）；SE 6.8–7.1（全 10 题 ≥6.8，最高 7.1）
+assert.deepEqual(['Nx86', 'Nx87', 'Nx88', 'Nx89', 'Nx90', 'Nx91', 'Nx92', 'Nx93', 'Nx94', 'Nx95'].map((id) => SE_RATINGS[id].uxScore), [8.4, 8.6, 8.9, 9.2, 9.2, 9.2, 9.4, 9.4, 9.4, 9.5])
+assert.deepEqual(['Nx86', 'Nx87', 'Nx88', 'Nx89', 'Nx90', 'Nx91', 'Nx92', 'Nx93', 'Nx94', 'Nx95'].map((id) => SE_RATINGS[id].score), [6.8, 6.8, 6.8, 6.8, 6.8, 6.8, 6.9, 7, 7.1, 7])
+for (const id of ['Nx86', 'Nx87', 'Nx88', 'Nx89', 'Nx90', 'Nx91', 'Nx92', 'Nx93', 'Nx94', 'Nx95']) assert.equal(SE_RATINGS[id].forced, false, id + ' 第五弹应纯逻辑')
+const uxHard5 = ['Nx86', 'Nx87', 'Nx88', 'Nx89', 'Nx90', 'Nx91', 'Nx92', 'Nx93', 'Nx94', 'Nx95'].map((id) => SE_RATINGS[id].uxScore)
+assert.deepEqual(uxHard5, uxHard5.slice().sort((a, b) => a - b), '第五弹体验分应由易到难')
+assert.ok(uxHard5[0] === 8.4 && uxHard5[9] === 9.5, '第五弹体验分 8.4→9.5')
+assert.ok(SE_RATINGS.Nx94.score === 7.1 && SE_RATINGS.Nx94.uxScore === 9.4, 'Nx94 强链环×6 SE 7.1 纯逻辑最高')
+assert.ok(SE_RATINGS.Nx95.uxScore === 9.5 && SE_RATINGS.Nx95.score === 7.0, 'Nx95 体验 9.5 本批最高')
 assert.ok(SE_UX.spot['wxyz-wing'] > SE_UX.spot['aic'], 'WXYZ 找牌成本最高（多格翼更难一眼看到）')
 assert.equal(seLabel(4.6), 'SE 参考 4.6')
 assert.equal(seLabel(6.4), 'SE 参考 6.4')
 assert.equal(seLabel(8.5), 'SE 参考 8.5'); assert.equal(seLabel(9.9), 'SE 参考 9.9')
 assert.equal(seLevel(1.2), '入门'); assert.equal(seLevel(2.0), '简单'); assert.equal(seLevel(3.5), '中等'); assert.equal(seLevel(4.6), '困难'); assert.equal(seLevel(6.0), '专家'); assert.equal(seLevel(6.4), '专家'); assert.equal(seLevel(8.0), '大师'); assert.equal(seLevel(9.5), '极限')
 
-console.log('web se-rating: 60 题 SE 技巧共识分（4.5–9.9；含 7 示例 8.5/8.5/9.9）+ 体验参考分（5.4–11.9；WXYZ Nx57 8.2 / Nx66 8.7 / Nx72 9.2 / 第四弹 Nx76 6.5–Nx85 9.2 / 强制 10.6–10.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')
+console.log('web se-rating: 70 题 SE 技巧共识分（4.5–9.9；含 7 示例 8.5/8.5/9.9、第五弹 Nx86–Nx95 6.8–7.1 全纯逻辑）+ 体验参考分（5.4–11.9；WXYZ Nx57 8.2 / Nx66 8.7 / Nx72 9.2 / 第四弹 Nx76 6.5–Nx85 9.2 / 第五弹 Nx86 8.4–Nx95 9.5 / 强制 10.6–10.7）+ 权重阶梯 + 构造盘/抽查/确定性 OK')
