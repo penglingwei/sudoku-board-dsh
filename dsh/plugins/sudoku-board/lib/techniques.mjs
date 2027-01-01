@@ -1859,6 +1859,11 @@ function detectSimpleColoring(board) {
 function detectXYChain(board) {
   const matches = []
   const seen = new Set()
+  // 续五十：同数字端点 XY链（路径中间 other === startDigit 时继续延长）只在「有显式选区」的调用里启用
+  // （工具/严格选区、带 --selection 的 match、带选区调用）。整盘 find / 求解器下一步 / SE 评分基线保持旧口径——
+  // 否则 Nx73（第三弹 7+ 强制链题，SE 8.5）会被这条链降成 6.6 普通 XY链题，题目定位与评分表都要连带重做；
+  // 本轮只修用户选区里的漏识别（r2c3:8↔r2c4:8），不静默改题库难度定位。详见 README 续五十 / update-notes。
+  const allowSameDigitContinuation = Array.isArray(board.selectionCells) && board.selectionCells.length > 0
   const bivalue = emptyCells(board).filter((c) => cands(board, c).size === 2)
   const bvSet = new Set(bivalue)
   const limit = 12
@@ -1898,7 +1903,14 @@ function detectXYChain(board) {
       const other = [...cs].find((d) => d !== needDigit)
       path.push(cell)
       if (other === startDigit) evaluate(path, startDigit)
-      else if (path.length < 8) dfs(path, other, startDigit)
+      // 续五十（2027-01-01 19:41 用户 Nx76 `858a5812`「r2c3n8 和 r2c4n8 的数链没有找出来」）：
+      // 旧版 `if (other === startDigit) evaluate(...) else ... dfs(...)` 在中间双值格的另一候选 == startDigit 时
+      // 只收尾、不再延长链 → 同数字端点 XY 链只要中间经过一个「另一候选就是 startDigit」的格就断掉：
+      // r2c3{7,8}→r8c3{7,8}（other=8=startDigit，2 格链无删数直接停）→ 不再走到 r8c5{7,8}→r7c4{3,7}→r2c4{3,8}，
+      // 于是 r2c3:8↔r2c4:8 的 XY 链找不到（findAicMatches 又把「整条链全双值格」的同数字端点交给 XY链 → 数链 miss）。
+      // 修：有显式选区时，other === startDigit 先 evaluate 收尾成一条同数字端点 XY 链，同时继续沿 startDigit 延长
+      // （路径不重复、长度 ≤7 边）。无选区（整盘 find/求解器/SE）维持旧行为（见 allowSameDigitContinuation）。
+      if (path.length < 8 && (allowSameDigitContinuation || other !== startDigit)) dfs(path, other, startDigit)
       path.pop()
       if (matches.length >= limit) return
     }

@@ -538,7 +538,7 @@ function buildChainPreview(techniqueMatches, keptInstances) {
   return { links, eliminations, placements, patternCells }
 }
 
-function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells, uiSelCells) {
+function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, aggregateKeys, aggregateCells, explicitCells, filledCells, uiSelCells, coverCells) {
   if (!inst || !Array.isArray(inst.patternCells)) return false
   const pat = uniq(inst.patternCells)
   if (!pat.length || !selCells.length) return false
@@ -666,6 +666,14 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     // 选摩天楼 4 个空格时它们都未填、仍落在 wingAgg 之外 → 继续拒；已填格只当无关冗余。
     const filledSet = filledCells instanceof Set ? filledCells : new Set()
     const expSel = Array.isArray(explicitCells) ? explicitCells.filter((c) => !filledSet.has(c)) : []
+    // 续五十：coverCells（其他被选区覆盖的 W 翼格）只对「本身被这次 W 翼选区覆盖」的实例放行——
+    // 两个双值格都在显式选区里（triggered），或至少 2 个显式格落在本翼模式里（保留只选强链两端/部分格的老行为）；
+    // 否则「显式选了惰性 W 翼 + 双色网注释」会被注释兜底的 active W 翼抢走（注释格不能把无关 active 翼顶进来）。
+    const expSet = new Set(expSel)
+    const bivPair = Array.isArray(inst.pair) ? inst.pair.map(String) : []
+    const wwTriggered = inst.kind === 'w-wing' && bivPair.length === 2 && bivPair.every((c) => expSet.has(c))
+    const expOverlap = expSel.filter((c) => pat.includes(String(c))).length
+    const coverEligible = Boolean(coverCells && (wwTriggered || expOverlap >= 2))
     // 续四十九：惰性 W 翼（成立但无可删）数量多（一张盘可十几只），不能按聚合格/重叠 2 格放宽：
     // 必须同时选中该实例的两个双值格（或整只 4 格全选），额外未填显式格也只能在 4 格模式内；
     // 否则「只选 WXYZ 3 格 / 摩天楼 4 格」会被一堆无关惰性 W 翼带成 inert（选中 r1c6+r7c8 才算）。
@@ -673,8 +681,13 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
       const biv = Array.isArray(inst.pair) ? inst.pair : []
       if (!(biv.length === 2 && biv.every((c) => expSel.includes(c)))) return false
       const own = new Set(pat)
-      if (expSel.some((c) => !own.has(c))) return false
-      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]))) return false
+      // 续五十（2027-01-01 20:53 用户 Nx76「W-wings 好多没识别出来」）：一对双值格常有多条强链（多个惰性 W 翼），
+      // 用户把两双值格 + 多条强链/或多组 W 翼一起选时，旧版要求额外格全落在「单个 4 格模式」里 → 全 miss。
+      // 现在额外格若属于「被选区覆盖的 W 翼」（coverCells：两双值格都被选中的 W 翼 pattern∪待删格并集）也认；
+      // 无关格仍拒（保留续四十九防 WXYZ/摩天楼被惰性 W 翼顶替的边界，R32 r9c9 / R28 摩天楼选区仍 miss）。
+      const allowed = (c) => own.has(String(c)) || (coverEligible && coverCells.has(String(c)))
+      if (expSel.some((c) => !allowed(c))) return false
+      if (selectedKeys.some((k) => !allowed(String(k).split(':')[0]))) return false
       return true
     }
     if (inst.kind === 'wxyz-wing') {
@@ -694,9 +707,12 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
     const wingExplicit = expSel
     // 显式选了 2+ 格时，这些格都要落在这个翼技巧的（聚合）模式格/待删格里：选摩天楼 4 格不再被 W 翼顶替；
     // 只点 1 个已填格 + 双色网（r4c8+网）仍允许按注释兜底命中翼（续二十七语义）。
-    if (wingAgg && wingExplicit.length >= 2 && wingExplicit.some((c) => !wingAgg.has(c))) return false
-    // 选了候选时，选中的候选都须在翼模式格内或为该翼待删候选（r9c9:5/r1c9:5 与 W 翼无关 → 不再用 W 翼顶替）。
-    if (selectedKeys.length && wingAgg && selectedKeys.some((k) => !wingAgg.has(String(k).split(':')[0]) && !keyRelevant(k))) return false
+    // 续五十：多组 W 翼连选（如 Nx76 六个 {7,8} 双值格）时，每格都属于某条被选区覆盖的 W 翼（coverCells）；
+    // 额外格在 wingAgg 或 coverCells 里都放行；无关格（R32 r9c9 / R28 摩天楼另两格）仍拒。
+    const coverOk = (c) => coverEligible && coverCells.has(String(c))
+    if (wingAgg && wingExplicit.length >= 2 && wingExplicit.some((c) => !wingAgg.has(c) && !coverOk(c))) return false
+    // 选了候选时，选中的候选都须在翼模式格内、该翼待删候选、或 coverCells 内（r9c9:5/r1c9:5 与 W 翼无关 → 仍拒）。
+    if (selectedKeys.length && wingAgg && selectedKeys.some((k) => !wingAgg.has(String(k).split(':')[0]) && !coverOk(String(k).split(':')[0]) && !keyRelevant(k))) return false
     return true
   }
   // 唯一解（续二十五）：唯一矩形选 4 角、BUG+1 选那 1 格（模式格须全在所选格内；多选无关格无妨）。
@@ -1298,6 +1314,20 @@ export function runLogicTool(state, toolId, options = {}) {
     // 续三十二：已填/给定格（无候选）不参与翼的「无关显式格」否决（见 strictInstanceOk wings 分支）。
     const filledCells = new Set(Object.keys((state && state.values) || {}).filter((c) => { const v = state.values[c]; const d = v && typeof v === 'object' ? v.digit : v; return Number(d) >= 1 && Number(d) <= 9 }))
     const annCells = uniq(annotationCells.concat(annotationCandidates.map((k) => String(k).split(':')[0])))
+    // 续五十：W 翼多选覆盖（见 strictInstanceOk coverCells）——把「两个双值格都在显式选区里」的 W 翼（active+inert）
+    // 的 模式格∪待删格 并起来；多组 W 翼连选 / 同一对双值格选多条强链时，额外格只有落在这个并集里才放行。
+    const wingCovered = new Set()
+    if (family === 'wings') {
+      const expSelSet = new Set(explicitCells.filter((c) => !filledCells.has(c)))
+      for (const m of techniqueMatches) {
+        for (const inst of (Array.isArray(m.matches) ? m.matches : [])) {
+          if (inst.kind !== 'w-wing' || !Array.isArray(inst.pair) || inst.pair.length !== 2) continue
+          if (!inst.pair.every((c) => expSelSet.has(String(c)))) continue
+          for (const c of (inst.patternCells || [])) wingCovered.add(String(c))
+          for (const e of (inst.eliminations || [])) wingCovered.add(String(e.cell))
+        }
+      }
+    }
     // 续二十八：技术级「相关覆盖」——该技巧所有命中实例的 (模式格 ∪ 待删格) 里有多少落在显式选区；
     // 用来在「选 pattern+待删格/待删候选」时让原技巧胜过恰好也成立的其它技巧（如三数对 vs 四数组），
     // 也用于链类让 X链/起重机 胜过并列的强链环（不把无关链带进来）。
@@ -1333,7 +1363,7 @@ export function runLogicTool(state, toolId, options = {}) {
         for (const e of (inst.eliminations || [])) { aggKeys.add(String(e.cell) + ':' + String(e.digit)); aggCells.add(String(e.cell)) }
       }
       for (const inst of insts) {
-        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection, filledCells, uiSelectedCells)) continue
+        if (!strictInstanceOk(inst, selectedCandidates, selection, family, annotationCandidates, aggKeys, aggCells, explicitSelection, filledCells, uiSelectedCells, wingCovered)) continue
         const pat = Array.isArray(inst.patternCells) ? inst.patternCells : []
         const active = Boolean((inst.eliminations && inst.eliminations.length) || (inst.placements && inst.placements.length))
         const covExp = explicitCells.filter((c) => pat.includes(c)).length

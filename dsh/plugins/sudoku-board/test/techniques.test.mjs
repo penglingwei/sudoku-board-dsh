@@ -482,6 +482,30 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
   assert.ok(/XY链/.test(r.matches[0].explanation))
   assert.ok(r.matches[0].chain.length >= 4)
 }
+{
+  // 续五十（2027-01-01 19:41 用户 Nx76 `858a5812`「r2c3n8 和 r2c4n8 的数链没有找出来」）：
+  // 同数字端点 XY链——旧版 dfs 在中间双值格的另一候选 == startDigit 时只 evaluate 收尾、不再延长：
+  // r2c3{7,8}→r8c3{7,8} 时 other=8=startDigit（2 格链无删数）就停了，走不到 r8c5{7,8}→r7c4{3,7}→r2c4{3,8}。
+  // 修后 r2c3:8 ↔ r2c4:8 经 r8c3/r8c5/r7c4 成 XY链 → 删共同可见的 8：r2c8:8、r2c9:8。
+  const state = candState({ r2c3: [7, 8], r8c3: [7, 8], r8c5: [7, 8], r7c4: [3, 7], r2c4: [3, 8], r2c8: [8], r2c9: [8] })
+  // 整盘（无选区）保持旧口径：不延长同数字端点链（不改 Nx73 7+ / SE 基线）
+  const rNoSel = detectTechnique(state, 'xy-chain', { autoCandidates: 'none' })
+  assert.equal(rNoSel.matched, false, 'no-selection XY-chain keeps old global behavior (no same-digit continuation)')
+  // 有显式选区（用户点选两候选所在格）时启用同数字端点延长
+  const r = detectTechnique(state, 'xy-chain', { autoCandidates: 'none', selectionCells: ['r2c3', 'r2c4'] })
+  assert.equal(r.matched, true)
+  assert.ok(hasElim(r, 'r2c8', 8) && hasElim(r, 'r2c9', 8), 'same-digit endpoint XY-chain eliminates r2c8:8 / r2c9:8: ' + r.eliminations.map((e) => e.cell + ':' + e.digit).join(','))
+  const m = r.matches.find((x) => x.patternCells.includes('r2c3') && x.patternCells.includes('r2c4') && x.eliminations.some((e) => e.cell === 'r2c8' && e.digit === 8))
+  assert.ok(m, 'r2c3:8 ↔ r2c4:8 XY-chain exists')
+  assert.deepEqual(m.patternCells.slice().sort(), ['r2c3', 'r2c4', 'r7c4', 'r8c3', 'r8c5'])
+  assert.match(m.explanation, /r2c3\[7,8\] → r8c3\[7,8\] → r8c5\[7,8\] → r7c4\[3,7\] → r2c4\[3,8\]/)
+  // 同数字端点（全是双值格）仍归 XY链，不重复报成异数链（AIC 的 skip 口径不变）
+  const m2 = match(state, 'XY链', { selection: ['r2c3', 'r2c4'] })
+  assert.equal(m2.matched, true)
+  assert.ok((m2.matchedTechniques || []).some((t) => t.id === 'xy-chain'))
+  const m3 = match(state, 'XY链', {})
+  assert.equal(m3.matched, false, 'match without selection keeps old global behavior')
+}
 
 /* --------------------------------------------------------------- dispatch */
 

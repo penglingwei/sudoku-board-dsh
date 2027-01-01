@@ -1,0 +1,134 @@
+{
+ "base": "http://127.0.0.1:8812/",
+ "tag": "before",
+ "at": "2027-01-01T13:15:38.021Z",
+ "title": "数独 · Sudoku Board",
+ "version": "b56ff4ca23ec",
+ "imported": {
+  "valuesN": 34,
+  "candKeys": 114,
+  "multi": "true",
+  "twoNets": [
+   {
+    "net": "navy-yellow",
+    "color": "navy"
+   },
+   {
+    "net": "navy-yellow",
+    "color": "yellow"
+   },
+   {
+    "net": "navy-yellow",
+    "color": "navy"
+   }
+  ],
+  "candBoxes": [
+   {
+    "key": "r1c2:3",
+    "color": "white"
+   },
+   {
+    "key": "r1c4:2",
+    "color": "white"
+   },
+   {
+    "key": "r1c4:7",
+    "color": "navy"
+   },
+   {
+    "key": "r1c4:8",
+    "color": "yellow"
+   }
+  ]
+ },
+ "selA": [
+  "r1c9:8",
+  "r2c3:8",
+  "r6c1:8",
+  "r6c2:8",
+  "r8c3:8",
+  "r8c5:8"
+ ],
+ "wwing_cands": {
+  "status": "miss",
+  "matched": "",
+  "elim": "",
+  "place": "",
+  "text": "未命中翼未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "candKeys": 114,
+  "fb": "未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [],
+  "toolCands": [
+   "r1c9:8",
+   "r2c3:8",
+   "r6c1:8",
+   "r6c2:8",
+   "r8c3:8",
+   "r8c5:8"
+  ]
+ },
+ "selB": [
+  "r1c9",
+  "r2c3",
+  "r6c1",
+  "r6c2",
+  "r8c3",
+  "r8c5"
+ ],
+ "wwing_cells": {
+  "status": "miss",
+  "matched": "",
+  "elim": "",
+  "place": "",
+  "text": "未命中翼未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "candKeys": 114,
+  "fb": "未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [
+   "r1c9",
+   "r2c3",
+   "r6c1",
+   "r6c2",
+   "r8c3",
+   "r8c5"
+  ],
+  "toolCands": []
+ },
+ "selC": [
+  "r1c6",
+  "r1c7",
+  "r1c8",
+  "r2c6",
+  "r2c7",
+  "r2c8"
+ ],
+ "wwing_inert": {
+  "status": "miss",
+  "matched": "",
+  "elim": "",
+  "place": "",
+  "text": "未命中翼未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "candKeys": 114,
+  "fb": "未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [
+   "r1c6",
+   "r1c7",
+   "r1c8",
+   "r2c6",
+   "r2c7",
+   "r2c8"
+  ],
+  "toolCands": []
+ }
+}
