@@ -86,3 +86,18 @@ cd web && node scripts/tool-loop-check.mjs
 ```
 
 facts：`before/before-facts.json`（XY）/`before/before-wwing-facts.json`（W 翼）/`after/after-facts.json`/`after/after-wwing-facts.json`。
+
+### 线上 Before（live-before，21:50 CST 部署前抓取，R49 `8609d3118317`）
+
+- 部署前用同 `probe-r50-live.mjs` 对线上 R49 真机抓取（`version=8609d3118317`，`live-before/live-before-facts.json`）：选候选 r2c3:8+r2c4:8 点「数链」→ **miss**（候选 114、无时间轴）；六个 `{7,8}` 双值格 / 六个 8 候选点「翼」→ **miss**；惰性 r1c6+r2c6+两强链 6 格点「翼」→ **miss**；数环 → 预览强链环 删 r1c4:2、r2c8:8、r2c9:8、r9c5:6；下一步提示 → 唯一余数 r9c4=6（与本地基线 `before/` 一致；线上真实复现用户两次反馈）。
+
+## 8. 线上真机复测（live-after）
+
+- 部署：PR #76 合并 `2a829077e71ef990e3cfb306f34d8008c5ce6a95` → `Deploy web to GitHub Pages` run `53147140760` success（46 loops / 791 checks）；线上 `version.json` = `2a829077e71e`（与 merge 一致）。
+- 同 `probe-r50-live.mjs`（合并版：数链 + W 翼 + 惰性 + 提示，一次加载；`BASE=https://penglingwei.github.io/sudoku-board-dsh/ OUT=<输出目录> TAG=live-after node artifacts/r50-nx76-xychain/probe-r50-live.mjs`，fixture 相对脚本 `../../web/test/fixtures/r50-nx76-858a5812.json`）在线上复测（1280×900 真实 Chrome 鼠标；线上 app.js 当日下载较慢，等待 240s）：
+  - 选候选 `r2c3:8 + r2c4:8` 点「数链」→ **预览 XY链 删 r2c8:8、r2c9:8**（`命中：XY链 执行 ▶`）；数环 → 预览强链环 删 r1c4:2、r2c8:8、r2c9:8、r9c5:6；选格 `r2c3+r2c4` → XY链 删 r2c8:8、r2c9:8、r2c8:5
+  - 六个 `{7,8}` 双值格（选格）点「翼」→ **预览 W 翼 删 r1c2:7、r2c7:7、r2c9:7**；六个 8 候选 → 同删数
+  - 惰性 `r1c6+r2c6 + 两条 1 强链` 6 格点「翼」→ **inert W-Wing**（0 删数；候选 114；时间轴 `逻辑工具：翼（W翼） · 成立但无可排除`）
+  - 数独求解器下一步提示 → **唯一余数 r9c4=6**（不变）
+- 证据：`live-after/live-after-facts.json`（`version` = `2a829077e71e`）、`live-after-chains-cands.png`、`live-after-rings-cands.png`、`live-after-chains-cells.png`、`live-after-wwing-cells.png`、`live-after-wwing-cands.png`、`live-after-wwing-inert.png`、`live-after-hint.png`、`probe-r50-live.mjs`。
+- 回填：本 commit（父 = merge）只改根 `README.md`、`artifacts/r50-nx76-xychain/README.md`、`probe-r50-live.mjs`、`live-before/*`、`live-after/*`（不含 `web/**`，不触发部署）；功能代码与 merge 完全相同，最终线上仍为 `2a829077e71e`。
