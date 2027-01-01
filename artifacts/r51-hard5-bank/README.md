@@ -14,10 +14,11 @@
 | 选关副标题 | 全部 60 / 宗师 3 / 地狱 5 / 炼狱 2 / 奇趣 10 / 硬核 40 | 全部 70 / 宗师 3 / 地狱 5 / 炼狱 2 / 奇趣 10 / **硬核 50** |
 | 新题入口 | — | Nx86 硬核 ㊶ · 25 给定 · SE 6.8 / 体验 8.4（K=27 冷开局） |
 | 新题压轴 | — | Nx95 硬核 ㊿ · 25 给定 · SE 7.0 / 体验 9.5（九类十三硬招；Nx94 强链环×6 SE 7.1 为全库纯逻辑最高） |
+| 线上实测版本 | `2a829077e71e`（续五十上线） | **`6f603a3d9c83`**（PR #78 合并 → deploy `53154280105` success） |
 
 - Before 目录 `before/`：部署前直接抓取线上站点（`https://penglingwei.github.io/sudoku-board-dsh/`，当前为续五十上线版本 `2a829077e71e`；`facts.json`：`sb-version=2a829077e71e`、all 60 / hard 40、末张 Nx85、每张卡 SE/体验分）。
 - After 目录 `after/`：用本批本地构建 `web/dist`（基于 main `34f0173`，含续五十 Nx76 修复 + 本批 70 题）抓取（`facts.json`：all 70 / hard 50、末 5 张 Nx91–Nx95 的 SE/体验分、Nx86 与 Nx95 载入 25 给定 · 硬核 ㊶/㊿）；部署后以 `live-after/` 真机复测为准。
-- 线上 After 真机复测见 `live-after/`（部署后回填；版本以线上 `version.json` 为准）。
+- 线上 After 真机复测见 `live-after/`（`version.json` 实测 `6f603a3d9c83`：全部 70 / 硬核 50、末 5 张 Nx91–Nx95、Nx86/Nx95 载入 25 给定；`facts.json` + 截图）。
 
 ## 10 题一览（后台上看，勿提前剧透）
 
@@ -56,11 +57,17 @@
 
 ## 文件
 
-- 新增：`puzzles/hard5-bank.json`、`puzzles/build-hard5.mjs`、`artifacts/r51-hard5-bank/`（本目录）。
+- 新增：`puzzles/hard5-bank.json`、`puzzles/build-hard5.mjs`、`artifacts/r51-hard5-bank/`（本目录，含 `before/`、`after/`、`live-after/`、`e2e-summary.txt`、`ci-deploy.txt`）。
 - 生成：`web/src/puzzles-extra.js`（40 道）、`web/src/se-ratings.js`（70 题）。
 - 代码/文案：`web/scripts/gen-puzzles-extra.mjs`、`web/scripts/gen-se-ratings.mjs`、`web/src/app.js`、`web/src/update-notes.js`、`web/index.html`、`web/site.webmanifest`、`web/changelog.html`、`web/scripts/tool-loop-check.mjs`（picker）。
 - 测试：`web/test/puzzles-extra.test.mjs`、`web/test/se-rating.test.mjs`。
 - 文档：`puzzles/README.md`、`web/README.md`、根 `README.md`、`dsh/plugins/sudoku-board/README.md`、`.agents/skills/sudoku-board-dev/SKILL.md`。
+
+## 上线（2027-01-01 23:04 CST）
+
+- PR [#78](https://github.com/penglingwei/sudoku-board-dsh/pull/78) 合并 `6f603a3d9c835a1ac5efbcfbd266f0da29c2f2c0`（base `34f0173`，含续五十 Nx76 修复）；**Deploy web to GitHub Pages** run [`53154280105`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/53154280105) **success**（14:49:33Z → 15:04:19Z，约 14m46s；`npm test` EXIT 0、build、`check:tools` **46 loops / 793 checks / 0 failed**、publish）。
+- 线上 `version.json` / `<meta sb-version>` 实测 **`6f603a3d9c83`**；`live-after/facts.json`：全部 70 卡 / 硬核 50 张；硬核末 10 张 SE/体验 = 6.8/8.4 … 7.1/9.4、7.0/9.5；Nx86 载入 `硬核 ㊶ · 25 给定`、Nx95 载入 `硬核 ㊿ · 25 给定`；页脚「内置 70 题」。
+- 上线后回填（根 README / 本 README / `ci-deploy.txt` / `live-after/` / 插件 README / SKILL / puzzles README）只改文档与证据，不触碰 `web/**`，不触发二次部署；最终线上版本仍为 merge `6f603a3d9c83`。
 
 ## 未做 / 已知限制
 

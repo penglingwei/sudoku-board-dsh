@@ -1,0 +1,28 @@
+续五十一（硬核第五弹 Nx86–Nx95）上线记录 — 2027-01-01
+========================================================
+
+PR:            https://github.com/penglingwei/sudoku-board-dsh/pull/78
+合并方式:      merge commit（PR #78，2027-01-01T14:49:31Z）
+merge commit:  6f603a3d9c835a1ac5efbcfbd266f0da29c2f2c0
+base:          34f017320b0ecaf3340d8f9427ecff7babe84cd9（续五十 Nx76 修复 + 文档回填）
+
+Deploy web to GitHub Pages:
+  run:         https://github.com/penglingwei/sudoku-board-dsh/actions/runs/53154280105
+  startedAt:   2027-01-01T14:49:33Z
+  updatedAt:   2027-01-01T15:04:19Z（约 14m46s）
+  conclusion:  success
+  steps:       npm test（EXIT 0）→ build（SB_BUILD_VERSION=6f603a3d9c83）→ check:tools 全量 46 loops / 793 checks / 0 failed → Publish to gh-pages
+
+线上验证（2027-01-01T15:06Z 左右，live-after/）:
+  version.json:        {"app":"sudoku-board-web","version":"6f603a3d9c83","builtAt":"2027-01-01T14:50:18.792Z"}
+  index meta sb-version: 6f603a3d9c83
+  picker 全部:         70 卡（末 5 张 Nx91–Nx95）
+  picker 硬核:         50 张（末 5 张 Nx91–Nx95；首 3 张 Nx46–Nx48）
+  硬核末 10 张 SE/体验: Nx86 6.8/8.4 · Nx87 6.8/8.6 · Nx88 6.8/8.9 · Nx89 6.8/9.2 · Nx90 6.8/9.2 · Nx91 6.8/9.2 · Nx92 6.9/9.4 · Nx93 7.0/9.4 · Nx94 7.1/9.4 · Nx95 7.0/9.5
+  Nx86 载入:           硬核 ㊶ · Nx86 · 25 给定（SE 6.8 / 体验 8.4）
+  Nx95 载入:           硬核 ㊿ · Nx95 · 25 给定（SE 7.0 / 体验 9.5）
+  footer:              Sudoku Board · 开源静态页内置 70 题 · 支持 sudoku.coach 题面导入自建同款：复制部署 Prompt
+  证据:                live-after/facts.json + picker-*.png + board-Nx86.png + board-Nx95.png
+
+说明：随后回填 commit（根 README / artifacts / 插件 README / SKILL / puzzles README）只含文档/证据，
+不触碰 web/** 与部署触发路径，不触发二次部署；最终线上版本仍为 merge `6f603a3d9c83`。
