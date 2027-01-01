@@ -1863,7 +1863,7 @@ function detectXYChain(board) {
   // （工具/严格选区、带 --selection 的 match、带选区调用）。整盘 find / 求解器下一步 / SE 评分基线保持旧口径——
   // 否则 Nx73（第三弹 7+ 强制链题，SE 8.5）会被这条链降成 6.6 普通 XY链题，题目定位与评分表都要连带重做；
   // 本轮只修用户选区里的漏识别（r2c3:8↔r2c4:8），不静默改题库难度定位。详见 README 续五十 / update-notes。
-  const allowSameDigitContinuation = Array.isArray(board.selectionCells) && board.selectionCells.length > 0
+  const allowSameDigitContinuation = board.allowSameDigitContinuation !== false && Array.isArray(board.selectionCells) && board.selectionCells.length > 0
   const bivalue = emptyCells(board).filter((c) => cands(board, c).size === 2)
   const bvSet = new Set(bivalue)
   const limit = 12
@@ -2102,6 +2102,7 @@ export function detectTechnique(state, nameOrEntry, options = {}) {
   // 续三十二：分组单数链只在「有选区 / 显式要求」时参与（选数链起点+终点、工具严格模式），
   // 整盘 find/无选区保持原行为（不主动报一堆分组链，避免太自作聪明）。
   board.selectionCells = parseCellList(options.selectionCells !== undefined ? options.selectionCells : options.selection)
+  board.allowSameDigitContinuation = options.allowSameDigitContinuation
   board.includeGrouped = options.includeGrouped === true || board.selectionCells.length > 0
   if (board.errors.length) {
     return {

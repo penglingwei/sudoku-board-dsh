@@ -1049,6 +1049,16 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.equal(runLogicTool(stW, 'wings', { strictSelection: true, includeInert: true, selection: ['r9c9', 'r3c2', 'r5c3'] }).status, 'miss', 'R32 无关空格 r9c9 仍否决 W 翼')
   w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c9', 'r2c3'] })
   assert.equal(w.status, 'hit'); assert.deepEqual(sortedKeys(w.eliminations), ['r1c2:7', 'r2c7:7', 'r2c9:7'])
+  // 同格候选对不是开口链端点：R40 环盘选双值格 r4c4:3+r4c4:9（带双色网注释）→ 数链仍 miss（同数字端点延长关闭；环归数环）
+  const ring = JSON.parse(fs.readFileSync(new URL('./fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const stRing = { variant: 'classic', values: ring.values, candidates: ring.candidates, twoNets: ring.twoNets }
+  const annRing = ['r1c8:9', 'r2c9:9', 'r2c5:5', 'r5c5:1', 'r5c7:9', 'r5c6:9', 'r4c4:9']
+  const rRing = runLogicTool(stRing, 'chains', { strictSelection: true, includeInert: true, selectedCandidates: ['r4c4:3', 'r4c4:9'], annotationCandidates: annRing, annotationCells: [...new Set(annRing.map((k) => k.split(':')[0]))] })
+  assert.equal(rRing.status, 'miss', 'same-cell candidate pair r4c4:3+r4c4:9 on ring board → chains must miss (R40 boundary): ' + JSON.stringify({ s: rRing.status, n: rRing.matchedNames, e: (rRing.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
+  assert.deepEqual(rRing.eliminations, [])
+  const rRing2 = runLogicTool(stRing, 'rings', { strictSelection: true, includeInert: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] })
+  assert.equal(rRing2.status, 'inert', 'same selection on rings → inert X环/强链环/异数环: ' + JSON.stringify({ s: rRing2.status, n: rRing2.matchedNames }))
+  assert.deepEqual(rRing2.eliminations, [])
 }
 
 /* ---- 续三十三（2026-12-29 17:17/17:26 用户 Nx58 反馈）：2 格双数字强链环、异数环（AIC 环）、整条 X链被 XY链顶替的评分修复 ---- */

@@ -1153,6 +1153,10 @@ export function runLogicTool(state, toolId, options = {}) {
   // 整盘（非严格、无选区）不启用，保持原整盘匹配（find/旧测试不变）。
   // 续三十三：严格显式路径把显式格作为分组链的 focus（从所选格出发、链上须含 ≥2 所选格；长度不再限 3 链）。
   const baseOpts = strictSelection && !annotationOnly ? { includeInert, includeGrouped: true, selectionCells: explicitSelection } : (selection.length ? { selection, includeInert } : { includeInert })
+  // 续五十：只选同一格的两个候选（如 r4c4:3+r4c4:9 双值格对 / R46 同格非双值格对）是「环 / 异数链端点」信号，
+  // 不是开口链端点；此时不让同数字端点 XY链 延长（保持 R40「环盘选双值格对 → 数链 miss」与 R46 AIC 口径）。
+  const sameCellPairExact = selectedCandidates.length === 2 && String(selectedCandidates[0]).split(':')[0] === String(selectedCandidates[1]).split(':')[0]
+  if (sameCellPairExact) baseOpts.allowSameDigitContinuation = false
   // Optional detector overrides (mainly for unit tests with sparse candidate maps;
   // the /v2/ preview page always passes full candidate maps so the engine defaults apply).
   if (options.autoCandidates !== undefined) baseOpts.autoCandidates = options.autoCandidates
