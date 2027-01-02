@@ -1427,15 +1427,23 @@ function detectYWing(board) {
         if (o1 === o2) continue
         if (new Set([o1, o2]).size !== 2 || !new Set([pa, pb]).has(o1) || !new Set([pa, pb]).has(o2)) continue
         const elims = commonPeerElims(board, [w1, w2], common, [pivot, w1, w2])
-        if (!elims.length) continue
+        // 续五十一（2027-01-02 11:07 用户「各种翼可能都有问题哦，你都排查一下」）：成立但无可删的 Y 翼
+        // 也报 inert（与 W 翼 / WXYZ 翼一致）——选枢轴+两翼 3 格时不再只是「未命中」。
+        const inert = elims.length === 0
         const pattern = [pivot, w1, w2].sort()
         const key = common + '|' + pattern.join(',') + '|' + eliminationsSignature(elims)
         if (seen.has(key)) continue
         seen.add(key)
+        const yPeers = commonPeerCells([w1, w2], [pivot, w1, w2])
+        const yPeerDesc = yPeers.length ? yPeers.join('、') : '无'
+        const yWhy = inert
+          ? `同时看见两翼的格（${yPeerDesc}）都不能放 ${common}（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。`
+          : `排除同时看见两翼的 ${common}：${elimText(elims)}。`
         matches.push({
           digit: common, kind: 'y-wing', patternCells: [pivot, w1, w2],
           units: [], placements: [], eliminations: dedupeElims(elims),
-          explanation: `Y翼（XY-Wing）：枢轴 ${pivot} ${digitsText([pa, pb])}；两翼 ${w1} ${digitsText([...c1])} 与 ${w2} ${digitsText([...c2])} 都看见枢轴，公共候选 ${common}；两翼至少一个为 ${common}，排除同时看见两翼的 ${common}：${elimText(elims)}。`,
+          ...(inert ? { inert: true } : {}),
+          explanation: `Y翼（XY-Wing）：枢轴 ${pivot} ${digitsText([pa, pb])}；两翼 ${w1} ${digitsText([...c1])} 与 ${w2} ${digitsText([...c2])} 都看见枢轴，公共候选 ${common}；两翼至少一个为 ${common}，${yWhy}`,
         })
       }
     }
@@ -1471,15 +1479,22 @@ function detectXYZWing(board) {
           if (!hasCand(board, c, z)) continue
           if (isPeer(c, pivot) && isPeer(c, w1) && isPeer(c, w2)) elims.push({ cell: c, digit: z })
         }
-        if (!elims.length) continue
+        // 续五十一：XYZ 翼也报 inert（成立但无可删；与 W / WXYZ 一致）。
+        const inert = elims.length === 0
         const pattern = [pivot, w1, w2].sort()
         const key = z + '|' + pattern.join(',') + '|' + eliminationsSignature(elims)
         if (seen.has(key)) continue
         seen.add(key)
+        const xPeers = commonPeerCells([pivot, w1, w2], [pivot, w1, w2])
+        const xPeerDesc = xPeers.length ? xPeers.join('、') : '无'
+        const xWhy = inert
+          ? `同时看见枢轴与两翼的格（${xPeerDesc}）都不能放 ${z}（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。`
+          : `排除同时看见枢轴与两翼的 ${z}：${elimText(elims)}。`
         matches.push({
           digit: z, kind: 'xyz-wing', patternCells: [pivot, w1, w2],
           units: [], placements: [], eliminations: dedupeElims(elims),
-          explanation: `XYZ翼：枢轴 ${pivot} ${digitsText(pset)}；两翼 ${w1} ${digitsText([...c1])}、${w2} ${digitsText([...c2])} 都看见枢轴；枢轴或两翼中必有一个是 ${z}，排除同时看见枢轴与两翼的 ${z}：${elimText(elims)}。`,
+          ...(inert ? { inert: true } : {}),
+          explanation: `XYZ翼：枢轴 ${pivot} ${digitsText(pset)}；两翼 ${w1} ${digitsText([...c1])}、${w2} ${digitsText([...c2])} 都看见枢轴；枢轴或两翼中必有一个是 ${z}，${xWhy}`,
         })
       }
     }

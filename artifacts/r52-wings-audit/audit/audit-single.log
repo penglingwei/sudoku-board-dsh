@@ -1,0 +1,35 @@
+
+== allCells: ok 391 fail 0
+  by: {}
+
+== allCands: ok 391 fail 0
+  by: {}
+
+== oneCand: ok 391 fail 0
+  by: {}
+
+== patPlusElim: ok 391 fail 0
+  by: {}
+
+== twoCells: ok 479 fail 1738
+  by: {"wxyz-wing|hit|w-wing":4,"wxyz-wing|miss|":1618,"w-wing|inert|w-wing":10,"w-wing|hit|xyz-wing":5,"wxyz-wing|hit|xyz-wing":93,"wxyz-wing|hit|y-wing":4,"wxyz-wing|inert|w-wing":2,"w-wing|hit|w-wing":2}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r5c2","r5c5"],"got":"hit","ids":["w-wing"],"names":["W-Wing"],"el":["r1c4:5"],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r5c2","r9c2"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r5c2","r9c4"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r5c5","r9c2"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r5c5","r9c4"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c5","r9c2","r9c4"],"sub":["r9c2","r9c4"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c4:1","r7c5:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c6","r5c7","r6c1"],"sub":["r5c2","r5c6"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c7:1"]}
+   {"st":"fix:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r5c2","r5c6","r5c7","r6c1"],"sub":["r5c2","r5c7"],"got":"miss","ids":[],"names":[],"el":[],"want":["r6c7:1"]}
+
+== inertAllCells: ok 1781 fail 188
+  by: {"wxyz-wing|hit|wxyz-wing":87,"w-wing|hit|w-wing":7,"wxyz-wing|hit|w-wing":37,"wxyz-wing|hit|xyz-wing":19,"wxyz-wing|hit|y-wing":14,"wxyz-wing|hit|wxyz-wing+w-wing":1,"wxyz-wing|hit|xyz-wing+wxyz-wing":19,"wxyz-wing|hit|y-wing+wxyz-wing":4}
+   {"st":"fixfull:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r1c7","r4c7","r5c7","r6c7"],"got":"hit","ids":["wxyz-wing"],"names":["WXYZ-Wing"],"el":["r4c9:1","r6c9:1"]}
+   {"st":"fixfull:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r7c8","r7c9","r8c8","r9c9"],"got":"hit","ids":["wxyz-wing"],"names":["WXYZ-Wing"],"el":["r4c9:1","r6c9:1"]}
+   {"st":"fixfull:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r7c8","r7c9","r8c8","r9c9"],"got":"hit","ids":["wxyz-wing"],"names":["WXYZ-Wing"],"el":["r4c9:1","r6c9:1"]}
+   {"st":"fixfull:r22-nx55-ring.json","tech":"wxyz-wing","pat":["r7c8","r7c9","r8c8","r9c9"],"got":"hit","ids":["wxyz-wing"],"names":["WXYZ-Wing"],"el":["r4c9:1","r6c9:1"]}
+   {"st":"fix:r24-nx56-net-samecolor.json","tech":"w-wing","pat":["r4c1","r5c3","r7c1","r7c7"],"got":"hit","ids":["w-wing"],"names":["W-Wing"],"el":["r7c1:6"]}
+   {"st":"fix:r24-nx56-net-samecolor.json","tech":"w-wing","pat":["r4c1","r5c3","r7c1","r7c7"],"got":"hit","ids":["w-wing"],"names":["W-Wing"],"el":["r7c1:6"]}
+   {"st":"fix:r24-nx56-net-samecolor.json","tech":"wxyz-wing","pat":["r2c3","r2c4","r2c5","r2c8"],"got":"hit","ids":["w-wing"],"names":["W-Wing"],"el":["r2c5:5"]}
+   {"st":"fix:r24-nx56-net-samecolor.json","tech":"wxyz-wing","pat":["r2c3","r2c4","r2c5","r2c8"],"got":"hit","ids":["w-wing"],"names":["W-Wing"],"el":["r2c5:5"]}
+EXIT=0

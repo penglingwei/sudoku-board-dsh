@@ -362,6 +362,24 @@ const yWingState = candState({ r1c1: [1, 2], r1c2: [1, 3], r2c1: [2, 3], r2c2: [
   assert.equal(det(yWingState, 'xyz-wing').matched, false, 'a bivalue pivot is not an XYZ-Wing')
 }
 {
+  // 续五十一（2027-01-02 11:07 用户「各种翼可能都有问题哦，你都排查一下」）：惰性 Y 翼 / XYZ 翼（成立但无可删）
+  // 与 W 翼 / WXYZ 翼一致：只有 includeInert 才报；默认 / find 仍只取 active。
+  const yInert = candState({ r1c1: [1, 2], r1c2: [1, 3], r1c3: [2, 3] })
+  const y1 = det(yInert, 'y-wing', { includeInert: true })
+  assert.equal(y1.matched, true, 'inert Y-Wing with includeInert:true')
+  assert.equal(y1.inert, true, 'inert Y-Wing flagged inert')
+  assert.deepEqual(y1.eliminations, [])
+  assert.ok(y1.matches.every((m) => m.inert === true && /成立但无可排除/.test(m.explanation)))
+  assert.equal(det(yInert, 'y-wing').matched, false, 'inert Y-Wing is not reported without includeInert')
+  const xInert = candState({ r1c1: [1, 2, 3], r1c2: [1, 3], r1c3: [2, 3] })
+  const x1 = det(xInert, 'xyz-wing', { includeInert: true })
+  assert.equal(x1.matched, true, 'inert XYZ-Wing with includeInert:true')
+  assert.equal(x1.inert, true, 'inert XYZ-Wing flagged inert')
+  assert.deepEqual(x1.eliminations, [])
+  assert.ok(x1.matches.every((m) => m.inert === true && /成立但无可排除/.test(m.explanation)))
+  assert.equal(det(xInert, 'xyz-wing').matched, false, 'inert XYZ-Wing is not reported without includeInert')
+}
+{
   const state = candState({ r1c1: [1, 2], r7c9: [1, 2], r1c5: [1], r7c5: [1], r7c1: [2], r1c9: [2] })
   const r = det(state, 'w-wing')
   assert.equal(r.matched, true)

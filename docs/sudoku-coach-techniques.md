@@ -118,7 +118,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
   - 交集：`区块排除法` locked-candidate（Pointing 宫→行列；Claiming 行列→宫）；
   - 鱼：`X翼（二阶鱼）` x-wing、`剑鱼（三阶鱼）` swordfish、`水母（四阶鱼）` jellyfish；`带鳍/退化` 的 X翼/剑鱼/水母（finned-x-wing / finned-swordfish / finned-jellyfish，基行/列+鳍同宫，覆盖带鳍与退化形态）；
   - 单数字三链：`摩天楼结构` skyscraper、`双线风筝结构` two-string-kite、`起重机结构` crane（Turbot 强-弱-强，排除 skyscraper/kite 形态）；`基础染色` simple-coloring（共轭对图二染色：同色互见→该色全假；见两色→删）；`X链（同数链）` x-chain（3 链 / 5 链强-弱交替）；
-  - 翼：`Y翼` y-wing（= XY-Wing）、`XYZ翼（弱化Y翼）` xyz-wing、`W翼` w-wing；
+  - 翼：`Y翼` y-wing（= XY-Wing）、`XYZ翼（弱化Y翼）` xyz-wing、`W翼` w-wing、`WXYZ翼（4Y翼）` wxyz-wing（续三十实现；续五十二补 Y/XYZ 惰性 + 多条/混合翼多选并集，见下）；
   - 唯一性：`第一类唯一矩形` / `第二类唯一矩形` / `唯一矩形`（通用，跑已实现的 1/2 类）；`BUG（全双值坟墓）+1` bug-plus-one（严格 BUG 计数检查后落子）；
   - 链：`XY链（进阶Y翼）` xy-chain（双值格链，首尾共享候选）。
 - **仅目录（能按中英文名识别，但暂无检测器 → `unsupportedTechniques`，回落主模型/手动验证）**：
@@ -128,6 +128,7 @@ node scripts/techniques.mjs match --text '> [r4c8,r5c8,r6c8@Mefr#87853f95]
 - **候选来源**：默认 `autoCandidates:'missing'` — 只给“没有候选标记”的空格补合法候选；已有候选（哪怕来自旧快照、手标、或包含失效候选）**原样保留**并在 `warnings.staleCandidates` 列出与已填冲突的候选；`--clean` / `cleanCandidates:true` 才清理。这样快思考验证的是“用户眼前的候选”，不会偷偷把用户没标的候选补进来改变结论（除非该格完全没候选标记，这时补全并在 warnings 说明）。
 - **不泄露答案 / 不充当完整求解器**：检测器只做被点名技巧的局部模式匹配与排除/落子，不读 API 解、不解完整盘；`find` 仅列当前可用的已实现技巧（按目录顺序），`:hint` 仍只给一步。
 - **数组的惰性匹配**：`naked-pair/triple/quad`、`hidden-pair/triple/quad`、`hidden-groups` 检测器会计算 zero-elimination 的封闭数组并标 `inert:true`；默认（无选区 / `find`）只报告有排除的活跃模式；`match` 带选区时会保留与选区相交的惰性模式，因此能区分「所选格确实构成三数对，只是已经没东西可删」和「所选格不是三数对」。当同一选区同时覆盖一个惰性模式和一个活跃模式且覆盖数相同时，优先采用活跃模式；但选区覆盖数更高的惰性模式优先（不把别处的排除套到选区上）。`detect --selection` 同样会报 `inert:true`；`--json` 与人类输出都会标出。
+- **翼的惰性匹配与多选并集（续五十二，2027-01-02）**：`Y翼`、`XYZ翼`、`W翼`、`WXYZ翼` 四类都支持惰性——所选格确实构成合法翼模式、但「同时看见两翼/枢轴」的格都已填或没有该候选时，返回 `inert:true`、`eliminations:[]`、`ops:[]`，说明写「结构成立但无可排除（不是矛盾）」；默认（无选区 / `find` / 求解器 / SE）只报 active，`match` 带显式选区（或 `find` 的 `includeInert`）才报惰性匹配。**多选/混合选并集**：工具页选格/选候选时，显式选区整只触发的翼（Y/XYZ/WXYZ 全选 3/3/4 格；W 选同候选的两个双值格对 或全选 4 格）会互相并入允许覆盖范围，命中实例**全部保留并并集各自删数**——选 WXYZ 4 格时若其中 3 格也构成 XYZ/Y 翼，两个翼都报、删数都给出（旧版只报更短翼、丢 WXYZ 删数）；两条 WXYZ 8 格、Y+XYZ、W+WXYZ、Y+W 等混合选同样并集；active 优先于 inert（选惰性 W 对时若另有 active 翼靠显式选区成立，仍报 active；靠双色网/注释兜底的 active 仍须过严格校验，不会抢 inert 选区）。只选部分格子/无关格不凑翼，仍 miss（如 R32 `r9c9+r3c2+r5c3`）。鱼组（X翼/剑鱼/水母/带鳍）单条与单技巧多选仍按覆盖最多的一种报（跨鱼种多选未做并集）。
 - **Crane 的边界**：`crane` 检测器按 sudoku.coach 描述（强-弱-强三链、Turbot 家族）实现，并排除 Skyscraper（平行强链+地板线）与 Two-String-Kite（行列强链+宫弱链）形态；极端形状若未被识别，优先归到 `X链`（任何 3/5 链强-弱-强都是有效 X链/AIC 特例）。`crane` 不成立时可用 `x-chain` 复核。
 - **fin 鱼的形状**：要求所有鳍格同宫、每条基线至少有 1 个候选落在覆盖线上；覆盖带鳍与退化（sashimi）形态；不要求基线恰 2 候选（所以能覆盖“某基线只靠鳍才成立”的退化形态）。`finned-swordfish`/`finned-jellyfish` 同理。
 - **唯一矩形**：四格必须落在 2 行 2 列且恰好 2 宫（致命矩形条件）；UR1 要求三格恰为 `{a,b}`、第四格还有额外候选，**删第四格的 `{a,b}`（保留额外候选）**——若第四格也取 `{a,b}` 就成致命矩形多解（2026-12-25 修正：旧实现删的是额外候选、会删掉真解数字，如 `r4c4=[1,2,4]`、pair `{2,4}`、真解 1 会被误删）；UR2 要求两格为 `{a,b}`、两格恰为 `{a,b,x}`，且两个 x 格至少一个为真，删掉同时看见两个 x 格的 x（不限定必须在同一单元；对角 x 格也可通过共同 peer 删数）。UR3–6 只识别名称。

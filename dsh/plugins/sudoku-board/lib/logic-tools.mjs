@@ -690,26 +690,43 @@ function strictInstanceOk(inst, selectedKeys, selCells, family, annotationKeys, 
       if (selectedKeys.some((k) => !allowed(String(k).split(':')[0]))) return false
       return true
     }
+    // 续五十一（2027-01-02 11:07 用户「各种翼可能都有问题哦，你都排查一下」）：惰性 Y 翼 / XYZ 翼
+    // 与 W / WXYZ 一致：必须把 3 个模式格都显式选上才认（避免只点 2 格被一堆惰性 Y/XYZ 凑中，保 R28/R32 边界）；
+    // 额外显式格只允许落在「被选区触发的翼」（coverCells：多选多只翼 / 一条翼 + 它的待删格）里。
+    if ((inst.kind === 'y-wing' || inst.kind === 'xyz-wing') && inst.inert) {
+      if (!pat.every((c) => expSel.includes(c))) return false
+      const own = new Set(pat)
+      for (const e of (inst.eliminations || [])) own.add(String(e.cell))
+      if (expSel.some((c) => !own.has(c) && !(coverCells && coverCells.has(String(c))))) return false
+      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]) && !(coverCells && coverCells.has(String(k).split(':')[0])))) return false
+      return true
+    }
     if (inst.kind === 'wxyz-wing') {
       // 4 格模式必须都被显式选上（可再带目标格/候选）；否则「3 个模式格 + 别的格恰好是某实例待删格」的
-      // 无关实例也会被带进来。显式选区里额外的格只能是该实例的待删格（目标）；双色网/链等注释格
-      // 不参与这里的严格覆盖（注释只作兜底线索，不能把 4 格模式补全）。
+      // 无关实例也会被带进来。双色网/链等注释格不参与这里的严格覆盖（注释只作兜底线索，不能把 4 格模式补全）。
       // 续三十二：expSel 已去掉已填格；没有显式未填格（例如只选了已填格 r4c8 + 双色网）时绝不认 WXYZ，
       // 否则过滤后 expSel 为空会把「长度检查」跳过、让 WXYZ 借注释顶替 W 翼（bug2 回归）。
       if (!expSel.length || !pat.every((c) => expSel.includes(c))) return false
       const own = new Set(pat)
       for (const e of (inst.eliminations || [])) own.add(String(e.cell))
-      if (expSel.some((c) => !own.has(c))) return false
-      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]))) return false
+      // 续五十一：多选多条 WXYZ / WXYZ + 其它翼时，额外显式格/候选可落在 coverCells（被选区触发的翼 模式∪待删格）。
+      if (expSel.some((c) => !own.has(c) && !(coverCells && coverCells.has(String(c))))) return false
+      if (selectedKeys.some((k) => !own.has(String(k).split(':')[0]) && !(coverCells && coverCells.has(String(k).split(':')[0])))) return false
       return true
     }
     const wingAgg = aggregateCells instanceof Set ? aggregateCells : null
     const wingExplicit = expSel
+    // 续五十一：整只模式被显式选上的 Y/XYZ（3/3）或 W（两个双值格都选中 / 4/4）视为「触发」，
+    // 额外显式格/候选可落在 coverCells（被选区触发的全部翼 模式∪待删格）——多选不同类型的翼（Y+XYZ、W+WXYZ…）
+    // 时，各翼的聚合格不再互相否决；只选 2 格的部分选区仍走旧 wingAgg 口径（保 R28/R32）。
+    const yxyzTrig = (inst.kind === 'y-wing' || inst.kind === 'xyz-wing') && pat.every((c) => expSet.has(c))
+    const wTrig = inst.kind === 'w-wing' && (wwTriggered || pat.every((c) => expSet.has(c)))
+    const wingTrig = yxyzTrig || wTrig
     // 显式选了 2+ 格时，这些格都要落在这个翼技巧的（聚合）模式格/待删格里：选摩天楼 4 格不再被 W 翼顶替；
     // 只点 1 个已填格 + 双色网（r4c8+网）仍允许按注释兜底命中翼（续二十七语义）。
     // 续五十：多组 W 翼连选（如 Nx76 六个 {7,8} 双值格）时，每格都属于某条被选区覆盖的 W 翼（coverCells）；
     // 额外格在 wingAgg 或 coverCells 里都放行；无关格（R32 r9c9 / R28 摩天楼另两格）仍拒。
-    const coverOk = (c) => coverEligible && coverCells.has(String(c))
+    const coverOk = (c) => (wingTrig && coverCells && coverCells.has(String(c))) || (inst.kind === 'w-wing' && coverEligible && coverCells.has(String(c)))
     if (wingAgg && wingExplicit.length >= 2 && wingExplicit.some((c) => !wingAgg.has(c) && !coverOk(c))) return false
     // 选了候选时，选中的候选都须在翼模式格内、该翼待删候选、或 coverCells 内（r9c9:5/r1c9:5 与 W 翼无关 → 仍拒）。
     if (selectedKeys.length && wingAgg && selectedKeys.some((k) => !wingAgg.has(String(k).split(':')[0]) && !coverOk(String(k).split(':')[0]) && !keyRelevant(k))) return false
@@ -1318,16 +1335,27 @@ export function runLogicTool(state, toolId, options = {}) {
     // 续三十二：已填/给定格（无候选）不参与翼的「无关显式格」否决（见 strictInstanceOk wings 分支）。
     const filledCells = new Set(Object.keys((state && state.values) || {}).filter((c) => { const v = state.values[c]; const d = v && typeof v === 'object' ? v.digit : v; return Number(d) >= 1 && Number(d) <= 9 }))
     const annCells = uniq(annotationCells.concat(annotationCandidates.map((k) => String(k).split(':')[0])))
-    // 续五十：W 翼多选覆盖（见 strictInstanceOk coverCells）——把「两个双值格都在显式选区里」的 W 翼（active+inert）
-    // 的 模式格∪待删格 并起来；多组 W 翼连选 / 同一对双值格选多条强链时，额外格只有落在这个并集里才放行。
+    // 续五十/五十一：翼家族多选覆盖（见 strictInstanceOk coverCells）——把「被显式选区触发」的翼（active+inert）
+    // 的 模式格∪待删格 并起来：
+    //   · W 翼：两个双值格都在显式选区里（或整只 4 格全选）；
+    //   · Y 翼 / XYZ 翼：3 个模式格全选；
+    //   · WXYZ 翼：4 个模式格全选。
+    // 多选多条同/不同类翼 / 一条翼 + 待删格 / 带注释的多强链时，额外格只有落在这个并集里才放行（无关格仍拒）。
     const wingCovered = new Set()
     if (family === 'wings') {
       const expSelSet = new Set(explicitCells.filter((c) => !filledCells.has(c)))
       for (const m of techniqueMatches) {
         for (const inst of (Array.isArray(m.matches) ? m.matches : [])) {
-          if (inst.kind !== 'w-wing' || !Array.isArray(inst.pair) || inst.pair.length !== 2) continue
-          if (!inst.pair.every((c) => expSelSet.has(String(c)))) continue
-          for (const c of (inst.patternCells || [])) wingCovered.add(String(c))
+          const patW = (inst.patternCells || []).map(String)
+          let trig = false
+          if (inst.kind === 'w-wing') {
+            const pairW = Array.isArray(inst.pair) ? inst.pair.map(String) : []
+            trig = (pairW.length === 2 && pairW.every((c) => expSelSet.has(c))) || (patW.length > 0 && patW.every((c) => expSelSet.has(c)))
+          } else if (inst.kind === 'y-wing' || inst.kind === 'xyz-wing' || inst.kind === 'wxyz-wing') {
+            trig = patW.length > 0 && patW.every((c) => expSelSet.has(c))
+          }
+          if (!trig) continue
+          for (const c of patW) wingCovered.add(c)
           for (const e of (inst.eliminations || [])) wingCovered.add(String(e.cell))
         }
       }
@@ -1467,6 +1495,45 @@ export function runLogicTool(state, toolId, options = {}) {
         simpleExplains.add(x.techId)
       }
     }
+    // 续五十一（2027-01-02 11:07 用户「各种翼可能都有问题哦，你都排查一下」）：
+    // 翼家族多选/识别收口——
+    //  1) 显式选区整只触发某条翼（Y/XYZ 3/3；W 两双值格或 4/4；WXYZ 4/4）时，保留**全部被触发的实例**
+    //     （不再按 technique 最高分只留一个技巧）：多选两条同/不同类翼（Y+XYZ、W+WXYZ、多个 WXYZ…）都并集删数；
+    //  2) 有触发实例时优先 active（有效删数）> inert（成立但无可排除）；若只有 inert 触发则报 inert（含 Y/XYZ 惰性）；
+    //  3) 触发 WXYZ 4 格时，落在其 4 格模式里的更短触发翼（Y/XYZ/W：如 XYZ 恰好是 WXYZ 的 3 格）不再抢答/重复报，
+    //     让「选 WXYZ 4 格」稳定报 WXYZ（旧版会被 XYZ-Wing 用第 4 格当待删格顶替，WXYZ 自己的删数丢掉）；
+    //  4) 没有任何整只触发的翼（只选 2 格的部分选区 / 注释兜底）→ 保持旧的部分选区评分逻辑（保 R28/R32/R22 边界）。
+    let wingKept = []
+    if (family === 'wings') {
+      const expTrigSet = new Set(explicitCells.filter((c) => !filledCells.has(c)))
+      const fullPat = (x) => (x.inst.patternCells || []).length > 0 && x.inst.patternCells.every((c) => expTrigSet.has(String(c)))
+      const pairTrig = (x) => x.inst.kind === 'w-wing' && Array.isArray(x.inst.pair) && x.inst.pair.length === 2 && x.inst.pair.every((c) => expTrigSet.has(String(c)))
+      // 续五十一：触发实例全部保留并集删数——选 WXYZ 4 格时，若其中某 3 格同时构成 XYZ/Y 翼，也把它的合法删数
+      // 一并给出（不再像旧版那样只留一个技巧、丢掉 WXYZ 或更短翼的删数）；选 XYZ 3 格 + 待删格恰好凑成 WXYZ 4 格
+      // 时同理，两个翼都成立、并集删数都不丢。若只想看 WXYZ 自己的删数，模式/待删格可对照结果卡说明。
+      const wingTrigOf = (x) => {
+        const k = x.inst.kind
+        if (k === 'wxyz-wing' || k === 'y-wing' || k === 'xyz-wing') return fullPat(x)
+        if (k === 'w-wing') return fullPat(x) || pairTrig(x)
+        return false
+      }
+      const trigs = allInsts.filter(wingTrigOf)
+      const activeTrigs = trigs.filter((x) => x.active)
+      const inertTrigs = trigs.filter((x) => !x.active)
+      let pick = activeTrigs
+      if (!pick.length && inertTrigs.length) {
+        // 只有惰性翼被整只触发时：若另有**有效删数**的翼（active）靠显式选区通过严格校验（例如选的两格
+        // 恰是某条惰性 W 翼的双值格对、同时又是另一条 active W 翼的强链两端），仍按 active 优先交给通用评分；
+        // 注释兜底出来的 active（R49/R50 的 inert+双色网）在严格校验就已被拒，不会在这里抢答。
+        const activeAny = allInsts.filter((x) => x.active && (x.covExp > 0 || x.selElim > 0))
+        if (!activeAny.length) pick = inertTrigs
+      }
+      if (pick.length) wingKept = pick
+    }
+    let kept = []
+    if (wingKept.length) {
+      kept = wingKept
+    } else {
     let pool = allInsts
     if (simpleExplains.size) {
       const simpleActive = allInsts.filter((x) => simpleExplains.has(x.techId) && x.active)
@@ -1489,7 +1556,7 @@ export function runLogicTool(state, toolId, options = {}) {
     } else {
       scored = pool.map((x) => ({ x, score: x.covExp })).filter((y) => y.score > 0)
     }
-    let kept = []
+    kept = []
     if (scored.length) {
       const techBest = new Map()
       for (const y of scored) if (!techBest.has(y.x.techId) || y.score > techBest.get(y.x.techId)) techBest.set(y.x.techId, y.score)
@@ -1522,6 +1589,7 @@ export function runLogicTool(state, toolId, options = {}) {
         return Object.assign({}, x, { inst, active })
       })
       // 过滤后若全部实例都没有删数/填数，但原实例是成立（inert）：保留 inert 识别（例如两端成立但无可删）。
+    }
     }
     previewKept = kept.slice()
     if (!kept.length) {

@@ -1,0 +1,14 @@
+== same
+y-wing ok 7 miss 0 partial 0
+xyz-wing ok 4 miss 0 partial 0
+wxyz-wing ok 632 miss 0 partial 0
+w-wing ok 22 miss 0 partial 0
+
+== mixed
+y-wing+xyz-wing ok 2 miss 0 partial 0
+y-wing+wxyz-wing ok 43 miss 0 partial 0
+y-wing+w-wing ok 1 miss 0 partial 0
+xyz-wing+wxyz-wing ok 108 miss 0 partial 0
+xyz-wing+w-wing ok 1 miss 0 partial 0
+wxyz-wing+w-wing ok 21 miss 0 partial 0
+EXIT=0

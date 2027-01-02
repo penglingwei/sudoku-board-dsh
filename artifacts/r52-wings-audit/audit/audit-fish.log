@@ -1,0 +1,15 @@
+== cells ok 441 fail 0
+== plusE ok 441 fail 0
+== multi ok 384 miss 0 partial 20
+  {"st":"fix:r47-nx66-fish.json","t":"finned-swordfish","sel":["r1c2","r1c5","r2c2","r2c5","r2c8","r4c5","r5c2","r5c5","r5c8","r6c5","r1c6","r2c6","r3c6","r5c4","r8c4","r8c6"],"ids":["finned-jellyfish"],"miss":["r5c4:4"]}
+  {"st":"puz:Nx33","t":"finned-swordfish","sel":["r4c4","r6c1","r6c2","r7c2","r7c4","r8c1","r8c2","r8c4","r4c5","r6c5","r8c5"],"ids":["jellyfish"],"miss":["r6c5:4"]}
+  {"st":"puz:Nx33","t":"finned-swordfish","sel":["r4c4","r6c1","r6c2","r7c2","r7c4","r8c1","r8c2","r8c4","r4c5","r6c5","r8c5"],"ids":["jellyfish"],"miss":["r6c5:4"]}
+  {"st":"puz:Nx33","t":"finned-swordfish","sel":["r4c4","r6c1","r6c2","r7c2","r7c4","r8c1","r8c2","r8c4","r4c5","r6c5","r8c5"],"ids":["jellyfish"],"miss":["r6c5:4"]}
+  {"st":"puz:Nx33","t":"finned-swordfish","sel":["r4c4","r6c1","r6c2","r7c2","r7c4","r8c1","r8c2","r8c4","r4c5","r6c5","r8c5"],"ids":["jellyfish"],"miss":["r6c5:4"]}
+== mixed ok 235 miss 0 partial 880
+  {"st":"fix:r24-nx56-net-samecolor.json","t":"finned-x-wing+finned-swordfish","sel":["r4c1","r4c9","r7c1","r7c7","r1c7","r1c8"],"ids":["finned-swordfish"],"miss":["r9c9:8"]}
+  {"st":"fix:r24-nx56-net-samecolor.json","t":"finned-x-wing+finned-swordfish","sel":["r4c1","r4c9","r7c1","r7c7","r1c7","r1c8","r5c3","r5c8"],"ids":["finned-swordfish"],"miss":["r9c9:8"]}
+  {"st":"fix:r24-nx56-net-samecolor.json","t":"finned-x-wing+finned-swordfish","sel":["r4c1","r4c9","r7c1","r7c7","r1c7","r1c8","r5c3","r5c8"],"ids":["finned-swordfish"],"miss":["r9c9:8"]}
+  {"st":"fix:r24-nx56-net-samecolor.json","t":"finned-x-wing+finned-swordfish","sel":["r4c1","r4c9","r7c1","r7c7","r8c5","r9c5","r9c9"],"ids":["finned-swordfish"],"miss":["r9c9:8"]}
+  {"st":"fix:r24-nx56-net-samecolor.json","t":"finned-x-wing+finned-swordfish","sel":["r4c1","r4c9","r7c1","r9c9","r1c7","r1c8","r7c7"],"ids":["finned-swordfish"],"miss":["r7c7:8"]}
+EXIT=0

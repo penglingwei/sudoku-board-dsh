@@ -1,0 +1,11 @@
+single inert Y/XYZ ok 135 fail 0
+multi inert 318 miss 32
+  {"kind":"y+x","st":"fix:r22-nx55-ring.json","sel":["r5c7","r5c5","r4c8","r1c1","r1c2","r6c1"],"got":"hit","ids":["w-wing"],"el":["r1c4:5"]}
+  {"kind":"y+y","st":"fix:r24-nx56-net-samecolor.json","sel":["r1c2","r8c2","r9c2","r4c1","r4c4","r4c9"],"got":"hit","ids":["w-wing"],"el":["r7c1:6"]}
+  {"kind":"y+y","st":"fix:r24-nx56-net-samecolor.json","sel":["r1c2","r2c3","r3c3","r4c1","r4c4","r4c9"],"got":"hit","ids":["w-wing"],"el":["r7c1:6"]}
+  {"kind":"y+y","st":"fix:r24-nx56-net-samecolor.json","sel":["r1c7","r1c2","r7c7","r4c1","r4c4","r4c9"],"got":"hit","ids":["w-wing"],"el":["r7c1:6"]}
+  {"kind":"y+y","st":"fix:r24-nx56-net-samecolor.json","sel":["r4c1","r4c4","r4c9","r5c3","r5c5","r5c8"],"got":"hit","ids":["w-wing"],"el":["r7c1:6"]}
+boundary fix:r28-nx57-ad310558-state.json r3c2,r9c2,r9c9,r1c9 => miss [] miss
+boundary fix:r32-wwing-state.json r9c9,r3c2,r5c3 => miss [] miss
+boundary fix:r28-nx57-ad310558-state.json r4c8 => miss [] miss
+EXIT=0
