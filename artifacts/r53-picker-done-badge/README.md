@@ -12,7 +12,7 @@
 
 ## Before / After
 
-左 = Before（线上 `{{LIVEBEFORE}}` = 续五十二 `669c79e985e4`），右 = After（本批构建；部署后 `live-after/` 为线上 `{{LIVE}}`）。同一操作：打开 Nx86 → 填 1 格（变成「做过」）→ 打开选关 → 滚到 Nx86 卡。
+左 = Before（线上 `669c79e985e4` = 续五十二 `669c79e985e4`），右 = After（本批构建；部署后 `live-after/` 为线上 `9f6329cdec3a`）。同一操作：打开 Nx86 → 填 1 格（变成「做过」）→ 打开选关 → 滚到 Nx86 卡。
 
 | 场景 | 文件 |
 |---|---|
@@ -24,7 +24,7 @@
 
 ## 根因数据（`probe-r53.mjs` 实测，单位 px；`card` = 卡片 border box，`content` = 去掉 padding 的内容盒）
 
-**Before（线上 `{{LIVEBEFORE}}`）**
+**Before（线上 `669c79e985e4`）**
 
 | 视口 | 卡 / 内容盒右缘 | `做过` rect | `✓` rect | 结论 |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ Before（右上角四颗挤一行 → 超出被裁）          After（身份/�
 5. **完成态**：导入 80 给定题填最后一格 → 1280/1024/820/390/360 下计时条「完成卡」按钮在计时胶囊内、视口内、命中自己、真实点击能重开完成卡弹层；`分享战绩`/`关闭` 在 1280/390 直接视口内可点，360/320 在弹层内滚到底后可见可点。
 
 **反向验证（咬得住）**：
-- 旧线上 `{{LIVEBEFORE}}`：`uivis-before-live.log` → **FAIL 5/19**（`选关卡片 1280`、`1280 可见/命中`、`1024`、`390`、`360` 失败；360 里 Nx25 的 SE 越界也被记出）。日志里可见 `做过` rect `426–469` vs `card.r=448`、`hitSelf:false`、`hit:"BUTTON.level-card…"`。
+- 旧线上 `669c79e985e4`：`uivis-before-live.log` → **FAIL 5/19**（`选关卡片 1280`、`1280 可见/命中`、`1024`、`390`、`360` 失败；360 里 Nx25 的 SE 越界也被记出）。日志里可见 `做过` rect `426–469` vs `card.r=448`、`hitSelf:false`、`hit:"BUTTON.level-card…"`。
 - 新构建：`uivis-after-local.log` → **PASS 19/19，0 failed（30.3s）**。
 
 ## 回归 / 验证
@@ -86,16 +86,19 @@ Before（右上角四颗挤一行 → 超出被裁）          After（身份/�
 
 ## 上线记录（回填）
 
-- 部署前线上：`{{LIVEBEFORE}}`（续五十二 `669c79e985e4`）。
-- PR #80 合并 `{{MERGE}}` → deploy run `{{RUN}}` success（48 loops / 828 checks / 0 failed）→ `version.json` 实测 `{{LIVE}}`（{{DEPLOYED_AT}}）。
-- live-before（= `before/`，部署前对线上抓取）与 live-after（`live-after/`，部署后用同一 `probe-r53.mjs` 对线上抓取）：`live-after/` 的 `version` 为 `{{LIVE}}`，`nx86` 12 项 `inCard/inContent/hitSelf` 全 true、`finishBar`「完成卡」可见可点、完成卡弹层按钮可见。
-- 回填 commit（父 = main 当时 tip）：只改根 `README.md`、本 README、`live-before/`、`live-after/`（不含 `web/**`，不触发再次部署）；之后线上仍为 merge `{{MERGE}}`（`{{LIVE}}`）。
+- **首轮部署失败与修复**：PR #80 合并 `c7f3a54b7ab0d3b4e9b3640f445a62d5961af2bf` → deploy run `53255196495` **failure**（47/48 loops、828 checks、1 failed：`update` 闭环要求 update-notes 实现 ≥6 条/待办 ≥4 条，本批写了 5 条实现；publish 跳过，线上仍 `669c79e985e4`）。修复：PR #81（只改 `web/src/update-notes.js`，补 1 条「Before / After 证据」实现条目 → 6 条实现 / 4 条待办；本地 `--only update` 21/21）合并 `9f6329cdec3adc49b9b949d63c9da26be8d40ce0` → deploy run `53257119438` success。
+
+- 部署前线上：`669c79e985e4`（续五十二 `669c79e985e4`）。
+- PR #80 合并 `9f6329cdec3adc49b9b949d63c9da26be8d40ce0` → deploy run `53257119438` success（48 loops / 828 checks / 0 failed）→ `version.json` 实测 `9f6329cdec3a`（2027-01-02 14:14 CST）。
+- live-before（= `before/`，部署前对线上抓取）与 live-after（`live-after/`，部署后用同一 `probe-r53.mjs` 对线上抓取）：`live-after/` 的 `version` 为 `9f6329cdec3a`，`nx86` 12 项 `inCard/inContent/hitSelf` 全 true、`finishBar`「完成卡」可见可点、完成卡弹层按钮可见。
+- live-after 真机复测（`live-after/after-live-facts.json`，version `9f6329cdec3a`）：Nx86 1280/1024/390/360 与 Nx25 360 的 `inCard/inContent/hitSelf` 全 true；完成态「完成卡」1280/390 命中自己、完成卡弹层 390 按钮视口内可点。`uivis-after-live.log` = 对线上 `9f6329cdec3a` 跑 `--only uivis` 19/19 通过。
+- 回填 commit（父 = main 当时 tip）：只改根 `README.md`、本 README、`live-before/`、`live-after/`（不含 `web/**`，不触发再次部署）；之后线上仍为 merge `9f6329cdec3adc49b9b949d63c9da26be8d40ce0`（`9f6329cdec3a`）。
 
 ## 文件清单
 
-- `before/`：线上旧版（`{{LIVEBEFORE}}`）抓取——`before-picker-{1280,1024,390,360}.png`、`before-nx86-{1280,1024,390,360}-card.png`、`before-nx25-360-card.png`、`before-finish-{1280,390}.png`、`before-finish-390-modal.png`、`before-facts.json`。
+- `before/`：线上旧版（`669c79e985e4`）抓取——`before-picker-{1280,1024,390,360}.png`、`before-nx86-{1280,1024,390,360}-card.png`、`before-nx25-360-card.png`、`before-finish-{1280,390}.png`、`before-finish-390-modal.png`、`before-facts.json`。
 - `after-local/`：本批本地构建抓取（同结构；version `r53-picker`）。
-- `live-after/`：部署后线上抓取（同结构；version `{{LIVE}}`）。
+- `live-after/`：部署后线上抓取（同结构；version `9f6329cdec3a`）。
 - `r53-before-after-{nx86-1280,nx86-390,nx25-360}.png`：并排对比（左 Before / 右 After）。
 - `probe-r53.mjs`：证据探针（`BASE=… OUT=… TAG=… node probe-r53.mjs`；真实鼠标/键盘 + 几何/命中/截图；默认从 `../../puzzles/hard5-bank.json` 读 Nx86 解）。
 - `uivis-before-live.log` / `uivis-after-local.log`：反向验证 & 新构建全过日志。

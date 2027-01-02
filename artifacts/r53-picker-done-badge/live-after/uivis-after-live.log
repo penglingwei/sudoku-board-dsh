@@ -1,0 +1,4 @@
+[PASS] uivis 续五十三（2026-01-02 13:05 用户「“做完”这个按钮看不到了…题目面板更新了…UI 闭环没检测到」）：UI 可见性/裁切闭环（真实鼠标 + 几何盒 + 命中测试）— 选关卡片「做过」/✓/体验/SE 全在卡片内容盒内且可命中（旧版 177px 卡宽下 做过/✓ 被 overflow:hidden 裁掉）；桌面 1280/1024 + 手机 390/360 逐卡审计；完成卡按钮在计时条可见可点；完成卡行动按钮视口内/窄屏滚动可达；全程无横向溢出 — 19 checks, 0 failed (88391ms)
+
+PASS: 1/1 loops, 19 checks, 0 failed → https://penglingwei.github.io/sudoku-board-dsh/
+EXIT=0
