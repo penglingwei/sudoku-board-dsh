@@ -1,0 +1,212 @@
+{
+ "base": "https://penglingwei.github.io/sudoku-board-dsh/",
+ "tag": "live-after",
+ "at": "2027-01-02T04:25:52.124Z",
+ "title": "数独 · Sudoku Board",
+ "version": "669c79e985e4",
+ "importedNx26": {
+  "valuesN": 24,
+  "candKeys": 219
+ },
+ "wxyz4": {
+  "status": "preview",
+  "matched": "XYZ-Wing、WXYZ-Wing",
+  "elim": "r5c5:9 r6c4:9 r8c6:9 r3c6:4 r7c6:4 r7c6:6",
+  "place": "",
+  "exec": "",
+  "text": "待执行XYZ-Wing、WXYZ-Wing翼预览 · 未写入时间轴命中（所选候选/格）：XYZ-Wing、WXYZ-Wing，删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6；已在盘面框出翼的模式格并标出删数（红框/红线）——请检查：点上方「命中：XYZ翼+1 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消模式格已框出，红框/红线 = 待删候选· XYZ-Wing：XYZ翼：枢轴 r5c6 [4,6,9]；两翼 r4c6 [4,9]、r6c6 [6,9] 都看见枢轴；枢轴或两翼中必有一个是 9，排除同时看见枢轴与两翼的 9：r5c5:9、r6c4:9、r8c6:9。· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r4c6 [4,9] + B 组 r5c6、r6c6、r8c6 [2,4,6,9]；公共数字 [4,9]，受限公共数 X=9（A、B ",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [
+   "r4c6",
+   "r5c6",
+   "r6c6",
+   "r8c6"
+  ],
+  "toolCands": [],
+  "candKeys": 219,
+  "pat": 4,
+  "fb": "命中：XYZ-Wing、WXYZ-Wing，删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6；预览已框出模式格与删数——点上方「命中：XYZ翼+1 执行 ▶」直接执行（或下方「执行」）",
+  "hasExec": true
+ },
+ "wxyz4_exec": {
+  "status": "hit",
+  "matched": "XYZ-Wing、WXYZ-Wing",
+  "elim": "r5c5:9 r6c4:9 r8c6:9 r3c6:4 r7c6:4 r7c6:6",
+  "place": "",
+  "exec": "true",
+  "text": "已执行XYZ-Wing、WXYZ-Wing翼已执行 · 已记入时间轴已执行（XYZ-Wing、WXYZ-Wing）：删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6；已记入时间轴，可撤销（标注已清除）· XYZ-Wing：XYZ翼：枢轴 r5c6 [4,6,9]；两翼 r4c6 [4,9]、r6c6 [6,9] 都看见枢轴；枢轴或两翼中必有一个是 9，排除同时看见枢轴与两翼的 9：r5c5:9、r6c4:9、r8c6:9。· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r4c6 [4,9] + B 组 r5c6、r6c6、r8c6 [2,4,6,9]；公共数字 [4,9]，受限公共数 X=9（A、B 中 9 的每一处都互见），Z=4；两组中至少一边的 4 为真，排除同时看见 A、B 中全部 4 的格：r3c6:4、r7c6:4。；WXYZ翼（4Y翼）：ALS A 组 r6c6 ",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（XYZ翼+1） → 删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6"
+  ],
+  "sel": [],
+  "toolCands": [],
+  "candKeys": 213,
+  "pat": 0,
+  "fb": "命中：XYZ-Wing、WXYZ-Wing，删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6；已执行，已记入时间轴，可撤销；工具标注已清除",
+  "hasExec": false
+ },
+ "wxyz_multi": {
+  "status": "preview",
+  "matched": "WXYZ-Wing",
+  "elim": "r4c9:5 r5c1:5 r5c2:5 r6c1:5 r6c2:5 r5c7:5 r5c7:4",
+  "place": "",
+  "exec": "",
+  "text": "待执行WXYZ-Wing翼预览 · 未写入时间轴命中（所选候选/格）：WXYZ-Wing，删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4；已在盘面框出翼的模式格并标出删数（红框/红线）——请检查：点上方「命中：WXYZ翼 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消模式格已框出，红框/红线 = 待删候选· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r4c1、r4c3 [3,5,9] + B 组 r4c2、r4c6 [4,5,9]；公共数字 [5,9]，受限公共数 X=9（A、B 中 9 的每一处都互见），Z=5；两组中至少一边的 5 为真，排除同时看见 A、B 中全部 5 的格：r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5。；WXYZ翼（4Y翼）：ALS A 组 r1c7 [4,5] + B 组 r2",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（XYZ翼+1） → 删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6"
+  ],
+  "sel": [
+   "r1c7",
+   "r2c7",
+   "r4c1",
+   "r4c2",
+   "r4c3",
+   "r4c6",
+   "r8c7",
+   "r9c7"
+  ],
+  "toolCands": [],
+  "candKeys": 213,
+  "pat": 8,
+  "fb": "命中：WXYZ-Wing，删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4；预览已框出模式格与删数——点上方「命中：WXYZ翼 执行 ▶」直接执行（或下方「执行」）",
+  "hasExec": true
+ },
+ "wxyz_multi_exec": {
+  "status": "hit",
+  "matched": "WXYZ-Wing",
+  "elim": "r4c9:5 r5c1:5 r5c2:5 r6c1:5 r6c2:5 r5c7:5 r5c7:4",
+  "place": "",
+  "exec": "true",
+  "text": "已执行WXYZ-Wing翼已执行 · 已记入时间轴已执行（WXYZ-Wing）：删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4；已记入时间轴，可撤销（标注已清除）· WXYZ-Wing：WXYZ翼（4Y翼）：ALS A 组 r4c1、r4c3 [3,5,9] + B 组 r4c2、r4c6 [4,5,9]；公共数字 [5,9]，受限公共数 X=9（A、B 中 9 的每一处都互见），Z=5；两组中至少一边的 5 为真，排除同时看见 A、B 中全部 5 的格：r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5。；WXYZ翼（4Y翼）：ALS A 组 r1c7 [4,5] + B 组 r2c7、r8c7、r9c7 [1,4,5,6]；公共数字 [4,5]，受限公共数 X=4（A、B 中 4 的每一处都互见），Z=5；两组中至少一边的 5 为真，排除同时看见 A、B",
+  "blocks": [
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（XYZ翼+1） → 删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6",
+   "逻辑工具：翼（WXYZ翼） → 删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4"
+  ],
+  "sel": [],
+  "toolCands": [],
+  "candKeys": 206,
+  "pat": 0,
+  "fb": "命中：WXYZ-Wing，删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4；已执行，已记入时间轴，可撤销；工具标注已清除",
+  "hasExec": false
+ },
+ "y_xyz_mixed": {
+  "status": "preview",
+  "matched": "XY-Wing、XYZ-Wing",
+  "elim": "r1c8:3 r6c9:3 r8c8:3 r9c8:3 r1c8:9 r4c7:9 r6c9:9 r7c8:9 r8c8:9 r9c8:9 r8c7:1",
+  "place": "",
+  "exec": "",
+  "text": "待执行XY-Wing、XYZ-Wing翼预览 · 未写入时间轴命中（所选候选/格）：XY-Wing、XYZ-Wing，删 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9、r8c7:1；已在盘面框出翼的模式格并标出删数（红框/红线）——请检查：点上方「命中：Y翼+1 执行 ▶」或下方「执行」直接删数（记入时间轴，可撤销），或点「取消」放弃执行取消模式格已框出，红框/红线 = 待删候选· XY-Wing：Y翼（XY-Wing）：枢轴 r4c8 [4,9]；两翼 r5c8 [3,4] 与 r6c8 [3,9] 都看见枢轴，公共候选 3；两翼至少一个为 3，排除同时看见两翼的 3：r1c8:3、r6c9:3、r8c8:3、r9c8:3。；Y翼（XY-Wing）：枢轴 r5c8 [3,4]；两翼 r4c8 [4,9] 与 r6c8 [3,9] 都看",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [
+   "r2c7",
+   "r3c7",
+   "r4c8",
+   "r5c8",
+   "r6c8",
+   "r7c7"
+  ],
+  "toolCands": [],
+  "candKeys": 217,
+  "pat": 6,
+  "fb": "命中：XY-Wing、XYZ-Wing，删 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9、r8c7:1；预览已框出模式格与删数——点上方「命中：Y翼+1 执行 ▶」直接执行（或下方「执行」）",
+  "hasExec": true
+ },
+ "y_xyz_mixed_exec": {
+  "status": "hit",
+  "matched": "XY-Wing、XYZ-Wing",
+  "elim": "r1c8:3 r6c9:3 r8c8:3 r9c8:3 r1c8:9 r4c7:9 r6c9:9 r7c8:9 r8c8:9 r9c8:9 r8c7:1",
+  "place": "",
+  "exec": "true",
+  "text": "已执行XY-Wing、XYZ-Wing翼已执行 · 已记入时间轴已执行（XY-Wing、XYZ-Wing）：删 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9、r8c7:1；已记入时间轴，可撤销（标注已清除）· XY-Wing：Y翼（XY-Wing）：枢轴 r4c8 [4,9]；两翼 r5c8 [3,4] 与 r6c8 [3,9] 都看见枢轴，公共候选 3；两翼至少一个为 3，排除同时看见两翼的 3：r1c8:3、r6c9:3、r8c8:3、r9c8:3。；Y翼（XY-Wing）：枢轴 r5c8 [3,4]；两翼 r4c8 [4,9] 与 r6c8 [3,9] 都看见枢轴，公共候选 9；两翼至少一个为 9，排除同时看见两翼的 9：r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9。· XYZ-Wing：XY",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（Y翼+1） → 删 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9、r8c7:1"
+  ],
+  "sel": [],
+  "toolCands": [],
+  "candKeys": 206,
+  "pat": 0,
+  "fb": "命中：XY-Wing、XYZ-Wing，删 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9、r6c9:9、r7c8:9、r8c8:9、r9c8:9、r8c7:1；已执行，已记入时间轴，可撤销；工具标注已清除",
+  "hasExec": false
+ },
+ "inert_y": {
+  "status": "inert",
+  "matched": "XY-Wing",
+  "elim": "",
+  "place": "",
+  "exec": "",
+  "text": "成立XY-Wing翼成立但无可排除：XY-Wing（Y翼（XY-Wing）：枢轴 r6c1 [7,8]；两翼 r7c1 [3,7] 与 r9c1 [3,8] 都看见枢轴，公共候选 3；两翼至少一个为 3，同时看见两翼的格（r1c1、r2c1、r3c1、r4c1、r5c1、r7c2、r7c3、r8c1、r8c2、r8c3、r9c2、r9c3）都不能放 3（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。；Y翼（XY-Wing）：枢轴 r7c1 [3,7]；两翼 r6c1 [7,8] 与 r9c1 [3,8] 都看见枢轴，公共候选 8；两翼至少一个为 8，同时看见两翼的格（r1c1、r2c1、r3c1、r4c1、r5c1、r8c1）都不能放 8（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。；Y翼（XY-Wing）：枢轴 r9c1 [3,8]；两翼 r6c1 [7,8] 与 r7c1 [3,7] 都看见枢轴，公共候选 7；",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（Y翼） · 成立但无可排除"
+  ],
+  "sel": [
+   "r6c1",
+   "r7c1",
+   "r9c1"
+  ],
+  "toolCands": [],
+  "candKeys": 114,
+  "pat": 0,
+  "fb": "成立但无可排除：XY-Wing（盘面不变；已记入时间轴）",
+  "hasExec": false
+ },
+ "inert_xyz": {
+  "status": "inert",
+  "matched": "XYZ-Wing",
+  "elim": "",
+  "place": "",
+  "exec": "",
+  "text": "成立XYZ-Wing翼成立但无可排除：XYZ-Wing（XYZ翼：枢轴 r1c1 [1,4,5]；两翼 r1c2 [4,5]、r6c1 [1,4] 都看见枢轴；枢轴或两翼中必有一个是 4，同时看见枢轴与两翼的格（r2c1、r3c1）都不能放 4（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。）所选候选/格上成立，但盘面不变（不是矛盾；已记入时间轴）· XYZ-Wing：XYZ翼：枢轴 r1c1 [1,4,5]；两翼 r1c2 [4,5]、r6c1 [1,4] 都看见枢轴；枢轴或两翼中必有一个是 4，同时看见枢轴与两翼的格（r2c1、r3c1）都不能放 4（已填/无该候选）→ 结构成立但无可排除（不是矛盾）。",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）",
+   "逻辑工具：翼（XYZ翼） · 成立但无可排除"
+  ],
+  "sel": [
+   "r1c1",
+   "r1c2",
+   "r6c1"
+  ],
+  "toolCands": [],
+  "candKeys": 140,
+  "pat": 0,
+  "fb": "成立但无可排除：XYZ-Wing（盘面不变；已记入时间轴）",
+  "hasExec": false
+ },
+ "r32_boundary": {
+  "status": "miss",
+  "matched": "",
+  "elim": "",
+  "place": "",
+  "exec": "",
+  "text": "未命中翼未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "blocks": [
+   "开始",
+   "导入记录（导出状态 · 当前盘面）"
+  ],
+  "sel": [
+   "r3c2",
+   "r5c3",
+   "r9c9"
+  ],
+  "toolCands": [],
+  "candKeys": 102,
+  "pat": 0,
+  "fb": "未命中：所选候选组合不构成「翼」（所选候选/格上找不到对应模式，盘面不变）",
+  "hasExec": false
+ }
+}

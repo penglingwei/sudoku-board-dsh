@@ -15,7 +15,7 @@
 |---|---|---|
 | **Before** | `8152ec18d737`（main，含续五十一硬核第五弹） | 本地按 main tree 构建；翼逻辑与 R50 相同（hard5 未改 `techniques.mjs`/`logic-tools.mjs`）；线上当时同为 `8152ec18d737` |
 | **After（本地证据）** | `r52-wings` | 本批工作树构建（基于 `8152ec18d737` + 续五十二改动） |
-| **After（线上）** | 合并部署后回填 | PR #79；live-after 探针见 `live-after/`（回填 commit 记录 merge / deploy run / 线上版本） |
+| **After（线上）** | `669c79e985e4` | PR #79 合并 `669c79e985e472f4a6247a44933443915de179d8` → deploy run `53246334615` success（47 loops / 809 checks / 0 failed）；版本实测 `669c79e985e4`；live-after 探针见 `live-after/` |
 
 ## Before / After 五场景（真实鼠标点选 + 读 DOM）
 
@@ -81,3 +81,24 @@ STATES=./states BASE=http://127.0.0.1:8812/ OUT=./before TAG=before node probe-r
 - 鱼组跨鱼种/多条多选仍取覆盖最多的一种，未做并集（本轮只修翼组）。
 - M/S-Wing、VWXYZ 翼、更大 ALS 翼未做；混沌盘不走翼工具（经典 9×9 only）。
 - 审计盘面集 92 个（fixtures + 60 内置题全标），非穷举所有候选组合；2 格等歧义选区按 active/覆盖优先，详见 audit-summary。
+
+## 线上 Before / After（live-before / live-after）
+
+部署前（线上 `6f603a3d9c83` = 续五十一部署版本 `6f603a3d9c83`）与部署后（线上 `669c79e985e4` = merge `669c79e985e472f4a6247a44933443915de179d8`）用同一 `probe-r52.mjs`（`states/` 同 5 个 state）真机抓取：
+
+| 场景 | live-before `6f603a3d9c83` | live-after `669c79e985e4` |
+|---|---|---|
+| A. Nx26 WXYZ 4 格 | matched=XYZ-Wing / elim=r5c5:9 r6c4:9 r8c6:9（旧：只报 XYZ-Wing） | matched=XYZ-Wing、WXYZ-Wing / elim=r5c5:9 r6c4:9 r8c6:9 r3c6:4 r7c6:4 r7c6:6 |
+| B. Nx26 两条 WXYZ 8 格 | matched=（无） / elim=（无） | matched=WXYZ-Wing / elim=r4c9:5 r5c1:5 r5c2:5 r6c1:5 r6c2:5 r5c7:5 r5c7:4 |
+| C. Nx79 Y+XYZ 6 格 | matched=（无） / elim=（无） | matched=XY-Wing、XYZ-Wing / elim=r1c8:3 r6c9:3 r8c8:3 r9c8:3 r1c8:9 r4c7:9 r6c9:9 r7c8:9 r8c8:9 r9c8:9 r8c7:1 |
+| D. Nx76 惰性 Y 3 格 | matched=（无） / elim=（无） | matched=XY-Wing / elim=（无） |
+| E. R22 惰性 XYZ 3 格 | matched=（无） / elim=（无） | matched=XYZ-Wing / elim=（无） |
+| F. R32 边界 3 格 | matched=（无） / elim=（无） | matched=（无） / elim=（无） |
+
+- 部署：PR #79 合并 `669c79e985e472f4a6247a44933443915de179d8` → deploy run `53246334615` success（47 loops / 809 checks / 0 failed，2027-01-02 12:25 CST）；`version.json` 实测 `669c79e985e4`。证据：`live-before/live-before-facts.json` + `live-before-*.png`、`live-after/live-after-facts.json` + `live-after-*.png`。
+- 回填 commit（父 = main 当时 tip）：只改根 `README.md`、本 README、`live-before/*`、`live-after/*`（不含 `web/**`，不再触发部署）；之后线上仍为 merge `669c79e985e472f4a6247a44933443915de179d8`（`669c79e985e4`）。
+- 线上细节同时记录在 PR #79 的上线 comment 与根 README 续五十二段；`web/changelog.html` c52 的「随后回填」即指本 artifacts/README 回填（未二次部署）。
+
+## 备注：内部编号
+
+- 本批工单内部称 R51，但 main 上「续五十一」已被并行的硬核第五弹 Nx86–Nx95 占用，故用户文档/README/changelog/update-notes/E2E 一律编号 **续五十二 / r52**；`dsh/plugins/sudoku-board/lib/{techniques,logic-tools}.mjs` 与测试里的**代码注释**仍沿用工单内部号「续五十一（2027-01-02 11:07 …）」，指本批，不是硬核第五弹。下次触及这些文件时可顺手改成续五十二。
