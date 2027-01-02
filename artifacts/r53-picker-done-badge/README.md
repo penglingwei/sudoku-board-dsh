@@ -80,14 +80,14 @@ Before（右上角四颗挤一行 → 超出被裁）          After（身份/�
 ## 回归 / 验证
 
 - 定向 E2E：`uivis` 19/19；`picker` 21/21；`finishcard` 11/11；`timerfinish` 16/16；`qa` 23/23（4/4 loops / 71 checks / 0 failed 一次跑完，见 `e2e-targeted-local.log`）。
-- 全量 CI（部署前由 deploy workflow 跑）：**{{CI}}**（本批 48 loops / 828 checks；原 47 loops / 809 checks + `uivis` 19 checks）。
+- 全量 CI（部署前由 deploy workflow 跑）：**48 loops / 828 checks / 0 failed**（本批 48 loops / 828 checks；原 47 loops / 809 checks + `uivis` 19 checks）。
 - `web npm test`（16 组）EXIT 0；插件 `npm test` EXIT 0。
 - 本地构建：`SB_BUILD_VERSION=r53-picker npm run build`（`web/dist`，version `r53-picker`；Node 24.22 / Chrome headless）。
 
 ## 上线记录（回填）
 
 - 部署前线上：`{{LIVEBEFORE}}`（续五十二 `669c79e985e4`）。
-- PR #{{PR}} 合并 `{{MERGE}}` → deploy run `{{RUN}}` success（{{CI}}）→ `version.json` 实测 `{{LIVE}}`（{{DEPLOYED_AT}}）。
+- PR #80 合并 `{{MERGE}}` → deploy run `{{RUN}}` success（48 loops / 828 checks / 0 failed）→ `version.json` 实测 `{{LIVE}}`（{{DEPLOYED_AT}}）。
 - live-before（= `before/`，部署前对线上抓取）与 live-after（`live-after/`，部署后用同一 `probe-r53.mjs` 对线上抓取）：`live-after/` 的 `version` 为 `{{LIVE}}`，`nx86` 12 项 `inCard/inContent/hitSelf` 全 true、`finishBar`「完成卡」可见可点、完成卡弹层按钮可见。
 - 回填 commit（父 = main 当时 tip）：只改根 `README.md`、本 README、`live-before/`、`live-after/`（不含 `web/**`，不触发再次部署）；之后线上仍为 merge `{{MERGE}}`（`{{LIVE}}`）。
 
