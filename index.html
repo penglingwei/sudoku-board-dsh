@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>数独 · Sudoku Board</title>
+  <meta name="description" content="经典 9×9 数独标注编辑器：填数、候选、着色、高亮、链、候选色、双色、ALS、自动1、时间轴；内置 70 道高难题（10 道「奇趣」精选 + 50 道「硬核」），支持从 sudoku.coach 粘贴题面载入。">
+  <meta name="theme-color" content="#f2f5f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
+  <!-- Build version (filled by web/build.mjs: git sha / SB_BUILD_VERSION). The page compares it with
+       ./version.json (same build version, published to GitHub Pages) and pops a 「新版本已就绪」
+       refresh notice when they differ — see src/update-notice.js + UpdateNotice in src/app.js. -->
+  <meta name="sb-version" content="9f6329cdec3a">
+  <!-- 图标 / 主屏（续二十二 22:50 user：左上角图标可以，把它同步成添加到主屏幕的桌面图标——所有地方同一套，只差尺寸）：
+       ONE identity everywhere = the simplified brand mark (thick ink 3×3 grid + big blue 5):
+       - favicon.svg / favicon-16 / favicon-32 (tab, transparent rounded corners)
+       - apple-touch-icon-120/152/167/180-v9.png, icon-192/512-v9.png (home screen / PWA; full-bleed blue square)
+       - icon-maskable-512-v9.png (Android maskable, grid scaled to the safe zone)
+       - apple-touch-icon.png / -180x180 / -precomposed + icon-192/512.png legacy copies
+       `-v9` / `?v=9` busts cached v6/v8 icons (old home-screen art was the full 9-digit cartoon board;
+       Apple/Android cache home-screen icons by URL, so the apple-touch + manifest URLs change here). -->
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg?v=9">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=9">
+  <link rel="icon" type="image/png" sizes="16x16" href="./icons/favicon-16.png?v=9">
+  <!-- iOS: an unsized default first (older Safari), then the four device sizes; the
+       precomposed variant covers legacy WebClip lookups. All -v9 filenames are new URLs. -->
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180-v9.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180-v9.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="./icons/apple-touch-icon-167-v9.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="./icons/apple-touch-icon-152-v9.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="./icons/apple-touch-icon-120-v9.png">
+  <link rel="apple-touch-icon-precomposed" href="./icons/apple-touch-icon-precomposed.png">
+  <link rel="manifest" href="./site.webmanifest?v=9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="数独">
+  <link rel="stylesheet" href="./styles.css?v=9f6329cdec3a">
+  <!-- 续七 (2026-12-27 晚): update-reload boot splash. Inline (critical) so it paints as soon as
+       this HTML is parsed — before app.js?v=<new version> arrives (GitHub Pages can take 5–7s
+       for the new app.js; without this the reload looked like a blank page and clicking
+       「立即刷新」 felt like nothing happened). Only shown when the previous page clicked
+       「立即刷新」: it set sessionStorage sudoku-board-web:update-reloading:v1 before navigating;
+       the inline script below reveals #boot-splash, and App removes it once React mounts. -->
+  <style>
+    #boot-splash { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(900px 520px at 18% -8%, #e8f0ff 0%, transparent 62%), radial-gradient(760px 520px at 100% 106%, #e6f2ff 0%, transparent 60%), #f2f5f9; color: #15202e; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+    #boot-splash[hidden] { display: none !important; }
+    html[data-ds-dark-theme] #boot-splash, body[data-ds-dark-theme] #boot-splash { background: radial-gradient(900px 520px at 18% -8%, #1b2a44 0%, transparent 62%), radial-gradient(760px 520px at 100% 106%, #17243a 0%, transparent 60%), #0f151d; color: #eef3fa; }
+    .boot-card { display: flex; flex-direction: column; align-items: center; width: min(300px, calc(100vw - 48px)); text-align: center; }
+    .boot-logo { width: 72px; height: 72px; border-radius: 20px; background: #fff; box-shadow: 0 16px 34px rgba(17, 60, 140, .24), 0 0 0 1px rgba(20, 60, 130, .08); }
+    html[data-ds-dark-theme] .boot-logo, body[data-ds-dark-theme] .boot-logo { background: #1b2432; box-shadow: 0 16px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(148, 180, 230, .18); }
+    .boot-title { margin-top: 18px; font-size: 17px; font-weight: 780; letter-spacing: .01em; line-height: 1.35; }
+    .boot-sub { margin-top: 7px; font-size: 12.5px; line-height: 1.5; color: #5c6879; }
+    html[data-ds-dark-theme] .boot-sub, body[data-ds-dark-theme] .boot-sub { color: #9fb0c7; }
+    .boot-bar { margin-top: 20px; width: 176px; height: 5px; border-radius: 999px; background: rgba(22, 69, 184, .12); overflow: hidden; position: relative; }
+    html[data-ds-dark-theme] .boot-bar, body[data-ds-dark-theme] .boot-bar { background: rgba(148, 180, 230, .16); }
+    .boot-bar span { position: absolute; top: 0; bottom: 0; left: 30%; width: 38%; border-radius: inherit; background: linear-gradient(90deg, #3b7bf0, #7db1ff, #1645b8); animation: bootBar 1.15s ease-in-out infinite; }
+    @keyframes bootBar { 0% { left: -42%; } 100% { left: 102%; } }
+    @media (prefers-reduced-motion: reduce) { .boot-bar span { animation: none; left: 30%; } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <!-- Update-reload splash (hidden by default; revealed by the inline script below only when the
+       previous page set the update-reloading flag; App removes this node on mount). -->
+  <div id="boot-splash" hidden aria-live="polite" data-web-boot-splash>
+    <div class="boot-card">
+      <img class="boot-logo" src="./icons/favicon.svg?v=9" alt="" width="72" height="72" draggable="false">
+      <div class="boot-title">正在加载新版本…</div>
+      <div class="boot-sub">马上就好，做题进度会自动保留</div>
+      <div class="boot-bar" aria-hidden="true"><span></span></div>
+    </div>
+  </div>
+  <!-- Sync the DSH-compatible dark-theme body attribute before the app mounts, so the shared
+       client CSS variables (--sb-control-bg etc.) and the page tokens switch together. -->
+  <script>
+    (function () {
+      var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function sync() {
+        var dark = !!(mq && mq.matches);
+        if (dark) {
+          document.documentElement.setAttribute('data-ds-dark-theme', '');
+          document.body.setAttribute('data-ds-dark-theme', '');
+        } else {
+          document.documentElement.removeAttribute('data-ds-dark-theme');
+          document.body.removeAttribute('data-ds-dark-theme');
+        }
+      }
+      sync();
+      if (mq) {
+        if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
+        else if (typeof mq.addListener === 'function') mq.addListener(sync);
+      }
+    })();
+  </script>
+  <!-- DSH client module shim: client.js calls window.__ModuleLoader__.load({ factory }) -->
+  <script>
+    window.__errors = [];
+    window.addEventListener('error', function (e) {
+      window.__errors.push((e && e.message) || String(e));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      window.__errors.push('unhandledrejection: ' + (e && e.reason && e.reason.message ? e.reason.message : String(e && e.reason)));
+    });
+    window.__ModuleLoader__ = {
+      load: function (def) { window.__sudokuDef = def; }
+    };
+  </script>
+  <!-- Reveal the update splash when the previous page clicked 「立即刷新」 (see update-notice.js). -->
+  <script>
+    (function () {
+      try {
+        if (sessionStorage.getItem('sudoku-board-web:update-reloading:v1')) {
+          var sp = document.getElementById('boot-splash');
+          if (sp) sp.hidden = false;
+        }
+      } catch (e) { /* storage blocked → just load normally */ }
+    })();
+  </script>
+  <script src="./app.js?v=9f6329cdec3a"></script>
+</body>
+</html>

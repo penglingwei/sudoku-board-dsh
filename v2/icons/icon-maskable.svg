@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="数独 · 卡通棋盘">
+  <!-- 卡通棋盘 · 小尺寸版（favicon / 左上角品牌标，32px 下仍清晰）：去掉 9 个小数字与细星点，
+       只留 蓝底 + 微倾厚墨线九宫格 + 中心柔蓝格的大蓝 5；完整 9 数字版见 icon.svg（主屏/大图标）。 -->
+  <defs>
+    <linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B96FF"/>
+      <stop offset="0.52" stop-color="#2F6CF0"/>
+      <stop offset="1" stop-color="#1645B8"/>
+    </linearGradient>
+    <radialGradient id="fglow" cx="0.26" cy="0.18" r="0.62">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="1024" height="1024" rx="0" fill="url(#fbg)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="0" fill="url(#fglow)"/>
+  <g transform="translate(133.12 133.12) scale(0.74)"><g transform="rotate(-5 512 512)">
+    <rect x="128" y="148" width="768" height="768" rx="160" fill="#0A245F" opacity="0.42"/>
+    <rect x="120" y="120" width="784" height="784" rx="164" fill="#16202C"/>
+    <rect x="178" y="178" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="406" y="178" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="634" y="178" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="178" y="406" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="406" y="406" width="212" height="212" rx="52" fill="#E7F0FF"/>
+    <rect x="634" y="406" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="178" y="634" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="406" y="634" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <rect x="634" y="634" width="212" height="212" rx="52" fill="#FFFFFF"/>
+    <text x="512" y="518" text-anchor="middle" dominant-baseline="central" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif" font-size="276" font-weight="900" fill="#1B46B5">5</text>
+  </g></g>
+</svg>

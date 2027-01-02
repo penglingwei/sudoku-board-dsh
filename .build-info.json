@@ -1,0 +1,18 @@
+{
+  "version": "9f6329cdec3a",
+  "builtAt": "2027-01-02T05:58:34.913Z",
+  "node": "v22.24.0",
+  "files": {
+    "index.html": 8636,
+    "app.js": 932884,
+    "styles.css": 139956,
+    "v2/index.html": 8636,
+    "v2/app.js": 932884,
+    "v2/styles.css": 139956,
+    "v2/changelog.html": 252529,
+    "404.html": 2604,
+    "site.webmanifest": 886,
+    "apple-touch-icon-180-v9.png": 17952,
+    "apple-touch-icon.png": 17952
+  }
+}

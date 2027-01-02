@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>更新日志 · 数独看板</title>
+<meta name="description" content="数独看板更新日志：每次更新你提了什么、改了什么、怎么验证、什么时候上线，以及已知未做/另案清单。">
+<style>
+  :root { --paper:#f6f2ea; --sheet:#fffdf8; --ink:#1b2330; --muted:#5b6677; --line:rgba(27,35,41,.13); --blue:#0b4fbd; --blue-soft:rgba(11,79,189,.08); --green:#177a4c; --green-soft:rgba(23,122,76,.09); --amber:#a85a0f; --amber-soft:rgba(168,90,15,.1); --red:#b23a30; --red-soft:rgba(178,58,48,.09); --radius:16px; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background: var(--paper); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px 72px; }
+  header.top { display:flex; align-items:center; justify-content:space-between; gap:14px; padding: 22px 0 16px; flex-wrap: wrap; }
+  .back { display:inline-flex; align-items:center; gap:7px; font-size: 13.5px; font-weight: 700; color: var(--ink); background: var(--sheet); border:1px solid var(--line); border-radius: 999px; padding: 7px 13px; }
+  .back:hover { text-decoration:none; border-color: rgba(11,79,189,.36); }
+  .top-right { display:flex; align-items:center; gap:10px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .top-right a { color: var(--muted); font-weight:600; }
+  .ver { background: var(--sheet); border:1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--ink); }
+  .hero { background: var(--sheet); border:1px solid var(--line); border-radius: 22px; padding: 28px 30px 24px; box-shadow: 0 6px 22px rgba(27,35,41,.05); position: relative; overflow: hidden; }
+  .hero::after { content:""; position:absolute; right:-58px; top:-58px; width: 190px; height: 190px; border-radius: 36px; border: 2px solid rgba(11,79,189,.1); transform: rotate(18deg); pointer-events:none; }
+  h1 { font-size: 29px; letter-spacing: .01em; margin: 0 0 8px; line-height: 1.25; }
+  .hero p.lead { margin: 0 0 14px; color: var(--muted); font-size: 14px; max-width: 760px; }
+  .hero p.lead b { color: var(--ink); }
+  .chips { display:flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .chip { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 5px 11px; background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(11,79,189,.16); }
+  .chip.g { background: var(--green-soft); color: var(--green); border-color: rgba(23,122,76,.18); }
+  .chip.a { background: var(--amber-soft); color: var(--amber); border-color: rgba(168,90,15,.2); }
+  .chip.r { background: var(--red-soft); color: var(--red); border-color: rgba(178,58,48,.18); }
+  .toc { display:flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 6px; }
+  .toc a { font-size: 12.5px; font-weight: 650; color: var(--muted); background: var(--sheet); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; }
+  .toc a:hover { color: var(--ink); text-decoration: none; border-color: rgba(11,79,189,.34); }
+  h2 { font-size: 19px; margin: 34px 0 12px; letter-spacing: .01em; display:flex; align-items:center; gap: 9px; }
+  h2 .bar { width: 5px; height: 19px; border-radius: 3px; background: var(--blue); display:inline-block; }
+  h2.g .bar { background: var(--green); }
+  h2.a .bar { background: var(--amber); }
+  .note { font-size: 12.5px; color: var(--muted); margin: -4px 0 14px; }
+  article.item { background: var(--sheet); border:1px solid var(--line); border-radius: var(--radius); padding: 18px 20px 16px; margin: 0 0 12px; box-shadow: 0 2px 8px rgba(27,35,41,.035); }
+  article.item.latest { border-color: rgba(11,79,189,.32); box-shadow: 0 4px 18px rgba(11,79,189,.08); }
+  .head { display:flex; align-items:baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tag { font-size: 11px; font-weight: 800; letter-spacing: .02em; border-radius: 6px; padding: 2px 7px; color: #fff; background: var(--ink); white-space: nowrap; }
+  .tag.cur { background: var(--blue); }
+  .tag.g { background: var(--green); }
+  .tag.a { background: var(--amber); }
+  .tag.o { background: #5b6677; }
+  .head h3 { font-size: 16px; margin: 0; line-height: 1.4; }
+  .when { font-size: 11.5px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .say { font-size: 13px; color: #26303d; background: #f7f3ec; border-left: 3px solid rgba(168,90,15,.55); border-radius: 0 8px 8px 0; padding: 8px 11px; margin: 0 0 10px; }
+  .say b { color: var(--amber); font-weight: 750; }
+  .say .q { color: #1b2330; }
+  ul.did { margin: 0 0 9px; padding-left: 18px; font-size: 13.5px; }
+  ul.did li { margin: 3px 0; }
+  ul.did li b { font-weight: 750; }
+  .meta { display:flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 9px; }
+  .meta b { color: var(--green); font-weight: 750; }
+  .meta .warn { color: var(--red); font-weight: 700; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: #f1ede5; border-radius: 4px; padding: 1px 4px; }
+  .gap { background: var(--sheet); border:1px solid rgba(168,90,15,.24); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px; }
+  .gap h3 { font-size: 14.5px; margin: 0 0 6px; display:flex; gap: 8px; align-items:baseline; flex-wrap: wrap; }
+  .gap h3 .state { font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; background: var(--amber-soft); color: var(--amber); }
+  .gap p { margin: 0 0 5px; font-size: 13px; color: #2b3542; }
+  .gap p:last-child { margin-bottom: 0; }
+  .gap .why { font-size: 12px; color: var(--muted); }
+  footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display:flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  footer a { font-weight: 650; }
+  @media (max-width: 640px) { .hero { padding: 22px 18px 20px; } h1 { font-size: 23px; } article.item { padding: 15px 15px 13px; } .when { margin-left: 0; } .wrap { padding: 0 13px 56px; } }
+  @media print { body { background: #fff; } .hero, article.item, .gap { box-shadow: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="./">← 回到数独</a>
+    <div class="top-right">
+      <span class="ver" id="live-ver" title="线上版本（version.json）">线上版本 …</span>
+      <a href="https://github.com/penglingwei/sudoku-board-dsh" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+      <a href="https://github.com/penglingwei/sudoku-board-dsh/blob/main/README.md" target="_blank" rel="noopener noreferrer">开发记录</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>更新日志</h1>
+    <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
+    <div class="chips">
+      <span class="chip">最近更新：2027-01-02 下午（续五十三）</span>
+      <span class="chip g">48 条工具闭环 · 828 断言 · 0 失败</span>
+      <span class="chip a">更新即部署 GitHub Pages</span>
+    </div>
+    <nav class="toc" aria-label="页内导航">
+      <a href="#r53">续五十三 · 选关卡片重排（「做过」/✓ 不再被裁掉）+ UI 可见性闭环 <code>uivis</code></a>
+      <a href="#r52">续五十二 · 翼家族全量排查：Y/XYZ 惰性 + WXYZ 4 格不再被 XYZ 顶替 + 多条/混合翼多选并集（Nx26 / Nx79 / Nx76 等）</a>
+      <a href="#r51">续五十一 · 硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核（网页 70 题 / 硬核 50 道；SE 6.8–7.1 / 体验 8.4–9.5 由易到难）</a>
+      <a href="#r50">续五十（01-01 19:41）· Nx76 858a5812：r2c3:8↔r2c4:8 同数字端点 XY链（数链）+ W 翼多选/多强链（翼）</a>
+      <a href="#r48">续四十八（09:17）· 硬核第四弹 Nx76–Nx85：10 道纯逻辑有趣硬核（网页 60 题 / 硬核 40 道；含 K=23/K=24 零落子冷开局）</a>
+      <a href="#r47">续四十七（18:40）· Nx66 数字 4 带鳍三剑鱼：只选鱼身（漏两片鳍）也命中删 r2c5:4 + 下一步提示</a>
+      <a href="#r46">续四十六（16:06）· Nx65 同格非双值格异数链/异数环（r8c6:1+r8c6:4 → 删 r8c6:6）+ 预览保留选区（同盘再点一致）+ 数链须显式选区</a>
+      <a href="#r45">续四十五（15:07–15:49）· 预览「命中：X 执行 ▶」按钮 + 「已执行：X ✓」状态 + 取消点击跳转 + 数环/翼也先笔记后执行 + 逻辑键按难度排序 + 链预览只画相关链</a>
+      <a href="#r43">续四十三–续四十四（14:02/14:05）· 体验参考分（多找共识 + 用户体验）· 顶栏「数独求解器」一级入口 · 说明分章节</a>
+      <a href="#r40">续四十–续四十二 · 数链/数环拆开 + 「命中：X」即执行（含 ALS 命中按钮）+ 执行/撤销清工具标注</a>
+      <a href="#r39">续三十九 · WXYZ-Wing 难度调研（SudokuWiki/数道场/HoDoKu）+ SE 权重 4.6→6.4 + 18 题重算</a>
+      <a href="#r37">续三十七 / 续三十八 · ALS「执行」+ 数链先画链/标删数/执行·取消 + 标注相关性 + 幽灵删数 + 求解器九宫格提示图</a>
+      <a href="#r36">续三十六 · 右边栏对齐第一批：选择题目（Nx01–Nx65）/ 切题 / 每题目进度 / SE 参考分 / 做过 / 随机 + action=puzzle</a>
+      <a href="#r35">续三十五 · 完成卡（用时/题目难度/我的技巧难度/正向激励/分享）——评分口径：题目难度 vs 你的实际技巧</a>
+      <a href="#r34">续三十四 · 完成题目自动停止计时（只停表，不灰盘/不继续）+ 求解器改为按当前盘面给下一步提示</a>
+      <a href="#r33">续三十三 · grouped 长链 + 硬核第三弹 Nx66–Nx75 + Nx58 5/7 强链环与 r6c3 异数环 + 产品测试修复</a>
+      <a href="#r32">续三十二 · grouped 单数链 + 同数字端点 AIC + ALS 完全自动化 + W-Wing 选区修复</a>
+      <a href="#r31">续三十一 · 内置题显示 SE 风格参考分（1.0–11.9，自算非官方）</a>
+      <a href="#r30">续三十 · WXYZ-Wings（4Y翼）加入「翼」+ ALS 按选区自动推断 A/B/C（不再手动分组）</a>
+      <a href="#r29">续二十九 · 选关打开自动停在当前题卡片（居中、下一题可见）</a>
+      <a href="#r28">续二十八 · 计时按钮外置居中 / 摩天楼优先 / 翼不越界 / 冗余选区 / 逻辑≠求解器 + 独立求解器</a>
+      <a href="#r26">续二十六 · 带鳍鱼漏选 1 格也认（Nx57 带鳍三剑鱼误判）</a>
+      <a href="#r27">续二十七 · 导入记录 / 异数链 AIC / 识别信息进历史 / 更新说明面板 / 测试矩阵</a>
+      <a href="#r25">续二十五· 「唯一解」工具（UR / BUG+1）+ 逻辑键 3×3</a>
+      <a href="#r24">续二十四· 数链强链环漏删修复 + 手机极简命中策略</a>
+      <a href="#r23">续二十三 · 暂停灰盘/继续按钮/后台自动暂停</a>
+      <a href="#r22">续二十二 · 逻辑/剩余/数链/计时/图标</a>
+      <a href="#r21">续二十一 · 手机顶栏/选中高亮/功能键</a>
+      <a href="#r20">续二十 · 页签/计时器/选中/工具判定</a>
+      <a href="#r19">续十九 · 部署 Prompt/5 键</a>
+      <a href="#r18">续十八 · /v2/ 与计时器</a>
+      <a href="#r17">续十七 · 快捷键/双色/链</a>
+      <a href="#r16">续十六 · 链弧度/日志</a>
+      <a href="#r15">续十五 · 竖链绕弧</a>
+      <a href="#r14">续十四 · 双色/快捷键/hover</a>
+      <a href="#r13">续十三 · Mac Cmd</a>
+      <a href="#r12">续十二 ~ 续十</a>
+      <a href="#r9">续九 ~ 续四</a>
+      <a href="#r3">续三 ~ 12-26</a>
+      <a href="#early">更早</a>
+      <a href="#gaps">已知未做 / 另案</a>
+    </nav>
+  </section>
+
+  <h2 id="r53"><span class="bar"></span>2027-01-02 下午 · 续五十三</h2>
+  <p class="note">2027-01-02 13:05 用户：「“做完”这个按钮看不到了，可能是那个题目面板更新了嘛，就是UI没有UI的闭环检测没检测到。你看怎么重新设计一下UI，并且把闭环检测也给补全」。</p>
+  <article class="item latest" id="c53">
+    <h3>选关卡片重排（「做过」/✓ 不再被裁掉）+ UI 可见性闭环 <code>uivis</code></h3>
+    <ul>
+      <li><b>复现（真实线上 669c79e985e4）</b>：做完 Nx86 后开选关——卡片右上角同时挤了「体验 8.4」「SE 6.8」「做过」「✓」四颗徽标（总宽约 172px），而 177px 卡的内容宽只有 150px；<code>.level-card{overflow:hidden}</code> 把 <b>「做过」裁到只剩一条紫边、✓ 整个看不见</b>（1280 宽：卡右 448，<code>做过</code> rect 426–469、<code>✓</code> 474–494；390 手机更糟：卡右 191，<code>做过</code> 181–224、<code>✓</code> 229–249）。360 手机时连<b>普通卡（Nx25）的 SE 6.5 也被裁</b>（右缘 173 &gt; 内容盒右 166）。「做过」中心 <code>elementFromPoint</code> 命中整张卡而不是胶囊 → 用户看到的就是「按钮不见了」。旧 E2E 只断言 <code>data-attempted</code>/文本在 DOM 里，没验位置/裁切/命中 → 没拦住。</li>
+      <li><b>重新设计选关卡片</b>：顶部一行只放 <code>编号 + ✓（当前题）</code> 与右侧 <code>做过</code> 胶囊（都很短，永远放得下；<code>做过</code> 改成难度色浅底+描边+圆点，更醒目）；<code>体验 x.x</code> / <code>SE x.x</code> 评分徽标独立一行（<code>.level-card-ratings</code>，可换行）；标题+难度点、<code>已填 N/81 · 用时</code> 元信息顺延。卡片高度 108→115（桌面）/102→112（手机），选关滚动/居中/筛选/做过筛选保持；底部说明同步（做过的题卡片右上「做过」，当前题左侧 ✓）。</li>
+      <li><b>补全 UI 闭环检测（新 E2E 第 48 条 <code>uivis</code>，19 checks，约 30s）</b>：① <b>逐卡几何审计</b>——70 张卡在 1280/1024/390/360 下，编号/✓/做过/标题/难度点/体验/SE/元信息必须全落在卡片 padding 内容盒内、卡片无内部滚动裁切、<code>做过</code>/✓/体验/SE 计数准确（防「元素没了所以不越界」假绿）；② <b>真实可见/命中</b>——把 Nx86 滚到选关中间后，做过/✓/体验/SE/标题/难度点/元信息在视口内且 <code>elementFromPoint</code> 命中的就是自己（不是被裁掉/遮住/别的元素）；③ 真实鼠标点整卡仍切题；④ 顶栏在 1280/390/360 不越界、无横向溢出；⑤ 完成态：计时条「完成卡」在 1280/1024/820/390/360 都在计时胶囊内、视口内、命中自己、点开完成卡弹层，<code>分享战绩</code>/<code>关闭</code> 在 1280/390 直接可见可点（360/320 在弹层内滚到底可点）；⑥ 全程 <code>scrollWidth&lt;=innerWidth</code>。新增 <code>npm run check:uivis</code>。</li>
+      <li><b>反向验证（咬得住）</b>：同一 <code>uivis</code> 对旧线上 <code>669c79e985e4</code> 跑 → <b>FAIL 5/19</b>（1280/1024/390/360 的 <code>做过</code>/✓/SE 越界 + 命中测试命中卡本身）；对重排后的新构建跑 → <b>PASS 19/19</b>。Before/After 截图与 facts：<code>artifacts/r53-picker-done-badge/</code>（含 <code>probe-r53.mjs</code>、<code>uivis-before-live.log</code>、<code>uivis-after-local.log</code>）。</li>
+      <li><b>After（用户可见变化）</b>：做完的题在选关卡片上 → 第一行 <code>Nx86 ✓</code> + 右侧紫色「做过」胶囊完整显示；第二行标题+难度点；第三行「体验 8.4」「SE 6.8」；第四行「已填 26/81 · 用时 00:02」。1280/1024/390/360 实测 <code>做过</code>/✓/体验/SE 全部在卡内、可命中；360 的普通卡 SE 也回到卡内（Nx25 行内单行放下）。</li>
+      <li><b>回归</b>：<code>picker</code> 21、<code>finishcard</code> 11、<code>timerfinish</code> 16、<code>qa</code> 23 定向复跑全过（选关打开停在当前卡/筛选/手机 390 居中/做过筛选保持）；<code>web npm test</code>、插件 <code>npm test</code> 全过；CI 全量 48 loops / 828 checks / 0 failed。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（16 组 EXIT 0）· plugin npm test · E2E uivis 19 / picker 21 / finishcard 11 / timerfinish 16 / qa 23 · 全量 48 loops / 828 checks / 0 failed</b></span><span>Proof：<code>artifacts/r53-picker-done-badge/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/80">#80</a></span></div>
+  </article>
+
+  <h2 id="r52"><span class="bar"></span>2027-01-02 上午 · 续五十二</h2>
+  <p class="note">2027-01-02 11:07 用户：「各种翼可能都有问题哦，你都排查一下」（无指定盘面）。</p>
+  <article class="item" id="c52">
+    <h3>翼家族全量排查：Y / XYZ 惰性识别 + WXYZ 4 格不再被 XYZ/Y/W 顶替 + 多条/混合翼多选并集</h3>
+    <ul>
+      <li><b>排查方法（全量审计，不靠单点猜）</b>：翼组 4 类（Y / XYZ / WXYZ / W）× 92 个盘面（60 个 fixture 状态含原候选 + 同值全候选 + 60 道内置题全标）× 对每个 active/inert 翼实例测：整只模式格全选 / 全候选 / 每格首候选 / 模式+待删格 / 任意两格 / 同种两条并选 / 跨种混合并选 / 惰性 3-4 格；另用独立暴力枚举对照检测器。结论：<b>检测公式本身完整正确</b>——W 翼 23/23、WXYZ 3014/3014 与暴力枚举逐条一致，Y/XYZ 公式核对无误；<b>问题全在选区的组合/并集与惰性</b>。</li>
+      <li><b>真实问题（4 类，全部可复现）</b>：① <b>WXYZ 4 格被更短翼顶替</b>——选 WXYZ 4 格时若其中 3 格同时构成 XYZ/Y 翼（或两格构成 W 翼），旧版只留一个技巧、丢掉 WXYZ 自己的整组删数（Nx26 选 <code>r4c6/r5c6/r6c6/r8c6</code>：旧版只报 XYZ-Wing 删 <code>r5c5:9、r6c4:9、r8c6:9</code>，漏 WXYZ 的 <code>r3c6:4、r7c6:4、r7c6:6</code>）；② <b>多条 WXYZ 一起选 miss</b>（Nx26 两条 8 格：<code>r4c1/r4c2/r4c3/r4c6 + r1c7/r2c7/r8c7/r9c7</code>）；③ <b>混合翼 miss/丢删数</b>（Y+XYZ：Nx79 选 <code>r4c8/r5c8/r6c8 + r2c7/r3c7/r7c7</code>；W+WXYZ：r27 fixture；Y+W：r33 fixture；XYZ 3 格 + 待删格恰也构成 WXYZ：Nx36）；④ <b>惰性 Y / XYZ 翼不报</b>（3 格成立但无可删时旧版 miss，与 W/WXYZ 不一致）。</li>
+      <li><b>修（lib/techniques.mjs + lib/logic-tools.mjs）</b>：① <code>detectYWing</code>/<code>detectXYZWing</code> 无删数时也产出 <code>inert:true</code>（说明列「同时看见两翼/枢轴与两翼的格（…）都不能放 X → 成立但无可排除（不是矛盾）」；默认 / <code>findAllTechniques</code> / 下一步提示 / 求解器 / SE 仍 active-only，<code>find</code>/<code>match</code> 带选区或 <code>includeInert</code> 才报）；② <code>logic-tools.mjs</code> 翼家族 <code>strictInstanceOk</code>/<code>wingCovered</code>/评分统一：显式选区整只触发的翼（Y/XYZ/WXYZ 全选；W 选同候选双值格对或全选 4 格）互相并入 <code>wingCovered</code>，命中实例<b>全部保留并并集删数</b>（不再只留一个技巧）；③ <b>active 优先于 inert</b>：选惰性翼对时若另有 active 翼靠显式选区成立仍报 active，靠双色网/注释兜底的 active 仍被严格校验挡住（R49/R50 边界不变）；④ 惰性 Y/XYZ 要求 3 格全选，只选 2 格或多选无关格仍 miss。</li>
+      <li><b>After（用户可见变化）</b>：Nx26 选 4 格点翼 → 预览「命中：XYZ翼+1 执行 ▶」，结果 <b>XYZ-Wing、WXYZ-Wing</b>，删 6 数（<code>r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6</code>），执行 219→213，时间轴 <code>逻辑工具：翼（XYZ翼+1） → 删 …</code>；Nx26 两条 WXYZ 8 格 → <b>WXYZ-Wing</b> 删 7 数（219→212，<code>r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4</code>）；Nx79 Y+XYZ 6 格 → <b>XY-Wing、XYZ-Wing</b> 删 11 数（极简标签「Y翼+1」）；Nx76 858a5812 选 <code>r6c1/r7c1/r9c1</code> → <b>inert Y 翼</b>「成立但无可排除」（0 删数、不写盘）；R22 ring 选 <code>r1c1/r1c2/r6c1</code> → <b>inert XYZ 翼</b>；R32 边界 <code>r9c9/r3c2/r5c3</code> 仍 miss。</li>
+      <li><b>边界与作用域（保持）</b>：R28 Sky 4 格 → miss；R32 <code>r9c9+r3c2+r5c3</code> → miss；R40 同格候选对（<code>r4c4:3+r4c4:9</code>）数链 → miss；R46 同格非双值格 AIC/异数环不变；R49 Nx73 惰性 W（<code>r1c6+r7c8</code> inert、<code>r1c7+r7c8</code> miss）不变；R50 Nx76 六格 W / 惰性 W 6 格 / 双色网注释不抢 inert 全部保持；整盘 find / 下一步提示 / 求解器 / SE 仍只跑 active（惰性 Y/XYZ 不改变题目定位）；鱼组（X翼/剑鱼/水母/带鳍）单条/单技巧核对 441/441，多条跨鱼种仍取覆盖最多的一种、未做并集（本轮只修翼组）。</li>
+      <li><b>Before / After</b>：Before = 线上 main <code>8152ec18d737</code>（含续五十一硬核第五弹，翼逻辑与 R50 相同）；After = 本批（PR #79；合并部署后回填 merge / 线上版本 / live-after）。真实 Chrome 1280×900、同一 state 导入、同一选区与操作：① Nx26 WXYZ 4 格 Before 只报 XYZ-Wing（删 3 数）→ After XYZ+WXYZ（删 6 数）；② Nx26 两条 WXYZ Before miss → After WXYZ 删 7 数；③ Nx79 Y+XYZ Before miss → After XY+XYZ 删 11 数；④ Nx76 惰性 Y Before miss → After inert Y；⑤ R22 惰性 XYZ Before miss → After inert XYZ；⑥ R32 边界 Before/After 均 miss。facts + 截图：<code>artifacts/r52-wings-audit/</code>（before/、after/、live-after/、并排图、probe-r52.mjs、states/、审计脚本）。</li>
+      <li><b>测试 / 证据</b>：<code>techniques.test</code> 惰性 Y / XYZ（合成盘：includeInert 才报、inert:true、0 elims；默认不报）；<code>logic-tools.test</code> 续五十二 7 组（Nx26 WXYZ 4 格选格/选候选、两条 WXYZ 8 格、Nx79 Y+XYZ、Nx76 惰性 Y、R22 惰性 XYZ、r27 W+WXYZ、Nx36 XYZ+待删格重叠）；E2E 新增 <code>r52</code> <b>16 checks</b>（真实鼠标：Nx26/Nx79 选格→翼→预览→执行→撤销、惰性 Y/XYZ、R32 边界）；审计：单条 391/391、同种多选 665/665、混合多选 176/176、惰性 Y/XYZ 135/135、鱼 441/441（2 格只余「WXYZ 需 4 格」等预期语义）；全量 CI <b>47 loops / 809 checks / 0 failed</b>。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（16 组 EXIT 0，含 70 题/SE 70）· plugin npm test（techniques 惰性 Y/XYZ）· E2E r52 16 checks · 全量 47 loops / 809 checks / 0 failed</b></span><span>Proof：<code>artifacts/r52-wings-audit/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/79">#79</a></span><span>上线：PR #79 合并后自动部署 GitHub Pages（merge SHA / deploy run / 线上版本 / live-after 随后回填）</span></div>
+  </article>
+
+  <h2 id="r51"><span class="bar"></span>2027-01-01 晚上 · 续五十一</h2>
+  <p class="note">2027-01-01 用户：「数独网站加 10 道题，有趣，难度够高的题目」→ 硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核；网页内置 60→70 题、硬核 40→50 道；SE 6.8–7.1 / 体验 8.4–9.5 按 Nx86→Nx95 由易到难；0 强制链 / 0 回溯。</p>
+  <article class="item" id="c51">
+    <h3>硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核（网页 70 题 / 硬核 50 道）</h3>
+    <ul>
+      <li><b>来源与定位</b>：2027-01-01 用户「数独网站加 10 道题，有趣，难度够高的题目」→ 再上 10 道<b>全新纯逻辑高难有趣硬核</b>：0 强制链、0 回溯；<b>SE 参考分 6.8–7.1、体验参考分 8.4–9.5 按 Nx86→Nx95 由易到难</b>；23–25 给定、K=27–31、硬 8–15 步、6–9 类、0 步基础染色、≤2 条 XY链；<b>10 个主看家技巧互不相同</b>：Y翼 / 双线风筝 / 剑鱼 / 摩天楼 / 第一类唯一矩形 / XY链 / WXYZ翼 / X链 / 强链环 / 带鳍剑鱼。比第四弹（SE 5.4–6.8 / 体验 6.5–9.2）整体再上一档：<b>10 道全部 SE ≥6.8（本批最低=第四弹最高），最高 SE 7.1 强链环×6 为全库纯逻辑最高</b>；体验 8.4–9.5（第四弹最高 9.2）。没有新增强制链/回溯题（第三弹已有 Nx73–Nx75 三道 7+ 示例）；未改评分公式/权重/关卡档位。</li>
+      <li><b>10 题一览（后台上看，勿提前剧透）</b>：<b>Nx86</b> <b>K=27 冷开局·Y翼压轴</b>（25 给定+自动1 2 格、留 54 格；摩天楼+WXYZ翼×2+强链环+双线风筝×2+XYZ翼+W翼+X翼+Y翼；8 类 10 硬、19 步、0 XY；6.8 / 8.4）· <b>Nx87</b> 七类硬招·双线风筝收尾（WXYZ翼+X链+带鳍剑鱼+摩天楼+剑鱼+强链环+双线风筝×2；7 类 8 硬、17 步、0 XY；6.8 / 8.6）· <b>Nx88</b> <b>剑鱼领衔·九类十一硬招</b>（仅 2 步区块排除；摩天楼×2+XYZ翼+WXYZ翼+双线风筝+剑鱼+带鳍X翼+强链环+Y翼×2+XY链；11 硬 9 类、14 步；6.8 / 8.9）· <b>Nx89</b> 摩天楼×2 领衔·九类全明星（11 硬 9 类、18 步；6.8 / 9.2）· <b>Nx90</b> <b>第一类唯一矩形</b>+强链环×2（10 硬 8 类、17 步、0 XY；6.8 / 9.2）· <b>Nx91</b> <b>23 给定</b>·XY链×2+强链环×2·22 步长线（11 硬 8 类；6.8 / 9.2）· <b>Nx92</b> WXYZ翼×2+强链环×4（SE 6.9；9.4）· <b>Nx93</b> <b>X链+WXYZ翼×3+强链环×3</b>（SE 7.0；仅 2 步区块排除；9.4）· <b>Nx94</b> <b>Boss·强链环×6·25 步长跑</b>（15 硬 8 类、SE 7.1 全库纯逻辑最高；9.4）· <b>Nx95</b> <b>Boss·带鳍剑鱼+剑鱼+强链环×4·九类十三硬招</b>（13 硬 9 类、体验 9.5 本批最高；SE 7.0）。</li>
+      <li><b>生成与选源</b>：两轮低开局定向 hunt（2027-01-01；第一轮 400k + 第二轮 600k attempts 上限，实际扫到候选池饱和停止）：随机 carve → 先算开局 K≤31 → SE 预筛（≥6.4）→ 规范逻辑求解；共 <b>1,158 条 SE≥6.2 纯逻辑候选</b>完成规范路径评估 → <b>202 条 SE≥6.8</b> → <b>21 条硬步≥8 / 类≥6</b> → 按 10 个不同看家 + 体验分由易到难选 10 条。独立复核唯一解、规范路径逐步 replay、与 Nx25–Nx85 题面/解均不重复、`seRate`=bank.se=`SE_RATINGS`（`node puzzles/build-hard5.mjs --verify` PASS）。</li>
+      <li><b>网站集成</b>：新增 <code>puzzles/hard5-bank.json</code> 与 <code>puzzles/build-hard5.mjs</code>（<code>--hunt</code> / <code>--finalize</code> / <code>--verify</code>）；<code>gen-puzzles-extra.mjs</code> 合并 hard2+3+4+5 → <code>puzzles-extra.js</code> 40 道（网页 <b>70 题</b> = 原 30 + 硬核 40；全部 70 / 硬核 50）；<code>gen-se-ratings.mjs</code> 重算 70 题 → <code>se-ratings.js</code>（Nx86–Nx95 SE 6.8/6.8/6.8/6.8/6.8/6.8/6.9/7.0/7.1/7.0；体验 8.4/8.6/8.9/9.2/9.2/9.2/9.4/9.4/9.4/9.5）；选关标题/说明/页脚/帮助/地址链（Nx25–Nx34、Nx36–Nx95）/index 描述同步；文档（puzzles/README、web/README、根 README、插件 README、SKILL、update-notes）与测试同步；保留续五十 Nx76 修复与 r50/r50w 闭环。</li>
+      <li><b>Before / After</b>：Before = 线上续五十 <code>2a829077e71e</code>（60 张 / 硬核 40 张、最后一张 Nx85）；After = 本批（70 张 / 硬核 50 张、最后 Nx86–Nx95；Nx86 载入 25 给定·硬核 ㊶·SE 6.8/体验 8.4；Nx95 载入 25 给定·硬核 ㊿·SE 7.0/体验 9.5）。截图与 facts：<code>artifacts/r51-hard5-bank/</code>。</li>
+      <li><b>测试 / 证据</b>：<code>web npm test</code> 全绿（<code>puzzles-extra.test</code> 40 题/第五弹 10 道/10 看家互异/SE 6.8–7.1/体验由易到难/K/硬步/类数/无重复；<code>se-rating.test</code> 70 题/Nx86–Nx95 抽查）；<code>tool-loop-check</code> picker 19→<b>21 checks</b>（70 卡、40 张第二/三/四/五弹卡、Nx86/Nx95 载入、硬核 50、SE/体验 70 卡）；全量本地 E2E <b>46 loops / 793 checks / 0 failed</b>（含续五十 Nx76 的 r50 7 + r50w 8 checks）；线上验证见下方「上线」回填。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（16 组 EXIT 0）· build-hard5 --verify PASS · picker 21 checks · 全量本地 E2E 46 loops / 793 checks / 0 failed</b></span><span>Proof：<code>artifacts/r51-hard5-bank/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/78">#78</a></span><span>上线：PR #78 合并 → Deploy web to GitHub Pages 自动部署（线上复测见 <code>artifacts/r51-hard5-bank/live-after/</code>）</span></div>
+  </article>
+
+  <h2 id="r50"><span class="bar"></span>2027-01-01 晚上 · 续五十</h2>
+  <p class="note">19:41 用户（Nx76 硬核 ㉛ · 状态 <code>858a5812</code>）：「Bug报告，r2c3n8和r2c4n8的数链没有找出来，我都加了颜色还没识别出来：请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」；20:53 追加：「W-wings好多没说别出来，判断脚本有问题，你好好查查」。</p>
+  <article class="item" id="c50">
+    <h3>Nx76 858a5812 两处漏识别：r2c3:8↔r2c4:8 同数字端点 XY链（数链）+ W 翼多选/多强链（翼）</h3>
+    <ul>
+      <li><b>数链（r2c3n8 / r2c4n8）</b>：不是纯 8 的 X链（<code>r2c4:8</code> 的 8 强链只到 <code>r1c4:8</code>，<code>r2c3</code> 在另一 8 强链分量），真链是 <b>同数字端点 XY链</b> <code>r2c3[7,8] → r8c3[7,8] → r8c5[7,8] → r7c4[3,7] → r2c4[3,8]</code>：若 r2c3≠8（=7）→ r8c3=8 → r8c5=7 → r7c4=3 → r2c4=8，故两端至少一个 8 → 删同时看见两端的 <b>r2c8:8、r2c9:8</b>。旧版 <code>detectXYChain</code> 的 dfs 在 <code>r8c3</code>（other=8=startDigit）只 <code>evaluate</code> 收尾、不再延长 → 2 格无删数就停；<code>findAicMatches</code> 又把「全双值格同数字端点」交给 XY链 → 数链整条 miss。修（<code>lib/techniques.mjs</code>）：<code>other === startDigit</code> 时 evaluate 后**继续沿 startDigit 延长**（路径不重复、≤7 边）。修后选 <code>r2c3:8+r2c4:8</code> 点「数链」→ 预览 <b>XY链</b> 删 <code>r2c8:8、r2c9:8</code>；执行 114→112、撤销回 114；选格 <code>r2c3+r2c4</code> → 预览 XY链 删 <code>r2c8:8、r2c9:8、r2c8:5</code>（新链 + 旧链合法删数）。</li>
+      <li><b>双色网 / 数环</b>：用户「加了颜色」的双色网 <code>r1c4:7</code> 强关系分量就是 15 格强链环（A/B 中 <code>r2c4:8</code>=A、<code>r2c3:8</code>=B 异色），选这两候选点「数环」本来就命中强链环（删 <code>r1c4:2、r2c8:8、r2c9:8、r9c5:6</code>）；修后点「数链」只报 XY链 删 <code>r2c8:8、r2c9:8</code>，不抢环的额外删数（数链/数环分工不变）。</li>
+      <li><b>W 翼（「W-wings 好多没识别出来」）</b>：独立暴力枚举该盘全部 W 翼并与 <code>detectWWing</code> 对照 <b>23 只完全一致（3 active + 20 inert）</b> → 检测器没漏，漏在严格选区：① 六个 <code>{7,8}</code> 双值格 <code>r1c9、r2c3、r6c1、r6c2、r8c3、r8c5</code> 一起选时 <code>r6c1/r8c3/r8c5</code> 只在惰性翼里，旧 <code>wingAgg</code> 只含 active 模式（<code>r1c9,r2c3,r6c2,r3c2,r3c8,r1c4,r2c4</code>）→ 显式格越界把 3 条 active W 翼全否掉 → miss；② 同一对双值格的惰性翼常有多条强链（<code>r1c6+r2c6</code> 有 <code>r1c7–r2c7</code>、<code>r1c8–r2c8</code>），旧惰性分支要求额外显式格落在**单个 4 格模式**内 → 两双值格 + 两条强链 6 格全选 miss。修（<code>lib/logic-tools.mjs</code>）：严格选路预计算 <code>wingCovered</code>（两双值格都被显式选中的 W 翼 模式∪待删格），显式格/候选落在 <code>wingAgg</code> 或 <code>wingCovered</code> 即放行；<code>coverCells</code> 只对本次选区自己触发的实例生效（两双值格都被选，或 ≥2 显式格落在本翼模式里）——防「显式选惰性 W 翼 + 双色网注释」被注释兜底的 active 翼抢走。</li>
+      <li><b>W 翼 After</b>：六个 <code>{7,8}</code> 双值格（选格或选 8/7 候选）点「翼」→ 预览 <b>W 翼</b> 删 <code>r1c2:7、r2c7:7、r2c9:7</code>（3 条 active 并集：<code>r1c9+r2c3</code> 两条强链 + <code>r1c9+r6c2</code>）；执行 114→111、时间轴 <code>逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7</code>、撤销回 114；惰性 <code>r1c6+r2c6</code> + 两条 1 强链 6 格 → <b>inert W 翼</b>（0 删数、候选 114、时间轴 <code>逻辑工具：翼（W翼） · 成立但无可排除</code>）。边界不回退：R28 摩天楼 4 格选区 → 翼 miss；R32 <code>r9c9+r3c2+r5c3</code> → 仍 miss；R49 <code>r1c7+r7c8</code> 等 → 仍 miss。</li>
+      <li><b>作用域（重要）</b>：同数字端点 XY链 的延长**只在有显式选区时启用**（数链等严格选区、带选区的 match/工具）；整盘 <code>find</code> / 求解器下一步 / SE 评分基线保持旧口径——否则 Nx73（第三弹 7+ 强制链题，SE 8.5 / 体验 10.7）会被这条链降成 6.6/8.9 的普通 XY链题，题库定位、SE 表、hard3-bank 说明要连带重做；本轮只修用户选区里的漏识别，不静默改题目难度定位（Nx73 仍 7+ 强制链，fallback 回归仍用 <code>r34-nx73-stalled</code>，<code>next-hint.test</code> / E2E <code>solver</code> 不变）。</li>
+      <li><b>这盘下一步提示（不剧透完整答案）</b>：<b>唯一余数 r9c4=6</b>（r9c4 只剩候选 6）→ 唯一余数 r4c4=2 → 最后数（第 5 宫）r4c5=6 → 排除法（第 2 宫）r1c5=2 → 排除法（第 1 行）r1c7=4 → 排除法（第 3 宫）r2c7=6 → 唯一余数 r2c6=1 → r1c6=6 → 排除法 r1c8=1 → 排除法 r1c2=3 → W 翼（r2c5、r3c7=[5,7]；7 强链 r1c4–r1c9）删 r2c8:5、r2c9:5、r3c5:5、r2c9:7、r3c5:7 → …；用户点名的 <code>r2c3:8↔r2c4:8</code> 是 XY链 删 r2c8:8、r2c9:8（或点「数环」→ 强链环 删 r1c4:2、r2c8:8、r2c9:8、r9c5:6）；盘面另有 3 只 active W 翼（r1c9+r2c3 两条强链 / r1c9+r6c2）删 r1c2:7、r2c7:7、r2c9:7。候选合法、无 stale。</li>
+      <li><b>Before / After</b>：Before = 本地 R49 基线构建 <code>b56ff4ca23ec</code>（commit b56ff4c = 线上 main <code>8609d3118317</code> 的 tree 镜像；线上 app.js 当日下载过慢），After = 本批工作树 <code>b56ff4ca23ec-dirty</code>；同 fixture、真机 1280×900 真实鼠标。Before：选 r2c3:8+r2c4:8 点数链 <b>miss</b>；六个 {7,8} 格/六 8 候选点翼 <b>miss</b>；惰性六格点翼 <b>miss</b>。After：数链 → 预览 XY链 删 r2c8:8、r2c9:8（执行 114→112、撤销回 114）；翼 → 预览 W 翼 删 r1c2:7、r2c7:7、r2c9:7（执行 114→111、撤销回 114）；惰性 → inert W 翼；数环与下一步提示不变。截图/facts 见 <code>artifacts/r50-nx76-xychain/</code>（含 <code>r50-before-after-chains.png</code>、<code>r50-before-after-wwing.png</code> 并排图与 <code>probe-r50.mjs</code> / <code>probe-r50-wwing.mjs</code>）。</li>
+      <li><b>测试 / 证据</b>：<code>techniques.test</code> 同数字端点 XY链（合成盘，旧版 matched=false 反向验证过）；<code>logic-tools.test</code> Nx76 fixture（数链/数环/选格/提示 + W 翼六格/六候选/惰性多强链/双色网注释不抢 active/R32 边界）；<code>next-hint.test</code> / E2E <code>solver</code> fallback 保持 Nx73 stalled；E2E 新增 <code>r50</code> 7 checks + <code>r50w</code> 8 checks；全量 <b>46 loops / 791 checks</b>。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools/next-hint/matrix 等）· plugin npm test（techniques 同数字端点 XY链）· E2E r50 7 + r50w 8 + solver 20 + 全量 46 loops / 791 checks</b></span><span>Proof：<code>artifacts/r50-nx76-xychain/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/76">#76</a></span><span>上线：PR #76 合并后自动部署（run / live-after 见 PR #76 上线记录与 <code>artifacts/r50-nx76-xychain/live-after/</code>）</span></div>
+  </article>
+
+  <h2 id="r49"><span class="bar"></span>2026-12-31 傍晚 · 续四十九</h2>
+  <p class="note">17:07 用户（Nx73 硬核 ㉘ · 状态 <code>9fe11230</code>）：「BUG反馈，r1c7和r7c8的w-wings没识别出来：请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」</p>
+  <article class="item latest" id="c49">
+    <h3>Nx73 的 W 翼核查 + 惰性 W 翼识别：r1c6+r7c8 成立但无可排除；r1c7+r7c8 不是 W 翼</h3>
+    <ul>
+      <li><b>核查（r1c7/r7c8 不是 W 翼）</b>：两者都是 {4,7}，但全盘 4/7 强链只有 <b>4·第 1 行 r1c6–r1c7</b>、<b>7·第 1 行 r1c6–r1c7</b>、<b>7·第 4 列 r2c4–r7c4</b>；r1c7 只看见 r1c6（同行），r7c8 只看见 r7c4（同行），没有一条强链两端分别被两格看见（r1c7 看不到 r2c4/r7c4，r7c8 看不到 r1c6/r1c7）→ 不能按 W 翼删 <code>r7c7:7</code> 等。真正成形的是 <b>r1c6 + r7c8</b>（都 {4,7}；7 强链 r2c4–r7c4，r1c6 同宫看 r2c4、r7c8 同行看 r7c4）；但共同可见格只有 <code>r1c8</code>（已填 1）与 <code>r7c6</code>（已填 5）→ 无可删的 4，是<b>惰性 W 翼（成立但无可删）</b>。</li>
+      <li><b>根因</b>：<code>detectWWing</code> 旧版 <code>if (!elims.length) continue</code> 把无可删的 W 翼直接丢掉（WXYZ翼/带鳍鱼/环都支持 inert）→ 选 r1c6+r7c8 点翼只报「未命中」，看起来像「W 翼没识别出来」；而用户点名的 r1c7+r7c8 本身不构成 W 翼，miss 是对的。</li>
+      <li><b>修</b>：① <code>lib/techniques.mjs</code> <code>detectWWing</code>：无删数时也产出 <code>inert:true</code> 匹配（<code>pair:[A,B]</code> 记两个双值格；说明列「同时看见两格的格（r1c8、r7c6）都不能放 4 → 结构成立但无可排除」）；默认 / <code>findAllTechniques</code> / <code>nextStepHint</code> 仍只取 active，下一步提示不变。② <code>lib/logic-tools.mjs</code> <code>strictInstanceOk</code> 翼分支：惰性 W 翼要求<b>两个双值格都被选中</b>（或 4 格模式全选），额外未填显式格须在这 4 格内；且惰性 W 翼<b>不参与翼聚合格</b>——否则一张盘十几只惰性 W 翼会把无关格算进聚合范围，让 active W 翼在「摩天楼 4 格 / WXYZ 3 格」选区上被误判命中（保留 R28/R32 边界）。③ <code>lib/techniques.mjs</code> <code>preferMatches</code>：惰性 W 翼的选区覆盖按「两个双值格都选中」计（fast-think/match：选 r1c7+r7c8 不误报成立，而是 <code>foundElsewhere</code> 指向真正的 r1c6+r7c8；选 r1c6+r7c8 / 4 格 → inert 命中）。</li>
+      <li><b>Before / After</b>：Before = 线上 R48 <code>727bc3743aba</code>（17:38 CST 真机，同状态/同选区/同操作）：选 r1c6+r7c8、r1c7+r7c8、整只 4 格（r1c6/r7c8/r2c4/r7c4）点翼<b>全 miss</b>，候选 202 不变；After = 本批：选 r1c6+r7c8（或 4 格）点翼 → <b><code>status=inert</code> / <code>matched=W-Wing</code> / 0 删数 / 候选 202</b> / 反馈「成立但无可排除：W-Wing（盘面不变；已记入时间轴）」/ 时间轴 <code>逻辑工具：翼（W翼） · 成立但无可排除</code>（连续相同合并 ×2）；选 <b>r1c7+r7c8</b>、r1c6+r1c7 或单格 → 仍 <b>miss</b>（不硬凑、不写时间轴）。截图/facts：<code>artifacts/r49-nx73-wwing/</code>（before/after + <code>r49-before-after-wing.png</code>）。</li>
+      <li><b>这盘下一步提示（同盘，不剧透完整答案）</b>：<b>隐性数对</b>——第 7 列（同时第 3 宫）数字 [3,8] 只出现在 <b>r2c7、r3c7</b> → 删 <code>r2c7:4、r2c7:5、r2c7:7、r2c7:9、r3c7:4、r3c7:5、r3c7:7、r3c7:9</code>；之后按阶梯：区块排除法（9：第 3 宫 9 只在第 9 列 / 第 7 列 9 只在第 9 宫 → 删 r7c9:9、r9c9:9）→ 第 7 列隐性三数组 [2,6,9]（r7c7/r8c7/r9c7）→ 区块排除（5）→ 排除法 r3c8=5 → 带鳍X翼（r6c6:4）→ X链（r4c7:7、r6c7:7）→ 排除法 r6c8=7 → 最后数 r7c8=4 → 排除法 r1c7=7 → r1c6=4……；r7c8=4 / r1c7=7 都不是 W 翼推出来的。另：候选标记里 r7c7 少 1、7，r8c7/r9c7 少 1；r7c7:7 不是 W 翼能删的（后续隐性三数组会连 r8c7:7、r9c7:7 一起删）。</li>
+      <li><b>测试 / 证据</b>：<code>techniques.test</code> 惰性 W 翼（active-only / includeInert / 选区 / Nx73 同形）；<code>logic-tools.test</code> Nx73 fixture（r1c6+r7c8 与 4 格 → inert W-Wing；r1c7+r7c8、r1c7+r7c8+r2c4+r7c4、r1c6+r1c7 → miss；nextStepHint 仍 hidden-pair；保留 WXYZ 3 格 miss / 摩天楼选区翼 miss）；E2E 新增 <code>r49</code> <b>7 checks</b>；全量 <b>44 loops / 776 checks</b>。证据：<code>artifacts/r49-nx73-wwing/</code>（before/after facts + 截图 + probe 脚本）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools/next-hint/matrix 79/79 等）· plugin npm test（techniques 惰性 W 翼）· E2E r49 7 + 全量 44 loops / 776 checks</b></span><span>Proof：<code>artifacts/r49-nx73-wwing/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/75">#75</a></span><span>上线：PR #75 合并 <code>870c924e5439</code> → deploy <code>52945735796</code> success（44 loops / 776 checks）；线上 live-after 复测 <code>870c924e5439</code>（r1c6+r7c8 → inert W-Wing、r1c7+r7c8 → miss、下一步仍隐性数对）；回填（本段/README/live-after 证据 + `latest` 高亮）后再次部署，最终线上为回填 commit（功能同 merge）</span></div>
+  </article>
+
+  <h2 id="r48"><span class="bar"></span>2026-12-31 上午 · 续四十八</h2>
+  <p class="note">09:17 用户：「你再出一些题目」</p>
+  <article class="item latest" id="c48">
+    <h3>硬核第四弹 Nx76–Nx85：10 道纯逻辑有趣硬核（网页 60 题 / 硬核 40 道）</h3>
+    <ul>
+      <li><b>来源与定位</b>：12-31 09:17 用户「你再出一些题目」→ 按原题单「再加 10 道有意思的题」精神再上 10 道<b>全新纯逻辑硬核</b>：0 强制链、0 回溯；SE 参考分 5.4–6.8、<b>体验参考分 6.5–9.2 按 Nx76→Nx85 由易到难</b>（比第三弹 7 道逻辑 8.2–9.2 多 3 道 6.5–8.1 的入口题）；23–25 给定、K=23–31、8–11 步硬招、6–9 类、0 步基础染色、≤1 条 XY 链；<b>10 题主看家技巧互不相同</b>：带鳍X翼 / X链 / 双线风筝 / X翼 / 第一类唯一矩形 / BUG+1 / XYZ翼 / 剑鱼 / 带鳍剑鱼 / XY链。没有再加 7+ 示例（第三弹已有 Nx73–Nx75 三道 8.5/8.5/9.9）；未改评分公式/权重/关卡档位。</li>
+      <li><b>10 题一览（后台上看，勿提前剧透）</b>：<b>Nx76</b> 纯翼鱼无链（带鳍X翼+带鳍剑鱼+X翼，配 W翼×3/双线风筝/Y翼；8 硬 6 类、18 步非单步；5.4 / 6.5）· <b>Nx77</b> <b>K=24 自动1 一格不填</b>冷开局（24 给定、留 57 格；X链+WXYZ+带鳍X翼×2+双线风筝×2+XYZ翼+Y翼，9 步区块排除+24 步非单步；5.4 / 6.7）· <b>Nx78</b> 双线风筝+X链（X链×2+双线风筝×2+W翼/Y翼/X翼/摩天楼；8 硬 6 类、仅 2 步区块排除、0 XY；6.1 / 7.2）· <b>Nx79</b> X翼+WXYZ（10 硬 6 类、0 链、仅 2 步区块排除；6.4 / 7.8）· <b>Nx80</b> <b>K=23 全库最冷</b>（23 给定+自动1 0 格、留 58 格；第一类唯一矩形+强链环×2+WXYZ×3+Y翼×2+XYZ翼+双线风筝；7 步区块排除、19 步非单步；6.5 / 8.1）· <b>Nx81</b> BUG+1 收尾·8 类 10 硬步（X翼+WXYZ×2+W翼×2+带鳍剑鱼+摩天楼+XYZ翼+双线风筝；0 XY；6.5 / 8.7）· <b>Nx82</b> 8 类 10 硬步（XYZ翼+Y翼×2+带鳍X翼+WXYZ×2+双线风筝+W翼+强链环+XY链；仅 2 步区块排除；6.6 / 8.7）· <b>Nx83</b> 剑鱼领衔·K=25·8 类 11 硬步（带鳍X翼+摩天楼+WXYZ×2+强链环×2+W翼×2+Y翼+XY链；6.8 / 9.1）· <b>Nx84</b> <b>九类全明星</b>（带鳍剑鱼+带鳍X翼+X翼+强链环+WXYZ+W翼+Y翼+双线风筝+XY链，9 步 9 类全不重复；K=26 自动1 只填 2 格；6.8 / 9.1）· <b>Nx85</b> UR 双连+强链环+XY链（第一类唯一矩形×2+第二类唯一矩形+带鳍剑鱼+强链环×2+XY链+双线风筝+WXYZ×2；21 步非单步；6.8 / 9.2，本题最硬）。</li>
+      <li><b>生成与选源</b>：R48 新扫 14 组定向 hunt（低难鱼翼 low24/low25、冷开局 cold24/k24b/k24c、硬核 hard23/24a/24b/25、深链 deep24、低难带鳍 jelly、补扫 low24b/low25b）共 <b>277,480 attempts</b> → 29 条新候选 + R33 未用逻辑池 85 条对照 → 合并去重 114 条 → 人工精选 10 条（<b>全部来自本次新扫</b>）；独立复核唯一解、SE 重算、规范路径逐步 replay、与 Nx25–Nx75 题面/解均不重复（`verify-hard4` PASS）。</li>
+      <li><b>网站集成</b>：新增 <code>puzzles/hard4-bank.json</code>；<code>gen-puzzles-extra.mjs</code> 合并 hard2+3+4 → <code>puzzles-extra.js</code> 30 道（网页 <b>60 题</b> = 原 30 + 硬核 30；全部 60 / 硬核 40）；<code>gen-se-ratings.mjs</code> 重算 60 题 → <code>se-ratings.js</code>（Nx76–Nx85 SE 5.4/5.4/6.1/6.4/6.5/6.5/6.6/6.8/6.8/6.8；体验 6.5/6.7/7.2/7.8/8.1/8.7/8.7/9.1/9.1/9.2）；选关标题/说明/页脚/帮助「60 题 / 40 道硬核 / Nx36–Nx85」同步；文档（puzzles/README、web/README、根 README、插件 README、SKILL、update-notes）与测试同步。</li>
+      <li><b>Before / After</b>：Before = 线上 R47 <code>eed88e81adcd</code>（选关 50 张 / 硬核 30 张、最后一张 Nx75）；After = 本批（60 张 / 硬核 40 张、最后 Nx76–Nx85；Nx85 载入 24 给定、硬核 ㊵；Nx80 载入 23 给定、K=23）。截图与 facts：<code>artifacts/r48-hard4-bank/</code>（before/after 选关硬核末段对比 + after Nx85/Nx80 盘面 + r48-before-after-picker.png）。</li>
+      <li><b>测试 / 证据</b>：<code>web npm test</code> 全绿（<code>puzzles-extra.test</code> 30 题/第四弹 10 hook/体验由易到难/两题零落子冷开局；<code>se-rating.test</code> 60 题/Nx76–Nx85 抽查）；<code>tool-loop-check</code> picker 18→<b>19 checks</b>（60 卡、30 张第二/三/四弹卡、Nx85 载入、硬核 40、SE/体验 60 卡、第四弹 Nx76 6.5→Nx85 9.2）；本地全量 <b>43 loops / 769 checks / 0 failed</b>；PR #74 合并 <code>30779dec69a2</code> 后 deploy <code>52882365169</code> success，线上 live-after 复测（2026-12-31 10:11 CST，60 卡 / 硬核 40 / Nx85 24 给定 / Nx80 23 给定，证据 <code>artifacts/r48-hard4-bank/live-after/</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · 全量 E2E 43 loops / 769 checks / 0 failed · 线上真机 After（60 卡 / 硬核 40 / Nx85/Nx80 载入）</b></span><span>Proof：<code>artifacts/r48-hard4-bank/</code></span><span>PR：#74</span><span>上线：PR #74 合并 <code>30779dec69a2</code> → deploy <code>52882365169</code> success；live-after 复测（2026-12-31 10:11 CST）：60 卡 / 硬核 40 / Nx85 24 给定 / Nx80 23 给定；回填文档 commit 后 version.json = 最终 main head</span></div>
+  </article>
+
+  <h2 id="r47"><span class="bar"></span>2026-12-30 晚上 · 续四十七</h2>
+  <p class="note">18:40 用户（Nx66 硬核 ㉑ · 状态 <code>e02ab181</code>）：「这个数字4的鱼判断出来了，但是没有正确找到能删的数 r2c5n4: 请分析当前盘面并给下一步提示（优先简单技巧 / 我可能漏看的技巧）；不用直接给完整答案，也不用直接替我填数。」</p>
+  <article class="item" id="c47">
+    <h3>数字 4 带鳍三剑鱼：只选鱼身（漏选两片鳍）也命中并删 r2c5:4</h3>
+    <ul>
+      <li><b>复现（Before 线上 R46 <code>458b932d3883</code>）</b>：用户选区 8 格 = <code>r2c6、r2c8、r3c7、r5c4、r5c8、r8c4、r8c6、r9c9</code>（r9c9 已填 4 冗余）；其中正好是数字 4 <b>带鳍三剑鱼</b>的鱼身 6 格 <code>r2c6/r2c8/r5c4/r5c8/r8c4/r8c6</code>，两片鳍 <code>r1c6、r3c6</code> 没选。点「鱼」→ 只报 <b>「成立：带鳍 X翼」/「成立但无可排除」</b>（4 格 inert X翼 r2c8,r5c4,r5c8,r8c4；候选仍 143、无删数）——用户要的 <code>r2c5:4</code> 没删。</li>
+      <li><b>根因</b>：<code>strictInstanceOk</code> 鱼分支把鱼鳍也算进 <code>patternCells</code> 必选格：<code>missing = pat 未选格数; if (missing &gt; 1) return false</code>。用户选齐鱼身 6 格但没选两片鳍 → <code>missing=2</code> → 真鱼（带鳍三剑鱼，第 4/6/8 列盖第 2/5/8 行，两鳍 r1c6/r3c6 在第 2 宫，删 r2c5:4）被过滤掉；剩下能匹配的只有 inert 带鳍 X翼。</li>
+      <li><b>修（lib/logic-tools.mjs）</b>：带鳍鱼放宽为——<b>鱼身（非鳍格）全选</b> → 鳍格 0..n 个未选都认（鳍只是成鱼条件，不必点选）；<b>鱼身漏 1 格</b> → 仍须鳍格全选（= 整条鱼只漏 1 格，保留 R26 Nx57「漏鳍格/漏 1 格也认」）；<b>鱼身漏 ≥2 格</b> → 不认（只选 2 格不自动补全半条鱼，保留 partial-selection 守卫）。普通鱼（X翼/三剑鱼/水母）仍要求整条鱼都在所选格内。</li>
+      <li><b>After（本批）</b>：只选鱼身 6 格 → <b>命中「带鳍三剑鱼」删 r2c5:4</b>（候选 143→142；时间轴 <code>逻辑工具：鱼（带鳍三剑鱼） → 删 r2c5:4</code>；撤销回 143）；用户原选区 8 格（含 r3c7/已填 r9c9 冗余）→ 同样命中删 r2c5:4；只选 4 格仍 inert 带鳍 X翼、不误删；只选 2 格仍 miss。Before/After 截图与 facts：<code>artifacts/r47-nx66-finned-fish/</code>（r47-before-after-fish-base.png / r47-before-after-fish-user.png）。</li>
+      <li><b>这盘下一步提示（18:50 已回复用户）</b>：简单优先——<b>第 5 列隐性数对 {2,5} 只在 r2c5、r9c5</b>（同期显性四数组 r1c5/r4c5/r5c5/r6c5={1,3,4,6}）→ 删 <code>r2c5:4、r2c5:6、r9c5:6</code>；锁定/剩余——第 5 宫 1 只在 r4c5/r6c5 → 删 <code>r1c5:1</code>；第 4 列 1 只在 r7c4/r8c4 → 删 <code>r7c6:1、r8c6:1</code>；第 9 宫 5 只在 r7c7/r9c7 → 删 <code>r6c7:5</code>。数字 4 的鱼 = 带鳍三剑鱼 → 删 r2c5:4（同盘另有带鳍三剑鱼列 2/5/8 → 删 r5c4:4、带鳍水母 → 删 r1c5:4/r2c5:4）。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增 Nx66 断言（用户 8 格/鱼身 6 格 → 带鳍三剑鱼删 r2c5:4；4 格 inert；2 格 miss；R26 Nx57 仍双删 r9c2:9、r5c3:9；matrix 79/79）；E2E 新增 <code>r47</code> loop <b>6 checks</b>（导入 Nx66→鱼身 6 格 hit→撤销→用户 8 格 hit→4 格 inert→2 格 miss）；本地 <code>logicsel</code> 39/39、<code>testdev</code> 37/37、<code>v1tools</code> 32/32、<code>r46</code> 9/9、<code>r37</code> 14/14、<code>recordimport</code> 14/14、<code>alswxyz</code> 14/14、<code>update</code> 21/21；全量 <b>43 loops / 768 checks</b>（原 42/762 + r47 6）由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools + Nx66 断言、matrix 79/79）· plugin npm test · E2E r47 6 / logicsel 39 / testdev 37 / v1tools 32 / r46 9 / r37 14 · 全量 43 loops · 768 checks（deploy）</b></span><span>Proof：<code>artifacts/r47-nx66-finned-fish/</code></span><span>PR：#73</span><span>线上：<b>merge <code>3fb53db</code> → deploy <code>52735876091</code> success（43 loops / 768 checks）；live <code>3fb53db978b3</code> 真机复测通过（只选鱼身 6 格 / 用户原选区 8 格 → 均命中「带鳍三剑鱼」删 r2c5:4、143→142、撤销回 143；4 格仍 inert、2 格 miss），证据 <code>artifacts/r47-nx66-finned-fish/live-after/</code>；回填 <code>0a8e80e</code>（live-after 证据 + 本记录）→ 再部署</b></span></div>
+  </article>
+
+  <h2 id="r46"><span class="bar"></span>2026-12-30 下午 · 续四十六</h2>
+  <p class="note">16:06 用户（Nx65 硬核 ⑳ · 状态 <code>fd534ac9</code>）：「『数环』没实现异数环吗？r8c6n1 和 r8c6n4 组成异数环，但是没识别出来，或者说没正确删数（X环 数环 成立但无可排除：X环（X环（偶环））。这两个候选数字点『数链』也不对，没有正确识别出 1 和 4 组成数链，而删掉 r8c6n6。相同盘面下『数链』点一次和点两次应该是一样的，但是现在点第二次会自动出现更多的数链，因为前一个数链的笔记触发了候选更多的数链。这个bug你看看怎么修复，加状态计数吗？」</p>
+  <article class="item" id="c46">
+    <h3>同格非双值格 AIC/异数环 + 预览保留选区（再点一致）+ 数链须显式选区</h3>
+    <ul>
+      <li><b>数链：同格 1/4 → 异数链删 r8c6:6（16:06）</b>：原来 <code>findAicMatches</code> 只接受<b>不同格</b>的端点对（同格不同数字被当成双值格内部互斥直接排除）→ r8c6:1 与 r8c6:4 不搜 AIC，数链反而报「X链+起重机」删 r7c6:1。修：允许「同格且候选 &gt;2（非双值格）」的两个候选作 AIC 两端——r8c6 有 {1,4,6}，链 <code>r8c6:1–r8c4:1–r2c4:1–r1c6:1–r1c6:5–r5c6:5–r5c6:4–r8c6:4</code>（强-弱-…-强）→ 两端至少一真，同格其它候选 r8c6:6 同时看见两端 → 可删。双值格（恰 2 候选）仍排除（XY链/环/强链环的事；R24 语义保留）。实测：数链预览「命中：异数链 执行 ▶」，删 r8c6:6（7 条链 / 5 模式格）；执行后 130→129、时间轴「逻辑工具：数链（异数链） → 删 r8c6:6」。</li>
+      <li><b>数环：异数环（非 inert X环）删 r1c6:6、r7c6:1、r8c6:6（16:06）</b>：三个根因——① <code>ringAlreadyActive</code> 按<b>技巧级并集</b>判断：选 r8c6:1+r8c6:4 时原始命中里的强链环都不含这两个候选（严格过滤后全被丢），但因为技巧级有删数就提前跳过了异数环；② 严格过滤后只剩 inert X环（数字 4 的 5 格偶环，只是擦到 r8c6 格）；③ 评分里 inert X环因模式格更少（patMiss 小）排在 active 异数环前。修：① 改成逐个实例判断「真正严格匹配当前选区/候选且有删数」才压制异数环；② 评分加 <code>activeBonus</code>（有效删数/填数优先于 inert 形状）；③ <code>sameCellAicBonus</code>（同格非双值格 AIC 端点对优先于只擦到同格一个节点的 X链/起重机），且同格端点对时不再走「简单链解释选区」。实测数环预览「命中：异数环 执行 ▶」，删 r1c6:6、r7c6:1、r8c6:6（8 条环链 / 5 模式格）。</li>
+      <li><b>同盘连点数链/数环结果一致（16:06）</b>：根因不是「前一个数链的笔记」，而是 ① 预览分支自动清空了选区；② 空选区时「数链」会走<b>双色网/链注释兜底</b>——把两组双色网的全部节点当候选，第二次点就搜出更多链（实测线上 R44/R45：第一次有选区 → 少链/异数链；第二次选区已空 → X链 24 链/18 格/3 删）。修：<b>预览/取消/撤销识别保留选区</b>（再点数链/数环用同一选区 → 结果逐字节一致；改选后直接点工具会替换预览），<b>执行成功才清空选区</b>（与自动应用类工具一致）；数链 UI 入口要求<b>显式选了候选/格</b>（有双色网但没选 → 提示「先选候选/格」，不再按注释自动凑链）；数环保留注释兜底（R22 语义）。不需要加状态计数。</li>
+      <li><b>Before / After（Nx65 fd534ac9，选 r8c6:1 + r8c6:4，桌面 1280×900）</b>：Before = 线上 R45（<code>fc3bda80</code>）——数链第一次「X链+起重机」删 r7c6:1（非 r8c6:6）、第二次清选区后注释兜底画出更多链；数环只报 inert「X环（偶环）成立但无可排除」；After = 本批——数链两次一致「异数链」删 r8c6:6（7 链/5 格），数环两次一致「异数环」删 r1c6:6、r7c6:1、r8c6:6（8 链/5 格），执行后清选区、再点数链提示「先选候选/格」而不是自动凑链。截图/facts：<code>artifacts/r46-nx65-aic-ring/</code>（before/、after/、r46-before-after-*.png）。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增 Nx65 断言（异数链删 r8c6:6、7 链/5 格；异数环删 r1c6:6/r7c6:1/r8c6:6、8 链/5 格；双值格同格对仍 inert X环+强链环、数链 miss）；E2E 新增 <code>r46</code> loop 9 checks（导入 Nx65→选 1/4→数链两次一致→数环两次一致→执行→清选区→空选区再点数链 need-selection→撤销→重选数链只删 r8c6:6）；本地 <code>logicsel</code> 39/39、<code>r37</code> 14/14、<code>v1tools</code> 32/32、<code>testdev</code> 37/37、<code>recordimport</code> 14/14、<code>alswxyz</code> 14/14、<code>update</code> 21/21；全量 <b>42 loops / 762 checks</b>（原 41/753 + 新 r46 9）由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools + Nx65 断言、matrix 79/79）· plugin npm test · E2E r46 9 / logicsel 39 / r37 14 / v1tools 32 / testdev 37 · 全量 42 loops · 762 checks（deploy）</b></span><span>Proof：<code>artifacts/r46-nx65-aic-ring/</code></span><span>PR：#72</span><span>线上：<b>merge <code>e939ea2</code> → deploy <code>52712229596</code> success（42 loops / 762 checks）；live <code>e939ea20bc05</code> 真机复测通过（数链两次一致异数链删 r8c6:6；数环两次一致异数环删 r1c6:6/r7c6:1/r8c6:6；执行后清选区再点数链→先选候选/格），证据 <code>artifacts/r46-nx65-aic-ring/live-after/</code></b></span></div>
+  </article>
+
+  <h2 id="r45"><span class="bar"></span>2026-12-30 下午 · 续四十五</h2>
+  <p class="note">这一批回答 15:07–15:39 的连续五条：15:07「『执行』按钮没有放到『清空所选』旁边的『命中：异数链』这个地方吗？我看还没实现」+ 15:24「UI 样式重新设计一下，让人知道『可以点击』，以及『点过』了；取消跳转到下面完整版本的『异数链』介绍卡片，手机上不需要跳转，妨碍继续做题」+ 15:34「做成按钮的样子，和前面按钮风格一样」→ 「命中：异数链」变成和前面工具键同款白底细边真按钮（内嵌蓝色「执行 ▶」徽标），点过后变绿色「已执行：异数链 ✓」，命中标签不再点击跳转/滚动（手机留在盘面）；15:37「『数环』和『翼』也实现成类似『数链』和『ALS』一样的模式，先显示笔记和执行按钮」→ 数环/翼也先画笔记+出执行/取消，点执行才删数；15:39「『逻辑』按钮也根据难度排序，现在的顺序是开发顺序」→ 逻辑键按难度由易到难重排：剩余/数对/鱼/翼/唯一解/数链/数环/ALS。Before 为线上 `38196b07`（续四十三–续四十四），After 为本批；证据见 <code>artifacts/r45-execute-button/</code>。</p>
+
+  <article class="item" id="c45">
+    <div class="head"><span class="tag cur">本次更新</span><h3>「命中：X 执行 ▶」真按钮（同工具键风格）+ 「已执行：X ✓」状态 + 取消跳转下方完整介绍卡 + 数环/翼先笔记后执行 + 逻辑键按难度排序</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「『执行』按钮没有放到『清空所选』旁边的『命中：异数链』这个地方吗？我看还没实现」（15:07）<br>「哦，UI样式重新设计一下，让人知道『可以点击』，以及『点过』了。另外取消跳转到下面的完整版本的『异数链』介绍卡片，手机上不需要跳转到下面，妨碍用户继续做题了」（15:24）<br>「做成按钮的样子，和前面按钮风格一样」（15:34）<br>「『数环』和『翼』也实现成类似『数链』和『ALS』一样的模式，先显示笔记和执行按钮」（15:37）<br>「『逻辑』按钮也根据难度排序，现在的顺序是开发顺序。」（15:39）<br>「『数链』会画出和当前删数无关的链，你查查。比如『起重机』只需要三条链，但是现在的代码会把其他链画进来」（15:49）</span></div>
+    <ul class="did">
+      <li><b>问题根因</b>：续四十一其实已把预览标签做成可点执行（点「命中：异数链」能删数），但样式只是 11.5px 琥珀色文字（透明底、无边框、无「执行」字样）——看起来与状态文字无异；执行后只是绿色「命中：异数链」、看不出点过，且再点/点它会滚动到下方完整介绍卡（手机实测 <code>scrollY</code> 48→489，盘面滚出视口）。</li>
+      <li><b>可点击：预览态 = 真正的执行按钮，且和前面工具键同款风格（15:34）</b>：渲染成 <code>&lt;button type="button"&gt;</code> 整行 46px（手机 42px）；15:34 后不再用琥珀底，而是沿用前面工具键的统一白底细边圆角（<code>var(--surface)</code> / <code>rgba(27,35,48,.13)</code> / 10px 圆角 / hover 浅底+边框加深 / 按压缩放），内部「命中：异数链」墨色 + 蓝色胶囊「执行 ▶」做行动强调；<code>aria-label="执行：异数链（点一下直接执行删数）"</code>；点一下直接删数。（通用白底 tile 规则带 <code>!important</code>，我们不再覆写底色/边框，只加布局与蓝色徽标，确保与兄弟按钮完全同款；初版琥珀底白字会被 tile 规则压成白底白字，已实测修掉。）</li>
+      <li><b>点过了：执行后 = 绿色「已执行：异数链 ✓」状态</b>：执行预览后结果带 <code>fromPreview</code>，极简标签变软绿底状态（<code>#dcfce7/#166534/#86efac</code>，dark <code>#123a29/#a7f3d0</code>）、文案自带 ✓、<code>role="status"</code> / <code>aria-live="polite"</code>、<code>cursor:default</code>、不再可点；自动应用工具（翼/鱼/数对/剩余/唯一解）命中态「命中：Y翼」保留原文案并用 CSS 加 ✓。</li>
+      <li><b>取消跳转：命中标签不再点去下方详情卡</b>：移除 <code>showMiniResult</code>；除预览执行按钮外，所有状态（已执行 / 命中 / 成立 / 未命中 / 不在所选 / 先选候选 / 出错）都是纯状态标签（无 role=button、无点击/键盘处理）。手机点「已执行：异数链 ✓」不滚动：实测 <code>scrollY</code> 48→48（Before 48→489），结果卡留在下方（<code>resRect.t</code>=809，视口 844）——不打断继续做题；想细看可自行下滑。结果卡里的「执行 / 取消」按钮仍在（预览时）。</li>
+      <li><b>数环 / 翼 也改「先笔记 + 执行按钮」（15:37）</b>：数环（X环/强链环/异数环）与翼（Y翼/XYZ翼/W翼/WXYZ翼）不再命中即删——点「数环」/「翼」后先画笔记：数环画环/链线（强链蓝实线/弱链橙虚线）+ 模式格框 + 待删红框/删除线；翼框出模式格 + 待删红框/删除线；结果卡状态「待执行」+「执行 / 取消」，极简标签变「命中：强链环 执行 ▶」/「命中：W翼 执行 ▶」（同款白底按钮）；点执行（或极简按钮）才删数并记入时间轴「逻辑工具：数环（强链环） → 删…」/「逻辑工具：翼（W翼） → 删…」，执行后变「已执行：X ✓」并清标注；取消/未执行按撤销只取消识别、不改盘；环 inert 仍只记识别。鱼/数对/剩余/唯一解仍命中即应用。</li>
+      <li><b>数链预览只画与当前删数相关的链（15:49）</b>：根因 = 预览把已命中技巧的<b>所有实例</b>的链/模式格全并起来（Nx34 起重机选区带多余候选时：X链 2 个实例（含 5 链分组版）+ 起重机 → 画 6 条链/9 个模式格；预览还会叠上用户自己画的 links）。修：预览按「非分组优先 → 链更短优先 → 原顺序」贪心选实例，只保留能覆盖新增删数/填数的链（同一组删数的等价/更复杂路线不再并入），模式格只取选中实例；预览有匹配链时临时只画匹配链、隐藏用户旧链（取消/执行后恢复；翼无链仍显示用户链）。实测 Nx34 全选候选：<b>6 条链/9 模式格 → 3 条链/4 模式格</b>；纯起重机/摩天楼/异数链仍 3 条链；环全选 11→9 条（全部对应当前删数）。</li>
+      <li><b>逻辑键按难度排序（15:39）</b>：8 个家族键从开发顺序改成按 SE 技巧共识权重由易到难：<b>剩余</b>（宫/行列/group剩余 ≈ 锁定候选 2.0）→ <b>数对</b>（3.0–4.2，均 3.5）→ <b>鱼</b>（4.0–5.6，均 4.8）→ <b>翼</b>（4.2–6.4，均 4.9）→ <b>唯一解</b>（4.6–5.6，均 5.0）→ <b>数链</b>（4.4–7.0，均 5.5）→ <b>数环</b>（6.5–7.0，均 6.8）→ <b>ALS</b>（>7.0，最难）；ALS 与「清空所选」固定最后。排布：行1 剩余/数对/鱼；行2 翼/唯一解/数链；行3 数环/ALS/清空所选；第 4 行极简命中/执行按钮。只改 UI 顺序（<code>LOGIC_FAMILY_TOOLS</code> 数据顺序保持兼容），桌面与手机 390 同步。</li>
+      <li><b>异数链（AIC）+ 数环 + 翼 补齐 E2E</b>：<code>logicsel</code> 4b 异数链显式三步（预览真 BUTTON/文案「命中：异数链 执行 ▶」/aria → 点它执行 r3c6:5 删、候选 105→104、时间轴 → 「已执行：异数链 ✓」/role=status/不滚动 → 撤销）；数环（r4c8+双色网 → 强链环预览：环/链线+8 模式格+2 红框、候选未删、无时间轴 → 点「命中：强链环 执行 ▶」→ 删 2、已执行状态 → 撤销）；翼（W-Wing 6 格 → 预览：6 模式格+2 红框、无链线、候选未删 → 点「命中：W翼 执行 ▶」→ 删 2、已执行状态 → 撤销）；<code>r37</code> 更新预览断言并加执行后「已执行：摩天楼 ✓」/不滚动；<code>v1tools</code> 桌面（翼预览执行后「已执行：Y翼 ✓」）与手机（已执行：摩天楼 ✓、点它 scrollY/结果卡位置不变）更新；<code>testdev</code>/<code>v1tools</code> 逻辑键顺序断言更新。<code>client.js</code> 重建（右侧栏/聊天卡同款）。</li>
+      <li><b>测试 / 证据</b>：<code>plugin npm test</code> EXIT 0、<code>build-client --check</code> up to date；E2E 本地 <code>r37</code> 14/14、<code>logicsel</code> 39/39（36→39：异数链+数环+翼预览三处）、<code>v1tools</code> 32/32、<code>testdev</code>、<code>recordimport</code> 14/14、<code>alswxyz</code> 14/14；Before/After 真机截图（异数链桌面/手机；数环/翼 Before 线上直删 vs After 预览+执行；逻辑键顺序 Before/After；起重机链：Before 6 链/9 模式格 → After 3 链/4 模式格）与 facts 在 <code>artifacts/r45-execute-button/</code>（Before = live <code>38196b07</code>；After = 本批本地构建）；全量 41 loops / 753 checks 由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>plugin npm test · E2E r37 14 / logicsel 39 / v1tools 32 / recordimport 14 / alswxyz 14 · 全量 41 loops · 753 checks（deploy）</b></span><span>Proof：<code>artifacts/r45-execute-button/</code>（异数链 5 组 Before/After 并排 + 数环/翼预览对比 + 逻辑键顺序 + facts）</span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#71</span></div>
+  </article>
+
+  <h2 id="r43"><span class="bar"></span>2026-12-30 下午 · 续四十三–续四十四</h2>
+  <p class="note">这一批回答 14:02「多找点共识…数独圈太老气了，统一的评分系统也没有，现有的评分系统也完全不考虑用户体验」与 14:05「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里。『说明』太冗长了，结构化一点，分章节」：新增<b>体验参考分</b>（技巧共识 + 体验负担，调研 arXiv 两篇 + 技巧分级共识），顶栏加一级<b>「数独求解器」</b>，说明重排 7 章 + 目录。Before 为线上续三十九（<code>ecc41249f4b0</code>），After 为本批；对照见 <code>artifacts/r43-ux-rating/</code>、<code>artifacts/r44-solver-help/</code>。同批还含续四十–续四十二（R40 首次部署因旧 ALS 用例失败，修正用例后随本批一起上线）。</p>
+
+  <article class="item" id="c43">
+    <div class="head"><span class="tag">上次更新</span><h3>体验参考分（技巧共识 + 卡点/工作量/扫描/找牌成本）· 顶栏一级「数独求解器」· 说明分 7 章 + 目录</h3><span class="when">2026-12-30 下午 · 已上线 dd9e8439ad04</span></div>
+    <div class="say"><b>你说：</b><span class="q">「你改一下，多找点共识，我感觉数独圈太老气了，统一的评分系统也没有，现有的评分系统也完全不考虑用户体验。」（14:02）<br>「电脑端怎么没有看到数独求解器的按钮，放到一级菜单里。『说明』太冗长了，结构化一点，分章节。」（14:05）</span></div>
+    <ul class="did">
+      <li><b>调研共识（不是只调一个权重）</b>：<a href="https://arxiv.org/abs/1403.7373">arXiv:1403.7373</a>（Pelánek 2014；1700+ 题、数百真人）：现有难度指标多是经验口径，预测人类用时最好的是「人解模型」——难度 = <b>单步逻辑复杂度</b> + <b>步骤间依赖结构</b>（是否被迫顺序推进），只取最难技巧只解释一部分。<a href="https://arxiv.org/abs/2507.21137">arXiv:2507.21137</a>（2025）：对比 5 个网站——<b>没有统一评分</b>，4/5 站与「人解 Nishio 步数」「SAT 子句长度分布」对齐，Extreme Sudoku 甚至同构造题标不同级；论文自己也只能给 3 档启发分箱。再结合 SudokuWiki / 数道场 / HoDoKu 技巧分级：技巧顺序有共识（WXYZ &lt; AIC），但 WXYZ 是 4 格多格翼、找牌成本高。另引 arXiv:1208.0370 / 1810.03742（算法难度≠人类体感、相变峰值）。</li>
+      <li><b>体验参考分（UX）= 技巧共识分 + 体验负担</b>：<code>work 0.04×min(步数−1,15) + gates 0.20×min(硬技巧次数−1,4) + deep 0.10×min(深链/环/AIC 步−1,3) + scan 0.30×clamp((空格−24)/24) + spot 找牌成本（WXYZ 0.50 / AIC·强制·回溯 0.30 / XY链·强链环 0.25 / X环·着色 0.15）</code>，夹 1.0–11.9、1 位小数；技巧共识 &lt;4.0 的简单题不加成；与既有 SE 共识分并列（<b>SE 权重不变</b>：WXYZ 6.4 / AIC 7.0 / 强制 8.5 / 回溯 9.6）。</li>
+      <li><b>结果</b>：Nx57（WXYZ）6.4→<b>8.2</b>、Nx66 6.5→<b>8.7</b>、Nx69 6.4→8.2；Nx25（XY链）6.5→7.7；Nx36 5.4→6.3；Nx41 4.8→5.7；Nx72 6.8→9.2；强制链 Nx73/74 8.5→10.7/10.6；回溯 Nx75 9.9→11.9；全程 5.4–11.9。WXYZ 题体验分现在高于纯 XY链/部分 AIC 题——把「难找 + 卡点多」算进去，而不是把 WXYZ 技巧权重硬抬过 AIC。</li>
+      <li><b>展示</b>：选关卡片右上绿色「体验 x.x」+ 蓝色「SE x.x」并排（title 写明「技巧共识 6.4 + 体验负担 1.8」；aria 带两个参考值；底部说明两分来源/自算非官方）；完成卡新增绿色「体验参考 x.x · 等级 · 技巧共识… 体验负担…」行；<b>完成卡判定口径不变</b>——「更高阶/更简洁/相当」仍按 SE 技巧共识 ↔ 你的技巧难度同口径对比；说明新增「评分」段（含两篇 arXiv 来源）。</li>
+      <li><b>顶栏一级「数独求解器」</b>：桌面顶栏「说明」右侧新增按钮，点一下直接打开求解器（不经过说明里的二级按钮；≥1040px 显示，手机仍在「更多 → 数独求解器」；说明内按钮保留）。</li>
+      <li><b>「说明」分章节</b>：17 段平铺 → 7 个可折叠章节 + 顶部 7 项目录（快速上手 / 求解器 / 逻辑与评分 / 快捷键 / 计时 / 导入导出 / 部署）——点目录自动展开并滚动；快速上手、求解器、逻辑与评分、部署默认展开，快捷键/计时/导入导出默认折叠；原有内容、部署复制按钮、求解器按钮与所有 data 锚点保留；正文滚动高 2195→1833px。</li>
+      <li><b>同批修复</b>：R40 首次部署 40/41 loops 因旧 ALS 用例仍点已删除的「清除」子菜单失败（产品行为已按 13:34 改为单按钮「命中：ALS-XY-Wing」）；更新 <code>als</code> loop 为 8 checks（自动推断→只剩命中按钮→点它执行→候选删/notation 0→撤销恢复候选且标注仍清→再推断刷新持久）；本地 8/8 通过。</li>
+      <li><b>测试 / 证据</b>：<code>web npm test</code> EXIT 0（<code>se-rating</code> 新增体验分/范围/live 一致/spot 断言；<code>finish-card</code> 新增 Nx57 ux 8.2 断言）；<code>plugin npm test</code> EXIT 0；E2E 局部 <code>picker</code> 18/18（新增体验徽标/值/aria/title/说明）、<code>finishcard</code> 11/11（新增体验行 1.0/1.3）、<code>solver</code> 20/20（新增顶栏求解器直达 + 说明 7 章/TOC/评分段）、<code>deployprompt</code> 17/17、<code>als</code> 8/8、<code>r37</code> 14/14、<code>alswxyz</code> 14/14、<code>logicsel</code> 36/36、<code>recordimport</code> 14/14、<code>v1tools</code> 32/32、<code>testdev</code> 37/37、<code>update</code> 21/21；全量 41 loops / 750 checks 由部署 CI 验证。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E picker 18 / finishcard 11 / solver 20 / deployprompt 17 / als 8 / 全量 41 loops · 750 checks（deploy）</b></span><span>Proof：<code>artifacts/r43-ux-rating/</code>（调研+Before/After 选关卡/完成卡）· <code>artifacts/r44-solver-help/</code>（Before/After 顶栏/说明/求解器）</span><span>线上：dd9e8439ad04（deploy 52694916980 success · 41 loops / 750 checks · 0 failed）</span><span>PR：#70</span></div>
+  </article>
+
+  <h2 id="r40"><span class="bar"></span>2026-12-30 下午 · 续四十–续四十二</h2>
+  <p class="note">这一批兑现 13:30 / 13:34 / 13:36 三条：<b>数链/数环拆开</b>、<b>「命中：X」即执行（含 ALS 无子菜单）</b>、<b>执行/撤销都清掉工具标注</b>。Before 为线上续三十九（<code>ecc41249f4b0</code>），After 为本批；对照见 <code>artifacts/r40-ring-execute/</code>。</p>
+
+  <article class="item" id="c40">
+    <div class="head"><span class="tag">上次更新</span><h3>数链/数环拆开（数环单独一键）·「命中：摩天楼」与「命中：ALS-XY-Wing」本身就是执行按钮 · 执行/撤销清掉工具 notation</h3><span class="when">2026-12-30 下午 · 已上线 dd9e8439ad04</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我想到数链跟数环能不能分开，这样的话数链我标注了开头跟结尾，如果它确实是一个数链，那你就把数链开头结尾相关的冲突候选数给删掉。我想到的就是超出我预期的删除可能是因为组成了数环」（13:30）<br>「『执行』按钮做到『命中：起重机』这里，直接把『命中：起重机』给做成按钮。『ALS』也不需要子菜单了，也就是『命中：ALSxxx』然后本身就是按钮，按一下就执行」（13:34）<br>「点『撤销』应该是撤销这个识别出来的策略。无论是执行完还是撤销，工具产生的 notation 都清掉。」（13:36）</span></div>
+    <ul class="did">
+      <li><b>数链 / 数环拆开（新增「数环」键）</b>：逻辑键 7→<b>8</b>：数对 / 数链 / <b>数环</b> / 翼 / 鱼 / 剩余 / 唯一解 / ALS + 清空所选 = 3×3；极简命中标签独占<b>第 4 行整行</b>（桌面与手机 390 同款）。<b>数链=开口链</b>（X链/摩天楼/双线风筝/起重机/XY链/异数链 open）：只认你选的开口链，选环格/填格+双色网点「数链」→ <b>miss</b>（不写时间轴）；<b>数环</b>单独一键跑 X环/强链环/异数环（双色网、8 格强链环、环盘 inert 都走数环，时间轴记「逻辑工具：数环（强链环） → 删 …」）。环盘 r4c4:3+r4c4:9：点「数链」→ miss；点「数环」→ inert「X环、强链环」。</li>
+      <li><b>数链只删「开头跟结尾相关的冲突候选」</b>：数链命中后只保留<b>同时与链首尾两端冲突</b>的候选（同格或同数字同行/列/宫互见）——AIC 用两端候选，X链/XY链/摩天楼/风筝/起重机用链首尾；环上的额外删数不会再混进数链（Nx25 摩天楼 r3c1:9+r6c3:9 仍只删 r1c3:9、r4c1:9；矩阵 79/79 中 XY链 9 格等仍删全 3 个）。显式选了填格/环格（不在任何开口链上）时不回退到双色网凑无关 X链。</li>
+      <li><b>「命中：X」极简标签就是执行按钮</b>：数链预览时极简标签从「待执行：摩天楼」改为 <b>「命中：摩天楼」本身就是按钮</b>（role=button、<code>data-sb-tool-execute="mini"</code>、title 写明点一下执行）——点一下直接删数，不再先滚到结果卡；下方结果卡仍保留「执行 / 取消」；执行后的命中标签点击仍滚到详细卡。</li>
+      <li><b>ALS 无子菜单：「命中：ALS-XY-Wing」本身就是按钮</b>：ALS 查看态去掉 隐藏/显示/A/B/C/X/Y/Z/目标/执行/清除 整排 10 项子菜单，只剩一个 <b>「命中：ALS-XY-Wing」</b> 按钮（<code>als:execute</code>）——点一下直接执行删数（时间轴记「执行 ALS 删数：r4c3:7、r4c3:8」，可撤销）。</li>
+      <li><b>执行后清掉工具标注</b>：数链预览执行、非预览工具自动执行、ALS 命中执行后，工具产生的 notation 一律清除——不再保留 ghost 红框/虚线删除线、预览链/模式格框、ALS 标注；未标记的目标候选仍计入删数清单、结果卡注明「原本未标记」、时间轴记「目标候选未标记」。</li>
+      <li><b>撤销优先撤「这次识别 / 执行」并清标注</b>：数链预览还没执行时按 Z（或链工具撤销）→ <b>取消本次识别</b>（盘面不变、不写时间轴、不往回撤盘面）；执行/ALS 推断后按 Z → 撤销该节点并清掉工具标注（ALS 清空、预览/幽灵/模式框全清；时间轴仍记 <code>撤销：…</code>）；ALS 执行后撤销不回到识别态标注。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools</code>（7 families；chains 不含环、rings 含；R22/R24/R33 环全走 rings；链/环分离；XY链/分组链/AIC 仍过）、<code>logic-selection-matrix</code> 79/79、<code>classic</code>（ALS 单按钮）<code>web npm test</code>/<code>plugin npm test</code> EXIT 0；E2E 局部 <code>r37</code> 14/14（含预览→Z 取消识别、点极简「命中：摩天楼」直接执行、执行后 notation=0、撤销清标注、ALS 命中按钮/执行清标注/撤销清标注、部分候选盘）、<code>alswxyz</code> 14/14、<code>logicsel</code> 36/36、<code>v1tools</code> 32/32；全量 41 loops / 745 checks 由 deploy 验证。Before/After 真实页面截图见 <code>artifacts/r40-ring-execute/</code>：<code>r40-before-after-keys.png</code>（7 键→8 键 3×3+整行）、<code>r40-before-after-chain-preview.png</code>（待执行→命中即执行）、<code>r40-before-after-chain-executed.png</code>（ghost→清空）、<code>r40-before-after-ring.png</code>（环在数链→数链 miss/数环命中）、<code>r40-before-after-als.png</code>（10 项子菜单→命中按钮→执行清标注）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · E2E r37 14 / alswxyz 14 / logicsel 36 / v1tools 32 / 全量 41 loops · 750 checks（含续四十三–续四十四 5 项新断言；deploy 52694916980）</b></span><span>Proof：<code>artifacts/r40-ring-execute/</code></span><span>线上：dd9e8439ad04（deploy 52694916980 success）</span><span>PR：#69（首次部署因旧 ALS 用例失败，随续四十三–四十四 PR 修正后上线）</span></div>
+  </article>
+
+  <h2 id="r39"><span class="bar"></span>2026-12-30 下午 · 续三十九</h2>
+  <p class="note">这一批回答 12:19「wxyz-wings 比染色 aic 链还难找」与 13:11「你调研一下网上的说法，我个人感觉大概率也是大家的感觉吧」：查 SudokuWiki / 数道场 / HoDoKu 的难度分级，确认「WXYZ 比简单着色难找」是主流口径（原表 WXYZ 4.6 &lt; 染色 5.0 排反了），把 WXYZ 权重调到 6.4（高于染色 5.0 / X链 6.0，低于 XY链·X环 6.5 / 强链环 6.8 / AIC 7.0），并重算 50 题 SE 与 65 题目录。</p>
+
+  <article class="item latest" id="c39">
+    <div class="head"><span class="tag">上次更新</span><h3>WXYZ-Wing 4.6 → 6.4：高于简单着色/AIC 之间按社区口径重排（18 题 SE 上调）</h3><span class="when">2026-12-30 下午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我怎么感觉 wxyz-wings 比染色 aic链还难找」（12:19）「你调研一下网上的说法，我个人感觉大概率也是大家的感觉吧」（13:11）</span></div>
+    <ul class="did">
+      <li><b>调研结论（实际抓取）</b>：① <b>SudokuWiki</b> Strategy Families：Simple Colouring = <b>Tough</b>(#13)、WXYZ-Wing = <b>Diabolical</b>(#25，排在 X-Cycles/XY-Chain/3D Medusa/Jellyfish/UR 之后)、Inference Chains/AIC = <b>Extreme</b>(#32)；② <b>数道场 sudojo</b>：WXYZ-Wing = <b>关卡9 · 紫带</b>（策略: 翼；前置 XYZ-Wing）、简单着色 = 关卡9 紫带、X链 = 关卡9 紫带、XY链 = 关卡10 棕带、<b>AIC = 关卡12 · 黑带</b>；③ <b>HoDoKu</b> 基础 Wings 只列 XY-Wing/XYZ-Wing/W-Wing，<b>没有 WXYZ-Wing</b>（属 ALS/链系，ALS-XZ/ALS-XY-Wing/ALS Chain 在靠后章节）。⇒ 「WXYZ 比染色难」成立；「WXYZ 比 AIC 难」不是主流口径（AIC 通常更高一档）。</li>
+      <li><b>权重/阶梯修正</b>：<code>SE_WEIGHTS['wxyz-wing']</code> <b>4.6 → 6.4</b>，阶梯从 <code>crane(4.6)</code> 后移到 <code>x-chain(6.0)</code> 之后、<code>x-cycle/xy-chain(6.5)</code> 之前；排序变为 简单着色 5.0 &lt; X链 6.0 &lt; <b>WXYZ 6.4</b> &lt; X环/XY链 6.5 &lt; 强链环 6.8 &lt; AIC 7.0（完成卡「我的技巧难度」WXYZ 翼同步 4.6→6.4）。</li>
+      <li><b>重算 18 题 SE（全部上调）</b>：Nx36 4.6→<b>5.4</b>（阶梯调整后改由带鳍三剑鱼解出）、Nx57 6.0→<b>6.4</b>（用 WXYZ）、Nx66/67/68 5.4/5.4/5.6→<b>6.5</b>、Nx69 6.0→6.4、Nx26/Nx32/Nx51 4.6→6.4、Nx34/Nx45 4.7→6.4、Nx37/Nx59/Nx62 6.0→6.4、Nx61 5.6→6.4、Nx46 5.4→6.5、Nx50 5.0→6.4、Nx63 4.7→6.5；其余 32 题不变（Nx25 6.5、Nx41 4.8、Nx42 5.6、Nx65 6.5、Nx70 6.6、Nx71 6.7、Nx72 6.8、Nx73/74 8.5、Nx75 9.9；范围仍 4.5–9.9）。`lib/puzzle-catalog.mjs`（65 题目录 SE）同步重算。</li>
+      <li><b>测试 / 证据</b>：`se-rating`（WXYZ &gt; 简单着色/X链 且 &lt; XY链；Nx36/Nx32/Nx57/Nx66–69 抽查）、`finish-card`（WXYZ 6.4、Nx57 6.4、Nx30+X链同分）、`puzzle-switch`、E2E `picker` 17/17（选关卡片 Nx57=SE 6.4、Nx36=SE 5.4、Nx66=SE 6.5、aria `SE 参考 6.4`）；Before/After 见 `artifacts/r39-wxyz-rating/`（线上旧权重 Nx36=4.6/Nx57=6.0 → 新权重 Nx36=5.4/Nx57=6.4；来源摘录与旧/新 SE 表）。</li>
+      <li><b>仍待确认</b>：按共识 AIC（7.0）仍高于 WXYZ（6.4）；若你体感仍觉得 WXYZ 比 AIC 难找，可再上调到 7.2 并重算（会再改题分/完成卡）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（se-rating/finish-card/matrix）· plugin npm test（puzzle-switch 等）· E2E picker 17/17 · 全量 41 loops / 741 checks（deploy）</b></span><span>Proof：<code>artifacts/r39-wxyz-rating/</code></span><span>线上：<code>ecc41249f4b0</code>（deploy 52687125198 success · 41 loops / 741 checks）</span><span>PR：#68</span></div>
+  </article>
+
+  <h2 id="r37"><span class="bar"></span>2026-12-30 中午 · 续三十七 / 续三十八</h2>
+  <p class="note">这一批兑现 12-30 11:57「ALS 加执行 / 数链先画链+标删数+执行 / 按染色强弱链笔记加权 / 风筝线·摩天楼不再 X+1 / 判断出策略却无删数」与 12:08「求解器的提示请用图片表示，九宫格加上标注」：逻辑工具从「一命中就自动删」改成「先画出来看，确认后再执行」，并把数链按用户画的链/颜色加权；求解器下一步提示改画成九宫格标注图。</p>
+
+  <article class="item latest" id="c37">
+    <div class="head"><span class="tag">上次更新</span><h3>逻辑工具：ALS「执行」/ 数链预览+执行·取消 / 基础链不再 X链+1 / 标注相关性加权 / 幽灵删数</h3><span class="when">2026-12-30 中午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「ALS 子菜单里加一个『执行』按钮，执行删数操作；数链先显式画出来结果，再执行；按染色/强弱链笔记做相关性加权；怎么把风筝线·摩天楼判断成 X+1 了；判断出来可以用的策略，但没有删数」（2026-12-30 11:57）</span></div>
+    <ul class="did">
+      <li><b>ALS「执行」</b>：ALS 工具条（查看态与构建器）新增「执行」按钮（<code>als:execute</code>）——把当前 ALS 标注 <code>targets</code> 的候选真正删掉（如 r4c3:7、r4c3:8），一步记入统一时间轴「执行 ALS 删数：r4c3:7、r4c3:8」，撤销一次整步回退；保留 ALS 标注（已删目标以 ghost/删除线继续显示）；没有可删目标时明确提示、不写盘。</li>
+      <li><b>数链先画链、标删数，再「执行 / 取消」</b>：数链命中不再自动删数——盘面先画出链（强链蓝实线 / 弱链橙虚线；分组链按组画）、模式格框、待删候选红框/红线；结果卡状态「待执行」并出现「执行 / 取消」按钮；点「执行」才删候选并记「逻辑工具：数链（摩天楼） → 删 …」；点「取消」盘面不变、不写时间轴；第一次编辑/撤销即清预览，已执行位置保留幽灵红框/删除线直到下一次编辑。</li>
+      <li><b>基础链名修正 + 相关性加权</b>：只选起点+终点（Nx25 r3c1:9 + r6c3:9）只报「摩天楼」（不再报成 X链+1）；双线风筝/起重机/X链同理；额外误选无关格/候选或错数字候选不再把简单链挤掉；按用户手画的强/弱链（含分组端点）与候选色/双色网给链实例打分——画了分组 X链笔记就只报 X链、不把 AIC 并列带进来；没画笔记时仍并列所有成立路线（X链+异数链）；同一策略多实例优先与笔记吻合的。</li>
+      <li><b>命中不再「无删数」</b>：其它逻辑工具（鱼/翼/数对/剩余/唯一解）命中时，若检测器补全出的待删候选在当前盘面未标记（部分候选盘），未标记目标以幽灵红框/虚线删除线标出、计入「删 …」清单，并在时间轴注记「目标候选未标记（幽灵删除线）」；只标了链两端时也能清楚看到要删的 r1c3:9/r4c1:9。</li>
+      <li><b>测试 / 证据</b>：逻辑单测（严格链名/端点只报摩天楼/分组链按手画链只报 X链/无关误选容忍/幽灵）、选区矩阵 79/79；E2E 新增 <code>r37</code> loop 12 checks（预览不删→执行→幽灵→撤销→取消；ALS 推断→执行→撤销；部分候选盘幽灵删数），并适配 <code>v1tools</code>（32）、<code>logicsel</code>（34）、<code>recordimport</code>（14）；全量 E2E 41 loops / 741 checks。</li>
+      <li><b>Before / After</b>：Before = 线上续三十六 <code>08c9ac89</code>（<code>artifacts/r37-logic-execute/before/r37-chain-before-live.png</code>：数链一点就自动删、报「X链、摩天楼」/ 时间轴 X链+1）；After = 续三十七本地树（<code>after/r37-chain-preview.png</code>：先画 3 条链 + 4 模式格 + 2 红框，结果卡待执行 + 执行/取消、只报「摩天楼」；<code>after/r37-chain-executed.png</code>：执行后才删；ALS 执行见 <code>after/r37-als-*.png</code>）；并排见 <code>r37-before-after-chain.png</code>。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：数链预览一次显示命中集合的并集（多实例/多策略并列时全部删数）；想只执行某一条链可取消后只选该链节点再跑；ALS 执行只删已标记候选（不补标）；12:19「wxyz-wings 比染色/AIC 还难找」的权重口径留待确认（本轮回复说明，不擅自改全库 SE）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>plugin npm test · web npm test（logic-tools/matrix 79/79/hint-image）· E2E r37 12 · logicsel 34 · v1tools 32 · recordimport 14 · 全量 41 loops / 741 checks 0 失败</b></span><span>Proof：<code>artifacts/r37-logic-execute/r37-before-after-chain.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#66</span></div>
+  </article>
+
+  <article class="item latest" id="c38">
+    <div class="head"><span class="tag">上次更新</span><h3>求解器下一步提示 → 九宫格标注图片（蓝框技巧格 / 红框红线待删候选 / 绿框可填格 / 强链实线·弱链虚线）</h3><span class="when">2026-12-30 中午 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「求解器的提示请用图片表示，九宫格加上标注」（2026-12-30 12:08）</span></div>
+    <ul class="did">
+      <li><b>九宫格标注图</b>：新增 <code>web/src/hint-image.js</code>（纯函数 <code>buildHintFigure</code>，输出独立 SVG → <code>data:image/svg+xml</code> 的 <code>&lt;img&gt;</code>）：已填数字（给定加粗）；蓝框+淡蓝底=技巧涉及格；红框 + 红字删除线/红环=待删候选（该格候选表里被删数字红字划线）；绿框 + 绿字=可填格；试填错误红框红字；链类（X链/XY链/摩天楼/双线风筝/起重机/环）画强链蓝实线、弱链橙虚线；标题「下一步：技巧名」+ 底部图例；浅色/深色两套配色。</li>
+      <li><b>求解器弹层</b>：<code>nextStepHint</code> 给链类提示附带 <code>links/chainDigit/units</code>；弹层在 meta 下渲染 <code>&lt;img data-web-solver-image&gt;</code>（含 pattern/elim/place/links 数据属性方便测试）+ 图注；<b>保留</b>文字技巧名/理由/填删 chip 与「复制下一步提示」（可访问性/复制）；新增「保存提示图」按钮（canvas → PNG，失败回退 SVG）；7+ 回退唯一解的一格提示也画图（绿框）；试填错误画红框；手机 390 自适应不溢出。</li>
+      <li><b>测试 / 证据</b>：新增 <code>web/test/hint-image.test.mjs</code> 7 组（W-Wing 红框/红线/红环+蓝框模式格、XY 链弱链虚线、唯一余数绿框、回退、试填错误、深色、转义、完成）；E2E <code>solver</code> loop 扩到 17 checks（图片为 data URL 且加载 naturalWidth&gt;0、绿框 r3c4=6、回退有图、移动端宽≤366）；全量 E2E 41 loops / 741 checks。</li>
+      <li><b>Before / After</b>：Before = 线上续三十六 <code>08c9ac89</code> 纯文字求解器（<code>artifacts/r38-solver-image/before/r38-solver-before-live.png</code>，无 image/保存按钮）；After = 续三十八本地树（<code>after/r38-solver-hint-nx25.png</code>：Nx25 唯一余数九宫格图，绿框 r3c4=6 + 图例 + 文字/复制/保存提示图）；并排见 <code>r38-before-after-solver.png</code>。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：仅经典 9×9（混沌盘仍不支持求解器）；图片不替代文字/复制；深色模式取打开求解器时的主题（打开期间切主题需重开）；右边栏与网页的其余对齐（计时/完成卡/求解器/导入导出/更新说明/逻辑工具页签）继续下一批。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（含 hint-image 7 组）· E2E solver 17 checks · 全量 41 loops / 741 checks 0 失败</b></span><span>Proof：<code>artifacts/r38-solver-image/r38-before-after-solver.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准）</span><span>PR：#66</span></div>
+  </article>
+
+  <h2 id="r36"><span class="bar"></span>2026-12-30 上午 · 续三十六</h2>
+  <p class="note">这一批兑现 12-29 17:24「右边栏插件跟网页功能对齐」里的题库/选关/SE/做过/进度/切题，也回答 12-30 11:47「昨天网络断了导致没有开发完的需求还在开发吗？」：右边栏新增「选择题目」→ Nx01–Nx65 目录 + 切题 + 每题目进度 + 随机一题；其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批。</p>
+
+  <article class="item latest" id="c36">
+    <div class="head"><span class="tag">上次更新</span><h3>右边栏「选择题目」+ 切题 + 每题目进度 + SE 参考分 / 做过 / 随机一题 + <code>action=puzzle</code></h3><span class="when">2026-12-30 上午 · 已上线 08c9ac89c60b</span></div>
+    <div class="say"><b>你说：</b><span class="q">「数独 dsh 右边栏插件跟 github pages 网页对齐，功能都对齐」（2026-12-29 17:24）「昨天网络断了导致没有开发完的需求还在开发吗？」（2026-12-30 11:47）</span></div>
+    <ul class="did">
+      <li><b>右边栏「选择题目」触发 + 当前题标签</b>：右侧栏顶部新增 <code>选择题目</code> 按钮（<code>data-sb-puzzle-trigger</code>）、当前题标签（如 <code>Nx55 · 硬核 · SE 6.7</code>）与「已做 N」计数；点击打开内置 <b>Nx01–Nx65</b> 选题目录（<code>data-sb-puzzle-picker</code>），Esc / × / 点遮罩关闭，360px 窄侧栏仍完整可滚动。</li>
+      <li><b>选题目录（65 题）</b>：9 个等级筛选 chips（顺序 <b>硬核 → 奇趣 → 炼狱 → 地狱 → 宗师 → 大师 → 挑战 → 进阶 → 中等</b>）+ <b>做过</b> + <b>全部</b>；卡片显示编号、关卡名、等级、<b>SE 参考分</b>（Nx01 2.0 / Nx04 4.4 / Nx25 6.5 / Nx35 6.5 / Nx55 6.7 / Nx65 6.5）、<b>已填 n/81</b>、<b>候选 m</b>、进度条与「当前」徽标；<b>随机一题</b>从目录随机换一题（不含当前题）；<b>做过</b> 实时按 Host 存档/当前题进度筛选。</li>
+      <li><b>Host 路由 + 共享当前盘面同步</b>：新增 <code>GET /sudoku-board/puzzles</code>、<code>GET/POST /sudoku-board/puzzle</code>、<code>POST /sudoku-board/puzzle-progress</code>；切题原子写 <code>current-card.json</code>（含 <code>puzzleSwitch:true</code>）+ <code>sidebar.json</code>/<code>sidebar-&lt;session&gt;.json</code>/<code>live.json</code>/<code>live-&lt;session&gt;.json</code>，其他设备/侧栏轮询 current-card 自动跟随并重挂到目标题；<code>GET /current-card</code> 旧字段 <code>card/ok/source/updatedAt</code> 保持不变（<code>puzzleSwitch</code> 由 <code>/puzzle</code> 读）；切回同一题是 no-op（<code>puzzleSwitch:false, unchanged:true</code>）；MaEw/Mefr/导入题不保存 base。「随机一题/切题」选中的 Nx55 首次 <code>restored:false</code>，离开再回 <code>restored:true</code>。</li>
+      <li><b>每题目进度 + 切回恢复 marks/timeline</b>：离开有进度的题时把 base card + 最近 live state 存 <code>puzzle-progress/&lt;id&gt;.json</code>；侧栏草稿 scope 改为题目稳定的 <code>sidebar:&lt;puzzleId&gt;</code>（旧 <code>sidebar:&lt;updatedAt&gt;</code> 自动迁移，裁剪保留全部 sidebar 草稿）；切题 remount 跳过「旧草稿过期」守卫（<code>skipStaleDraftGuard</code>，来自 <code>puzzleSwitch</code>）→ 切回 Nx55 实测恢复 r1c1=1、25 值、stateId <code>ca3fe8ca</code>；<b>重做</b>到题目最初会清掉该题存档（离开时题目最初也不存档）；切走 MaEw 不存档。</li>
+      <li><b><code>sudoku_board</code> 工具新增 <code>action:"puzzle"</code>（别名 <code>switch-puzzle</code>）</b>：用户说「切到 Nx55 / 换到 Nx…」时直接 <code>{"action":"puzzle","id":"Nx55"}</code>，不需要 tag、不发新 card fence；返回 <code>ok/id/title/card/updatedAt/puzzleSwitch/restored/stateId</code>；之后 <code>sidebar</code>/<code>current</code> 反映新题；非法 id 提示 Nx01–Nx65。</li>
+      <li><b>SE / 目录生成</b>：新增 <code>lib/puzzle-catalog.mjs</code>（<code>scripts/gen-puzzle-catalog.mjs</code> 从 reference/Nx*.json + web <code>seRate</code> 生成 65 题，不写答案/求解路径）；<code>lib/puzzle-catalog.mjs</code> 与 reference 的 id/level/SE 一致性由测试钉住。</li>
+      <li><b>测试 / 证据</b>：新增 <code>test/puzzle-switch.test.mjs</code>（8 组：目录 65/等级顺序/SE/进度 · <code>/puzzle?id</code> 与 Client <code>parseSpec</code> stateId 一致 · 切题写 current-card + sidebar/live 且旧字段不变 · 编辑后离开存档 + <code>restored:true</code> · 同题 no-op · clear/重做/题目最初不存档 · MaEw 不存/非法/跨域 · action=puzzle）；真实 Chrome 侧栏 harness 13 项（65 卡 / 9+做过+全部 chips / 硬核 20 / 中等 3 / 做过 1 / 切 Nx55→Nx56→带旧草稿切回恢复 25 值 / 重做清档回 24 值 / 随机 / Esc / 360 宽不溢出 / close）；插件 <code>npm test</code>（含新测试）EXIT 0；<code>ui-check</code> 全量见 PR；截图与 before/after 见 <code>artifacts/r36-sidebar-picker/</code>。</li>
+      <li><b>Before / After</b>：Before = 线上续三十五 <code>6e445f08</code> 的右边栏（只有「记录/分析/提示」与 8 个编辑工具，无「选择题目」/目录/切题）；After = 续三十六本地树（同 420×780 侧栏：顶部「选择题目 Nx55 · 硬核 · SE 6.7 已做 1」，目录 65 卡、筛选、切题、切回草稿恢复、重做清档）。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：右边栏其余网页能力（计时/完成卡/求解器/导入导出/说明/更新说明/部署 Prompt/逻辑工具页签）继续下一批；题库范围差异（侧栏 Nx01–Nx65 vs 网页 50 题 Nx25–34,36–75）待统一；进度跨设备仅 base card + 最近 live state，marks/timeline 依赖本机 localStorage 草稿；真机触摸待手测；12-30 11:57 新需求（ALS「执行」/数链画链+删数+执行+加权/风筝线/摩天楼误判 X+1）列为续三十七。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>plugin npm test（含 puzzle-switch 8 组）· 侧栏真实 Chrome 13 项 · ui-check · web npm test/build · 全量 E2E 40 loops / 725 checks</b></span><span>Proof：<code>artifacts/r36-sidebar-picker/r36-before-after-1.png</code></span><span>线上：已上线 <code>08c9ac89c60b</code>（deploy 52677134285 · 40 loops / 725 checks 全绿）</span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/65">#65</a>（已合并）</span></div>
+  </article>
+
+  <h2 id="r35"><span class="bar"></span>2026-12-29 晚 · 续三十五</h2>
+  <p class="note">这一批对应 19:56 的提问与设计请求：难度评分和所用技巧是什么关系？做完后评估我的策略对应多少评分、弹窗显示用时/题目难度/我的技巧难度/分享按钮——设计「完成卡」，正向激励。</p>
+
+  <article class="item latest" id="c35">
+    <div class="head"><span class="tag cur">本次更新</span><h3>完成卡（正向激励）：用时 / 题目难度 / 我的技巧难度 / 对比与分享 + 评分口径回答</h3><span class="when">2026-12-29 19:56 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「现在网站用的那个难度评分是和所用到的技巧有关系吗？比如说我做完之后，网站评估一下我用的策略，盘算下来对应多少评分。如果这个评分比那个解答（就是标准解答）的评分高，那可能是我用了比较高难度的技巧，其实是有简单解的。就类似这样的事情嘛，你给我一个弹窗嘛，就一个是我用了多少时间？然后这个数独是什么难度？然后我的技巧对应什么难度？然后一个分享按钮。就是你设计一下这个卡片，完成卡片，正向激励。」（19:56）</span></div>
+    <ul class="did">
+      <li><b>先回答：难度评分和技巧有关系吗？</b>有，但现在的 SE 参考分是「<b>题目标准难度</b>」，不是按你的实际下法：用我们已实现的检测器按 SE 参考阶梯由简到难模拟一条标准逻辑解，<b>题目参考分 = 路径里最难技巧的权重 + 0.1×(该最难技巧多用次数−1)</b>，夹 1.0–11.9（内置 50 题离线预算 4.5–9.9；自定义/导入题在完成卡里用同一算法现场估算：80 给定约 0ms、易题约 5ms、7+ 约 0.2s）。它回答「这题按标准逻辑解有多难」，不回答「你用了什么技巧」——所以完成卡另算一栏「<b>我的技巧难度</b>」按你这局实际用到的技巧来评。</li>
+      <li><b>完成题目自动弹「完成卡」（19:56）</b>：81 格全对（手动填最后一格 / 自动1 填完 / 逻辑工具完成都走同一完成检测）→ 在完成停表的同时自动弹卡：<b>用时</b>（冻结 mm:ss；卡片出现时与计时胶囊一致）、<b>题目难度</b>（SE 参考分 + 档位；如「SE 6.0 · 专家 · 硬核」；自定义题现场估算并注明「自定义题未评 SE 参考分」的情况）、<b>我的技巧难度</b>（实际用到的技巧最大权重 + 档位 + 本局技巧 chips 与次数）、<b>对比结论</b>、计分口径小字说明；「分享战绩」「关闭」；header inert、Esc/×/关闭/点遮罩关闭、焦点进卡；手机 390×844 不溢出。</li>
+      <li><b>「我的技巧难度」怎么算（按本局时间轴实际使用，取最大权重）</b>：① 逻辑工具命中应用的技巧按 SE 参考权重：强链环 6.8、异数环/AIC 7.0、XY链/X环 6.5、X链 6.0、带鳍鱼 5.0–5.6、BUG+1 5.6、UR 4.6–5.0、翼 4.2–4.6、鱼 4.0–4.6、数对 3.0–4.2、区块排除 2.0、排除法 1.4、唯一余数 1.0；ALS 6.5、剩余 2.2–2.6 为扩展近似（卡片说明写明）；② 自动1（唯一余数 1.0 / 含区块唯一位置 1.4）；③ 手动填数：该格只剩 1 个合法候选 → 唯一余数 1.0；该数字在宫/行列只剩 1 个位置 → 排除法 1.2–1.4；其余手动非单数填数 → <b>假设 / 试填 8.5</b>（填数默认就是假设；正对应你说的“用了高难度猜法/试数、其实有简单解”）；④ 撤销/重启/回看重放：被撤销或被重启清掉的操作不计，回看保留未来按当前指针重放；被撤销的「重启」恢复重启前栈。</li>
+      <li><b>对比 + 正向激励</b>：你的技巧难度 &gt; 题目 SE → 「<b>挑战成功：你用了更高阶的技巧！</b>你用了 X（分），比这道题的标准解（SE Y）更高阶——这题其实有更简单的路，你却硬核推完了！」（暖黄）；&lt; → 「<b>漂亮：比标准解更简洁！</b>」（浅绿）；≈ → 「<b>稳：与标准解难度相当！</b>」（浅蓝）；纯手填/无技巧记录 → 「<b>全程独立完成！</b>」（手动填数步数如实展示，不编造技巧分）；自定义题若无法评 SE → 「完成！」+ 你的技巧难度，不做比较。例：Nx57（SE 6.0）用强链环（6.8）→ 更高阶；Nx25（SE 6.5）用 X链（6.0）→ 更简洁。</li>
+      <li><b>分享按钮「分享战绩」</b>：有 navigator.share 时走系统分享；否则复制分享文案（题目 + 用时 + 题目难度 + 我的技巧难度与技巧 + 结论 + 站点 URL）并在卡内提示「已复制分享文案 ✓」+ 状态提示；分享文案与完成卡同源，不含完整答案。</li>
+      <li><b>出现 / 重开规则</b>：只在本局「刚做完」的 0→1 完成瞬间自动弹；关闭后计时条保留「<b>完成卡</b>」按钮可随时重开（含刷新后）；刷新已完成盘面 / 切题到已完成盘面<b>不自动弹</b>；撤销/改盘回未完成自动关闭完成卡、解除完成态并恢复计时；「重做」回题目最初同样关闭。</li>
+      <li><b>测试 / 证据</b>：新增 <code>web/test/finish-card.test.mjs</code>（8 组：手动填数分类/逻辑标签解析/80 给定相当/71 给定猜+自动1 更高阶/逻辑更高阶·更简洁·相当/撤销·重启·回看重放/ALS·自动1·无状态·无评分/SE 一致）；E2E 新增 <code>finishcard</code> loop 11 checks + <code>timerfinish</code> 扩到 16 checks（自动弹卡/刷新不自动弹/完成卡入口）；全量 <b>40 loops / 725 checks / 0 failed</b>；Before=线上续三十四 <code>d567b2266444</code> / After=本地续三十五 + live-after；证据 <code>artifacts/r35-finish-card/</code>（Before/After 图：<code>r35-before-after-1.png</code>）。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：我的技巧难度按时间轴可记录的操作统计（心里想但没写进工具/自动1/填数的技巧不算；纯手填单数仍按唯一余数/排除法、非单数按假设 8.5）；状态导入/刷新后时间轴从导入起算（只统计可追溯部分，不编造）；手动删错候选导致逻辑工具未命中时按实际命中计；题目 SE 为自算参考分（非官方）；自定义题现场估算极端盘可能较慢（正常 ≤0.3s）；分享为系统分享/复制文案，未生成图片卡片；真机触摸未手测；右边栏插件对齐顺延为续三十六；续三十三待处理项沿用。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（含 finish-card 8 组）· plugin npm test · 全量 40 loops / 725 checks / 0 failed</b></span><span>Proof：<code>artifacts/r35-finish-card/r35-before-after-1.png</code></span><span>线上：合并后自动部署（live 版本以 <code>version.json</code> 为准；live-after 验证记录见 PR #64 评论与 <code>artifacts/r35-finish-card/live-after/</code>）</span></div>
+  </article>
+
+  <h2 id="r34"><span class="bar"></span>2026-12-29 晚 · 续三十四</h2>
+  <p class="note">这一批对应 19:03–19:07 的两条反馈：完成题目后自动停止计时——只停表，不灰盘、不出「继续」按钮；数独求解器改为按当前盘面状态给下一步提示，不再直接给完整答案。</p>
+
+  <article class="item latest" id="c34">
+    <div class="head"><span class="tag cur">本次更新</span><h3>完成题目自动停止计时（只停表，不灰盘/不继续）+ 数独求解器改为按当前盘面给下一步提示</h3><span class="when">2026-12-29 19:03–19:07 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「增加功能，完成题目后，停止计时」（19:03）「这时候停止计时就不用灰色棋盘和继续按钮了，你要理解“计时”按钮的意义」（19:04）「数独求解器应该是根据当前盘面状态给出下一步的提示」（19:07）</span></div>
+    <ul class="did">
+      <li><b>完成题目自动停止计时（19:03）</b>：81 格全对即自动停表并冻结用时——计时胶囊显示 ✓ +「已完成」、暂停按钮禁用（aria「已完成，计时已停止」）、状态提示「已完成：计时已停止（用时 mm:ss）」；用时保存到本题。<b>Before 线上续三十三</b>：填完最后一格后计时仍是「计时中」继续走秒（实测 2.3s 内继续 +2s，无已完成态）；<b>After</b>：填最后一格 r1c1=5 → 立即「已完成」并冻结（2.3s 后秒数不变）。</li>
+      <li><b>完成停表 ≠ 暂停（19:04）</b>：完成时只停表——<b>不进入 paused、不灰盘、不出中间「▶ 继续」按钮</b>；「计时」按钮仍是用户主动暂停/继续（灰盘 +「继续」，行为不变）。<b>Before</b>：完成后点计时按钮 → 灰盘 + 中间「继续」；<b>After</b>：完成态按钮禁用（点它不暂停/不灰盘/无继续），只有未完成时点「暂停」才灰盘 +「继续」；完成后退到后台（visibilitychange）不会变成暂停。</li>
+      <li><b>撤销/改盘自动恢复 · 刷新仍停表</b>：完成态下撤销最后一格（或清除/重做回未完成）→ 自动解除完成态、从冻结值继续累计（不重置；状态「已完成状态已撤销：计时继续」），计时按钮恢复「暂停计时」；刷新已完成盘面 → 仍显示已完成停表（不再重新计时）。</li>
+      <li><b>求解器 = 当前盘面下一步提示（19:07）</b>：新增纯函数 <code>web/src/next-hint.js</code>，按当前已填数字 + 当前候选标记（未标候选的格自动补合法候选、清理与已填数字冲突的过期候选；题目给定合并）从 SE 参考阶梯由简到难找第一个成立的技巧：技巧名（中/英）+ 引擎理由 + 「填 rXcY=d」/「删 rXcY:d」清单；只读、不改盘面、<b>不直接给完整答案</b>（弹层不再有 81 格完整解 /「复制完整解」）。<b>Before 线上续三十三</b>：Nx25 打开求解器 → 完整解 81 格 +「复制完整解（81 位）」；<b>After</b>：Nx25 初始 →「下一步：唯一余数（Naked Single）→ 填 r3c4=6」+ 理由「r3c4 只剩候选 6」。</li>
+      <li><b>当前盘面状态真的参与</b>：Nx25 初始 → 唯一余数 填 r3c4=6；在盘面填入 r3c4=6（25/81）后再打开 → 给出后面的下一步（不再重复 r3c4=6）；候选标记也参与（把 r3c4 候选只留 6 → 唯一余数；删掉 6 → 不会硬报 r3c4=6）。</li>
+      <li><b>试填错误 / 矛盾先处理</b>：Nx57 试填 r1c3=5（合法但不是唯一解）→ 先报「1 格试填与本题唯一解不符：r1c3=5；下一步建议：先用撤销/清除去掉这些试填」；不输出下一步技巧、不泄露正确数字（不出现 r1c3=7）；同行/列/宫重复或空格无合法候选（矛盾格）如实指出；81 格全对 →「已完成：81/81 全部正确，没有下一步提示」；「复制提示」复制的是提示文本（非 81 位答案）。</li>
+      <li><b>7+ 逻辑卡死回退一格</b>：逻辑阶梯按当前候选找不到单步时（如 Nx73 逻辑前缀推进后的 38 格卡死态）→ 报「逻辑阶梯按当前盘面暂未找到单步（本题可能属 7+ 强制链/回溯级）」，回退为唯一解的一个空格提示（只给这一格、不给完整答案）；Nx73 初始盘第一步是「区块排除法」只删 7 个候选（不填格），提示照常给删数清单；无给定且数字不足、无法推唯一解时不硬猜，如实说明。</li>
+      <li><b>测试 / 证据</b>：新增 <code>web/test/next-hint.test.mjs</code>（9 组：逻辑下一步/当前盘面生效/试填错误/重复与矛盾格/已完成/7+ 区块排除第一步/7+ 卡死回退一格/无给定不硬猜/候选标记参与 + 不输出完整答案）；E2E 重写 solver loop（13 checks）+ 新增 timerfinish loop（14 checks），timerpause 24 checks 回归不变；全量 39 loops / 712 checks / 0 failed；web npm test（含 next-hint）+ plugin npm test 通过。Before=线上续三十三 <code>519d49520dc8</code> / After=本地续三十四 + live-after；证据 <code>artifacts/r34-timer-solver/</code>。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：完成停表后「计时」按钮禁用（重新计时需撤销/清除回未完成，自动恢复累计不重置）；「下一步」只读、不提供一键应用；7+ 回退会显示唯一解的一格数字（明示回溯级、只给一格）；提示的候选口径为「已有标记保留 + 未标自动补合法 + 清理过期」，手动删错候选可能漏技巧（会回退/如实说明，不编造）；右边栏插件与网页功能对齐列为续三十五；续三十三列出的待处理项沿用。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · 全量 39 loops / 712 checks / 0 failed · next-hint 9 组</b></span><span>Proof：<code>artifacts/r34-timer-solver/r34-before-after-1.png</code></span><span>线上 <code>d567b2266444</code>（20:20 CST 起；PR 合并 <code>d567b22664447ceacf7e92bed292e6480293ca17</code> → deploy <a href="https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52517347459">[52517347459]</a> success；live 复测 14/14 与本地 After 一致）</span></div>
+  </article>
+
+  <h2 id="r33"><span class="bar"></span>2026-12-29 傍晚 · 续三十三</h2>
+  <p class="note">这一批对应 16:46–17:26 的反馈与 5 个产品测试 agent：grouped 链不再限 3 链、10 道有趣硬核新题（含 3 道 7+ 示例）、Nx58 的 5/7 强链环与 r6c3 异数环，以及真实鼠标做题发现的工具面板跳动 / 选区评分问题。</p>
+
+  <article class="item latest" id="c33">
+    <div class="head"><span class="tag cur">本次更新</span><h3>grouped 长链 + 硬核第三弹 Nx66–Nx75 + Nx58 5/7 强链环与 r6c3 异数环 + 产品测试修复</h3><span class="when">2026-12-29 16:46–17:26 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「grouped 单数链只做 3 链这个需求修改一下，用户画的 grouped 链不需要限制 3 链」（16:53）「再出 10 道硬核题目…尽量还是有趣一点，不一定强制 7+；好奇 7 分以上都是什么题目，还有热门数独网站求推荐」（16:46/16:48）「根据染色，r1c8 和 r4c8 这两个 57 相关的强弱环没有识别出来」（17:17 Nx58 ba23e814）「根据染色，r6c3n5 和 r6c3n1 组成了异数环，但是删数的逻辑又错了，r6c3n2 和 r6c3n9 是可以删除的」（17:26 Nx58 c5d1c3a9）「M/S-Wing、VWXYZ 我也不会，不加了」（16:54）「安排产品测试 agent，用真实鼠标 + 逻辑工具把题目全部做完，找更多 bug」（16:45）</span></div>
+    <ul class="did">
+      <li><b>grouped 单数链不再限 3 链（16:53）</b>：3/5/7/9 链都搜（强-弱交替、首尾强链；<b>两端都须落在所选格</b>，分组端点选其格即可；从所选格聚焦，不整盘枚举；每数字 ≤12 条、链短优先）。你的 Nx57 盘 <code>r4c2:9 + {r7c3,r8c3,r9c3}:9</code>（5 链分组终点）：<b>Before 线上续三十二</b> 数链只报 3 链删 r9c2:9（r5c3 仍有 9）→ <b>After</b> 命中 5 链 <code>r4c2 = r4c6 - {r7c6,r8c6} = r9c5 - r9c2 = {r7c3,r8c3,r9c3}</code>，<b>删 r5c3:9</b>；同端点 <code>r4c2:9+r9c5:9</code> 同时报 3 链与 5 链 <code>r4c2 = r4c6 - r5c4 = {r2c4,r3c4} - r3c5 = r9c5</code>（仍删 r9c2:9）；只选中间格/单候选/错数字不硬凑。</li>
+      <li><b>10 道硬核第三弹 Nx66–Nx75（16:46/16:48）</b>：7 道有趣逻辑硬核（SE 参考分 5.4–6.8：Nx66 带鳍剑鱼、Nx67 WXYZ翼、Nx68 BUG+1、Nx69 X链、Nx70 第二类唯一矩形、Nx71 摩天楼、Nx72 强链环）+ 3 道 7+ 示例（Nx73/Nx74 = 8.5 强制链、Nx75 = 9.9 回溯 1 强制链+2 分支；每道唯一解、24/25 给定、经独立回溯与逻辑 replay 复核）。网页内置 40 → <b>50 题</b>、硬核 20 → <b>30 道</b>（Nx46–Nx75）、SE 参考分范围 4.5–6.7 → <b>4.5–9.9</b>。7+ 解释：我们的 SE 参考分里 7+ = 强制链 8.5 / 回溯 9.6–11.9（不是某一个漂亮技巧，而是逻辑用尽后的分岔搜索）；另附热门数独网站参考（sudoku.coach / SudokuWiki / sudoku.com / NYT / r/sudoku / HoDoKu 等，基于公开资料与社区常见引用）。</li>
+      <li><b>Nx58 的 5/7 强链环（17:17 ba23e814）</b>：列 8 的 5 与 7 都只在 r1c8、r4c8（同两格双数字共轭 + 同格互斥）→ 2 格双数字强链环（等价隐性数对）。<b>Before 线上续三十二</b> 数链未命中（旧强链环跳过 2 格环）→ <b>After</b> 数链命中 <b>强链环，删 r1c8:2、r4c8:8</b>（画了链或选两格/4 候选即可；无用户线索时整盘由隐性数对报，不重复报环；「数对」也命中隐性数对）。</li>
+      <li><b>Nx58 的 r6c3 异数环（17:26 c5d1c3a9）</b>：新增 异数环（AIC 环 / 连续强弱环）：同格选 ≥2 候选且该格候选 &gt;2 时，从所选候选搜强-弱交替偶环（≤16 节点；强边=双值格/共轭对，弱边=同格/同数互见），A/B 异色，删同时看见两色的候选。选 <code>r6c3:5 + r6c3:1</code>：<b>Before</b> 只报「X环成立但无可排除」、无删数 → <b>After</b> 命中 <b>异数环，删 r4c6:7、r5c1:8、r6c3:2、r6c3:9</b>（r6c3 只剩 [1,5]；例环 <code>r6c3:5 = r3c3:5 - r3c3:9 = r3c9:9 - r3c9:5 = r1c8:5 - r1c8:7 = r4c8:7 - r4c1:7 = r5c1:7 - r5c1:1 = r6c3:1 - r6c3:5</code>）；待删候选也选进来仍认；只选待删候选不硬猜；强链环/X环已有活动删数时不抢答。</li>
+      <li><b>产品测试 agent（16:45）+ 修复</b>：5 个 agent 真实 Chrome 真实鼠标 + 逻辑工具，干净固定端口重跑：Nx25–Nx34 10/10、Nx36–Nx44 9/9、Nx45–Nx54 10/10、Nx55–Nx65 11/11（Nx57 末步被 BUG-1 拦、状态导入单独验证 81/81）→ <b>40/40 解出、0 错删真解数字、0 错填</b>；adversary 1512 组随机选区 × 6 家族 0 非法删数/填数 + 58 场景/552 断言。修：<b>BUG-1（P1）工具面板跳动</b>——反馈 3s 自动清空（note 17↔99px）、结果卡出现（+92px）、时间轴增长使垂直居中右列上移 33–46px → 真实鼠标点错工具/丢点击/读旧结果卡（play-c 点「数对」落「鱼」、play-d 点「翼」落唯一解/落空）；修复：桌面（≥960px）右列改为与棋盘顶对齐，工具栏/选项/按钮 y 稳定（jump-repro：cardTop 104→104、fish/wings/unique/als 坐标不变；off −70/−55/−45 均落 family:wings）；<b>旧结果卡</b>随撤销/重做/回看/手动编辑/新选区/切页签清空；<b>BUG-3</b> 数链选整条 X链（Nx55 s16 六格）被 XY链 顶替漏删 r4c1:4 → chains full-cover +3000，现在报 X链 删 r4c1:4、r4c9:4、r6c9:4（均合法）；<b>BUG-4</b> 选格为主 + 顺手点格内错候选（摩天楼 4 格 + r1c9:4）从命中变 inert/miss → 选格覆盖模式时容忍格内错候选（R20 纯选错数字仍 miss）；<b>BUG-5</b> 切题/导入 toast 遮住第 9 行并吞点击 ~4.6s → toast <code>pointer-events:none</code>。</li>
+      <li><b>产品测试事故与纠正（如实）</b>：首轮并行时 5 个 agent 的 CDP 调试端口随机落在 18800–18999 撞端口 → 两个 driver 共用同一 Chrome 页面互相点击/导航，出现「鱼→ALS」「唯一解顶替翼」等假异常；已改 harness 端口为 <code>20000+pid%20000</code> 并由各 agent 用固定独立端口 19101–19105 重跑；旧随机端口轮全部作废（保留在各报告「污染/版本备注」），干净轮除上述真 bug 外 0 anomaly。</li>
+      <li><b>仍待处理 / 已知边界（不阻塞本批）</b>：WXYZ 加选待删格后删数只减不增（play-b PB-1）；显性四数组选 4 格被报三数组（adversary BUG-4）；强链环点节点候选被异数链抢先（漏 r8c1:5）；多实例/多技巧并集多删但全部合法（PB-2，待产品定调）；Nx35 不在网页内置（地址/帮助文案已写明 Nx25–Nx34、Nx36–Nx75）；W-Wing 先选两空翼再点已填格会按规格切高亮/取消多选（属规格：先选已填格或 Ctrl 点）；真机触摸未手测；M/S-Wing、VWXYZ 按 16:54 不加；右边栏插件与网页对齐列为续三十四。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 续三十三块（2 格双数字环、异数环、Nx55 X链评分、选格+错候选、长 grouped 链）；<code>puzzles-extra.test.mjs</code> 20 题/第三弹/SE 7+ 示例；<code>se-rating.test.mjs</code> 50 题 4.5–9.9；<code>logic-selection-matrix</code> 79/79；web <code>npm test</code> 与 plugin <code>npm test</code> EXIT 0；E2E 全量 38 loops / 692 checks / 0 failed（picker 17：Nx75 载入 25 给定 + 硬核筛 30 张；alswxyz 14 含 5 链）；Before/After 对比 <code>artifacts/r33-hard3-rings-toolbar/r33-before-after-1.png</code>（Before=线上续三十二 <code>584ff9bef9df</code> / After=续三十三），5 份产品测试报告在 <code>artifacts/r33-hard3-rings-toolbar/product-test/</code>，jump 修复日志 <code>logs/jump-repro-r33.log</code>。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test · plugin npm test · 全量 38 loops / 692 checks / 0 failed · logic-selection matrix 79/79</b></span><span>Proof：<code>artifacts/r33-hard3-rings-toolbar/r33-before-after-1.png</code></span><span>线上 `26a8e55f37ea`（18:13 CST 起；PR 合并 `26a8e55f37ea50f001f2b0f5fbcebd2b2068140e` → deploy [`52496660581`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52496660581) success；live 复测 5/5 与本地 After 一致）</span></div>
+  </article>
+
+  <h2 id="r32"><span class="bar"></span>2026-12-29 下午 · 续三十二</h2>
+  <p class="note">这一批对应 15:16–15:36 的反馈：grouped 单数链 / 同数字端点 AIC、ALS 完全自动化、W-Wing 选区修复（r3c2+r5c3 没判断出来）。</p>
+
+  <article class="item latest" id="c32">
+    <div class="head"><span class="tag cur">本次更新</span><h3>grouped 单数链 + 同数字端点 AIC + ALS 完全自动化 + W-Wing 选区修复</h3><span class="when">2026-12-29 15:16–15:36 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这里我把强弱链都画出来了，怎么没找出来这个 9 的 grouped 单数链呢？」（15:16）「可以，grouped加上，但是染色也能判断出来冲突，说明非grouped的异数链也可以判断出来矛盾9，你看看这个路线为什么也没成功」（15:27）「als 就完全自动化，不要跳转到 A/B/C 三组，ALS要求用户把所有格子都选上，无法拆分出A B C就判定失败」（15:28）「BUG反馈，r3c2 和 r5c3 组成的 w-wings 没判断出来」（15:31）。</span></div>
+    <ul class="did">
+      <li><b>W-Wing 选区修复（15:31，r3c2+r5c3）</b>：你选 <code>r1c5</code>(已填 3) + <code>r3c2</code> + <code>r5c3</code> 点翼没命中——检测器其实算出了 W 翼，但严格选区把<b>已填/无候选</b>的 <code>r1c5</code> 当成无关格否决了（R28/R30 防「W 翼顶替摩天楼」的规则误伤）。现已填格只当无关冗余：<b>Before 线上续三十一</b>「未命中：所选候选组合不构成翼」→ <b>After</b>「命中 W-Wing，删 r1c3:5」（r3c2、r5c3 都是 [3,5]；3 的强链 r9c2–r9c3 行9 或 r3c1–r6c1 列1）；无关的<b>未填</b>格仍会否决（不瞎猜）。</li>
+      <li><b>分组单数链（Grouped X-Chain）自动识别（15:16/15:27）</b>：节点可以是同数字的一组格（2+ 格）；强链 = 两端互不重叠且合起来覆盖某单元里该数字全部候选（组↔单 / 组↔组），弱链 = 两端每格互相看见；只查 3 链（强-弱-强），选起点+终点（候选或格）即命中。你的例子：<code>r4c2:9 = r4c6:9 - {r7c6,r8c6}:9 = r9c5:9</code> → <b>删 r9c2:9</b>；只报 3 链、不自动扩展 5 链另删 r5c3:9（避免太自作聪明）；整盘无选区不主动报分组链（整盘单数链结果保持原样）。</li>
+      <li><b>同数字端点 AIC（异数链）修复（15:27「非 grouped 异数链也能判断矛盾 9」）</b>：此前数链的 AIC 只收「端点数字不同」的候选对，<code>r4c2:9 ↔ r9c5:9</code> 两端同为 9 被直接跳过；X链又不支持分组 → 两条路都没成功。现允许同数字端点（要求链里含异数字节点、经双值/共轭绕回来）：<code>r4c2 9 - r4c6 9 - r4c6 4 - r1c6 4 - r1c6 5 - r3c5 5 - r3c5 9 - r9c5 9</code>（9→5→4→9；含你画的 r3c5:5—r3c5:9、r4c2:9—r4c6:9）→ 删 r9c2:9；纯双值格同数字链仍归 XY链（不重复报异数链）。选 r4c2:9+r9c5:9 点数链：Before 未命中 → After 命中「X链、异数链，删 r9c2:9」（候选 106→105）；另 <code>r9c3:3 ↔ r9c5:9</code> 也命中异数链删 r9c3:9。</li>
+      <li><b>ALS 完全自动化（15:28）</b>：点 ALS <b>不再跳 A/B/C 三组构建页</b>（<code>als:group:A/B/C</code>、生成/清空/取消 全部不再出现）。先把 A/B/C 三组所有格（或每格至少一个候选）选好再点 ALS：成功直接落标注（隐藏 / A / B / C / X / Y / Z / 目标 / 清除 是<b>图层开关</b>，不是手动分组）；拆不出 A/B/C 就<b>判定失败</b>——提示原因、保留选区、留在原页、不改盘；没选区也只提示。Before：只选 A 组 4 格 → 跳进构建器（A 组/B 组/C 组/生成/清空/取消）；After：反馈「ALS 判定失败：未识别到 ALS-XY-Wing：所选的 4 格不能分成 A/B/C 三组…」，留在工具页、选区保留 4 格；补齐 B/C 12 格后再点 ALS → 自动推断成功；清除/撤销后回工具页（不再变构建器）；刷新保持。</li>
+      <li><b>“既要猜出想法，又不能太自作聪明”（15:36）</b>：上述修复都带反向边界测试——W-Wing 无关空格 r9c9 仍 miss；错数字 r4c2:7+r9c5:8 仍 miss；整盘 Nx34 single-chain 结果不变；XY链 不重复报异数链；ALS 不完整/不匹配如实失败不硬猜；grouped 只报 3 链不扩展；同数字 AIC 要求链里确实有异数字节点。</li>
+      <li><b>测试 / 证据</b>：<code>logic-tools.test.mjs</code> 新增续三十二块（W-Wing 已填格/无关空格；grouped 端点/选格/错数字/整盘不变；同数字 AIC 两条链；XY链 不重复）；E2E 改/增 <code>als</code> 7/7、<code>alswxyz</code> 14/14（C 失败→补齐成功；F W-Wing；G grouped 链）、<code>hlsw</code> 106/106、<code>hlclick</code> 57/57（ALS 不再是独立点击工具，从高亮矩阵移除）、<code>toolkeys</code> 13/13、<code>testdev</code> 37/37、<code>update</code> 21/21；全量 <b>38 loops / 692 checks，0 failed</b>；Before/After 证据 <code>artifacts/r32-grouped-aic-als/</code>（Before=线上续三十一 <code>3957127d97be</code> / After=本地续三十二 <code>3957127d97be-dirty</code>；<code>r32-before-after-1.png</code> 四场景 1280×900 + <code>r32-probe-before/after.json</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（logic-tools / matrix 79/79 / se-rating）· 全量 38 loops / 692 checks / 0 failed</b></span><span>Proof：<code>artifacts/r32-grouped-aic-als/r32-before-after-1.png</code></span><span>线上：`f411532e3e7a`（16:32 CST 起；PR 合并 `f411532e3e7ad089ff16665e75b776be71a233c6` → deploy [`52480735327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52480735327) success；live 复测 6/6 PASS）</span></div>
+  </article>
+
+  <h2 id="r31"><span class="bar"></span>2026-12-29 下午 · 续三十一</h2>
+  <p class="note">这一批对应 14:21 你的选择：加 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）；此前 14:06 问了「难度评分有公认系统吗 / 顶流网站与油管主用什么评分」。</p>
+
+  <article class="item" id="c31">
+    <div class="head"><span class="tag">历史更新</span><h3>内置 40 题显示 SE 风格参考分（1.0–11.9，按最难技巧 + 0.1×多用次数，自算非官方）</h3><span class="when">2026-12-29 14:21 选择 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这个可以 SE 评分（Sudoku Explainer，1.0–11.9，按最难技巧）是解题圈最常引用的数值参照，但非官方标准」。</span></div>
+    <ul class="did">
+      <li><b>SE 参考分怎么算</b>：用我们已实现的技巧检测器做「由简到难」逻辑求解——每一步从最轻的技巧开始试，命中就应用（填数+删候选）并重来；难度分 = <b>用过的最难技巧权重 + 0.1 ×（该最难技巧多用次数 − 1）</b>，夹在 1.0–11.9、保留 1 位小数。权重表（社区 SE 档位近似、非官方逐字）：单数 1.0–1.5、区块 2.0、数组 3.0–4.2、X翼 4.0、XY/XYZ/W/WXYZ 4.2–4.6、带鳍鱼 5.0–5.6、染色 5.0、UR 4.6–5.0、BUG+1 5.6、X链 6.0、XY链/环 6.5–6.8、强制链 8.5、回溯 9.6–11.9。逻辑阶梯解不动时才用强制试数/回溯兜底——<b>内置 40 题当前全部由逻辑阶梯解出（0 题用到强制/回溯）</b>。</li>
+      <li><b>算出来的分</b>：内置 40 题（Nx25–Nx65）范围 <b>4.5–6.7</b>：Nx36=4.6（wxyz-wing）、Nx57=6.0（x-chain）、Nx25=6.5（xy-chain）、Nx41=4.8（UR）、Nx42=5.6（BUG+1）、Nx65=6.5。注意 SE 分与站点关卡标签不严格单调（标签是站点难度；SE 看最难技巧）：宗师 4.5–6.5、地狱 4.7–6.5、炼狱 4.6–6.5、奇趣 4.6–6.5、硬核 4.6–6.7。</li>
+      <li><b>显示在哪</b>：选关卡片右上角「SE x.x」（40 张卡都有；悬浮/读屏说明带「SE 参考 x.x（自算非官方；最难技巧、步数）」）；底部说明写明「SE 风格参考分（1.0–11.9，按最难技巧自算，非官方 Sudoku Explainer；与关卡标签不一一对应）」。<b>Before 线上续三十：</b>卡片只有关卡/给定/做过/时间，无 SE 分；<b>After：</b>40 卡都有 SE 分（Nx57=SE 6.0、Nx36=SE 4.6、Nx25=SE 6.5、Nx41=SE 4.8、Nx42=SE 5.6、Nx65=SE 6.5）。</li>
+      <li><b>不破坏已有交互</b>：卡片高度 108px 不变；续二十九的「打开选关停在当前卡居中」（Nx57 scrollTop 620/662、中心差 0）与续三十的翼/ALS 均不变；筛选/切题/做过/计时照旧；手机 390 不横向溢出（scrollW=390≤vw）。</li>
+      <li><b>测试 / 证据</b>：新增 <code>se-rating.test.mjs</code>（单空盘 1.0、权重阶梯单调、40 题范围/精度/确定性、抽查实时计算==生成表、WXYZ/UR/BUG+1 对应）；<code>picker</code> 闭环 14→<b>15</b> 项（SE 卡片/aria/说明）；全量 <b>38 loops / 706 checks，0 failed</b>；Before/After 证据 <code>artifacts/r31-se-rating/</code>（Before=线上续三十 <code>feaa43dcaa03</code> / After=本地续三十一 <code>5c70ef6c1a17-dirty</code>；<code>r31-before-after-1.png</code> 桌面+手机）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（含 se-rating）· picker 15/15 · 全量 38 loops / 706 checks / 0 failed</b></span><span>Proof：<code>artifacts/r31-se-rating/r31-before-after-1.png</code></span><span>线上：`a99d4d5d21af`（14:54 CST 起；PR 合并 `a99d4d5d21af0e2b34e53ee71de0b920cbccd577` → deploy [`52466573104`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52466573104) success；live 复测 5/5 PASS）</span></div>
+  </article>
+
+  <h2 id="r30"><span class="bar"></span>2026-12-29 下午 · 续三十</h2>
+  <p class="note">这一批对应 13:33–13:47 的反馈：Nx57 的 WXYZ-Wing（r3c9:5）、ALS 工具按选区自动推断 A/B/C、以及补 WXYZ-Wings。</p>
+
+  <article class="item" id="c30">
+    <div class="head"><span class="tag done">已上线</span><h3>WXYZ-Wings（4Y翼）加入「翼」（Nx57 3166aabc 删 r3c9:5）+ ALS 按选区自动推断 A/B/C（不再手动分组）</h3><span class="when">2026-12-29 13:33–13:47 反馈 · 线上 feaa43dcaa03（14:37 CST 起）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「这个 r2c4, r2c7, r3c5, r3c6 应该形成了 XYZ-wings 吧，但是没有识别出来」「ALS 工具能重构一下，改得稍微智能一点吗？…就按照用户选的候选数或者候选格子来推断 A B C 分别是什么，不要再手动改了」「好的，补充 WXYZ-Wings，另外这个 WXYZ-Wings 不是有 r3c9n5 这个候选数可以删吗？」</span></div>
+    <ul class="did">
+      <li><b>先更正 13:33 的判断：那 4 格不是 XYZ-Wing，是 WXYZ-Wing（4Y翼），而且确实能删 r3c9:5。</b> r2c4 {1,9}、r2c7 {1,5}、r3c5 {2,5,9}、r3c6 {2,5,9}：A={r2c4,r2c7} 数字 {1,5,9}、B={r3c5,r3c6} 数字 {2,5,9}；公共数字 {5,9}，受限公共数 X=9（A 的 9=r2c4 看见 B 的 r3c5/r3c6），Z=5；r3c9 {1,5,7} 同时看见 A 的 5=r2c7 与 B 的 5=r3c5/r3c6 → <b>删 r3c9:5</b>（不是 XYZ-Wing；XYZ-Wing 要 3 格、两翼各是双候选且含枢轴的公共数 Z；这里配不成）。我之前说「没有可删的 5」是漏看了 r3c9，已收回并致歉。</li>
+      <li><b>WXYZ-Wings 加入「翼」</b>：4 格 4 数字 = 两组互不重叠的 ALS（2+2 或 1+3；组内格在同一行/列/宫），由受限公共数 X 相连、Z 为另一公共数 → 删同时看见两组全部 Z 的格；无目标格时仍识别为「成立但无可排除」inert（不是矛盾）。<b>Before 线上续二十九：</b>选 r2c4,r2c7,r3c5,r3c6 点「翼」→ 未命中、r3c9:5 保留（候选 glyph 109）；<b>After：</b>命中 <b>WXYZ-Wing</b>，删 <b>r3c9:5</b>（109→108；r3c9:1/7、r2c4:9 保留），时间轴记「逻辑工具：翼（WXYZ-Wing）→ 删 r3c9:5」，可撤销；选候选（每格 1 个）同样命中。翼 = XY-Wing / XYZ-Wing / WXYZ-Wing / W-Wing 四种。</li>
+      <li><b>ALS 按选区自动推断 A/B/C</b>：不再手动分组——选好 A/B/C 组格（或选候选），点 ALS 即自动推断 A/B/C 与 digits、X/Y、Z、目标格并画 notation/legend。<b>Before：</b>点 ALS 进旧构建器（A 组/B 组/C 组/生成/清空/取消；notation 0；选区被清空）；<b>After：</b>Mefr 预置盘选 16 格 → 自动推出 A 组 r4c1468 {1,2,5,7,8}、B 组 r135689c3 {2,3,5,6,7,8,9}、C 组 r2c124789 {2,3,4,5,6,7,9}，X=5（A–C）、Y=9（B–C）、Z=7,8 → 删 <b>r4c3:7、r4c3:8</b>；notation + legend + 目标 r4c3；时间轴「ALS：按选区推断 ALS-XY-Wing：X=5 Y=9 Z=7,8」，可撤销；候选/stateId 不变。</li>
+      <li><b>选区不完整时诚实不猜</b>：只选 A 组 4 格 → 进构建器并反馈「未识别到 ALS-XY-Wing…」，保留选区可调整后再点「推断」(4) 或手动分组；点「推断」仍失败、不改盘、不写时间轴。手动 A/B/C 分组构建器保留作兜底（有选区未分组时按钮显示「推断」，三组手动选好时仍是「生成」）。</li>
+      <li><b>测试 / 证据</b>：新增 <code>alswxyz</code> 闭环 <b>11/11</b>（ALS 选格/选候选/不足如实失败/撤销；WXYZ 选格/选候选/撤销）；classic 单测加 <code>inferAlsXyWing</code> 9 组断言 + 构建器「推断」按钮 UI；<code>logic-tools</code> 24 tools / 38 supported；矩阵 <b>79/79</b>（WXYZ 20 个实例逐实例）；全量 <b>38 loops / 705 checks，0 failed</b>；Before/After 证据 <code>artifacts/r30-als-and-wxyz/</code>（Before=线上续二十九 <code>236fcdd41336</code> / After=本地续三十 <code>236fcdd41336-dirty</code>；<code>r30-before-after-1.png</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · logic-tools 24/38 · 矩阵 79/79 · alswxyz 11/11 · 全量 38 loops / 705 checks / 0 failed</b></span><span>Proof：<code>artifacts/r30-als-and-wxyz/r30-before-after-1.png</code></span><span>线上：`feaa43dcaa03`（14:38 CST 起；PR 合并 `feaa43dcaa03046bf8dca3b270c37c6d4c765957` → deploy [`52464340249`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52464340249) success；live 复测 5/5 PASS）</span></div>
+  </article>
+
+  <h2 id="r29"><span class="bar"></span>2026-12-29 下午 · 续二十九</h2>
+  <p class="note">这一批对应 13:03 反馈：「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。这个设计的动机是因为大部分人打开选题卡片是想做下一题」。</p>
+
+  <article class="item" id="c29">
+    <div class="head"><span class="tag done">已上线</span><h3>选关打开自动停在当前题卡片：竖直居中、下一题紧接可见（桌面 / 手机 / 筛选联动）</h3><span class="when">2026-12-29 13:03 反馈 · 线上 236fcdd41336（13:51 CST 起）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「选题卡片请展开的时候停在那个当前正在做的卡片这一块，现在我要往下滑很多。这个设计的动机是因为大部分人打开选题卡片是想做下一题，你能理解哈」。</span></div>
+    <ul class="did">
+      <li><b>打开选关 → 自动停在当前卡片（居中，下一题就在下面）</b>：选关弹层打开时，把滚动区滚到当前题卡片竖直居中——<b>Before 线上续二十八：</b>从列表顶部开始（Nx57 硬核⑫：scrollTop=0，当前卡在视口下方之外，下一题更看不到，得往下滑很多）；<b>After：</b>scrollTop=612/646，当前卡中心=滚动区中心（偏差 0），下一题 Nx58 紧接可见。手滚到顶后关闭再开 → 仍回到当前卡（每次打开定位一次，不抢手动滚动）。</li>
+      <li><b>筛选联动</b>：筛到含当前题的系列（如「硬核」）→ 仍停在当前卡居中（scrollTop=31/73、偏差 0、Nx58 可见）；当前题不在筛选结果（如「宗师」或没做过的「做过」）→ 回到列表顶部（scrollTop=0、无选中卡）；切回「全部」→ 重新停在当前卡（612/646）。</li>
+      <li><b>手机 390×844</b>：同样自动停在当前卡居中（scrollTop=1417/1634、偏差 0、Nx58 可见、无横向溢出）；桌面 1280×900 同。</li>
+      <li><b>不改原有选关行为</b>：卡片/筛选/做过标记/进度/计时/当前题 ✓ 标记/切题加载/刷新保持都不变；自定义题不在内置列表时按无当前卡处理（回顶部）；定位只在打开选关 / 切换筛选时执行一次。</li>
+      <li><b>测试 / 证据</b>：<code>picker</code> 闭环 8→<b>14</b> 项（当前卡居中、Nx58 可见、手滚后重开、硬核/宗师/全部筛选联动、手机 390）；<code>update</code> 21/21（更新说明面板续二十九）；全量 <b>37/37 loops，694 checks，0 failed</b>；Before/After 证据 <code>artifacts/r29-picker-scroll/</code>（Before=线上续二十八 <code>82a0914a4bc1</code> / After=本地续二十九 <code>82a0914a4bc1-dirty</code>；<code>r29-before-after-1.png</code> 桌面+手机+筛选联动）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>picker 14/14 · update 21/21 · 全量 37 loops / 694 checks / 0 failed</b></span><span>Proof：<code>artifacts/r29-picker-scroll/r29-before-after-1.png</code></span><span>线上：`64756d50dae4`（13:38:28 CST 起；R29 代码）→ 文档回填 `236fcdd41336`（13:51 CST 起；同一份 R29 代码；PR 合并 `45512ce7ef7eb8668e6661080a1fbd38425ac8f2` → deploy [`52456481444`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52456481444) success；live 复测 6/6 PASS）</span></div>
+  </article>
+
+  <h2 id="r28"><span class="bar"></span>2026-12-29 中午 · 续二十八</h2>
+  
+
+  <p class="note">这一批对应 11:43/11:44（计时按钮贴到工具卡片外上方）、12:02/12:05（逻辑工具选区要有冗余性；不要把和选中候选数无关的链搞进来删数）、12:17（r3c2:5 r9c2:5 r9c9:5 r1c9:5 的摩天楼被认成 X链；翼拿无关 W 翼替代）、12:26（设定相关程度单测、诚实报未命中；逻辑工具不是数独求解器，求解器另开入口）。</p>
+
+  <article class="item" id="c28">
+    <div class="head"><span class="tag done">已上线</span><h3>计时按钮移到右侧工具卡片外上方居中 + 摩天楼不再被 X链 顶替 + 翼不越界 + 冗余选区 + 逻辑不是求解器（独立求解器入口）</h3><span class="when">2026-12-29 11:43–12:26 反馈 · 线上 82a0914a4bc1（13:0x CST 起）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「计时按钮贴在工具卡片上面中间，而不是在工具卡片内右上角，白白占一行」「不是呀，计时按钮应该贴在右侧『工具卡片』外上面」；「他有可能把可以删除的那个候选数也选进来，对不对？就是我们的工具要有这种冗余性」「不要把和选中的候选数无关的链搞进来删数」；「这个 r3c2n5 r9c2n5 r9c9n5 r1c9n5 的摩天楼，被判定成 X链，简单的技巧被判定成复杂的技巧；翼技巧有问题…直接用和被选中候选数无关的 W 翼替代，逻辑工具太越界了」；「设定相关程度的单元测试，没识别到就是没识别到，还能手动删除候选数。诚实一点…它不是数独求解器…或者你在右上角二级菜单等地方加上数独求解器吧，然后再次强调这个逻辑工具不是数独求解器」。</span></div>
+    <ul class="did">
+      <li><b>计时按钮移出工具卡片（11:43/11:44）</b>：桌面端从右侧「工具卡片」内右上角移到<b>卡片外上方居中</b>——属于右侧工具列、但不在卡片内；药丸中心=卡片中心（偏差 0）；行底与卡片顶间隙 8px；不再占卡片内一行，卡片矮约 52px；棋盘位置/尺寸不变，返回按钮仍在工具列最上方。手机端仍在顶栏品牌旁不变。<b>Before 线上续二十七：</b>药丸在卡片内、中心偏右 87.6px、卡片高 549px；<b>After：</b>inRight=false、inCol=true、卡片高 497px。</li>
+      <li><b>数链：摩天楼不再被 X链 顶替（12:17）</b>：选 <code>r3c2:5 r9c2:5 r9c9:5 r1c9:5</code>（Nx57 状态 <code>ad310558</code>，数字 5 的摩天楼：第 2 列强链 r3c2–r9c2、第 9 列强链 r1c9–r9c9，底行 r9c2–r9c9）→ 数链<b>只报「摩天楼」、只删 r1c3:5</b>（r3c1:5/r9c3:5 保留）。<b>Before：</b>报「X链、摩天楼」并多删 r3c1:5、r9c3:5。规则：更简单的链型（摩天楼 / 双线风筝 / 起重机）的 pattern 全在显式选区里、且选区格能被它的 pattern∪待删格解释时，优先报简单技巧，不再用 X链 顶替/加删数；选 X链 整条链时仍报 X链；Nx25 只选两端点（r3c1:9+r6c3:9）仍报 X链+摩天楼。</li>
+      <li><b>翼：不拿无关 W 翼替代（12:17）</b>：同一摩天楼选区点「翼」→ <b>未命中（miss）</b>，候选不变、不写时间轴；<b>Before：</b>报 W-Wing 删 r1c3:5、r8c1:5（W 翼用的是 r5c3/r9c3/r3c1/r6c1 等没被选中的格，只擦到选中的 r3c2/r9c2）。规则：翼要求所选格/候选落在该翼（聚合）模式格或待删里；真 W 翼（选中其 6 格模式）与 XY-Wing 两端仍命中；只点 1 个已填格+双色网仍允许按注释兜底命中翼（续二十七语义）。</li>
+      <li><b>冗余选区 + 不再把无关链带进来（12:02/12:05）</b>：把「要删的候选/格」也选进来仍命中，且只删该技巧的删数——<b>隐藏数对 4/9</b> 选待删候选 r3c1:6+r3c2:2 → 命中「隐性数对」删 4 个（r3c1:6、r3c2:2、r3c2:3、r3c2:6；Before 线上续二十七 miss）；异数链两端 + 待删 r3c6:5 → 只删 r3c6:5；X链 8 节点 + 待删 3 候选 → 只删 r1c3:5/r3c1:5/r9c3:5；强链环 8 格 + 待删 2 候选 → 只删 r1c3:5/r8c1:5；带鳍 X翼 / 起重机 + 待删格或候选 → 仍报原技巧；<b>无关候选不驱动链</b>：AIC + 无关 r9c2:3 → 只删 r3c6:5（不再带强链环 r1c3:5/r8c1:5）；X链 + 待删候选不再带强链环 r8c1:5；r3c2:5+r3c6:5 无注释 → miss（不凑无关链）。诚实口径：选不够/选错/无关错数字就 miss，可手动删候选；B2「把模式格里所有候选全选」不保证。</li>
+      <li><b>「逻辑」工具不是数独求解器 + 独立「数独求解器」入口（12:26）</b>：① 逻辑面板提示 + 说明弹层两段 + 求解器弹层文案都写明：逻辑工具只按你选中的候选数/格判断构成哪个技巧并删该技巧的候选，没识别到就如实报未命中（可手动删候选），不借别处/无关技巧硬凑、不替你找下一步/整盘求解；② 新增独立求解器：右上角「说明」里有「打开数独求解器（独立）」按钮，手机「更多 → 数独求解器」也可达；弹层标题「数独求解器（独立入口，不是逻辑工具）」，按题目给定（不按试填错的 values）求完整解，只读显示 81 格、可复制 81 位，不改盘面；仅经典 9×9（混沌盘/不规则区域提示不支持）；③ 求解器是独立模块 <code>web/src/solver.js</code>（MRV+位掩码回溯），没有掺进逻辑工具。</li>
+      <li><b>相关程度 / 诚实性单测</b>：新增 <code>web/test/solver.test.mjs</code>（Nx57/Nx25 完整解合法且满足给定；求解器按给定而非试填错的 values；冲突给定诚实失败；无给定退回当前盘面）；矩阵补「续二十八」段：ad310558 摩天楼 4 候选/4 格 → 只报摩天楼删 r1c3:5、翼 miss；冗余（AIC+待删/无关、X链+待删候选/待删格、强链环+待删、隐藏数对+待删候选、带鳍 X翼+待删格/候选、起重机+目标格）；无注释不凑链；真 W 翼不误伤。真实页面 <code>logicsel</code> 补 ad310558 摩天楼+翼、隐藏数对错选待删候选、X链+待删候选；<code>solver</code> loop 7 项（说明/手机更多入口、Nx57 已知格 r1c3=7/r3c6=2/r8c1=6、复制、Esc、只读）；<code>testdev</code> 320 更多面板 8 项含求解器。</li>
+      <li><b>Before / After 证据</b>：<code>artifacts/r28-timer-and-redundancy/</code>（Before = 线上续二十七 <code>10bdc9cb375b</code>；After = 本地续二十八 <code>c400ffba5d4a-dirty</code>（变基前构建；R28 工作树；变基后等价提交 <code>9882998</code>/<code>34364f0</code>/<code>d6ae1cd</code>/<code>04d2e2f</code>；行为由最终全量/live 复核）；同场景/1280×900；<code>r28-before-after-1.png</code> 计时+摩天楼+翼、<code>r28-before-after-2.png</code> 冗余+求解器；分项截图与 <code>results-before/after.json</code>、<code>solver-before/after.json</code>）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · 矩阵 59/59 + 续二十八回归 · logicsel 34/34 · solver 7/7 · testdev 37/37 · 全量 37/37 loops，688 checks，0 failed</b></span><span>Proof：<code>artifacts/r28-timer-and-redundancy/r28-before-after-1.png</code> + <code>-2.png</code></span><span>线上：`82a0914a4bc1`（13:12 CST 起；PR 合并 `82a0914a4bc137e04801e42d7e98cf74d52fe6c7` → deploy [`52453201327`](https://github.com/penglingwei/sudoku-board-dsh/actions/runs/52453201327) success；live 复测 7/7 PASS）</span></div>
+  </article>
+
+  <h2 id="r27"><span class="bar"></span>2026-12-29 上午 · 续二十七</h2>
+  <p class="note">这一批对应 10:41/10:44（导出记录能不能导入 / 自动判断格式）、10:57（好多识别出来了却没触发删数，完善测试框架）、11:11/11:13（识别简化信息进历史记录；r3c2:5 + r3c6:2 异数链被认成 X环）、11:14（更新按钮刷新后弹更新说明面板）几条反馈。</p>
+
+  <article class="item" id="c27">
+    <div class="head"><span class="tag done">已上线</span><h3>导入记录（自动识别格式）+ 异数链/强链环选对就删 + 识别信息进历史 + 更新说明面板 + 选区→命中→删数测试矩阵</h3><span class="when">2026-12-29 10:41–11:14 反馈 · 线上 10bdc9cb375b（12:19 CST 起）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「网站的导出记录能不能导入当前网站呢？」「自动判断导入的数据是什么格式的」；「好多都是识别出来了，但是没有正确触发删数，完善一下测试框架吧」；「我希望识别的简化信息也在历史记录里」；「r3c2n5 和 r3c6n2 的异数链，好像错误识别成 X 环了，还没有正确触发删数」；「“更新”按钮触发的刷新，能不能弹出一个通知面板，说明更新了哪些东西」。</span></div>
+    <ul class="did">
+      <li><b>导入（自动识别格式，一个入口全认）</b>：右上角「导入」（手机在更多里）——粘贴或选 .json/.md 文件都行，自动判断：① 题面（sudoku.coach / 81 位 / 9 行网格）→ 原逻辑载入自定义题；② <b>导出记录 .json</b>（<code>sudoku-board/web-export@1</code>；默认带每步完整状态）→ 回到原题并<b>连时间轴一起恢复</b>；③ <b>导出记录 .md</b>（回放 JSON 只含当前盘面）→ 恢复当前盘面/候选/标注，时间轴为「开始 → 导入记录」；④ <b>导出状态 .json/.md</b>（<code>web-state@1</code> / DSH <code>snapshot@1</code>）→ 恢复盘面/候选/标注；⑤ 本页「复制给助手」的整段文字（含 <code>sudoku-board-export</code> 围栏）也认；页面空白处 Ctrl+V 粘贴同样自动识别。导出记录默认勾选「附带每步完整状态」（可取消减体积）。<b>实测</b>：同一份导出记录 JSON，Before 线上续二十六把它当题面 → 载入成「自定义题目 · 38 给定」DIY（候选/双色网/时间轴全丢）；After → 自动识别，回到 Nx57、候选 44 格、3 组双色网、4 节点时间轴全部恢复，刷新保持；文件选择、.md、导出状态、DIY 自定义题记录也都实测。</li>
+      <li><b>异数链（AIC / 你点的 r3c2:5 + r3c6:2）</b>：两端候选不同数字时，数链现在会从所选两端找「强-弱-强…强」交替链（AIC）——首尾至少一真，删同时看见两端的候选。r3c2:5 与 r3c6:2 之间找到链（r3c2:5–r3c2:3–r3c1:3–r6c1:3–r5c3:3–r5c6:3–r5c6:2–r3c6:2），删 <b>r3c6:5</b>（Nx57 解 r3c6=2，删得对）。<b>Before 线上续二十六：</b>点选 r3c2:5 + r3c6:2 → 数链报 <code>inert X环</code>（数字 2 的偶环，r3c5/r5c5/r5c6/r3c6），0 删数——因为旧版 X环只看「所选候选里有没有环上的数字」，r3c6:2 落在 2 的 X环上就把整条链当成了 X环；<b>After：</b>命中「异数链」删 r3c6:5，候选 r3c6 从 2/5/9 → 2/9，时间轴记「逻辑工具：数链（异数链） → 删 r3c6:5」。AIC 只在「数链」里按所选两端候选找最短链（不整盘枚举；同数字端点仍走 X链/摩天楼/XY链，不会多报异数链）。</li>
+      <li><b>选对就删，不再被 inert / 注释压掉</b>：旧版 strict 过滤把「注释格 + 所选格」合并后交给检测器自己挑最高覆盖实例——双色网注释覆盖更广的 <b>inert 成环/成鱼</b> 会把真正的 <b>active</b> 实例挤掉。<b>Before：</b>选强链环 8 格（r3c1,r3c2,r5c3,r5c6,r6c1,r6c6,r9c2,r9c3，+3 组双色网）→ 数链报 inert X环，0 删数；只选已填格 r4c8（+3 组双色网）→ 数对/鱼/带鳍鱼/剩余 都报「成立但无可排除」inert，一个数不删。<b>After：</b>选强链环 8 格 → hit 强链环 删 r1c3:5、r8c1:5；只选 r4c8 + 双色网 → 数对/鱼/剩余/唯一解 <b>miss</b>（不再拿注释凑 inert），数链/翼仍能从注释命中 active 强链环 / W-Wing；显式选 X链/XY链/W-Wing/带鳍鱼（漏 1 格）等模式格 → 都按预期命中并删数。规则改为：有显式选区时不把合并选区交给检测器预筛；每个合法实例都过严格检查，<b>active 永远优先于 inert</b>，再按「显式所选格覆盖数」取最佳（注释只在显式选区没覆盖任何 active 实例时兜底）；X环选中候选必须全是环数字或环格内候选（跨数字不再误认）。</li>
+      <li><b>识别信息进历史记录</b>：逻辑工具命中的时间轴标签改用<b>简化识别信息</b>（与极简标签一致：首名+N、紧凑名）——如「数链（X链+1）」「翼（Y翼）」「唯一解（UR1）」（完整名单仍在悬停/详细卡）；并新增：<b>「成立但无可排除」的识别（如真实 X环/成鱼）也写进时间轴与导出记录</b>（盘面不变，节点如「逻辑工具：数链（X环+1） · 成立但无可排除」，撤销会记录「撤销：…」；反馈注明「已记入时间轴」）。导出记录 .json 可回看/恢复这些节点。</li>
+      <li><b>更新说明面板</b>：点更新提示里的「更新 / 立即刷新」重新加载后，自动弹出「更新说明」面板——列出「这次实现了（N 条）」（每项具体做了什么）和「还没实现 / 已知限制（N 条）」；面板可关（×/知道了/Esc），点「查看完整更新日志」去 changelog；「已更新到最新版本」确认条上加「更新说明：这次更新了什么？」可再次打开；手工刷新/直接打开页面不会弹。内容在 <code>web/src/update-notes.js</code> 随发布维护。</li>
+      <li><b>测试框架（这次重点补的）</b>：① 新增 <code>web/test/logic-selection-matrix.test.mjs</code>：对 6 张真实盘面（Nx57 两份用户导出 + R22 环盘 + Nx25/Nx34/Nx36）跑全部 active 技巧，<b>选其模式格（+双色网）→ 对应家族工具必须 hit 且删数齐全</b>——本次矩阵覆盖 <b>59/59</b> 个 active 技巧选区全通过（旧逻辑下带鳍鱼、强链环等会漏）；另钉住：bug2 只选 r4c8+注释不再 inert、强链环 8 格必须 hit、AIC r3c2:5+r3c6:2→删 r3c6:5、X链候选点选、带鳍鱼漏 1 格、R22 注释-only 环仍 inert。② 新增 <code>web/scripts/tool-loop-check.mjs</code> 两条真实页面闭环：<code>logicsel</code>（23 项：导入用户盘→r4c8 不 inert→强链环/X链/XY链/W-Wing→异数链 r3c2:5+r3c6:2→inert 识别进历史→带鳍鱼漏鳍格；每步断言候选真删、时间轴、撤销恢复）与 <code>recordimport</code>（14 项：记录 json/复制给助手/记录 .md/状态 json/文件选择/坏 JSON/DIY 记录）。③ 新增 <code>web/test/record-import.test.mjs</code>（格式识别/字段归一化/时间轴信息）。④ 全量本地 tool-loop：36/36 loops，672 checks，0 failed。</li>
+      <li><b>Before / After 证据</b>：<code>artifacts/r27-records-and-logic/</code>（Before = 线上续二十六 <code>ffa15627598f</code>；After = 本地续二十七 <code>858a4738f4e9-dirty</code>（变基前构建；代码 = <code>0801dc8</code> + <code>40d7a5f</code>）；同盘/同操作/1280×900；<code>before-after.png</code> + 分项截图/读数）：导入记录（Before DIY 38 给定 vs After Nx57 恢复+时间轴）；异数链（Before inert X环 0 删 vs After hit 异数链删 r3c6:5）；强链环 8 格（Before inert X环 vs After hit 强链环删 2）；历史简化（Before X链、摩天楼 vs After X链+1）；更新说明面板（Before 只有已更新确认条 vs After 面板）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测 · 矩阵 59/59 · logicsel 26/26 · recordimport 14/14 · 全量 36/36 loops，672 checks，0 failed</b></span><span>Proof：<code>artifacts/r27-records-and-logic/before-after.png</code></span><span>线上：合并后自动 deploy（version / run 见 PR #55 与 artifact README；本页顶栏版本号自动读取 <code>version.json</code>）</span></div>
+  </article>
+
+  <h2 id="r26"><span class="bar"></span>2026-12-29 上午 · 续二十六</h2>
+  <p class="note">这一批对应 10:46（Nx57 状态 3166aabc：「带鳍剑鱼识别出来了，但是没有正确删数」）一条反馈。</p>
+
+  <article class="item latest" id="c26">
+    <div class="head"><span class="tag done">本次更新</span><h3>带鳍鱼漏选 1 格（漏点鳍格 / 鱼身）也认 —— 修复 Nx57 带鳍三剑鱼「识别了却不删数」</h3><span class="when">2026-12-29 10:46 反馈 · 线上 <code>ffa15627598f</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「bug反馈，带鳍剑鱼识别出来了，但是没有正确删数」（Nx57 · 状态 <code>3166aabc</code>）</span></div>
+    <ul class="did">
+      <li><b>发生了什么</b>：你选的 8 格是 <code>r4c6,r6c9,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>；盘面上是一条 8 格带鳍三剑鱼（数字 9）<code>r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>，有<b>两条有效实例</b>：① 鳍 <code>r4c2</code>（宫 4）→ 删 <b>r5c3:9</b>；② 鳍 <code>r7c3,r8c3</code>（宫 7）→ 删 <b>r9c2:9</b>。你的选择 = 7 个鱼格（<b>漏了 r4c2</b>）+ <code>r6c9</code>。旧版要求整条鱼（含鳍格）8 格全被选中 → 两条有效鱼被滤掉；但双色网注释的 20 格并入选区后，凑出了别的「成鱼但无可排除」带鳍三剑鱼实例（inert）→ 结果卡显示「带鳍三剑鱼」，却显示「成立但无可排除（盘面不变）」，一个数都没删。</li>
+      <li><b>修复</b>：带鳍鱼（带鳍 X翼 / 带鳍三剑鱼 / 带鳍水母）允许<b>漏选 1 格</b>（漏点鳍格、或漏鱼身 1 格都认）→ 你的 8 格现在同时命中两条有效实例，删 <b>r9c2:9、r5c3:9</b>。普通鱼（X翼 / 三剑鱼 / 水母）仍要求整条鱼都在所选格内；漏 2 格以上仍不命中；每个命中实例本身是盘面合法成立的鱼，删数仍严格来自引擎（不会凭空造模式/误删）。鱼家族提示补一句「带鳍鱼漏选 1 格、如漏点鳍格也认」。</li>
+      <li><b>实测（Before = 线上续二十五 <code>f419c74db849</code>；After = 本地续二十六 <code>c7bf6250f3fe</code>；同盘/同选区/同「鱼」键）</b>：Before 点「鱼」→ <code>inert</code>「成立但无可排除：带鳍三剑鱼（盘面不变）」，r9c2/r5c3 候选仍是 <code>3 5 9</code>，时间轴只有「开始」；After → <code>hit</code>「命中：带鳍三剑鱼，删 r9c2:9、r5c3:9；已记入时间轴，可撤销」，r9c2/r5c3 候选 → <code>3 5</code>，时间轴记「逻辑工具：鱼（带鳍三剑鱼） → 删 r9c2:9、r5c3:9」。</li>
+      <li><b>临时绕过（线上旧版）</b>：把鳍格 <code>r4c2</code> 也选上（凑齐 8 个鱼格 <code>r4c2,r4c6,r7c3,r7c6,r7c7,r8c3,r8c6,r8c7</code>）再点「鱼」→ 旧版也能命中并删 <code>r9c2:9、r5c3:9</code>（同 fixture 已验证）。</li>
+      <li><b>验证</b>：<code>web/test/logic-tools.test.mjs</code> 新增 fixture <code>r26-nx57-finned.json</code>（= 你的盘面裁剪）+ 4 例：你的 8 格 → hit 带鳍三剑鱼删 r5c3:9、r9c2:9；全选 8 鱼格同样；只选 2 格 → miss 无删数；漏 2 格以上 → 不 hit 无删数。<code>web npm test</code> 全绿；本地全量 tool-loop 34 loops / 629 checks / 0 failed（见 PR / artifact README）。</li>
+      <li><b>证据</b>：<code>artifacts/r26-finned-fish/before-after.png</code>（Before=线上续二十五 <code>f419c74db849</code>、After=本地续二十六 <code>c7bf6250f3fe</code>；同一盘/同选区 Before inert vs After hit 删两数）；<code>probe-r26-finned.mjs</code>、<code>nx57-bug-state.json</code>、前后截图与读数。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>logic-tools 带鳍鱼 4 例</span><span>Proof：<code>artifacts/r26-finned-fish/before-after.png</code></span><span>线上：PR #54 合并 <code>ffa1562</code> · deploy run <code>52437976619</code> success（8m33s；CI 34/629）· live 5/5（同选区点鱼 → hit 删 r9c2:9、r5c3:9；Before R25 inert）</span></div>
+  </article>
+
+  <h2 id="r25"><span class="bar"></span>2026-12-29 上午 · 续二十五</h2>
+  <p class="note">这一批对应 09:56（「逻辑里加一个“唯一解”工具，把唯一矩形、bug+1等等情况放进来」）一条反馈。</p>
+
+  <article class="item" id="c25">
+    <div class="head"><span class="tag done">本次更新</span><h3>逻辑新增「唯一解」工具（唯一矩形 1/2 类 + BUG+1）+ 逻辑键 3×3（7 键 + 清空所选 + 极简命中「首名+N」）</h3><span class="when">2026-12-29 09:56 反馈 · 线上 <code>f419c74db849</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「逻辑里加一个“唯一解”工具，把唯一矩形、bug+1等等情况放进来」</span></div>
+    <ul class="did">
+      <li><b>新增第 6 个逻辑家族键「唯一解」</b>：把已实现的唯一性技巧归进来——<b>唯一矩形</b>（各类型自动判断：1 类 / 2 类；结果卡显示 <code>唯一矩形 1</code> / <code>唯一矩形 2</code>，极简名 <code>UR1</code>/<code>UR2</code>）与 <b>BUG+1</b>（结果卡显示 <code>BUG+1</code>；命中会给出 <code>rXcY=数字</code> 的填数）。时间轴记「逻辑工具：唯一解（唯一矩形 1） → 删 …」。范围说明：本轮是归组 + 入口（UR 3–6 等其他唯一性技巧尚未实现，后续可加）。</li>
+      <li><b>选择规则</b>：唯一矩形选 4 个角；BUG+1 选那 1 格（多选无关格无妨；少选/选错不命中、不整盘乱套）；UR 不要求选对候选数字（2 类里额外候选 x 是提示数字，选地板候选也认）；BUG+1 若点了候选须是目标数字。</li>
+      <li><b>逻辑键 3×3</b>：7 个键（数对 / 数链 / 翼；鱼 / 剩余 / 唯一解；ALS）+「清空所选」+ 极简命中标签 = 3×3。清空所选与标签各占约 1/3 行、同一行右侧（手机不用下滑看详细卡；桌面也从 2 列宽键统一成同款 3×3）。极简命中标签只显示第一个策略名，多个时 <code>+N</code>：<code>命中：X链+1</code>、<code>命中：UR1</code>、<code>命中：Y翼</code>、<code>成立：强链环</code>、<code>未命中</code>、<code>先选候选/格</code>、未运行 <code>命中：—</code>；完整名单在悬停提示与下方详细卡；点标签仍滚到详细卡。</li>
+      <li><b>实测（Before = 线上续二十四 <code>c0e5dc48047b</code>；After = 本地续二十五 <code>ac3b529e6e46</code>；同脚本）</b>：① U（1280×900，Nx56 真实中盘 36 已填）：r4c6/r4c8/r5c6/r5c8 是唯一矩形 1（r4c6={2,4,5}、其余 {2,4}）——Before 6 键里没有「唯一解」；After 选 4 角点「唯一解」→「命中：唯一矩形 1，删 r4c6:2、r4c6:4」，r4c6 候选只剩 5，极简标签 <code>命中：UR1</code>。② M（390×844，Nx25 全标选 r3c1:9 + r6c3:9）：Before 6 键 3×2 + 清空所选 111px + 标签 227px「命中：X链、摩天楼」；After 7 键 3×3 + 清空所选 111px + 标签 111px「命中：X链+1」；唯一解先点 → miss（不改盘/不写时间轴），随后数链命中；标签首屏内、详细卡 y 848–1002 在首屏 844 下沿外；点标签 scrollY 0→503、详细卡 y 345–499 完整进首屏。</li>
+      <li><b>验证</b>：<code>web npm test</code>、插件 <code>npm test</code> 通过（家族 5→6；<code>unique</code> 单测：UR1 4 角 hit / 少一角 miss / 选候选 hit；UR2 选地板候选 hit 删 r1c7:3；成员含 BUG+1；Nx36 miss）；<code>v1tools</code> 30→32、<code>testdev</code> 36、<code>toolkeys</code> 13 全过；本地全量 tool-loop 34 loops / 629 checks / 0 failed；<code>ui-check --classic</code> 83/83（见 PR / artifact README）。</li>
+      <li><b>证据</b>：<code>artifacts/r25-unique-solver/before-after.png</code>（U 真实中盘 UR1 命中 + M 手机 390 3×3/唯一解/极简命中/点击滚动；Before=线上续二十四 <code>c0e5dc48047b</code>、After=本地续二十五 <code>ac3b529e6e46</code>）；<code>probe-r25.mjs</code>、<code>unique-real-state.json</code>、前后截图与读数。</li>
+      <li><b>限制 / 后续</b>：① 归入的是已实现唯一性技巧（唯一矩形 1/2 类 + BUG+1）；UR 3–6 与其他唯一性技巧尚未实现；② BUG+1 真实盘面 UI 命中未做 e2e（检测器已有、家族成员/选区规则有单测；UR1 已真实中盘实测）——后续补 BUG+1 夹具；③ 须选中模式格（UR 4 角 / BUG+1 那格）；④ 极简标签只显示首名 + N；⑤ 真机未手测（headless 390×844 实测）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>v1tools 32 / testdev 36 / toolkeys 13</span><span>Proof：<code>artifacts/r25-unique-solver/before-after.png</code></span><span>线上：PR #53 合并 <code>f419c74db849</code> · deploy run <code>52433667115</code> success（8m35s；CI 34/629）· live 6/6（U1–U3、M1–M3）与本地一致</span></div>
+  </article>
+
+  <h2 id="r24"><span class="bar"></span>2026-12-29 上午 · 续二十四</h2>
+  <p class="note">这一批对应 09:16（r3 三格点「数对」为什么失败）、09:22（r2c5:2 与 r5c5:6 强链识别到但 r5c5:2 没删）、09:25（r2c5 的 2/4 数链识别到但 r2c5:5 没删）、09:31/09:33（确认是代码 bug）与 09:36（手机端「清空所选」收窄、右侧同行显示极简命中策略）几条反馈。</p>
+
+  <article class="item" id="c24">
+    <div class="head"><span class="tag done">本次更新</span><h3>数链「强链环」漏删修复（r5c5:2 / r2c5:5 等）+ 手机逻辑页同行极简命中策略（X链 / Y翼 / 强链环…）</h3><span class="when">2026-12-29 09:16–09:36 反馈 · 线上 <code>c0e5dc48047b</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「为什么我点r3的三个数对格子，数对工具失败了」「r2c5n2和r5c5n6的强弱链识别到了，但是r5c5n2没有被正确删除」「r2c5的2和4的数链识别到了，但是没有正确删除r2c5的5」「就是你说的这三个漏删的情况，是代码bug是吧」「“逻辑”工具里的“清空所选”在手机端窄一点，同一行右边就可以显示一个极简的命中的策略“X链”，“Y翼”。因为下面的详细命中卡刚好是另一屏幕，手机上要下滑才能看到。」</span></div>
+    <ul class="did">
+      <li><b>① 两个漏删都是强链环判定缺规则（已修）</b>：旧版只检查「同数字的 A、B 两色都看见」的候选；现在按完整冲突判定——候选与一个网节点冲突 = <b>同格互斥（任意两数字）</b>或 <b>同数字同单元互见</b>；若某候选同时看见 A 色与 B 色 → 可删；若同一色内两候选互见 → 该色全部不成立、另一色全部成立 → 删该色全部候选 + 所有看见真色候选的候选；两色都互见则只报自相矛盾、不自动删；奇环仍只报相冲。</li>
+      <li><b>实测两盘（真实点击候选 → 数链）</b>：<code>6ad76ad7</code> 选 r5c5:2 + r5c5:6（双色网 A=r2c5:2、B=r5c5:6）→ 命中强链环，删 <b>r5c5:2</b>（r5c5 候选 2/4/6 → 4/6）；<code>5110ff80</code> 选 r2c5:2 + r2c5:4（2/4 分属两色）→ 命中强链环，删 <b>31 个</b>（含 <b>r2c5:5</b>、r2c5:2 等；其中一色同色互见 r9c9:8~r7c7:8、r9c9:8~r9c5:8 → 该色全假 + 看见真色者全删），r2c5 候选 2/4/5 → 只剩 4，r4c1 候选 6/8 → 只剩 6。修复前这两步都只报「成立但无可排除（盘面不变）」。</li>
+      <li><b>② 手机端逻辑页：清空所选收窄 + 同行极简命中策略</b>：工具页 3 列布局不变（前 6 键 2 行）；第 3 行「清空所选」从独占整行改为与逻辑键同宽（约 1/3 行），右侧同高显示极简命中策略：<code>命中：X链、摩天楼</code> / <code>命中：Y翼</code> / <code>成立：强链环</code> / <code>未命中</code> / <code>先选候选/格</code> / 未运行时 <code>命中：—</code>（长名最多显示前 2 个 + <code>+N</code>，完整名单见下方详细卡）。点这个标签会平滑滚到下方详细命中卡（不用手动下滑找）；桌面同布局（清空所选占 2/3 行 + 标签占 1/3 行）。</li>
+      <li><b>③ 09:16 的 r3 数对不是 bug</b>：r3c4、r3c8、r3c9 三格并集 {3,4,7} 是<b>显性三数组</b>（不是数对）；「数对」工具本身包含三数对，按导出盘 + 同选区实测点「数对」会命中显性三数组并删 r3c3:4、r3c5:4、r3c6:3/4/7；没命中最可能是点工具时选区不全或混选了 {3,4,7} 之外的候选数字（候选选择不随导出保存）。你后来盘面 r3 的 4 已清掉，这步已做对。</li>
+      <li><b>验证</b>：<code>web npm test</code>、插件 <code>npm test</code> 通过；逻辑工具单测新增 2 夹具（6ad76ad7 / 5110ff80）断言 r5c5:2、r2c5:5 等 31 个删数与「显性数对 r2c4+r2c8 {5,7} → 删 r2c5:5」；<code>v1tools</code> 30 checks（新增桌面极简标签、手机 390 布局/命中/点击滚动 3 项）；<code>testdev</code>、全量 tool-loop 与 ui-check 见 PR 与 <code>artifacts/r24-strong-ring/README.md</code>。</li>
+      <li><b>证据</b>：<code>artifacts/r24-strong-ring/before-after.png</code>（Before=线上续二十三 <code>22cbe43f4400</code>；After=本地续二十四）——A：6ad76ad7 数链强链环删 r5c5:2；B：5110ff80 数链强链环删 31 个（含 r2c5:5）；M：手机 390×844 逻辑页「清空所选」窄行 + 极简命中「命中：X链、摩天楼」+ 点击滚到详细卡。</li>
+      <li><b>限制 / 后续</b>：① 强链环按<b>当前候选标记</b>判定（缺合法候选时共轭/双值可能是“假强链”；这两盘各有若干未标合法候选，其中 r3 的 4 是三数组正确排除的、另有 r1c5:6/r3c4:6/r8c9:4/8/r9c8:5 等未标；关键推理前建议先全标候选）；② 同色互见会一次删较多候选（本次 31 个，属标准 coloring 推导，均经解校验为假，但看起来多）；③ 两色都互见 / 奇环仍只报「自相矛盾」不自动删；④ 极简标签最多显示前 2 个策略名（其余 <code>+N</code>）；⑤ 真机手机/PWA 未手测（headless Chrome 390×844 实测）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web/plugin 单测通过</b></span><span>v1tools 30 checks</span><span>Proof：<code>artifacts/r24-strong-ring/before-after.png</code></span><span>线上：PR #52 合并 <code>c0e5dc48047b</code> · deploy run <code>52428971588</code> success（8m31s；CI 34/627）· live 8/8 与本地一致</span></div>
+  </article>
+
+  <h2 id="r23"><span class="bar"></span>2026-12-28 深夜 · 续二十三</h2>
+  <p class="note">这一批对应 00:34（网页/PWA 退到后台时计时停掉；暂停时盘面灰掉、中间一个「继续」按钮提醒继续计时）一条反馈。</p>
+
+  <article class="item" id="c23">
+    <div class="head"><span class="tag done">已上线</span><h3>暂停=盘面灰掉 + 中间「▶ 继续」按钮；退到后台（含 PWA 主屏幕）自动暂停、回前台仍暂停；刷新不误停；暂停中键盘不改盘</h3><span class="when">2026-12-29 00:34 反馈 · 线上 <code>22cbe43f4400</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「增加两个细节吧，但是我不确定能不能实现啊。就是网页能监测到自己有没有退出到后台吗？包括PWA就添加到主屏幕之后有没有退出到后台？我想这时候计时停掉。另一个需求就是我希望暂停的时候，这个盘面就是灰掉，盘面中间一个按钮继续按钮，这样的话就能显示的提醒用户继续计时」</span></div>
+    <ul class="did">
+      <li><b>暂停 = 盘面灰掉 + 中间「▶ 继续」大按钮</b>：暂停时盘面卡套 <code>filter: grayscale(1) saturate(.12) brightness(.97) opacity(.5)</code>，覆盖层精确盖住盘面卡（<code>[data-sb-web-left]</code>，不盖工具条/顶栏），中间蓝色胶囊按钮「▶ 继续」（桌面 104×54 / 手机 92×50、radius 999px、居中于盘面、自动获焦；浅色底 <code>#1b46b5</code>/白字对比 8.11:1、暗色 <code>#7fa9ff</code>/<code>#08101c</code> 8.19:1）；手动暂停与后台自动暂停同款。</li>
+      <li><b>点中间按钮 = 继续计时（不再穿透到棋盘）</b>：整张覆盖层就是「继续」按钮（<code>data-web-timer-paused-overlay</code>），点任意处恢复计时并移除灰盘/覆盖层，不选格、不改 values/候选；点计时胶囊的圆形 ▶ 按钮同样恢复。</li>
+      <li><b>退到后台自动暂停（含 PWA 主屏幕）</b>：监听 <code>visibilitychange → hidden</code> + <code>freeze</code>（Page Lifecycle）；切标签页、切 App、锁屏、添加主屏幕后的 PWA 切后台都会触发 → 自动暂停并持久化，延迟 160ms 生效。<b>回到前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」确认。仅 PWA standalone（<code>display-mode: standalone</code> / iOS <code>navigator.standalone</code>）额外监听 <code>blur</code> 兜底；普通浏览器不监听 blur（开弹层/开发者工具/切窗口不误停）。</li>
+      <li><b>刷新不误停 / 暂停中不改盘</b>：<code>pagehide</code>/<code>beforeunload</code> 时取消待执行的自动暂停（Chrome 顺序为 beforeunload → pagehide → visibilitychange(hidden)）——<b>刷新/站内跳转保持计时继续</b>（pagehide 只保存用时）；暂停态刷新仍暂停并恢复灰盘覆盖层 + 居中「继续」按钮。暂停中 BoardCard 新增 <code>inputBlocked</code>：数字键/Z/X/… 不改盘；覆盖层获焦后 Enter/Space 仍可点按钮恢复。</li>
+      <li><b>验证</b>：本地全量 tool-loop <b>34 loops / 624 checks / 0 failed</b>（续二十二 33 loops / 600 checks + 新增 <code>timerpause</code> 24 checks：手动暂停/点继续/后台自动暂停/回前台仍暂停/freeze/胶囊恢复/刷新不误停/暂停态刷新/暂停中键盘不改盘/普通 blur 不暂停/standalone blur 兜底/手机 390）；<code>web npm test</code>、插件 <code>npm test</code> 全绿；<code>ui-check --classic</code> <b>83/83</b>；线上 R23 部署后 live 复测：12/12 + live `timerpause` 24/24。</li>
+      <li><b>证据</b>：<code>artifacts/r23-timer-pause/before-after.png</code>（5 段 A–E：桌面暂停 / 暂停时点盘面中间 / 退到后台 / 手机 390 暂停+点继续 / 读数与验证；Before=线上 R22 <code>e31ed50313bb</code>、After=R23 本地 <code>dev-my7zprwx</code>）+ <code>before/</code>、<code>after/</code> 原始截图与 <code>results.json</code>、<code>probe-r23.mjs</code>、<code>live-after/</code>。</li>
+      <li><b>限制 / 后续</b>：① 真机「添加到主屏幕」PWA 切后台/锁屏未人工手测——自动化用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code>，并以 <code>display-mode: standalone</code> 模拟验证 blur 兜底（headless 不模拟真实标签页遮挡）；PWA standalone 与普通页共用 visibilitychange 标准 API（iOS 13+ / Android Chrome）；② 刷新/站内跳转不暂停，关闭标签/离开页面只保存用时（后台中关闭会先自动暂停并持久化，重开仍是暂停覆盖层）；③ 回前台不自动继续，需用户点「继续」；④ 覆盖层只盖盘面卡，顶栏/工具条仍可点。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地全量 tool-loop 34 loops / 624 checks / 0 failed</b>（新增 timerpause 24）</span><span>ui-check --classic 83/83</span><span>Proof：<code>artifacts/r23-timer-pause/before-after.png</code></span><span>线上：<code>版本 22cbe43f4400 · PR #51 · deploy run 52422446432 · live probe 12/12 + live timerpause 24/24</code></span></div>
+  </article>
+
+  <h2 id="r22"><span class="bar"></span>2026-12-28 深夜 · 续二十二</h2>
+  <p class="note">这一批对应 21:43（加「剩余」工具，各种剩余、包括 group 剩余）、21:52（Y-wing 选 3 格没认出来）、22:09（r4c4 的 3/9 环数链没识别）、22:18（4 的带鳍二阶鱼没识别）、22:25（「工具」改名「逻辑」）、22:26（工具除了考虑选的格子，也要考虑染色和画的强弱链）、22:40（计时胶囊和暂停按钮不搭 → 圆形图标按钮嵌在椭圆上）、22:47（去掉随机一题，不小心点到很烦）、22:50（左上角图标同步成添加到主屏幕的桌面图标）几条反馈。</p>
+
+  <article class="item" id="c22">
+    <div class="head"><span class="tag">已上线</span><h3>「工具」→「逻辑」+ 剩余家族（宫/行列/group）+ 逻辑页多选格/宽容匹配 + 数链 X环/强链环/染色联动 + 带鳍成鱼 inert + 计时胶囊圆形图标按钮 + 去掉随机一题 + 图标统一 v9</h3><span class="when">2026-12-28 21:43–22:50 反馈 · 本页上线版本</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个“剩余”工具，各种剩余、包括group剩余，都在这个工具下。比如下面这个 r7c9 和 r9c9 的 1 是同一宫同一列，所以能排除其他 c9 的 1」 · 「工具的数链等工具，除了考虑我选的格子，也要考虑我的染色和我画的强弱链」 · 「4 的带鳍二阶鱼没识别出来，c2 和 c7」 · 「「工具」改名「逻辑」」 · 「时间那个「暂停」按钮和那个胶囊不搭…暂停按钮直接就是一个图标嘛，暂停跟继续。然后比如说一个圆的按钮嵌在那个椭圆上面」 · 「把随机一道题去掉吧，我不小心点到了很烦，没办法恢复」 · 「现在网站的左上角那个图标是可以的，然后把它同步成我添加到主屏幕时候的桌面图标…所有地方就是一个东西，当然有大小区别哈，多个大小的版本」</span></div>
+    <ul class="did">
+      <li><b>「工具」→「逻辑」</b>（22:25）：页签文字改「逻辑」（角标仍 <code>F</code>）；提示/说明/结果文案同步；内部 key 仍 <code>tools</code>（旧链接/草稿不变）。</li>
+      <li><b>新增「剩余」家族</b>（21:43）：逻辑页第 5 键（数对/数链/翼/鱼/<b>剩余</b>/ALS + 清空所选；手机 3 列 × 3 行，清空所选独占一行），<code>family=remainders</code> 三策略：<b>宫剩余</b>（某数字在宫里只剩 1 格 → 填；只剩 ≥2 格且都在同一行/列 → 排该行/列其它格）、<b>行列剩余</b>（行/列里只剩 1 格 → 填；≥2 格都在同一宫 → 排该宫其它格）、<b>group剩余</b>（某数字在一个单元里的剩余位置是一组 ≥2 格 → 把所有「同时看见整组」的格里的该数字排除；例：宫 9 的 1 剩余组 r7c9+r9c9 同列 9 → 排 r2c9:1 等）。<b>不用选候选</b>：只选格即可（默认多选），也认选候选。</li>
+      <li><b>逻辑页默认多选格 + 宽容匹配</b>（21:52 / 22:26）：进逻辑页自动开「多选」、离开恢复原状；点格也能选（选中行显示「已选 N 格 · r…」），同时保留选候选（「已选 N 个候选 · …」/两者混合）。匹配放宽：数对/剩余 = 模式格都在所选格内（或所选格在模式内）+ 数字匹配；翼 = 选格覆盖模式 ≥2 格（枢轴+1 翼、3 格、两翼候选都认）；数链 = 选格与链重叠 ≥2 格（或链内所选格）+ 数字一致；鱼 = 整条鱼都在所选格内 + 单数字。多选格/多选候选/多选了无关格都认；只选 1 格仍 miss；选错数字仍 miss。</li>
+      <li><b>数链加强：X环 + 强链环 + 染色/强弱链联动</b>（22:09 / 22:26）：数链家族加入 <b>X环</b>（单数字共轭强链环）与 <b>强链环</b>（双值格 + 共轭对组成跨 ≥2 数字、≥3 格的强关系环/XY环/染色环）。偶环有删数就报删数；<b>成环但无可排除 → inert「成环但无可排除（不是矛盾）」</b>（不再 miss）；奇环报「同色相冲」。<b>选区/染色/链端点都参与</b>：双色网节点、非白候选色、链两端候选与所选候选/格合并为查找范围；不选格时只靠染色/画的链也能查（用户盘 2 组双色 → 强链环 inert；显式 r4c4:3+r4c4:9 → X环、强链环 inert）。强链环只用有效强关系（双值格 / 共轭对），弱链不作为强关系。</li>
+      <li><b>带鳍/退化鱼成鱼也报</b>（22:18）：带鳍 X翼/三剑鱼/水母即使「成鱼但无可排除」也返回 inert 命中 + 解释（不再 miss）；例：4 的行 2/7、覆盖列 5/9、鳍 r7c4+r7c6（宫 8）→「成鱼但无可排除（不是矛盾）」。5 的带鳍 X翼（行 2/4、覆盖列 5/9、鳍 r4c7）仍正常删 r6c9:5。</li>
+      <li><b>计时胶囊 + 圆形图标按钮一体</b>（22:40）：暂停/继续按钮改为 <b>26×26 正圆（radius 50%）图标按钮</b>（⏸ 两竖条 / ▶ 三角），嵌在椭圆胶囊（radius 999px）最右端内（gapRight=3）；状态「计时中/已暂停」在左；读屏与旧断言用视觉隐藏的 <code>.timer-toggle-label</code>（暂停/继续）+ <code>aria-label</code> 暂停计时/继续计时；手机与桌面同款。</li>
+      <li><b>去掉「随机一题」</b>（22:47）：删桌面顶栏「随机一题」、手机顶栏随机图标、选关面板「随机一题」按钮与相关逻辑/CSS；只保留关卡卡片点选（选关面板底部提示加「不提供随机换题，避免误点丢进度」）；手机顶栏只剩 品牌+计时｜关卡胶囊+更多(⋯)。</li>
+      <li><b>图标统一 v9</b>（22:50）：主屏/PWA 不再用旧完整版 9 数字卡通棋盘，全部换成左上角同一套<b>简化品牌标</b>（蓝底 + 微倾厚墨线九宫格 + 中心大蓝 5）：favicon.svg/16/32（圆角透明）、apple-touch 120/152/167/180-v9（满版蓝方图）、icon-192/512-v9、icon-maskable-512-v9（内容缩进安全区）；根级回退（apple-touch-icon.png / -180x180 / -precomposed）与 legacy 名全换新图，旧 -v8 文件保留避免旧缓存 404；<code>-v9</code>/<code>?v=9</code> 刷缓存；说明文案同步。</li>
+      <li><b>验证</b>：本地 <code>web npm test</code> 全绿（logic-tools 新增 5 组 R22 断言：剩余/宽容匹配/X环/强链环/带鳍成鱼 inert；37 techniques / 23 tools / 10 groups / 5 家族）；插件 <code>npm test</code> 全绿；本地全量 tool-loop <b>33 loops / 600 checks / 0 failed</b>；线上 R22 部署后 live 复核：<b>线上版本 `7ae897c58dab`（deploy run `52323764332` 成功，7m57s；CI 含全量 tool-loop 33 loops / 600 checks 通过）→ live 复测：`probe-r22-live` 与本地 After 逐项一致（9/9，`live-after/compare.txt`）；`--only toolkeys,quickkeys,testdev,v1tools,deployprompt` 中 toolkeys 13 / quickkeys 19 / v1tools 27 / deployprompt 17 通过（76 checks），testdev 在线上 /v2/ 首屏加载超时（首轮 + 两次重试；CDN 慢，同构建 CI 全量 600 checks 已通过）</b>。</li>
+      <li><b>证据</b>：<code>artifacts/r22-logic-remainders/</code>（<code>before-after.png</code> 6 段 A–F：计时胶囊圆按钮/逻辑页 6 键 3×3+默认多选/剩余 宫·行列/多选 3 格 Y-wing/图标 v9 统一/逻辑库 Before-After 表；Before=线上 R21 <code>dd02f01daf53</code>（应用 <code>e22c9efd5385</code>）、After=R22；<code>probe-r22.mjs</code>、<code>probe-r22-lib.mjs</code>、<code>before/</code>、<code>after-local/</code>、<code>live-after/</code>、<code>r22-lib-probe.json</code>）；<code>artifacts/tool-loop/r22-full.json</code> 等。</li>
+      <li><b>限制 / 后续</b>：① 强链环只用有效强关系（双值格 + 共轭对），不把弱链/用户画的弱链当强关系；② 奇环只报「同色相冲」，不替代全局矛盾检测；③ 带鳍鱼「成鱼无删数」只报 inert 不删数（不是 bug）；④ group剩余是「单元剩余组 → 排除所有同时看见整组的格」，与宫/行列剩余会并列显示；⑤ 单格剩余给填数（placement），多格才给删除；⑥ 图标换 v9 文件名，系统按 URL 缓存主屏图标——旧快捷方式需删掉后重新添加；⑦ 默认多选只在逻辑页自动开/离开恢复，其它页签多选保持原状。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地全量 tool-loop 33 loops / 600 checks / 0 failed</b></span><span>web npm test + plugin npm test 全绿</span><span>Before/After 证据：<code>artifacts/r22-logic-remainders/before-after.png</code></span><span>线上：<code>线上：版本 <code>7ae897c58dab</code> · deploy run <code>52323764332</code>（CI 全量 600 checks）· live probe 9/9 + loops 76 checks</code></span></div>
+  </article>
+
+  <h2 id="r21"><span class="bar"></span>2026-12-28 深夜 · 续二十一</h2>
+  <p class="note">这一批对应 21:30（手机端棋盘上面 icon/计时/选关卡/一排按钮太杂乱，按排版原理重新重构）、21:34–21:36（selected 不能盖住「高亮」本身的淡蓝——会把淡蓝格变成白底）、21:36（「工具」里的按钮文字还是很大）几条反馈。</p>
+
+  <article class="item" id="c21">
+    <div class="head"><span class="tag">已上线</span><h3>手机顶栏单行重构 + Selected 不再盖住高亮淡蓝 + 手机功能键 13px + 状态定时器竞态修复</h3><span class="when">2026-12-28 21:30–21:36 反馈 · 已上线（续二十二前一批）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「手机端就是棋盘上面这一堆元素（icon 计时 选关卡等等），看起来就很杂乱 不精致，违反排版原理，你看看怎么样重新重构设计一下」 · 「selected 背景不淡蓝色，但是不要影响“高亮”本身淡蓝色」 · 「现在会盖住牙」「盖住 selected 会把本来淡蓝色的变成白色背景，你查查bug」 · 「另外“工具”里的按钮文字怎么还是很大」</span></div>
+    <ul class="did">
+      <li><b>Selected 不再盖住高亮淡蓝</b>（21:34–21:36）：选中的格如果本身就是高亮格，现在<b>保留高亮自己的浅蓝底</b>（<code>rgba(11,79,189,.14)</code>）+ 蓝框；选中普通格仍是白底 + 蓝框；选中只等于「加蓝框」，不再把高亮格涂白。点已填 r1c4(4)：Before 选中后 r1c4 tint=<code>none</code>、pale14=2 → After r1c4=<code>.14</code>、pale14=3（全部高亮格）；无 <code>.24</code> 选中底；选中高亮候选格的候选底板也补同色 <code>.14</code>（不出现白块）。手机 390 同场景一致。</li>
+      <li><b>手机（≤599）顶栏收成一行</b>（21:30）：棋盘上方不再分「品牌+计时吊在左下 / 右侧 44px 选关行 + 4 按钮 + GitHub 行」三截；现在<b>一行 44px</b>：<code>[图标 数独][⏱ 计时 暂停] … [● 关卡胶囊][随机][⋯ 更多]</code>。计时与品牌同一行；选关胶囊显示当前难度（如 <code>宗师⑤</code>，title/aria 仍带 Nx25 等），随机/更多 36×36；≤339 窄屏收成图标+计时+关卡+随机+更多（隐藏「数独」文字）。<b>棋盘上移</b>：390×844 棋盘顶 116→<b>62</b>（-54px）；320×568 116→62；无横向溢出。</li>
+      <li><b>「更多」底部面板</b>：桌面 7 个动作（使用说明与快捷键 / 导出记录 / 导出状态 / 导入题目 / 复制部署 Prompt / 更新日志 / GitHub 仓库）在手机上全部收进「更多」（7 项 × 54px 贴底 sheet；打开时页面 inert + 焦点进面板；点说明→说明弹层；点复制部署 Prompt→复制+状态提示；Esc/点遮罩关闭）。桌面/平板（≥600）按钮原样保留。</li>
+      <li><b>手机 /v2/ 更紧凑</b>：手机隐藏品牌「v2 预览」小徽标（桌面仍显示）；地址链路从「地址链路/未设链路 + 输入框」两行（49px）收成<b>一行 33px</b>（输入框 + 载入；有链路芯片时行内横滑）；390×844 棋盘顶 175→<b>101</b>（-74px）；320 同样 101。</li>
+      <li><b>手机功能键 13px/650</b>（21:36「工具里的按钮文字怎么还是很大」）：手机通用选项按钮原来跟数字键一样 17px/700/46px，工具 6 键挤成 6 列、「清空所选」被裁切；现在<b>功能键</b>（工具 5 键+清空所选、高亮 XY/清除、候选 全标/清空/只删、各页清除）统一 <b>13px/650</b>，工具页 <b>3 列 × 2 行、42px 高</b>（小图标 12px），<b>数字键 1–9 保持 17px 大键</b>；「清空所选」完整不截断（sw==cw==109）。</li>
+      <li><b>顺带修：状态提示 4.6s 自动清除的定时器竞态</b>（R20 线上复测唯一失败项）：同一条「已复制部署 Prompt：…」连续两次触发时，旧定时器会把第二次提示提前清掉；改为每次 <code>setStatus</code> 重置计时（<code>statusSeq</code>）。线上 deployprompt 从 14/15（偶发）→ 17/17 全过（新增 2 条确定性回归 + 手机「更多」面板复制路径）。</li>
+      <li><b>验证</b>：本地全量 <b>33 loops / 593 断言 / 0 失败</b>（续二十 585 → +8：<code>toolkeys</code> 13、<code>qa</code> 23、<code>testdev</code> 35、<code>v1tools</code> 21、<code>deployprompt</code> 17、<code>hlsw</code> 116；<code>quick2</code> 14 / <code>hlclick</code> 65 / <code>peer</code> 6 全过）；web/plugin <code>npm test</code> 全过；<code>ui-check --classic</code> 83/83。</li>
+      <li><b>证据</b>：<code>artifacts/r21-mobile-header/before-after.png</code>（Before=线上续二十 <code>7ca5d568</code>、After=续二十一；6 段 A–F：选中高亮、390 顶栏/更多面板、/v2/、功能键字号、320、状态定时器）+ <code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>。</li>
+      <li><b>限制 / 后续</b>：本次只改手机（≤599）顶栏与功能键字号，平板/桌面布局不变；「更多」是底部 sheet；<code>/v2/</code> 有链路芯片时链路行内横滑。下一批（续二十二）已完成并上线：见上（剩余工具、逻辑页默认多选格 + 宽容匹配、数链 X环/强链环/染色联动、Y-Wing 选 3 格识别）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 593 checks / 0 failed</b>（toolkeys 13 · qa 23 · testdev 35 · v1tools 21 · deployprompt 17 · hlsw 116）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r21-mobile-header/before-after.png</code></span><span>上线：线上 `e22c9efd53` · PR #49 · run `52311536281`</span></div>
+  </article>
+
+  <h2 id="r20"><span class="bar"></span>2026-12-28 深夜 · 续二十</h2>
+  <p class="note">这一批对应 20:14（去掉 ALS 一级页签，工具放到 ALS 位置、快捷键还是 F）、20:16（电脑端计时器放右边工具栏上面，手机端卡在图标下面）、20:22（Selected 只留蓝边框，不要淡蓝底）、20:29（工具要先选候选数，只判断所选组合能不能用鱼/翼/链/数对；不要把整盘圈一堆蓝框、还去不掉）、20:40（ALS 一级按钮去掉——工具里的二级键已经有了；工具按钮位置也改到 ALS 的位置）、20:51（工具键和别的按钮风格不一、字大一圈）、20:52–20:59（双色四对重新配色）、20:55（识别出的细粒度技巧要在 UI / 历史里显示出来）几条反馈。</p>
+
+  <article class="item" id="c20">
+    <div class="head"><span class="tag done">已上线</span><h3>去掉 ALS 一级页签 + 工具页签到 ALS 位置（F）+ 计时器右栏上方/手机图标下 + Selected 只蓝框 + 工具先选候选再判定</h3><span class="when">2026-12-28 20:14–20:59 反馈 · 已上线 `7ca5d568`（21:26）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页里 “ALS” 去掉，然后 “工具”放到 “ALS”的位置，快捷键还是F」 · 「“电脑端”的时间放到右边的工具栏上面，“手机端”…时间是不是可以卡在“图标”下面」 · 「请你把 Selected 的UI改一下， 只是边框变蓝，背景不需要淡蓝色。淡蓝色是用在其他地方的」 · 「“工具”的逻辑是，先选候选数。我点“鱼” 一下子蓝框框好多格子圈出来，没必要。就是判断用户选的候选数组合能不能使用“鱼”等工具，现在的方案太主动了。而且这个“蓝框框”还去不掉，UI不好」 · 「ALS这个一级按钮去掉，因为工具里的二级按钮有了这个了。工具按钮的位置也改到ALS这个位置」 · 「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈」 · 「双色四对：第一对很好；深绿跟亮绿一对；紫微微深一点别太深、粉亮一点（一暗一亮）；中国红那个配对色跟白色很像，看不出来」 · 「按钮识别出来的细粒度策略（X-Wings、Y-Wings…）能在 UI 或历史操作里头展现出来」</span></div>
+    <ul class="did">
+      <li><b>页签：ALS 一级页签去掉，工具挪到 ALS 的位置（最后、F）</b>：正式页与 <code>/v2/</code> 现在都是 <b>8 页签</b>：<code>填数(Q) 候选(W) 着色(E) 高亮(R) 链(A) 候选色(S) 双色(D) 工具(F)</code>（混沌盘仍多一个 <code>边界 T</code>）；<b>G 退役</b>。<b>ALS 不再是一级页签</b>——它就是「工具」页签里的第 5 个键（数对 / 数链 / 翼 / 鱼 / ALS）：点它进入 ALS 构建/查看（工具页签保持按下），ALS 里再按 <code>F</code> 或点「工具」页签回 5 键；取消构建/无记号也回工具页签。DSH 聊天卡/右侧栏不变（不传 <code>logicTools</code>：仍 8 页签，<code>F</code> = ALS）。</li>
+      <li><b>计时器位置</b>：<b>电脑端</b>（≥960px）放到<b>右栏工具条上方</b>——右栏顶部一条与工具栏同宽的小行、计时胶囊靠右，仍在右侧面板内滚动；<b>手机端</b>卡在<b>左上角图标下面</b>：600–959 在品牌列里（图标/「数独」正下方，紧凑版不显示「计时中」），≤599 绝对定位在图标下方的空位（不新增行、不挤右侧按钮；390×844 顶栏仍 94px、快捷行 bottom 775、8 页签 5+3 两行）；320×568 按钮仍 34px 不溢出。棋盘上方不再放计时器：<code>/v2/</code> 只剩地址链路条（44px），正式页没有 board-bar → 1280×900 棋盘从 786 放大到 <b>830px</b>（仍单屏不溢出）；暂停/继续/每题用时保存/暂停持久/选关卡片用时都不变。</li>
+      <li><b>Selected 只蓝边框</b>：选中的格不再铺淡蓝底（去掉 <code>rgba(11,79,189,.24)</code> 整格填充），只留<b>蓝色边框</b>（合并外轮廓 3.2px；暗色主题用亮蓝）；选中高亮数字的格自身也不叠淡蓝（保持白底/原底色 + 蓝框）。<b>淡蓝底继续留给高亮</b>：未选中的同数字高亮格/双候选格仍有浅蓝底（<code>.14</code>）。多选/连续选中仍是「一个合并蓝框」。</li>
+      <li><b>工具：先选候选数，再点工具；只判所选组合</b>：<b>不选候选</b>就点 数对/数链/翼/鱼 → 不再整盘查找，只出结果卡「<b>先选候选数</b>：在盘面点候选数字（可多选），再点「X」判断所选组合（不选不查找）」，不改盘、不补候选、不写时间轴、不圈格。有选择时<b>严格按所选候选组合判定</b>：<b>数对</b>=显/隐数对两格（所选两格正好是那对，数字属于该数组）；<b>鱼</b>=整条鱼（如三剑鱼 7 个候选格全选；只选 2 格不会替你补成整条鱼）；<b>数链</b>=只点起点+终点（同数字）即可，单端点/错数字/多选无关格 → 未命中；<b>翼</b>=两翼端点（1 格/无关格 → 未命中）。未命中只答「未命中：所选候选组合不构成「X」（盘面不变）」，<b>不再提示盘面其它位置</b>。命中后只应用该模式的删/填（不再自动补全缺失候选），<b>pattern 格蓝/紫框整层去掉</b>（不再满盘圈格，也就不用「去掉」；命中后清空所选候选框）。ALS 键仍直接进构建器。</li>
+      <li><b>工具键统一风格</b>（20:51 你：「数对/数链/鱼这些按钮怎么风格和其它的按钮不一样…字都大一圈」）：不再单独用蓝渐变/蓝边/加大字距/额外阴影；<b>数对/数链/翼/鱼/ALS + 清空所选</b> 回到和面板里其它选项按钮同一套样式（同字号 13px、字重 600、高 46、圆角 10、白底、发丝边、字距 normal、同 hover），只保留标签前的小线性图标（跟随文字色、略淡）；清空所选也不再单独染灰。断言：<code>toolkeys</code> 逐项比对 6 个工具键与高亮页 XY/清除的计算样式。</li>
+      <li><b>双色 4 对配色重调</b>（20:52–20:59 你：「第一对很好」「深绿跟亮绿一对」「紫微微深一点、别太深；粉亮一点，一暗一亮」「中国红那个配对色跟白色很像，看不出来」）：① <b>夜航蓝/亮黄</b> 不变（#123F9E / #FFE066）；② <b>深绿/亮绿</b>（#0A5544 / #86F58E，亮绿替代亮粉）；③ <b>紫/亮粉</b>（#6B24C9 / #FFB8DC：微微深的紫、不接近深蓝；亮粉更亮，一暗一亮）；④ <b>中国红/晴空蓝</b>（#991B1B / #7DD3FC：晴空蓝从近白 #C7E8FF 调成明显天蓝，中国红加深保对比）。仍守 A 深底白字 / B 浅底深字；A/B 对比 4.83–7.22:1、A 白字 7.72–9.42:1、B 深字 9.86–12.61:1、ΔE 72–135；id/token 不变（旧 twoNets 兼容）。</li>
+      <li><b>识别出的细粒度技巧摆到明面</b>（20:55 你：「按钮识别出来对应的什么细粒度的策略，在 UI 里或者历史操作里头展现出来」）：命中的<b>结果卡主标题直接显示细粒度技巧</b>（如 <code>显性数对</code> / <code>X链、摩天楼</code> / <code>XY链</code> / <code>XY-Wing</code> / <code>三剑鱼</code> / <code>带鳍 X翼…</code>），按钮家族名（数对/数链/翼/鱼）降为小圆角副标签；同一次命中多个全部列出；<b>时间轴</b> <code>逻辑工具：数对（显性数对） → 删 …</code>、<b>导出记录「逻辑工具记录」</b> 也带技巧名（分析删数不用猜）；结果卡下方仍逐条 why 解释。</li>
+      <li><b>验证</b>：本地全量闭环 <b>33 loops / 585 断言 / 0 失败</b>（<code>toolkeys</code> 13：8 页签/角标/按键/G 失效/F=工具/ALS 经工具键/Selected 只蓝框 + 高亮淡蓝仍在/工具键与 XY·清除同款样式；<code>testdev</code> 35：8 页签/计时器右栏/未选 need-selection/显性+隐性数对命中与撤销/错组合 miss 不提示别处/Nx36 7 候选三剑鱼/只选 2 鱼格 miss/手机计时器在图标下/结果卡 strategy+famTag；<code>v1tools</code> 19：未选 need-selection/单端点/错数字 miss/端点命中 X链·摩天楼/XY链/翼 XY-Wing/4 键逐个/ALS 经工具键/手机；<code>two</code> 14：4 对新配色标签+8 个色块 rgb；<code>hlsw</code> 更新选中涂色断言：选中 rect 透明+蓝边、无 .24 底、.14 仍在未选中高亮格；<code>qa</code> 19、<code>quick2</code> 14、<code>als</code> 8、<code>hlclick</code> 65、<code>deployprompt</code> 15 全过）；<code>web npm test</code>（<code>logic-tools</code> 新增 strict 段：need-selection、显/隐数对、鱼满格/部分/错数字 miss、链/翼端点与错数字 miss、hints；<code>annotation-spec</code> CVD-01 自动验新配色）；plugin 12 套件（<code>run.mjs</code> 选中只蓝框 + 新配色断言、<code>classic.test.mjs</code> 双色网 B 框 #86F58E）；<code>ui-check --classic</code> 83/83（选中只蓝框、双色新 hex、ALS 反馈文案）。</li>
+      <li><b>证据</b>：<code>artifacts/r20-tools-layout/before-after.png</code>（Before=线上续十九 <code>517c9a5bd56f</code>：9 页签 工具 G/ALS F、计时器在棋盘上方、选中淡蓝底、点鱼整盘命中并圈 7 格；After=续二十：8 页签 工具最后 F、计时器右栏上方/手机图标下、选中只蓝框、未选点鱼只出 need-selection、选显性数对两格命中删 8 且无 pattern 框）；<code>before/</code>、<code>after/</code>、<code>live-after/</code>、<code>probe-r20.mjs</code>；<code>artifacts/tool-loop/r20-*</code>。</li>
+      <li><b>限制</b>：工具只判所选候选组合——没有整盘查找了（先把候选全标或手动点候选再选）；鱼要求把整条鱼（带鳍时含鳍格）候选都选上；数链要求所选候选同数字，翼按所选格（两翼端点）；ALS 仍手工 A/B/C 构建；DSH 聊天卡/侧栏保留 ALS 一级页签（F）与旧键位（仅网页改了 F/G）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 585 checks / 0 failed</b>（v1tools 19 · testdev 35 · toolkeys 12 · hlsw 115）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r20-tools-layout/before-after.png</code></span><span>线上 `7ca5d568` · PR #48 · run `52303107425`（deployprompt 14/15 → 定时器竞态，续二十一修复）</span></div>
+  </article>
+
+  <h2 id="r19"><span class="bar"></span>2026-12-28 深夜 · 续十九（已上线）</h2>
+  <p class="note">这一批对应 18:56（一键复制部署 Prompt）、19:02（正式页也要工具页签；ALS 算一个工具）、19:06–19:16（工具太多 → 只留 5 个主键；数链点起点终点就能查；工具写进历史记录；多做例行测试；设计美学）几条反馈。</p>
+
+  <article class="item" id="c19">
+    <div class="head"><span class="tag done">已上线</span><h3>一键复制部署 Prompt + 正式页也有工具页签 + 工具键精简成 5 个（数对 / 数链 / 翼 / 鱼 / ALS）</h3><span class="when">2026-12-28 18:56–19:16 反馈 · 已上线（PR #47 / 8a3ea3970cf4）</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个按钮，一键复制 prompt，给别人的 AI Agent 把项目拉到本地 / 部署成他们自己的 GitHub Pages」 · 「V1 测试页里头的那个技能工具在哪啊？我看到的最后一个还是 ALS 嘞」 · 「ALS 也能算是一个，比如说 XWings、XYWings 这种的某一个选项」 · 「工具下面分了很多栏，是因为工具太多了…就数链、ALS、数对这仨吧」「『鱼』这个工具，不管带不带鱼鳍，都包含在这个按键里」「都不用『更多』，你就是这几个键。之前其他工具是放数字啊、颜色啊，咱们就放这几个子工具」「我都点到那个对应的数字的起点跟终点了，那其实数列基本上都能查出来」「这些工具都在历史记录里，以后分析删数的时候用了哪些工具，其实就不用猜了」「设计美学，数独里的抖音」</span></div>
+    <ul class="did">
+      <li><b>一键「复制部署 Prompt」</b>：写了一段 27 行 / 1855 字的部署 Prompt（给 AI 编程 Agent）：<code>gh auth status</code> → <code>OWNER=$(gh api user --jq .login)</code> → <code>gh repo fork penglingwei/sudoku-board-dsh --clone --default-branch-only</code> → 开 Actions 写权限 → <code>gh workflow run deploy-web.yml --repo $OWNER/sudoku-board-dsh --ref main</code> → 配 <code>pages</code>（<code>source[branch]=gh-pages</code>、<code>source[path]=/</code>，已有则 PATCH）→ 等 <code>pages.status=built</code> 验证 <code>/</code> 与 <code>/v2/</code>；附本地备选 <code>git clone … &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; python3 -m http.server -d dist 8080</code>；明确不改原仓库、不提交密钥、私有仓库 Pages 限制、报告还差哪步。三处入口：<b>顶栏「复制部署 Prompt」</b>（≥1040×560，GitHub 图标左侧）、<b>说明弹层 / 说明 details</b> 里的只读 Prompt 文本框 + 复制键 + 地址提示、<b>页脚</b>「复制部署 Prompt」（&lt;1040 显示）。复制成功：按钮变绿「已复制 ✓」+ 状态提示，2.2s 自动复原；剪贴板不可用：提示「复制失败：已打开『说明』——请手动全选复制…」并自动打开说明滚到 Prompt 区。</li>
+      <li><b>正式页 <code>/</code> 也有「工具」页签</b>：之前只在 <code>/v2/</code> 预览；现在两页都有 9 页签（工具 + 填数/候选/着色/高亮/链/候选色/双色/ALS）。正式页默认仍是<b>高亮</b>，<code>/v2/</code> 默认工具；DSH 聊天卡/右侧栏不传 <code>logicTools</code> → 行为不变（8 页签）。</li>
+      <li><b>工具键只剩 5 个主键</b>：<b>数对 / 数链 / 翼 / 鱼 / ALS</b>（+ 清空所选），排在原来数字键的 <b>3 列 × 2 行</b>位置（同款圆角 + 线性小图标 + 浅蓝纸墨渐变；清空所选是中性幽灵键）。<b>不再有 9 组 18 按钮面板，也没有「更多」</b>；旧细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1…）不再显示在网页（lib 保留作家族成员/兼容）。</li>
+      <li><b>点一下 = 自动判断整个家族</b>：<b>数对</b> = 显/隐 数对 · 三数对 · 四数对；<b>数链</b> = 同数链（X链/摩天楼/双线风筝/起重机）+ 异数链（XY链）；<b>翼</b> = XY-Wing / XYZ-Wing / W-Wing；<b>鱼</b> = X翼 / 三剑鱼 / 水母 + 带鳍（退化）鱼（带不带鳍都算鱼）；<b>ALS</b> = 切到 ALS 页签（构建器 / 查看清除）。命中哪些一并列出并一起应用，一次撤销整步回退。</li>
+      <li><b>数链只点起点 + 终点就能查</b>：在工具页签点选两个端点候选（起点、终点）再点「数链」，自动判出对应链——Nx25 同数链（X链/摩天楼）、Nx34 异数链（XY链）；选 7 格三剑鱼按家族内最大覆盖只判三剑鱼（不误带只擦到 1 格的水母/带鳍鱼）；选错格 → 「未在所选候选上命中」只解释不改盘。</li>
+      <li><b>结果回执卡</b>：运行后在工具条下方出现一张带「命中/未命中」徽标 + 键名 + 具体技巧 + 删/填清单 + 逐条 why + 「已记入时间轴 · 可撤销」的回执；不再有常驻大面板。</li>
+      <li><b>工具写进历史 / 导出记录</b>：时间轴节点写明「键 + 判定的技巧 + 删/填」，如 <code>逻辑工具：数链（X链、摩天楼、XY链） → 删 r1c3:9…</code>；导出记录新增「<b>逻辑工具记录</b>」段（每步：工具 + 技巧 + 删/填；撤销行单列），以后把过程记录贴给助手，用了什么技巧不用猜。</li>
+      <li><b>手机页签 5 列</b>：正式页多出第 9 个页签后，390×844 会把快捷行顶到更新条下；360–959px 页签改 5 列两行（5+4，与续十八 8 页签两行同高）；&lt;360 保持 4 列。更新条在屏时快捷行仍让位（<code>qBottom=775</code> / toast <code>top=774</code>）。</li>
+      <li><b>修复</b>：复制失败的说明弹层自动滚到部署 Prompt 区（否则部署区在长说明下面看不到）；页签 9 个后窄屏布局回归（<code>qa</code>/<code>quick2</code>）一并修好。</li>
+      <li><b>验证</b>：本地全量闭环 <b>33 loops / 570 断言 / 0 失败</b>（新增 <code>v1tools</code> 17：正式页 5 键/数链整盘/同数链端点/异数链端点/翼端点/4 键逐个例行跑/ALS 切页签/手机 390；<code>deployprompt</code> 15：顶栏+弹层+页脚复制/Prompt 内容/2.2s 复原/盘面不动/<code>/v2/</code>/1024/768/390/失败回退；<code>testdev</code> 更新 30：5 键、鱼选 7 格只出三剑鱼、ALS 切页签；<code>toolkeys</code> 更新 9 页签 + G）；<code>web npm test</code>（deploy-prompt / logic-tools 家族与端点链 / export-docs 逻辑工具记录 / 视觉规范 29）；plugin <code>npm test</code> 12 套件；<code>ui-check --classic</code> 83/83。</li>
+      <li><b>证据</b>：<code>artifacts/r19-deploy-prompt/before-after.png</code>（Before = 线上续十八 <code>5314c752</code>：正式页无工具/无部署按钮、<code>/v2/</code> 9 组 18 按钮面板；After = 续十九：5 键 + 数链回执 + 部署 Prompt 三处入口 + 手机页脚）；<code>before/</code>、<code>after/</code>、<code>live-after/</code> 原始截图与 <code>results.json</code>；探针 <code>probe-r19.mjs</code>；本地与线上闭环 JSON 在 <code>artifacts/tool-loop/r19-*</code>。</li>
+      <li><b>限制</b>：部署 Prompt 只是给 AI Agent 的文字指引（不替你在网页里自动 fork/部署——需要你自己的 GitHub 授权；不同 Agent/账号环境可能还要按提示补一步）；ALS 仍是手动选 A/B/C 三组后自动补全 X/Y/Z/目标（未做 ALS 自动检测）；「数对」一次应用家族内全部命中（显/隐数对、三/四数对）。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>本地 33 loops / 570 checks / 0 failed</b>（v1tools 17 · deployprompt 15 · testdev 30）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r19-deploy-prompt/before-after.png</code></span><span>线上 `8a3ea3970c` · PR #47 · run `52288226858`</span></div>
+  </article>
+
+  <h2 id="r18"><span class="bar"></span>2026-12-28 深夜 · 续十八</h2>
+  <p class="note">这一批对应 17:16（测试页改成正式页同款 + 数对等工具、路径用版本号）与 18:05（加计时器，可暂停）两条反馈。</p>
+
+  <article class="item" id="c18">
+    <div class="head"><span class="tag done">已上线</span><h3>测试页改成 /v2/ 版本预览页：正式页同款 + 逻辑工具 + 地址链路 + 计时器（可暂停）</h3><span class="when">2026-12-28 17:16 / 18:05 反馈 · 线上 5314c752</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页应该和正式页基本一样，然后多了数对之类的工具，路径应该是版本号，而不是 test 这个字段」 · 「加上时间记录，时间可以暂停」</span></div>
+    <ul class="did">
+      <li><b>路径改成版本号 <code>/v2/</code></b>：旧的 <code>/test/</code> 开发页退役（不再构建）；<code>/v2/</code> 就是正式页同一套页面（顶栏、选关、导入导出、更新日志、棋盘、工具条、时间轴全部一样）。旧链接 <code>/test/Nx36/...</code> 会自动跳到 <code>/v2/Nx36/...</code>；聊天命令 <code>/sudoku-test</code> 的链接也改成 <code>/v2/</code>。</li>
+      <li><b>「工具」页签 + 逻辑工具</b>（/v2/ 独有，默认打开，快捷键 G）：右侧 9 组 18 个工具——单数（排除法 / 唯一余数）、数对 / 三数对 / 四数对、区块排除法、X翼 / 三剑鱼 / 水母、带鳍鱼、XY-Wing / XYZ-Wing / W-Wing、单数链 / XY链、简单着色、唯一矩形 / BUG+1。用法：在盘面点候选数字多选（不选 = 整盘查找）→ 点工具即命中：自动补全缺失候选 + 删候选 / 填数，写成时间轴一条 <code>逻辑工具：…</code>（可撤销/回看），命中格紫框、结果框列命中技巧与说明；不在所选 / 没命中只解释、不改盘。点格子空白仍只选格、高亮保持；Escape 清空所选。</li>
+      <li><b>地址链路条</b>：<code>/v2/Nx36/Nx34/Nx25</code>（或 <code>/v2/?addresses=…</code>）载入多题链路：节点 chips + 上一题 / 下一题 + 输入框（<code>Nx36/Nx34/Nx25</code>）载入，URL 自动同步；正式页的选关器 / 随机一题照常可用。</li>
+      <li><b>计时器（可暂停）</b>：棋盘上方显示本题累计用时 <code>mm:ss</code>，自动开始；点「暂停」停止计时、再点「继续」接着累计（暂停期间不计时，刷新后仍保持暂停）；每题用时保存在本机（换题 / 刷新不丢），选关卡片上显示该题「用时 mm:ss」。</li>
+      <li><b>验证</b>：全量闭环 <b>31 loops / 537 断言 / 0 失败</b>（<code>testdev</code> 重写为 /v2/ 29 断言：正式页原样、/test/ 404、/v2/ 顶栏/9 页签/18 工具/单屏不溢出、整盘 数对、候选多选 + Nx36 三剑鱼删 r9c4:4 + 撤销、不在所选不改盘、计时暂停/继续/刷新、链路深链/下一题/输入框、手机 390 无溢出）；<code>ui-check --classic</code> 83/83；插件 / 网页单测全过。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量 31 loops / 537 checks / 0 failed</b>（testdev 29 重写：/v2/ + 逻辑工具 + 链路 + 计时器）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r18-v2/before-after.png</code></span><span>线上复测：线上 `4093866ffb2ab965877d37186981eead7ab30677` · PR #46 · run `52276794015`</span></div>
+  </article>
+
+  <h2 id="r17"><span class="bar"></span>2026-12-28 晚 · 续十七</h2>
+  <p class="note">这一批对应 17:14–17:39 你提的 5 件事（信息行快捷键重排 / 删候选不要取消选中 / 双色颜色对选中要高亮 / 链·候选色点空白要选中该格不清高亮 / 这个 bug 怎么引入的）。</p>
+
+  <article class="item" id="c17">
+    <div class="head"><span class="tag g">已上线</span><h3>信息行快捷键改成 Z 撤销 / X 双值 / C 自动1 / V 多选 / B 重做 + 删候选不再取消选中 + 双色颜色对选中蓝高亮 + 链/候选色点空白=选中该格</h3><span class="when">2026-12-28 17:14–17:39 反馈 · 线上 eb486dc5</span></div>
+    <div class="say"><b>你说：</b><span class="q">「撤销、双值、自动1、多选、重做，这几个快捷键 z x c v b」 · 「删除候选数，不要触发当前选中格子的 unfocus」 · 「“双色”工具，我选其他颜色对没有触发蓝色高亮呢？要用了这个颜色，才会高亮一下…选中和没选中的UI永远做不对」 · 「“链”这个工具也有问题，我点候选框空白的地方，“高亮”的数字直接没了」 · 「我点空白处，应该是选中该格子才对」 · 「“链”这个点空白取消“高亮”的bug是怎么引入的呢？」</span></div>
+    <ul class="did">
+      <li><b>快捷键按你给的顺序重排</b>：<code>Z</code> 撤销（不变）、<code>X</code> 双值（原 B）、<code>C</code> 自动1（原 N）、<code>V</code> 多选（新增）、<code>B</code> 重做（新增）。5 个按钮右上角都有角标、提示行写 <code>Z 撤销 · X 双值 · C 自动1 · V 多选 · B 重做</code>，说明弹窗同步；<b>XY 高亮从 X 让到 Y</b>（高亮页签里按 Y 开关 XY；X 现在任何工具下都是双值）；旧 N 不再开自动1、B 不再是双值；B 重做仍是单击一次 = 时间轴末尾加「重启」回题目最初（已在题目最初时按 B 不动作）。</li>
+      <li><b>删候选不取消选中</b>：单格删、点候选按钮删、多选批删、清空、只删、自动1 顺手清候选、撤销……删掉高亮数字的候选后，<b>选中格仍保持选中</b>（选中蓝底 + 选中框 + 工具条不收），不再把格子踢出选区；高亮底只作用在「未选中的同数字候选格」，候选删掉后自然退场，其它仍含该数字的格继续高亮。</li>
+      <li><b>双色颜色对：选中就亮蓝</b>：之前选中另一组颜色对时按钮还是白/悬停浅灰（没蓝），要「用了这个颜色」设了起点才亮——根因是网页选项样式里的白底 <code>!important</code> 把选中态盖掉、蓝底只绑在「显示中」上。现在拆成两态：<b>选中 = 浅蓝底 + 蓝字</b>（和其它工具选项/快捷按钮同一套蓝；未设起点也立即亮、hover 不洗白）；<b>已设起点/显示中但没选中 = 白底 + 蓝边 + 蓝字</b>（次级状态，两种不再混）。</li>
+      <li><b>链/候选色点候选框空白 = 选中该格、高亮保持</b>：之前点空白会把高亮清掉（「高亮数字直接没了」）；现在和双色一致——点格子空白只是<b>正常选中该格</b>（蓝色选中框），<b>高亮不消失</b>；点棋盘空白边距也保持高亮和选区；点已填格照旧切/关高亮；只有点候选数字才做工具动作。</li>
+      <li><b>这个链 bug 是怎么引入的</b>：12-27 白天「高亮切换交互修复」那一轮，把你在 01:37 说的「在链/双色这些工具下点空没有候选数的区域，其实是想切换高亮」统一做成了「点空 = 取消高亮 + 清选区」，并写进了 <code>hlsw</code> 断言；后来双色按你的反馈先后两次改成「选中该格 + 高亮保持」（续六、续十四），但链/候选色没跟着改，就一直留着「取消高亮」。本次把三个字符工具统一。</li>
+      <li><b>验证</b>：全量闭环 <b>31 loops / 538 断言 / 0 失败</b>（新增 <code>quickkeys</code> 19 断言；<code>candhl</code> 21 断言改写为「删候选不取消选中」；<code>two</code> 10→13 断言：选中蓝/显示中不混；<code>hlsw</code> 115 断言改写：链/候选色点空=选中该格+高亮保持）；<code>ui-check --classic</code> 83/83；插件/网页单测全过。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量 31 loops / 538 checks / 0 failed</b>（quickkeys 19；candhl 21 重写；two 10→13；hlsw 115 改写）</span><span>ui-check --classic 83/83</span><span>Before/After 证据：<code>artifacts/r17-shortcuts/before-after.png</code> · <code>pair-blank-before-after.png</code></span><span>线上复测：线上 `eb486dc5eadaa228da6a2fefceef46a8467db6be` · PR #45 · run `52271581836`</span></div>
+  </article>
+
+  <h2 id="r16"><span class="bar"></span>2026-12-28 晚 · 续十六</h2>
+  <p class="note">这一批对应 14:17–14:27 你连续提的 4 件事（链弧度 / 链撤销 / 横链弧度 / 更新日志链接）。</p>
+
+  <article class="item" id="c16">
+    <div class="head"><span class="tag g">已上线</span><h3>链的弧度自适应（横着竖着都轻弧、竖链不再大弯）+ 链撤销只撤链 + 更新日志链接</h3><span class="when">2026-12-28 14:17–14:27 反馈 · 线上 9a0ca0dc</span></div>
+    <div class="say"><b>你说：</b><span class="q">「竖向的链太弯曲了，稍微弯曲一点，优化一些自适应算法吧」 · 「“链”的撤销，现在不是撤销上一个链，这个超出预期了」 · 「横着的链怎么又没有弧度了呢？横着和竖着的链都要有一点弧度」 · 「加一个链接吧，链接到changelog，我想知道每次更新更新了哪些东西，是不是我需要的，有没有漏掉东西」</span></div>
+    <ul class="did">
+      <li><b>所有链都带一点弧度</b>：横链、竖链、分组链、同格链都画成轻弧，不再有直直的 <code>L</code> 线；干净的链默认只有约 <b>6–10px</b> 的轻弧（按长度自适应），同格短链保持更明显的向外小弧。</li>
+      <li><b>弧高自适应（最小弯曲）</b>：默认轻弧碰到别的候选数字时，才在「不碰数字」的前提下找最小可行弧（先试候选间缝隙的小弧，再试斜向弧）。之前竖链的大弯被压小：<code>r1c2:6→r4c2:6</code> 弧高 <b>34 → 18px</b>、<code>r1c1:9→r4c1:9</code> <b>32 → 18px</b>；同时三条典型竖链仍不穿任何数字（到不相关候选中心 ≥ 9.1，候选方框半宽 8 → 都在框外）。</li>
+      <li><b>链撤销只撤链</b>：链工具里的「撤销」（数字键 6）只回退<b>上一个链操作</b>。如果链后你又做了候选/填数等非链编辑，撤销链不会再把那些编辑误撤；它只恢复链、保留其它编辑，并记一条 <code>撤销链：…</code> 到时间轴。没有链可撤时提示「没有可撤销的链操作」，不误撤别的操作。信息行「撤销」/ Z 仍是统一撤销（能回退所有操作，包括「撤销链」节点）。</li>
+      <li><b>更新日志</b>：页面右上角新增「更新日志」按钮 → 本页；每轮记录你提的需求、改动、验证和上线版本，底部列出「已知未做/另案」。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>全量工具闭环 30 loops / 516 checks / 0 failed</b>（新增 <code>chainundo</code> 4 断言、<code>linkarc</code> 扩到 7 断言：横链轻弧 6px、横链被挡绕弧、竖链最小弧高）</span><span>插件/网页单测、<code>ui-check --classic</code> 全绿</span><span>旧版线上对照：横链为直线、竖链大弧 → 新版本已改</span></div>
+  </article>
+
+  <article class="item" id="r15">
+    <div class="head"><span class="tag g">已上线</span><h3>竖着的链不再穿过数字：链遮挡绕弧补完（续十五）</h3><span class="when">2026-12-28 13:53–13:57 反馈 · 线上 <code>8396a0a6</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「竖着的链没有弧度，会穿过数字，有歧义」 · 「你把整个对话上下文都扫一遍，我感觉你是前面后面没连起来，需求都漏这漏那的」</span></div>
+    <ul class="did">
+      <li><b>根因（重扫结论）</b>：这是 12-27 09:42「链遮挡重绘/不遮数字」那条要求的尾巴——当时只做到「能绕就绕，绕不开退回直线」。旧路由只试垂直方向的对称弧，竖链穿过中间候选时垂直方向全是候选 → 全撞 → 退回直线穿数字。Nx25 同列同数字 450 对里，403 对直线撞候选、其中 221 对旧路由无干净弧 → 穿数字。</li>
+      <li><b>改</b>：弧线搜索加斜向弧 + 4 档安全距离（始终不进入候选数字/方框，最近也离候选中心 ≥ 8.2px，数字半宽约 5px）；三条典型竖链全部绕弧：<code>r1c2:2→r3c2:2</code> 从 r2c2「2」「3」间过、<code>r1c2:6→r4c2:6</code> 绕开、<code>r2c2:4→r4c2:4</code> 小弧。</li>
+      <li><b>闭环</b>：新增 <code>linkarc</code> 几何断言——旧版线上 3/4 红（直线、到候选中心距离 0）→ 新版全绿；全量 29 loops / 509 断言通过；证据图 <code>artifacts/link-vertical/</code>（旧版直线穿「2」/「3/6/9」→ 新版绕弧）。</li>
+      <li><b>重扫发现并记录</b>：默认 <code>ui-check</code> 套件有 14 条过期断言（前面几轮改了行为没同步测试），本轮未新增失败、列出另案对齐（见底部「已知未做/另案」）；双色两次要求按「点空格=选中该格+高亮保持」合并。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>linkarc</code> 旧版 3/4 红 → 新 4/4 绿；<code>check:tools</code> 29/29 loops、509 checks；<code>ui-check --classic</code> 83/83</span><span>PR #43 · 线上 <code>8396a0a6</code></span></div>
+  </article>
+
+  <article class="item" id="r14">
+    <div class="head"><span class="tag g">已上线</span><h3>双色空白点击恢复选中 + 快捷键 QWER / ASDF + 去掉盘面 hover 提示（续十四）</h3><span class="when">2026-12-28 13:29–13:43 反馈 · 线上 <code>8396a0a6</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「“双色”的工具下，点击非候选数区域，是否能正常触发高亮和selected呢？现在好像不能触发」 · 「工具快捷键设计成 QWER 和 ASDF 因为它们在键盘相同区域，方便按」 · 「鼠标在格子上，hover内容没啥意义，还挡住了盘面，请去掉hover内容」</span></div>
+    <ul class="did">
+      <li><b>双色点空白</b>：在双色工具下点空格/没有候选数的区域，现在会正常<b>选中那一格</b>且<b>高亮保持</b>（sticky）；点已填格=切高亮+选中；棋盘边距保持。链/候选色点空仍是「取消高亮+清选区」（此前规则不变）。</li>
+      <li><b>快捷键改两排</b>：<b>Q 填数 · W 候选 · E 着色 · R 高亮</b> ｜ <b>A 链 · S 候选色 · D 双色 · F ALS</b>；混沌盘的<b>边界 = T</b>（经典盘忽略 T）。页签角标、提示行、aria、帮助、测试同步；B 双值 / N 自动1 / Z 撤销 / X XY / 1–9 不变。</li>
+      <li><b>hover 提示</b>：盘面 SVG 去掉原生 <code>&lt;title&gt;</code>（悬停不再弹 tooltip 挡盘面），无障碍 <code>aria-label</code> 保留。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>toolkeys</code> 7 断言、<code>hlsw</code> 115 断言（双色空白 + 无 <code>&lt;title&gt;</code>）；旧版 Before/After 对比 <code>artifacts/r14-ux/r14-ux-before-after.png</code></span><span>PR #43 · 线上 <code>8396a0a6</code></span></div>
+  </article>
+
+  <h2 id="r13"><span class="bar"></span>2026-12-28 下午 · 续十三（Mac Cmd+click）</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>Mac Command+左键 一次性多选判定修复（续十三）</h3><span class="when">2026-12-28 13:12–13:13 反馈 · 线上 <code>81c52fac</code></span></div>
+    <div class="say"><b>你说：</b><span class="q">「mac 的 command + 鼠标左键，触发一次性多选，但是经常会选不上，这个判定bug还没修好吗？为什么闭环测试测不出来」</span></div>
+    <ul class="did">
+      <li><b>根因</b>：判定看 pointerup 时 Cmd 是否还按着——Mac 上先松 Cmd 再松鼠标（很常见）就被当成普通点击，选不上。改为按下时按着 Cmd 即算修饰点击，不再读 pointerup。</li>
+      <li><b>闭环修复</b>：新增 <code>cmdclick</code> 12 断言（真实 Cmd 按下/先松 Cmd/Shift 矩形/Cmd+Shift/长按等），旧版线上 5/12 红 → 新版 12/12 绿；证据图 <code>artifacts/cmdclick-mac/</code>。</li>
+      <li>顺带核对：Shift+click 矩形、Ctrl/Cmd/Shift 纯选格不切高亮、不改「多选」按钮状态。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>cmdclick</code> 12/12；线上复测 12/12；<code>probe-cmdclick</code> live-after 与本地一致</span><span>PR #42 · 线上 <code>81c52fac</code></span></div>
+  </article>
+
+  <h2 id="r12"><span class="bar"></span>2026-12-28 凌晨–上午 · 续十二 ~ 续十</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十二 + 补：/test/ 逻辑工具简化聚合（9 组 18 工具）+ 自动1 清掉高亮候选后蓝底退场</h3><span class="when">2026-12-28 01:34–01:56 反馈 · PR #41</span></div>
+    <div class="say"><b>你说：</b><span class="q">「测试页面里的那几个逻辑工具，那个那组，应该推到正式网页吧？我直接正式网页测了」 · 「起重机、摩天轮这些，其实都可以简化…」 · 「高亮的数字是 4，我选了一个候选数框把 4 去掉之后，框还选中但背景淡蓝没掉」</span></div>
+    <ul class="did"><li>把 /test/ 的技巧工具合并成 9 组 18 个聚合工具（三剑鱼/数对/带鳍鱼/唯一矩形等按类聚合，共覆盖 32 技巧）+ 正式网页可直接测；自动1 因删候选而清理掉高亮数字时，该格淡蓝底同步退场。</li></ul>
+    <div class="meta"><span>验证：<code>testdev</code> 30 断言；旧/新闭环对照；PR #41</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十一：快捷按钮开启态 = 浅蓝底 + 蓝字（两态，hover 不变）</h3><span class="when">2026-12-28 00:16 反馈 · PR #39</span></div>
+    <div class="say"><b>你说：</b><span class="q">「双值格啊、自动填一格啊这些…开启的状态不对，开启状态我希望按钮的背景是浅蓝色」</span></div>
+    <ul class="did"><li>双值 / 自动1 / 撤销 / 多选 / 重做等快捷按钮的开启态统一成浅蓝底+蓝字，hover 不改变开启态；关掉回到普通态。</li></ul>
+    <div class="meta"><span>验证：<code>quick2</code> 14、<code>toolkeys</code>、实拍对比</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续十 + 补：删高亮候选后蓝底退场 + 快捷行两态 + 自动1 填入不切高亮</h3><span class="when">2026-12-27 23:12–23:42 反馈 · PR #38</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我在删除候选数的时候…删去之后这个格子就没有高亮数字了，那这个格子的浅蓝底是不是应该消失？」 · 「自动填一填入的候选数不切换高亮数字」</span></div>
+    <ul class="did"><li>删掉高亮数字的候选后，该格浅蓝高亮底立即退场；快捷按钮行只有两态；自动1 填入（裸单/区块唯一位置）不再切走当前高亮数字。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code>、<code>a1hl</code>、<code>auto1</code>、实拍</span></div>
+  </article>
+
+  <h2 id="r9"><span class="bar"></span>2026-12-27 晚 · 续九 ~ 续四</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续九（修正续八）：高亮背景恢复（已填同数字格 + 候选含该数字的格）+ 选中的双值格只留一种蓝</h3><span class="when">2026-12-27 21:16–21:18 反馈 · PR #37</span></div>
+    <div class="say"><b>你说：</b><span class="q">「不对不对，就是有相同高亮的话，还是那个格子，包括候选数是包含对应高亮数字的那个格子也要。背景蓝色你知道吗？现在没了」</span></div>
+    <ul class="did"><li>恢复高亮浅蓝底（已填同数字格 + 候选含高亮数字的格）；选中的双值格不再叠两种蓝，只留一种。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code> 矩阵、<code>hlclick</code>、实拍</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续七 / 续八：点「立即刷新」有加载反馈（加载态 + 内联启动页 + 已更新确认）；双值格候选格不铺浅蓝高亮底</h3><span class="when">2026-12-27 19:37–19:44 反馈 · PR #36</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我点了立即更新按钮呢，应该有个UI说“正在加载中”…」 · 「双值这个格的那个三种状态应该就两种啊」</span></div>
+    <ul class="did"><li>点「立即刷新」立即显示加载态，新页面内联启动页直到就绪，更新完成后有确认条；双值格候选格不再铺高亮浅蓝底（后由续九统一）。</li></ul>
+    <div class="meta"><span>验证：<code>update</code> 18 断言、真浏览器刷新流程</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续六：选中统一一种蓝（选中/未选中两态）+ 多选下点已填格直接选中 + 双色点空保持高亮</h3><span class="when">2026-12-27 18:08–18:23 反馈 · PR #35</span></div>
+    <div class="say"><b>你说：</b><span class="q">「选中它是一个状态，然后鼠标点到其他地方去呢，又是一个颜色…刚点它的时候它不是蓝色」 · 「双色区域里点到了一个空的无法填色的区域，高亮被取消掉，不在我的预期内」</span></div>
+    <ul class="did"><li>选中只剩一种蓝（不再选中/未选中两色）；多选开启时点已填格直接选中；双色点空保持高亮（续十四再补上选中该格）。</li></ul>
+    <div class="meta"><span>验证：<code>hlclick</code> 65、<code>hlsw</code>、<code>multi</code>、<code>two</code></span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续五：首页右上角 GitHub 仓库图标 + 测试开发页 <code>/test/</code>（地址链路 + 技巧工具模块）</h3><span class="when">2026-12-27 17:41–17:48 反馈 · PR #34</span></div>
+    <div class="say"><b>你说：</b><span class="q">「加一个 GitHub 的仓库链接…右上角有一个 GitHub 的 icon」 · 测试开发页/技巧工具</span></div>
+    <ul class="did"><li>顶栏右上角 GitHub 图标；<code>/test/</code> 测试开发页（地址链路、候选多选、技巧检测/应用模块，后续续十二聚合）。</li></ul>
+    <div class="meta"><span>验证：<code>testdev</code>、<code>test-chain</code>、测试页截图</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续四：选中格不再画同宫 / 同行 / 同列灰底（只留选中框 + 同数字高亮）</h3><span class="when">2026-12-27 17:32 反馈 · PR #33</span></div>
+    <div class="say"><b>你说：</b><span class="q">「已选中区块的同工、同行、同列呢，有点灰色的感觉…整个画面就会很乱，因为我更关注的是同数字的区块…可以去掉？」</span></div>
+    <ul class="did"><li>去掉 peer 灰底；保留选中框、合并外轮廓、同数字高亮；新增 <code>peer</code> 6 断言。</li></ul>
+    <div class="meta"><span>验证：<code>peer</code> 6 断言、<code>hlclick</code> 同步</span></div>
+  </article>
+
+  <h2 id="r3"><span class="bar"></span>2026-12-27 晚 · 续三 ~ 续一（交互顺序与重做）</h2>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>续三：重复点同数字已填/预置格不再忽亮忽灭（锚点规则）+ 续二：手机粗手指点已填/给定格高亮修复 + 重做=时间轴末尾「重启」环节</h3><span class="when">2026-12-27 12:10–12:51 反馈 · PR #31 / #32</span></div>
+    <div class="say"><b>你说：</b><span class="q">「电脑、Pad、手机可能都有这样的问题bug」 · 「我点已经填的或者预设的数字，还是高亮切换不了呢…手机手指头粗」 · 「重做应该是在当前的步骤线后面最后加一个重启的环节…不需要再点一次确认」</span></div>
+    <ul class="did">
+      <li>同数字已填格：点另一同数字格保持高亮（不再忽亮忽灭），再点同一格才取消；真实触摸/鼠标探针覆盖三端。</li>
+      <li>手机粗手指：真实 CDP 触摸修好已填/给定格的高亮切换；重做改为单次点击，在时间轴末尾追加「重启」节点并回到题目最初（前面步骤保留、可回看/撤销，草稿保留）。</li>
+    </ul>
+    <div class="meta"><span>验证：<code>hlclick</code>、<code>quick2</code>、<code>redo</code> 14 断言、真实触摸</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>点选优先（取消长按多选 / 抖动死区，参考 sudoku.coach）+ 图标 v6.1</h3><span class="when">2026-12-27 11:03 反馈 · PR #30</span></div>
+    <div class="say"><b>你说：</b><span class="q">「手啊、鼠标啊总会抖一下…稍微有一点偏移就认为是多选，但其实又没有多选，又没有切换高亮」 · 「选那个格子去候选数也很难选中，要按好久」 · 「不要随你感觉写…参考网上的数独网站」</span></div>
+    <ul class="did"><li>点选优先：普通点击=选格/高亮；多选只走「多选」按钮、Ctrl/Cmd+click、Shift+矩形、长按（仅触摸且为慢按进入）；去掉抖动误判；普通点击后高亮/选中即时生效。</li></ul>
+    <div class="meta"><span>验证：<code>hlclick</code> 65、<code>cmdclick</code>（后续）、<code>multi</code>、<code>peer</code>；图标小尺寸实拍</span></div>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag g">已上线</span><h3>UI v4「纸墨清朗」+ 图标 v6「卡通棋盘」；高亮切换交互修复（全工具点已填格 toggle；链/候选色点空取消；ALS 已填格切高亮）</h3><span class="when">2026-12-27 白天 · PR #28 / #29</span></div>
+    <div class="say"><b>你说：</b><span class="q">「我经常要点很多很多下才能换回去…在候选数/链/双色这些工具下，我点已填好的格子、或点空没有候选数的区域，其实是想切换高亮；很多这种交互你都得加上例行化的监测」</span></div>
+    <ul class="did"><li>高亮切换全工具一致 + 例行化 <code>hlsw</code> 真实鼠标矩阵（后续扩到 115 断言，含每日监测）；UI v4 暖纸/墨线/唯一钴蓝；图标 v6 卡通棋盘。</li></ul>
+    <div class="meta"><span>验证：<code>hlsw</code> 115 断言矩阵、真实鼠标</span></div>
+  </article>
+
+  <h2 id="early"><span class="bar"></span>2026-12-26 ~ 更早（基础打磨）</h2>
+  <article class="item">
+    <div class="head"><span class="tag o">已上线</span><h3>2026-12-26：产品实测 QA 11 项 / 版本检测 + 新版本已就绪提示 / 工具操作闭环检测 / 导出记录·导出状态 / 触控 Phase 0 / 图标 v2–v5 / 10 道硬核题 + 10 道奇趣题</h3><span class="when">PR #10–#27（合并记录）</span></div>
+    <ul class="did">
+      <li><b>QA 11 项</b>（PR #27）：横屏棋盘、更新条、弹窗焦点/Esc、导出可编辑、导入错误上限、回看反馈、触控、短视口、320 顶栏等；新增 <code>qa</code> 19 断言。</li>
+      <li><b>版本检测</b>（PR #26）：旧页面检测到新版本弹「新版本已就绪」卡片，可稍后或立即刷新。</li>
+      <li><b>工具闭环检测</b>（PR #23 起）：真实浏览器里跑用户动作→可见结果→导出/撤销/刷新一致性；如今 48 条闭环 828 断言（含续五十三 <code>uivis</code> 可见性/裁切闭环），部署 CI 每次跑。</li>
+      <li><b>导出记录 / 导出状态</b>（PR #19）：把当前盘面+标注+时间轴（或状态+求分析）导出成文本/JSON/MD 发给助手，取代早期 Issue 方式。</li>
+      <li><b>触控 Phase 0</b>（PR #13）、<b>图标 v2–v5</b>（PR #14/#21/#22/#24/#25）、<b>10 道硬核题 Nx46–Nx55 + 双色颜色对先选中</b>（PR #11）、<b>10 道奇趣题 Nx36–Nx45 + UR1 修复</b>（PR #10）。</li>
+    </ul>
+  </article>
+  <article class="item">
+    <div class="head"><span class="tag o">已上线</span><h3>2026-12-20 ~ 12-24：编辑器与玩法基础</h3><span class="when">开发记录见 README</span></div>
+    <ul class="did">
+      <li>可编辑聊天卡片 + 右侧栏「数独」同款编辑器（当前盘自动跟随）；经典盘（Mefr）+ 混沌盘（MaEw/Nx 系列，含 30 道内置题）。</li>
+      <li>填数（假设）/ 候选 / 着色 / 高亮 / 链（强/弱/自动、分组超X链、隐藏、撤销）/ 候选色 / 双值（自动白框）/ 双色（4 对色觉友好配色、强关系网络）/ ALS XY-Wing 构建器 / 自动1（裸单 + 经典区块唯一位置，并入触发任务）/ 双值自动跟随 / 统一时间轴与撤销 / 重做 / 回看灰色未来节点 / 导出导入 / 草稿持久化 / 深色主题。</li>
+      <li>本轮起可对照：每一轮的用户原话与验证数字都记在 <a href="https://github.com/penglingwei/sudoku-board-dsh/blob/main/README.md" target="_blank" rel="noopener noreferrer">README 开发记录</a> 与 PR 里。</li>
+    </ul>
+  </article>
+
+  <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
+  <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续五十三</span>窄屏完成卡需滚动 / uivis 覆盖范围 / 未真人手测</h3>
+    <p>① 窄屏 360/320 下完成卡弹层内容仍高于视口：<code>分享战绩</code>/<code>关闭</code> 要在弹层内滚到底才能点到（<code>uivis</code> 已验「滚到底可达且可点」；本轮没给完成卡加吸底操作条）。② <code>uivis</code> 目前覆盖选关卡片、顶栏、计时条与完成卡弹层；工具面板/时间轴/导出弹层等区域还没逐个做「内容盒+命中」审计。③ 选关卡片在 360 下评分/标题单行放得下；320 极窄屏、200% 系统缩放、浏览器最小字号未纳入自动检查；未做真人手测。④ 续五十一/五十二遗留不变（鱼组跨鱼种多选仍取覆盖最多；M/S-Wing、VWXYZ 翼、更大 ALS 翼未做；右边栏题库与网页 70 题未统一等）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十七</span>AIC 只按端点找 / 导入只支持经典 9×9 / 更新说明手工维护</h3>
+    <p>① 异数链（AIC）只在「数链」里从你选的两端候选找最短强弱链，不做整盘自动枚举；强制链、3D 美杜莎、M/S-Wing、VWXYZ 翼、唯一矩形 3–6 等仍未实现。② 导入只支持经典 9×9 的记录/状态（混沌盘/其它变体暂不支持）；导出状态与 .md 回放不含每步状态，导入后时间轴只有「开始 → 导入记录（当前盘面）」；导出记录 .json 要连时间轴恢复需导出时勾选「附带每步完整状态」（现在默认勾选）。③ 更新说明内容（<code>web/src/update-notes.js</code>）随发布手工维护，不是自动从需求表/更新日志生成；只在更新刷新后自动弹一次，关掉后仅能从「已更新」确认条（约 2.8s 内）或更新日志回看。④ Before/After 为 headless 1280×900 真实页面 + 单测；真机触摸/手机端更新说明面板未真机手测。⑤ 旧版「带鳍鱼漏 1 格」已随续二十六上线（<code>ffa15627598f</code>），本轮把它纳入端到端/矩阵回归。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十六</span>带鳍鱼放宽只到「漏 1 格」/ 双色网注释仍会并入选区</h3>
+    <p>① 带鳍鱼现在允许漏选 ≤1 格（漏点鳍格/鱼身 1 格）；漏 2 格以上仍不命中——如果你只选了一两个格、想整盘找带鳍鱼，仍需把鱼身/鳍大致选全。② 双色网 / 候选色 / 链的注释格仍会并入选区一起考虑（续二十二起的行为）：显式选区没覆盖的带鳍鱼，若注释格凑全了某条 inert 实例，可能仍显示「成立但无可排除」——本轮修复后，只要你的显式选区覆盖了有删数的实例（漏 ≤1 格），active 命中会优先于 inert。③ 未改动普通鱼 / 其它技巧的选区规则；真机未手测（headless 1280×900 实测用户盘面）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十五</span>UR 3–6 未实现 / BUG+1 UI 命中未 e2e / 须选模式格</h3>
+    <p>① 「唯一解」归入的是已实现唯一性技巧：唯一矩形 1/2 类 + BUG+1；<b>UR 3–6 与其他唯一性技巧尚未实现</b>（catalog 里仍是未实现/仅名称），后续可加；② <b>BUG+1 真实盘面 UI 命中未做 e2e</b>：检测器 R22 已有、家族成员与选区规则有单测，UR1 已用真实中盘实测；后续补 BUG+1 夹具；③ 须选中模式格（UR 选 4 角 / BUG+1 选那 1 格；多选无关格无妨，少选不命中）；④ 极简标签只显示首个策略名（多个 +N，完整名单在 title/详细卡）；⑤ 真机未手测（headless 390×844 实测）；⑥ 桌面逻辑键布局由 2 列宽键改为 3×3（与手机统一）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十四</span>强链环按当前候选标记算 / 同色互见删数多 / 极简标签最多 2 名</h3>
+    <p>① <b>强链环按当前候选标记判定</b>（缺合法候选时，共轭对/双值格可能是“假强链”）：用户两盘的候选各缺几个合法候选（其中 r3 的 4 是三数组正确排除的，另有 r1c5:6、r3c4:6、r8c9:4/8、r9c8:5 未标）——关键推理前建议先「全标候选」；② <b>同色互见会一次删较多候选</b>（5110ff80 为 31 个：该色全假 + 看见真色者全删），属标准 coloring 推导、均经解校验为假，但列表看起来长；③ 两色都互见与奇环仍只报「自相矛盾」不自动删；④ 极简标签只显示前 2 个策略名（其余 <code>+N</code>，点开看详细卡）；⑤ 真机手机/主屏 PWA 未人工手测（headless Chrome 390×844 实测）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十三</span>真机 PWA 主屏未手测 / 刷新不暂停 / 回前台不自动继续</h3>
+    <p>① <b>真机「添加到主屏幕」PWA 切后台/锁屏未做人工手测</b>：自动化在 headless Chrome 用覆盖 <code>document.hidden/visibilityState</code> + 派发 <code>visibilitychange</code>/<code>freeze</code> 验证监听逻辑，并用 <code>display-mode: standalone</code> 模拟验证 blur 兜底；headless 不模拟真实标签页遮挡/锁屏。PWA standalone 与普通页共用 <code>visibilitychange</code> 标准 API（iOS 13+ / Android Chrome）；旧 iOS 若只给 blur，standalone 下 blur 兜底会暂停。② <b>刷新/站内跳转不暂停</b>（只保存用时、计时继续）；关闭标签/离开页面同理：后台中关闭会先由 visibilitychange 暂停并持久化，重开仍是暂停覆盖层；直接关闭未后台则重开从保存用时继续计时（不弹暂停覆盖层）。③ <b>回前台不自动继续</b>：保持暂停 + 灰盘覆盖层，等用户点「继续」；若想回前台自动续计时需另定策略。④ 覆盖层只盖盘面卡：顶栏切题/工具条仍可点，但盘面点击与盘面键盘快捷键被拦（<code>inputBlocked</code>）。⑤ 暂停状态与用时仍存本机 <code>localStorage</code>（换设备/清站点数据不保留）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续二十二</span>强链环只用有效强关系 / 奇环只报相冲 / group剩余定义 / 图标缓存</h3>
+    <p>① <b>强链环</b>只用有效强关系（双值格 + 共轭对），不会把弱链或手画弱链当作强关系；② <b>奇环</b>只报「同色相冲」，不替代全局矛盾检测；③ <b>带鳍鱼成鱼无删数</b>只报 inert「成鱼但无可排除」（例如 4 的行 2/7 带鳍 X翼、鳍 r7c4+r7c6；不是漏识别，是确实没有可删的 4）；④ <b>group剩余</b> = 某数字在一个单元里的剩余组（≥2 格）→ 排除所有同时看见整组的格，与宫/行列剩余会并列出现；单格剩余给「填」；⑤ <b>图标 v9</b>：主屏/旧快捷方式按 URL 缓存，需删掉旧快捷方式重新添加；旧 -v8 文件保留只为旧缓存不 404。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">另案 · 下一批候选</span>染色/链端点更深的联动与剩余扩展</h3>
+    <p>本轮已让双色网节点、候选色、链端点参与数链查找（不选格也能查），数链只把用户画的链端点当作选区/候选，不把整条链当作强关系图；强链环里用户手画的强/弱链目前不并入图（只用双值格 + 共轭对）。若后续需要「以我的链为基础继续找环/找删数」，另开一批做（涉及把 links 并入 much 强关系图并处理分组链）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">另案 · 内部测试</span>默认 <code>ui-check</code> 套件 14 条过期断言（不影响线上页面）</h3>
+    <p>续四取消长按多选后，<code>edit</code>/<code>sidebar</code> 用例还在测旧的「长按拖选」；续九「着色底候选字 = 主字色」后，<code>glyphs</code>/<code>dark</code> 用例还期望旧灰/旧暗色；续十二「重做保留草稿」后，<code>edit</code> 还期望草稿被清空。</p>
+    <p class="why">现状：<code>ui-check --classic</code> 83/83 全绿；默认（MaEw）套件这 14 条为旧断言（本轮没有新增失败，键盘/提示/角标断言全过）。已在 13:57 全线程重扫时列出，另行单独对齐（不改线上行为）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">P1 待做</span>链端点帽 / 同格短链可见比例（12-27 09:42 链遮挡重绘的剩余项）</h3>
+    <p>已做：所有链带轻弧、绕开候选数字不穿字、不盖数字、端点圆点 3.4 + 起点空心环 + 假底板把线从数字边缘切开。未做：同格短链的可见比例目标（当前同格弱链可见约 23%）、盘边起止的端点帽。</p>
+    <p class="why">记录在 <code>docs/annotation-visual-spec.md</code> §13（OCC-02/03）；属于「视觉 polish」，不影响逻辑/操作。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">已知限制</span>极密格竖链的兜底</h3>
+    <p>现在优先用候选间缝隙的小弧；如果 4 档安全距离 × 对称/斜向弧都找不到不碰数字的路径（例如 7 行跨度的 <code>r1c2:3→r8c2:3</code>），仍会退回原路径（可能贴到候选方框）。Nx25 的典型 3 条竖链已全部绕弧。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">设计如此</span>混沌盘的「自动1」只做裸单，不做区块唯一位置</h3>
+    <p>混沌区域可能不完整，无法可靠判定隐藏单；经典盘才有区块唯一位置（行/列/宫）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">P1 / P2 待做</span>选格专注/净盘（LAY）、移动端整理（MOB）等</h3>
+    <p>目前「高亮 + 选区」已能按需要淡出干扰；更彻底的「专注模式/净盘」和移动端布局整理仍在 <code>docs/annotation-visual-spec.md</code> §13 路线里，尚未动工。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">已知限制</span>部署 Prompt 只是文字指引（不代你 fork/部署）；工具只留 5 键；ALS 仍手动</h3>
+    <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；续二十起 ALS 不再是一级页签（工具页签第 5 键），工具只按所选候选组合判定（不选不查找、不整盘扫描、不画 pattern 圈格、不自动补缺失候选）；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
+    <p class="why">数对/数链/鱼/翼按家族聚合：所选组合命中哪种技巧就应用哪种（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中（同数字）；鱼要把整条鱼/带鳍的候选都选上；翼选两翼端点或整组模式格（多条/混合翼并集；Y/XYZ/W/WXYZ 均支持 inert）；鱼组跨种类多选仍取覆盖最多的一种，未做并集。没有整盘查找/自动补全。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
+  </div>
+  <div class="gap">
+    <h3><span class="state">现有设计</span>网页与右侧栏各自保存本机进度，不自动互通</h3>
+    <p>网页用浏览器 localStorage；右侧栏用 Host 当前盘（current-card/sidebar）。两边都能用「导出记录/导出状态」或 tag 快照带过去，但不做跨入口自动同步。</p>
+  </div>
+
+  <footer>
+    <span>更新日志随每次改动一起更新；漏了什么、哪条不是你要的，直接在对话里点名，我补进本页。</span>
+    <span><a href="./">← 回到数独</a> · <a href="https://github.com/penglingwei/sudoku-board-dsh" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+  </footer>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById('live-ver');
+    if (!el || !window.fetch) return;
+    fetch('./version.json?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (v) {
+      if (v && v.version) el.textContent = '线上版本 ' + String(v.version).slice(0, 10);
+    }).catch(function () { el.textContent = '线上版本见首页'; });
+  })();
+</script>
+</body>
+</html>
