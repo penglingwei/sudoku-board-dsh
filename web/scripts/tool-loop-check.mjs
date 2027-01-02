@@ -4039,6 +4039,168 @@ loop('finishcard 完成卡（续三十五，19:56 用户「完成卡片，正向
   await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(260)
 })
 
+loop('uivis 续五十三（2026-01-02 13:05 用户「“做完”这个按钮看不到了…题目面板更新了…UI 闭环没检测到」）：UI 可见性/裁切闭环（真实鼠标 + 几何盒 + 命中测试）— 选关卡片「做过」/✓/体验/SE 全在卡片内容盒内且可命中（旧版 177px 卡宽下 做过/✓ 被 overflow:hidden 裁掉）；桌面 1280/1024 + 手机 390/360 逐卡审计；完成卡按钮在计时条可见可点；完成卡行动按钮视口内/窄屏滚动可达；全程无横向溢出', async (p, { check }) => {
+  const readFileSync = (await import('node:fs')).readFileSync
+  const hard5 = JSON.parse(readFileSync(new URL('../../puzzles/hard5-bank.json', import.meta.url), 'utf8'))
+  const nx86 = hard5.puzzles.find((x) => x.id === 'Nx86')
+  const solRows = Array.isArray(nx86.solutionRows) ? nx86.solutionRows : String(nx86.solution || '').match(/.{9}/g)
+  const setVp = async (w, h, mobile = false) => { await p.cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile }); await sleep(420) }
+  const openPicker = async () => { await p.click('[data-web-puzzle-picker]'); await p.waitFor(`!!document.querySelector('[data-web-picker-modal]')`, 4000, 'picker modal'); await sleep(420) }
+  const centerCard = (id) => p.eval(`(() => { const card = document.querySelector('[data-web-picker-card][data-puzzle-id="${id}"]'); const sc = document.querySelector('[data-web-picker-scroll]'); if (!card || !sc) return false; const cb = card.getBoundingClientRect(), sb = sc.getBoundingClientRect(); sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + (cb.top - sb.top) - (sb.height - cb.height) / 2)); return true })()`)
+
+  // 逐卡几何审计：卡内关键元素必须落在卡片 padding 内容盒内（旧版 做过 的 rect 右缘 469 > 卡右 448 → outside-card）；
+  // 同时统计 做过 / ✓ / 体验+SE 徽标数量，避免"元素没了所以不越界"的假绿。
+  const AUDIT_CARDS = `(() => {
+    const cards = [...document.querySelectorAll('[data-web-picker-card]')];
+    const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } };
+    const rt = (r) => ({ l: Math.round(r.l), t: Math.round(r.t), r: Math.round(r.r), b: Math.round(r.b), w: Math.round(r.w), h: Math.round(r.h) });
+    const out = { vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, count: cards.length, violations: [], attempted: [], flags: 0, checks: 0, ratings: 0 };
+    for (const c of cards) {
+      const cr = R(c); const cs = getComputedStyle(c);
+      const padL = parseFloat(cs.paddingLeft) || 0, padR = parseFloat(cs.paddingRight) || 0, padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+      const content = { l: cr.l + padL, r: cr.r - padR, t: cr.t + padT, b: cr.b - padB };
+      const id = c.getAttribute('data-puzzle-id');
+      for (const e of c.querySelectorAll('.level-card-id,.level-card-check,.level-card-flag,.level-card-title,.level-card-dots,.level-card-se,.level-card-meta')) {
+        const r = R(e);
+        const inCard = r.l >= cr.l - 1 && r.r <= cr.r + 1 && r.t >= cr.t - 1 && r.b <= cr.b + 1;
+        const inContent = r.l >= content.l - 1 && r.r <= content.r + 1 && r.t >= content.t - 1 && r.b <= content.b + 1;
+        if (!inCard || !inContent) out.violations.push({ id, kind: !inCard ? 'outside-card' : 'outside-content', cls: String(e.className), text: (e.textContent || '').trim().slice(0, 14), rect: rt(r), card: rt(cr), content: rt(content) });
+        if (e.classList.contains('level-card-flag')) out.flags += 1;
+        if (e.classList.contains('level-card-check')) out.checks += 1;
+        if (e.classList.contains('level-card-se')) out.ratings += 1;
+      }
+      if (c.scrollWidth > c.clientWidth + 1) out.violations.push({ id, kind: 'card-scrollWidth', sw: c.scrollWidth, cw: c.clientWidth });
+      if (c.scrollHeight > c.clientHeight + 1) out.violations.push({ id, kind: 'card-scrollHeight', sh: c.scrollHeight, ch: c.clientHeight });
+      if (c.getAttribute('data-attempted') === 'true') out.attempted.push({ id, selected: c.getAttribute('aria-current') === 'true', card: rt(cr), flag: !!c.querySelector('.level-card-flag'), check: !!c.querySelector('.level-card-check') });
+    }
+    return out;
+  })()`
+
+  // 卡滚到选关滚动区中间后：做过 / ✓ / 体验 / SE / 标题 / 元信息都必须在视口内、且 elementFromPoint 命中的是自己（不是被裁掉/被别的元素盖住）。
+  const AUDIT_VISIBLE = `(() => {
+    const id = '__ID__';
+    const card = document.querySelector('[data-web-picker-card][data-puzzle-id="' + id + '"]');
+    const sc = document.querySelector('[data-web-picker-scroll]');
+    if (!card || !sc) return { missing: true };
+    const R = (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } };
+    const hit = (e) => {
+      if (!e) return null;
+      const b = e.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2;
+      const inVp = x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight;
+      const h = inVp ? document.elementFromPoint(x, y) : null;
+      return { rect: R(e), inVp, hitSelf: !!h && (h === e || e.contains(h)), hit: h ? (h.tagName + '.' + String(h.className).slice(0, 32)) : '' };
+    };
+    const sel = (s) => card.querySelector(s);
+    const modal = document.querySelector('[data-web-picker-modal]');
+    return { card: R(card), modal: modal ? R(modal) : null, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth,
+      flag: hit(sel('.level-card-flag')), check: hit(sel('.level-card-check')), ux: hit(sel('[data-web-picker-rating-ux]')), se: hit(sel('[data-web-picker-rating]')),
+      title: hit(sel('.level-card-title')), meta: hit(sel('.level-card-meta')), dots: hit(sel('.level-card-dots')),
+      flagText: (sel('.level-card-flag') || {}).textContent || '', checkText: (sel('.level-card-check') || {}).textContent || '',
+      metaText: (sel('.level-card-meta') || {}).textContent || '' };
+  })()`
+  const visOk = (v) => !!v && !v.missing && v.flag && v.flag.inVp && v.flag.hitSelf && v.flagText === '做过' && v.check && v.check.inVp && v.check.hitSelf && v.checkText === '✓' && v.ux && v.ux.inVp && v.ux.hitSelf && v.se && v.se.inVp && v.se.hitSelf && v.title && v.title.inVp && v.title.hitSelf && v.meta && v.meta.inVp && v.meta.hitSelf && v.dots && v.dots.inVp && v.dots.hitSelf && v.flag.rect.r <= v.card.r - 2 && v.sw <= v.vw + 1
+  const visBrief = (v) => ({ card: v && v.card, flag: v && v.flag, check: v && v.check, ux: v && v.ux, se: v && v.se, meta: v && v.meta, sw: v && v.sw, vw: v && v.vw, flagText: v && v.flagText })
+
+  // ---------- A) 选关卡片：做过的题（Nx86）在桌面 1280 / 1024 与手机 390 / 360：做过 + ✓ + 评分全可见 ----------
+  await setVp(1280, 900, false)
+  await p.fresh()
+  await p.choosePuzzle('Nx86')
+  await p.tab('digit')
+  // 找第一个空格填它的正确数字（只填一格 → 做成「做过」进度；不必真做完）
+  let fillCell = null
+  for (let r = 0; r < 9 && !fillCell; r += 1) for (let c = 0; c < 9 && !fillCell; c += 1) {
+    const cell = 'r' + (r + 1) + 'c' + (c + 1)
+    const given = await p.eval(`!!document.querySelector('figure [data-sb-given="${cell}"]') || !!document.querySelector('figure [data-sb-value="${cell}"]')`)
+    if (!given) fillCell = { cell, digit: String(solRows[r][c]) }
+  }
+  await p.cell(fillCell.cell); await p.key(fillCell.digit); await sleep(520)
+  await openPicker()
+  const a1280 = await p.eval(AUDIT_CARDS)
+  check('选关卡片 1280：70 张卡逐元素几何审计（编号/✓/做过/标题/难度点/体验/SE/进度元信息）全部落在卡片内容盒内、卡片无内部滚动裁切（旧版 Nx86 做过 rect 426–469 超出卡右 448、✓ 474–494 同样被裁）', a1280.count === 70 && a1280.violations.length === 0 && a1280.flags === 1 && a1280.checks === 1 && a1280.ratings === 140 && a1280.attempted.length === 1 && a1280.attempted[0].id === 'Nx86' && a1280.attempted[0].selected === true, JSON.stringify({ count: a1280.count, flags: a1280.flags, checks: a1280.checks, ratings: a1280.ratings, attempted: a1280.attempted, violations: a1280.violations.slice(0, 4) }))
+  await centerCard('Nx86'); await sleep(340)
+  const v1280 = await p.eval(AUDIT_VISIBLE.replace('__ID__', 'Nx86'))
+  check('选关卡片 1280：滚到 Nx86 后「做过」pill / ✓ / 体验 8.4 / SE 6.8 / 标题 / 难度点 / 已填 26/81 都在视口内且命中测试命中的就是自己（旧版 做过 中心命中卡本身 → 看不见）', visOk(v1280) && /已填 26\/81/.test(v1280.metaText) && v1280.modal && v1280.modal.l >= 0 && v1280.modal.r <= v1280.vw, JSON.stringify(visBrief(v1280)))
+
+  for (const [w, h, mobile] of [[1024, 768, false], [390, 844, true], [360, 740, true]]) {
+    await setVp(w, h, mobile); await sleep(420)
+    const ac = await p.eval(AUDIT_CARDS)
+    await centerCard('Nx86'); await sleep(360)
+    const vc = await p.eval(AUDIT_VISIBLE.replace('__ID__', 'Nx86'))
+    check(`选关卡片 ${w}×${h}：70 张卡 0 裁切/0 越界 + Nx86 的「做过」/✓/体验/SE/标题/元信息全部可见可命中 + 页面无横向溢出（${mobile ? '手机' : '桌面'}）`, ac.count === 70 && ac.violations.length === 0 && ac.flags === 1 && ac.checks === 1 && ac.ratings === 140 && ac.sw <= ac.vw + 1 && visOk(vc) && vc.card.l >= 0 && vc.card.r <= vc.vw && vc.modal && vc.modal.l >= 0 && vc.modal.r <= vc.vw, JSON.stringify({ cards: { count: ac.count, flags: ac.flags, checks: ac.checks, ratings: ac.ratings, sw: ac.sw, vw: ac.vw, violations: ac.violations.slice(0, 3) }, vis: visBrief(vc) }))
+  }
+  // 点选关卡片整卡仍可点（做过 pill 不挡点击）：真实鼠标点 Nx86 卡 → 切回该题并关闭选关
+  await setVp(1280, 900, false); await sleep(280)
+  await centerCard('Nx86'); await sleep(340)
+  await p.click('[data-puzzle-id="Nx86"]'); await p.waitFor(`!document.querySelector('[data-web-picker-modal]')`, 5000, 'picker closed after card click'); await sleep(320)
+  check('选关卡片：做过 / ✓ / 评分徽标可见后整卡仍可点（真实鼠标点 Nx86 卡 → 选关关闭、切到 Nx86）', await p.eval(`!document.querySelector('[data-web-picker-modal]')`) === true, 'picker closed')
+
+  // ---------- B) 默认题面：顶栏 / 计时条无横向溢出、控件不越界 ----------
+  const auditHeader = () => p.eval(`(() => {
+    const vw = innerWidth, sw = document.documentElement.scrollWidth; const bad = [];
+    for (const e of document.querySelectorAll('.app-header .btn, [data-web-puzzle-picker], .brand')) {
+      const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) continue;
+      const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (r.left < -1 || r.right > vw + 1) bad.push({ text: (e.textContent || '').trim().slice(0, 14), cls: String(e.className).slice(0, 36), l: Math.round(r.left), r: Math.round(r.right) });
+    }
+    return { vw, sw, bad };
+  })()`)
+  for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true], [360, 740, true]]) {
+    await setVp(w, h, mobile); await sleep(420)
+    const ah = await auditHeader()
+    check(`默认题面 ${w}×${h}：顶栏控件全部在视口宽度内、页面无横向溢出`, ah.bad.length === 0 && ah.sw <= ah.vw + 1, JSON.stringify(ah))
+  }
+  await setVp(1280, 900, false); await sleep(200)
+  await p.fresh()
+
+  // ---------- C) 完成态：计时条「完成卡」按钮在所有视口可见可点；完成卡弹层「分享战绩/关闭」在视口内（窄屏可滚动到） ----------
+  const sol = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
+  const rows = [sol.slice(0, 9), sol.slice(9, 18), sol.slice(18, 27), sol.slice(27, 36), sol.slice(36, 45), sol.slice(45, 54), sol.slice(54, 63), sol.slice(63, 72), sol.slice(72, 81)]
+  rows[0] = '.' + rows[0].slice(1)
+  await p.importPuzzle(rows.join('\n')); await sleep(650)
+  await p.tab('digit'); await p.cell('r1c1'); await p.key('5'); await sleep(900)
+  await p.waitFor(`!!document.querySelector('[data-web-finish-modal]')`, 7000, 'finish modal auto open')
+  await p.closeFinishCard(); await sleep(380)
+
+  const readFinishBar = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } };
+    const btn = q('[data-web-finish-open]'), timer = q('[data-web-timer]'), rowR = q('[data-web-timer-row="right"]'), rowB = q('[data-web-timer-row="brand"]');
+    const hit = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2; const inVp = x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight; const h = inVp ? document.elementFromPoint(x, y) : null; return { inVp, hitSelf: !!h && (h === e || e.contains(h)), hit: h ? (h.tagName + '.' + String(h.className).slice(0, 36)) : '' } };
+    const row = rowR && getComputedStyle(rowR).display !== 'none' ? rowR : rowB;
+    return { vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, finished: timer ? timer.getAttribute('data-web-timer-finished') : null, modal: !!q('[data-web-finish-modal]'),
+      btn: btn ? { rect: R(btn), text: (btn.textContent || '').trim(), hit: hit(btn), inTimer: !!(timer && (timer === btn || timer.contains(btn))), inRow: !!(row && (row === btn || row.contains(btn))) } : null, timer: R(timer), row: R(row) };
+  })()`)
+  const readFinishActions = () => p.eval(`(() => {
+    const m = document.querySelector('[data-web-finish-card]'); if (!m) return { open: false };
+    const R = (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) } };
+    const btns = [...m.querySelectorAll('button')].filter((e) => /分享战绩|关闭/.test(e.textContent || '')).map((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const inVp = x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight; const h = inVp ? document.elementFromPoint(x, y) : null; return { text: (e.textContent || '').trim(), rect: R(e), inVp, hit: !!h && (h === e || e.contains(h)) }; });
+    return { open: true, modal: R(m), scroll: { top: Math.round(m.scrollTop), ch: m.clientHeight, sh: m.scrollHeight }, vw: innerWidth, vh: innerHeight, btns };
+  })()`)
+
+  for (const [w, h, mobile] of [[1280, 900, false], [1024, 768, false], [820, 1180, false], [390, 844, true], [360, 740, true]]) {
+    await setVp(w, h, mobile); await sleep(480)
+    const b = await readFinishBar()
+    const btnOk = !!b.btn && b.finished === 'true' && b.btn.text === '完成卡' && b.btn.inTimer === true && b.btn.inRow === true && b.btn.rect.l >= 0 && b.btn.rect.t >= 0 && b.btn.rect.r <= b.vw && b.btn.rect.b <= b.vh && b.btn.hit.inVp === true && b.btn.hit.hitSelf === true && b.sw <= b.vw + 1
+    check(`完成态 ${w}×${h}：计时条「完成卡」按钮在计时胶囊内、视口内、命中测试命中自己（可直接点）且无横向溢出`, btnOk, JSON.stringify(b))
+    // 真实鼠标点「完成卡」→ 完成卡弹层打开；分享战绩 / 关闭 在视口内（窄屏允许在弹层内滚动到）
+    await p.click('[data-web-finish-open]'); await sleep(520)
+    const act0 = await readFinishActions()
+    let act = act0
+    const direct = act0.open && act0.btns.length === 2 && act0.btns.every((x) => x.inVp && x.hit)
+    if (act0.open && !direct) {
+      await p.eval(`(() => { const m = document.querySelector('[data-web-finish-card]'); if (!m) return false; m.scrollTop = m.scrollHeight; return true })()`); await sleep(260)
+      act = await readFinishActions()
+    }
+    const reach = act.open && act.btns.length === 2 && act.btns.every((x) => x.inVp && x.hit)
+    check(`完成卡弹层 ${w}×${h}：点「完成卡」能重开；分享战绩 / 关闭 两个行动按钮${direct ? '直接就在视口内可点' : '在弹层内滚到底后可见可点'}（不被裁掉/不被遮住）`, reach && (w === 1280 || w === 390 ? direct === true : true), JSON.stringify({ direct, act: { modal: act.modal, btns: act.btns, scroll: act.scroll } }))
+    // 关闭：真实点击关闭按钮（必要时已滚到可见）
+    await p.click('[data-web-finish-close]'); await sleep(380)
+    if (await p.eval(`!!document.querySelector('[data-web-finish-modal]')`)) await p.closeFinishCard()
+    await sleep(200)
+  }
+  await setVp(1280, 900, false); await sleep(240)
+  await p.closeFinishCard()
+})
+
 loop('alswxyz 续三十：ALS 按选区自动推断 A/B/C（选格/选候选；不足/不匹配如实未识别）+ WXYZ-Wings（Nx57 3166aabc 选 r2c4/r2c7/r3c5/r3c6 → 删 r3c9:5；含候选选法/撤销）', async (p, { check }) => {
   const readFileSync = (await import('node:fs')).readFileSync
   const alsPre = JSON.parse(readFileSync(new URL('../test/fixtures/r30-als-pre-state.json', import.meta.url), 'utf8'))

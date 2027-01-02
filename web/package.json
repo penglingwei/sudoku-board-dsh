@@ -10,6 +10,7 @@
     "check:tools": "node scripts/tool-loop-check.mjs",
     "gen:puzzles": "node scripts/gen-puzzles.mjs && node scripts/gen-puzzles-extra.mjs",
     "check:hl": "node scripts/tool-loop-check.mjs --only hlsw",
+    "check:uivis": "node scripts/tool-loop-check.mjs --only uivis",
     "lint:annotations": "node test/annotation-spec.test.mjs"
   },
   "devDependencies": {

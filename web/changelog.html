@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2027-01-02 上午（续五十二）</span>
-      <span class="chip g">47 条工具闭环 · 809 断言 · 0 失败</span>
+      <span class="chip">最近更新：2027-01-02 下午（续五十三）</span>
+      <span class="chip g">48 条工具闭环 · 828 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r53">续五十三 · 选关卡片重排（「做过」/✓ 不再被裁掉）+ UI 可见性闭环 <code>uivis</code></a>
       <a href="#r52">续五十二 · 翼家族全量排查：Y/XYZ 惰性 + WXYZ 4 格不再被 XYZ 顶替 + 多条/混合翼多选并集（Nx26 / Nx79 / Nx76 等）</a>
       <a href="#r51">续五十一 · 硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核（网页 70 题 / 硬核 50 道；SE 6.8–7.1 / 体验 8.4–9.5 由易到难）</a>
       <a href="#r50">续五十（01-01 19:41）· Nx76 858a5812：r2c3:8↔r2c4:8 同数字端点 XY链（数链）+ W 翼多选/多强链（翼）</a>
@@ -132,9 +133,24 @@
     </nav>
   </section>
 
+  <h2 id="r53"><span class="bar"></span>2027-01-02 下午 · 续五十三</h2>
+  <p class="note">2027-01-02 13:05 用户：「“做完”这个按钮看不到了，可能是那个题目面板更新了嘛，就是UI没有UI的闭环检测没检测到。你看怎么重新设计一下UI，并且把闭环检测也给补全」。</p>
+  <article class="item latest" id="c53">
+    <h3>选关卡片重排（「做过」/✓ 不再被裁掉）+ UI 可见性闭环 <code>uivis</code></h3>
+    <ul>
+      <li><b>复现（真实线上 669c79e985e4）</b>：做完 Nx86 后开选关——卡片右上角同时挤了「体验 8.4」「SE 6.8」「做过」「✓」四颗徽标（总宽约 172px），而 177px 卡的内容宽只有 150px；<code>.level-card{overflow:hidden}</code> 把 <b>「做过」裁到只剩一条紫边、✓ 整个看不见</b>（1280 宽：卡右 448，<code>做过</code> rect 426–469、<code>✓</code> 474–494；390 手机更糟：卡右 191，<code>做过</code> 181–224、<code>✓</code> 229–249）。360 手机时连<b>普通卡（Nx25）的 SE 6.5 也被裁</b>（右缘 173 &gt; 内容盒右 166）。「做过」中心 <code>elementFromPoint</code> 命中整张卡而不是胶囊 → 用户看到的就是「按钮不见了」。旧 E2E 只断言 <code>data-attempted</code>/文本在 DOM 里，没验位置/裁切/命中 → 没拦住。</li>
+      <li><b>重新设计选关卡片</b>：顶部一行只放 <code>编号 + ✓（当前题）</code> 与右侧 <code>做过</code> 胶囊（都很短，永远放得下；<code>做过</code> 改成难度色浅底+描边+圆点，更醒目）；<code>体验 x.x</code> / <code>SE x.x</code> 评分徽标独立一行（<code>.level-card-ratings</code>，可换行）；标题+难度点、<code>已填 N/81 · 用时</code> 元信息顺延。卡片高度 108→115（桌面）/102→112（手机），选关滚动/居中/筛选/做过筛选保持；底部说明同步（做过的题卡片右上「做过」，当前题左侧 ✓）。</li>
+      <li><b>补全 UI 闭环检测（新 E2E 第 48 条 <code>uivis</code>，19 checks，约 30s）</b>：① <b>逐卡几何审计</b>——70 张卡在 1280/1024/390/360 下，编号/✓/做过/标题/难度点/体验/SE/元信息必须全落在卡片 padding 内容盒内、卡片无内部滚动裁切、<code>做过</code>/✓/体验/SE 计数准确（防「元素没了所以不越界」假绿）；② <b>真实可见/命中</b>——把 Nx86 滚到选关中间后，做过/✓/体验/SE/标题/难度点/元信息在视口内且 <code>elementFromPoint</code> 命中的就是自己（不是被裁掉/遮住/别的元素）；③ 真实鼠标点整卡仍切题；④ 顶栏在 1280/390/360 不越界、无横向溢出；⑤ 完成态：计时条「完成卡」在 1280/1024/820/390/360 都在计时胶囊内、视口内、命中自己、点开完成卡弹层，<code>分享战绩</code>/<code>关闭</code> 在 1280/390 直接可见可点（360/320 在弹层内滚到底可点）；⑥ 全程 <code>scrollWidth&lt;=innerWidth</code>。新增 <code>npm run check:uivis</code>。</li>
+      <li><b>反向验证（咬得住）</b>：同一 <code>uivis</code> 对旧线上 <code>669c79e985e4</code> 跑 → <b>FAIL 5/19</b>（1280/1024/390/360 的 <code>做过</code>/✓/SE 越界 + 命中测试命中卡本身）；对重排后的新构建跑 → <b>PASS 19/19</b>。Before/After 截图与 facts：<code>artifacts/r53-picker-done-badge/</code>（含 <code>probe-r53.mjs</code>、<code>uivis-before-live.log</code>、<code>uivis-after-local.log</code>）。</li>
+      <li><b>After（用户可见变化）</b>：做完的题在选关卡片上 → 第一行 <code>Nx86 ✓</code> + 右侧紫色「做过」胶囊完整显示；第二行标题+难度点；第三行「体验 8.4」「SE 6.8」；第四行「已填 26/81 · 用时 00:02」。1280/1024/390/360 实测 <code>做过</code>/✓/体验/SE 全部在卡内、可命中；360 的普通卡 SE 也回到卡内（Nx25 行内单行放下）。</li>
+      <li><b>回归</b>：<code>picker</code> 21、<code>finishcard</code> 11、<code>timerfinish</code> 16、<code>qa</code> 23 定向复跑全过（选关打开停在当前卡/筛选/手机 390 居中/做过筛选保持）；<code>web npm test</code>、插件 <code>npm test</code> 全过；CI 全量 48 loops / 828 checks / 0 failed。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（16 组 EXIT 0）· plugin npm test · E2E uivis 19 / picker 21 / finishcard 11 / timerfinish 16 / qa 23 · 全量 48 loops / 828 checks / 0 failed</b></span><span>Proof：<code>artifacts/r53-picker-done-badge/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/{{PR}}">#{{PR}}</a></span></div>
+  </article>
+
   <h2 id="r52"><span class="bar"></span>2027-01-02 上午 · 续五十二</h2>
   <p class="note">2027-01-02 11:07 用户：「各种翼可能都有问题哦，你都排查一下」（无指定盘面）。</p>
-  <article class="item latest" id="c52">
+  <article class="item" id="c52">
     <h3>翼家族全量排查：Y / XYZ 惰性识别 + WXYZ 4 格不再被 XYZ/Y/W 顶替 + 多条/混合翼多选并集</h3>
     <ul>
       <li><b>排查方法（全量审计，不靠单点猜）</b>：翼组 4 类（Y / XYZ / WXYZ / W）× 92 个盘面（60 个 fixture 状态含原候选 + 同值全候选 + 60 道内置题全标）× 对每个 active/inert 翼实例测：整只模式格全选 / 全候选 / 每格首候选 / 模式+待删格 / 任意两格 / 同种两条并选 / 跨种混合并选 / 惰性 3-4 格；另用独立暴力枚举对照检测器。结论：<b>检测公式本身完整正确</b>——W 翼 23/23、WXYZ 3014/3014 与暴力枚举逐条一致，Y/XYZ 公式核对无误；<b>问题全在选区的组合/并集与惰性</b>。</li>
@@ -845,7 +861,7 @@
     <ul class="did">
       <li><b>QA 11 项</b>（PR #27）：横屏棋盘、更新条、弹窗焦点/Esc、导出可编辑、导入错误上限、回看反馈、触控、短视口、320 顶栏等；新增 <code>qa</code> 19 断言。</li>
       <li><b>版本检测</b>（PR #26）：旧页面检测到新版本弹「新版本已就绪」卡片，可稍后或立即刷新。</li>
-      <li><b>工具闭环检测</b>（PR #23 起）：真实浏览器里跑用户动作→可见结果→导出/撤销/刷新一致性；如今 31 条闭环 537 断言，部署 CI 每次跑。</li>
+      <li><b>工具闭环检测</b>（PR #23 起）：真实浏览器里跑用户动作→可见结果→导出/撤销/刷新一致性；如今 48 条闭环 828 断言（含续五十三 <code>uivis</code> 可见性/裁切闭环），部署 CI 每次跑。</li>
       <li><b>导出记录 / 导出状态</b>（PR #19）：把当前盘面+标注+时间轴（或状态+求分析）导出成文本/JSON/MD 发给助手，取代早期 Issue 方式。</li>
       <li><b>触控 Phase 0</b>（PR #13）、<b>图标 v2–v5</b>（PR #14/#21/#22/#24/#25）、<b>10 道硬核题 Nx46–Nx55 + 双色颜色对先选中</b>（PR #11）、<b>10 道奇趣题 Nx36–Nx45 + UR1 修复</b>（PR #10）。</li>
     </ul>
@@ -861,6 +877,10 @@
 
   <h2 id="gaps" class="a"><span class="bar"></span>已知未做 / 另案（老实说）</h2>
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
+  <div class="gap">
+    <h3><span class="state">本轮限制 · 续五十三</span>窄屏完成卡需滚动 / uivis 覆盖范围 / 未真人手测</h3>
+    <p>① 窄屏 360/320 下完成卡弹层内容仍高于视口：<code>分享战绩</code>/<code>关闭</code> 要在弹层内滚到底才能点到（<code>uivis</code> 已验「滚到底可达且可点」；本轮没给完成卡加吸底操作条）。② <code>uivis</code> 目前覆盖选关卡片、顶栏、计时条与完成卡弹层；工具面板/时间轴/导出弹层等区域还没逐个做「内容盒+命中」审计。③ 选关卡片在 360 下评分/标题单行放得下；320 极窄屏、200% 系统缩放、浏览器最小字号未纳入自动检查；未做真人手测。④ 续五十一/五十二遗留不变（鱼组跨鱼种多选仍取覆盖最多；M/S-Wing、VWXYZ 翼、更大 ALS 翼未做；右边栏题库与网页 70 题未统一等）。</p>
+  </div>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十七</span>AIC 只按端点找 / 导入只支持经典 9×9 / 更新说明手工维护</h3>
     <p>① 异数链（AIC）只在「数链」里从你选的两端候选找最短强弱链，不做整盘自动枚举；强制链、3D 美杜莎、M/S-Wing、VWXYZ 翼、唯一矩形 3–6 等仍未实现。② 导入只支持经典 9×9 的记录/状态（混沌盘/其它变体暂不支持）；导出状态与 .md 回放不含每步状态，导入后时间轴只有「开始 → 导入记录（当前盘面）」；导出记录 .json 要连时间轴恢复需导出时勾选「附带每步完整状态」（现在默认勾选）。③ 更新说明内容（<code>web/src/update-notes.js</code>）随发布手工维护，不是自动从需求表/更新日志生成；只在更新刷新后自动弹一次，关掉后仅能从「已更新」确认条（约 2.8s 内）或更新日志回看。④ Before/After 为 headless 1280×900 真实页面 + 单测；真机触摸/手机端更新说明面板未真机手测。⑤ 旧版「带鳍鱼漏 1 格」已随续二十六上线（<code>ffa15627598f</code>），本轮把它纳入端到端/矩阵回归。</p>
