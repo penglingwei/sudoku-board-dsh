@@ -1,0 +1,924 @@
+{
+ "base": "http://127.0.0.1:8813/",
+ "tag": "after",
+ "at": "2027-01-02T05:29:10.769Z",
+ "version": "r53-picker",
+ "nx86_1280": {
+  "card": {
+   "l": 271,
+   "t": 424,
+   "r": 448,
+   "b": 540,
+   "w": 177,
+   "h": 115
+  },
+  "content": {
+   "l": 286,
+   "t": 435,
+   "r": 436,
+   "b": 530
+  },
+  "scroll": {
+   "top": 1687,
+   "rect": {
+    "l": 251,
+    "t": 228,
+    "r": 1029,
+    "b": 736,
+    "w": 778,
+    "h": 508
+   }
+  },
+  "vw": 1280,
+  "vh": 900,
+  "sw": 1280,
+  "attempted": "true",
+  "selected": "true",
+  "items": {
+   "id": {
+    "rect": {
+     "l": 287,
+     "t": 440,
+     "r": 314,
+     "b": 452,
+     "w": 27,
+     "h": 12
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-id",
+    "text": "Nx86",
+    "inCard": true,
+    "inContent": true
+   },
+   "check": {
+    "rect": {
+     "l": 319,
+     "t": 436,
+     "r": 339,
+     "b": 456,
+     "w": 20,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-check",
+    "text": "✓",
+    "inCard": true,
+    "inContent": true
+   },
+   "flag": {
+    "rect": {
+     "l": 389,
+     "t": 436,
+     "r": 435,
+     "b": 456,
+     "w": 46,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-flag",
+    "text": "做过",
+    "inCard": true,
+    "inContent": true
+   },
+   "scores": {
+    "rect": {
+     "l": 287,
+     "t": 488,
+     "r": 435,
+     "b": 507,
+     "w": 148,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "体验 8.4SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "ux": {
+    "rect": {
+     "l": 287,
+     "t": 488,
+     "r": 336,
+     "b": 507,
+     "w": 49,
+     "h": 18
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se level-card-ux",
+    "text": "体验 8.4",
+    "inCard": true,
+    "inContent": true
+   },
+   "se": {
+    "rect": {
+     "l": 341,
+     "t": 488,
+     "r": 386,
+     "b": 507,
+     "w": 45,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "title": {
+    "rect": {
+     "l": 287,
+     "t": 461,
+     "r": 339,
+     "b": 481,
+     "w": 52,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-title",
+    "text": "硬核 ㊶",
+    "inCard": true,
+    "inContent": true
+   },
+   "meta": {
+    "rect": {
+     "l": 287,
+     "t": 507,
+     "r": 435,
+     "b": 529,
+     "w": 148,
+     "h": 21
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-meta",
+    "text": "已填 26/81 · 用时 00:02",
+    "inCard": true,
+    "inContent": true
+   }
+  }
+ },
+ "nx86_1024": {
+  "card": {
+   "l": 143,
+   "t": 359,
+   "r": 320,
+   "b": 474,
+   "w": 177,
+   "h": 115
+  },
+  "content": {
+   "l": 158,
+   "t": 370,
+   "r": 308,
+   "b": 464
+  },
+  "scroll": {
+   "top": 1716,
+   "rect": {
+    "l": 123,
+    "t": 192,
+    "r": 901,
+    "b": 640,
+    "w": 778,
+    "h": 448
+   }
+  },
+  "vw": 1024,
+  "vh": 768,
+  "sw": 1024,
+  "attempted": "true",
+  "selected": "true",
+  "items": {
+   "id": {
+    "rect": {
+     "l": 159,
+     "t": 375,
+     "r": 186,
+     "b": 387,
+     "w": 27,
+     "h": 12
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-id",
+    "text": "Nx86",
+    "inCard": true,
+    "inContent": true
+   },
+   "check": {
+    "rect": {
+     "l": 191,
+     "t": 371,
+     "r": 211,
+     "b": 391,
+     "w": 20,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-check",
+    "text": "✓",
+    "inCard": true,
+    "inContent": true
+   },
+   "flag": {
+    "rect": {
+     "l": 261,
+     "t": 371,
+     "r": 307,
+     "b": 391,
+     "w": 46,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-flag",
+    "text": "做过",
+    "inCard": true,
+    "inContent": true
+   },
+   "scores": {
+    "rect": {
+     "l": 159,
+     "t": 423,
+     "r": 307,
+     "b": 442,
+     "w": 148,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "体验 8.4SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "ux": {
+    "rect": {
+     "l": 159,
+     "t": 423,
+     "r": 208,
+     "b": 442,
+     "w": 49,
+     "h": 18
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se level-card-ux",
+    "text": "体验 8.4",
+    "inCard": true,
+    "inContent": true
+   },
+   "se": {
+    "rect": {
+     "l": 213,
+     "t": 423,
+     "r": 258,
+     "b": 442,
+     "w": 45,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "title": {
+    "rect": {
+     "l": 159,
+     "t": 396,
+     "r": 211,
+     "b": 416,
+     "w": 52,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-title",
+    "text": "硬核 ㊶",
+    "inCard": true,
+    "inContent": true
+   },
+   "meta": {
+    "rect": {
+     "l": 159,
+     "t": 442,
+     "r": 307,
+     "b": 463,
+     "w": 148,
+     "h": 21
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-meta",
+    "text": "已填 26/81 · 用时 00:02",
+    "inCard": true,
+    "inContent": true
+   }
+  }
+ },
+ "nx86_390": {
+  "card": {
+   "l": 27,
+   "t": 412,
+   "r": 191,
+   "b": 524,
+   "w": 164,
+   "h": 112
+  },
+  "content": {
+   "l": 41,
+   "t": 422,
+   "r": 181,
+   "b": 515
+  },
+  "scroll": {
+   "top": 3417,
+   "rect": {
+    "l": 13,
+    "t": 223,
+    "r": 377,
+    "b": 714,
+    "w": 364,
+    "h": 491
+   }
+  },
+  "vw": 390,
+  "vh": 844,
+  "sw": 390,
+  "attempted": "true",
+  "selected": "true",
+  "items": {
+   "id": {
+    "rect": {
+     "l": 42,
+     "t": 427,
+     "r": 69,
+     "b": 439,
+     "w": 27,
+     "h": 12
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-id",
+    "text": "Nx86",
+    "inCard": true,
+    "inContent": true
+   },
+   "check": {
+    "rect": {
+     "l": 74,
+     "t": 423,
+     "r": 94,
+     "b": 443,
+     "w": 20,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-check",
+    "text": "✓",
+    "inCard": true,
+    "inContent": true
+   },
+   "flag": {
+    "rect": {
+     "l": 134,
+     "t": 423,
+     "r": 180,
+     "b": 443,
+     "w": 46,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-flag",
+    "text": "做过",
+    "inCard": true,
+    "inContent": true
+   },
+   "scores": {
+    "rect": {
+     "l": 42,
+     "t": 474,
+     "r": 180,
+     "b": 493,
+     "w": 138,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "体验 8.4SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "ux": {
+    "rect": {
+     "l": 42,
+     "t": 474,
+     "r": 91,
+     "b": 493,
+     "w": 49,
+     "h": 18
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se level-card-ux",
+    "text": "体验 8.4",
+    "inCard": true,
+    "inContent": true
+   },
+   "se": {
+    "rect": {
+     "l": 96,
+     "t": 474,
+     "r": 141,
+     "b": 493,
+     "w": 45,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "title": {
+    "rect": {
+     "l": 42,
+     "t": 448,
+     "r": 91,
+     "b": 467,
+     "w": 49,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-title",
+    "text": "硬核 ㊶",
+    "inCard": true,
+    "inContent": true
+   },
+   "meta": {
+    "rect": {
+     "l": 42,
+     "t": 493,
+     "r": 180,
+     "b": 514,
+     "w": 138,
+     "h": 21
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-meta",
+    "text": "已填 26/81 · 用时 00:05",
+    "inCard": true,
+    "inContent": true
+   }
+  }
+ },
+ "nx86_360": {
+  "card": {
+   "l": 27,
+   "t": 385,
+   "r": 176,
+   "b": 497,
+   "w": 149,
+   "h": 112
+  },
+  "content": {
+   "l": 41,
+   "t": 395,
+   "r": 166,
+   "b": 488
+  },
+  "scroll": {
+   "top": 3494,
+   "rect": {
+    "l": 13,
+    "t": 273,
+    "r": 347,
+    "b": 610,
+    "w": 334,
+    "h": 337
+   }
+  },
+  "vw": 360,
+  "vh": 740,
+  "sw": 360,
+  "attempted": "true",
+  "selected": "true",
+  "items": {
+   "id": {
+    "rect": {
+     "l": 42,
+     "t": 400,
+     "r": 69,
+     "b": 412,
+     "w": 27,
+     "h": 12
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-id",
+    "text": "Nx86",
+    "inCard": true,
+    "inContent": true
+   },
+   "check": {
+    "rect": {
+     "l": 74,
+     "t": 396,
+     "r": 94,
+     "b": 416,
+     "w": 20,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-check",
+    "text": "✓",
+    "inCard": true,
+    "inContent": true
+   },
+   "flag": {
+    "rect": {
+     "l": 119,
+     "t": 396,
+     "r": 165,
+     "b": 416,
+     "w": 46,
+     "h": 20
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-flag",
+    "text": "做过",
+    "inCard": true,
+    "inContent": true
+   },
+   "scores": {
+    "rect": {
+     "l": 42,
+     "t": 447,
+     "r": 165,
+     "b": 466,
+     "w": 123,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "体验 8.4SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "ux": {
+    "rect": {
+     "l": 42,
+     "t": 447,
+     "r": 91,
+     "b": 466,
+     "w": 49,
+     "h": 18
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se level-card-ux",
+    "text": "体验 8.4",
+    "inCard": true,
+    "inContent": true
+   },
+   "se": {
+    "rect": {
+     "l": 96,
+     "t": 447,
+     "r": 141,
+     "b": 466,
+     "w": 45,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "SE 6.8",
+    "inCard": true,
+    "inContent": true
+   },
+   "title": {
+    "rect": {
+     "l": 42,
+     "t": 421,
+     "r": 91,
+     "b": 440,
+     "w": 49,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-title",
+    "text": "硬核 ㊶",
+    "inCard": true,
+    "inContent": true
+   },
+   "meta": {
+    "rect": {
+     "l": 42,
+     "t": 466,
+     "r": 165,
+     "b": 487,
+     "w": 123,
+     "h": 21
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-meta",
+    "text": "已填 26/81 · 用时 00:05",
+    "inCard": true,
+    "inContent": true
+   }
+  }
+ },
+ "nx25_360": {
+  "card": {
+   "l": 27,
+   "t": 275,
+   "r": 176,
+   "b": 387,
+   "w": 149,
+   "h": 112
+  },
+  "content": {
+   "l": 41,
+   "t": 285,
+   "r": 166,
+   "b": 378
+  },
+  "scroll": {
+   "top": 0,
+   "rect": {
+    "l": 13,
+    "t": 273,
+    "r": 347,
+    "b": 610,
+    "w": 334,
+    "h": 337
+   }
+  },
+  "vw": 360,
+  "vh": 740,
+  "sw": 360,
+  "attempted": null,
+  "selected": null,
+  "items": {
+   "id": {
+    "rect": {
+     "l": 42,
+     "t": 290,
+     "r": 69,
+     "b": 302,
+     "w": 27,
+     "h": 12
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-id",
+    "text": "Nx25",
+    "inCard": true,
+    "inContent": true
+   },
+   "check": null,
+   "flag": null,
+   "scores": {
+    "rect": {
+     "l": 42,
+     "t": 337,
+     "r": 165,
+     "b": 356,
+     "w": 123,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "体验 7.7SE 6.5",
+    "inCard": true,
+    "inContent": true
+   },
+   "ux": {
+    "rect": {
+     "l": 42,
+     "t": 337,
+     "r": 88,
+     "b": 355,
+     "w": 46,
+     "h": 18
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se level-card-ux",
+    "text": "体验 7.7",
+    "inCard": true,
+    "inContent": true
+   },
+   "se": {
+    "rect": {
+     "l": 93,
+     "t": 337,
+     "r": 138,
+     "b": 356,
+     "w": 45,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-se",
+    "text": "SE 6.5",
+    "inCard": true,
+    "inContent": true
+   },
+   "title": {
+    "rect": {
+     "l": 42,
+     "t": 311,
+     "r": 90,
+     "b": 330,
+     "w": 48,
+     "h": 19
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-title",
+    "text": "宗师 ③",
+    "inCard": true,
+    "inContent": true
+   },
+   "meta": {
+    "rect": {
+     "l": 42,
+     "t": 356,
+     "r": 165,
+     "b": 377,
+     "w": 123,
+     "h": 21
+    },
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "SPAN.level-card-meta",
+    "text": "24 给定 · 经典 9×9 · 用时 00:0",
+    "inCard": true,
+    "inContent": true
+   }
+  }
+ },
+ "finishBar_1280": {
+  "vw": 1280,
+  "vh": 900,
+  "sw": 1280,
+  "finished": "true",
+  "btn": {
+   "rect": {
+    "l": 1077,
+    "t": 67,
+    "r": 1126,
+    "b": 89,
+    "w": 49,
+    "h": 23
+   },
+   "text": "完成卡",
+   "inTimer": true,
+   "hit": {
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "BUTTON.timer-finish-open"
+   }
+  },
+  "timer": {
+   "l": 962,
+   "t": 61,
+   "r": 1166,
+   "b": 95,
+   "w": 205,
+   "h": 34
+  }
+ },
+ "finishModal_1280": {
+  "open": true,
+  "modal": {
+   "l": 370,
+   "t": 187,
+   "r": 910,
+   "b": 713
+  },
+  "scroll": {
+   "top": 0,
+   "sh": 524,
+   "ch": 524
+  },
+  "btns": [
+   {
+    "text": "分享战绩",
+    "rect": {
+     "l": 389,
+     "t": 662,
+     "r": 469,
+     "b": 698
+    },
+    "inVp": true,
+    "hit": true
+   },
+   {
+    "text": "关闭",
+    "rect": {
+     "l": 477,
+     "t": 662,
+     "r": 531,
+     "b": 698
+    },
+    "inVp": true,
+    "hit": true
+   }
+  ]
+ },
+ "finishBar_390": {
+  "vw": 390,
+  "vh": 844,
+  "sw": 390,
+  "finished": "true",
+  "btn": {
+   "rect": {
+    "l": 139,
+    "t": 21,
+    "r": 188,
+    "b": 43,
+    "w": 49,
+    "h": 23
+   },
+   "text": "完成卡",
+   "inTimer": true,
+   "hit": {
+    "inVp": true,
+    "hitSelf": true,
+    "hit": "BUTTON.timer-finish-open"
+   }
+  },
+  "timer": {
+   "l": 83,
+   "t": 17,
+   "r": 222,
+   "b": 47,
+   "w": 139,
+   "h": 30
+  }
+ },
+ "finishModal_390": {
+  "open": true,
+  "modal": {
+   "l": 16,
+   "t": 93,
+   "r": 374,
+   "b": 751
+  },
+  "scroll": {
+   "top": 0,
+   "sh": 657,
+   "ch": 657
+  },
+  "btns": [
+   {
+    "text": "分享战绩",
+    "rect": {
+     "l": 35,
+     "t": 700,
+     "r": 115,
+     "b": 736
+    },
+    "inVp": true,
+    "hit": true
+   },
+   {
+    "text": "关闭",
+    "rect": {
+     "l": 123,
+     "t": 700,
+     "r": 177,
+     "b": 736
+    },
+    "inVp": true,
+    "hit": true
+   }
+  ]
+ }
+}
