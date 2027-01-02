@@ -84,11 +84,12 @@
     <h1>更新日志</h1>
     <p class="lead">这里按时间倒序记录每一次更新：<b>你提了什么</b>（原话/时间）、<b>改了什么</b>、<b>怎么验证的</b>、<b>什么时候上线</b>；页面底部有诚实的 <b>「已知未做 / 另案」</b> 清单，方便你核对是不是你需要的、有没有漏掉的东西。每一条都能在 GitHub 的 PR / 证据图里找到出处。</p>
     <div class="chips">
-      <span class="chip">最近更新：2027-01-01 晚上（续五十一）</span>
-      <span class="chip g">46 条工具闭环 · 793 断言 · 0 失败</span>
+      <span class="chip">最近更新：2027-01-02 上午（续五十二）</span>
+      <span class="chip g">47 条工具闭环 · 809 断言 · 0 失败</span>
       <span class="chip a">更新即部署 GitHub Pages</span>
     </div>
     <nav class="toc" aria-label="页内导航">
+      <a href="#r52">续五十二 · 翼家族全量排查：Y/XYZ 惰性 + WXYZ 4 格不再被 XYZ 顶替 + 多条/混合翼多选并集（Nx26 / Nx79 / Nx76 等）</a>
       <a href="#r51">续五十一 · 硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核（网页 70 题 / 硬核 50 道；SE 6.8–7.1 / 体验 8.4–9.5 由易到难）</a>
       <a href="#r50">续五十（01-01 19:41）· Nx76 858a5812：r2c3:8↔r2c4:8 同数字端点 XY链（数链）+ W 翼多选/多强链（翼）</a>
       <a href="#r48">续四十八（09:17）· 硬核第四弹 Nx76–Nx85：10 道纯逻辑有趣硬核（网页 60 题 / 硬核 40 道；含 K=23/K=24 零落子冷开局）</a>
@@ -131,9 +132,25 @@
     </nav>
   </section>
 
+  <h2 id="r52"><span class="bar"></span>2027-01-02 上午 · 续五十二</h2>
+  <p class="note">2027-01-02 11:07 用户：「各种翼可能都有问题哦，你都排查一下」（无指定盘面）。</p>
+  <article class="item latest" id="c52">
+    <h3>翼家族全量排查：Y / XYZ 惰性识别 + WXYZ 4 格不再被 XYZ/Y/W 顶替 + 多条/混合翼多选并集</h3>
+    <ul>
+      <li><b>排查方法（全量审计，不靠单点猜）</b>：翼组 4 类（Y / XYZ / WXYZ / W）× 92 个盘面（60 个 fixture 状态含原候选 + 同值全候选 + 60 道内置题全标）× 对每个 active/inert 翼实例测：整只模式格全选 / 全候选 / 每格首候选 / 模式+待删格 / 任意两格 / 同种两条并选 / 跨种混合并选 / 惰性 3-4 格；另用独立暴力枚举对照检测器。结论：<b>检测公式本身完整正确</b>——W 翼 23/23、WXYZ 3014/3014 与暴力枚举逐条一致，Y/XYZ 公式核对无误；<b>问题全在选区的组合/并集与惰性</b>。</li>
+      <li><b>真实问题（4 类，全部可复现）</b>：① <b>WXYZ 4 格被更短翼顶替</b>——选 WXYZ 4 格时若其中 3 格同时构成 XYZ/Y 翼（或两格构成 W 翼），旧版只留一个技巧、丢掉 WXYZ 自己的整组删数（Nx26 选 <code>r4c6/r5c6/r6c6/r8c6</code>：旧版只报 XYZ-Wing 删 <code>r5c5:9、r6c4:9、r8c6:9</code>，漏 WXYZ 的 <code>r3c6:4、r7c6:4、r7c6:6</code>）；② <b>多条 WXYZ 一起选 miss</b>（Nx26 两条 8 格：<code>r4c1/r4c2/r4c3/r4c6 + r1c7/r2c7/r8c7/r9c7</code>）；③ <b>混合翼 miss/丢删数</b>（Y+XYZ：Nx79 选 <code>r4c8/r5c8/r6c8 + r2c7/r3c7/r7c7</code>；W+WXYZ：r27 fixture；Y+W：r33 fixture；XYZ 3 格 + 待删格恰也构成 WXYZ：Nx36）；④ <b>惰性 Y / XYZ 翼不报</b>（3 格成立但无可删时旧版 miss，与 W/WXYZ 不一致）。</li>
+      <li><b>修（lib/techniques.mjs + lib/logic-tools.mjs）</b>：① <code>detectYWing</code>/<code>detectXYZWing</code> 无删数时也产出 <code>inert:true</code>（说明列「同时看见两翼/枢轴与两翼的格（…）都不能放 X → 成立但无可排除（不是矛盾）」；默认 / <code>findAllTechniques</code> / 下一步提示 / 求解器 / SE 仍 active-only，<code>find</code>/<code>match</code> 带选区或 <code>includeInert</code> 才报）；② <code>logic-tools.mjs</code> 翼家族 <code>strictInstanceOk</code>/<code>wingCovered</code>/评分统一：显式选区整只触发的翼（Y/XYZ/WXYZ 全选；W 选同候选双值格对或全选 4 格）互相并入 <code>wingCovered</code>，命中实例<b>全部保留并并集删数</b>（不再只留一个技巧）；③ <b>active 优先于 inert</b>：选惰性翼对时若另有 active 翼靠显式选区成立仍报 active，靠双色网/注释兜底的 active 仍被严格校验挡住（R49/R50 边界不变）；④ 惰性 Y/XYZ 要求 3 格全选，只选 2 格或多选无关格仍 miss。</li>
+      <li><b>After（用户可见变化）</b>：Nx26 选 4 格点翼 → 预览「命中：XYZ翼+1 执行 ▶」，结果 <b>XYZ-Wing、WXYZ-Wing</b>，删 6 数（<code>r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6</code>），执行 219→213，时间轴 <code>逻辑工具：翼（XYZ翼+1） → 删 …</code>；Nx26 两条 WXYZ 8 格 → <b>WXYZ-Wing</b> 删 7 数（219→212，<code>r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4</code>）；Nx79 Y+XYZ 6 格 → <b>XY-Wing、XYZ-Wing</b> 删 11 数（极简标签「Y翼+1」）；Nx76 858a5812 选 <code>r6c1/r7c1/r9c1</code> → <b>inert Y 翼</b>「成立但无可排除」（0 删数、不写盘）；R22 ring 选 <code>r1c1/r1c2/r6c1</code> → <b>inert XYZ 翼</b>；R32 边界 <code>r9c9/r3c2/r5c3</code> 仍 miss。</li>
+      <li><b>边界与作用域（保持）</b>：R28 Sky 4 格 → miss；R32 <code>r9c9+r3c2+r5c3</code> → miss；R40 同格候选对（<code>r4c4:3+r4c4:9</code>）数链 → miss；R46 同格非双值格 AIC/异数环不变；R49 Nx73 惰性 W（<code>r1c6+r7c8</code> inert、<code>r1c7+r7c8</code> miss）不变；R50 Nx76 六格 W / 惰性 W 6 格 / 双色网注释不抢 inert 全部保持；整盘 find / 下一步提示 / 求解器 / SE 仍只跑 active（惰性 Y/XYZ 不改变题目定位）；鱼组（X翼/剑鱼/水母/带鳍）单条/单技巧核对 441/441，多条跨鱼种仍取覆盖最多的一种、未做并集（本轮只修翼组）。</li>
+      <li><b>Before / After</b>：Before = 线上 main <code>8152ec18d737</code>（含续五十一硬核第五弹，翼逻辑与 R50 相同）；After = 本批（PR #79；合并部署后回填 merge / 线上版本 / live-after）。真实 Chrome 1280×900、同一 state 导入、同一选区与操作：① Nx26 WXYZ 4 格 Before 只报 XYZ-Wing（删 3 数）→ After XYZ+WXYZ（删 6 数）；② Nx26 两条 WXYZ Before miss → After WXYZ 删 7 数；③ Nx79 Y+XYZ Before miss → After XY+XYZ 删 11 数；④ Nx76 惰性 Y Before miss → After inert Y；⑤ R22 惰性 XYZ Before miss → After inert XYZ；⑥ R32 边界 Before/After 均 miss。facts + 截图：<code>artifacts/r52-wings-audit/</code>（before/、after/、live-after/、并排图、probe-r52.mjs、states/、审计脚本）。</li>
+      <li><b>测试 / 证据</b>：<code>techniques.test</code> 惰性 Y / XYZ（合成盘：includeInert 才报、inert:true、0 elims；默认不报）；<code>logic-tools.test</code> 续五十二 7 组（Nx26 WXYZ 4 格选格/选候选、两条 WXYZ 8 格、Nx79 Y+XYZ、Nx76 惰性 Y、R22 惰性 XYZ、r27 W+WXYZ、Nx36 XYZ+待删格重叠）；E2E 新增 <code>r52</code> <b>16 checks</b>（真实鼠标：Nx26/Nx79 选格→翼→预览→执行→撤销、惰性 Y/XYZ、R32 边界）；审计：单条 391/391、同种多选 665/665、混合多选 176/176、惰性 Y/XYZ 135/135、鱼 441/441（2 格只余「WXYZ 需 4 格」等预期语义）；全量 CI <b>47 loops / 809 checks / 0 failed</b>。</li>
+    </ul>
+    <div class="meta"><span>验证：<b>web npm test（16 组 EXIT 0，含 70 题/SE 70）· plugin npm test（techniques 惰性 Y/XYZ）· E2E r52 16 checks · 全量 47 loops / 809 checks / 0 failed</b></span><span>Proof：<code>artifacts/r52-wings-audit/</code></span><span>PR：<a href="https://github.com/penglingwei/sudoku-board-dsh/pull/79">#79</a></span><span>上线：PR #79 合并后自动部署 GitHub Pages（merge SHA / deploy run / 线上版本 / live-after 随后回填）</span></div>
+  </article>
+
   <h2 id="r51"><span class="bar"></span>2027-01-01 晚上 · 续五十一</h2>
   <p class="note">2027-01-01 用户：「数独网站加 10 道题，有趣，难度够高的题目」→ 硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核；网页内置 60→70 题、硬核 40→50 道；SE 6.8–7.1 / 体验 8.4–9.5 按 Nx86→Nx95 由易到难；0 强制链 / 0 回溯。</p>
-  <article class="item latest" id="c51">
+  <article class="item" id="c51">
     <h3>硬核第五弹 Nx86–Nx95：10 道纯逻辑高难有趣硬核（网页 70 题 / 硬核 50 道）</h3>
     <ul>
       <li><b>来源与定位</b>：2027-01-01 用户「数独网站加 10 道题，有趣，难度够高的题目」→ 再上 10 道<b>全新纯逻辑高难有趣硬核</b>：0 强制链、0 回溯；<b>SE 参考分 6.8–7.1、体验参考分 8.4–9.5 按 Nx86→Nx95 由易到难</b>；23–25 给定、K=27–31、硬 8–15 步、6–9 类、0 步基础染色、≤2 条 XY链；<b>10 个主看家技巧互不相同</b>：Y翼 / 双线风筝 / 剑鱼 / 摩天楼 / 第一类唯一矩形 / XY链 / WXYZ翼 / X链 / 强链环 / 带鳍剑鱼。比第四弹（SE 5.4–6.8 / 体验 6.5–9.2）整体再上一档：<b>10 道全部 SE ≥6.8（本批最低=第四弹最高），最高 SE 7.1 强链环×6 为全库纯逻辑最高</b>；体验 8.4–9.5（第四弹最高 9.2）。没有新增强制链/回溯题（第三弹已有 Nx73–Nx75 三道 7+ 示例）；未改评分公式/权重/关卡档位。</li>
@@ -846,7 +863,7 @@
   <p class="note">这部分是「我们知道还没做/没做全」的清单，方便你核对有没有漏掉你需要的。不是已经做完的东西。</p>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十七</span>AIC 只按端点找 / 导入只支持经典 9×9 / 更新说明手工维护</h3>
-    <p>① 异数链（AIC）只在「数链」里从你选的两端候选找最短强弱链，不做整盘自动枚举；强制链、3D 美杜莎、WXYZ 翼、唯一矩形 3–6 等仍未实现。② 导入只支持经典 9×9 的记录/状态（混沌盘/其它变体暂不支持）；导出状态与 .md 回放不含每步状态，导入后时间轴只有「开始 → 导入记录（当前盘面）」；导出记录 .json 要连时间轴恢复需导出时勾选「附带每步完整状态」（现在默认勾选）。③ 更新说明内容（<code>web/src/update-notes.js</code>）随发布手工维护，不是自动从需求表/更新日志生成；只在更新刷新后自动弹一次，关掉后仅能从「已更新」确认条（约 2.8s 内）或更新日志回看。④ Before/After 为 headless 1280×900 真实页面 + 单测；真机触摸/手机端更新说明面板未真机手测。⑤ 旧版「带鳍鱼漏 1 格」已随续二十六上线（<code>ffa15627598f</code>），本轮把它纳入端到端/矩阵回归。</p>
+    <p>① 异数链（AIC）只在「数链」里从你选的两端候选找最短强弱链，不做整盘自动枚举；强制链、3D 美杜莎、M/S-Wing、VWXYZ 翼、唯一矩形 3–6 等仍未实现。② 导入只支持经典 9×9 的记录/状态（混沌盘/其它变体暂不支持）；导出状态与 .md 回放不含每步状态，导入后时间轴只有「开始 → 导入记录（当前盘面）」；导出记录 .json 要连时间轴恢复需导出时勾选「附带每步完整状态」（现在默认勾选）。③ 更新说明内容（<code>web/src/update-notes.js</code>）随发布手工维护，不是自动从需求表/更新日志生成；只在更新刷新后自动弹一次，关掉后仅能从「已更新」确认条（约 2.8s 内）或更新日志回看。④ Before/After 为 headless 1280×900 真实页面 + 单测；真机触摸/手机端更新说明面板未真机手测。⑤ 旧版「带鳍鱼漏 1 格」已随续二十六上线（<code>ffa15627598f</code>），本轮把它纳入端到端/矩阵回归。</p>
   </div>
   <div class="gap">
     <h3><span class="state">本轮限制 · 续二十六</span>带鳍鱼放宽只到「漏 1 格」/ 双色网注释仍会并入选区</h3>
@@ -897,7 +914,7 @@
   <div class="gap">
     <h3><span class="state">已知限制</span>部署 Prompt 只是文字指引（不代你 fork/部署）；工具只留 5 键；ALS 仍手动</h3>
     <p>「复制部署 Prompt」把步骤复制给 AI Agent（fork → 开 Actions/Pages → 跑 <code>deploy-web.yml</code> → 配 <code>gh-pages</code> → 验证 <code>/</code> 与 <code>/v2/</code>），不在网页里直接替你操作 GitHub（需要你自己的 GitHub 授权；私有仓库 Pages 限制 / Actions 权限策略等环境差异可能还要按提示补一步）。工具键按用户要求只留 数对 / 数链 / 翼 / 鱼 / ALS（+清空所选），没有「更多」；续二十起 ALS 不再是一级页签（工具页签第 5 键），工具只按所选候选组合判定（不选不查找、不整盘扫描、不画 pattern 圈格、不自动补缺失候选）；旧 18 个细项（排除法/唯一余数/区块/简单着色/唯一矩形/BUG+1 等）不再显示在网页（<code>lib/logic-tools</code> 保留作家族成员与兼容）。ALS 仍是手动指定 A/B/C 三组后自动补全 X/Y/Z/目标，未做 ALS 自动检测。</p>
-    <p class="why">数对/数链/鱼/翼按家族聚合：所选组合命中哪种技巧就应用哪种（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中（同数字）；鱼要把整条鱼/带鳍的候选都选上；翼选两翼端点。没有整盘查找/自动补全。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
+    <p class="why">数对/数链/鱼/翼按家族聚合：所选组合命中哪种技巧就应用哪种（显/隐数对、三/四数对；同数链+异数链；带鳍/不带鳍鱼；XY/XYZ/W）；一条时间轴节点可撤销整步。数链只选起点+终点即可命中（同数字）；鱼要把整条鱼/带鳍的候选都选上；翼选两翼端点或整组模式格（多条/混合翼并集；Y/XYZ/W/WXYZ 均支持 inert）；鱼组跨种类多选仍取覆盖最多的一种，未做并集。没有整盘查找/自动补全。计时器仍只有累计用时（无单题清零/历史最佳/自动停表/倒计时）。</p>
   </div>
   <div class="gap">
     <h3><span class="state">现有设计</span>网页与右侧栏各自保存本机进度，不自动互通</h3>

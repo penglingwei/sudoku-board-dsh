@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { BUILTIN_PUZZLES } from '../src/puzzles.js'
+import { EXTRA_PUZZLES } from '../src/puzzles-extra.js'
 import { TECHNIQUES } from '../../dsh/plugins/sudoku-board/lib/techniques-catalog.mjs'
 import { findAllTechniques } from '../../dsh/plugins/sudoku-board/lib/techniques.mjs'
 import { nextStepHint } from '../src/next-hint.js'
@@ -26,7 +27,7 @@ const PEERS = (() => {
   }
   return out
 })()
-const PUZZLE = new Map(BUILTIN_PUZZLES.map((p) => [p.id, p]))
+const PUZZLE = new Map([...BUILTIN_PUZZLES, ...EXTRA_PUZZLES].map((p) => [p.id, p]))
 /** Full legal candidate marks from the givens (what /test/ loads). */
 function fullState(id) {
   const puzzle = PUZZLE.get(id)
@@ -1038,7 +1039,9 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   assert.deepEqual(w.matchedIds, ['w-wing']); assert.deepEqual(w.eliminations, [])
   // 惰性 W 翼 r6c1+r8c5：双值格 + 四条强链全选（7 格）→ 仍 inert
   w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r6c1', 'r8c5', 'r7c1', 'r7c4', 'r8c3', 'r9c1', 'r9c5'] })
-  assert.equal(w.status, 'inert', 'inert r6c1+r8c5 with all 4 links → inert'); assert.deepEqual(w.matchedIds, ['w-wing'])
+  assert.equal(w.status, 'inert', 'inert r6c1+r8c5 with all 4 links → inert'); assert.ok(w.matchedIds.includes('w-wing'), '7-cell inert selection keeps W-Wing: ' + JSON.stringify(w.matchedIds))
+  // 续五十一：这 7 格里 r6c1/r7c1/r9c1 也构成惰性 Y 翼（3 个双值格 [7,8]/[3,7]/[3,8]）→ 多选并集同时报 inert Y-Wing 也合理（无删数）
+  assert.ok(w.matchedIds.every((id) => ['w-wing', 'y-wing'].includes(id)), '7-cell inert selection only inert W/Y: ' + JSON.stringify(w.matchedIds)); assert.deepEqual(w.eliminations, [])
   // 带用户双色网注释时：显式选惰性 W 翼（双值格 + 两条强链 6 格）仍报 inert，不被注释覆盖的 active W 翼（r1c9+r2c3）抢走
   w = runLogicTool(stN, 'wings', { strictSelection: true, includeInert: true, selection: ['r1c6', 'r2c6', 'r1c7', 'r2c7', 'r1c8', 'r2c8'], annotationCandidates: ann, annotationCells: annCells })
   assert.equal(w.status, 'inert', 'explicit inert multi-link W-Wing + net annotations → inert (not active hijack): ' + JSON.stringify({ s: w.status, n: w.matchedNames, e: (w.eliminations || []).map((e) => e.cell + ':' + e.digit) }))
@@ -1059,6 +1062,72 @@ for (const f of LOGIC_FAMILY_TOOLS) {
   const rRing2 = runLogicTool(stRing, 'rings', { strictSelection: true, includeInert: true, selectedCandidates: ['r4c4:3', 'r4c4:9'] })
   assert.equal(rRing2.status, 'inert', 'same selection on rings → inert X环/强链环/异数环: ' + JSON.stringify({ s: rRing2.status, n: rRing2.matchedNames }))
   assert.deepEqual(rRing2.eliminations, [])
+}
+
+/* ---- 续五十一（2027-01-02 11:07 用户「各种翼可能都有问题哦，你都排查一下」）：翼家族（Y / XYZ / WXYZ / W）单条/多选/混合/惰性 ---- */
+{
+  const wb = (extra) => Object.assign({ strictSelection: true, includeInert: true, autoCandidates: 'none' }, extra)
+  const wk = (arr) => (arr || []).map((e) => e.cell + ':' + e.digit).sort()
+
+  // ① Nx26 选 WXYZ 4 格（r4c6/r5c6/r6c6/r8c6）：WXYZ 自己的删数 r3c6:4、r7c6:4、r7c6:6 必须报出。
+  //    旧版：这 4 格里的 r4c6/r5c6/r6c6 同时是 active XYZ 翼（枢轴 r5c6 [4,6,9]）且 r8c6 是它的待删格 →
+  //    只报 XYZ-Wing（删 r5c5:9/r6c4:9/r8c6:9），WXYZ 自己的删数整组丢掉。
+  const nx26 = fullState('Nx26')
+  let r = runLogicTool(nx26, 'wings', wb({ selection: ['r4c6', 'r5c6', 'r6c6', 'r8c6'] }))
+  assert.equal(r.status, 'hit', 'Nx26 WXYZ 4 cells → hit: ' + JSON.stringify({ s: r.status, ids: r.matchedIds, e: wk(r.eliminations) }))
+  assert.ok(r.matchedIds.includes('wxyz-wing'), 'Nx26 WXYZ 4 cells must report wxyz-wing: ' + JSON.stringify(r.matchedIds))
+  for (const k of ['r3c6:4', 'r7c6:4', 'r7c6:6']) assert.ok(wk(r.eliminations).includes(k), 'WXYZ own elimination ' + k + ' missing: ' + JSON.stringify(wk(r.eliminations)))
+  // 选候选（每格 1 个，所在格 = 4 格模式）同样命中 WXYZ 并带自己的删数
+  r = runLogicTool(nx26, 'wings', wb({ selectedCandidates: ['r4c6:4', 'r5c6:4', 'r6c6:6', 'r8c6:2'] }))
+  assert.equal(r.status, 'hit'); assert.ok(r.matchedIds.includes('wxyz-wing'), 'candidate-click WXYZ: ' + JSON.stringify(r.matchedIds))
+  for (const k of ['r3c6:4', 'r7c6:4', 'r7c6:6']) assert.ok(wk(r.eliminations).includes(k), 'candidate-click WXYZ elimination ' + k + ' missing: ' + JSON.stringify(wk(r.eliminations)))
+
+  // ② Nx26 多选两条 WXYZ（8 格，A=r4c1/r4c2/r4c3/r4c6 + B=r1c7/r2c7/r8c7/r9c7）→ 并集删数（旧版 miss）
+  r = runLogicTool(nx26, 'wings', wb({ selection: ['r4c1', 'r4c2', 'r4c3', 'r4c6', 'r1c7', 'r2c7', 'r8c7', 'r9c7'] }))
+  assert.equal(r.status, 'hit', 'two WXYZ union → hit: ' + JSON.stringify({ s: r.status, ids: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['wxyz-wing'])
+  for (const k of ['r4c9:5', 'r5c1:5', 'r5c2:5', 'r6c1:5', 'r6c2:5', 'r5c7:5']) assert.ok(wk(r.eliminations).includes(k), 'two-WXYZ union elimination ' + k + ' missing: ' + JSON.stringify(wk(r.eliminations)))
+
+  // ③ Nx79 混合多选：Y 翼（r4c8/r5c8/r6c8）+ XYZ 翼（r2c7/r3c7/r7c7）6 格 → 两个翼都报、删数并集（旧版 miss）
+  const nx79 = fullState('Nx79')
+  r = runLogicTool(nx79, 'wings', wb({ selection: ['r4c8', 'r5c8', 'r6c8', 'r2c7', 'r3c7', 'r7c7'] }))
+  assert.equal(r.status, 'hit', 'Y+XYZ mixed → hit: ' + JSON.stringify({ s: r.status, ids: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['y-wing', 'xyz-wing'], 'mixed Y+XYZ both reported: ' + JSON.stringify(r.matchedIds))
+  for (const k of ['r1c8:3', 'r8c7:1', 'r9c8:9', 'r8c8:9']) assert.ok(wk(r.eliminations).includes(k), 'mixed Y+XYZ elimination ' + k + ' missing: ' + JSON.stringify(wk(r.eliminations)))
+
+  // ④ 惰性 Y 翼：R50 fixture 里 r6c1{7,8} / r7c1{3,7} / r9c1{3,8} 三格构成惰性 Y 翼（公共 3，同时看见两翼的格都不能放 3）
+  const nx = JSON.parse(fs.readFileSync(new URL('./fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
+  const stN = { variant: 'classic', values: nx.values, candidates: nx.candidates, givens: nx.givens, twoNets: nx.twoNets, candColors: nx.candColors }
+  r = runLogicTool(stN, 'wings', wb({ selection: ['r6c1', 'r7c1', 'r9c1'] }))
+  assert.equal(r.status, 'inert', 'inert Y-Wing → inert: ' + JSON.stringify({ s: r.status, ids: r.matchedIds, e: r.eliminations }))
+  assert.deepEqual(r.matchedIds, ['y-wing']); assert.deepEqual(r.eliminations, [])
+  assert.match(r.explanation, /成立但无可排除/)
+  // 只选 2 格不凑惰性 Y；3 格 + 无关格仍 miss（严格选 3 格模式，不借无关格凑）
+  assert.equal(runLogicTool(stN, 'wings', wb({ selection: ['r6c1', 'r7c1'] })).status, 'miss')
+  assert.equal(runLogicTool(stN, 'wings', wb({ selection: ['r6c1', 'r7c1', 'r9c1', 'r1c6'] })).status, 'miss')
+
+  // ⑤ 惰性 XYZ 翼：R22 ring fixture 里 r1c1[1,4,5]（枢轴）+ r1c2[4,5] + r6c1[1,4] → 公共 4，无可删 → inert
+  const ring = JSON.parse(fs.readFileSync(new URL('./fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const stRing = { variant: 'classic', values: ring.values, candidates: ring.candidates }
+  r = runLogicTool(stRing, 'wings', wb({ selection: ['r1c1', 'r1c2', 'r6c1'] }))
+  assert.equal(r.status, 'inert', 'inert XYZ-Wing → inert: ' + JSON.stringify({ s: r.status, ids: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['xyz-wing']); assert.deepEqual(r.eliminations, [])
+  assert.equal(runLogicTool(stRing, 'wings', wb({ selection: ['r1c1', 'r1c2'] })).status, 'miss', '2 cells of inert XYZ → miss')
+
+  // ⑥ 混合 W + WXYZ（r27-nx57-bug2）：WXYZ 4 格 + W 4 格 8 格一起选 → W 的 r1c3:5 与 WXYZ 的 r3c9:5 都报（旧版 miss）
+  const bug2 = JSON.parse(fs.readFileSync(new URL('./fixtures/r27-nx57-bug2.json', import.meta.url), 'utf8'))
+  const stB2 = { variant: 'classic', values: bug2.values, candidates: bug2.candidates }
+  r = runLogicTool(stB2, 'wings', wb({ selection: ['r2c4', 'r2c7', 'r3c5', 'r3c6', 'r3c2', 'r5c3', 'r9c2', 'r9c3'] }))
+  assert.equal(r.status, 'hit', 'W+WXYZ mixed → hit: ' + JSON.stringify({ s: r.status, ids: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['wxyz-wing', 'w-wing'], 'W+WXYZ both reported: ' + JSON.stringify(r.matchedIds))
+  assert.deepEqual(wk(r.eliminations), ['r1c3:5', 'r3c9:5'])
+
+  // ⑦ XYZ 3 格 + 它的待删格恰好也构成 WXYZ（Nx36：r4c8/r4c9/r6c7 + r5c7）→ 两个翼都报，XYZ 的 r5c7:7 与原 WXYZ 删数都不丢（旧版只报 WXYZ、漏 r5c7:7）
+  const nx36 = fullState('Nx36')
+  r = runLogicTool(nx36, 'wings', wb({ selection: ['r4c8', 'r4c9', 'r6c7', 'r5c7'] }))
+  assert.equal(r.status, 'hit', 'XYZ+target→WXYZ overlap → hit: ' + JSON.stringify({ s: r.status, ids: r.matchedIds }))
+  assert.deepEqual(r.matchedIds, ['xyz-wing', 'wxyz-wing'], 'XYZ + WXYZ both reported: ' + JSON.stringify(r.matchedIds))
+  for (const k of ['r5c7:7', 'r4c1:6', 'r4c4:6', 'r4c5:6', 'r4c6:6']) assert.ok(wk(r.eliminations).includes(k), 'overlap elimination ' + k + ' missing: ' + JSON.stringify(wk(r.eliminations)))
 }
 
 /* ---- 续三十三（2026-12-29 17:17/17:26 用户 Nx58 反馈）：2 格双数字强链环、异数环（AIC 环）、整条 X链被 XY链顶替的评分修复 ---- */

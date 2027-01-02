@@ -4722,6 +4722,101 @@ loop('r50w 续五十：Nx76 858a5812 W 翼多选/多强链——六个 {7,8} 双
   check('选惰性 W 翼 6 格（r1c6/r2c6 + r1c7/r2c7 + r1c8/r2c8 两条强链）点翼 → inert W 翼（旧版 miss）：matched=W-Wing、0 删数、候选仍 114、反馈「成立但无可排除」、时间轴末块「逻辑工具：翼（W翼） · 成立但无可排除」（最近 3 块折叠，旧节点在更早里）', d.result && d.result.status === 'inert' && /W-Wing/.test(d.result.matched || '') && d.result.elim === '' && d.cands.length === 114 && /成立但无可排除/.test(d.fb) && d.blocks[d.blocks.length - 1] === '逻辑工具：翼（W翼） · 成立但无可排除' && d.blocks.includes('撤销：逻辑工具：翼（W翼） → 删 r1c2:7、r2c7:7、r2c9:7'), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, fb: d.fb, blocks: d.blocks.slice(-3) }))
 })
 
+loop('r52 续五十二：翼家族全量排查（用户「各种翼可能都有问题哦，你都排查一下」）— WXYZ 4 格同时报 XYZ+WXYZ 且 WXYZ 删数不丢（旧版只报 XYZ）；两条 WXYZ 并选并集；Y+XYZ 混合并选；惰性 Y / XYZ 成立但无可排除（旧版 miss）；R32 边界仍 miss', async (p, { check }) => {
+  const stR50 = JSON.parse(readFileSync(new URL('../test/fixtures/r50-nx76-858a5812.json', import.meta.url), 'utf8'))
+  const stRing = JSON.parse(readFileSync(new URL('../test/fixtures/r22-nx55-ring.json', import.meta.url), 'utf8'))
+  const stR32 = JSON.parse(readFileSync(new URL('../test/fixtures/r32-wwing-state.json', import.meta.url), 'utf8'))
+  const rd = () => p.eval(`(() => {
+    const q = (s) => document.querySelector(s); const qa = (s) => [...document.querySelectorAll(s)]
+    const m = q('[data-sb-logic-hit-mini]'); const tr = q('figure [data-sb-tool-result]')
+    return {
+      mini: m ? { text: m.textContent.trim(), tag: m.tagName, status: m.getAttribute('data-sb-logic-hit-status'), exec: m.getAttribute('data-sb-tool-execute') } : null,
+      result: tr ? { status: tr.getAttribute('data-sb-tool-status'), matched: tr.getAttribute('data-sb-tool-matched'), elim: tr.getAttribute('data-sb-tool-elim') || '', text: tr.textContent.replace(/\\s+/g, ' ').trim() } : null,
+      pat: qa('figure [data-sb-logic-pattern-cell]').length,
+      cands: qa('figure [data-sb-candidate-hit]').map((e) => e.getAttribute('data-sb-candidate-hit')),
+      sel: qa('figure [data-sb-selection-cell]').map((e) => e.getAttribute('data-sb-selection-cell')).sort(),
+      blocks: qa('figure [data-sb-history-block]').map((e) => e.getAttribute('data-sb-history-label')),
+      fb: ((q('[data-sb-tag-feedback]') || {}).textContent || '').trim(),
+      hasExec: !!q('[data-sb-tool-execute]'),
+    }
+  })()`)
+  const keysOf = (elim) => String(elim || '').split(/[、,，\s]+/).filter(Boolean).sort()
+  const hasKeys = (elim, want) => { const s = keysOf(elim); return want.every((k) => s.includes(k)) }
+  const clearSel = async () => {
+    const en = await p.eval(`(() => { const e = document.querySelector('figure [data-sb-option="tool:clear"]'); return !!(e && !e.disabled) })()`)
+    if (en) { await p.opt('tool:clear'); await sleep(260) }
+  }
+  const selectCells = async (cells) => {
+    await clearSel()
+    const multiOn = await p.eval(`document.querySelector('figure [data-sb-multi-toggle]')?.getAttribute('aria-pressed') === 'true'`)
+    if (!multiOn) { await p.click('figure [data-sb-multi-toggle]'); await sleep(220) }
+    for (const c of cells) { await p.cellSafe(c); await sleep(140) }
+    await sleep(280)
+    for (let a = 0; a < 3; a++) {
+      const d = await p.dom(); const sel = d.selection || []; const missing = cells.filter((c) => !sel.includes(c))
+      if (!missing.length) return
+      for (const c of missing) { await p.cellSafe(c); await sleep(190) }
+      await sleep(260)
+    }
+  }
+  const clickWings = async () => { await p.click('figure [data-sb-option="family:wings"]'); await sleep(1150) }
+  const doExec = async () => { await p.click('[data-sb-tool-execute]'); await sleep(1000) }
+  const fillAll = async () => { await p.tab('candidate'); await sleep(240); await p.opt('candidate:fillAll'); await sleep(1050); await p.tab('tools'); await sleep(330) }
+
+  // ---------- A) Nx26：WXYZ 4 格（r4c6/r5c6/r6c6/r8c6）→ 同时报 XYZ-Wing + WXYZ-Wing；WXYZ 删数 r3c6:4/r7c6:4/r7c6:6 不丢（旧版只报 XYZ-Wing） ----------
+  await p.fresh(); await p.choosePuzzle('Nx26'); await fillAll()
+  let d = await rd(); const G26 = d.cands.length
+  check('Nx26 全标候选（24 给定 / 219 候选）', d.cands.length === 219, JSON.stringify({ cands: d.cands.length }))
+  await selectCells(['r4c6', 'r5c6', 'r6c6', 'r8c6']); d = await rd()
+  check('Nx26 选 WXYZ 4 格 r4c6/r5c6/r6c6/r8c6', JSON.stringify(d.sel) === JSON.stringify(['r4c6', 'r5c6', 'r6c6', 'r8c6']), JSON.stringify({ sel: d.sel }))
+  const blocksA0 = d.blocks.length
+  await clickWings(); d = await rd()
+  check('点翼 → 预览同时报「XYZ-Wing、WXYZ-Wing」：WXYZ 自身删数 r3c6:4、r7c6:4、r7c6:6 与 XYZ 删数都在（旧版只报 XYZ-Wing、漏 WXYZ 三数）；候选仍 219、不写时间轴；极简标签「命中：XYZ翼+1 执行 ▶」', d.result && d.result.status === 'preview' && /XYZ-Wing/.test(d.result.matched || '') && /WXYZ-Wing/.test(d.result.matched || '') && hasKeys(d.result.elim, ['r5c5:9', 'r6c4:9', 'r8c6:9', 'r3c6:4', 'r7c6:4', 'r7c6:6']) && d.cands.length === 219 && d.blocks.length === blocksA0 && d.mini && d.mini.exec === 'mini' && /XYZ翼\+1/.test(d.mini.text) && /执行/.test(d.mini.text), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini, blocks: d.blocks.length }))
+  await doExec(); d = await rd()
+  check('执行：删 6 个候选（含 WXYZ 的 r3c6:4、r7c6:4、r7c6:6；219→213）；时间轴「逻辑工具：翼（XYZ翼+1） → 删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6」；极简标签绿色「已执行：XYZ翼+1 ✓」', d.result && d.result.status === 'hit' && /WXYZ-Wing/.test(d.result.matched || '') && d.cands.length === 213 && ['r5c5:9', 'r6c4:9', 'r8c6:9', 'r3c6:4', 'r7c6:4', 'r7c6:6'].every((k) => !d.cands.includes(k)) && d.blocks.some((b) => b === '逻辑工具：翼（XYZ翼+1） → 删 r5c5:9、r6c4:9、r8c6:9、r3c6:4、r7c6:4、r7c6:6') && d.mini && d.mini.text === '已执行：XYZ翼+1 ✓' && d.mini.status === 'executed' && d.pat === 0, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
+  await p.quick('undo'); await sleep(760); d = await rd()
+  check('撤销 WXYZ+XYZ 执行：6 个候选恢复（213→219）', d.cands.length === 219 && ['r3c6:4', 'r7c6:4', 'r7c6:6'].every((k) => d.cands.includes(k)), JSON.stringify({ n: d.cands.length }))
+
+  // ---------- B) Nx26：两条 WXYZ 一起选（r4c1/r4c2/r4c3/r4c6 + r1c7/r2c7/r8c7/r9c7 8 格）→ 并集删数（旧版 miss） ----------
+  await selectCells(['r4c1', 'r4c2', 'r4c3', 'r4c6', 'r1c7', 'r2c7', 'r8c7', 'r9c7']); d = await rd()
+  check('Nx26 选两条 WXYZ 共 8 格（r4c1/r4c2/r4c3/r4c6 + r1c7/r2c7/r8c7/r9c7）', d.sel.length === 8 && d.cands.length === 219, JSON.stringify({ sel: d.sel }))
+  await clickWings(); d = await rd()
+  check('点翼 → 预览 WXYZ-Wing（旧版 miss）：并集删数 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4 都在；候选仍 219', d.result && d.result.status === 'preview' && /WXYZ-Wing/.test(d.result.matched || '') && hasKeys(d.result.elim, ['r4c9:5', 'r5c1:5', 'r5c2:5', 'r6c1:5', 'r6c2:5', 'r5c7:5', 'r5c7:4']) && d.cands.length === 219, JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim } }))
+  await doExec(); d = await rd()
+  check('执行两条 WXYZ：删 7 个候选（219→212）；时间轴「逻辑工具：翼（WXYZ翼） → 删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4」；极简标签「已执行：WXYZ-Wing ✓」', d.result && d.result.status === 'hit' && d.cands.length === 212 && ['r4c9:5', 'r5c1:5', 'r5c2:5', 'r6c1:5', 'r6c2:5', 'r5c7:5', 'r5c7:4'].every((k) => !d.cands.includes(k)) && d.blocks.some((b) => b === '逻辑工具：翼（WXYZ翼） → 删 r4c9:5、r5c1:5、r5c2:5、r6c1:5、r6c2:5、r5c7:5、r5c7:4') && d.mini && d.mini.text === '已执行：WXYZ-Wing ✓', JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, n: d.cands.length, mini: d.mini, last: d.blocks.slice(-2) }))
+
+  // ---------- C) Nx79：Y 翼 3 格 + XYZ 翼 3 格混合选 6 格 → 两个翼都报、并集删数（旧版 miss） ----------
+  await p.fresh(); await p.choosePuzzle('Nx79'); await fillAll()
+  d = await rd(); const G79 = d.cands.length
+  await selectCells(['r4c8', 'r5c8', 'r6c8', 'r2c7', 'r3c7', 'r7c7']); d = await rd()
+  check('Nx79 选 Y 翼 r4c8/r5c8/r6c8 + XYZ 翼 r2c7/r3c7/r7c7 共 6 格', d.sel.length === 6 && d.cands.length === G79, JSON.stringify({ sel: d.sel, cands: d.cands.length }))
+  await clickWings(); d = await rd()
+  check('点翼 → 预览同时报「XY-Wing、XYZ-Wing」：Y 翼删数 r1c8:3、r6c9:3、r8c8:3、r9c8:3、r1c8:9、r4c7:9… 与 XYZ 翼删数 r8c7:1 都在（旧版 miss）；极简标签「命中：Y翼+1 执行 ▶」', d.result && d.result.status === 'preview' && /XY-Wing/.test(d.result.matched || '') && /XYZ-Wing/.test(d.result.matched || '') && hasKeys(d.result.elim, ['r1c8:3', 'r6c9:3', 'r8c8:3', 'r9c8:3', 'r1c8:9', 'r4c7:9', 'r6c9:9', 'r7c8:9', 'r8c8:9', 'r9c8:9', 'r8c7:1']) && d.cands.length === G79 && d.mini && /Y翼\+1/.test(d.mini.text), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, mini: d.mini }))
+  await doExec(); d = await rd()
+  check('执行混合 Y+XYZ：删 11 个候选（G79→G79-11，含 r8c7:1 与 r1c8:3）；时间轴「逻辑工具：翼（Y翼+1） → 删 …」；极简标签「已执行：Y翼+1 ✓」', d.result && d.result.status === 'hit' && d.cands.length === G79 - 11 && ['r1c8:3', 'r8c8:3', 'r9c8:3', 'r1c8:9', 'r4c7:9', 'r8c7:1'].every((k) => !d.cands.includes(k)) && d.blocks.some((b) => /^逻辑工具：翼（Y翼\+1） → 删 r1c8:3、r6c9:3/.test(b)) && d.mini && d.mini.text === '已执行：Y翼+1 ✓', JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched }, n: d.cands.length, base: G79, mini: d.mini, last: d.blocks.slice(-2) }))
+
+  // ---------- D) 惰性 Y 翼：R50 fixture r6c1{7,8}/r7c1{3,7}/r9c1{3,8} 3 格 → inert Y（旧版 miss） ----------
+  await p.fresh(); await p.importPuzzle(JSON.stringify(stR50)); await p.tab('tools'); await sleep(420)
+  await selectCells(['r6c1', 'r7c1', 'r9c1']); d = await rd()
+  check('导入 Nx76 858a5812（114 候选）并选惰性 Y 翼 3 格 r6c1/r7c1/r9c1', d.cands.length === 114 && JSON.stringify(d.sel) === JSON.stringify(['r6c1', 'r7c1', 'r9c1']), JSON.stringify({ cands: d.cands.length, sel: d.sel }))
+  await clickWings(); d = await rd()
+  check('点翼 → inert Y 翼（旧版 miss）：matched=XY-Wing、0 删数、候选仍 114、反馈「成立但无可排除」、时间轴末块「逻辑工具：翼（Y翼） · 成立但无可排除」', d.result && d.result.status === 'inert' && /XY-Wing/.test(d.result.matched || '') && d.result.elim === '' && d.cands.length === 114 && /成立但无可排除/.test(d.fb) && d.blocks[d.blocks.length - 1] === '逻辑工具：翼（Y翼） · 成立但无可排除', JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, fb: d.fb, blocks: d.blocks.slice(-2) }))
+
+  // ---------- E) 惰性 XYZ 翼：R22 ring r1c1[1,4,5] + r1c2[4,5] + r6c1[1,4] 3 格 → inert XYZ（旧版 miss） ----------
+  await p.fresh(); await p.importPuzzle(JSON.stringify(stRing)); await p.tab('tools'); await sleep(420)
+  await selectCells(['r1c1', 'r1c2', 'r6c1']); d = await rd()
+  check('导入 R22 ring 并选惰性 XYZ 翼 3 格 r1c1/r1c2/r6c1', JSON.stringify(d.sel) === JSON.stringify(['r1c1', 'r1c2', 'r6c1']), JSON.stringify({ sel: d.sel }))
+  await clickWings(); d = await rd()
+  check('点翼 → inert XYZ 翼（旧版 miss）：matched=XYZ-Wing、0 删数、反馈「成立但无可排除」、时间轴末块「逻辑工具：翼（XYZ翼） · 成立但无可排除」', d.result && d.result.status === 'inert' && /XYZ-Wing/.test(d.result.matched || '') && d.result.elim === '' && /成立但无可排除/.test(d.fb) && d.blocks[d.blocks.length - 1] === '逻辑工具：翼（XYZ翼） · 成立但无可排除', JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim }, fb: d.fb, blocks: d.blocks.slice(-2) }))
+
+  // ---------- F) 边界：R32 r9c9+r3c2+r5c3 仍 miss（续五十一 新增惰性 Y/XYZ 与多选并集不能把不构成翼的选区说成翼） ----------
+  await p.fresh(); await p.importPuzzle(JSON.stringify(stR32)); await p.tab('tools'); await sleep(420)
+  await selectCells(['r9c9', 'r3c2', 'r5c3']); d = await rd()
+  const blocksF0 = d.blocks.length
+  await clickWings(); d = await rd()
+  check('R32 边界：选 r9c9/r3c2/r5c3 点翼仍 miss（不是 inert/不报任何翼、不删数、不写时间轴；反馈不构成翼）', d.result && d.result.status === 'miss' && !/Wing|翼|WXYZ/.test(d.result.matched || '') && d.result.elim === '' && d.blocks.length === blocksF0 && /不构成|未识别|未命中/.test(d.result.text || '') && !/WXYZ-Wing|XYZ-Wing|XY-Wing|W-Wing/.test(d.result.text || ''), JSON.stringify({ r: d.result && { s: d.result.status, m: d.result.matched, e: d.result.elim, text: (d.result.text || '').slice(0, 80) }, blocks: d.blocks.length, base: blocksF0 }))
+})
+
 async function main() {
   const only = ONLY_LIST.length ? loops.filter((l) => ONLY_LIST.some((o) => l.name.includes(o) || l.name.split(' ')[0] === o)) : loops
   if (!only.length) { console.error('no loops match --only ' + JSON.stringify(ONLY)); process.exit(2) }
