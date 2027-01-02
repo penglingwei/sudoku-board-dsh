@@ -15,7 +15,7 @@
 |---|---|---|
 | **Before** | `8152ec18d737`（main，含续五十一硬核第五弹） | 本地按 main tree 构建；翼逻辑与 R50 相同（hard5 未改 `techniques.mjs`/`logic-tools.mjs`）；线上当时同为 `8152ec18d737` |
 | **After（本地证据）** | `r52-wings` | 本批工作树构建（基于 `8152ec18d737` + 续五十二改动） |
-| **After（线上）** | `{{MERGE12}}` | PR #{{PR}} 合并 `{{MERGE}}` → deploy run `{{RUN}}` success；live-after 探针见 `live-after/` |
+| **After（线上）** | 合并部署后回填 | PR #79；live-after 探针见 `live-after/`（回填 commit 记录 merge / deploy run / 线上版本） |
 
 ## Before / After 五场景（真实鼠标点选 + 读 DOM）
 
@@ -72,7 +72,7 @@ STATES=./states BASE=http://127.0.0.1:8812/ OUT=./before TAG=before node probe-r
 
 - `dsh/plugins/sudoku-board/test/techniques.test.mjs`：惰性 Y / XYZ（合成盘：includeInert 才报、`inert:true`、0 elims；默认不报）。
 - `web/test/logic-tools.test.mjs`：续五十二 7 组（Nx26 WXYZ 4 格选格/选候选、两条 WXYZ 8 格、Nx79 Y+XYZ、Nx76 惰性 Y、R22 惰性 XYZ、r27 W+WXYZ、Nx36 XYZ+待删格重叠）。
-- `web/scripts/tool-loop-check.mjs`：新增 `r52` 16 checks（真实鼠标：A/B/C 预览→执行→撤销、惰性 Y/XYZ、R32 边界）；全量 CI {{LOOPS}} loops / {{CHECKS}} checks / 0 failed。
+- `web/scripts/tool-loop-check.mjs`：新增 `r52` 16 checks（真实鼠标：A/B/C 预览→执行→撤销、惰性 Y/XYZ、R32 边界）；全量 CI 47 loops / 809 checks / 0 failed。
 - `web npm test`（16 组 EXIT 0，含 70 题 / SE 70）· 插件 `npm test` EXIT 0。
 - 既有 E2E 回归：`logicsel` 39、`alswxyz` 14、`r37` 14、`r49`、`r50`、`r50w`、`v1tools` 32、`picker` 21 全部 PASS（见 PR CI 记录）。
 
